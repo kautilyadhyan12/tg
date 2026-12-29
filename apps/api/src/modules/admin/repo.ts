@@ -20,6 +20,11 @@ export interface PersonRow {
   blocked_at: Date | null;
   block_reason: BlockReason | null;
   block_note: string | null;
+  block_told: boolean | null;
+  /** They work at an open business, as its owner or its staff. */
+  staff: boolean;
+  /** Other accounts at the same mailbox, spelled another way, that are not blocked. */
+  same_mailbox: string[];
   /** The open businesses they are an owner of; `alone`: nobody else who can sign in is one. */
   owns: { name: string; alone: boolean }[];
   /** Their address was proved: a sign-in code, Google, Apple or the verification link (`auth/repo.ts` `isEmailVerified`). */
@@ -49,27 +54,32 @@ const isKind = (sql: SqlOrTx, kind: AdminPeopleShow): PendingQuery<Row[]> => {
   }
 };
 
-/** One page of the people using the app, newest sign-up first, all of them or one kind (14c). A deleted account is not one.
+/** One page of the people using the app, newest sign-up first, all of them or one kind (14c). `mailbox`: the search, where it is a
+ *  whole address, which finds that mailbox's accounts however they are spelled (14e). A deleted account is not one.
  *  The page's people are picked first and only theirs is read of the plans, the same live rows the plan check reads
  *  (`entitlements/repo.ts`) and the phone's Settings (`subscription/repo.ts`). */
 export async function listPeople(
   sql: Sql,
-  opts: { search: string | null; show: AdminPeopleShow | null; only: string | null; after: { us: string; id: string } | null; limit: number },
+  opts: { search: string | null; mailbox: string | null; show: AdminPeopleShow | null; only: string | null; after: { us: string; id: string } | null; limit: number },
 ): Promise<PersonRow[]> {
   const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
   const rows = await sql<(Omit<PersonRow, "own"> & { own: (Omit<NonNullable<PersonRow["own"]>, "periodEnd"> & { periodEnd: string | null }) | null })[]>`
     WITH page AS (
-      SELECT u.id, u.display_name, u.email, u.created_at, u.last_active_at, u.blocked_at FROM users u
+      SELECT u.id, u.display_name, u.email, u.created_at, u.last_active_at, u.blocked_at, u.trial_person_key FROM users u
       WHERE u.status = 'active'
         AND (${opts.only}::uuid IS NULL OR u.id = ${opts.only}::uuid)
-        AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
+        AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\'
+             OR u.trial_person_key = trial_person_key(${opts.mailbox}::text))
         AND (${opts.after?.us ?? null}::bigint IS NULL
              OR (u.created_at, u.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
         ${opts.show === null ? sql`` : sql`AND ${isKind(sql, opts.show)}`}
       ORDER BY u.created_at DESC, u.id DESC
       LIMIT ${opts.limit}
     )
-    SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at, u.blocked_at, b.reason AS block_reason, b.note AS block_note,
+    SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at, u.blocked_at, b.reason AS block_reason, b.note AS block_note, b.told_at IS NOT NULL AS block_told,
+           EXISTS (SELECT 1 FROM gym_staff st JOIN gyms g ON g.id = st.gym_id AND g.status = 'active' WHERE st.user_id = u.id) AS staff,
+           COALESCE((SELECT json_agg(o.email::text ORDER BY o.created_at, o.id) FROM users o
+             WHERE o.trial_person_key = u.trial_person_key AND o.id <> u.id AND o.status = 'active' AND o.blocked_at IS NULL), '[]') AS same_mailbox,
            ((extract(epoch FROM u.created_at) * 1000000)::bigint)::text AS created_us,
            (SELECT json_build_object('provider', s.provider, 'interval', p.interval, 'status', s.status, 'periodEnd', s.current_period_end,
                                      'cancelAtPeriodEnd', s.cancel_at_period_end, 'store', s.store, 'sandbox', s.sandbox)
@@ -164,7 +174,7 @@ export interface ChangeRow {
   code_days: number | null;
   code_letters: string | null;
   code_note: string | null;
-  /** The reason a person was blocked for, and Kd's note, which goes with their account (14e). */
+  /** The reason a person was blocked for, and Kd's note, which go with their account (14e). */
   block_reason: string | null;
   block_note: string | null;
 }
@@ -187,7 +197,7 @@ export async function listChanges(sql: Sql, opts: { actorUserId: string; before:
            CASE WHEN a.action = 'admin.usage_limit_set' THEN (a.meta->>'to')::int END AS per_day,
            CASE WHEN a.target_type = 'gym' THEN a.meta->>'from' END AS day_from, CASE WHEN a.target_type = 'gym' THEN a.meta->>'to' END AS day_to,
            (a.meta->>'count')::int AS code_count, c.trial_days AS code_days, c.first_letters AS code_letters, c.note AS code_note,
-           CASE WHEN a.action = 'admin.person_blocked' THEN a.meta->>'reason' END AS block_reason, b.note AS block_note
+           b.reason AS block_reason, b.note AS block_note
     FROM page a
     LEFT JOIN users u ON u.id = CASE WHEN a.target_type = 'user' THEN a.target_id::uuid END AND u.status = 'active'
     LEFT JOIN gyms g ON g.id = CASE WHEN a.target_type = 'gym' THEN a.target_id::uuid END

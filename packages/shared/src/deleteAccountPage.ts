@@ -51,7 +51,7 @@ export const DELETE_PAGE_KEPT: Record<KeptAfterDeletionId, readonly [what: strin
   ],
   blocked_sign_in: [
     "If KWAZO had blocked the account, a one-way coded form (a hash) of its email address and of the Google or Apple account linked to it, with the reason for the block and without the user's name or email address, so that the same sign-in does not open a new account",
-    `Deleted ${String(BLOCKED_SIGN_IN_KEEP_DAYS)} days after the account deletion request.`,
+    `Deleted ${String(BLOCKED_SIGN_IN_KEEP_DAYS)} days after the account deletion request, or when the block ends.`,
   ],
   totals: [
     "Aggregated information without personal names, including daily business statistics, KWAZO's operating costs, and leaderboards with names removed",

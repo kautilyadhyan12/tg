@@ -40,6 +40,11 @@ const support = LEGAL_FACTS.supportEmail;
 export const accountBlockedWords = (reason: BlockReason): string =>
   `Your account is blocked for ${BLOCKED_FOR[reason]}.${support === null ? "" : ` ${MISTAKE}\n${support}`}`;
 
+/** Why Google's sign-in was refused on the website, asked for once with the word the server put in the page's address: nobody can
+ *  make a link that says it. */
+export const googleRefusedRequestSchema = z.object({ why: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
+export const googleRefusedResponseSchema = z.object({ message: z.string() }).strict();
+
 /** The one email, by the press that blocked them. `day`: the day of the block in words; `store`: where a KWAZO Pro they
  *  still pay for is cancelled, since a block does not stop it. Deleting the account needs no sign-in, so it is still theirs
  *  to do: the last line links to that page. */

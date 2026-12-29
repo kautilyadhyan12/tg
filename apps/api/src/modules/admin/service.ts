@@ -52,7 +52,9 @@ async function peopleOf(deps: AdminDeps, page: repo.PersonRow[], adminId: string
       // The limit and how it is counted; a business's free trial (4a-i) is named, never which one.
       mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit },
       routePlans: { window: entitlements.route_gen.window, limit: entitlements.route_gen.limit },
-      block: row.blocked_at === null ? null : { at: row.blocked_at.toISOString(), reason: row.block_reason ?? "terms", note: row.block_note ?? "" },
+      block: row.blocked_at === null ? null : { at: row.blocked_at.toISOString(), reason: row.block_reason ?? "terms", note: row.block_note ?? "", told: row.block_told === true },
+      staff: row.staff,
+      sameMailbox: row.same_mailbox,
       owns: row.owns,
       emailProved: row.email_proved,
       you: row.id === adminId,
@@ -65,12 +67,13 @@ export async function listPeople(deps: AdminDeps, adminId: string, query: AdminP
   const [rows, kept] = await Promise.all([
     repo.listPeople(deps.sql, {
       search: query.search ?? null,
+      mailbox: email,
       show: query.show ?? null,
       only: null,
       after: parseCursor(query.after),
       limit: PAGE_SIZE + 1,
     }),
-    // A whole address searched for may be a blocked person's whose account is gone (14e): no row says so.
+    // A whole address searched for may be a blocked person's that no account uses (14e): no row says so.
     email === null || query.after !== undefined ? null : keptBlock(deps.sql, email),
   ]);
   const page = rows.slice(0, PAGE_SIZE);
@@ -84,7 +87,7 @@ export async function listPeople(deps: AdminDeps, adminId: string, query: AdminP
 
 /** One person as their row shows them, or null when they are not a person using the app. */
 export async function personRow(deps: AdminDeps, adminId: string, userId: string): Promise<AdminPerson | null> {
-  const rows = await repo.listPeople(deps.sql, { search: null, show: null, only: userId, after: null, limit: 1 });
+  const rows = await repo.listPeople(deps.sql, { search: null, mailbox: null, show: null, only: userId, after: null, limit: 1 });
   return (await peopleOf(deps, rows, adminId))[0] ?? null;
 }
 
@@ -115,7 +118,7 @@ function changeOf(row: repo.ChangeRow): AdminChange {
     case "codes_made":
       return { ...base, kind, count: row.code_count ?? 1, days: row.code_days, note: row.code_note ?? "" };
     case "person_blocked":
-      return { ...base, kind, person: row.person, reason: blockReasonSchema.parse(row.block_reason), note: row.block_note ?? "" };
+      return { ...base, kind, person: row.person, reason: row.block_reason === null ? null : blockReasonSchema.parse(row.block_reason), note: row.block_note ?? "" };
     case "person_unblocked":
       return { ...base, kind, person: row.person };
     case "sign_in_unblocked":

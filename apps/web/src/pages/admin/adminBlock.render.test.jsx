@@ -33,12 +33,14 @@ const person = (id, name, over = {}) => ({
   mealScans: { window: 'month', limit: 3 },
   routePlans: { window: 'month', limit: 2 },
   block: null,
+  staff: false,
+  sameMailbox: [],
   owns: [],
   emailProved: true,
   you: false,
   ...over,
 });
-const BLOCK = { at: '2026-12-29T09:40:00.000Z', reason: 'abuse', note: 'third complaint' };
+const BLOCK = { at: '2026-12-29T09:40:00.000Z', reason: 'abuse', note: 'third complaint', told: true };
 const sam = person('sam', 'Sam Reed');
 const maya = person('maya', 'Maya Patel');
 const kd = person('kd', 'Kd', { you: true });
@@ -120,6 +122,9 @@ describe('Block a person (14e)', () => {
     ['they pay on the App Store', { own: { interval: 'year', from: 'app_store', status: 'past_due', renews: true, periodEnd: null, test: false } }, "They keep paying for KWAZO Pro until they cancel it on the App Store. Blocking doesn't stop it."],
     ['they alone own a business', { owns: [{ name: 'Iron Gym', alone: true }] }, 'Iron Gym stays open for members and staff, but has no other owner to run it.'],
     ['they alone own two', { owns: [{ name: 'Iron Gym', alone: true }, { name: 'Asana', alone: true }] }, 'Iron Gym and Asana stay open for members and staff, but have no other owner to run them.'],
+    ['they work at a business', { staff: true }, "What they posted for a business as its staff stays up under the business's name, without theirs."],
+    ['they have another account at the mailbox', { sameMailbox: ['sam+two@gmail.com'] }, "They also use KWAZO as sam+two@gmail.com, the same mailbox. This doesn't block that account: search for it and block it too."],
+    ['they have two more there', { sameMailbox: ['sam+two@gmail.com', 's.am@gmail.com'] }, "They also use KWAZO as sam+two@gmail.com and s.am@gmail.com, the same mailbox. This doesn't block those accounts: search for them and block them too."],
     ['they own one with others', { owns: [{ name: 'Iron Gym', alone: false }] }, 'Iron Gym stays open, and the other owners carry on.'],
   ])('the box says so when %s', async (_when, over, line) => {
     vi.mocked(adminService.people).mockResolvedValue({ people: [person('sam', 'Sam Reed', over)], next: null, kept: null });
@@ -140,6 +145,7 @@ describe('Block a person (14e)', () => {
     [{ took: true, emailed: false }, {}, "Done. Sam Reed is blocked and signed out everywhere. The email with the reason didn't go. They read the reason when they next open KWAZO."],
     [{ took: true, emailed: false }, { emailProved: false }, 'Done. Sam Reed is blocked and signed out everywhere. They read the reason when they next open KWAZO.'],
     [{ took: false, emailed: false }, {}, 'Sam Reed was blocked already. Nothing was changed.'],
+    [{ took: false, emailed: true }, {}, 'Sam Reed was blocked already. We emailed them the reason.'],
   ])('afterwards it says only what happened (%o)', async (did, over, words) => {
     vi.mocked(adminService.blockPerson).mockResolvedValue({ person: { ...sam, ...over, block: BLOCK }, ...did });
     draw();
@@ -184,13 +190,37 @@ describe('Block a person (14e)', () => {
     expect(await screen.findByText("You haven't blocked anybody.")).toBeTruthy();
   });
 
+  it('the email that did not go can be sent again, and only then is it said to have gone', async () => {
+    const blocked = { ...sam, block: { ...BLOCK, told: false } };
+    vi.mocked(adminService.people).mockResolvedValue({ people: [blocked], next: null, kept: null });
+    vi.mocked(adminService.blockPerson).mockResolvedValueOnce({ person: blocked, took: false, emailed: false });
+    draw();
+    const box = await openBox('Unblock Sam Reed');
+    expect(box.textContent).toContain("The email with the reason didn't go.");
+    fireEvent.click(within(box).getByRole('button', { name: 'Send it again' }));
+    expect((await within(box).findByRole('alert')).textContent).toBe("The email didn't go. Please try again.");
+    vi.mocked(adminService.blockPerson).mockResolvedValueOnce({ person: { ...sam, block: BLOCK }, took: false, emailed: true });
+    fireEvent.click(within(box).getByRole('button', { name: 'Send it again' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Done. We emailed Sam Reed the reason.');
+    expect(adminService.blockPerson).toHaveBeenLastCalledWith('sam', { reason: 'abuse', note: '' });
+    expect(adminService.unblockPerson).not.toHaveBeenCalled();
+    // Still blocked, and there is nothing left to send.
+    expect((await openBox('Unblock Sam Reed')).textContent).not.toContain("didn't go");
+  });
+
+  it('nobody is offered an email for somebody whose address is not confirmed', async () => {
+    vi.mocked(adminService.people).mockResolvedValue({ people: [{ ...sam, emailProved: false, block: { ...BLOCK, told: false } }], next: null, kept: null });
+    draw();
+    expect((await openBox('Unblock Sam Reed')).textContent).not.toContain("didn't go");
+  });
+
   it("an address searched for that is a deleted blocked person's: it says so, and Unblock this address lets it back in", async () => {
     draw();
     await screen.findByText('Sam Reed', {}, SLOW);
     vi.mocked(adminService.people).mockResolvedValue({ people: [], next: null, kept: { email: 'gone@gmail.com', reason: 'spam', until: '2027-12-29T10:00:00.000Z' } });
     fireEvent.change(screen.getByPlaceholderText('Search by name or email'), { target: { value: 'Gone@gmail.com' } });
     const button = await screen.findByRole('button', { name: 'Unblock this address' }, SLOW);
-    expect(button.closest('.c-card').textContent).toContain('gone@gmail.com is blocked, and its account is deleted. It stays blocked until 29 Dec 2027. Reason: Spam or a fake account.');
+    expect(button.closest('.c-card').textContent).toContain('gone@gmail.com is blocked, and no account uses it now. It stays blocked until 29 Dec 2027. Reason: Spam or a fake account.');
     vi.mocked(adminService.liftKeptBlock).mockResolvedValue(undefined);
     vi.mocked(adminService.people).mockResolvedValue({ people: [], next: null, kept: null });
     fireEvent.click(button);

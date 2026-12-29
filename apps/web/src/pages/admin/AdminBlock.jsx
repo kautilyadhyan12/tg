@@ -9,7 +9,8 @@ import { blockLines, blockedWords, dateWords, personName } from './adminView';
 
 const BOX = { padding: 16, position: 'sticky', left: 0, width: '100cqw', maxWidth: 680, boxSizing: 'border-box', outline: 'none' };
 
-/** One press at a time, with its words when it fails. A door that shut sends the page back to it. */
+/** One press at a time, with its words when it fails: the server's, or those `run` answers with where it was reached and did not
+ *  do it. A door that shut sends the page back to it. */
 function useSend(onShut) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -17,7 +18,11 @@ function useSend(onShut) {
     setBusy(true);
     setProblem(null);
     try {
-      await run();
+      const notDone = await run();
+      if (typeof notDone === 'string') {
+        setProblem(notDone);
+        setBusy(false);
+      }
     } catch (err) {
       if (isDoorShut(err)) onShut();
       setProblem(errorText(err, "That didn't work. Please try again."));
@@ -109,6 +114,13 @@ function UnblockBox({ person, onDone, onClose, onShut }) {
     send(async () => {
       onDone(await adminService.unblockPerson(person.id), `Done. ${name} is unblocked and can sign in again.`);
     });
+  // Pressed again on somebody blocked, Block only sends the email that never went.
+  const emailAgain = () =>
+    send(async () => {
+      const done = await adminService.blockPerson(person.id, { reason: person.block.reason, note: '' });
+      if (!done.emailed) return "The email didn't go. Please try again.";
+      return onDone(done.person, `Done. We emailed ${name} the reason.`);
+    });
   return (
     <section ref={box} tabIndex={-1} aria-label={`Unblock ${name}`} className="c-stack-s" style={BOX}>
       <h3 className="c-s15 c-w6 m-0">Unblock {name}</h3>
@@ -116,8 +128,16 @@ function UnblockBox({ person, onDone, onClose, onShut }) {
         Blocked on {dateWords(person.block.at)}. Reason: {BLOCK_REASON_LABELS[person.block.reason]}.
       </p>
       {person.block.note !== '' ? <p className="c-s14 c-t2 m-0" style={{ overflowWrap: 'anywhere' }}>Your note: {person.block.note}</p> : null}
+      {person.block.told || !person.emailProved ? null : (
+        <p className="c-s14 c-t1 m-0">
+          The email with the reason didn&apos;t go.{' '}
+          <button type="button" className="c-btn c-btn-link" disabled={busy} onClick={() => void emailAgain()}>
+            Send it again
+          </button>
+        </p>
+      )}
       <p className="c-s14 c-t1 m-0">
-        They can sign in again, and other members see their posts, comments, photo and place on leaderboards again. Nobody is emailed, so tell them yourself.
+        Once unblocked, they can sign in again, and other members see their posts, comments, photo and place on leaderboards again. Nobody is emailed, so tell them yourself.
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="c-btn c-btn-sm c-btn-p" disabled={busy} onClick={() => void unblock()}>
@@ -141,7 +161,7 @@ export default function PersonBlock(props) {
   return props.person.block === null ? <BlockBox {...props} /> : <UnblockBox {...props} />;
 }
 
-/** A whole address searched for that is a blocked person's whose account is deleted: no row says so, and this lets it back in. */
+/** A whole address searched for that was a blocked person's and that no account uses now: no row says so, and this lets it back in. */
 export function KeptBlock({ kept, onLifted, onShut }) {
   const { busy, problem, send } = useSend(onShut);
   const lift = () =>
@@ -152,7 +172,7 @@ export function KeptBlock({ kept, onLifted, onShut }) {
   return (
     <div className="c-card c-stack-s" style={{ padding: 16 }}>
       <p className="c-s15 m-0" style={{ overflowWrap: 'anywhere' }}>
-        <span className="c-w6">{kept.email} is blocked, and its account is deleted.</span> It stays blocked until {dateWords(kept.until)}. Reason: {BLOCK_REASON_LABELS[kept.reason]}.
+        <span className="c-w6">{kept.email} is blocked, and no account uses it now.</span> It stays blocked until {dateWords(kept.until)}. Reason: {BLOCK_REASON_LABELS[kept.reason]}.
       </p>
       <button type="button" className="c-btn c-btn-sm c-btn-s" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void lift()}>
         {busy ? 'Unblocking…' : 'Unblock this address'}

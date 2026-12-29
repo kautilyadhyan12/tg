@@ -67,6 +67,7 @@ export function blockLines(person) {
     `${personName(person)} is signed out everywhere and can't sign in until you unblock them.`,
     'Other members stop seeing their posts, comments, photo and place on leaderboards. Nothing is deleted.',
   ];
+  if (person.staff) lines.push("What they posted for a business as its staff stays up under the business's name, without theirs.");
   if (person.emailProved) lines.push(`We email the reason to ${person.email} once.`);
   else lines.push(`${person.email === null ? 'They have no email address' : "Their email address isn't confirmed"}, so nobody is emailed. They read the reason when they try to sign in.`);
   if (person.own !== null && person.own.renews && !person.own.test) {
@@ -77,6 +78,9 @@ export function blockLines(person) {
   const stay = (names) => (names.length === 1 ? 'stays' : 'stay');
   if (alone.length > 0) lines.push(`${named(alone)} ${stay(alone)} open for members and staff, but ${alone.length === 1 ? 'has' : 'have'} no other owner to run ${alone.length === 1 ? 'it' : 'them'}.`);
   if (shared.length > 0) lines.push(`${named(shared)} ${stay(shared)} open, and the other owners carry on.`);
+  if (person.sameMailbox.length > 0) {
+    lines.push(`They also use KWAZO as ${named(person.sameMailbox)}, the same mailbox. This doesn't block ${person.sameMailbox.length === 1 ? 'that account' : 'those accounts'}: search for ${person.sameMailbox.length === 1 ? 'it and block it' : 'them and block them'} too.`);
+  }
   lines.push('They can still make a new account with a different email address. Block that one too if they do.');
   return lines;
 }
@@ -84,7 +88,7 @@ export function blockLines(person) {
 /** What a press on Block did. */
 export function blockedWords({ person, took, emailed }) {
   const name = personName(person);
-  if (!took) return `${name} was blocked already. Nothing was changed.`;
+  if (!took) return `${name} was blocked already. ${emailed ? 'We emailed them the reason.' : 'Nothing was changed.'}`;
   const told = emailed ? 'We emailed them the reason.' : `${person.emailProved ? "The email with the reason didn't go. " : ''}They read the reason when they next open KWAZO.`;
   return `Done. ${name} is blocked and signed out everywhere. ${told}`;
 }
@@ -108,11 +112,11 @@ export function changeWords(change) {
     case 'website_put_back':
       return `Put the website of ${business} back online`;
     case 'person_blocked':
-      return `Blocked ${who}. Reason: ${BLOCK_REASON_LABELS[change.reason]}${noteWords(change.note)}`;
+      return change.reason === null ? `Blocked ${who}` : `Blocked ${who}. Reason: ${BLOCK_REASON_LABELS[change.reason]}${noteWords(change.note)}`;
     case 'person_unblocked':
       return `Unblocked ${who}`;
     case 'sign_in_unblocked':
-      return 'Unblocked the email address of a deleted account';
+      return 'Unblocked an email address no account uses';
     case 'trial_day':
       return `Moved the last day of ${business}'s free trial from ${calendarWords(change.from)} to ${calendarWords(change.to)}`;
     case 'trial_again':

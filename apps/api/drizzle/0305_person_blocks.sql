@@ -1,9 +1,10 @@
 -- Kd blocks a person (ROADMAP Stage 2 item 14e; Kd, 2026-12-29, rulings/2026-12-29-14e.md).
 -- `users.blocked_at`: set while the person is blocked. Every way of signing in, every session and every list of members other
 --   members see reads it. The account stays 'active': their gym still has them as its customer, and nothing is deleted.
--- `person_blocks`: each block, with the reason the person is told, Kd's own note, and when it ended. One live block a person.
--- `blocked_sign_ins`: written when a blocked person's deleted account is purged, so that the same email address, Google
---   account or Apple Account starts no new one for a year. Hashes only, with no account and no name.
+-- `person_blocks`: each block, with the reason the person is told, Kd's own note, when it ended, and when the email with the
+--   reason went (null: it did not, and can be sent again). One live block a person.
+-- `blocked_sign_ins`: what a blocked person's account lets go of, when its deletion is purged or a change of address is undone,
+--   so that the same email address, Google account or Apple Account starts no new one for a year. Hashes only, no name.
 -- `refresh_tokens.revoked_reason` learns 'blocked', so a phone or browser whose session a block ended is told why.
 -- `usage_limits` is still NOT dropped (0304's note): the online server has not run 0303's version yet. Forward-only.
 -- Hand-written; its journal entry is part of this commit.
@@ -16,6 +17,7 @@ CREATE TABLE "person_blocks" (
   "note" text DEFAULT '' NOT NULL,
   "blocked_at" timestamp with time zone NOT NULL,
   "ended_at" timestamp with time zone,
+  "told_at" timestamp with time zone,
   CONSTRAINT "person_blocks_reason_check" CHECK ("reason" IN ('abuse','nudity','spam','illegal','terms')),
   CONSTRAINT "person_blocks_note_check" CHECK (char_length("note") <= 300),
   CONSTRAINT "person_blocks_ended_check" CHECK ("ended_at" IS NULL OR "ended_at" >= "blocked_at")

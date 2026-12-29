@@ -53,28 +53,29 @@ export function personBlockedEmail(w: { to: string; name: string; reason: BlockR
   });
 }
 
-/** Blocks the one person named. Somebody blocked already is left as they are, and is not emailed again. */
+/** Blocks the one person named. Somebody blocked already is left as they are; pressed again, only an email that never went is
+ *  sent, with that block's own reason. */
 export async function blockPerson(deps: BlocksDeps, adminId: string, userId: string, body: AdminBlockRequest): Promise<AdminBlockResponse> {
   if (userId === adminId) throw new AdminRefusal(409, "own_account", "This is your own account, so it can't be blocked.");
   const done = await repo.blockPerson(deps.sql, { userId, adminId, reason: body.reason, note: body.note, now: deps.now() });
   if (done.kind === "not_found") throw notFound();
-  const person = await personRow(deps, adminId, userId);
-  if (person === null) throw notFound();
-  if (done.kind === "already") return { person, took: false, emailed: false };
-  deps.log.info({ event: "admin.person_blocked", userId, reason: body.reason }, "a person was blocked");
-  return { person, took: true, emailed: await tell(deps, done.blockId, person, body.reason) };
+  const took = done.kind === "blocked";
+  if (took) deps.log.info({ event: "admin.person_blocked", userId, reason: body.reason }, "a person was blocked");
+  const before = await personRow(deps, adminId, userId);
+  if (before === null) throw notFound();
+  const emailed = await tell(deps, done.blockId, before);
+  return { person: { ...before, block: before.block === null ? null : { ...before.block, told: before.block.told || emailed } }, took, emailed };
 }
 
-async function tell(deps: BlocksDeps, blockId: string, person: AdminPerson, reason: BlockReason): Promise<boolean> {
-  const to = await repo.personToTell(deps.sql, blockId);
-  if (to === null) return false;
+async function tell(deps: BlocksDeps, blockId: string, person: AdminPerson): Promise<boolean> {
   try {
-    await deps.email.send({
-      ...personBlockedEmail({ to: to.email, name: to.name, reason, day: to.day, store: payingAt(person.own), deletePage: `${deps.webOrigin}${LEGAL_PATHS.deleteAccount}` }),
-      // The same email is never sent twice for one block, whatever the provider answered.
-      idempotencyKey: `person-blocked:${blockId}`,
+    return await repo.tellOnce(deps.sql, blockId, deps.now, async (to) => {
+      await deps.email.send({
+        ...personBlockedEmail({ to: to.email, name: to.name, reason: to.reason, day: to.day, store: payingAt(person.own), deletePage: `${deps.webOrigin}${LEGAL_PATHS.deleteAccount}` }),
+        // The same email is never sent twice for one block, whatever the provider answered.
+        idempotencyKey: `person-blocked:${blockId}`,
+      });
     });
-    return true;
   } catch (err) {
     // Who, by account; never their address.
     deps.log.warn({ event: "admin.person_blocked.email_failed", userId: person.id, errName: err instanceof Error ? err.name : typeof err }, "the email to a blocked person did not go");

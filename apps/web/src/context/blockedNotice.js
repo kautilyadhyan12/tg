@@ -1,4 +1,4 @@
-import { ACCOUNT_BLOCKED, accountBlockedWords, blockReasonSchema } from '@app/shared';
+import { ACCOUNT_BLOCKED } from '@app/shared';
 import { tabStore } from './sharedComputer';
 
 // A PERSON KWAZO HAS BLOCKED (ROADMAP Stage 2 item 14e). Their sign-in ends by itself, so the sign-in page this tab opens next
@@ -27,11 +27,4 @@ export function readBlockedNotice(store = tabStore(), now = Date.now()) {
   } catch {
     return null;
   }
-}
-
-/** What the server's address says when Google's sign-in was refused for a block: the reason's own name, whose words are ours. */
-export function blockedByAddress(params) {
-  if (params.get('error') !== ACCOUNT_BLOCKED) return null;
-  const reason = blockReasonSchema.safeParse(params.get('reason'));
-  return reason.success ? accountBlockedWords(reason.data) : null;
 }

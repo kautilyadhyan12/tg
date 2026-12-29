@@ -61,7 +61,8 @@ const toPost = (r: RawPost): PostRow => ({
 });
 
 /** The gym's posts. `visible`: not removed and, for a member's own post, its writer still a
- *  live app member of the gym with an active account that Kd has not blocked (14e). A member who leaves, is removed or
+ *  live app member of the gym with an active account that Kd has not blocked (14e). A post made as the
+ *  gym's staff is the gym's and stays, without the name of a writer whose account is deleted or blocked. A member who leaves, is removed or
  *  deletes their account takes their posts and photos off the page with them. `hidden`:
  *  five people reported it (`hideIfReported`) and staff have not kept it since, or it waits
  *  for them to allow a photo the check refused (`photos_asked`). */
@@ -71,9 +72,9 @@ export function posts(sql: SqlOrTx, gymId: string) {
            p.author_user_id AS author_id, p.by_member,
            p.removed_at IS NULL AND (NOT p.by_member OR (u.status = 'active' AND u.blocked_at IS NULL AND am.user_id IS NOT NULL) IS TRUE) AS visible,
            p.hidden_at IS NOT NULL OR p.photos_asked_at IS NOT NULL AS hidden, p.photos_asked_at IS NOT NULL AS photos_asked, p.photos_asked_at, p.challenge_id,
-           CASE WHEN u.status = 'active' THEN u.display_name END AS author_name,
-           CASE WHEN u.status = 'active' THEN u.email::text END AS author_email,
-           CASE WHEN u.status = 'active' THEN nullif(btrim(e.full_name), '') END AS author_record_name
+           CASE WHEN u.status = 'active' AND u.blocked_at IS NULL THEN u.display_name END AS author_name,
+           CASE WHEN u.status = 'active' AND u.blocked_at IS NULL THEN u.email::text END AS author_email,
+           CASE WHEN u.status = 'active' AND u.blocked_at IS NULL THEN nullif(btrim(e.full_name), '') END AS author_record_name
     FROM gym_posts p
     LEFT JOIN users u ON u.id = p.author_user_id
     LEFT JOIN gym_members am ON am.gym_id = p.gym_id AND am.user_id = p.author_user_id AND am.removed_at IS NULL

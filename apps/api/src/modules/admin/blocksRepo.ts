@@ -7,17 +7,23 @@ import { endSignInsForBlock } from "../auth/repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
-/** Of two presses at once one blocks, and only it is told so. The account must be somebody's using the app. */
+/** Of two presses at once one blocks, and only it is told so; the other finds that block. The account must be somebody's using
+ *  the app. */
 export async function blockPerson(
   sql: Sql,
   input: { userId: string; adminId: string; reason: BlockReason; note: string; now: Date },
-): Promise<{ kind: "blocked"; blockId: string } | { kind: "already" } | { kind: "not_found" }> {
+): Promise<{ kind: "blocked" | "already"; blockId: string } | { kind: "not_found" }> {
   return await sql.begin(async (tx) => {
     const people = await tx<{ blocked: boolean }[]>`
       SELECT blocked_at IS NOT NULL AS blocked FROM users WHERE id = ${input.userId} AND status = 'active' FOR UPDATE`;
     const person = people[0];
     if (person === undefined) return { kind: "not_found" as const };
-    if (person.blocked) return { kind: "already" as const };
+    if (person.blocked) {
+      const live = await tx<{ id: string }[]>`SELECT id FROM person_blocks WHERE user_id = ${input.userId} AND ended_at IS NULL`;
+      const blockId = live[0]?.id;
+      if (blockId === undefined) throw new Error("a blocked person has no live block");
+      return { kind: "already" as const, blockId };
+    }
     await tx`UPDATE users SET blocked_at = ${input.now} WHERE id = ${input.userId}`;
     const blocks = await tx<{ id: string }[]>`
       INSERT INTO person_blocks (user_id, reason, note, blocked_at)
@@ -26,16 +32,18 @@ export async function blockPerson(
     const blockId = blocks[0]?.id;
     if (blockId === undefined) throw new Error("the block's insert returned no row");
     await endSignInsForBlock(tx, input.userId);
-    // The note stays in `person_blocks`, which goes with the account; this log is kept.
+    // The reason and the note stay in `person_blocks`, which goes with the account; this log is kept.
     await tx`
       INSERT INTO audit_log (actor_user_id, action, target_type, target_id, meta)
-      VALUES (${input.adminId}, 'admin.person_blocked', 'user', ${input.userId}, ${tx.json({ block: blockId, reason: input.reason })})`;
+      VALUES (${input.adminId}, 'admin.person_blocked', 'user', ${input.userId}, ${tx.json({ block: blockId })})`;
     return { kind: "blocked" as const, blockId };
   });
 }
 
+/** The block ends, and so does what it kept blocked of the account's (an address or a link an Undo this change let go of). */
 async function endBlock(tx: TransactionSql, userId: string, now: Date): Promise<void> {
   await tx`UPDATE users SET blocked_at = NULL WHERE id = ${userId}`;
+  await tx`DELETE FROM blocked_sign_ins WHERE block_id IN (SELECT id FROM person_blocks WHERE user_id = ${userId} AND ended_at IS NULL)`;
   await tx`UPDATE person_blocks SET ended_at = GREATEST(${now}::timestamptz, blocked_at) WHERE user_id = ${userId} AND ended_at IS NULL`;
 }
 
@@ -55,32 +63,50 @@ export async function unblockPerson(sql: Sql, input: { userId: string; adminId: 
   });
 }
 
-/** Whom to email about their block: only at an address they have proved, since one typed and never proved may be anybody's.
- *  `day` is the block's, in their own time zone, else UTC. */
-export async function personToTell(sql: SqlOrTx, blockId: string): Promise<{ email: string; name: string; day: string } | null> {
-  const rows = await sql<{ email: string; name: string; day: string }[]>`
-    SELECT u.email::text AS email, u.display_name AS name,
-           (b.blocked_at AT TIME ZONE CASE WHEN EXISTS (SELECT 1 FROM pg_timezone_names z WHERE z.name = u.timezone) THEN u.timezone ELSE 'UTC' END)::date::text AS day
-    FROM person_blocks b JOIN users u ON u.id = b.user_id
-    WHERE b.id = ${blockId} AND u.status = 'active' AND u.email IS NOT NULL
-      AND EXISTS (SELECT 1 FROM one_time_tokens t WHERE t.user_id = u.id AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL)`;
-  return rows[0] ?? null;
+export interface PersonToTell {
+  email: string;
+  name: string;
+  reason: BlockReason;
+  /** The block's, in their own time zone, else UTC. */
+  day: string;
 }
 
-// ── A BLOCKED PERSON WHO DELETED THEIR ACCOUNT ──
+/** Emails the person about their block, by `send`, unless it has gone already: only at an address they have proved, since one
+ *  typed and never proved may be anybody's. The block's row is held while it goes, so two presses at once send one, and a send
+ *  that throws, or a server that stops, leaves it to be sent again. Whether this call sent it. */
+export async function tellOnce(sql: Sql, blockId: string, now: () => Date, send: (to: PersonToTell) => Promise<void>): Promise<boolean> {
+  return await sql.begin(async (tx) => {
+    const rows = await tx<PersonToTell[]>`
+      SELECT u.email::text AS email, u.display_name AS name, b.reason,
+             (b.blocked_at AT TIME ZONE CASE WHEN EXISTS (SELECT 1 FROM pg_timezone_names z WHERE z.name = u.timezone) THEN u.timezone ELSE 'UTC' END)::date::text AS day
+      FROM person_blocks b JOIN users u ON u.id = b.user_id
+      WHERE b.id = ${blockId} AND b.told_at IS NULL AND b.ended_at IS NULL AND u.status = 'active' AND u.email IS NOT NULL
+        AND EXISTS (SELECT 1 FROM one_time_tokens t WHERE t.user_id = u.id AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL)
+      FOR UPDATE OF b`;
+    const to = rows[0];
+    if (to === undefined) return false;
+    await send(to);
+    await tx`UPDATE person_blocks SET told_at = ${now()} WHERE id = ${blockId}`;
+    return true;
+  });
+}
+
+// ── AN ADDRESS STILL BLOCKED THAT NO ACCOUNT USES ──
 //
-// Nobody on the page is theirs any more, and the address stays blocked: through the days the deletion can be undone on the
-// account itself, then for BLOCKED_SIGN_IN_KEEP_DAYS as the hashes the purge wrote (`privacy/repo.ts`). Found by the address.
+// Nobody on the page has it any more, and it stays blocked: through the days a deletion can be undone on the account itself,
+// then for BLOCKED_SIGN_IN_KEEP_DAYS as the hashes the purge wrote; and so does one an Undo this change let go of
+// (`auth/blockedKeys.ts`). Found by the address, however it is spelled, as a sign-in finds it.
 
 /** Why this address is still blocked with no account to show for it, and until when; null where it is not. */
 export async function keptBlock(sql: SqlOrTx, email: string): Promise<{ reason: BlockReason; until: Date } | null> {
   const rows = await sql<{ reason: string; until: Date }[]>`
     SELECT b.reason, u.deleted_at + make_interval(days => ${BLOCKED_SIGN_IN_KEEP_DAYS}) AS until
     FROM users u JOIN person_blocks b ON b.user_id = u.id AND b.ended_at IS NULL
-    WHERE u.email = ${email} AND u.status = 'deleted' AND u.blocked_at IS NOT NULL
+    WHERE u.trial_person_key = trial_person_key(${email}) AND u.status = 'deleted' AND u.blocked_at IS NOT NULL
     UNION ALL
-    SELECT s.reason, s.expires_at FROM blocked_sign_ins s
+    SELECT s.reason, s.expires_at AS until FROM blocked_sign_ins s
     WHERE s.kind = 'email' AND s.key_hash = ${blockedEmailHash(sql, sql`${email}::text`)} AND s.expires_at > now()
+    ORDER BY until DESC
     LIMIT 1`;
   const row = rows[0];
   return row === undefined ? null : { reason: blockReasonSchema.parse(row.reason), until: row.until };
@@ -90,7 +116,7 @@ export async function keptBlock(sql: SqlOrTx, email: string): Promise<{ reason: 
 export async function liftKeptBlock(sql: Sql, input: { email: string; adminId: string; now: Date }): Promise<boolean> {
   return await sql.begin(async (tx) => {
     const deleted = await tx<{ id: string }[]>`
-      SELECT id FROM users WHERE email = ${input.email} AND status = 'deleted' AND blocked_at IS NOT NULL FOR UPDATE`;
+      SELECT id FROM users WHERE trial_person_key = trial_person_key(${input.email}) AND status = 'deleted' AND blocked_at IS NOT NULL FOR UPDATE`;
     for (const { id } of deleted) await endBlock(tx, id, input.now);
     const lifted = await tx<{ block_id: string }[]>`
       DELETE FROM blocked_sign_ins WHERE block_id IN (

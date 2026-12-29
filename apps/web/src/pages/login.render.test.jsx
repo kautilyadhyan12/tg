@@ -38,6 +38,7 @@ const toast = (await import('react-hot-toast')).default;
 const Login = (await import('./Login')).default;
 const { PublicRoute } = await import('../components/common/ProtectedRoute');
 const { rememberReturn } = await import('./landingRoute');
+const { authService } = await import('../api/authApi');
 const { NOTICE_LASTS_MS, noteIfBlocked } = await import('../context/blockedNotice');
 const { accountBlockedWords } = await import('@app/shared');
 const { noteSignedOutUnused, readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
@@ -557,7 +558,7 @@ describe('Shared computer, on the sign-in page', () => {
     expect(screen.queryByTestId('signed-out-unused')).toBeNull();
   });
 
-  it("a person KWAZO has blocked reads why, whether their sign-in was ended or Google's was refused, and not on the next visit (14e)", () => {
+  it("a person KWAZO has blocked reads why, whether their sign-in was ended or Google's was refused, and not on the next visit (14e)", async () => {
     const words = accountBlockedWords('abuse');
     noteIfBlocked({ error: 'account_blocked', message: words });
     const clock = vi.spyOn(Date, 'now');
@@ -578,15 +579,30 @@ describe('Shared computer, on the sign-in page', () => {
       window.sessionStorage.clear();
     }
     cleanup();
-    drawLogin('/login?error=account_blocked&reason=spam');
-    expect(screen.getByTestId('account-blocked').textContent).toBe(accountBlockedWords('spam'));
+    // Google's: the page asks the server, by the word the server put in the address.
+    const why = 'a'.repeat(64);
+    const asked = vi.spyOn(authService, 'googleRefused').mockResolvedValueOnce(accountBlockedWords('spam'));
+    drawLogin(`/login?error=account_blocked&why=${why}`);
+    expect((await screen.findByTestId('account-blocked')).textContent).toBe(accountBlockedWords('spam'));
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveBeenCalledWith(why);
     // It stays on the page: never the passing word as well.
     expect(toast.error).not.toHaveBeenCalled();
-    cleanup();
-    // A reason that is not one of ours says no more than any other sign-in that failed.
-    drawLogin('/login?error=account_blocked&reason=%3Cb%3Eugly');
-    expect(screen.queryByTestId('account-blocked')).toBeNull();
-    expect(toast.error).toHaveBeenCalledWith('Sign-in failed. Please try again.');
+    asked.mockRestore();
+  });
+
+  it('a link somebody else made never says an account is blocked (14e)', async () => {
+    const asked = vi.spyOn(authService, 'googleRefused').mockRejectedValue(refusal(404, 'not_found', 'Sign-in failed. Please try again.'));
+    for (const [address, asks] of [['reason=illegal', 0], [`why=${'b'.repeat(64)}`, 1]]) {
+      vi.mocked(toast.error).mockClear();
+      asked.mockClear();
+      drawLogin(`/login?error=account_blocked&${address}`);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sign-in failed. Please try again.'));
+      expect(asked).toHaveBeenCalledTimes(asks);
+      expect(screen.queryByTestId('account-blocked')).toBeNull();
+      cleanup();
+    }
+    asked.mockRestore();
   });
 
   it('a sign-in that ended for anything else keeps nothing of the kind', () => {

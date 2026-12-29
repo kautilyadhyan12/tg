@@ -344,6 +344,14 @@ async function refuseIfBlocked(deps: AuthDeps, email: string, link: repo.SignInL
   if (reason !== null) throw new AccountBlockedError(reason);
 }
 
+/** The account found by the address just proved, where Kd has blocked it (14e): refused, but for an address the account never
+ *  proved, which it gives up to the person who has. True: look the address up again. */
+async function givenUpByBlocked(deps: AuthDeps, user: repo.UserAuthRow, email: string): Promise<boolean> {
+  if (user.blocked === null) return false;
+  if (await repo.releaseUnproved(deps.sql, user.id, email)) return true;
+  throw new AccountBlockedError(user.blocked);
+}
+
 /** How many times a sign-in looks an address up while other requests move or take it. */
 const ADDRESS_LOOKS = 3;
 
@@ -418,7 +426,7 @@ async function outsideSignIn(
     const byEmail = await repo.findUserByEmail(deps.sql, vouched);
     if (byEmail !== null) {
       if (byEmail.status !== "active") throw outsideUnavailable(provider);
-      if (byEmail.blocked !== null) throw new AccountBlockedError(byEmail.blocked);
+      if (await givenUpByBlocked(deps, byEmail, vouched)) continue;
       if (!(await ensureEmailVerified(deps, byEmail.id, vouched, link))) continue;
       const issued = await issueSession(deps, byEmail.id, vouched, meta, client, sharedComputer, how, link);
       if (issued === null) continue;
@@ -569,7 +577,7 @@ export async function signInWithCode(
         "This account is being deleted. Use the link in the email we sent you to restore it, then try again.",
       );
     }
-    if (user.blocked !== null) throw new AccountBlockedError(user.blocked);
+    if (await givenUpByBlocked(deps, user, input.email)) continue;
     if (!(await ensureEmailVerified(deps, user.id, input.email))) continue;
     const issued = await issueSession(deps, user.id, input.email, meta, input.client ?? "web", input.sharedComputer === true, {
       browserKey: input.client === "phone" ? (input.deviceKey ?? null) : browserKey,

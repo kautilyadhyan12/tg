@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-29";
+export const LEGAL_UPDATED_ON = "2026-12-30";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -279,8 +279,8 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "blocked_sign_in",
-    what: "If the account was blocked by KWAZO when it was deleted, a one-way coded form (a hash) of its email address and of the Google or Apple account linked to it, with the reason for the block and without the user's name or email address, so that the same sign-in does not open a new account",
-    howLong: `Deleted ${String(BLOCKED_SIGN_IN_KEEP_DAYS)} days after the account deletion request.`,
+    what: "If the account was blocked by KWAZO when it was deleted, or when a change of its email address was undone, a one-way coded form (a hash) of the email address it no longer has and of the Google or Apple account that was linked to it, with the reason for the block and without the user's name or email address, so that the same sign-in does not open a new account",
+    howLong: `Deleted ${String(BLOCKED_SIGN_IN_KEEP_DAYS)} days after the account deletion request or the undone change, or when the block ends.`,
   },
   {
     id: "totals",
@@ -986,7 +986,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "10. Account Deletion, Suspension, and Termination",
         blocks: [
           p("10.1. You may delete your account at any time, in the Application through Me → Settings → Delete account, or on the KWAZO website. If you own a business that uses KWAZO, you first make someone else the owner of each business you own. Your information is then handled as Section 10 of the Privacy Policy describes."),
-          p("10.2. KWAZO may suspend (block) or terminate an account that materially violates these Terms, or where applicable law requires it. While an account is blocked, its user cannot sign in, and its posts, comments, photo, and leaderboard entries are not shown to other members. Nothing in the account is deleted because it is blocked, and its user may still delete it on the KWAZO website."),
+          p("10.2. KWAZO may suspend (block) or terminate an account that materially violates these Terms, or where applicable law requires it. While an account is blocked, its user cannot sign in, and its posts, comments, photo, and leaderboard entries are not shown to other members. What its user posted for a business as its staff belongs to that business and stays, without the user's name. Nothing in the account is deleted because it is blocked, and its user may still delete it on the KWAZO website."),
           p("10.3. Where an account is suspended or terminated for a violation, KWAZO will provide the affected user with an explanation of the reason for that action, except where applicable law prohibits it."),
           p("10.4. Sections 3, 8.1, 9.3, 12, 13, and 14 survive the deletion or termination of an account."),
         ],

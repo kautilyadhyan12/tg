@@ -15,6 +15,7 @@ import {
   adminPeopleResponseSchema,
   adminPeopleSummarySchema,
   adminUnblockResponseSchema,
+  googleRefusedResponseSchema,
   type BlockReason,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
@@ -22,17 +23,18 @@ import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import type { EmailMessage } from "../src/email/resend.js";
 import { createMemoryRedis } from "../src/redis.js";
-import { blockPerson } from "../src/modules/admin/blocksRepo.js";
 import type { AppleIdentity, AppleVerifier } from "../src/modules/auth/apple.js";
 import { createAppleTokenBox } from "../src/modules/auth/appleTokenBox.js";
 import type { GoogleIdentity, GooglePhoneIdentity } from "../src/modules/auth/google.js";
-import { emailTaken, moveAccountEmail } from "../src/modules/auth/service.js";
+import { endSignInsForBlock } from "../src/modules/auth/repo.js";
+import { emailChangeUndoToken, emailTaken, moveAccountEmail } from "../src/modules/auth/service.js";
 import { OAUTH_STATE_COOKIE } from "../src/modules/auth/tokens.js";
+import * as challenges from "../src/modules/orgs/challenges/repo.js";
 import * as boards from "../src/modules/orgs/leaderboard/repo.js";
 import * as pictures from "../src/modules/orgs/pictures/repo.js";
 import * as comments from "../src/modules/orgs/posts/commentsRepo.js";
 import * as posts from "../src/modules/orgs/posts/repo.js";
-import { liveInvite } from "../src/modules/orgs/referrals/repo.js";
+import { liveInvite, referrerNow } from "../src/modules/orgs/referrals/repo.js";
 import { purgeDueUsers, purgeNow } from "../src/modules/privacy/purge.js";
 import { insertStoreRow } from "../src/modules/storePlans/repo.js";
 import { blockedBy, connectionId } from "./heldLock.js";
@@ -104,6 +106,7 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     await sql`DELETE FROM audit_log WHERE actor_user_id IN (${mine}) OR target_id IN (SELECT id::text FROM users WHERE email LIKE ${`${PREFIX}%`})`;
     await sql`DELETE FROM subscriptions WHERE owner_id IN (${mine}) OR owner_id IN (${gyms})`;
     await sql`DELETE FROM gym_posts WHERE gym_id IN (${gyms})`;
+    await sql`DELETE FROM gym_challenges WHERE gym_id IN (${gyms})`;
     await sql`DELETE FROM gym_referral_links WHERE gym_id IN (${gyms})`;
     await sql`DELETE FROM gym_referral_settings WHERE gym_id IN (${gyms})`;
     await sql`DELETE FROM gym_staff WHERE gym_id IN (${gyms})`;
@@ -171,9 +174,17 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
   };
   const byPassword = (email: string) => send("/v1/auth/login", { email, password: PASSWORD });
 
+  /** Why the website was told Google's sign-in was refused, by the word in the address it was sent back to; null for no reason. */
+  const googleWhy = async (location: unknown): Promise<string | null> => {
+    const to = new URL(String(location));
+    if (to.searchParams.get("error") !== ACCOUNT_BLOCKED) return null;
+    expect([...to.searchParams.keys()].sort()).toEqual(["error", "why"]);
+    const res = await send("/v1/auth/google/refused", { why: to.searchParams.get("why") });
+    return res.statusCode === 200 ? googleRefusedResponseSchema.parse(res.json()).message : null;
+  };
+
   /** Somebody with every way in already theirs: a proved address, a password, and a Google and an Apple link. */
-  const makePerson = async (name: string): Promise<Person> => {
-    const email = `${PREFIX}${name.toLowerCase()}-${uniq()}@example.com`;
+  const makePerson = async (name: string, email = `${PREFIX}${name.toLowerCase()}-${uniq()}@example.com`): Promise<Person> => {
     const google = `a14e-g-${uniq()}`;
     const apple = `a14e-a-${uniq()}`;
     expect((await byGooglePhone(google, email)).statusCode).toBe(200);
@@ -198,6 +209,10 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
         sendVerificationEmail: (email, _name, token) => Promise.resolve(void links.set(`verify:${email}`, token)),
         sendPasswordResetEmail: (email, _name, token) => Promise.resolve(void links.set(`reset:${email}`, token)),
         sendSignInCodeEmail: (email, code) => Promise.resolve(void codes.set(email, code)),
+      },
+      usersEmailSender: {
+        sendAccountDeletionEmail: (email, _name, token) => Promise.resolve(void links.set(`restore:${email}`, token)),
+        sendAccountDeleteCodeEmail: (email, code) => Promise.resolve(void codes.set(`delete:${email}`, code)),
       },
       googleVerifier: {
         authUrl: (state) => `https://accounts.google.test/auth?state=${encodeURIComponent(state)}`,
@@ -242,6 +257,8 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
   }, 180_000);
 
   beforeEach(async () => {
+    // The admin's own minute, which this file's presses outrun.
+    for (const limit of ["admin_read", "admin_write"]) await redis.del(`rl:${limit}:id:${admin.userId}`);
     mailDown = false;
     sent.length = 0;
     exchanged.length = 0;
@@ -269,7 +286,7 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
       "Apple with the address hidden": read(await byApple(p.apple, null)),
       "Apple, an Apple Account not linked yet": read(await byApple(`a14e-a-${uniq()}`, p.email)),
       "a password": read(await byPassword(p.email)),
-      "Google on the website": String(google.headers.location),
+      "Google on the website": (await googleWhy(google.headers.location)) ?? String(google.headers.location),
     };
   };
 
@@ -292,7 +309,7 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     const refused: Reply = { status: 403, error: ACCOUNT_BLOCKED, message: accountBlockedWords("abuse") };
     const ways = await everyWay(sam);
     for (const [way, answer] of Object.entries(ways)) {
-      expect({ way, answer }).toEqual({ way, answer: way === "Google on the website" ? `${WEB_ORIGIN}/login?error=account_blocked&reason=abuse` : refused });
+      expect({ way, answer }).toEqual({ way, answer: way === "Google on the website" ? accountBlockedWords("abuse") : refused });
     }
     // What was open: the next thing asked on it is refused, and its renewal says why.
     expect((await send("/v1/auth/me", undefined, { accessToken: samHeld.access }, "GET")).statusCode).toBe(401);
@@ -343,11 +360,13 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     expect(await liveSessions(sam)).toBe(0);
     expect(await liveSessions({ userId })).toBe(0);
 
-    // Deleted while blocked and brought back within its days: still blocked.
-    await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${sam.userId}`;
+    // They can still delete the account on the website, which needs no sign-in; brought back within its days, it is still blocked.
+    expect((await send("/v1/account-deletion/code", { email: sam.email })).statusCode).toBe(200);
+    expect((await send("/v1/account-deletion", { email: sam.email, code: codes.get(`delete:${sam.email}`) })).statusCode).toBe(200);
     expect(read(await byCode(sam.email))).toMatchObject({ status: 403, error: "account_unavailable" });
-    await sql`UPDATE users SET status = 'active', deleted_at = NULL WHERE id = ${sam.userId}`;
+    expect((await send("/v1/users/me/restore", { token: links.get(`restore:${sam.email}`) })).statusCode).toBe(200);
     expect(read(await byCode(sam.email))).toMatchObject({ status: 403, error: ACCOUNT_BLOCKED });
+    expect(await liveSessions(sam)).toBe(0);
   });
 
   it("a sign-in under way as the block lands begins nothing, whichever way it came", async () => {
@@ -376,11 +395,133 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
       await unblock(sam);
       await sql`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${sam.userId} AND revoked_at IS NULL`;
     }
-    // And a session being renewed as the block lands.
-    const { refreshToken } = (await byCode(maya.email, "phone")).json<{ tokens: { refreshToken: string } }>().tokens;
-    const race = await Promise.all([blockPerson(sql, { userId: maya.userId, adminId: admin.userId, reason: "spam", note: "", now: new Date() }), send("/v1/auth/refresh", { refreshToken })]);
-    expect(race[0].kind).toBe("blocked");
-    expect(await liveSessions(maya)).toBe(0);
+    // And a session being renewed as the block lands, the phone's and a browser's: the renewal waits for the block, and says why.
+    const phone = (await byCode(maya.email, "phone")).json<{ tokens: { refreshToken: string } }>().tokens.refreshToken;
+    const web = (await byCode(maya.email)).cookies.find((c) => c.name === "refreshToken")?.value ?? "";
+    for (const renew of [() => send("/v1/auth/refresh", { refreshToken: phone }), () => send("/v1/auth/refresh", undefined, { refreshToken: web })]) {
+      const started: ReturnType<typeof send>[] = [];
+      await sql.begin(async (tx) => {
+        const pid = await connectionId(tx);
+        await tx`UPDATE users SET blocked_at = now() WHERE id = ${maya.userId}`;
+        await tx`INSERT INTO person_blocks (user_id, reason, blocked_at) VALUES (${maya.userId}, 'spam', now())`;
+        await endSignInsForBlock(tx, maya.userId);
+        started.push(renew());
+        await blockedBy(sql, pid);
+      });
+      const res = await started[0];
+      if (res === undefined) throw new Error("never started");
+      expect(read(res)).toEqual({ status: 401, error: ACCOUNT_BLOCKED, message: accountBlockedWords("spam") });
+      expect(await liveSessions(maya)).toBe(0);
+      await unblock(maya);
+      // The other sign-in is put back as it was, for its own turn.
+      await sql`UPDATE refresh_tokens SET revoked_at = NULL, revoked_reason = NULL WHERE user_id = ${maya.userId} AND client = 'web' AND revoked_reason = 'blocked'`;
+    }
+  });
+
+  it("a request on a session still standing is refused by the block itself, and nothing is sent to their phone again", async () => {
+    const token = async (p: Person): Promise<string> => {
+      const access = (await byCode(p.email, "phone")).json<{ tokens: { accessToken: string } }>().tokens.accessToken;
+      await sql`INSERT INTO push_tokens (user_id, token, platform, family_id) SELECT ${p.userId}, ${`a14e-push-${uniq()}`}, 'android', family_id FROM refresh_tokens WHERE user_id = ${p.userId} AND client = 'phone' AND revoked_at IS NULL LIMIT 1`;
+      return access;
+    };
+    const me = async (access: string) => (await app().inject({ method: "GET", url: "/v1/auth/me", headers: { authorization: `Bearer ${access}` } })).statusCode;
+    const pushes = async (p: Person) => (await sql`SELECT 1 FROM push_tokens WHERE user_id = ${p.userId}`).length;
+    const [samAccess, mayaAccess] = [await token(sam), await token(maya)];
+    // The column alone, with the session left as it was.
+    await sql`UPDATE users SET blocked_at = now() WHERE id = ${sam.userId}`;
+    expect(await liveSessions(sam)).toBeGreaterThan(0);
+    expect([await me(samAccess), await me(mayaAccess)]).toEqual([401, 200]);
+    await sql`UPDATE users SET blocked_at = NULL WHERE id = ${sam.userId}`;
+    expect([await me(samAccess), await pushes(sam), await pushes(maya)]).toEqual([200, 1, 1]);
+    await block(sam);
+    expect([await pushes(sam), await pushes(maya)]).toEqual([0, 1]);
+  });
+
+  const jwt = { JWT_SECRET: baseEnv.JWT_SECRET };
+  const elsewhere = () => `${PREFIX}elsewhere-${uniq()}@example.com`;
+
+  it("Undo this change takes the block with it: the address they go back to, and the address and Google account they leave", async () => {
+    const left = elsewhere();
+    const moved = await moveAccountEmail(sql, jwt, { userId: sam.userId, from: sam.email, to: left });
+    if (moved.kind !== "moved" || moved.changeId === null) throw new Error("the account did not move");
+    const google = `a14e-g-${uniq()}`;
+    expect((await byGooglePhone(google, left)).statusCode).toBe(200);
+    await block(sam, "abuse");
+    const refused = { status: 403, error: ACCOUNT_BLOCKED, message: accountBlockedWords("abuse") };
+    expect(read(await byCode(left))).toEqual(refused);
+    // The note's link at the old address needs no sign-in.
+    expect((await send("/v1/email-change/undo", { token: emailChangeUndoToken(jwt, moved.changeId) })).statusCode).toBe(200);
+    expect((await sql<{ email: string }[]>`SELECT email::text AS email FROM users WHERE id = ${sam.userId}`)[0]?.email).toBe(sam.email);
+    expect(read(await byCode(sam.email))).toEqual(refused);
+    expect(read(await byCode(left))).toEqual(refused);
+    expect(read(await byGooglePhone(google, left))).toEqual(refused);
+    expect(read(await byGooglePhone(google, elsewhere()))).toEqual(refused);
+    expect(read(await byGooglePhone(`a14e-g-${uniq()}`, left))).toEqual(refused);
+    // Kd finds the address they left, and unblocking the person frees it with them.
+    expect((await people(`search=${left}`)).kept).toMatchObject({ email: left, reason: "abuse" });
+    await unblock(sam);
+    expect((await people(`search=${left}`)).kept).toBeNull();
+    expect((await byCode(sam.email)).statusCode).toBe(200);
+    expect((await byGooglePhone(google, left)).statusCode).toBe(200);
+    // Somebody not blocked leaves nothing behind.
+    const mayaLeft = elsewhere();
+    const mayaMoved = await moveAccountEmail(sql, jwt, { userId: maya.userId, from: maya.email, to: mayaLeft });
+    if (mayaMoved.kind !== "moved" || mayaMoved.changeId === null) throw new Error("the account did not move");
+    expect((await send("/v1/email-change/undo", { token: emailChangeUndoToken(jwt, mayaMoved.changeId) })).statusCode).toBe(200);
+    expect((await byCode(mayaLeft)).statusCode).toBe(200);
+  });
+
+  it("a Change email landing just after the block moves nothing", async () => {
+    await block(sam);
+    expect(await moveAccountEmail(sql, jwt, { userId: sam.userId, from: sam.email, to: elsewhere() })).toEqual({ kind: "stale" });
+  });
+
+  it("another account at the same mailbox is named to Kd, and a search for the mailbox finds both", async () => {
+    const other = await makePerson("Two", sam.email.replace("@", "+two@"));
+    const row = async (search: string, p: Person) => (await people(`search=${encodeURIComponent(search)}`)).people.find((x) => x.id === p.userId);
+    expect((await row(sam.email, sam))?.sameMailbox).toEqual([other.email]);
+    expect((await row(sam.email, other))?.sameMailbox).toEqual([sam.email]);
+    expect((await people(`search=${encodeURIComponent(sam.email.replace("@", "+three@"))}`)).people.map((p) => p.id).sort()).toEqual([sam.userId, other.userId].sort());
+    expect((await row(maya.email, maya))?.sameMailbox).toEqual([]);
+    await block(sam);
+    // The other was theirs already and stays open until Kd blocks it too.
+    expect((await byCode(other.email)).statusCode).toBe(200);
+    await block(other);
+    expect((await row(sam.email, sam))?.sameMailbox).toEqual([]);
+    expect(read(await byCode(other.email))).toMatchObject({ status: 403, error: ACCOUNT_BLOCKED });
+  });
+
+  it("the owner of an address somebody else typed, and never proved, is not taken for the person blocked", async () => {
+    for (const way of ["a code", "Google"]) {
+      const email = `${PREFIX}owner-${uniq()}@example.com`;
+      const typed = (await send("/v1/auth/register", { email, password: PASSWORD, displayName: "A14e Typed" })).json<{ userId: string }>().userId;
+      await block({ userId: typed });
+      // Spelled another way it was never known to be the blocked person's either.
+      expect((await byCode(email.replace("@", "+mine@"))).statusCode).toBe(200);
+      expect((way === "a code" ? await byCode(email) : await byGooglePhone(`a14e-g-${uniq()}`, email)).statusCode).toBe(200);
+      const holders = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`;
+      expect(holders).toHaveLength(1);
+      expect(holders[0]?.id).not.toBe(typed);
+      expect(await sql`SELECT email, blocked_at IS NOT NULL AS blocked FROM users WHERE id = ${typed}`).toEqual([{ email: null, blocked: true }]);
+      expect(await liveSessions({ userId: typed })).toBe(0);
+      expect(read(await byPassword(email))).toMatchObject({ status: 401, error: "invalid_credentials" });
+      // Nor does its purge keep the owner's address blocked.
+      const typedAgain = (await send("/v1/auth/register", { email: `${PREFIX}gone-${uniq()}@example.com`, password: PASSWORD, displayName: "A14e Gone" })).json<{ userId: string }>().userId;
+      await block({ userId: typedAgain });
+      await deleteAndPurge({ userId: typedAgain });
+      expect(await sql`SELECT 1 FROM blocked_sign_ins`).toHaveLength(0);
+    }
+  });
+
+  it("Google's refusal on the website is told once, by a word only the server gives out", async () => {
+    await block(sam, "illegal");
+    const location = String((await byGoogleWeb(sam.google, sam.email)).headers.location);
+    expect(location.startsWith(`${WEB_ORIGIN}/login?error=account_blocked&why=`)).toBe(true);
+    expect(location).not.toContain("illegal");
+    expect(await googleWhy(location)).toBe(accountBlockedWords("illegal"));
+    expect(await googleWhy(location)).toBeNull();
+    expect((await send("/v1/auth/google/refused", { why: "a".repeat(64) })).statusCode).toBe(404);
+    for (const bad of [{}, { why: "illegal" }, { why: "a".repeat(64), reason: "illegal" }]) expect((await send("/v1/auth/google/refused", bad)).statusCode).toBe(400);
   });
 
   it("a stranger asking about a blocked address reads what they would of any other", async () => {
@@ -483,8 +624,14 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
 
   it("an email that does not go leaves them blocked, and Kd is told it did not", async () => {
     mailDown = true;
-    expect(await block(sam)).toMatchObject({ took: true, emailed: false });
+    expect(await block(sam, "nudity")).toMatchObject({ took: true, emailed: false, person: { block: { told: false } } });
     expect(read(await byCode(sam.email))).toMatchObject({ status: 403, error: ACCOUNT_BLOCKED });
+    // Pressed again, the email that never went goes, with that block's own reason; and only once.
+    mailDown = false;
+    expect(await block(sam, "spam")).toMatchObject({ took: false, emailed: true, person: { block: { reason: "nudity", told: true } } });
+    expect(sent.map((m) => m.text)).toEqual([expect.stringContaining("for nudity or sexual content")]);
+    expect(await block(sam, "spam")).toMatchObject({ took: false, emailed: false, person: { block: { told: true } } });
+    expect(sent).toHaveLength(1);
   });
 
   it("refused: Kd's own account, somebody who is not there, and a form that does not read", async () => {
@@ -510,6 +657,8 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     const zero = adminPeopleSummarySchema.parse((await asAdmin("/v1/admin/people/summary?zone=UTC")).json()).blocked;
     const row = async (p: Person) => (await people(`search=${p.email}`)).people[0];
     expect((await row(sam))?.owns).toEqual([{ name: "A14e Alone", alone: true }, { name: "A14e Shared", alone: false }]);
+    expect((await row(sam))?.staff).toBe(true);
+    expect((await people(`search=${PREFIX}admin`)).people[0]?.staff).toBe(false);
     expect((await people(`search=${PREFIX}admin`)).people[0]?.you).toBe(true);
     expect((await row(sam))?.you).toBe(false);
     await block(sam, "illegal", "a note");
@@ -530,6 +679,17 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     const mayaPost = randomUUID();
     await sql`INSERT INTO gym_posts (id, gym_id, author_user_id, post_key, body, by_member) VALUES (${postId}, ${gymId}, ${sam.userId}, ${randomUUID()}, 'from Sam', true), (${mayaPost}, ${gymId}, ${maya.userId}, ${randomUUID()}, 'from Maya', true)`;
     await sql`INSERT INTO gym_post_comments (gym_id, post_id, author_user_id, by_member, comment_key, body) VALUES (${gymId}, ${mayaPost}, ${sam.userId}, true, ${randomUUID()}, 'Sam says')`;
+    const mayaComment = randomUUID();
+    await sql`INSERT INTO gym_post_comments (id, gym_id, post_id, author_user_id, by_member, comment_key, body, created_at) VALUES (${mayaComment}, ${gymId}, ${mayaPost}, ${maya.userId}, true, ${randomUUID()}, 'Maya says', now() + interval '1 second')`;
+    await sql`INSERT INTO gym_post_comment_reactions (gym_id, comment_id, user_id, reaction) VALUES (${gymId}, ${mayaComment}, ${sam.userId}, ${GYM_POST_REACTIONS[0]})`;
+    const challenge = randomUUID();
+    const team = randomUUID();
+    await sql`INSERT INTO gym_challenges (id, gym_id, challenge_key, name, subject, measure, counted_by, starts_on, ends_on, who, teams) VALUES (${challenge}, ${gymId}, ${randomUUID()}, 'A14e', 'gym_visits', 'days', 'app', '2026-12-01', '2026-12-31', 'joined', 'staff')`;
+    await sql`INSERT INTO gym_challenge_teams (id, gym_id, challenge_id, name, position) VALUES (${team}, ${gymId}, ${challenge}, 'Reds', 0)`;
+    for (const p of [sam, maya]) {
+      await sql`INSERT INTO gym_challenge_people (gym_id, challenge_id, user_id) VALUES (${gymId}, ${challenge}, ${p.userId})`;
+      await sql`INSERT INTO gym_challenge_team_people (gym_id, challenge_id, team_id, user_id) VALUES (${gymId}, ${challenge}, ${team}, ${p.userId})`;
+    }
     await sql`INSERT INTO gym_post_reactions (gym_id, post_id, user_id, reaction) VALUES (${gymId}, ${mayaPost}, ${sam.userId}, ${GYM_POST_REACTIONS[0]})`;
     await sql`INSERT INTO user_pictures (id, user_id, picture_key, storage_key, content_type, byte_size, width, height) VALUES (${randomUUID()}, ${sam.userId}, ${randomUUID()}, ${`a14e/${uniq()}`}, 'image/jpeg', 100, 10, 10)`;
     await sql`UPDATE users SET date_of_birth = '1990-01-01' WHERE id IN (${sam.userId}, ${maya.userId})`;
@@ -546,21 +706,55 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
         picture: (await pictures.picturesOf(sql, gymId, maya.userId, [sam.userId], now)).length,
         board: (await boards.memberFacts(sql, gymId, sam.userId, now.toISOString())) !== null,
         invite: (await liveInvite(sql, code)) !== null,
+        commentReactions: (await comments.reactionCounts(sql, gymId, [mayaComment], maya.userId)).length,
+        joined: (await challenges.joinedCounts(sql, gymId, [challenge])).get(challenge) ?? 0,
+        inTeam: (await challenges.teamSizes(sql, gymId, [challenge])).get(team) ?? 0,
+        inApp: await challenges.inAppCount(sql, gymId),
+        mayScore: await sql.begin(async (tx) => (await challenges.inChallenge(tx, gymId, challenge, true, [sam.userId, maya.userId])).has(sam.userId)),
+        referrer: await sql.begin(async (tx) => (await referrerNow(tx, gymId, sam.userId)) !== null),
       };
     };
-    const shown = { posts: ["from Maya", "from Sam"], comments: ["Sam says"], reactions: 1, picture: 1, board: true, invite: true };
+    const shown = {
+      posts: ["from Maya", "from Sam"], comments: ["Sam says", "Maya says"], reactions: 1, picture: 1, board: true, invite: true,
+      commentReactions: 1, joined: 2, inTeam: 2, inApp: 2, mayScore: true, referrer: true,
+    };
     expect(await seen()).toEqual(shown);
     await block(sam);
-    expect(await seen()).toEqual({ posts: ["from Maya"], comments: [], reactions: 0, picture: 0, board: false, invite: false });
+    expect(await seen()).toEqual({
+      posts: ["from Maya"], comments: ["Maya says"], reactions: 0, picture: 0, board: false, invite: false,
+      commentReactions: 0, joined: 1, inTeam: 1, inApp: 1, mayScore: false, referrer: false,
+    });
     // The gym's own record of them is untouched: still a member, by name.
     expect(await sql`SELECT u.display_name FROM gym_members m JOIN users u ON u.id = m.user_id WHERE m.gym_id = ${gymId} AND m.user_id = ${sam.userId} AND m.removed_at IS NULL AND u.status = 'active'`).toEqual([{ display_name: "A14e Sam" }]);
     await unblock(sam);
     expect(await seen()).toEqual(shown);
   });
 
+  it("what they posted as a business's staff is the business's: it stays, without their name, and the name is back with them", async () => {
+    await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gymId}, ${maya.userId})`;
+    await sql`INSERT INTO gym_staff (gym_id, user_id, role) VALUES (${gymId}, ${sam.userId}, 'trainer')`;
+    const postId = randomUUID();
+    await sql`INSERT INTO gym_posts (id, gym_id, author_user_id, post_key, body, by_member) VALUES (${postId}, ${gymId}, ${sam.userId}, ${randomUUID()}, 'Closed on Friday', false)`;
+    await sql`INSERT INTO gym_post_comments (gym_id, post_id, author_user_id, by_member, comment_key, body) VALUES (${gymId}, ${postId}, ${sam.userId}, false, ${randomUUID()}, 'Until noon')`;
+    const seen = async (reader: posts.Reader) => {
+      const post = await posts.postById(sql, gymId, postId, reader);
+      const comment = (await comments.commentsPage(sql, gymId, postId, reader, null, 20))[0];
+      return [post, comment].map((w) => [w?.body, w?.authorName, w?.authorEmail, w?.authorRecordName]);
+    };
+    const named = [["Closed on Friday", "A14e Sam", sam.email, null], ["Until noon", "A14e Sam", sam.email, null]];
+    const unnamed = [["Closed on Friday", null, null, null], ["Until noon", null, null, null]];
+    for (const reader of [{ member: maya.userId }, "staff"] as const) {
+      expect(await seen(reader)).toEqual(named);
+      await block(sam);
+      expect(await seen(reader)).toEqual(unnamed);
+      await unblock(sam);
+    }
+    expect(await seen("staff")).toEqual(named);
+  });
+
   const photos = { remove: () => Promise.resolve(true), get: () => Promise.resolve(null) };
   const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
-  const deleteAndPurge = async (p: Person) => {
+  const deleteAndPurge = async (p: { userId: string }) => {
     await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${p.userId}`;
     expect(await purgeNow({ sql, log, photos }, p.userId, new Date())).toBe("purged");
   };
@@ -577,13 +771,12 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     for (const k of kept) expect(k.key_hash).toMatch(/^[0-9a-f]{64}$/);
 
     const refused = { status: 403, error: ACCOUNT_BLOCKED, message: accountBlockedWords("abuse") };
-    const elsewhere = () => `${PREFIX}elsewhere-${uniq()}@example.com`;
     expect(read(await byCode(sam.email))).toEqual(refused);
     expect(read(await byCode(sam.email.replace("@", "+x@"), "phone"))).toEqual(refused);
     expect(read(await byGooglePhone(`a14e-g-${uniq()}`, sam.email))).toEqual(refused);
     expect(read(await byGooglePhone(sam.google, elsewhere()))).toEqual(refused);
     expect(read(await byApple(sam.apple, elsewhere()))).toEqual(refused);
-    expect((await byGoogleWeb(sam.google, sam.email)).headers.location).toBe(`${WEB_ORIGIN}/login?error=account_blocked&reason=abuse`);
+    expect(await googleWhy((await byGoogleWeb(sam.google, sam.email)).headers.location)).toBe(accountBlockedWords("abuse"));
     expect(read(await send("/v1/auth/register", { email: sam.email, password: PASSWORD, displayName: "A14e Back" }))).toMatchObject({ status: 400, error: "email_taken" });
     // Refused with no account of ours to keep it for: Apple's own yes is given back.
     expect(exchanged).toContain(sam.apple);
@@ -611,6 +804,10 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     // In the days the deletion can be undone, and after them.
     await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${sam.userId}`;
     expect(await people(`search=${sam.email}`)).toMatchObject({ people: [], kept: { email: sam.email, reason: "spam" } });
+    // Spelled another way, as a sign-in refuses it.
+    const spelled = sam.email.replace("@", "+z@");
+    expect(read(await byCode(spelled))).toMatchObject({ status: 403, error: ACCOUNT_BLOCKED });
+    expect((await people(`search=${encodeURIComponent(spelled)}`)).kept).toMatchObject({ email: spelled, reason: "spam" });
     expect(await purgeNow({ sql, log, photos }, sam.userId, new Date())).toBe("purged");
     expect(await people(`search=${sam.email.toUpperCase()}`)).toMatchObject({ people: [], kept: { email: sam.email, reason: "spam" } });
     expect((await people(`search=${sam.email.slice(0, -4)}`)).kept).toBeNull();
@@ -622,15 +819,27 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     expect((await sql`SELECT 1 FROM blocked_sign_ins`).length).toBe(0);
     expect((await byGooglePhone(sam.google, sam.email)).statusCode).toBe(200);
 
-    // Lifted in the undo days, the account comes back unblocked.
+    // Lifted in the undo days, however it is spelled, the account comes back unblocked.
     await block(maya);
     await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${maya.userId}`;
-    expect((await asAdmin("/v1/admin/blocked-sign-ins/lift", { email: maya.email })).statusCode).toBe(200);
+    expect((await asAdmin("/v1/admin/blocked-sign-ins/lift", { email: maya.email.replace("@", "+z@") })).statusCode).toBe(200);
     await sql`UPDATE users SET status = 'active', deleted_at = NULL WHERE id = ${maya.userId}`;
     expect((await byCode(maya.email)).statusCode).toBe(200);
   });
 
-  it("What you did lists each block with its reason and note, and each unblock; the note goes with the account", async () => {
+  it("two accounts of one mailbox, both blocked and deleted: unblocking the address lets back in everything that was theirs", async () => {
+    const other = await makePerson("Two", sam.email.replace("@", "+two@"));
+    for (const p of [sam, other]) await block(p);
+    for (const p of [sam, other]) await deleteAndPurge(p);
+    // One address between them, two Google accounts and two Apple Accounts.
+    expect((await sql`SELECT 1 FROM blocked_sign_ins`).length).toBe(5);
+    expect((await asAdmin("/v1/admin/blocked-sign-ins/lift", { email: sam.email })).json()).toEqual({ lifted: true });
+    expect((await sql`SELECT 1 FROM blocked_sign_ins`).length).toBe(0);
+    expect((await byGooglePhone(sam.google, sam.email)).statusCode).toBe(200);
+    expect((await byApple(other.apple, elsewhere())).statusCode).toBe(200);
+  });
+
+  it("What you did lists each block with its reason and note, and each unblock; the reason and the note go with the account", async () => {
     await sql`DELETE FROM audit_log WHERE actor_user_id = ${admin.userId} AND action LIKE 'admin.%block%'`;
     await block(sam, "terms", "posted a stranger's phone number");
     await unblock(sam);
@@ -646,12 +855,12 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     await asAdmin("/v1/admin/blocked-sign-ins/lift", { email: sam.email });
     expect(await listed()).toEqual([
       { kind: "sign_in_unblocked" },
-      { kind: "person_blocked", person: null, reason: "abuse", note: "" },
+      { kind: "person_blocked", person: null, reason: null, note: "" },
       { kind: "person_unblocked", person: null },
-      { kind: "person_blocked", person: null, reason: "terms", note: "" },
+      { kind: "person_blocked", person: null, reason: null, note: "" },
     ]);
-    // The log that is kept never held the note or the address.
+    // The log that is kept never held the reason, the note or the address.
     const log14e = await sql<{ meta: unknown; target_id: string | null }[]>`SELECT meta, target_id FROM audit_log WHERE actor_user_id = ${admin.userId} AND action LIKE 'admin.%block%'`;
-    expect(JSON.stringify(log14e)).not.toMatch(/phone number|@example\.com/);
+    expect(JSON.stringify(log14e)).not.toMatch(/phone number|@example\.com|abuse|terms/);
   });
 });

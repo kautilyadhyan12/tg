@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { LEGAL_PATHS } from '@app/shared';
+import { LEGAL_PATHS, googleRefusedResponseSchema } from '@app/shared';
 import { noteIfBlocked } from '../context/blockedNotice';
 
 // P2.8 web repoint (Card 1) — auth on the NEW /v1 API with httpOnly-cookie
@@ -76,6 +76,11 @@ function oneTabAtATime(task) {
 export function refreshSession() {
   if (!refreshInFlight) {
     refreshInFlight = oneTabAtATime(() => authApi.post('/v1/auth/refresh'))
+      .catch((renewing) => {
+        // Said once by the server, so kept here, for whichever caller asked: a page's read or the console's live line.
+        noteIfBlocked(renewing?.response?.data);
+        throw renewing;
+      })
       .finally(() => { refreshInFlight = null; });
   }
   return refreshInFlight;
@@ -90,9 +95,8 @@ authApi.interceptors.response.use(
       config._retried = true;
       try {
         await refreshSession();
-      } catch (renewing) {
-        // Refresh itself failed → the session is truly gone; a block's own words go with the person to the sign-in page.
-        noteIfBlocked(renewing?.response?.data);
+      } catch {
+        // Refresh itself failed → the session is truly gone.
         redirectToLogin();
         return Promise.reject(error);
       }
@@ -129,6 +133,8 @@ export const authService = {
   // `sharedComputer`: the sign-in page's "Shared computer" tick (Kd, 2026-12-04).
   verifyCode:      (email, code, sharedComputer = false) =>
     authApi.post('/v1/auth/code/verify', sharedComputer ? { email, code, sharedComputer: true } : { email, code }),
+  // Why Google's sign-in was refused, by the word in the address the server sent this page to (14e); answered once.
+  googleRefused:   async (why) => googleRefusedResponseSchema.parse((await authApi.post('/v1/auth/google/refused', { why })).data).message,
   // Somebody is using this shared computer: its 30 minutes start again (context/sharedComputer.js).
   stillHere:       ()                 => authApi.post('/v1/auth/still-here'),
   // Confirm it's you (owner alerts, 2026-12-05): a code to the account's own address, typed by this

@@ -25,6 +25,7 @@ import {
   applePhoneSignInRequestSchema,
   confirmCodeCheckRequestSchema,
   googlePhoneSignInRequestSchema,
+  googleRefusedRequestSchema,
   phoneRefreshRequestSchema,
   type ConfirmCodeSentResponse,
   type PhoneRefreshRequest,
@@ -513,6 +514,17 @@ export function registerAuthRoutes(
     return reply.redirect(googleVerifier.authUrl(state));
   });
 
+  const GOOGLE_REFUSED_WHY_S = 120;
+  const googleRefusedWhyKey = (why: string) => `google_refused_why:${sha256Hex(why)}`;
+  app.post("/v1/auth/google/refused", async (req, reply) => {
+    const input = parseBody(googleRefusedRequestSchema, req, reply);
+    if (input === null) return;
+    const message = await deps.redis.get(googleRefusedWhyKey(input.why));
+    if (message === null) return reply.status(404).send({ error: "not_found", message: "Sign-in failed. Please try again.", requestId: req.id });
+    await deps.redis.del(googleRefusedWhyKey(input.why));
+    return reply.header("cache-control", "no-store").status(200).send({ message });
+  });
+
   // Step 2: Google redirects back with `code` + `state`.
   app.get("/v1/auth/google/callback", { onResponse: sendAlertAfterReply }, async (req, reply) => {
     if (googleVerifier === null) return loginRedirect(reply, "google_not_configured");
@@ -548,9 +560,13 @@ export function registerAuthRoutes(
       // error — a gaxios failure carries client_secret + the auth code on
       // .config, which pino's redact paths do not cover (T3 finding).
       app.log.warn({ event: "auth.google.callback_failed", reason: refusalReason(err) }, "google sign-in failed");
-      // Google said yes and the person is blocked (14e): the sign-in page says so, from the reason's own name, and the
-      // internet address is not charged for it.
-      if (err instanceof AccountBlockedError) return loginRedirect(reply, `${err.code}&reason=${err.reason}`);
+      // Google said yes and the person is blocked (14e): the sign-in page asks once, with a word only this answer has, and is
+      // told why. The internet address is not charged for it.
+      if (err instanceof AccountBlockedError) {
+        const why = mintOpaqueToken();
+        if (await deps.redis.setex(googleRefusedWhyKey(why), GOOGLE_REFUSED_WHY_S, err.message)) return loginRedirect(reply, `${err.code}&why=${why}`);
+        return loginRedirect(reply, "google_failed");
+      }
       await deps.redis.incrWithTtl(googleRefusedKey(req), GOOGLE_REFUSED_WINDOW_S);
       return loginRedirect(reply, "google_failed");
     }

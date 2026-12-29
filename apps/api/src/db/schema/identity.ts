@@ -84,6 +84,8 @@ export const personBlocks = pgTable(
     note: text("note").notNull().default(""),
     blockedAt: timestamp("blocked_at", { withTimezone: true }).notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** When the email with the reason went; null: it did not, and Kd can send it again. */
+    toldAt: timestamp("told_at", { withTimezone: true }),
   },
   (t) => [
     check("person_blocks_reason_check", sql`${t.reason} IN ('abuse','nudity','spam','illegal','terms')`),
@@ -94,8 +96,8 @@ export const personBlocks = pgTable(
   ],
 );
 
-/** The sign-ins of a blocked person whose deleted account was purged (14e, 0305): the same address, Google account or Apple
- *  Account starts no new account until `expires_at`. A hash of each and why, with no account and no name. */
+/** The sign-ins a blocked person's account has let go of (14e, 0305), by its deletion's purge or an Undo this change: the same
+ *  address, Google account or Apple Account starts no new account until `expires_at`. A hash of each and why, and no name. */
 export const blockedSignIns = pgTable(
   "blocked_sign_ins",
   {

@@ -82,9 +82,9 @@ const seenBy = (sql: SqlOrTx, reader: Reader) => sql`
 const shown = (sql: SqlOrTx) => sql`
   SELECT c.id, c.post_id, c.parent_id, c.reply_to_id, c.author_user_id AS author_id, c.by_member, c.body, c.created_at,
          c.hidden_at IS NOT NULL AS hidden,
-         CASE WHEN u.status = 'active' THEN u.display_name END AS author_name,
-         CASE WHEN u.status = 'active' THEN u.email::text END AS author_email,
-         CASE WHEN u.status = 'active' THEN nullif(btrim(e.full_name), '') END AS author_record_name
+         CASE WHEN u.status = 'active' AND u.blocked_at IS NULL THEN u.display_name END AS author_name,
+         CASE WHEN u.status = 'active' AND u.blocked_at IS NULL THEN u.email::text END AS author_email,
+         CASE WHEN u.status = 'active' AND u.blocked_at IS NULL THEN nullif(btrim(e.full_name), '') END AS author_record_name
   FROM gym_post_comments c
   LEFT JOIN users u ON u.id = c.author_user_id
   LEFT JOIN gym_members am ON am.gym_id = c.gym_id AND am.user_id = c.author_user_id AND am.removed_at IS NULL

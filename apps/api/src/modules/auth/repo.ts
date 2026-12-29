@@ -2,11 +2,11 @@
 // one_time_tokens for this module (v1 §6.2, R4.6). Every query is keyed by
 // the owning identity or an unguessable token hash — no fetch-by-id-alone of
 // tenant data leaves this file unscoped (R3.2).
-import type { Sql, TransactionSql } from "postgres";
-import { SHARED_COMPUTER_RULES, blockReasonSchema, type BlockReason, type SessionClient } from "@app/shared";
+import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
+import { BLOCKED_SIGN_IN_KEEP_DAYS, SHARED_COMPUTER_RULES, blockReasonSchema, type BlockReason, type SessionClient } from "@app/shared";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { noteSignIn, type SignInSeen } from "../signInAlerts/repo.js";
-import { blockedEmailHash, blockedLinkHash } from "./blockedKeys.js";
+import { blockedEmailHash, blockedLinkHash, keepSignInsBlocked } from "./blockedKeys.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -85,6 +85,10 @@ const userAuthColumns = (row: UserAuthDbRow): UserAuthRow => ({
   units: row.units,
 });
 
+/** Whether anybody has proved this account's address: a code, Google, Apple or the verification link (`isEmailVerified`). */
+const addressProved = (sql: SqlOrTx, userId: PendingQuery<Row[]>) => sql`
+  EXISTS (SELECT 1 FROM one_time_tokens t WHERE t.user_id = ${userId} AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL)`;
+
 /** Why this row of `users` is blocked, or null. The account's own `blocked_at` decides it; the block says why. */
 const blockReason = (sql: SqlOrTx) => sql`
   CASE WHEN users.blocked_at IS NOT NULL
@@ -146,8 +150,8 @@ export async function emailTaken(sql: Sql, email: string): Promise<boolean> {
 }
 
 /** Why no new account may start with this address or this Google or Apple link, or null: a blocked person's own, spelled another
- *  way, while they have their account (`users_blocked_idx`), or the same one after their deleted account was purged
- *  (`blocked_sign_ins`, written in the purge's own step, so an address is never free between the two). */
+ *  way, while they have their account (`users_blocked_idx`; an address nobody proved is not known to be theirs), or one their
+ *  account no longer has (`blocked_sign_ins`), written in the step that let it go, so it is never free between the two. */
 export async function blockedSignIn(
   sql: SqlOrTx,
   input: { email: string; link: { provider: string; subject: string } | null },
@@ -155,7 +159,7 @@ export async function blockedSignIn(
   const { email, link } = input;
   const rows = await sql<{ reason: string }[]>`
     SELECT ${blockReason(sql)} AS reason FROM users
-    WHERE users.trial_person_key = trial_person_key(${email}) AND users.blocked_at IS NOT NULL
+    WHERE users.trial_person_key = trial_person_key(${email}) AND users.blocked_at IS NOT NULL AND ${addressProved(sql, sql`users.id`)}
     UNION ALL
     SELECT s.reason FROM blocked_sign_ins s
     WHERE s.expires_at > now()
@@ -175,7 +179,7 @@ export type MovedEmail =
 
 /** Change email (19c), in ONE transaction: the account moves to the new address, a name that was
  *  only the old address's first part becomes the new one's, and the Google sign-in tied to the old
- *  address ends, as does an Apple sign-in linked while an earlier change could still be undone (41k-i). Only an active account still on `from` moves ("stale" otherwise: deleted, or changed
+ *  address ends, as does an Apple sign-in linked while an earlier change could still be undone (41k-i). Only an active account still on `from` moves ("stale" otherwise: deleted, blocked, or changed
  *  meanwhile by another request); an address another account took meanwhile is "taken". */
 export async function moveEmail(
   sql: Sql,
@@ -193,7 +197,7 @@ export async function moveEmail(
     return await sql.begin(async (tx): Promise<MovedEmail> => {
       const before = await tx<{ display_name: string }[]>`
         SELECT display_name FROM users
-        WHERE id = ${input.userId} AND status = 'active' AND email IS NOT DISTINCT FROM ${input.from}::citext
+        WHERE id = ${input.userId} AND status = 'active' AND blocked_at IS NULL AND email IS NOT DISTINCT FROM ${input.from}::citext
         FOR UPDATE`;
       const was = before[0];
       if (was === undefined) return { kind: "stale" };
@@ -326,6 +330,18 @@ export async function undoEmailChange(sql: Sql, tokenHash: string): Promise<Undo
         await tx`UPDATE users SET email = NULL, password_hash = NULL, hash_algo = NULL WHERE id = ${holder.id}`;
         await tx`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${holder.id} AND revoked_at IS NULL`;
       }
+      // A blocked person stays blocked where they go back to, and so does what they leave (14e): the address, and the links
+      // dropped below. Read before any of it goes.
+      await keepSignInsBlocked(
+        tx,
+        change.user_id,
+        tx`
+          SELECT 'email' AS kind, ${blockedEmailHash(tx, tx`u.email::text`)} AS key_hash FROM users u WHERE u.id = ${change.user_id} AND u.email IS NOT NULL
+          UNION ALL
+          SELECT i.provider, ${blockedLinkHash(tx, tx`i.provider`, tx`i.subject`)} FROM auth_identities i
+          WHERE i.user_id = ${change.user_id} AND (i.provider = 'google' OR (i.provider = 'apple' AND i.created_at >= ${change.created_at}::text::timestamptz))`,
+        tx`now() + make_interval(days => ${BLOCKED_SIGN_IN_KEEP_DAYS})`,
+      );
       // Back on the old address, restored if deleted, with no password: sign-in is by code, and a password
       // set through Forgot password while the stranger held the account would let them in again (item
       // 19's second security re-check, H1-c). A name that is the stranger's address's first part goes back
@@ -365,6 +381,17 @@ export async function undoEmailChange(sql: Sql, tokenHash: string): Promise<Undo
     if (isUniqueViolation(err)) return { kind: "taken" };
     throw err;
   }
+}
+
+/** An address somebody has just proved, held by a blocked account that never proved it (a password set at sign-up by whoever typed
+ *  it): that account gives it up, as `undoEmailChange` takes one from such a holder, and stays blocked. False, with nothing
+ *  changed, where the address is the account's own. */
+export async function releaseUnproved(sql: Sql, userId: string, email: string): Promise<boolean> {
+  const rows = await sql<{ id: string }[]>`
+    UPDATE users SET email = NULL, password_hash = NULL, hash_algo = NULL
+    WHERE id = ${userId} AND email = ${email} AND status = 'active' AND blocked_at IS NOT NULL AND NOT ${addressProved(sql, sql`users.id`)}
+    RETURNING id`;
+  return rows.length > 0;
 }
 
 /** The account an access token names, while it is active, not blocked, and the sign-in session the token was issued
