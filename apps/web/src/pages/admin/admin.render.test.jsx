@@ -1,6 +1,5 @@
 // The admin page (ROADMAP Stage 2 item 14a-i), drawn: its own door (a fresh code, then Kd's
-// password), never a line in a gym's menu; ticked people get the number he picks after a box names
-// them; what happened is said in one line. The server's own refusal of everybody else, and the
+// password), never a line in a gym's menu; how each person has the app, and nothing that gives them more. The server's own refusal of everybody else, and the
 // door's rules, are `apps/api/test/admin.routes.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -14,10 +13,7 @@ vi.mock('../../api/adminApi', () => ({
     lock: vi.fn(),
     people: vi.fn(),
     peopleSummary: vi.fn(),
-    givePro: vi.fn(),
-    takeBackPro: vi.fn(),
     changes: vi.fn(),
-    setLimits: vi.fn(),
     personDays: vi.fn(),
     day: vi.fn(),
     websites: vi.fn(),
@@ -42,15 +38,14 @@ const person = (name, over = {}) => ({
   signedUpAt: '2026-11-08T09:00:00.000Z',
   lastSeenAt: null,
   own: null,
-  giftUntil: null,
   gyms: [],
-  mealScans: { window: 'month', limit: 3, yours: false },
-  routePlans: { window: 'month', limit: 2, yours: false },
+  mealScans: { window: 'month', limit: 3 },
+  routePlans: { window: 'month', limit: 2 },
   ...over,
 });
 const asha = person('Asha', { id: 'a1' });
-const ben = person('Ben', { id: 'b1', gyms: ['Iron Gym'], mealScans: { window: 'day', limit: 15, yours: true } });
-const chen = person('Chen', { id: 'c1', own: { interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z' }, mealScans: { window: 'day', limit: 15, yours: false } });
+const ben = person('Ben', { id: 'b1', gyms: ['Iron Gym'], mealScans: { window: 'day', limit: 15 } });
+const chen = person('Chen', { id: 'c1', own: { interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z' }, mealScans: { window: 'day', limit: 15 } });
 
 function draw(path = '/admin') {
   return render(
@@ -70,8 +65,7 @@ beforeEach(() => {
   vi.mocked(adminService.door).mockResolvedValue(OPEN);
   vi.mocked(adminService.reports).mockResolvedValue({ reports: [], more: false });
   vi.mocked(adminService.people).mockResolvedValue({ people: [asha, ben, chen], next: null });
-  vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, gift: 3, business: 800, free: 425, aiCostMicro: 4123456 });
-  vi.mocked(adminService.setLimits).mockResolvedValue({ changed: 2, unchanged: 0, notFound: 0 });
+  vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, business: 800, free: 425, aiCostMicro: 4123456 });
 });
 afterEach(() => {
   cleanup();
@@ -381,59 +375,9 @@ describe('the admin page', () => {
     expect(rows.map((r) => r.textContent)).toEqual([
       'NameEmailSigned upLast seenPlanMeal scansRoute plansDays',
       'Ashaasha@gmail.com8 Nov 2026Not recordedFree3 a month2 a monthDays',
-      'Benben@gmail.com8 Nov 2026Not recordedCovered by Iron Gym15 a day · set by you2 a monthDays',
+      'Benben@gmail.com8 Nov 2026Not recordedCovered by Iron Gym15 a day2 a monthDays',
       'Chenchen@gmail.com8 Nov 2026Not recordedPro, paid monthly on Google Play, renews 14 Jan 202715 a day2 a monthDays',
     ]);
-  });
-
-  it('ticked people get your number after a box names who changes and who does not; one line says what happened', async () => {
-    draw();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tick Asha' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Ben' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Chen' }));
-    expect(screen.getByText('3 people ticked')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Set meal scans' }));
-    const box = screen.getByRole('dialog', { name: 'Check before saving' });
-    expect(within(box).getByText('Give 2 people 15 meal scans a day?')).toBeTruthy();
-    expect(within(box).getByText('Asha and Chen')).toBeTruthy();
-    expect(within(box).getByText('No change for Ben: already 15 a day.')).toBeTruthy();
-    expect(adminService.setLimits).not.toHaveBeenCalled();
-    fireEvent.click(within(box).getByRole('button', { name: 'Yes, save' }));
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', '2 people now have 15 meal scans a day. 1 person already had it.');
-    expect(adminService.setLimits).toHaveBeenCalledWith({ userIds: ['a1', 'c1'], feature: 'meal_scan', perDay: 15 });
-    await waitFor(() => expect(adminService.people).toHaveBeenCalledTimes(2));
-  });
-
-  it('any number from 0 to 100, for route plans too, and Cancel changes nobody', async () => {
-    draw();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tick Asha' }));
-    const what = screen.getByRole('combobox', { name: 'Change' });
-    const howMany = screen.getByRole('combobox', { name: /^to/ });
-    expect(within(howMany).getAllByRole('option').map((o) => o.textContent)).toEqual(Array.from({ length: 101 }, (_x, n) => String(n)));
-    fireEvent.change(what, { target: { value: 'route_gen' } });
-    fireEvent.change(howMany, { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Set route plans' }));
-    expect(screen.getByText('Give 1 person 0 route plans a day?')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(adminService.setLimits).not.toHaveBeenCalled();
-  });
-
-  it("back to their plan's number: only those on your number change; nobody to change offers no Save", async () => {
-    vi.mocked(adminService.setLimits).mockResolvedValue({ changed: 1, unchanged: 0, notFound: 0 });
-    draw();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tick Ben' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Asha' }));
-    fireEvent.click(screen.getByRole('button', { name: "Back to their plan's number" }));
-    expect(screen.getByText("Put 1 person back on their plan's meal scans?")).toBeTruthy();
-    expect(screen.getByText("No change for Asha: already on their plan's meal scans.")).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, save' }));
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', "1 person is back on their plan's meal scans. 1 person already had it.");
-    expect(adminService.setLimits).toHaveBeenCalledWith({ userIds: ['b1'], feature: 'meal_scan', perDay: null });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Asha' }));
-    fireEvent.click(screen.getByRole('button', { name: "Back to their plan's number" }));
-    expect(screen.getByText('Nobody to change.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Yes, save' })).toBeNull();
   });
 
   it('searches by name or email, and Show more adds the next page', async () => {
@@ -455,18 +399,12 @@ describe('the admin page', () => {
   });
 });
 
-describe('who pays, and KWAZO Pro free from Kd (14c)', () => {
-  const tick = async (...names) => {
-    for (const name of names) fireEvent.click(await screen.findByRole('checkbox', { name: `Tick ${name}` }, SLOW));
-  };
-  const give = () => screen.getByRole('button', { name: 'Give KWAZO Pro free' });
-
-  it('above the list: how many have the app each way, and the AI cost; pressing one shows only those people, and unticks', async () => {
+describe('how each person has the app (14c)', () => {
+  it('above the list: how many have the app each way, and the AI cost; pressing one shows only those people', async () => {
     draw();
-    await tick('Asha');
-    const group = screen.getByRole('group', { name: 'Show people by plan' });
+    const group = await screen.findByRole('group', { name: 'Show people by plan' }, SLOW);
     await within(group).findByTestId('count-everyone');
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Everyone1,240', 'Paying12', 'Pro free from you3', 'Covered by a business800', 'Free425']);
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Everyone1,240', 'Paying12', 'Covered by a business800', 'Free425']);
     expect(screen.getByText('AI cost this month:').textContent).toBe('AI cost this month: $4.12');
     expect(adminService.peopleSummary).toHaveBeenCalledWith({ zone: myZone() });
     vi.mocked(adminService.people).mockResolvedValue({ people: [chen], next: null });
@@ -474,108 +412,21 @@ describe('who pays, and KWAZO Pro free from Kd (14c)', () => {
     await waitFor(() => expect(adminService.people).toHaveBeenLastCalledWith({ search: '', plan: 'paying' }));
     await waitFor(() => expect(screen.queryByText('Asha')).toBeNull());
     expect(within(group).getByRole('button', { name: /^Paying/ }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.queryByText('1 person ticked')).toBeNull();
-    // Nobody of a kind says so, and what to do.
+    // Nobody of a kind says so.
     vi.mocked(adminService.people).mockResolvedValue({ people: [], next: null });
-    fireEvent.click(within(group).getByRole('button', { name: /^Pro free from you/ }));
-    expect(await screen.findByText('Nobody has KWAZO Pro free from you. Tick people and press Give KWAZO Pro free.')).toBeTruthy();
+    fireEvent.click(within(group).getByRole('button', { name: /^Covered/ }));
+    expect(await screen.findByText('Nobody is covered by a business yet.')).toBeTruthy();
   });
 
-  it('THE WORST THING: only the ticked people who are named in the box are given it, for the days picked, and only after the box', async () => {
-    vi.mocked(adminService.givePro).mockResolvedValue({ given: [{ id: 'b1', until: '2027-01-28T10:00:00.000Z' }], hadOwn: 0, notFound: 0 });
+  it('nothing on the page gives a person anything: no tick, no number, no Pro (Kd, 2026-12-29)', async () => {
     draw();
-    await tick('Ben', 'Chen');
-    fireEvent.change(screen.getByRole('combobox', { name: 'KWAZO Pro free for' }), { target: { value: '30' } });
-    fireEvent.click(give());
-    const box = screen.getByRole('dialog', { name: 'Check before giving' });
-    expect(within(box).getByText('Give 1 person KWAZO Pro free for 30 days?')).toBeTruthy();
-    expect(within(box).getByText(/^Ben: until \d+ \w+ \d{4}\.$/)).toBeTruthy();
-    expect(within(box).getByText('No change for Chen: already paying for KWAZO Pro.')).toBeTruthy();
-    expect(box.textContent).not.toContain('Asha');
-    expect(adminService.givePro).not.toHaveBeenCalled();
-    fireEvent.click(within(box).getByRole('button', { name: 'Give KWAZO Pro free' }));
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Ben now has KWAZO Pro free until 28 Jan 2027.');
-    expect(adminService.givePro).toHaveBeenCalledTimes(1);
-    expect(adminService.givePro).toHaveBeenCalledWith({ pressId: expect.stringMatching(/^[0-9a-f-]{36}$/), userIds: ['b1'], days: 30 });
-    // The list and the counts are read again.
-    await waitFor(() => expect(adminService.people).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(adminService.peopleSummary).toHaveBeenCalledTimes(2));
+    await screen.findByText('Asha', {}, SLOW);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.queryAllByRole('combobox')).toEqual([]);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent).filter((w) => /give|set|take back|tick/i.test(w))).toEqual([]);
   });
 
-  it('his own number of days: 1 to 365, anything else is refused with a word and gives nothing', async () => {
-    draw();
-    await tick('Asha');
-    fireEvent.change(screen.getByRole('combobox', { name: 'KWAZO Pro free for' }), { target: { value: 'other' } });
-    const days = screen.getByLabelText(/^How many days/);
-    for (const bad of ['', '0', '366', '1.5', '-3', 'ten', '1e2']) {
-      fireEvent.change(days, { target: { value: bad } });
-      fireEvent.click(give());
-      expect(screen.getByRole('alert').textContent).toBe('Type a number of days from 1 to 365.');
-      expect(screen.queryByRole('dialog')).toBeNull();
-    }
-    fireEvent.change(days, { target: { value: '45' } });
-    fireEvent.click(give());
-    expect(screen.getByText('Give 1 person KWAZO Pro free for 45 days?')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(adminService.givePro).not.toHaveBeenCalled();
-  });
-
-  it('a lost answer: the box stays and says so; pressed again it is the same press, so the days are not added twice', async () => {
-    vi.mocked(adminService.givePro)
-      .mockRejectedValueOnce(new Error('Network Error'))
-      .mockResolvedValue({ given: [{ id: 'a1', until: '2027-01-13T10:00:00.000Z' }], hadOwn: 0, notFound: 0 });
-    draw();
-    await tick('Asha');
-    fireEvent.click(give());
-    const press = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Give KWAZO Pro free' });
-    fireEvent.click(press());
-    expect((await screen.findByRole('alert')).textContent).toBe("We couldn't tell whether that was saved. Press Give KWAZO Pro free again: the days are never added twice.");
-    fireEvent.click(press());
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Asha now has KWAZO Pro free until 13 Jan 2027.');
-    const [first, second] = vi.mocked(adminService.givePro).mock.calls.map(([body]) => body.pressId);
-    expect(second).toBe(first);
-    // A new press is a new gift.
-    await tick('Asha');
-    fireEvent.click(give());
-    fireEvent.click(press());
-    await waitFor(() => expect(adminService.givePro).toHaveBeenCalledTimes(3));
-    expect(vi.mocked(adminService.givePro).mock.calls[2][0].pressId).not.toBe(first);
-  });
-
-  it('Take back is there once somebody ticked has it free; the box says whose stops and what stays', async () => {
-    const maya = person('Maya', { id: 'm1', giftUntil: '2027-01-28T10:00:00.000Z' });
-    vi.mocked(adminService.people).mockResolvedValue({ people: [asha, maya], next: null });
-    vi.mocked(adminService.takeBackPro).mockResolvedValue({ takenBack: 1, hadNone: 0, notFound: 0 });
-    draw();
-    await tick('Asha');
-    expect(screen.queryByRole('button', { name: 'Take back KWAZO Pro' })).toBeNull();
-    await tick('Maya');
-    fireEvent.click(screen.getByRole('button', { name: 'Take back KWAZO Pro' }));
-    const box = screen.getByRole('dialog', { name: 'Check before taking back' });
-    expect(within(box).getByText('Take back KWAZO Pro from 1 person?')).toBeTruthy();
-    expect(within(box).getByText('Maya: it would have ended on 28 Jan 2027.')).toBeTruthy();
-    expect(within(box).getByText('It stops now. Anything they bought at a store stays.')).toBeTruthy();
-    expect(within(box).getByText('No change for Asha: nothing free from you to take back.')).toBeTruthy();
-    fireEvent.click(within(box).getByRole('button', { name: 'Take back KWAZO Pro' }));
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'KWAZO Pro free from you has stopped for Maya.');
-    expect(adminService.takeBackPro).toHaveBeenCalledWith({ userIds: ['m1'] });
-  });
-
-  it('more than five names: See all names every person who will change', async () => {
-    const many = ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus'].map((name, i) => person(name, { id: `p${String(i)}` }));
-    vi.mocked(adminService.people).mockResolvedValue({ people: many, next: null });
-    draw();
-    await screen.findByText('Gus', {}, SLOW);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick everybody shown' }));
-    fireEvent.click(give());
-    const box = screen.getByRole('dialog');
-    expect(box.textContent).toContain('Ann, Bob, Cat, Dan, Eve and 2 more');
-    fireEvent.click(within(box).getByRole('button', { name: 'See all' }));
-    expect(box.textContent).toContain('Ann, Bob, Cat, Dan, Eve, Fay and Gus');
-  });
-
-  it('back at the window the list and the counts are read again, but never under somebody ticked', async () => {
+  it("back at the window the list and the counts are read again, but not under somebody's open days", async () => {
     draw();
     await screen.findByText('Asha');
     await screen.findByTestId('count-everyone');
@@ -583,7 +434,9 @@ describe('who pays, and KWAZO Pro free from Kd (14c)', () => {
     fireEvent.focus(window);
     await waitFor(() => expect(adminService.people).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(adminService.peopleSummary).toHaveBeenCalledTimes(2));
-    await tick('Asha');
+    vi.mocked(adminService.personDays).mockResolvedValue(benDays);
+    fireEvent.click(await daysButton('Ben'));
+    await screen.findByRole('region', { name: "Ben's days" }, SLOW);
     spy.mockReturnValue(Date.now() + 10000);
     fireEvent.focus(window);
     await waitFor(() => expect(adminService.peopleSummary).toHaveBeenCalledTimes(3));
@@ -592,16 +445,15 @@ describe('who pays, and KWAZO Pro free from Kd (14c)', () => {
   });
 
   it('What you did: each change with when and whose email, newest first; Show more; nothing yet says so', async () => {
-    const change = (id, over) => ({ id, at: '2026-12-29T09:40:00.000Z', kind: 'pro_given', person: { name: 'Maya', email: 'maya@gmail.com' }, days: 30, until: '2027-01-28T10:00:00.000Z', ...over });
     vi.mocked(adminService.changes)
-      .mockResolvedValueOnce({ changes: [change('9'), { id: '8', at: '2026-12-29T09:30:00.000Z', kind: 'website_taken_down', business: 'Iron House' }], next: '8' })
+      .mockResolvedValueOnce({ changes: [{ id: '9', at: '2026-12-29T09:40:00.000Z', kind: 'website_put_back', business: 'Iron House' }, { id: '8', at: '2026-12-29T09:30:00.000Z', kind: 'website_taken_down', business: 'Iron House' }], next: '8' })
       .mockResolvedValueOnce({ changes: [{ id: '7', at: '2026-12-28T09:30:00.000Z', kind: 'limit', person: { name: 'Leo', email: 'leo@gmail.com' }, feature: 'meal_scan', perDay: 15 }], next: null });
     draw();
     fireEvent.click(await screen.findByRole('button', { name: 'What you did' }, SLOW));
     const table = await screen.findByRole('table', {}, SLOW);
     const shown = () => rowTexts(table).map((r) => r.slice(1));
     expect(shown()).toEqual([
-      ['Gave Maya KWAZO Pro free for 30 days, until 28 Jan 2027', 'maya@gmail.com'],
+      ['Put the website of Iron House back online', ''],
       ['Took down the website of Iron House', ''],
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));

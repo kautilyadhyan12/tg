@@ -151,15 +151,8 @@ export async function packRecordClaim(sql: SqlOrTx, recordId: string): Promise<s
   return rows[0]?.user_id ?? null;
 }
 
-/** Kd set this person's photo scans a day on the admin page (`usage_limits`, ROADMAP Stage 2 item 14a-i): what he sets
- *  is what they get (Kd, 2026-11-08), so no extra scan is spent and no pack offered (21i-i round one's H1). */
-export async function scansSetByKd(sql: SqlOrTx, userId: string): Promise<boolean> {
-  const rows = await sql<{ one: number }[]>`SELECT 1 AS one FROM usage_limits WHERE user_id = ${userId} AND meal_scans_a_day IS NOT NULL`;
-  return rows.length > 0;
-}
-
-/** Spends one extra scan, with the scan's own row in metered_uses, when the person has one left, has made fewer than
- *  `MOST_SCANS_A_DAY` scans today, and Kd has not set their scans himself: the use's id, or null. `scannedBefore`: today's
+/** Spends one extra scan, with the scan's own row in metered_uses, when the person has one left and has made fewer
+ *  than `MOST_SCANS_A_DAY` scans today: the use's id, or null. `scannedBefore`: today's
  *  scans before this one, when the caller's counter holds the day (a plan counted by the day, its count one atomic Redis
  *  step), null when it does not (the month's, a free trial's). The larger of it and the day's rows in metered_uses is
  *  today's count: a counter that began in the middle of the day, as on the day a business's free trial becomes its plan,
@@ -170,7 +163,6 @@ export async function scansSetByKd(sql: SqlOrTx, userId: string): Promise<boolea
 export async function spendScan(sql: Sql, input: { userId: string; now: Date; scannedBefore: number | null; countedIn: string }): Promise<string | null> {
   return await sql.begin(async (tx) => {
     await lockPacks(tx, input.userId);
-    if (await scansSetByKd(tx, input.userId)) return null;
     const today = Math.max(input.scannedBefore ?? 0, await scannedToday(tx, input.userId, input.now));
     if (today >= MOST_SCANS_A_DAY) return null;
     const rows = await tx<{ left: number }[]>`

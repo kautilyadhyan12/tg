@@ -16,7 +16,6 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt } from "./common.js";
-import { users } from "./identity.js";
 
 export const plans = pgTable(
   "plans",
@@ -151,15 +150,15 @@ export const subscriptions = pgTable(
     /** A new owner's plan chosen before the handed-over plan it follows ended (4b-vi-a, migration
      *  `0145`): its first payment is at that plan's end, which then ends in our records. */
     followsSubscriptionId: uuid("follows_subscription_id"),
-    /** Which store sold a plan bought in the app (21e-ii, migration `0279`): Google Play, the App
-     *  Store, or Kd's own gift from RevenueCat's dashboard. Null on every other row. The phone says
-     *  where it is managed by it, and a gift does not renew. */
+    /** Which store sold a plan bought in the app (21e-ii, migration `0279`): Google Play or the App
+     *  Store, the only two that do (`0303`). Null on every other row. The phone says where it is
+     *  managed by it. */
     store: text("store"),
     createdAt: createdAt(),
   },
   (t) => [
     check("subscriptions_owner_type_check", sql`${t.ownerType} IN ('user','gym')`),
-    check("subscriptions_store_check", sql`${t.store} IS NULL OR (${t.provider} = 'revenuecat' AND ${t.store} IN ('play_store','app_store','promotional'))`),
+    check("subscriptions_store_check", sql`${t.store} IS NULL OR (${t.provider} = 'revenuecat' AND ${t.store} IN ('play_store','app_store'))`),
     check(
       "subscriptions_status_check",
       sql`${t.status} IN ('trialing','active','past_due','canceled','expired')`,
@@ -249,31 +248,6 @@ export const secondTrialCodes = pgTable(
     check("second_trial_codes_person_hash_check", sql`${t.personHash} ~ '^[0-9a-f]{64}$'`),
     check("second_trial_codes_expires_check", sql`${t.expiresAt} > ${t.createdAt}`),
     check("second_trial_codes_used_check", sql`(${t.usedAt} IS NULL) = (${t.subscriptionId} IS NULL)`),
-  ],
-);
-
-/** KWAZO Pro free from Kd (ROADMAP Stage 2 item 14c, migration `0303`): one row for each person of a press on the admin
- *  page, never a `subscriptions` row (a person has one live one, and a purchase must always be able to be written). It ends
- *  by itself at `ends_at`; `taken_back_at` ends it at once. */
-export const proGifts = pgTable(
-  "pro_gifts",
-  {
-    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-    pressId: uuid("press_id").notNull(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    days: smallint("days").notNull(),
-    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
-    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
-    takenBackAt: timestamp("taken_back_at", { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    unique("pro_gifts_user_press_uq").on(t.userId, t.pressId),
-    check("pro_gifts_days_check", sql`${t.days} BETWEEN 1 AND 365`),
-    check("pro_gifts_ends_check", sql`${t.endsAt} > ${t.startsAt}`),
-    index("pro_gifts_user_ends_idx").on(t.userId, t.endsAt).where(sql`${t.takenBackAt} IS NULL`),
   ],
 );
 

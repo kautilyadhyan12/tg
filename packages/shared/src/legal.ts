@@ -505,7 +505,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("3.19. Payments to Fitness Businesses"),
           p("When you pay a fitness business or save a card for it in the Application, you enter your card details in Square's own form, and they are held by Square. KWAZO keeps the card's brand, last four digits, and expiry date, so that you and the business can recognize it, and keeps the memberships and other items you buy from the business, with their payments and receipts, as records of that business (Section 7.6)."),
           h3("3.20. KWAZO Plans and Extra Photo Scans Bought in the Application"),
-          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features. KWAZO may also give a user KWAZO Pro free of charge for a number of days; KWAZO then keeps the days it was given for. A member of a fitness business that uses KWAZO can also buy extra photo scans in the Application in the same way; KWAZO keeps each purchase (how many scans, when, from which store, and any refund the store reports) and each extra scan used, so that the scans are counted correctly. When you open KWAZO Pro, or the box that sells extra photo scans, in the Application, the Application connects to RevenueCat with an identifier that KWAZO creates for your purchases and uses for nothing else, so that a purchase is recorded as yours, and does so again each time the Application starts on that device; RevenueCat also receives your device's IP address, from which it finds your country. The Application does not send RevenueCat your name, your email address, or identifiers of your device. When your account is permanently deleted, KWAZO asks RevenueCat to delete its record of you."),
+          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features. A member of a fitness business that uses KWAZO can also buy extra photo scans in the Application in the same way; KWAZO keeps each purchase (how many scans, when, from which store, and any refund the store reports) and each extra scan used, so that the scans are counted correctly. When you open KWAZO Pro, or the box that sells extra photo scans, in the Application, the Application connects to RevenueCat with an identifier that KWAZO creates for your purchases and uses for nothing else, so that a purchase is recorded as yours, and does so again each time the Application starts on that device; RevenueCat also receives your device's IP address, from which it finds your country. The Application does not send RevenueCat your name, your email address, or identifiers of your device. When your account is permanently deleted, KWAZO asks RevenueCat to delete its record of you."),
         ],
       },
       {
@@ -650,7 +650,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Email address.",
             "Account registration or sign-up date.",
             "Most recent visit or activity.",
-            "Subscription or plan information, including the store a plan was bought from, whether it renews, the date it renews or ends, and any KWAZO Pro given free of charge.",
+            "Subscription or plan information, including the store a plan was bought from, whether it renews, and the date it renews or ends.",
             "Time spent using the Application.",
             "Meal-scanning and route-planning usage, and the daily limits that apply to them.",
             "The cost to KWAZO of each user's meal scans and route plans.",
@@ -658,7 +658,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The businesses they belong to.",
             "Their device's time zone.",
           ),
-          p("KWAZO keeps a record of each change its personnel make on that page to a user's account, such as a daily limit set or KWAZO Pro given free of charge, with the date it was made."),
+          p("KWAZO keeps a record of each change its personnel make on that page, with the date it was made."),
           p("The administration page does not include the content of what a user records, such as:"),
           list(
             "Responses to health-related screening questions.",

@@ -55,11 +55,9 @@ export const DIRECT_DELETE_TABLES = [
   "gym_run_plan_starts",
   // The person's own maximum heart rate (migration 0238, 37f-ii-a): their own, deleted and exported.
   "user_heart_max",
-  // Kd's own number of meal scans or route plans a day for the person (migration 0226, ROADMAP
-  // Stage 2 item 14a-i): about them, so deleted and exported with their own records.
+  // Kd's own number of meal scans or route plans a day for the person (migration 0226): emptied for good by 0303 (Kd,
+  // 2026-12-29), and dropped by 14d's migration, with its lines here, in `repo.ts` and in `exportRepo.ts`.
   "usage_limits",
-  // KWAZO Pro free from Kd (migration 0303, ROADMAP Stage 2 item 14c): the days each person was given, deleted and exported.
-  "pro_gifts",
   // The admin door's password hash (migration 0226, 14a-i): deleted, never exported.
   "admin_passwords",
   // The minutes the app was open each day, and each meal scan and route plan used, with when

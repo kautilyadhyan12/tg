@@ -224,7 +224,6 @@ d("DPDP data export (real Postgres)", () => {
     await sql`INSERT INTO gym_run_plan_starts (user_id, gym_id, plan_id, reached_on) VALUES (${userId}, ${postGymId}, ${runPlan[0]?.id ?? ""}, current_date)`;
     await sql`INSERT INTO user_heart_max (user_id, bpm) VALUES (${userId}, 187)`;
     await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${userId}, 15)`;
-    await sql`INSERT INTO pro_gifts (press_id, user_id, days, starts_at, ends_at) VALUES (gen_random_uuid(), ${userId}, 15, now(), now() + interval '15 days')`;
     await sql`INSERT INTO admin_passwords (user_id, password_hash, hash_algo) VALUES (${userId}, 'not-a-real-hash', 'argon2id')`;
     await sql`INSERT INTO app_minutes (user_id, day, minutes, zone) VALUES (${userId}, current_date, 12, 'Asia/Kolkata')`;
     await sql`INSERT INTO step_days (user_id, day, steps, source, zone, read_at) VALUES (${userId}, current_date, 6240, 'health_connect', 'Asia/Kolkata', now())`;

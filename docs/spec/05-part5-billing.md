@@ -340,7 +340,7 @@ answers 200, and drops the dashboard's `TEST` and anything naming nobody of
 ours (since 21e-v an id of ours is a person's store id exactly as Postgres writes it). The
 record is read through entitlement `pro`: its product is
 `kwazo_pro:monthly` (`pro_us_m`, $7.99, ₹199 in India) or `kwazo_pro:yearly` (`pro_us_y`,
-$69.99, ₹1,499 in India), or Kd's own dashboard grant `rc_promo_pro_<duration>`; any other
+$69.99, ₹1,499 in India); a plan given in RevenueCat's dashboard (`rc_promo_…`) counts as no purchase (14c); any other
 product, or a plan with no end, changes nothing and is logged as an error.
 The plan ends at the store's date, or at the end of the store's grace
 while a payment is retried (`past_due`); a refund ends it at once; a cancel
@@ -365,13 +365,12 @@ Paid once (Kd, 2026-12-09 and 2026-12-15, `rulings/2026-12-15-21i-i.md`); what i
 21l's, below (as first built: 100 for ₹49, to a member of a business on India's price list alone). Read
 from the same RevenueCat record, in the same locked step as the plan above, from `non_subscriptions`: each
 purchase from Google Play or the App Store gives its product's scans once, by RevenueCat's own purchase id
-(`scan_packs`, unique); the Test Store and a gift give none; a purchase that does not parse gives
+(`scan_packs`, unique); the Test Store and a plan given in RevenueCat's dashboard give none; a purchase that does not parse gives
 nothing, lets none be taken back (21l), and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
 is refunded: it takes back what that pack has unused, packs spent oldest first, so a refund never reaches
 another pack's scans; one back in a newer answer is given back. That RevenueCat takes a refunded purchase out
 of the list, and keeps a consumed one in it, is UNVERIFIED (its documents do not say): 21i-iii proves both with
-a licence tester's real purchase on release day, before any tester can buy. Where Kd set a person's scans on the admin page, no
-extra scan is spent and no pack offered: what he sets is what they get. Whose a record is follows the plan's rule,
+a licence tester's real purchase on release day, before any tester can buy. Whose a record is follows the plan's rule,
 a pack holding a record as a plan does. Spending (`quotas/service.ts`): once the day's own scans are used,
 one extra scan, with its own row beside the scan's `metered_uses` row (`scan_pack_uses`), under the person's
 lock, never past 15 scans in a day (UTC, as the scan counter's day); a failed scan gives it back with its
@@ -410,7 +409,7 @@ Pro there; a member of a business never is (Kd, 2026-12-13).
 **As built (ROADMAP Stage 5 41l, 2026-12-16; `packages/shared/src/storePlans.ts`): the App Store.** A product counts only
 by the name its own store sells it under (`storePlanCode`): Google Play's `kwazo_pro:monthly` and `kwazo_pro:yearly`, the
 App Store's `kwazo_pro_monthly` and `kwazo_pro_yearly` (App Store Connect's subscription group KWAZO Pro, which has no base
-plans), Kd's gift `rc_promo_pro_<duration>`. Google's name said to be sold by the App Store, or the other way, gives nothing,
+plans). Google's name said to be sold by the App Store, or the other way, gives nothing,
 as the Mac App Store and the Test Store do. Everything else is 21e-i's: the same webhook, record, rule and row, with
 `subscriptions.store` `app_store`; Apple's Billing Grace Period read as `past_due`, its refund ending the plan at once, a
 move to the yearly within the group a plan change. Apple's sandbox (TestFlight's testers, Apple's reviewers) gives the plan,
@@ -456,18 +455,13 @@ app store" with deep links. Restore Purchases wired on login and on
 paywall. This pair of guards is the entire defense against double-paying,
 and it's tested in §14.
 
-**As built (ROADMAP Stage 2 item 14c, 2026-12-29; `apps/api/src/modules/proGifts`): KWAZO Pro free from Kd.** On his admin
-page Kd ticks people and gives each KWAZO Pro for 15 days, 30 days or a number he types, 1 to 365 (Kd, 2026-12-29,
-`rulings/2026-12-29-14-admin-control-plan.md`, `rulings/2026-12-29-14c.md`). Kept on our own server in `pro_gifts`, one row
-for each person of a press, never as a `subscriptions` row: a person has one live one, and a purchase must always be able to
-be written. The plan check reads it as a plan of the person's own with the individual plan's document (`pro_us_m`), in one more
-arm of §4.1's query. It ends by itself: every read asks the clock, and nothing runs to end it (the 60-second cache is the
-longest it can outlive its end). Given again while it runs, the days start where the last ones end. Take back ends it now and
-touches nothing bought. Somebody who holds a live plan of their own is left as they are, since a gift would not stop the store
-charging them. `press_id` names a press, so one sent twice gives the days once. The phone is told of it as a gift
-(`from: "gift"`, "Ends"), but a plan the person bought that renews, waits for a payment or runs at least as long is shown in
-its place (`shownOwn`). RevenueCat's own gift, `rc_promo_pro_<duration>`, keeps working, and the admin page reads it as free
-from Kd too; it is taken back in RevenueCat. Every change made on the admin page is in `audit_log` and listed by What you did.
+**One way only (Kd, 2026-12-29, `rulings/2026-12-29-14c.md`; ROADMAP Stage 2 item 14c).** A person has KWAZO Pro by buying
+it in the app, through Google Play or the App Store. KWAZO gives nobody KWAZO Pro, more scans or more features, on either
+phone: Apple's rule 3.1.1 says *"Apps may not use their own mechanisms to unlock content or functionality"*, and only what a
+store's written rule plainly allows is built. So a plan given in RevenueCat's dashboard counts as no purchase
+(`COUNTED_STORES`), and Kd's own numbers of scans and route plans for a person (14a-i) are gone: everybody has what their plan
+gives. Businesses' own codes (§6.2) are not touched by this. The admin page says how each person has the app, counts and
+filters each kind, and lists every change Kd made there from `audit_log` (What you did).
 
 ## 6. Trials & pilot codes
 
@@ -556,8 +550,7 @@ flagged, manual review before any new subscription.
 
 Single choke point = Part 4 §4.1 resolver · Redis cache 60 s · **bust
 triggers** (exhaustive): any §3 transition · `gym_members` insert/removal
-· `plans.entitlements` edit (admin) · `pending_plan_id` application ·
-KWAZO Pro free from Kd given or taken back (14c).
+· `plans.entitlements` edit (admin) · `pending_plan_id` application.
 Clients read `GET /v1/me/entitlements` (ETag; returns effective doc +
 `source: own|org|free` + `renewsAt`) to *shape UI*; the server re-derives
 on every gated request regardless — client entitlements are a hint, never

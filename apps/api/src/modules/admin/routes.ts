@@ -11,14 +11,11 @@ import type { Sql } from "postgres";
 import {
   adminChangesQuerySchema,
   adminDayQuerySchema,
-  adminGiveProRequestSchema,
   adminPagesQuerySchema,
   adminPasswordRequestSchema,
   adminPeopleQuerySchema,
   adminPeopleSummaryQuerySchema,
   adminPersonDaysQuerySchema,
-  adminSetLimitsRequestSchema,
-  adminTakeBackProRequestSchema,
   calendarDaySchema,
 } from "@app/shared";
 import { knownTimeZone } from "../timeZones/repo.js";
@@ -298,24 +295,6 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     if (!UUID.test(req.params.id)) return noWebsite(req, reply);
     const done = await websites.putBack(websiteDeps, adminUserId(req), req.params.id);
     return done === null ? noWebsite(req, reply) : noStore(reply).status(200).send(done);
-  });
-
-  app.put("/v1/admin/limits", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
-    const body = parseOr400(adminSetLimitsRequestSchema, req.body, req, reply);
-    if (body === null) return;
-    return noStore(reply).status(200).send(await service.setLimits(deps, adminUserId(req), body));
-  });
-
-  // ── KWAZO PRO FREE FROM KD (14c): given to the people he ticks, for a number of days, and taken back ──
-  app.post("/v1/admin/pro-gifts", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
-    const body = parseOr400(adminGiveProRequestSchema, req.body, req, reply);
-    if (body === null) return;
-    return noStore(reply).status(200).send(await service.givePro(deps, adminUserId(req), body));
-  });
-  app.post("/v1/admin/pro-gifts/take-back", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
-    const body = parseOr400(adminTakeBackProRequestSchema, req.body, req, reply);
-    if (body === null) return;
-    return noStore(reply).status(200).send(await service.takeBackPro(deps, adminUserId(req), body.userIds));
   });
 
   /** What you did (14c): every change made here, newest first. */

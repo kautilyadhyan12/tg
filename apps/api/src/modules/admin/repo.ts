@@ -2,8 +2,7 @@
 // read here, and only what running the app needs: no health answer, weight, meal or run. What a
 // person saved is counted (14a-iii), never read: what a meal was, what they weighed, where they ran.
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
-import type { AdminLimitFeature, AdminPlanKind } from "@app/shared";
-import { giftEnd, hasGiftNow } from "../proGifts/repo.js";
+import type { AdminPlanKind } from "@app/shared";
 import type { OwnPlanRow } from "../subscription/repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -17,34 +16,27 @@ export interface PersonRow {
   created_us: string;
   last_active_at: Date | null;
   own: OwnPlanRow | null;
-  gift_until: Date | null;
   gyms: string[];
-  meal_scans_a_day: number | null;
-  route_plans_a_day: number | null;
 }
 
 /** `%`, `_` and the escape itself, taken literally in a search. */
 export const likeLiteral = (text: string): string => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** The one rule for how somebody has the app (14c), for the list's filter and the counts above it: `u` is the person. A plan
- *  given in RevenueCat's dashboard ("promotional") is Kd's gift, never a payment. The list's rows say the same from the same
- *  rows (`own`, `gift_until`, `gyms`); `admin.gifts.test.ts` holds the three to one answer. */
-const hasKind = (sql: SqlOrTx, kind: Exclude<AdminPlanKind, "free">): PendingQuery<Row[]> => {
-  const ownPlan = (which: PendingQuery<Row[]>) => sql`
-    EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due') AND ${which})`;
+/** The one rule for how somebody has the app (14c), for the list's filter and the counts above it: `u` is the person. The
+ *  list's rows say the same from the same rows (`own`, `gyms`); `admin.plans.test.ts` holds the three to one answer. */
+const isKind = (sql: SqlOrTx, kind: AdminPlanKind): PendingQuery<Row[]> => {
   switch (kind) {
     case "paying":
-      return ownPlan(sql`s.store IS DISTINCT FROM 'promotional'`);
-    case "gift":
-      return sql`(${hasGiftNow(sql, sql`u.id`)} OR ${ownPlan(sql`s.store = 'promotional'`)})`;
+      return sql`
+        EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due'))`;
     case "business":
       return sql`
         EXISTS (SELECT 1 FROM gym_members m JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
                 WHERE m.user_id = u.id AND m.removed_at IS NULL)`;
+    case "free":
+      return sql`NOT (${isKind(sql, "paying")} OR ${isKind(sql, "business")})`;
   }
 };
-const isKind = (sql: SqlOrTx, kind: AdminPlanKind): PendingQuery<Row[]> =>
-  kind === "free" ? sql`NOT (${hasKind(sql, "paying")} OR ${hasKind(sql, "gift")} OR ${hasKind(sql, "business")})` : hasKind(sql, kind);
 
 /** One page of the people using the app, newest sign-up first, all of them or one kind (14c). A deleted account is not one.
  *  The page's people are picked first and only theirs is read of the plans, the same live rows the plan check reads
@@ -72,15 +64,12 @@ export async function listPeople(
              FROM subscriptions s JOIN plans p ON p.id = s.plan_id
              WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due')
              ORDER BY s.created_at DESC, s.id LIMIT 1) AS own,
-           ${giftEnd(sql, sql`u.id`)} AS gift_until,
            COALESCE((SELECT array_agg(DISTINCT g.name ORDER BY g.name)
              FROM gym_members m JOIN gyms g ON g.id = m.gym_id
              WHERE m.user_id = u.id AND m.removed_at IS NULL
                AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = m.gym_id
-                             AND s.status IN ('trialing','active','past_due'))), '{}') AS gyms,
-           l.meal_scans_a_day, l.route_plans_a_day
+                             AND s.status IN ('trialing','active','past_due'))), '{}') AS gyms
     FROM page u
-    LEFT JOIN usage_limits l ON l.user_id = u.id
     ORDER BY u.created_at DESC, u.id DESC`;
   return rows.map((r) => ({ ...r, own: r.own === null ? null : { ...r.own, periodEnd: r.own.periodEnd === null ? null : new Date(r.own.periodEnd) } }));
 }
@@ -88,21 +77,20 @@ export async function listPeople(
 export interface PeopleSummary {
   everyone: number;
   paying: number;
-  gift: number;
   business: number;
   free: number;
 }
 
-/** How many people using the app are of each kind; somebody with two is counted under both. */
+/** How many people using the app are of each kind; somebody who pays and is covered too is counted under both. */
 export async function countPeople(sql: Sql): Promise<PeopleSummary> {
-  // Each person's three answers are worked out once (MATERIALIZED), then counted.
+  // Each person's two answers are worked out once (MATERIALIZED), then counted.
   const rows = await sql<PeopleSummary[]>`
     WITH k AS MATERIALIZED (
-      SELECT ${hasKind(sql, "paying")} AS paying, ${hasKind(sql, "gift")} AS gift, ${hasKind(sql, "business")} AS business
+      SELECT ${isKind(sql, "paying")} AS paying, ${isKind(sql, "business")} AS business
       FROM users u WHERE u.status = 'active'
     )
-    SELECT count(*)::int AS everyone, count(*) FILTER (WHERE k.paying)::int AS paying, count(*) FILTER (WHERE k.gift)::int AS gift,
-           count(*) FILTER (WHERE k.business)::int AS business, count(*) FILTER (WHERE NOT (k.paying OR k.gift OR k.business))::int AS free
+    SELECT count(*)::int AS everyone, count(*) FILTER (WHERE k.paying)::int AS paying,
+           count(*) FILTER (WHERE k.business)::int AS business, count(*) FILTER (WHERE NOT (k.paying OR k.business))::int AS free
     FROM k`;
   const row = rows[0];
   if (row === undefined) throw new Error("the count of people returned no row");
@@ -118,11 +106,10 @@ export async function aiCostThisMonth(sql: Sql, zone: string): Promise<string> {
   return rows[0]?.micro ?? "0";
 }
 
-/** What "What you did" lists (14c), and the page's word for each. A door opened or a wrong password is not a change. */
+/** What "What you did" lists (14c), and the page's word for each. A door opened or a wrong password is not a change. A
+ *  person's own numbers could be set until 14c, and those presses are still listed. */
 export const CHANGE_KINDS = {
   "admin.usage_limit_set": "limit",
-  "admin.pro_given": "pro_given",
-  "admin.pro_taken_back": "pro_taken_back",
   "org.page_taken_down": "website_taken_down",
   "org.page_put_back": "website_put_back",
   "admin.website_report_done": "report_done",
@@ -136,10 +123,8 @@ export interface ChangeRow {
   /** The person changed, and null when their account was deleted. */
   person: { name: string; email: string | null } | null;
   business: string | null;
-  feature: AdminLimitFeature | null;
+  feature: "meal_scan" | "route_gen" | null;
   per_day: number | null;
-  days: number | null;
-  until: Date | null;
 }
 
 /** The changes this admin made on the admin page, newest first, before the row `before`. */
@@ -156,67 +141,11 @@ export async function listChanges(sql: Sql, opts: { actorUserId: string; before:
     )
     SELECT a.id::text AS id, a.at, a.action,
            CASE WHEN u.id IS NOT NULL THEN json_build_object('name', u.display_name, 'email', u.email::text) END AS person,
-           g.name AS business, a.meta->>'feature' AS feature, (a.meta->>'to')::int AS per_day, (a.meta->>'days')::int AS days,
-           (a.meta->>'until')::timestamptz AS until
+           g.name AS business, a.meta->>'feature' AS feature, (a.meta->>'to')::int AS per_day
     FROM page a
     LEFT JOIN users u ON u.id = CASE WHEN a.target_type = 'user' THEN a.target_id::uuid END AND u.status = 'active'
     LEFT JOIN gyms g ON g.id = CASE WHEN a.target_type = 'gym' THEN a.target_id::uuid END
     ORDER BY a.id DESC`;
-}
-
-export interface SetLimitsResult {
-  changed: string[];
-  unchanged: number;
-  notFound: number;
-}
-
-/** Sets one feature's number a day for these people, or with null takes it back, and writes down
- *  each change with who made it. A person already so is left alone and nothing is written for
- *  them, so the same press twice changes nothing the second time. */
-export async function setLimits(
-  sql: Sql,
-  actorUserId: string,
-  input: { userIds: readonly string[]; feature: AdminLimitFeature; perDay: number | null },
-): Promise<SetLimitsResult> {
-  return await sql.begin(async (tx) => {
-    const ids = [...input.userIds];
-    // Their rows locked, in one order: two presses at once for the same people run one after the other,
-    // so each change is read and written down once.
-    const found = await tx<{ id: string }[]>`SELECT id FROM users WHERE id = ANY(${ids}::uuid[]) AND status = 'active' ORDER BY id FOR UPDATE`;
-    const people = found.map((r) => r.id);
-    const held = await tx<{ user_id: string; meal_scans_a_day: number | null; route_plans_a_day: number | null }[]>`
-      SELECT user_id, meal_scans_a_day, route_plans_a_day FROM usage_limits
-      WHERE user_id = ANY(${people}::uuid[]) FOR UPDATE`;
-    const before = new Map(held.map((r) => [r.user_id, input.feature === "meal_scan" ? r.meal_scans_a_day : r.route_plans_a_day]));
-    const changes = people.map((id) => ({ id, from: before.get(id) ?? null })).filter((c) => c.from !== input.perDay);
-    const changed = changes.map((c) => c.id);
-    if (changed.length > 0) {
-      if (input.perDay !== null && input.feature === "meal_scan") {
-        await tx`
-          INSERT INTO usage_limits (user_id, meal_scans_a_day) SELECT id, ${input.perDay} FROM unnest(${changed}::uuid[]) AS id
-          ON CONFLICT (user_id) DO UPDATE SET meal_scans_a_day = EXCLUDED.meal_scans_a_day, updated_at = now()`;
-      } else if (input.perDay !== null) {
-        await tx`
-          INSERT INTO usage_limits (user_id, route_plans_a_day) SELECT id, ${input.perDay} FROM unnest(${changed}::uuid[]) AS id
-          ON CONFLICT (user_id) DO UPDATE SET route_plans_a_day = EXCLUDED.route_plans_a_day, updated_at = now()`;
-      } else if (input.feature === "meal_scan") {
-        // A row is never left with neither number: one holding only this one goes.
-        await tx`DELETE FROM usage_limits WHERE user_id = ANY(${changed}::uuid[]) AND route_plans_a_day IS NULL`;
-        await tx`UPDATE usage_limits SET meal_scans_a_day = NULL, updated_at = now() WHERE user_id = ANY(${changed}::uuid[])`;
-      } else {
-        await tx`DELETE FROM usage_limits WHERE user_id = ANY(${changed}::uuid[]) AND meal_scans_a_day IS NULL`;
-        await tx`UPDATE usage_limits SET route_plans_a_day = NULL, updated_at = now() WHERE user_id = ANY(${changed}::uuid[])`;
-      }
-      // Stamped when the change is made, after the locks (now() would be when this press began): two
-      // presses that waited for each other are written down in the order they changed the number.
-      await tx`
-        INSERT INTO audit_log (at, actor_user_id, action, target_type, target_id, meta)
-        SELECT clock_timestamp(), ${actorUserId}, 'admin.usage_limit_set', 'user', x.id::text,
-               jsonb_build_object('feature', ${input.feature}::text, 'from', x.from_n, 'to', ${input.perDay}::int)
-        FROM jsonb_to_recordset(${tx.json(changes.map((c) => ({ id: c.id, from_n: c.from })))}::jsonb) AS x(id uuid, from_n int)`;
-    }
-    return { changed, unchanged: people.length - changed.length, notFound: ids.length - people.length };
-  });
 }
 
 /** The admin door's password hash, or null before one is made. */

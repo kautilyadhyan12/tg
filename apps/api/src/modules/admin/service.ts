@@ -9,26 +9,18 @@ import {
   type AdminChangesResponse,
   type AdminDayResponse,
   type AdminDayUsed,
-  type AdminGiveProRequest,
-  type AdminGiveProResponse,
   type AdminPeopleQuery,
   type AdminPeopleResponse,
   type AdminPeopleSummary,
   type AdminPerson,
   type AdminPersonDaysResponse,
-  type AdminSetLimitsRequest,
-  type AdminSetLimitsResponse,
-  type AdminTakeBackProResponse,
 } from "@app/shared";
-import type { RedisLike } from "../../redis.js";
-import { bustEntitlements, entitlementsOfMany } from "../entitlements/service.js";
-import * as proGifts from "../proGifts/repo.js";
+import { entitlementsOfMany } from "../entitlements/service.js";
 import { ownSubscriptionOf } from "../subscription/service.js";
 import * as repo from "./repo.js";
 
 export interface AdminDeps {
   sql: Sql;
-  redis: RedisLike;
 }
 
 export const PAGE_SIZE = 50;
@@ -62,23 +54,14 @@ export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Prom
       signedUpAt: row.created_at.toISOString(),
       lastSeenAt: row.last_active_at === null ? null : row.last_active_at.toISOString(),
       own: row.own === null ? null : ownSubscriptionOf(row.own),
-      giftUntil: row.gift_until === null ? null : row.gift_until.toISOString(),
       gyms: row.gyms,
       // The limit and how it is counted; a business's free trial (4a-i) is named, never which one.
-      mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit, yours: row.meal_scans_a_day !== null },
-      routePlans: { window: entitlements.route_gen.window, limit: entitlements.route_gen.limit, yours: row.route_plans_a_day !== null },
+      mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit },
+      routePlans: { window: entitlements.route_gen.window, limit: entitlements.route_gen.limit },
     };
   });
   const last = page[page.length - 1];
   return { people, next: rows.length > PAGE_SIZE && last !== undefined ? cursorOf(last) : null };
-}
-
-/** Sets the number, then has every changed person's plan check read afresh: a check that read the
- *  old number just before the save cannot put it back (bustEntitlements gives them a new mark). */
-export async function setLimits(deps: AdminDeps, actorUserId: string, input: AdminSetLimitsRequest): Promise<AdminSetLimitsResponse> {
-  const result = await repo.setLimits(deps.sql, actorUserId, input);
-  await Promise.all(result.changed.map((id) => bustEntitlements(deps.redis, id)));
-  return { changed: result.changed.length, unchanged: result.unchanged, notFound: result.notFound };
 }
 
 /** How many people have the app each way, and the month's AI cost (14c). */
@@ -87,37 +70,14 @@ export async function peopleSummary(deps: AdminDeps, zone: string): Promise<Admi
   return { ...counts, aiCostMicro: micro(cost) };
 }
 
-/** Gives KWAZO Pro free, then has each person's plan check read afresh, as `setLimits` does (14c). */
-export async function givePro(deps: AdminDeps, actorUserId: string, input: AdminGiveProRequest): Promise<AdminGiveProResponse> {
-  const result = await proGifts.give(deps.sql, actorUserId, input);
-  await Promise.all(result.given.map((g) => bustEntitlements(deps.redis, g.id)));
-  return { given: result.given.map((g) => ({ id: g.id, until: g.until.toISOString() })), hadOwn: result.hadOwn, notFound: result.notFound };
-}
-
-/** Ends KWAZO Pro that Kd gave free, now (14c). */
-export async function takeBackPro(deps: AdminDeps, actorUserId: string, userIds: readonly string[]): Promise<AdminTakeBackProResponse> {
-  const result = await proGifts.takeBack(deps.sql, actorUserId, userIds);
-  await Promise.all(result.takenBack.map((id) => bustEntitlements(deps.redis, id)));
-  return { takenBack: result.takenBack.length, hadNone: result.hadNone, notFound: result.notFound };
-}
-
-function present<T>(value: T | null, what: string, id: string): T {
-  if (value === null) throw new Error(`the admin's change ${id} was written without its ${what}`);
-  return value;
-}
-
 /** A change as the page lists it. */
 function changeOf(row: repo.ChangeRow): AdminChange {
   const base = { id: row.id, at: row.at.toISOString() };
-  const until = () => present(row.until, "end", row.id).toISOString();
   const kind = repo.CHANGE_KINDS[row.action];
   switch (kind) {
     case "limit":
-      return { ...base, kind, person: row.person, feature: present(row.feature, "feature", row.id), perDay: row.per_day };
-    case "pro_given":
-      return { ...base, kind, person: row.person, days: present(row.days, "days", row.id), until: until() };
-    case "pro_taken_back":
-      return { ...base, kind, person: row.person, until: until() };
+      if (row.feature === null) throw new Error(`the admin's change ${row.id} was written without its feature`);
+      return { ...base, kind, person: row.person, feature: row.feature, perDay: row.per_day };
     case "website_taken_down":
     case "website_put_back":
     case "report_done":

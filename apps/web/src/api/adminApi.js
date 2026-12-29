@@ -2,15 +2,12 @@ import {
   adminChangesResponseSchema,
   adminDayResponseSchema,
   adminDoorStateSchema,
-  adminGiveProResponseSchema,
   adminPageResponseSchema,
   adminPagesResponseSchema,
   adminReportsResponseSchema,
   adminPeopleResponseSchema,
   adminPeopleSummarySchema,
   adminPersonDaysResponseSchema,
-  adminSetLimitsResponseSchema,
-  adminTakeBackProResponseSchema,
   adminTakeDownResponseSchema,
 } from '@app/shared';
 import authApi from './authApi';
@@ -77,12 +74,6 @@ export const adminService = {
   /** How many people have the app each way, and what AI has cost this month in the admin's own zone (14c). */
   peopleSummary: async ({ zone }) => read(adminPeopleSummarySchema, (await authApi.get('/v1/admin/people/summary', { params: { zone } })).data, 'the counts'),
 
-  /** KWAZO Pro free for these people (14c). `pressId` names the press: sent again, the days are not added twice. */
-  givePro: async ({ pressId, userIds, days }) =>
-    read(adminGiveProResponseSchema, (await authApi.post('/v1/admin/pro-gifts', { pressId, userIds, days })).data, 'giving KWAZO Pro'),
-  takeBackPro: async ({ userIds }) =>
-    read(adminTakeBackProResponseSchema, (await authApi.post('/v1/admin/pro-gifts/take-back', { userIds })).data, 'taking KWAZO Pro back'),
-
   /** What you did, newest first; `before` is the last page's `next` (14c). */
   changes: async ({ before = null } = {}) =>
     read(adminChangesResponseSchema, (await authApi.get('/v1/admin/changes', { params: before === null ? {} : { before } })).data, 'what you did'),
@@ -103,12 +94,6 @@ export const adminService = {
     if (from > 0) params.from = String(from);
     const res = await authApi.get(`/v1/admin/days/${encodeURIComponent(day)}`, { params });
     return read(adminDayResponseSchema, res.data, 'the day');
-  },
-
-  /** Sets one feature's number a day for these people, or with `perDay` null takes it back. */
-  setLimits: async ({ userIds, feature, perDay }) => {
-    const res = await authApi.put('/v1/admin/limits', { userIds, feature, perDay });
-    return read(adminSetLimitsResponseSchema, res.data, 'setting the numbers');
   },
 };
 

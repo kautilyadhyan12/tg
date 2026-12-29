@@ -105,8 +105,8 @@ export interface ScanFoot {
  *  (`GET /v1/nutrition/scan-packs`, null from a server before 21i or not read), whether the person pays for KWAZO Pro or
  *  gets it through a business, and whether this phone sells anything.
  *
- *  - Extra scans are named only while they can be used: never for a person Kd set the scans of himself (the server's
- *    `usableToday` 0 and no offer), whose own number holds.
+ *  - Extra scans are named only while they can be used: never where the server says none can be used today and offers
+ *    no pack.
  *  - The pack is offered once the day's own scans and the extra ones are both used, never while extra ones are left.
  *  - KWAZO Pro is offered to a person on the free plan alone; a member of a business is never sent to it (rulings
  *    2026-12-13). */

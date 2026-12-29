@@ -1,17 +1,16 @@
-// Who pays, and KWAZO Pro free from Kd (ROADMAP Stage 2 item 14c) against the local Postgres.
+// How each person has the app, on Kd's admin page (ROADMAP Stage 2 item 14c) against the local Postgres.
 //
-// THE WORST THING THIS JOB COULD DO (its plan, Kd's yes 2026-12-29): KWAZO Pro given to somebody Kd did not tick, a gift
-// that never ends, or a person who paid losing what they paid for when a gift is taken back. So the first test: only the
-// ticked people get it, it ends on its day, and taking it back never touches a plan bought at a store.
+// THE WORST THING THIS JOB COULD DO (Kd, 2026-12-29: a person has KWAZO Pro by buying it in the app, and KWAZO gives nobody
+// KWAZO Pro, more scans or more features): somebody holds paid features they never bought, or somebody who paid loses what
+// they paid for as the old ways of giving are taken out. So the first tests: the addresses that gave are gone for Kd too,
+// and a number he once set changes nobody, whatever plan they are on.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
   adminChangesResponseSchema,
-  adminGiveProResponseSchema,
   adminPeopleResponseSchema,
   adminPeopleSummarySchema,
-  adminTakeBackProResponseSchema,
   subscriptionViewSchema,
   type AdminPlanKind,
 } from "@app/shared";
@@ -20,7 +19,7 @@ import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
-import { bustEntitlements, proFeaturesOf } from "../src/modules/entitlements/service.js";
+import { bustEntitlements } from "../src/modules/entitlements/service.js";
 import { insertStoreRow } from "../src/modules/storePlans/repo.js";
 
 const url = process.env["DATABASE_URL"];
@@ -40,7 +39,7 @@ const DAY = 24 * 60 * 60 * 1000;
 type App = Awaited<ReturnType<typeof buildApp>>;
 type Person = { userId: string; access: string };
 
-d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
+d("how each person has the app (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 8 });
   const redis = createMemoryRedis();
   const codes: { email: string; code: string }[] = [];
@@ -55,13 +54,12 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
   let app: App | undefined;
   let admin: Person = { userId: "", access: "" };
   let door = "";
-  // Maya and Leo are ticked; Nia is beside them in the list and is not. Tom pays at a store; Ria is a business's member.
+  // Maya, Leo and Nia are free; Tom pays at Google Play; Ria is a business's member.
   let maya: Person = { userId: "", access: "" };
   let leo: Person = { userId: "", access: "" };
   let nia: Person = { userId: "", access: "" };
   let tom: Person = { userId: "", access: "" };
   let ria: Person = { userId: "", access: "" };
-  let gone = "";
   let gymId = "";
 
   const must = (): App => {
@@ -78,16 +76,6 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
       ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
     });
   const asAdmin = (opts: { method?: "GET" | "POST" | "PUT"; url: string; body?: unknown }) => call({ ...opts, access: admin.access, door });
-  const give = async (people: readonly { userId: string }[], days: number, pressId: string = randomUUID()) => {
-    const res = await asAdmin({ method: "POST", url: "/v1/admin/pro-gifts", body: { pressId, userIds: people.map((p) => p.userId), days } });
-    if (res.statusCode !== 200) throw new Error(`give: ${String(res.statusCode)} ${res.body}`);
-    return adminGiveProResponseSchema.parse(res.json());
-  };
-  const takeBack = async (people: readonly { userId: string }[]) => {
-    const res = await asAdmin({ method: "POST", url: "/v1/admin/pro-gifts/take-back", body: { userIds: people.map((p) => p.userId) } });
-    if (res.statusCode !== 200) throw new Error(`take back: ${String(res.statusCode)} ${res.body}`);
-    return adminTakeBackProResponseSchema.parse(res.json());
-  };
   const list = async (query = "") => adminPeopleResponseSchema.parse((await asAdmin({ url: `/v1/admin/people?search=${PREFIX}${query}` })).json()).people;
   const rowOf = async (p: Person) => {
     const row = (await list()).find((x) => x.id === p.userId);
@@ -100,16 +88,6 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
     const view = subscriptionViewSchema.parse((await call({ url: "/v1/subscription", access: p.access })).json());
     return { pro: me.entitlements.pro_features, scans: me.entitlements.meal_scan, history: me.entitlements.history_days, own: view.own };
   };
-  const FREE = { pro: false, scans: { window: "month", limit: 3 }, history: 7, own: null };
-  /** Every gift of the person moved `ms` into the past: the clock moving on, without waiting. */
-  const later = async (p: Person, ms: number) => {
-    await sql`UPDATE pro_gifts SET starts_at = starts_at - ${`${String(ms)} milliseconds`}::interval, ends_at = ends_at - ${`${String(ms)} milliseconds`}::interval WHERE user_id = ${p.userId}`;
-    await bustEntitlements(redis, p.userId);
-  };
-  const subscriptionsOf = async (p: Person) => await sql`SELECT * FROM subscriptions WHERE owner_id = ${p.userId} ORDER BY id`;
-  const audits = async (p: Person) =>
-    await sql<{ action: string; actor_user_id: string; meta: { days?: number; until: string } }[]>`
-      SELECT action, actor_user_id, meta FROM audit_log WHERE target_id = ${p.userId} AND action LIKE 'admin.pro_%' ORDER BY id`;
   const planId = async (code: string): Promise<string> => {
     const id = (await sql<{ id: string }[]>`SELECT id FROM plans WHERE code = ${code}`)[0]?.id;
     if (id === undefined) throw new Error(`plan ${code} not seeded`);
@@ -152,7 +130,6 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
     nia = await signUp("Nia");
     tom = await signUp("Tom");
     ria = await signUp("Ria");
-    gone = (await sql<{ id: string }[]>`INSERT INTO users (email, display_name, status, deleted_at) VALUES (${`${PREFIX}gone@example.com`}, 'A14c Gone', 'deleted', now()) RETURNING id`)[0]?.id ?? "";
     gymId = (await sql<{ id: string }[]>`INSERT INTO gyms (slug, name, owner_user_id) VALUES ('a14c-gym', 'A14c Studio', ${adminId}) RETURNING id`)[0]?.id ?? "";
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('gym', ${gymId}, ${await planId("org_b1_us_m")}, 'active', 'pilot')`;
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gymId}, ${ria.userId})`;
@@ -166,10 +143,9 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
     door = made.cookies.find((c) => c.name === "adminDoor")?.value ?? "";
   }, 180_000);
 
-  /** Each test starts with nobody given anything, and Tom paying at Google Play. */
+  /** Each test starts with Tom alone paying, at Google Play. */
   beforeEach(async () => {
     const mine = sql`SELECT id FROM users WHERE email LIKE ${`${PREFIX}%`}`;
-    await sql`DELETE FROM pro_gifts WHERE user_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine})`;
     await sql`DELETE FROM audit_log WHERE actor_user_id = ${admin.userId} AND action <> 'admin.door_opened'`;
     await buy(tom, { store: "play_store" });
@@ -204,137 +180,67 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
     await sql.end({ timeout: 5 });
   }, 180_000);
 
-  it("WORST THING: only the ticked people get it, it ends on its day by itself, and taking it back never touches what somebody bought", { timeout: 60_000 }, async () => {
-    const tomBefore = await subscriptionsOf(tom);
-    expect(tomBefore).toHaveLength(1);
-    expect(await phone(maya)).toEqual(FREE);
-    const started = Date.now();
-    const done = await give([maya, leo, tom], 15);
-    // The two ticked people who had none; Tom, who pays, is left as he is; Nia, beside them, is not touched.
-    expect(new Set(done.given.map((g) => g.id))).toEqual(new Set([maya.userId, leo.userId]));
-    expect(done).toMatchObject({ hadOwn: 1, notFound: 0 });
-    for (const p of [maya, leo]) {
-      const now = await phone(p);
-      expect(now).toMatchObject({ pro: true, scans: { window: "day", limit: 15 }, history: -1, own: { from: "gift", status: "active", renews: false } });
-      const ends = new Date(now.own?.periodEnd ?? 0).getTime();
-      expect(ends - started).toBeGreaterThanOrEqual(15 * DAY - 1000);
-      expect(ends - started).toBeLessThan(15 * DAY + 60_000);
+  it("WORST THING: nothing on the admin page gives a person anything: the addresses that did are gone, for Kd too", { timeout: 30_000 }, async () => {
+    const before = await Promise.all([maya, tom, ria].map(phone));
+    for (const p of [maya, tom, ria]) {
+      const asks = [
+        { method: "PUT" as const, url: "/v1/admin/limits", body: { userIds: [p.userId], feature: "meal_scan", perDay: 100 } },
+        { method: "POST" as const, url: "/v1/admin/pro-gifts", body: { pressId: randomUUID(), userIds: [p.userId], days: 365 } },
+        { method: "POST" as const, url: "/v1/admin/pro-gifts/take-back", body: { userIds: [p.userId] } },
+      ];
+      for (const ask of asks) expect({ url: ask.url, status: (await asAdmin(ask)).statusCode }).toEqual({ url: ask.url, status: 404 });
+      await bustEntitlements(redis, p.userId);
     }
-    expect(await phone(nia)).toEqual(FREE);
-    expect(await sql`SELECT 1 FROM pro_gifts WHERE user_id NOT IN (${maya.userId}, ${leo.userId}) AND created_at > now() - interval '1 minute' AND user_id IN (SELECT id FROM users WHERE email LIKE ${`${PREFIX}%`})`).toHaveLength(0);
-
-    // A minute before its end it still runs; at its end it is over, with nothing run to end it.
-    await later(maya, 15 * DAY - 60_000);
-    expect((await phone(maya)).pro).toBe(true);
-    expect(await proFeaturesOf(sql, maya.userId)).toBe(true);
-    await later(maya, 60_001);
-    expect(await phone(maya)).toEqual(FREE);
-    expect(await proFeaturesOf(sql, maya.userId)).toBe(false);
-    expect((await rowOf(maya)).giftUntil).toBeNull();
-
-    // Taken back: Leo's stops now. He bought it too in the meantime, and Tom only ever bought: both keep what they paid for.
-    await buy(leo, { store: "app_store", planCode: "pro_us_y" });
-    const leoBought = await subscriptionsOf(leo);
-    expect(await takeBack([leo, tom, nia])).toEqual({ takenBack: 1, hadNone: 2, notFound: 0 });
-    expect(await subscriptionsOf(leo)).toEqual(leoBought);
-    expect(await subscriptionsOf(tom)).toEqual(tomBefore);
-    expect(await phone(leo)).toMatchObject({ pro: true, own: { from: "app_store", interval: "year", renews: true } });
-    expect(await phone(tom)).toMatchObject({ pro: true, own: { from: "google_play", interval: "month", renews: true } });
-    expect((await rowOf(leo)).giftUntil).toBeNull();
+    expect(await Promise.all([maya, tom, ria].map(phone))).toEqual(before);
+    expect(before.map((b) => b.pro)).toEqual([false, true, true]);
   });
 
-  it("taken back, it stops at once, though the plan check remembered it; somebody with none is told apart", { timeout: 30_000 }, async () => {
-    await give([maya], 30);
-    expect((await phone(maya)).pro).toBe(true); // now in the 60-second memory
-    expect(await takeBack([maya])).toEqual({ takenBack: 1, hadNone: 0, notFound: 0 });
-    expect(await phone(maya)).toEqual(FREE);
-    expect(await takeBack([maya, { userId: gone }, { userId: randomUUID() }])).toEqual({ takenBack: 0, hadNone: 1, notFound: 2 });
-    expect((await audits(maya)).map((a) => a.action)).toEqual(["admin.pro_given", "admin.pro_taken_back"]);
-  });
-
-  it("the same press sent twice, or twice at the same instant, gives the days once", { timeout: 30_000 }, async () => {
-    const pressId = randomUUID();
-    const [a, b] = await Promise.all([give([maya, leo], 15, pressId), give([maya, leo], 15, pressId)]);
-    const c = await give([maya, leo], 15, pressId);
-    const sorted = (r: typeof a) => [...r.given].sort((x, y) => x.id.localeCompare(y.id));
-    expect(sorted(b)).toEqual(sorted(a));
-    expect(sorted(c)).toEqual(sorted(a));
-    expect(await sql`SELECT 1 FROM pro_gifts WHERE press_id = ${pressId}`).toHaveLength(2);
-    expect(await audits(maya)).toHaveLength(1);
-    // Sent again after it was taken back, it gives nothing back.
-    await takeBack([maya]);
-    await give([maya, leo], 15, pressId);
-    expect((await phone(maya)).pro).toBe(false);
-  });
-
-  it("given again while it runs, the days are added to its end, two presses at once included; after a take-back or its end it starts from now", { timeout: 30_000 }, async () => {
-    const first = (await give([maya], 15)).given[0]?.until ?? "";
-    const second = (await give([maya], 30)).given[0]?.until ?? "";
-    expect(new Date(second).getTime() - new Date(first).getTime()).toBe(30 * DAY);
-    expect((await rowOf(maya)).giftUntil).toBe(second);
-    expect((await phone(maya)).own?.periodEnd).toBe(second);
-    // Past the first one's end the second has taken over, with no gap at the instant between them.
-    await later(maya, 15 * DAY + 1000);
-    expect((await phone(maya)).pro).toBe(true);
-    // Two different presses at once: both add their days.
-    await Promise.all([give([leo], 10), give([leo], 20)]);
-    const leoEnds = new Date((await rowOf(leo)).giftUntil ?? 0).getTime();
-    expect(Math.abs(leoEnds - Date.now() - 30 * DAY)).toBeLessThan(60_000);
-    // A take-back ends the days still to come too.
-    await takeBack([leo]);
-    await later(leo, 12 * DAY);
-    expect(await phone(leo)).toEqual(FREE);
-    const again = (await give([leo], 5)).given[0]?.until ?? "";
-    expect(Math.abs(new Date(again).getTime() - Date.now() - 5 * DAY)).toBeLessThan(60_000);
-  });
-
-  it("a gift never stops a purchase being written, and Your plan shows what the person can manage, or the day they stop having Pro", { timeout: 30_000 }, async () => {
-    const until = (await give([maya], 30)).given[0]?.until ?? "";
-    await buy(maya, { store: "app_store" });
-    expect(await subscriptionsOf(maya)).toHaveLength(1);
-    expect((await phone(maya)).own).toMatchObject({ from: "app_store", renews: true });
-    expect(await rowOf(maya)).toMatchObject({ own: { from: "app_store", interval: "month", status: "active", renews: true }, giftUntil: until });
-    // Cancelled, ending before the gift does: they have Pro until the gift's day.
-    await sql`UPDATE subscriptions SET cancel_at_period_end = true WHERE owner_id = ${maya.userId}`;
-    expect((await phone(maya)).own).toEqual({ interval: "month", from: "gift", status: "active", renews: false, periodEnd: until });
-  });
-
-  it("a business's member can be given it, keeps it if they leave, and is under both kinds", { timeout: 30_000 }, async () => {
-    expect((await phone(ria)).scans).toEqual({ window: "day", limit: 7 });
-    await give([ria], 15);
-    expect(await phone(ria)).toMatchObject({ pro: true, scans: { window: "day", limit: 15 } });
-    expect(await rowOf(ria)).toMatchObject({ gyms: ["A14c Studio"], own: null });
-    expect((await rowOf(ria)).giftUntil).not.toBeNull();
+  it("WORST THING: a number Kd once set changes nobody: free, paying or a business's member, each has what their plan gives", { timeout: 30_000 }, async () => {
+    const plan = async (p: Person) => ({ told: await phone(p), listed: await rowOf(p), packs: (await call({ url: "/v1/nutrition/scan-packs", access: p.access })).json<unknown>() });
+    const before = await Promise.all([maya, tom, ria].map(plan));
+    expect(before.map((b) => b.told.scans)).toEqual([
+      { window: "month", limit: 3 },
+      { window: "day", limit: 15 },
+      { window: "day", limit: 7 },
+    ]);
+    // As a server from before 14c could still write one while an update runs: more than the plan, and less.
+    for (const [p, n] of [[maya, 100], [tom, 0], [ria, 1]] as const) {
+      await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day, route_plans_a_day) VALUES (${p.userId}, ${n}, ${n})`;
+      await bustEntitlements(redis, p.userId);
+    }
+    try {
+      expect(await Promise.all([maya, tom, ria].map(plan))).toEqual(before);
+    } finally {
+      await sql`DELETE FROM usage_limits WHERE user_id IN (${maya.userId}, ${tom.userId}, ${ria.userId})`;
+    }
   });
 
   it("each kind: the filter, the counts and the row say one thing, person by person", { timeout: 60_000 }, async () => {
-    const before = adminPeopleSummarySchema.parse((await asAdmin({ url: "/v1/admin/people/summary?zone=UTC" })).json());
-    await give([maya, ria], 15);
-    // Leo was given a year in RevenueCat's dashboard; Nia's own plan is over, so she has none.
-    await buy(leo, { store: "promotional", planCode: "pro_us_y" });
+    const summary = async () => adminPeopleSummarySchema.parse((await asAdmin({ url: "/v1/admin/people/summary?zone=UTC" })).json());
+    const before = await summary();
+    // Ria pays for herself beside her business's plan; Nia's own plan is over, so she has none.
+    await buy(ria, { store: "app_store" });
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, store) VALUES ('user', ${nia.userId}, ${await planId("pro_us_m")}, 'expired', 'revenuecat', 'play_store')`;
     const kindsOf = (row: Awaited<ReturnType<typeof rowOf>>): AdminPlanKind[] => {
       const kinds: AdminPlanKind[] = [];
-      if (row.own !== null && row.own.from !== "gift") kinds.push("paying");
-      if (row.giftUntil !== null || row.own?.from === "gift") kinds.push("gift");
+      if (row.own !== null) kinds.push("paying");
       if (row.gyms.length > 0) kinds.push("business");
       return kinds.length === 0 ? ["free"] : kinds;
     };
     const everyone = await list();
     const said = new Map(everyone.map((p) => [p.id, kindsOf(p)]));
-    expect(said.get(maya.userId)).toEqual(["gift"]);
-    expect(said.get(leo.userId)).toEqual(["gift"]);
+    expect(said.get(maya.userId)).toEqual(["free"]);
     expect(said.get(nia.userId)).toEqual(["free"]);
     expect(said.get(tom.userId)).toEqual(["paying"]);
-    expect(said.get(ria.userId)).toEqual(["gift", "business"]);
-    for (const kind of ["paying", "gift", "business", "free"] as const) {
+    expect(said.get(ria.userId)).toEqual(["paying", "business"]);
+    for (const kind of ["paying", "business", "free"] as const) {
       const filtered = await list(`&plan=${kind}`);
       expect({ kind, ids: filtered.map((p) => p.id) }).toEqual({ kind, ids: everyone.filter((p) => said.get(p.id)?.includes(kind)).map((p) => p.id) });
     }
-    const after = adminPeopleSummarySchema.parse((await asAdmin({ url: "/v1/admin/people/summary?zone=UTC" })).json());
-    // Other test files use this database at the same time only for people of their own kinds; ours moved these by exactly this.
-    expect({ gift: after.gift - before.gift, paying: after.paying - before.paying, business: after.business - before.business }).toEqual({ gift: 3, paying: 0, business: 0 });
-    expect((await asAdmin({ url: "/v1/admin/people?plan=rich" })).statusCode).toBe(400);
+    // Ria moved one count: she pays now, and is still covered.
+    const after = await summary();
+    expect({ paying: after.paying - before.paying, business: after.business - before.business, free: after.free - before.free, everyone: after.everyone - before.everyone }).toEqual({ paying: 1, business: 0, free: 0, everyone: 0 });
+    for (const none of ["rich", "gift"]) expect((await asAdmin({ url: `/v1/admin/people?plan=${none}` })).statusCode).toBe(400);
   });
 
   it("the row says how they pay: the store, monthly or yearly, renewing, ending, or a payment the store could not take", { timeout: 30_000 }, async () => {
@@ -368,43 +274,13 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
     expect((await asAdmin({ url: "/v1/admin/people/summary" })).statusCode).toBe(400);
   });
 
-  it("refuses what is not a gift: 0 days, 366, half a day, nobody, somebody twice, over 100 people, no press, another key; nothing is given", { timeout: 30_000 }, async () => {
-    const good = { pressId: randomUUID(), userIds: [maya.userId], days: 15 };
-    const bad: unknown[] = [
-      { ...good, days: 0 },
-      { ...good, days: -15 },
-      { ...good, days: 366 },
-      { ...good, days: 1.5 },
-      { ...good, days: "15" },
-      { ...good, userIds: [] },
-      { ...good, userIds: [maya.userId, maya.userId] },
-      { ...good, userIds: Array.from({ length: 101 }, () => randomUUID()) },
-      { ...good, userIds: ["maya"] },
-      { userIds: [maya.userId], days: 15 },
-      { ...good, forever: true },
-      null,
-    ];
-    for (const body of bad) {
-      expect({ body, status: (await asAdmin({ method: "POST", url: "/v1/admin/pro-gifts", body })).statusCode }).toEqual({ body, status: 400 });
-    }
-    for (const body of [{}, { userIds: [] }, { userIds: [maya.userId], all: true }]) {
-      expect((await asAdmin({ method: "POST", url: "/v1/admin/pro-gifts/take-back", body })).statusCode).toBe(400);
-    }
-    expect(await sql`SELECT 1 FROM pro_gifts WHERE user_id = ${maya.userId}`).toHaveLength(0);
-    // The edges themselves are gifts.
-    expect((await give([maya], 1)).given).toHaveLength(1);
-    expect((await give([leo], 365)).given).toHaveLength(1);
-    // A deleted account, and an id of nobody.
-    expect(await give([{ userId: gone }, { userId: randomUUID() }], 15)).toEqual({ given: [], hadOwn: 0, notFound: 2 });
-  });
-
   it("What you did: every change made on the page, newest first, with who and what; nobody else's, and no door opened", { timeout: 60_000 }, async () => {
     await sql`INSERT INTO gym_pages (gym_id) VALUES (${gymId}) ON CONFLICT DO NOTHING`;
     const report = (await sql<{ id: string }[]>`INSERT INTO website_reports (gym_id, reason, details) VALUES (${gymId}, 'other', '') RETURNING id`)[0]?.id ?? "";
-    await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [maya.userId], feature: "meal_scan", perDay: 15 } });
-    await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [maya.userId], feature: "meal_scan", perDay: null } });
-    const until = (await give([maya], 30)).given[0]?.until ?? "";
-    await takeBack([maya]);
+    // Two numbers he set and took back before 14c, as the page wrote them then: still what he did.
+    for (const to of [15, null]) {
+      await sql`INSERT INTO audit_log (actor_user_id, action, target_type, target_id, meta) VALUES (${admin.userId}, 'admin.usage_limit_set', 'user', ${maya.userId}, ${sql.json({ feature: "meal_scan", from: null, to })})`;
+    }
     await asAdmin({ method: "POST", url: `/v1/admin/websites/${gymId}/take-down` });
     await asAdmin({ method: "POST", url: `/v1/admin/websites/${gymId}/put-back` });
     await asAdmin({ method: "POST", url: `/v1/admin/reports/${report}/done` });
@@ -421,8 +297,6 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
       { kind: "report_done", business: "A14c Studio" },
       { kind: "website_put_back", business: "A14c Studio" },
       { kind: "website_taken_down", business: "A14c Studio" },
-      { kind: "pro_taken_back", person, until },
-      { kind: "pro_given", person, days: 30, until },
       { kind: "limit", person, feature: "meal_scan", perDay: null },
       { kind: "limit", person, feature: "meal_scan", perDay: 15 },
     ]);
@@ -431,7 +305,7 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
     await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${maya.userId}`;
     try {
       const change = (await read()).changes[3];
-      expect(change).toMatchObject({ kind: "pro_taken_back", person: null });
+      expect(change).toMatchObject({ kind: "limit", person: null });
     } finally {
       await sql`UPDATE users SET status = 'active', deleted_at = NULL WHERE id = ${maya.userId}`;
     }
@@ -442,9 +316,9 @@ d("who pays, and KWAZO Pro free from Kd (real Postgres)", () => {
     const first = await read();
     expect(first.changes).toHaveLength(50);
     const second = await read(`?before=${first.next ?? ""}`);
-    expect(second.changes).toHaveLength(17);
+    expect(second.changes).toHaveLength(15);
     expect(second.next).toBeNull();
-    expect(new Set([...first.changes, ...second.changes].map((c) => c.id)).size).toBe(67);
+    expect(new Set([...first.changes, ...second.changes].map((c) => c.id)).size).toBe(65);
     for (const bad of ["?before=abc", "?before=-1", "?other=1"]) expect((await asAdmin({ url: `/v1/admin/changes${bad}` })).statusCode).toBe(400);
   });
 });

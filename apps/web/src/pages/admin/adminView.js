@@ -2,12 +2,7 @@
 // them as the page shows them.
 import { sameZone } from '@app/shared';
 
-export const FEATURES = {
-  meal_scan: { label: 'Meal scans', words: 'meal scans' },
-  route_gen: { label: 'Route plans', words: 'route plans' },
-};
-
-export const NAMES_SHOWN = 5;
+const FEATURE_WORDS = { meal_scan: 'meal scans', route_gen: 'route plans' };
 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const time = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -21,24 +16,20 @@ export function openUntilWords(iso, now = new Date()) {
 }
 export const dateTimeWords = (iso) => (iso === null ? 'Not recorded' : `${day.format(new Date(iso))}, ${time.format(new Date(iso))}`);
 
-const people = (n) => (n === 1 ? '1 person' : `${String(n)} people`);
-
 const STORE = { google_play: 'on Google Play', app_store: 'on the App Store', elsewhere: 'outside the app stores' };
 
-/** The person's own KWAZO Pro: how they pay, where, and the day it renews or ends (14c). */
+/** The KWAZO Pro they bought: how they pay, where, and the day it renews or ends (14c). */
 function ownWords(own) {
   const on = own.periodEnd === null ? null : dateWords(own.periodEnd);
-  if (own.from === 'gift') return `Pro, free from you${on === null ? '' : ` until ${on}`}, given in RevenueCat`;
   const paid = `Pro, paid ${own.interval === 'year' ? 'yearly' : 'monthly'} ${STORE[own.from]}`;
   if (own.status === 'past_due') return `${paid}, the last payment failed`;
   return on === null ? paid : `${paid}, ${own.renews ? 'renews' : 'ends'} ${on}`;
 }
 
-/** What the person has: KWAZO Pro they pay for, KWAZO Pro free from Kd, the businesses that cover them, or Free (14c). */
+/** What the person has: KWAZO Pro they pay for, the businesses that cover them, or Free (14c). */
 export function planWords(person) {
   const parts = [];
   if (person.own !== null) parts.push(ownWords(person.own));
-  if (person.giftUntil !== null) parts.push(`Pro, free from you until ${dateWords(person.giftUntil)}`);
   if (person.gyms.length > 0) parts.push(`Covered by ${person.gyms.join(', ')}`);
   return parts.length === 0 ? 'Free' : parts.join(' · ');
 }
@@ -47,129 +38,13 @@ export function planWords(person) {
 export const PLAN_FILTERS = [
   { plan: null, count: 'everyone', label: 'Everyone', nobody: 'Nobody has signed up yet.' },
   { plan: 'paying', count: 'paying', label: 'Paying', nobody: 'Nobody pays for KWAZO Pro yet.' },
-  { plan: 'gift', count: 'gift', label: 'Pro free from you', nobody: 'Nobody has KWAZO Pro free from you. Tick people and press Give KWAZO Pro free.' },
   { plan: 'business', count: 'business', label: 'Covered by a business', nobody: 'Nobody is covered by a business yet.' },
   { plan: 'free', count: 'free', label: 'Free', nobody: 'Nobody is on the free plan.' },
 ];
 
-/** "15 a day", "3 a month", "5 in a free trial" (a member of a business on its free trial, 4a-i), and
- *  whether the number is Kd's own. */
+/** "15 a day", "3 a month", "5 in a free trial" (a member of a business on its free trial, 4a-i). */
 export function allowanceWords(allowance) {
-  const per = allowance.window === 'trial' ? 'in a free trial' : `a ${allowance.window}`;
-  return `${String(allowance.limit)} ${per}${allowance.yours ? ' · set by you' : ''}`;
-}
-
-/** "Asha, Ben and 3 more"; with `all`, every name. */
-export function namesWords(list, all = false) {
-  const names = list.map((p) => p.name || p.email || 'No name');
-  if (all || names.length <= NAMES_SHOWN) return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `${names.slice(0, NAMES_SHOWN).join(', ')} and ${String(names.length - NAMES_SHOWN)} more`;
-}
-
-const allowanceOf = (person, feature) => (feature === 'meal_scan' ? person.mealScans : person.routePlans);
-
-/** Before a press: who will change and who will not, with the reason, in the box's words.
- *  `perDay` null is "back to their plan's number". */
-export function confirmWords(chosen, feature, perDay) {
-  const what = FEATURES[feature].words;
-  const already = (p) => {
-    const a = allowanceOf(p, feature);
-    return perDay === null ? !a.yours : a.yours && a.window === 'day' && a.limit === perDay;
-  };
-  const change = chosen.filter((p) => !already(p));
-  const stay = chosen.filter(already);
-  const question =
-    perDay === null
-      ? `Put ${people(change.length)} back on their plan's ${what}?`
-      : `Give ${people(change.length)} ${String(perDay)} ${what} a day?`;
-  const stayReason = perDay === null ? `already on their plan's ${what}` : `already ${String(perDay)} a day`;
-  return {
-    change,
-    stay,
-    question,
-    changeLine: change.length === 0 ? null : namesWords(change),
-    stayLine: stay.length === 0 ? null : `No change for ${namesWords(stay)}: ${stayReason}.`,
-  };
-}
-
-/** After a press, in the same place: what happened, in one sentence or two. */
-export function doneWords(result, feature, perDay) {
-  const what = FEATURES[feature].words;
-  const parts = [];
-  if (result.changed === 0) parts.push('Nothing changed.');
-  else if (perDay === null) parts.push(`${people(result.changed)} ${result.changed === 1 ? 'is' : 'are'} back on their plan's ${what}.`);
-  else parts.push(`${people(result.changed)} now ${result.changed === 1 ? 'has' : 'have'} ${String(perDay)} ${what} a day.`);
-  if (result.unchanged > 0) parts.push(`${people(result.unchanged)} already had it.`);
-  if (result.notFound > 0) parts.push(`${people(result.notFound)} could not be changed: the account was deleted.`);
-  return parts.join(' ');
-}
-
-// ── KWAZO Pro free from Kd (14c) ─────────────────────────────────────────────
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const daysWords = (n) => (n === 1 ? '1 day' : `${String(n)} days`);
-
-/** People put together by the words that follow their names, in the order those words first come. */
-function together(list, after) {
-  const lines = new Map();
-  for (const p of list) {
-    const words = after(p);
-    lines.set(words, [...(lines.get(words) ?? []), p]);
-  }
-  return [...lines].map(([words, those]) => ({ people: those, after: words }));
-}
-
-/** Before giving: each person with the day theirs will end (added to the days they already have free), and who will not
- *  change and why. The server works the days out again itself and leaves out anybody who has bought it meanwhile. */
-export function giveWords(chosen, days, now = Date.now()) {
-  const change = chosen.filter((p) => p.own === null);
-  return {
-    change,
-    question: `Give ${people(change.length)} KWAZO Pro free for ${daysWords(days)}?`,
-    lines: together(change, (p) => {
-      const from = p.giftUntil === null ? now : Math.max(now, new Date(p.giftUntil).getTime());
-      const until = dateWords(new Date(from + days * DAY_MS).toISOString());
-      return p.giftUntil === null ? `: until ${until}.` : `: until ${until}, added to the days they already have.`;
-    }),
-    will: "It ends by itself on that day. They aren't emailed: Settings in their app shows KWAZO Pro and the day it ends.",
-    stay: together(chosen.filter((p) => p.own !== null), (p) => (p.own.from === 'gift' ? ': given KWAZO Pro in RevenueCat already.' : ': already paying for KWAZO Pro.')),
-  };
-}
-
-/** After giving, in the same place. */
-export function giveDoneWords(result, asked) {
-  const ends = new Map(result.given.map((g) => [g.id, dateWords(g.until)]));
-  const got = asked.filter((p) => ends.has(p.id));
-  const days = new Set(ends.values());
-  const parts = [];
-  if (got.length === 0) parts.push('Nothing changed.');
-  else parts.push(`${namesWords(got)} now ${got.length === 1 ? 'has' : 'have'} KWAZO Pro free${days.size === 1 ? ` until ${[...days][0]}` : ''}.`);
-  if (result.hadOwn > 0) parts.push(`${people(result.hadOwn)} already ${result.hadOwn === 1 ? 'has' : 'have'} KWAZO Pro of their own.`);
-  if (result.notFound > 0) parts.push(`${people(result.notFound)} could not be changed: the account was deleted.`);
-  return parts.join(' ');
-}
-
-/** Before taking back: whose stops, and who has none from this page. */
-export function takeBackWords(chosen) {
-  const change = chosen.filter((p) => p.giftUntil !== null);
-  return {
-    change,
-    question: `Take back KWAZO Pro from ${people(change.length)}?`,
-    lines: together(change, (p) => `: it would have ended on ${dateWords(p.giftUntil)}.`),
-    will: 'It stops now. Anything they bought at a store stays.',
-    stay: together(chosen.filter((p) => p.giftUntil === null), (p) => (p.own?.from === 'gift' ? ': given in RevenueCat, so take it back there.' : ': nothing free from you to take back.')),
-  };
-}
-
-/** After taking back, in the same place. */
-export function takeBackDoneWords(result, asked) {
-  const parts = [];
-  if (result.takenBack === 0) parts.push('Nothing changed.');
-  else if (result.takenBack === asked.length) parts.push(`KWAZO Pro free from you has stopped for ${namesWords(asked)}.`);
-  else parts.push(`KWAZO Pro free from you has stopped for ${people(result.takenBack)}.`);
-  if (result.hadNone > 0) parts.push(`For ${people(result.hadNone)} it had ended already.`);
-  if (result.notFound > 0) parts.push(`${people(result.notFound)} could not be changed: the account was deleted.`);
-  return parts.join(' ');
+  return `${String(allowance.limit)} ${allowance.window === 'trial' ? 'in a free trial' : `a ${allowance.window}`}`;
 }
 
 /** One line of What you did (14c). */
@@ -179,12 +54,8 @@ export function changeWords(change) {
   switch (change.kind) {
     case 'limit':
       return change.perDay === null
-        ? `Put ${who} back on their plan's ${FEATURES[change.feature].words}`
-        : `Set ${FEATURES[change.feature].words} to ${String(change.perDay)} a day for ${who}`;
-    case 'pro_given':
-      return `Gave ${who} KWAZO Pro free for ${daysWords(change.days)}, until ${dateWords(change.until)}`;
-    case 'pro_taken_back':
-      return `Took back KWAZO Pro from ${who}; it would have ended on ${dateWords(change.until)}`;
+        ? `Put ${who} back on their plan's ${FEATURE_WORDS[change.feature]}`
+        : `Set ${FEATURE_WORDS[change.feature]} to ${String(change.perDay)} a day for ${who}`;
     case 'website_taken_down':
       return `Took down the website of ${business}`;
     case 'website_put_back':

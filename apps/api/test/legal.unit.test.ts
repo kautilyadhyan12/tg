@@ -685,9 +685,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
     const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
     const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
     const plan =
-      "Subscription or plan information, including the store a plan was bought from, whether it renews, the date it renews or ends, and any KWAZO Pro given free of charge.";
-    // What You did (14c): each change made to an account, with its day.
-    const change = "KWAZO keeps a record of each change its personnel make on that page to a user's account, such as a daily limit set or KWAZO Pro given free of charge, with the date it was made.";
+      "Subscription or plan information, including the store a plan was bought from, whether it renews, and the date it renews or ends.";
+    // What You did (14c): each change made on the page, with its day.
+    const change = "KWAZO keeps a record of each change its personnel make on that page, with the date it was made.";
     // Each field, and the line of 8.5 that names it; null for what says nothing about a person (lists, pages, a day's totals).
     const LINE: Record<string, string | null> = {
       changes: null, "changes.kind": null, "changes.id": null, "changes.business": null, "changes.person": null,
@@ -707,9 +707,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
     };
     const lineOf = (field: string): string | null | undefined => {
       if (Object.hasOwn(LINE, field)) return LINE[field];
-      if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit|yours))?$/.test(field)) return usage;
-      if (/^people\.(?:own(?:\.(?:interval|from|status|renews|periodEnd))?|giftUntil)$/.test(field)) return plan;
-      if (/^changes\.(?:at|feature|perDay|days|until)$/.test(field)) return change;
+      if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit))?$/.test(field)) return usage;
+      if (/^people\.(?:own(?:\.(?:interval|from|status|renews|periodEnd))?)$/.test(field)) return plan;
+      if (/^changes\.(?:at|feature|perDay)$/.test(field)) return change;
       if (/^(?:days|people)\.used(?:\.[a-zA-Z]+)?$/.test(field)) return saved;
       return undefined;
     };

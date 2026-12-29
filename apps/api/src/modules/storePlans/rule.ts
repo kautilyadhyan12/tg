@@ -44,7 +44,7 @@ export type Reading =
   /** The record RevenueCat answered with belongs to another of our people (`ownerOf`): the person asked
    *  about holds nothing of it; one purchase is one person's. Made by the caller, never by `readStorePlan`. */
   | { kind: "another"; owner: string; answeredAt: Date }
-  /** A plan with no end (a lifetime gift): this server sells none, and changes nothing. */
+  /** A plan with no end: neither store sells one, and it changes nothing. */
   | { kind: "unknown"; why: "no_end"; productId: string; answeredAt: Date };
 
 const later = (a: Date, b: Date | null): Date => (b !== null && b.getTime() > a.getTime() ? b : a);
