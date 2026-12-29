@@ -258,7 +258,7 @@ describe('the line while a membership on the list is not on somebody’s page', 
     expect(sign.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       '2 members have Monthly on your member list, but it is not on their pages yet.Give them Monthly',
       '1 member has Annual on your member list, but it is not on their page yet.Give them Annual',
-      '1 member has “Quarterly” on your member list, but it is not one of your memberships yet.Set up Quarterly',
+      '1 member has “Quarterly” on your member list, but it has no price here yet.Set up Quarterly',
     ]);
     expect(sign.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
       `/console/iron-house/memberships?give=${MONTHLY}&name=Monthly`,

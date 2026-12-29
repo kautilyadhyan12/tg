@@ -221,7 +221,7 @@ describe("the member list's names are part of the gym's one list of memberships"
         key: 'set-up',
         typeId: null,
         word: 'Quarterly',
-        text: '1 member has “Quarterly” on your member list, but it is not one of your memberships yet.',
+        text: '1 member has “Quarterly” on your member list, but it has no price here yet.',
         button: 'Set up Quarterly',
         ask: 'The owner can set it up on the Memberships page.',
       },
@@ -293,8 +293,8 @@ describe("the member list's names are part of the gym's one list of memberships"
     const quarterly = name({ word: 'Quarterly', people: 1 });
     expect(toGiveLines([quarterly], [], WORDS)).toBeNull();
     expect(toGiveLines([named('Monthly', 1), quarterly], [GOLD], WORDS).map((l) => l.button)).toEqual(['Give them Monthly', 'Set up Quarterly']);
-    expect(toGiveLines([quarterly, name({ word: 'Student' })], [GOLD], WORDS)[0]).toMatchObject({ word: null, text: '“Quarterly” and “Student” on your member list are not set up as memberships yet.', button: 'Set them up' });
-    expect(toGiveLines([quarterly, name({ word: 'Student' }), name({ word: 'Staff' }), name({ word: 'Comp' })], [GOLD], WORDS)[0].text).toBe('“Quarterly”, “Student” and 2 more on your member list are not set up as memberships yet.');
+    expect(toGiveLines([quarterly, name({ word: 'Student' })], [GOLD], WORDS)[0]).toMatchObject({ word: null, text: '“Quarterly” and “Student” on your member list have no price here yet.', button: 'Set them up' });
+    expect(toGiveLines([quarterly, name({ word: 'Student' }), name({ word: 'Staff' }), name({ word: 'Comp' })], [GOLD], WORDS)[0].text).toBe('“Quarterly”, “Student” and 2 more on your member list have no price here yet.');
     // A studio's own word for its people.
     expect(toGiveLines([named('Monthly', 1)], [GOLD], { person: 'client', people: 'clients' })[0].text).toBe('2 clients have Monthly on your client list, but it is not on their pages yet.');
   });

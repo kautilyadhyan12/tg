@@ -452,7 +452,7 @@ function setUpStep(words, types, peopleWords) {
       key: 'set-up',
       typeId: null,
       word: first.word,
-      text: `${whoOf(first.people, peopleWords)} ${first.people === 1 ? 'has' : 'have'} ${quoted(first.word)} on your ${peopleWords.person} list, but it is not one of your memberships yet.`,
+      text: `${whoOf(first.people, peopleWords)} ${first.people === 1 ? 'has' : 'have'} ${quoted(first.word)} on your ${peopleWords.person} list, but it has no price here yet.`,
       button: `Set up ${first.word}`,
       ask: 'The owner can set it up on the Memberships page.',
     };
@@ -462,7 +462,7 @@ function setUpStep(words, types, peopleWords) {
     key: 'set-up',
     typeId: null,
     word: null,
-    text: `${quoted(first.word)}${rest > 0 ? `, ${quoted(second.word)} and ${String(rest)} more` : ` and ${quoted(second.word)}`} on your ${peopleWords.person} list are not set up as memberships yet.`,
+    text: `${quoted(first.word)}${rest > 0 ? `, ${quoted(second.word)} and ${String(rest)} more` : ` and ${quoted(second.word)}`} on your ${peopleWords.person} list have no price here yet.`,
     button: 'Set them up',
     ask: 'The owner can set them up on the Memberships page.',
   };
