@@ -445,7 +445,9 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   });
 
   it("65l: the kettlebell row's page says how to keep the bell in the hand nearer the phone when hands change: at a bench, turning round is not enough", () => {
-    expect(LIBRARY.find((l) => l.id === "one_arm_kettlebell_row")?.text.en.steps.at(-1)).toMatch(/other end of the bench.*hand nearer your phone/);
+    expect(LIBRARY.find((l) => l.id === "one_arm_kettlebell_row")?.text.en.steps.at(-1)).toBe(
+      "With the camera, keep the kettlebell in the hand nearer your phone: to change hands, go to the other end of the bench and face the other way. With no bench, just turn round. Check that your phone still sees you.",
+    );
   });
 
   // The first characters of the names of each exercise's clip, picture, small picture and question picture, written here once they were looked

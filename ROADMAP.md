@@ -1218,7 +1218,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
       number proved or refused on the kept videos. After 65i-c; its place among 65h and job 54 is Kd's to say.
     - 65g. [x] **The fast lifts in the Library** (14) — merged 2026-12-25 (PR #902).
-    - 65l. [ ] **The rows and the bar-facing burpee in the Library** (5): the first page job.
+    - 65l. [x] **The rows and the bar-facing burpee in the Library** (5) — merged 2026-12-29 (PR #940).
     - 65h. [ ] **New clips before launch** (Kd, 2026-12-24, `rulings/2026-12-24-65d.md`): the 45-Degree Hip Extension (his back flat), the PVC Snatch-Grip Deadlift (a very wide grip), the Kettlebell Deadlift (from the floor and back to it). Kd makes the three `final` folders; the clip tool does the rest. And a sharper Cable Preacher Curl (65f; his is 640×360).
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
