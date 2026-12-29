@@ -868,6 +868,44 @@ jest.mock("../../src/camera/poseCameraNative", () => {
     },
   };
 });
+// The phone's own code that turns the camera screen with the phone (53q-i), modules/screen-turn's. Missing unless a test says it is
+// there, as on a copy of the app built before it: the screen then stays upright. `tilt(gravity)`: the sensor's next reading; `asked`:
+// each way the app asked to be shown; `heard`: how many are listening.
+jest.mock("../../src/camera/screenTurnNative", () => {
+  const listeners = new Set();
+  const screenTurn = {
+    missing: true,
+    asked: [],
+    tilt: (gravity) => {
+      for (const heard of [...listeners]) heard({ gravity });
+    },
+    get heard() {
+      return listeners.size;
+    },
+    reset: () => {
+      screenTurn.missing = true;
+      screenTurn.asked = [];
+      listeners.clear();
+    },
+  };
+  const native = {
+    turnTo: (way) => {
+      screenTurn.asked.push(way);
+      return Promise.resolve();
+    },
+    addListener: (event, heard) => {
+      if (event !== "onTilt") throw new Error(event);
+      listeners.add(heard);
+      return { remove: () => listeners.delete(heard) };
+    },
+  };
+  return {
+    screenTurn,
+    get screenTurnNative() {
+      return screenTurn.missing ? null : native;
+    },
+  };
+});
 // The app's sound player (64a-vi, 53b-i), expo-audio's: `played` lists each sound handed to it, in order, `spoken` each of
 // the coach's clips, and `lasting` those of them asked as true whenever heard (the camera hunt's B4).
 jest.mock("../../src/sound/soundNative", () => {

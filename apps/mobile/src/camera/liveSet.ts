@@ -213,6 +213,8 @@ export class LiveSet {
   private movingSince: number | null = null;
   /** Whether the phone has moved and stood again in this set. */
   private moved = false;
+  /** Whether the phone can say that it moves (it has a gyroscope), by its last answer. */
+  private feels = false;
   /** When the camera last saw somebody it did not take for the set's person. */
   private refusedAt: number | null = null;
   /** Since when it has seen such a body in a row (gaps under `REFUSED_MS`); null once it has the person, or after a gap. */
@@ -264,6 +266,12 @@ export class LiveSet {
     return placeWords(this.setUp, picture);
   }
 
+  /** Whether the screen may turn with the phone now (53q-i): while the person sets up; once the set counts, only while the phone
+   *  itself moves, so that one standing in a set never turns its screen. A phone that cannot say it moves turns by its tilt alone. */
+  get mayTurn(): boolean {
+    return this.view.stage === "setUp" || this.movingSince !== null || !this.feels;
+  }
+
   /** The screen after one answer. An answer that is broken, or whose clock went back, changes nothing and says nothing:
    *  it is checked whole before even its clock is read. */
   next(answer: unknown, now: SetNow = NO_SET): LiveView {
@@ -278,6 +286,7 @@ export class LiveSet {
     if (t < this.lastT) return same;
     const frame = frameOf(e, t);
     if (frame === null) return same;
+    this.feels = frame.spin !== null && frame.spin !== undefined;
     // The camera had stopped (a Pause, the app away) while the clock ran on: what it last saw is not what is there now.
     const gap = this.lastT >= 0 && t - this.lastT > GAP_MS;
     if (gap) {

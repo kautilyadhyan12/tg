@@ -141,12 +141,12 @@ export const OutlinedWords = memo(function OutlinedWords({ words, style, kind = 
 });
 
 /** The set's title with a dot for each of its sets beside it: done, being done, to come. The title says the same in words, so
- *  a set alone has none. */
-export function SetTitle({ title, sets }: { title: string; sets: { at: number; of: number } }) {
+ *  a set alone has none. `narrow`: under the clip of a phone on its side (53q-i), smaller, the set and its dots each under the name. */
+export function SetTitle({ title, sets, narrow = false }: { title: string; sets: { at: number; of: number }; narrow?: boolean }) {
   return (
     <View testID="camera-title" {...KEPT} style={styles.title}>
-      <Txt kind="strong" style={styles.titleWords}>
-        {title}
+      <Txt kind="strong" style={[styles.titleWords, narrow ? styles.titleNarrow : null]}>
+        {narrow ? title.replace(/ · (?=Set \d)/, "\n") : title}
       </Txt>
       {sets.of < 2 ? null : (
         <View testID="camera-set-dots" style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -165,10 +165,10 @@ export function SetTitle({ title, sets }: { title: string; sets: { at: number; o
   );
 }
 
-/** The mark before a line that tells the person something is wrong. */
-export function Mark({ amber }: { amber: boolean }) {
+/** The mark before a line that tells the person something is wrong; `small` with the phone on its side. */
+export function Mark({ amber, small = false }: { amber: boolean; small?: boolean }) {
   return (
-    <View testID="camera-line-mark" style={[styles.mark, amber ? styles.markAmber : styles.markRed]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View testID="camera-line-mark" style={[styles.mark, small ? styles.markSmall : null, amber ? styles.markAmber : styles.markRed]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text allowFontScaling={false} style={[styles.markWord, { color: amber ? colours.footAmber : colours.footRed }]}>
         !
       </Text>
@@ -184,6 +184,7 @@ const styles = StyleSheet.create({
   edge: { color: colours.cameraWordEdge },
   title: { padding: 8, margin: -8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 10, rowGap: 4 },
   titleWords: { flexShrink: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  titleNarrow: { fontSize: 14, lineHeight: 20 },
   dots: { flexDirection: "row", alignItems: "center", gap: 5 },
   dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: colours.setDotLine },
   done: { backgroundColor: medal.gold, borderColor: medal.gold },
@@ -191,6 +192,7 @@ const styles = StyleSheet.create({
   // The light round the dot being done, inside the space its neighbours keep.
   glow: { margin: -3, padding: 3, borderRadius: 9, backgroundColor: colours.setDotGlow },
   mark: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
+  markSmall: { width: 34, height: 34 },
   markAmber: { backgroundColor: colours.onFootAmber },
   markRed: { backgroundColor: colours.text },
   markWord: { fontFamily: fonts.bold, fontSize: 24, ...WHOLE_LETTERS },

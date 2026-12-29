@@ -4,7 +4,7 @@
 // desk, picked up and held in a hand, laid back down and the desk tapped beside it.
 import { describe, expect, it } from "vitest";
 import type { Movement, MovementFrame, SeenPerson, Spin } from "@app/shared/movement";
-import { CameraSet, MATCH_LIMITS, MovementMatcher, PHONE_LIMITS, PhoneMotion, type PhoneFrame } from "../src/index.js";
+import { CameraSet, MATCH_LIMITS, MovementMatcher, OnePerson, PHONE_LIMITS, PhoneMotion, type PhoneFrame } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { proofVideos, readExercise, readMovement, withLeadIn, type ProofVideo } from "../scripts/movementCheck.js";
@@ -335,6 +335,56 @@ describe("after the phone stands again, a squat leaning past chest up is told so
       });
     expect(pass()).toContain("refused Keep your chest up.");
     expect(pass()).not.toContain("refused Keep your chest up.");
+  });
+});
+
+// The phone laid on its side, or stood up again, in a set (53q-i): the same camera a quarter turn round, its picture as many pixels and
+// wide where it was tall. The sets themselves, both ways and turned in the middle, are the app's cameraTurned.test.ts's; here, the
+// engine's own part: whose place it is.
+describe("the picture turned from tall to wide in a set, or back", () => {
+  const quarter = (f: MovementFrame): MovementFrame => ({
+    ...f,
+    aspect: 1 / f.aspect,
+    people: f.people.map((p) => ({ ...p, points: p.points.map(([x, y, z, v, pr]) => [(x - 0.5) * f.aspect + 0.5, (y - 0.5) / f.aspect + 0.5, z * f.aspect, v, pr] as SeenPerson["points"][number]) })),
+  });
+
+  it.each([["prisoner_squat_1"], ["hip_thrust_dumbbell"], ["l_sit_bars_1"]])("%s: the person's place and size, learned on one shape and carried over, are the ones the other shape learns for itself", (label) => {
+    const frames = videoOf(label).frames;
+    const learned = (seen: readonly MovementFrame[]): OnePerson => {
+      const lock = new OnePerson();
+      for (const f of seen) lock.next(f);
+      expect(lock.confirm()).toBe(true);
+      return lock;
+    };
+    const aspect = frames[0]?.aspect ?? 1;
+    for (const [from, to, seen, other] of [[aspect, 1 / aspect, frames, frames.map(quarter)], [1 / aspect, aspect, frames.map(quarter), frames]] as const) {
+      const carried = learned(seen);
+      const before = carried.place;
+      carried.reshaped(from, to);
+      const own = learned(other).place;
+      expect(own).not.toBeNull();
+      expect(carried.place?.size).toBeCloseTo(own?.size ?? Number.NaN, 9);
+      expect(carried.place?.middle[0]).toBeCloseTo(own?.middle[0] ?? Number.NaN, 9);
+      expect(carried.place?.middle[1]).toBeCloseTo(own?.middle[1] ?? Number.NaN, 9);
+      expect(carried.where?.size).toBeCloseTo(own?.size ?? Number.NaN, 9);
+      // And it is another place in picture heights, by more than the room the lock gives in size on its own.
+      expect(Math.abs((carried.place?.size ?? 0) / (before?.size ?? 1) - 1)).toBeGreaterThan(0.2);
+    }
+  });
+
+  it("a picture that keeps its shape, as every reference video's does, never starts the stages afresh", () => {
+    for (const label of ["prisoner_squat_1", "hip_thrust_dumbbell"]) {
+      const set = new CameraSet({ movement: readMovement(label === "prisoner_squat_1" ? "squat" : "hip-thrust"), exercise: null });
+      expect(videoOf(label).frames.some((f) => set.next(f).phone.again)).toBe(false);
+    }
+  });
+
+  it("a phone that cannot say it moved: started afresh at the first picture of another shape, and at no other", () => {
+    const frames = videoOf("prisoner_squat_1").frames;
+    const half = Math.floor(frames.length / 2);
+    const set = new CameraSet({ movement: readMovement("squat"), exercise: null });
+    const again = frames.map((f, k) => set.next({ ...(k < half ? f : quarter(f)), spin: null }).phone.again);
+    expect(again.flatMap((x, k) => (x ? [k] : []))).toEqual([half]);
   });
 });
 

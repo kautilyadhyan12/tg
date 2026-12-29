@@ -15,13 +15,17 @@ export function Modal({ children, ground, onGone, ...props }: ModalProps & { gro
   const insets = useSafeAreaInsets();
   const gone = useGone(props.visible !== false, onGone);
   return (
-    <PhoneModal {...props} onDismiss={gone}>
+    // An iPhone shows a page over the app only the ways up it says it may be shown: on its side too, for the camera screen's
+    // (53q-i). The app itself allows that only while the camera screen asks (modules/screen-turn), so every other page stays upright.
+    <PhoneModal {...props} onDismiss={gone} supportedOrientations={BOTH_WAYS}>
       <View testID="modal-body" style={{ width, height: modalHeight(Dimensions.get("screen").height, height, insets.top + insets.bottom) }}>
         <Sides {...(ground !== undefined ? { ground } : props.transparent === true ? {} : { ground: colours.page })}>{children}</Sides>
       </View>
     </PhoneModal>
   );
 }
+
+const BOTH_WAYS: NonNullable<ModalProps["supportedOrientations"]> = ["portrait", "landscape"];
 
 /** An iPhone says when a window has left; one that never says so is taken to have left after this long. */
 const GONE_AT_MOST_MS = 800;

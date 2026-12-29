@@ -18,6 +18,9 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
 // its start (the plugin writes the call): asked only once the app's own start had run, a phone held on its side showed the
 // opening screen on its side for 3 seconds (round one's L3, filmed on Kd's phone). Asked again whenever the screen changes: a
 // folding phone closed is a phone again, and must not turn on its side. Linked by Expo from apps/mobile/modules.
+//
+// One screen of a phone turns: the camera's, while a set is counted (53q-i). It asks by `ScreenTurn.ask` (ScreenTurnModule.kt),
+// and upright is asked again as it leaves; what it asked is kept here, since the app's way up is asked again at every change.
 class ScreenTurnPackage : Package {
   override fun createReactActivityLifecycleListeners(activityContext: Context): List<ReactActivityLifecycleListener> =
     listOf(ScreenTurnListener())
@@ -45,24 +48,41 @@ private class ScreenTurnListener : ReactActivityLifecycleListener {
   override fun onDestroy(activity: Activity) {
     watching?.takeIf { it.first === activity }?.let { activity.unregisterComponentCallbacks(it.second) }
     watching = null
+    // The screen is gone, and the camera's with it: the next one opens upright.
+    ScreenTurn.forget()
   }
 }
 
 /** Upright on a phone's screen, any way the person holds it on a big one; asked only when it changes. The app's main screen
  *  calls it at the first line of its start (`ScreenTurn.hold(this)`, written by plugins/screenTurn.js). */
 object ScreenTurn {
+  /** The way the camera screen asks for; null while none is on. Read and set on the main thread. */
+  internal var asked: String? = null
+    private set
+
   @JvmStatic
   fun hold(activity: Activity) = holdWay(activity)
+
+  /** The camera screen's way, "upright", "left" or "right" (`holdFor`), from now until it asks for another. */
+  fun ask(activity: Activity?, way: String) {
+    asked = way
+    if (activity != null) holdWay(activity)
+  }
+
+  fun forget() {
+    asked = null
+  }
 }
 
 private fun hold(activity: Activity) = holdWay(activity)
 
 private fun holdWay(activity: Activity) {
   val (width, height) = wholeScreen(activity)
-  val way = if (keepsUpright(width, height, activity.resources.displayMetrics.density)) {
-    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-  } else {
-    ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+  val way = when (holdFor(width, height, activity.resources.displayMetrics.density, ScreenTurn.asked)) {
+    Hold.UPRIGHT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    Hold.LEFT -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    Hold.RIGHT -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+    Hold.FREE -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
   }
   if (activity.requestedOrientation != way) activity.requestedOrientation = way
 }
