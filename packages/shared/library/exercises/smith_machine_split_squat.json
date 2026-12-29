@@ -43,6 +43,7 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Smith Machine Split Squat",
@@ -319,6 +320,5 @@
         0.882
       ]
     ]
-  },
-  "starter": true
+  }
 }

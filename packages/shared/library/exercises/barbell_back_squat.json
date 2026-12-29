@@ -43,6 +43,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 24988444,
+    "page": "https://strengthlevel.com/strength-standards/squat",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Back Squat",
@@ -331,5 +336,6 @@
         0.902
       ]
     ]
-  }
+  },
+  "starter": true
 }

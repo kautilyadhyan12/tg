@@ -131,7 +131,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const clockStrip = useTopStrip();
   const heart: { monitor: Monitor | null; bpm: number | null; bluetooth: BluetoothState } = useHeartNow(true);
   const [asking, setAsking] = useState(false);
-  // The workout's exercise whose Start with camera was pressed on the free plan, not a starter (21e-iv-b): said under the links.
+  // The workout's exercise whose Start with camera was pressed on the free plan, not one of the 20 free (63h): said under the links.
   const [proSaidFor, setProSaidFor] = useState<number | null>(null);
   // The exercise the workout's question was last asked at: its box says itself what comes with KWAZO Pro.
   const { starterOnly } = useCameraReach();

@@ -47,6 +47,7 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Barbell Snatch Balance",
@@ -348,6 +349,5 @@
         0.919
       ]
     ]
-  },
-  "starter": true
+  }
 }

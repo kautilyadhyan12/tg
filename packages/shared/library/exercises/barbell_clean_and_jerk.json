@@ -50,6 +50,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 471772,
+    "page": "https://strengthlevel.com/strength-standards/clean-and-jerk",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Clean and Jerk",
@@ -357,6 +362,5 @@
         0.764
       ]
     ]
-  },
-  "starter": true
+  }
 }

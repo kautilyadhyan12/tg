@@ -49,6 +49,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 443273,
+    "page": "https://strengthlevel.com/strength-standards/snatch",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Squat Snatch",

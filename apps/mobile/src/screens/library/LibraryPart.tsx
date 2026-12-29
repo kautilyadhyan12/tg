@@ -13,7 +13,7 @@ import { WholePictureTop } from "../../look/PictureTop";
 import { fonts, Txt } from "../../look/Txt";
 import type { Lit, Sex } from "../../library/figure";
 import { applyFilters, drawnMuscle, FILTER_GROUPS, NO_FILTERS, pickedCount, pickedShapes, toggle, type Filters } from "../../library/filters";
-import { searchExercises } from "../../library/search";
+import { orderWords, searchExercises } from "../../library/search";
 import { addPress } from "../../library/myWorkout";
 import { ownPlanOf, type OwnShown } from "../../library/ownSets";
 import { COUNT_SAID_FROM, offered, type LibraryFile } from "../../library/store";
@@ -110,6 +110,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   }, [searched, filters, reach]);
   const opened = library?.exercises.find((e) => e.id === open) ?? null;
   const searching = search.trim() !== "";
+  const order = searching ? null : orderWords(shown);
   // The Library's whole number is said once it is a big one (`COUNT_SAID_FROM`).
   const wholeCounted = live.length >= COUNT_SAID_FROM;
   const picked = pickedCount(filters);
@@ -257,7 +258,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
             <>
               {wholeCounted || searching || picked > 0 ? (
                 <Txt kind="small" colour="textFaint">
-                  {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · A to Z"}`}
+                  {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${order === null ? "" : ` · ${order}`}`}
                 </Txt>
               ) : null}
               <Cards entries={shown} sex={sex} mine={mine} own={ownSets?.view.byExercise ?? null} onOpen={setOpen} onFull={openFull} />

@@ -80,6 +80,9 @@ export const phoneLibraryEntrySchema = z.object({
   }),
   /** The Compendium MET the server read for it; a phone that cannot read it shows no effort. */
   met: z.number().min(0.5).max(30).nullable().catch(null),
+  /** How many of its lifts people have logged (63h): the Library lists the most first. One with none, one the phone cannot
+   *  read, or a copy published before it, comes after them, A to Z. */
+  lifts: z.object({ count: z.number().int().min(0) }).nullable().catch(null).default(null),
   text: z.object({
     en: z.object({
       name: z.string().min(1).max(80),
@@ -132,8 +135,8 @@ export const phoneLibraryEntrySchema = z.object({
   /** Its own voice (53k): the coach's clips of its name and of how to do it. One the phone cannot read, or a copy published
    *  before it, has none, and the coach leaves that line unsaid. */
   voice: z.object({ name: phoneVoiceFile, howTo: phoneVoiceFile }).nullable().catch(null).default(null),
-  /** Its movement's starter exercise (21e-iv-b): the camera counts it on the free plan too. One the phone cannot read, or a
-   *  copy published before it, is not a starter. */
+  /** One of the 20 free exercises (63h): the camera counts it on the free plan too. One the phone cannot read, or a copy
+   *  published before the mark, is not free. */
   starter: z.boolean().catch(false).default(false),
 });
 export type PhoneLibraryEntry = z.infer<typeof phoneLibraryEntrySchema>;

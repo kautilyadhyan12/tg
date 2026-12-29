@@ -1,9 +1,9 @@
 // The free plan's saved workouts and camera, as the phone shows them (ROADMAP Stage 5 21e-iv-b; Kd,
-// rulings/2026-12-14-21e-iv-b.md: 2 saved workouts of 5 exercises; the camera on each movement's starter exercise). The
+// rulings/2026-12-14-21e-iv-b.md: 2 saved workouts of 5 exercises; the camera on 20 exercises, 63h, rulings/2026-12-29-63h.md). The
 // server decides both; the phone says where the person meets one, with See KWAZO Pro, and never stops anybody doing a
 // workout. The exercises are the real Library files, sent as the server publishes them.
 //
-// THE WORST THING: Ravi pays for KWAZO Pro, or the server cannot be asked, and his Sumo Squat loses the camera, or his
+// THE WORST THING: Ravi pays for KWAZO Pro, or the server cannot be asked, and his Smith Machine Squat loses the camera, or his
 // workout of 6 exercises is said not to save. The first tests.
 import { readdirSync, readFileSync } from "node:fs";
 import type { OnboardingAnswers } from "@app/shared";
@@ -140,9 +140,9 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
   it.each<[string, Plan]>([
     ["on KWAZO Pro", "pro"],
     ["with no answer about the plan", "unknown"],
-  ])("%s, Sumo Squat is counted by the camera and says nothing of KWAZO Pro", async (_, plan) => {
+  ])("%s, Smith Machine Squat, not one of the 20 free, is counted by the camera and says nothing of KWAZO Pro", async (_, plan) => {
     await openWorkout(server(plan).ask);
-    await openExercise(/^Sumo Squat/);
+    await openExercise(/^Smith Machine Squat/);
     expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByTestId("camera-pro-line")).toBeNull();
     expect(screen.queryByText("Manual tracking")).toBeNull();
@@ -165,13 +165,13 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
 });
 
 describe("the free plan", () => {
-  it("Squat, a starter, is counted by the camera; Sumo Squat's page says Auto rep count & form check too, and that it comes with KWAZO Pro (Kd, 2026-12-25)", async () => {
+  it("Squat, one of the 20 free, is counted by the camera; Smith Machine Squat's page says Auto rep count & form check too, and that it comes with KWAZO Pro (Kd, 2026-12-25)", async () => {
     await openWorkout(server("free").ask);
     await openExercise(/^Squat,|^Squat$/);
     expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByTestId("camera-pro-line")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-    await openExercise(/^Sumo Squat/);
+    await openExercise(/^Smith Machine Squat/);
     expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByText("Manual tracking")).toBeNull();
     const line = await screen.findByTestId("camera-pro-line");

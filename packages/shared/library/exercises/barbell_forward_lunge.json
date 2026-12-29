@@ -42,6 +42,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 192645,
+    "page": "https://strengthlevel.com/strength-standards/barbell-lunge",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Forward Lunge",

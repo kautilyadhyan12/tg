@@ -44,6 +44,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 711455,
+    "page": "https://strengthlevel.com/strength-standards/seated-cable-row",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Seated Cable Row",
