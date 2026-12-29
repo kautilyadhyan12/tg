@@ -61,7 +61,6 @@ import { MEAL_PAGE_SIZE, TARGETS_READ } from "./food/day";
 import { IDEAS_READ } from "./food/MealIdeas";
 import { Recommended } from "./food/MealPlan";
 import { ExampleMealPlan, RecommendedFrame } from "./pro/proExamples";
-import { ART_SIZE } from "./food/MealCard";
 import { GROUND, ProTeaser, useProNow } from "./pro/ProTeaser";
 import { useSetupFirst } from "./setupFirst";
 import { useMealOutbox } from "./food/MealOutbox";
@@ -114,7 +113,7 @@ export const DASHBOARD_READS = {
 const PLACES_READ = "/v1/orgs/mine";
 
 export function DashboardScreen() {
-  const { state } = useSession();
+  const { state, session } = useSession();
   const go = useNavigation<NavigationProp<ParamListBase>>();
   // While the person looks at the app before setup (14d), a plan or a meal waits for setup.
   const first = useSetupFirst();
@@ -172,6 +171,13 @@ export function DashboardScreen() {
   // waits for users (WORLDWIDE_SHOWN).
   const places = useRead(PLACES_READ, myOrgsResponseSchema);
   const firstGym = places.read.kind === "ok" ? (places.read.data.orgs.find((org) => org.isMember) ?? null) : null;
+  // The phone keeps whether they belong to one, so the box waits for a member's place alone: somebody with no business never
+  // meets Your Rank, not even while their places are read (21o).
+  const belongsNow = places.read.kind === "ok" ? firstGym !== null : null;
+  const { shownRead } = places;
+  useEffect(() => {
+    if (belongsNow !== null) void session.keepBelongs(belongsNow, shownRead);
+  }, [belongsNow, shownRead, session]);
   const rank = useGymRank(firstGym?.id ?? null);
   const targets = useRead(DASHBOARD_READS.targets, nutritionTargetsResponseSchema);
   const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank, targets];
@@ -263,7 +269,7 @@ export function DashboardScreen() {
         ) : pro === "free" ? (
           // Meal plans and meal ideas are KWAZO Pro's (21e-iii): an example's under KWAZO Pro, and no read of either.
           <RecommendedFrame kind="food">
-            <ProTeaser place="eat" ground={GROUND.raised} inset={14} peek={170} exampleTop={ART_SIZE + 6}>
+            <ProTeaser place="eat" ground={GROUND.raised} inset={14} peek={170}>
               <ExampleMealPlan art />
             </ProTeaser>
           </RecommendedFrame>
@@ -298,9 +304,9 @@ export function DashboardScreen() {
           <GymRank key={firstGym.id} place={{ id: firstGym.id, name: firstGym.name, clockFormat: firstGym.clockFormat }} read={rank.read} onClosed={rank.again} />
         ) : places.read.kind === "ok" ? (
           WORLDWIDE_SHOWN ? <RankBox big={null} /> : null
-        ) : (
+        ) : WORLDWIDE_SHOWN || session.belongs() === true ? (
           <RankBox big={null} waiting failed={places.read.kind === "failed"} />
-        )}
+        ) : null}
         <Badges
           me={me.read}
           onPress={() => {

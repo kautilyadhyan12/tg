@@ -7,7 +7,7 @@ import { memberSinceText, signInWays } from "../../src/screens/Settings";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask } from "../../src/session/calls";
 import { appleHealthNative } from "../../src/watch/appleHealthNative";
-import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply, type Route } from "../kit";
+import { RAVI, fakeServer, kept, lost, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -288,8 +288,53 @@ describe("What each place can see", () => {
     await openSettings(fakeServer(routes({ "/v1/orgs/mine": ok({ orgs: [], formerOrgs: [] }), [HIDE_ME]: account().hide })).ask);
     await screen.findByText("Account");
     expect(screen.queryByText("Your privacy")).toBeNull();
-    await screen.findByLabelText("Hide me on leaderboards");
-    expect(screen.queryByText("The same at every place you belong to.")).toBeNull();
+  });
+});
+
+// ROADMAP Stage 5 21o (Kd, 2026-12-29: "some of the things that should only be shown to a user who is using kwazo through a
+// business is also being shown to a indivisual user like hide me in leaderboard").
+describe("Hide me is for whoever is on a board (the worst thing: a member loses it and is seen on a leaderboard)", () => {
+  const noPlaces = ok({ orgs: [], formerOrgs: [] });
+  const down: Route = () => ({ status: 503, body: { error: "unavailable", message: "Down" } });
+  const keptAs = (belongs: boolean) => memoryStore(JSON.stringify({ ...(JSON.parse(kept(1)) as Record<string, unknown>), belongs }));
+
+  it("WORST THING: a member keeps Hide me, and still has it when their places could not be read", async () => {
+    await openSettings(fakeServer(routes({ [HIDE_ME]: account().hide })).ask);
+    expect(await screen.findByLabelText("Hide me on leaderboards")).toBeTruthy();
+    expect(await screen.findByText("The same at every place you belong to.")).toBeTruthy();
+    await screen.unmount();
+    // A member whose phone knows it, and somebody whose places this phone never read: a failed read takes nothing away.
+    for (const store of [keptAs(true), memoryStore(kept(1))]) {
+      await openSettings(fakeServer(routes({ "/v1/orgs/mine": down, [HIDE_ME]: account().hide })).ask, store);
+      expect(await screen.findByLabelText("Hide me on leaderboards")).toBeTruthy();
+      await screen.unmount();
+    }
+  });
+
+  it("while their places are still being read nobody meets the part: it would come and go at each opening for somebody with none (21o's review, T4)", async () => {
+    const server = fakeServer(routes({ "/v1/orgs/mine": never, [HIDE_ME]: account().hide }));
+    await openSettings(server.ask);
+    await waitFor(() => {
+      expect(server.asked.some((a) => a.path === HIDE_ME)).toBe(true);
+    });
+    await act(() => new Promise<void>((done) => setTimeout(done, 30)));
+    expect(screen.queryByText("Leaderboards")).toBeNull();
+  });
+
+  it("somebody with no business has no Leaderboards part, with their places read or, known on this phone, not", async () => {
+    for (const [mine, store] of [[noPlaces, memoryStore(kept(1))], [down, keptAs(false)]] as const) {
+      const server = fakeServer(routes({ "/v1/orgs/mine": mine, [HIDE_ME]: account().hide }));
+      await openSettings(server.ask, store);
+      await screen.findByText("Account");
+      await waitFor(() => {
+        expect(server.asked.some((a) => a.path === HIDE_ME)).toBe(true);
+      });
+      await act(() => new Promise<void>((done) => setTimeout(done, 30)));
+      expect(screen.queryByText("Leaderboards")).toBeNull();
+      expect(screen.queryByLabelText("Hide me on leaderboards")).toBeNull();
+      expect(screen.queryByText("Couldn’t load your places.")).toBeNull();
+      await screen.unmount();
+    }
   });
 });
 

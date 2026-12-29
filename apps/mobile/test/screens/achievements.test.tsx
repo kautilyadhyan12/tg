@@ -209,6 +209,20 @@ describe("Me → Achievements", () => {
     expect(screen.getByRole("tab", { name: "Challenges" })).toBeTruthy();
   });
 
+  it("somebody this phone knows has no business gets no Leaderboard tab when their places could not be read (21o)", async () => {
+    const s = server({ "/v1/orgs/mine": () => refusal(503, "unavailable", "Down") });
+    const store = memoryStore(JSON.stringify({ ...(JSON.parse(kept(1)) as Record<string, unknown>), belongs: false }));
+    await render(<App extra={extra} store={store} ask={s.ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Me" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Achievements" }));
+    await waitFor(() => {
+      expect(s.asked.some((one) => one.path === ACHIEVEMENTS_READS.places)).toBe(true);
+    });
+    await settle();
+    expect(screen.getByRole("tab", { name: "Badges" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Leaderboard" })).toBeNull();
+  });
+
   it("Leaderboard whose gyms could not be read says so, never that they haven't joined, and Try again shows the board", async () => {
     let up = false;
     const s = server({

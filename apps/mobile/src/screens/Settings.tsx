@@ -203,7 +203,10 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       back.remove();
     };
   }, [session, tries]);
-  const memberOf: Places = places.kind === "ok" ? { kind: "ok", orgs: places.orgs.filter((org) => org.isMember) } : places;
+  // Read from the server, or, where that read failed, the phone's own last answer for somebody with no business: nothing
+  // that is a business's is then drawn for them (21o). A member, or somebody not known, keeps it all, with Try again.
+  const alone = places.kind === "failed" && session.belongs() === false;
+  const memberOf: Places = alone ? { kind: "ok", orgs: [] } : places.kind === "ok" ? { kind: "ok", orgs: places.orgs.filter((org) => org.isMember) } : places;
   const subscription = useSubscription();
   return (
     <View testID="settings-page" style={styles.page}>
@@ -213,7 +216,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       <HeartMonitorPart />
       <HealthConnectPart />
       <NotificationsPart push={push} setPush={setPush} saves={saves} places={memberOf} onAgain={() => { setPush({ kind: "loading" }); setPushTries((n) => n + 1); }} />
-      <BoardsPart boards={boards} belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
+      <BoardsPart boards={boards} places={memberOf} />
       <PlacesPart places={memberOf} onAgain={() => { setTries((n) => n + 1); }} />
       <AccountPart
         onClose={onClose}
@@ -498,9 +501,11 @@ function NotificationsPart(props: { push: Push; setPush: (push: Push) => void; s
   );
 }
 
-function BoardsPart({ belongs, boards }: { belongs: boolean; boards: ReturnType<typeof useHideMe> }) {
+/** Hide me, for whoever is on a business's boards (21o; Kd, 2026-12-29): never for somebody with no business. */
+function BoardsPart({ places, boards }: { places: Places; boards: ReturnType<typeof useHideMe> }) {
   const { hide, busy, said, load, save } = boards;
-  if (hide.kind === "loading") return null;
+  if (hide.kind === "loading" || places.kind === "loading" || (places.kind === "ok" && places.orgs.length === 0)) return null;
+  const belongs = places.kind === "ok";
   return (
     <Part title="Leaderboards" icon="trophy">
       <HideMe hide={hide} busy={busy} said={said} onChange={(hidden) => void save(hidden)} onAgain={() => void load()} />

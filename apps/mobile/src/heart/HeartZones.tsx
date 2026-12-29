@@ -219,8 +219,10 @@ export interface HeartCardProps {
   said?: string | null;
   distanceM: number;
   units: Units;
-  /** "summary": the run is not saved yet, so a maximum set now gives it zones; "saved": zones stay as saved. */
-  when: "summary" | "saved";
+  /** "summary": the run is not saved yet, so a maximum set now gives it zones; "sending": Save was pressed and the server has
+   *  not answered, so it works the zones out from the maximum it holds then (21o); "lost": the server would not take the run, or
+   *  it was deleted, so none are to come and none are promised; "saved": zones stay as saved. */
+  when: "summary" | "sending" | "lost" | "saved";
   onSetMax: () => void;
 }
 
@@ -229,7 +231,7 @@ export function HeartCard({ heartAvg, heartMax, line, zones, maxRead, said = nul
   if (heartAvg === null || heartMax === null) return null;
   const maxNow = maxRead.kind === "ok" ? maxRead.data.max : null;
   const noMaximum = maxRead.kind === "ok" && maxRead.data.max === null;
-  const bandMax = zones?.max ?? (when === "summary" ? maxNow : null);
+  const bandMax = zones?.max ?? (when === "saved" ? null : maxNow);
   return (
     <View style={styles.card} testID="heart-card">
       <View style={styles.head}>
@@ -246,7 +248,7 @@ export function HeartCard({ heartAvg, heartMax, line, zones, maxRead, said = nul
           <Figure value={String(heartMax)} label="Max bpm" red />
         </View>
       )}
-      <Txt kind="h3">Heart rate zones</Txt>
+      {zones === null && when === "lost" ? null : <Txt kind="h3">Heart rate zones</Txt>}
       {zones !== null ? (
         <>
           <ZoneBars zones={zones} />
@@ -261,10 +263,14 @@ export function HeartCard({ heartAvg, heartMax, line, zones, maxRead, said = nul
             </Pressable>
           </View>
         </>
-      ) : when === "summary" ? (
+      ) : when === "lost" ? null : when !== "saved" ? (
         <>
           <Txt kind="small" colour="textSoft">
-            {noMaximum ? "Add your maximum heart rate to see your zones." : "Your zones are added when you save, if you have a maximum heart rate."}
+            {noMaximum
+              ? "Add your maximum heart rate to see your zones."
+              : when === "sending"
+                ? "Your zones will be on this run's page, if you have a maximum heart rate."
+                : "Your zones are added when you save, if you have a maximum heart rate."}
           </Txt>
           {noMaximum ? <Button label="Set maximum heart rate" small onPress={onSetMax} style={styles.start} /> : null}
         </>

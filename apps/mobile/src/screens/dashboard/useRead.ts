@@ -20,7 +20,7 @@ export function useRead<T>(
   fresh = 0,
   /** True: not read at all, and the read stays loading (what only KWAZO Pro has, for a free person: 21e-iii). */
   off = false,
-): { read: Read<T>; again: () => void; begun: () => number; shownFrom: number; failedFrom: number } {
+): { read: Read<T>; again: () => void; begun: () => number; shownFrom: number; failedFrom: number; shownRead: number } {
   const { session, state } = useSession();
   // The tab the page lies in; none for a page opened over the workout's own screen, which lies over the tabs (Progress from Add your
   // weight, an exercise's page from its form report: 65i-c). Such a page is in front while it is there. The package's own
@@ -35,6 +35,8 @@ export function useRead<T>(
   // tell a read begun after something it did from one already on its way.
   const sent = useRef(0);
   const [shownFrom, setShownFrom] = useState(0);
+  // The same read's number among every page's (`session.readNumber`), for what the phone keeps of it.
+  const [shownRead, setShownRead] = useState(0);
   // The number of the newest read that failed: a page waiting on a read begun after something it did
   // can tell that read came back with nothing, and say so, rather than wait for good.
   const [failedFrom, setFailedFrom] = useState(0);
@@ -48,6 +50,7 @@ export function useRead<T>(
     away.current = true;
     sent.current += 1;
     const mine = sent.current;
+    const number = session.readNumber();
     void session.signedIn({ method: "GET", path }, shape).then((answer) => {
       away.current = false;
       if (!alive.current) return;
@@ -56,6 +59,7 @@ export function useRead<T>(
       if (answer.kind === "ok") {
         setRead({ kind: "ok", data: answer.data });
         setShownFrom(mine);
+        setShownRead(number);
       }
       else {
         setRead((before) => (before.kind === "ok" ? before : { kind: "failed" }));
@@ -107,5 +111,5 @@ export function useRead<T>(
   }, [again, tab]);
 
   const begun = useCallback(() => sent.current, []);
-  return { read, again, begun, shownFrom, failedFrom };
+  return { read, again, begun, shownFrom, failedFrom, shownRead };
 }

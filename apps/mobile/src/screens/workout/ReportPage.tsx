@@ -136,14 +136,14 @@ function roomOf({ picture, clip }: ReturnType<Named>): Room | null {
   return picture === null ? null : { ground: picture.ground, wall: clip?.wall ?? picture.wall, floor: clip?.floor ?? picture.floor };
 }
 
-/** The exercise as the camera sees it, the body's lines on it and a tag at each part it looked at; the app's picture of its kind until
- *  that has come, and for an exercise with none. */
+/** The exercise as the camera sees it, the body's lines on it and a tag at each part it looked at; its room alone until that has come
+ *  (21o), and the app's picture of its kind for an exercise with none. */
 function ReportTop({ exercise, name, kind, tracked, room, tags, oneHand }: { exercise: string; name: string; kind: string; tracked: Tracked | null; room: Room | null; tags: readonly ReportTag[]; oneHand: boolean }) {
   const uri = useTrackedPicture(tracked);
   const { width, height, fontScale } = usePageSize();
   const clock = useSafeAreaInsets().top;
   const side = useColumnSide();
-  if (tracked === null || uri === null) return <PictureTop picture={exercisePicture(exercise, kind)} tall={REPORT_BAND.tall} eyebrow="Form report" title={name} />;
+  if (tracked === null || (uri === null && room === null)) return <PictureTop picture={exercisePicture(exercise, kind)} tall={REPORT_BAND.tall} eyebrow="Form report" title={name} />;
   const band = reportBand(width, height, clock);
   return (
     <View testID="report-top">

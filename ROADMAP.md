@@ -862,7 +862,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21n-i. [ ] **A fast start and a lighter download**: the phone measured first, on a sheet every later job runs again; a page's code loaded when it is first used, the payment library's website code and the 14 unused font files out of the app, a size check at every store build; each change kept only if the sheet shows it saves.
       - 21n-ii. [ ] **Pages show at once**: a page's last answer kept on the phone for its own person, shown at once and read again behind, and not asked again within a short time; only the person's own numbers on the phone's files, nothing of another person's or a business's; all of it gone at sign-out.
       - 21n-iii. [ ] **Smooth screens and a limit on storage**: the three slowest screens of 21n-i's sheet put right and measured again; the map's, the pictures' and the web view's own stores at set sizes, so the whole app stays under 200 MB on a member's phone.
-    - 21o. [ ] **Four faults Kd named, as one job** (Kd, 2026-12-29, `rulings/2026-12-29-no-card-until-pro.md`; feature folder 1's next job; a screen job, Opus 5.6 high): Share on the page where a run is saved · the word EXAMPLE off the KWAZO Pro boxes · a person with no business sees nothing that is only for a business's members · an exercise's own picture the first time its page opens. Each one's cause as found: `handoff/2026-12-29-no-card-until-pro.md`.
+    - 21o. [x] **Four faults Kd named, as one job** — merged 2026-12-29 (PR #943).
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 

@@ -10,6 +10,7 @@ type Person = { kind: "in"; user: { id: string } };
 let mockNow: Person = { kind: "in", user: { id: "ravi" } };
 let mockAway: ((answer: unknown) => void)[] = [];
 const mockSession = {
+  readNumber: () => 1,
   signedIn: jest.fn(
     () =>
       new Promise((resolve) => {

@@ -195,6 +195,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const justSaved = layer.done;
   const doneWaiting = justSaved !== null && view.waiting.some((r) => r.runId === justSaved.runId);
   const doneRefused = justSaved !== null && view.refused.some((r) => r.runId === justSaved.runId);
+  const doneDeleted = justSaved !== null && view.deleted.includes(justSaved.runId);
   // The server answered and could not take it: the words Your runs gives it, never "when you're online".
   const doneFailing = justSaved !== null && view.failing.includes(justSaved.runId);
   // Runs waiting to be sent but the one said under START, unless the box would hold nothing else (a first run saved with
@@ -203,9 +204,11 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   // With no run to show and none waiting, the runs that couldn't be saved are counted: never an empty box (L3).
   const refusedHere = lastRun === null && waitingHere === 0 ? view.refused.length : 0;
   const saidUnderStart = ((said !== null || batteryOn) && !pressedBox) || layer.done !== null || view.refused.length > 0;
+  // Not while the saved run's own page lies over this one (21o): moved then, the page grew under it (the records came), and
+  // Done landed with the line half under START.
   useEffect(() => {
-    if (saidUnderStart) showEnd();
-  }, [saidUnderStart, said, layer.done, showEnd]);
+    if (saidUnderStart && !layer.savedOpen) showEnd();
+  }, [saidUnderStart, said, layer.done, layer.savedOpen, showEnd]);
 
   // The page moved up by what of it lies below six tenths of the screen, under START.
   const showUnderBox = useCallback(() => {
@@ -466,7 +469,11 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
             </View>
           </View>
           {!pressedBox ? problemBox : null}
-          {layer.done === null || doneRefused ? null : doneFailing || doneWaiting ? (
+          {layer.done === null || doneRefused ? null : doneDeleted ? (
+            <Txt kind="small" colour="textSoft" style={styles.said}>
+              {`${layer.done.name} was deleted.`}
+            </Txt>
+          ) : doneFailing || doneWaiting ? (
             <Txt kind="small" colour={doneWaiting ? "textSoft" : "goodText"} style={styles.said}>
               {doneFailing
                 ? `${layer.done.name} is saved on this phone. Not sent yet. Trying again soon.`
