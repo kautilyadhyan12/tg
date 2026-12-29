@@ -4,17 +4,26 @@ import type { Sql } from "postgres";
 import {
   ADMIN_DAY_PEOPLE_PAGE,
   ADMIN_DAYS_PAGE,
+  ADMIN_CHANGES_PAGE,
+  type AdminChange,
+  type AdminChangesResponse,
   type AdminDayResponse,
   type AdminDayUsed,
+  type AdminGiveProRequest,
+  type AdminGiveProResponse,
   type AdminPeopleQuery,
   type AdminPeopleResponse,
+  type AdminPeopleSummary,
   type AdminPerson,
   type AdminPersonDaysResponse,
   type AdminSetLimitsRequest,
   type AdminSetLimitsResponse,
+  type AdminTakeBackProResponse,
 } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
 import { bustEntitlements, entitlementsOfMany } from "../entitlements/service.js";
+import * as proGifts from "../proGifts/repo.js";
+import { ownSubscriptionOf } from "../subscription/service.js";
 import * as repo from "./repo.js";
 
 export interface AdminDeps {
@@ -37,6 +46,7 @@ function parseCursor(after: string | undefined): { us: string; id: string } | nu
 export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Promise<AdminPeopleResponse> {
   const rows = await repo.listPeople(deps.sql, {
     search: query.search ?? null,
+    plan: query.plan ?? null,
     after: parseCursor(query.after),
     limit: PAGE_SIZE + 1,
   });
@@ -51,7 +61,8 @@ export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Prom
       email: row.email,
       signedUpAt: row.created_at.toISOString(),
       lastSeenAt: row.last_active_at === null ? null : row.last_active_at.toISOString(),
-      ownPlan: row.own_interval,
+      own: row.own === null ? null : ownSubscriptionOf(row.own),
+      giftUntil: row.gift_until === null ? null : row.gift_until.toISOString(),
       gyms: row.gyms,
       // The limit and how it is counted; a business's free trial (4a-i) is named, never which one.
       mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit, yours: row.meal_scans_a_day !== null },
@@ -68,6 +79,58 @@ export async function setLimits(deps: AdminDeps, actorUserId: string, input: Adm
   const result = await repo.setLimits(deps.sql, actorUserId, input);
   await Promise.all(result.changed.map((id) => bustEntitlements(deps.redis, id)));
   return { changed: result.changed.length, unchanged: result.unchanged, notFound: result.notFound };
+}
+
+/** How many people have the app each way, and the month's AI cost (14c). */
+export async function peopleSummary(deps: AdminDeps, zone: string): Promise<AdminPeopleSummary> {
+  const [counts, cost] = await Promise.all([repo.countPeople(deps.sql), repo.aiCostThisMonth(deps.sql, zone)]);
+  return { ...counts, aiCostMicro: micro(cost) };
+}
+
+/** Gives KWAZO Pro free, then has each person's plan check read afresh, as `setLimits` does (14c). */
+export async function givePro(deps: AdminDeps, actorUserId: string, input: AdminGiveProRequest): Promise<AdminGiveProResponse> {
+  const result = await proGifts.give(deps.sql, actorUserId, input);
+  await Promise.all(result.given.map((g) => bustEntitlements(deps.redis, g.id)));
+  return { given: result.given.map((g) => ({ id: g.id, until: g.until.toISOString() })), hadOwn: result.hadOwn, notFound: result.notFound };
+}
+
+/** Ends KWAZO Pro that Kd gave free, now (14c). */
+export async function takeBackPro(deps: AdminDeps, actorUserId: string, userIds: readonly string[]): Promise<AdminTakeBackProResponse> {
+  const result = await proGifts.takeBack(deps.sql, actorUserId, userIds);
+  await Promise.all(result.takenBack.map((id) => bustEntitlements(deps.redis, id)));
+  return { takenBack: result.takenBack.length, hadNone: result.hadNone, notFound: result.notFound };
+}
+
+function present<T>(value: T | null, what: string, id: string): T {
+  if (value === null) throw new Error(`the admin's change ${id} was written without its ${what}`);
+  return value;
+}
+
+/** A change as the page lists it. */
+function changeOf(row: repo.ChangeRow): AdminChange {
+  const base = { id: row.id, at: row.at.toISOString() };
+  const until = () => present(row.until, "end", row.id).toISOString();
+  const kind = repo.CHANGE_KINDS[row.action];
+  switch (kind) {
+    case "limit":
+      return { ...base, kind, person: row.person, feature: present(row.feature, "feature", row.id), perDay: row.per_day };
+    case "pro_given":
+      return { ...base, kind, person: row.person, days: present(row.days, "days", row.id), until: until() };
+    case "pro_taken_back":
+      return { ...base, kind, person: row.person, until: until() };
+    case "website_taken_down":
+    case "website_put_back":
+    case "report_done":
+      return { ...base, kind, business: row.business };
+  }
+}
+
+/** What you did: every change this admin made on the page, newest first, ADMIN_CHANGES_PAGE at a time (14c). */
+export async function changes(deps: AdminDeps, actorUserId: string, before: string | undefined): Promise<AdminChangesResponse> {
+  const rows = await repo.listChanges(deps.sql, { actorUserId, before: before ?? null, limit: ADMIN_CHANGES_PAGE + 1 });
+  const page = rows.slice(0, ADMIN_CHANGES_PAGE);
+  const last = page[page.length - 1];
+  return { changes: page.map(changeOf), next: rows.length > ADMIN_CHANGES_PAGE && last !== undefined ? last.id : null };
 }
 
 /** A sum of micro-dollars read as text, as a whole number the page can show. */

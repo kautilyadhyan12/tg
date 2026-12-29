@@ -58,6 +58,10 @@ export const auditLog = pgTable(
     index("audit_log_gym_at_idx").on(t.gymId, t.at.desc()),
     // Staff activity's former staff (0124).
     index("audit_log_staff_removed_idx").on(t.gymId).where(sql`${t.action} = 'org.staff_removed'`),
+    // The admin page's "What you did" (0303).
+    index("audit_log_admin_idx")
+      .on(t.actorUserId, t.id.desc())
+      .where(sql`${t.action} LIKE 'admin.%' OR ${t.action} IN ('org.page_taken_down', 'org.page_put_back')`),
   ],
 );
 

@@ -2,7 +2,11 @@
 // read here, and only what running the app needs: no health answer, weight, meal or run. What a
 // person saved is counted (14a-iii), never read: what a meal was, what they weighed, where they ran.
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
-import type { AdminLimitFeature } from "@app/shared";
+import type { AdminLimitFeature, AdminPlanKind } from "@app/shared";
+import { giftEnd, hasGiftNow } from "../proGifts/repo.js";
+import type { OwnPlanRow } from "../subscription/repo.js";
+
+type SqlOrTx = Sql | TransactionSql;
 
 export interface PersonRow {
   id: string;
@@ -12,7 +16,8 @@ export interface PersonRow {
   /** The sign-up instant in whole microseconds, for the next page's cursor. */
   created_us: string;
   last_active_at: Date | null;
-  own_interval: "month" | "year" | null;
+  own: OwnPlanRow | null;
+  gift_until: Date | null;
   gyms: string[];
   meal_scans_a_day: number | null;
   route_plans_a_day: number | null;
@@ -21,33 +26,142 @@ export interface PersonRow {
 /** `%`, `_` and the escape itself, taken literally in a search. */
 export const likeLiteral = (text: string): string => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** One page of the people using the app, newest sign-up first. A deleted account is not one. The
- *  plan columns read the same live rows the plan check does (`entitlements/repo.ts`). */
+/** The one rule for how somebody has the app (14c), for the list's filter and the counts above it: `u` is the person. A plan
+ *  given in RevenueCat's dashboard ("promotional") is Kd's gift, never a payment. The list's rows say the same from the same
+ *  rows (`own`, `gift_until`, `gyms`); `admin.gifts.test.ts` holds the three to one answer. */
+const hasKind = (sql: SqlOrTx, kind: Exclude<AdminPlanKind, "free">): PendingQuery<Row[]> => {
+  const ownPlan = (which: PendingQuery<Row[]>) => sql`
+    EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due') AND ${which})`;
+  switch (kind) {
+    case "paying":
+      return ownPlan(sql`s.store IS DISTINCT FROM 'promotional'`);
+    case "gift":
+      return sql`(${hasGiftNow(sql, sql`u.id`)} OR ${ownPlan(sql`s.store = 'promotional'`)})`;
+    case "business":
+      return sql`
+        EXISTS (SELECT 1 FROM gym_members m JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
+                WHERE m.user_id = u.id AND m.removed_at IS NULL)`;
+  }
+};
+const isKind = (sql: SqlOrTx, kind: AdminPlanKind): PendingQuery<Row[]> =>
+  kind === "free" ? sql`NOT (${hasKind(sql, "paying")} OR ${hasKind(sql, "gift")} OR ${hasKind(sql, "business")})` : hasKind(sql, kind);
+
+/** One page of the people using the app, newest sign-up first, all of them or one kind (14c). A deleted account is not one.
+ *  The page's people are picked first and only theirs is read of the plans, the same live rows the plan check reads
+ *  (`entitlements/repo.ts`) and the phone's Settings (`subscription/repo.ts`). */
 export async function listPeople(
   sql: Sql,
-  opts: { search: string | null; after: { us: string; id: string } | null; limit: number },
+  opts: { search: string | null; plan: AdminPlanKind | null; after: { us: string; id: string } | null; limit: number },
 ): Promise<PersonRow[]> {
   const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
-  return await sql<PersonRow[]>`
+  const rows = await sql<(Omit<PersonRow, "own"> & { own: (Omit<OwnPlanRow, "periodEnd"> & { periodEnd: string | null }) | null })[]>`
+    WITH page AS (
+      SELECT u.id, u.display_name, u.email, u.created_at, u.last_active_at FROM users u
+      WHERE u.status = 'active'
+        AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
+        AND (${opts.after?.us ?? null}::bigint IS NULL
+             OR (u.created_at, u.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
+        ${opts.plan === null ? sql`` : sql`AND ${isKind(sql, opts.plan)}`}
+      ORDER BY u.created_at DESC, u.id DESC
+      LIMIT ${opts.limit}
+    )
     SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at,
            ((extract(epoch FROM u.created_at) * 1000000)::bigint)::text AS created_us,
-           (SELECT p.interval FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+           (SELECT json_build_object('provider', s.provider, 'interval', p.interval, 'status', s.status, 'periodEnd', s.current_period_end,
+                                     'cancelAtPeriodEnd', s.cancel_at_period_end, 'store', s.store)
+             FROM subscriptions s JOIN plans p ON p.id = s.plan_id
              WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due')
-             ORDER BY p.rank DESC, p.interval LIMIT 1) AS own_interval,
+             ORDER BY s.created_at DESC, s.id LIMIT 1) AS own,
+           ${giftEnd(sql, sql`u.id`)} AS gift_until,
            COALESCE((SELECT array_agg(DISTINCT g.name ORDER BY g.name)
              FROM gym_members m JOIN gyms g ON g.id = m.gym_id
              WHERE m.user_id = u.id AND m.removed_at IS NULL
                AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = m.gym_id
                              AND s.status IN ('trialing','active','past_due'))), '{}') AS gyms,
            l.meal_scans_a_day, l.route_plans_a_day
-    FROM users u
+    FROM page u
     LEFT JOIN usage_limits l ON l.user_id = u.id
-    WHERE u.status = 'active'
-      AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
-      AND (${opts.after?.us ?? null}::bigint IS NULL
-           OR (u.created_at, u.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
-    ORDER BY u.created_at DESC, u.id DESC
-    LIMIT ${opts.limit}`;
+    ORDER BY u.created_at DESC, u.id DESC`;
+  return rows.map((r) => ({ ...r, own: r.own === null ? null : { ...r.own, periodEnd: r.own.periodEnd === null ? null : new Date(r.own.periodEnd) } }));
+}
+
+export interface PeopleSummary {
+  everyone: number;
+  paying: number;
+  gift: number;
+  business: number;
+  free: number;
+}
+
+/** How many people using the app are of each kind; somebody with two is counted under both. */
+export async function countPeople(sql: Sql): Promise<PeopleSummary> {
+  // Each person's three answers are worked out once (MATERIALIZED), then counted.
+  const rows = await sql<PeopleSummary[]>`
+    WITH k AS MATERIALIZED (
+      SELECT ${hasKind(sql, "paying")} AS paying, ${hasKind(sql, "gift")} AS gift, ${hasKind(sql, "business")} AS business
+      FROM users u WHERE u.status = 'active'
+    )
+    SELECT count(*)::int AS everyone, count(*) FILTER (WHERE k.paying)::int AS paying, count(*) FILTER (WHERE k.gift)::int AS gift,
+           count(*) FILTER (WHERE k.business)::int AS business, count(*) FILTER (WHERE NOT (k.paying OR k.gift OR k.business))::int AS free
+    FROM k`;
+  const row = rows[0];
+  if (row === undefined) throw new Error("the count of people returned no row");
+  return row;
+}
+
+/** What AI has cost since the month began in `zone`, in micro-dollars: the ledger's rows priced by tokens (a route plan is
+ *  not AI). */
+export async function aiCostThisMonth(sql: Sql, zone: string): Promise<string> {
+  const rows = await sql<{ micro: string }[]>`
+    SELECT COALESCE(sum(cost_micro), 0)::bigint::text AS micro FROM api_cost_events
+    WHERE at >= (date_trunc('month', now() AT TIME ZONE ${zone}) AT TIME ZONE ${zone}) AND unit_type = 'tokens'`;
+  return rows[0]?.micro ?? "0";
+}
+
+/** What "What you did" lists (14c), and the page's word for each. A door opened or a wrong password is not a change. */
+export const CHANGE_KINDS = {
+  "admin.usage_limit_set": "limit",
+  "admin.pro_given": "pro_given",
+  "admin.pro_taken_back": "pro_taken_back",
+  "org.page_taken_down": "website_taken_down",
+  "org.page_put_back": "website_put_back",
+  "admin.website_report_done": "report_done",
+} as const;
+export type ChangeAction = keyof typeof CHANGE_KINDS;
+
+export interface ChangeRow {
+  id: string;
+  at: Date;
+  action: ChangeAction;
+  /** The person changed, and null when their account was deleted. */
+  person: { name: string; email: string | null } | null;
+  business: string | null;
+  feature: AdminLimitFeature | null;
+  per_day: number | null;
+  days: number | null;
+  until: Date | null;
+}
+
+/** The changes this admin made on the admin page, newest first, before the row `before`. */
+export async function listChanges(sql: Sql, opts: { actorUserId: string; before: string | null; limit: number }): Promise<ChangeRow[]> {
+  return await sql<ChangeRow[]>`
+    WITH page AS (
+      SELECT a.id, a.at, a.action, a.target_type, a.target_id, a.meta FROM audit_log a
+      WHERE a.actor_user_id = ${opts.actorUserId}
+        AND (a.action LIKE 'admin.%' OR a.action IN ('org.page_taken_down', 'org.page_put_back'))
+        AND a.action = ANY(${Object.keys(CHANGE_KINDS)}::text[])
+        AND (${opts.before}::bigint IS NULL OR a.id < ${opts.before}::bigint)
+      ORDER BY a.id DESC
+      LIMIT ${opts.limit}
+    )
+    SELECT a.id::text AS id, a.at, a.action,
+           CASE WHEN u.id IS NOT NULL THEN json_build_object('name', u.display_name, 'email', u.email::text) END AS person,
+           g.name AS business, a.meta->>'feature' AS feature, (a.meta->>'to')::int AS per_day, (a.meta->>'days')::int AS days,
+           (a.meta->>'until')::timestamptz AS until
+    FROM page a
+    LEFT JOIN users u ON u.id = CASE WHEN a.target_type = 'user' THEN a.target_id::uuid END AND u.status = 'active'
+    LEFT JOIN gyms g ON g.id = CASE WHEN a.target_type = 'gym' THEN a.target_id::uuid END
+    ORDER BY a.id DESC`;
 }
 
 export interface SetLimitsResult {
@@ -150,8 +264,6 @@ export interface SavedCounts {
   workout: number;
   body: number;
 }
-
-type SqlOrTx = Sql | TransactionSql;
 
 /** Each thing saved whose server time lies from `lo` to before `hi`, one row a thing with its owner,
  *  kind and when, only `owner`'s when one is named (14a-iii): the one list that a person's days and

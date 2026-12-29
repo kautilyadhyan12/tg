@@ -456,6 +456,19 @@ app store" with deep links. Restore Purchases wired on login and on
 paywall. This pair of guards is the entire defense against double-paying,
 and it's tested in §14.
 
+**As built (ROADMAP Stage 2 item 14c, 2026-12-29; `apps/api/src/modules/proGifts`): KWAZO Pro free from Kd.** On his admin
+page Kd ticks people and gives each KWAZO Pro for 15 days, 30 days or a number he types, 1 to 365 (Kd, 2026-12-29,
+`rulings/2026-12-29-14-admin-control-plan.md`, `rulings/2026-12-29-14c.md`). Kept on our own server in `pro_gifts`, one row
+for each person of a press, never as a `subscriptions` row: a person has one live one, and a purchase must always be able to
+be written. The plan check reads it as a plan of the person's own with the individual plan's document (`pro_us_m`), in one more
+arm of §4.1's query. It ends by itself: every read asks the clock, and nothing runs to end it (the 60-second cache is the
+longest it can outlive its end). Given again while it runs, the days start where the last ones end. Take back ends it now and
+touches nothing bought. Somebody who holds a live plan of their own is left as they are, since a gift would not stop the store
+charging them. `press_id` names a press, so one sent twice gives the days once. The phone is told of it as a gift
+(`from: "gift"`, "Ends"), but a plan the person bought that renews, waits for a payment or runs at least as long is shown in
+its place (`shownOwn`). RevenueCat's own gift, `rc_promo_pro_<duration>`, keeps working, and the admin page reads it as free
+from Kd too; it is taken back in RevenueCat. Every change made on the admin page is in `audit_log` and listed by What you did.
+
 ## 6. Trials & pilot codes
 
 **6.1 Org self-serve (card-less 7-day, Part 3 §4.0):** signup → local
@@ -543,7 +556,8 @@ flagged, manual review before any new subscription.
 
 Single choke point = Part 4 §4.1 resolver · Redis cache 60 s · **bust
 triggers** (exhaustive): any §3 transition · `gym_members` insert/removal
-· `plans.entitlements` edit (admin) · `pending_plan_id` application.
+· `plans.entitlements` edit (admin) · `pending_plan_id` application ·
+KWAZO Pro free from Kd given or taken back (14c).
 Clients read `GET /v1/me/entitlements` (ETag; returns effective doc +
 `source: own|org|free` + `renewsAt`) to *shape UI*; the server re-derives
 on every gated request regardless — client entitlements are a hint, never

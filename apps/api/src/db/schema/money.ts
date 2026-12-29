@@ -16,6 +16,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt } from "./common.js";
+import { users } from "./identity.js";
 
 export const plans = pgTable(
   "plans",
@@ -248,6 +249,31 @@ export const secondTrialCodes = pgTable(
     check("second_trial_codes_person_hash_check", sql`${t.personHash} ~ '^[0-9a-f]{64}$'`),
     check("second_trial_codes_expires_check", sql`${t.expiresAt} > ${t.createdAt}`),
     check("second_trial_codes_used_check", sql`(${t.usedAt} IS NULL) = (${t.subscriptionId} IS NULL)`),
+  ],
+);
+
+/** KWAZO Pro free from Kd (ROADMAP Stage 2 item 14c, migration `0303`): one row for each person of a press on the admin
+ *  page, never a `subscriptions` row (a person has one live one, and a purchase must always be able to be written). It ends
+ *  by itself at `ends_at`; `taken_back_at` ends it at once. */
+export const proGifts = pgTable(
+  "pro_gifts",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    pressId: uuid("press_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    days: smallint("days").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    takenBackAt: timestamp("taken_back_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("pro_gifts_user_press_uq").on(t.userId, t.pressId),
+    check("pro_gifts_days_check", sql`${t.days} BETWEEN 1 AND 365`),
+    check("pro_gifts_ends_check", sql`${t.endsAt} > ${t.startsAt}`),
+    index("pro_gifts_user_ends_idx").on(t.userId, t.endsAt).where(sql`${t.takenBackAt} IS NULL`),
   ],
 );
 

@@ -75,8 +75,8 @@ export async function openReports(deps: Pick<WebsitesDeps, "sql" | "address">): 
 }
 
 /** A report marked done; one done already is left as it is. */
-export async function reportDone(deps: Pick<WebsitesDeps, "sql" | "log">, reportId: string): Promise<{ done: true }> {
-  if (await repo.markReportDone(deps.sql, reportId)) deps.log.info({ event: "admin.website_report_done", reportId }, "a website report was marked done");
+export async function reportDone(deps: Pick<WebsitesDeps, "sql" | "log">, adminId: string, reportId: string): Promise<{ done: true }> {
+  if (await repo.markReportDone(deps.sql, reportId, adminId)) deps.log.info({ event: "admin.website_report_done", reportId }, "a website report was marked done");
   return { done: true };
 }
 

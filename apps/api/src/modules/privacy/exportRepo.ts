@@ -78,6 +78,8 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
   user_heart_max: (sql, u) => sql<Row[]>`SELECT * FROM user_heart_max WHERE user_id = ${u}`,
   usage_limits: (sql, u) =>
     sql<Row[]>`SELECT meal_scans_a_day, route_plans_a_day, updated_at FROM usage_limits WHERE user_id = ${u}`,
+  pro_gifts: (sql, u) =>
+    sql<Row[]>`SELECT days, starts_at, ends_at, taken_back_at, created_at AS given_at FROM pro_gifts WHERE user_id = ${u} ORDER BY starts_at, id`,
   app_minutes: (sql, u) => sql<Row[]>`SELECT day::text AS day, minutes, zone FROM app_minutes WHERE user_id = ${u} ORDER BY day`,
   metered_uses: (sql, u) => sql<Row[]>`SELECT feature, at FROM metered_uses WHERE user_id = ${u} ORDER BY at, id`,
   scan_pack_uses: (sql, u) => sql<Row[]>`SELECT at FROM scan_pack_uses WHERE user_id = ${u} ORDER BY at, metered_use_id`,

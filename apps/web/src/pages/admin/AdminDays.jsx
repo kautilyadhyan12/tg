@@ -1,54 +1,16 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/orgsApi';
 import DatePick from '../../components/console/DatePick';
 import { ADMIN_TABLE, costWords, dayTotalsWords, dayWords, minutesWords, myZone, todayIn, usedGroups, usedWords, zoneWords } from './adminView';
+import { useRead } from './useRead';
 
 // EACH PERSON'S DAYS (ROADMAP Stage 2 item 14a-ii; Kd, 2026-11-08): time in the app, meal scans,
 // route plans and what they cost, day by day for one person, and any day for everyone. Each day is
 // the person's own, in their phone's time zone. Pressing a day, or a name on By day, opens what they
 // used that day by feature, under it (14a-iii; Kd, 2026-11-17): counts only, never what it was. Read again when Kd comes back to the window, as the
 // phone keeps sending (CLAUDE.md §4, "Pages stay current by themselves").
-
-/** Reads `load`, and again when the window is back in front. While it reads again, the last
- *  answer for the same `load` stays on the screen. */
-function useRead(load, onShut) {
-  const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState({ load: null, attempt: -1, error: null, data: null });
-  const lastRead = useRef(0);
-  useEffect(() => {
-    let cancelled = false;
-    lastRead.current = Date.now();
-    load()
-      .then((data) => {
-        if (!cancelled) setState({ load, attempt, error: null, data });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (isDoorShut(err)) onShut();
-        else setState({ load, attempt, error: errorText(err, "We couldn't load these days."), data: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [load, onShut, attempt]);
-  useEffect(() => {
-    // Coming back can say so twice (the window's focus and the tab shown): one read is enough.
-    const back = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastRead.current > 2000) setAttempt((n) => n + 1);
-    };
-    window.addEventListener('focus', back);
-    document.addEventListener('visibilitychange', back);
-    return () => {
-      window.removeEventListener('focus', back);
-      document.removeEventListener('visibilitychange', back);
-    };
-  }, []);
-  const same = state.load === load;
-  const loading = !same || state.attempt !== attempt;
-  return { loading, error: same && !loading ? state.error : null, data: same ? state.data : null, reload: () => setAttempt((n) => n + 1) };
-}
 
 const cell = { padding: '10px 8px', whiteSpace: 'nowrap' };
 const head = { padding: '10px 8px' };
@@ -125,7 +87,7 @@ function Opens({ open, label, onToggle, children }) {
 export function PersonDays({ person, onShut, onClose }) {
   const zone = myZone();
   const load = useCallback(() => adminService.personDays(person.id, { zone }), [person.id, zone]);
-  const first = useRead(load, onShut);
+  const first = useRead(load, onShut, "We couldn't load these days.");
   // Earlier pages, added below the first, belong to where the first page ends. Read again, it ends a
   // day later once their midnight has passed, or in another zone once their phone sends from one: the
   // earlier pages start again from it, so no day falls between them or is cut twice; otherwise they
@@ -236,7 +198,7 @@ export function ByDay({ onShut }) {
   const [day, setDay] = useState(today);
   const [opened, setOpened] = useState(null);
   const load = useCallback(() => adminService.day(day, { zone }), [day, zone]);
-  const first = useRead(load, onShut);
+  const first = useRead(load, onShut, "We couldn't load these days.");
   // Read again, the first page's order may change: the pages after it start again.
   const [moreState, setMore] = useState({ after: null, people: [], next: undefined, loading: false, error: null });
   const more = moreState.after === first.data ? moreState : { people: [], next: undefined, loading: false, error: null };

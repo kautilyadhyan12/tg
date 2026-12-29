@@ -2,6 +2,7 @@
 // decides what Settings says: where the plan is managed, whether it renews, and whether a payment failed.
 import type { OwnSubscription, SubscriptionView } from "@app/shared";
 import type { Sql } from "postgres";
+import { giftUntil } from "../proGifts/repo.js";
 import * as repo from "./repo.js";
 
 /** Where a plan is managed, by who sold it: a store plan by its store (null: written before the store was kept,
@@ -27,7 +28,17 @@ export function ownSubscriptionOf(row: repo.OwnPlanRow): OwnSubscription | null 
   };
 }
 
+/** What the person is told of their own KWAZO Pro when Kd has given them some free (14c, until `giftEnds`): a plan they
+ *  bought that still renews, is waiting for a payment, or runs at least as long is theirs to manage and is shown; otherwise
+ *  the gift, whose end is when they stop having it. Phones since 21e-ii draw a gift as "KWAZO Pro" and the day it ends, with
+ *  no price period, no store and nothing to manage, so `interval` is not read. Pure; exported for its table test. */
+export function shownOwn(own: OwnSubscription | null, giftEnds: Date | null): OwnSubscription | null {
+  if (giftEnds === null) return own;
+  if (own !== null && (own.renews || own.status === "past_due" || own.periodEnd === null || new Date(own.periodEnd) >= giftEnds)) return own;
+  return { interval: "month", from: "gift", status: "active", renews: false, periodEnd: giftEnds.toISOString() };
+}
+
 export async function subscriptionView(sql: Sql, userId: string): Promise<SubscriptionView> {
-  const [own, businesses] = await Promise.all([repo.ownLivePlan(sql, userId), repo.businessesGiving(sql, userId)]);
-  return { own: own === null ? null : ownSubscriptionOf(own), businesses };
+  const [own, giftEnds, businesses] = await Promise.all([repo.ownLivePlan(sql, userId), giftUntil(sql, userId), repo.businessesGiving(sql, userId)]);
+  return { own: shownOwn(own === null ? null : ownSubscriptionOf(own), giftEnds), businesses };
 }

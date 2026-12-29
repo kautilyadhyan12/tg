@@ -1,22 +1,27 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Globe, Lock, LogOut, Search, Users } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, Check, Globe, History, Lock, LogOut, Search, Users } from 'lucide-react';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
 import { useConsoleLook } from '../../components/console/useConsoleLook';
 import { CodeStep, PasswordStep } from './AdminDoor';
 import { ByDay, PersonDays } from './AdminDays';
+import AdminChanges from './AdminChanges';
+import { GiftBox, GiftControls } from './AdminGifts';
 import AdminWebsites from './AdminWebsites';
-import { ADMIN_TABLE, FEATURES, allowanceWords, confirmWords, dateTimeWords, dateWords, doneWords, openUntilWords, planWords } from './adminView';
+import { ADMIN_TABLE, FEATURES, PLAN_FILTERS, allowanceWords, confirmWords, dateTimeWords, dateWords, doneWords, monthCostWords, myZone, openUntilWords, planWords } from './adminView';
+import { useBackToWindow, useRead } from './useRead';
 import '../../components/console/console.css';
 
 // THE ADMIN PAGE (ROADMAP Stage 2 item 14a-i; Kd, 2026-11-07 and 2026-11-08): Kd's own, on
-// the website only. The people using the app, newest first, and their meal scans and route
-// plans a day, which he sets for the people he ticks. A plain page in the console's look (Kd:
+// the website only. The people using the app, newest first, with who pays (14c), their meal scans and
+// route plans a day, which he sets for the people he ticks, and KWAZO Pro, which he gives them free. A plain page in the console's look (Kd:
 // "simple style is enough"). Its own door, never a gym's menu: a fresh sign-in code and his own
 // password open it for 12 hours (AdminDoor.jsx). Anybody else reads that the page is not there:
 // the server answers them "not found" whatever this page does.
 
+/** The people one read answers with: past it, Show more was pressed. */
+const FIRST_PAGE = 50;
 const NUMBERS = Array.from({ length: 101 }, (_x, n) => n);
 
 function Tick({ on, label, onToggle }) {
@@ -27,15 +32,19 @@ function Tick({ on, label, onToggle }) {
   );
 }
 
+const asked = (search, plan) => ({ search, ...(plan === null ? {} : { plan }) });
+
 /** The list, asked once the door is open; a refusal because the door shut sends it back to the door. */
-function usePeople(search, onShut) {
+function usePeople(search, plan, onShut) {
   const [state, setState] = useState({ loading: true, error: null, people: [], next: null, more: false });
   const [attempt, setAttempt] = useState(0);
+  const lastRead = useRef(0);
   useEffect(() => {
     let cancelled = false;
+    lastRead.current = Date.now();
     setState((s) => ({ ...s, loading: true, error: null }));
     adminService
-      .people({ search })
+      .people(asked(search, plan))
       .then((page) => {
         if (!cancelled) setState({ loading: false, error: null, people: page.people, next: page.next, more: false });
       })
@@ -47,33 +56,43 @@ function usePeople(search, onShut) {
     return () => {
       cancelled = true;
     };
-  }, [search, attempt, onShut]);
+  }, [search, plan, attempt, onShut]);
   const showMore = async () => {
     if (state.next === null) return;
     setState((s) => ({ ...s, more: true }));
     try {
-      const page = await adminService.people({ search, after: state.next });
+      const page = await adminService.people({ ...asked(search, plan), after: state.next });
       setState((s) => ({ ...s, people: [...s.people, ...page.people], next: page.next, more: false }));
     } catch (err) {
       if (isDoorShut(err)) onShut();
       else setState((s) => ({ ...s, more: false, error: errorText(err, "We couldn't load more people.") }));
     }
   };
-  return { ...state, reload: () => setAttempt((n) => n + 1), showMore };
+  return { ...state, lastRead, reload: () => setAttempt((n) => n + 1), showMore };
 }
 
 function People({ onShut }) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
-  const list = usePeople(search, onShut);
+  const [plan, setPlan] = useState(null);
+  const list = usePeople(search, plan, onShut);
+  const zone = myZone();
+  const count = useCallback(() => adminService.peopleSummary({ zone }), [zone]);
+  const summary = useRead(count, onShut, "We couldn't count the people.");
   const [ticked, setTicked] = useState(() => new Set());
   const [feature, setFeature] = useState('meal_scan');
   const [perDay, setPerDay] = useState(15);
-  // The box under the bar: what is about to happen (`ask`), or what did (`done`).
+  // The box under the bar: what is about to happen (`ask` for a number a day, `give` and `take` for KWAZO Pro), or what
+  // did (`done`).
   const [box, setBox] = useState(null);
   const [saving, setSaving] = useState(false);
   // The person whose days are open under their row.
   const [opened, setOpened] = useState(null);
+
+  // Back at the window, somebody may have bought it meanwhile: read again, unless he is part way through something here.
+  useBackToWindow(list.lastRead, () => {
+    if (ticked.size === 0 && box === null && opened === null && list.people.length <= FIRST_PAGE) list.reload();
+  });
 
   // A new search starts again from the top.
   useEffect(() => {
@@ -95,6 +114,13 @@ function People({ onShut }) {
   const toggleAll = () => {
     setBox(null);
     setTicked(allOn ? new Set() : new Set(list.people.map((p) => p.id)));
+  };
+
+  const said = (text) => {
+    setBox({ kind: 'done', text });
+    setTicked(new Set());
+    list.reload();
+    summary.reload();
   };
 
   const ask = (value) => setBox({ kind: 'ask', perDay: value, feature, words: confirmWords(chosen, feature, value) });
@@ -121,8 +147,42 @@ function People({ onShut }) {
                 People using the app
               </h2>
               <p className="c-hint" style={{ margin: '4px 0 0' }}>
-                Newest first. Tick people to set their meal scans or route plans a day.
+                Newest first. Tick people to give them KWAZO Pro free, or to set their meal scans or route plans a day.
               </p>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div role="group" aria-label="Show people by plan" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {PLAN_FILTERS.map((f) => (
+                  <button
+                    key={f.label}
+                    type="button"
+                    aria-pressed={plan === f.plan}
+                    className={plan === f.plan ? 'c-chip c-chip-on' : 'c-chip'}
+                    onClick={() => {
+                      setPlan(f.plan);
+                      setTicked(new Set());
+                      setBox(null);
+                    }}
+                  >
+                    {f.label}
+                    {summary.data !== null ? <span data-testid={`count-${f.count}`}>{summary.data[f.count].toLocaleString('en')}</span> : null}
+                  </button>
+                ))}
+              </div>
+              {summary.data !== null ? (
+                <p className="c-s14 c-t2" style={{ margin: 0 }}>
+                  AI cost this month: <span className="c-t1 c-w6">{monthCostWords(summary.data.aiCostMicro)}</span>
+                </p>
+              ) : null}
+              {summary.error ? (
+                <p className="c-s14" style={{ margin: 0 }}>
+                  {summary.error}{' '}
+                  <button type="button" className="c-btn c-btn-link" onClick={summary.reload}>
+                    Try again
+                  </button>
+                </p>
+              ) : null}
             </div>
 
             <label className="c-search" style={{ maxWidth: 420 }}>
@@ -164,7 +224,7 @@ function People({ onShut }) {
                     </select>
                     <span className="c-s14 c-t2">a day</span>
                   </label>
-                  <button type="button" className="c-btn c-btn-p" onClick={() => ask(perDay)}>
+                  <button type="button" className="c-btn c-btn-s" onClick={() => ask(perDay)}>
                     Set {FEATURES[feature].words}
                   </button>
                   <button type="button" className="c-btn c-btn-s" onClick={() => ask(null)}>
@@ -174,6 +234,8 @@ function People({ onShut }) {
                     Clear ticks
                   </button>
                 </div>
+                <GiftControls chosen={chosen} setBox={setBox} />
+                {box?.kind === 'give' || box?.kind === 'take' ? <GiftBox box={box} setBox={setBox} onDone={said} onShut={onShut} reload={list.reload} /> : null}
                 {box?.kind === 'ask' ? (
                   <div role="dialog" aria-label="Check before saving" className="c-banner-info" style={{ padding: 14, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <span className="c-s15 c-w6">{box.words.change.length === 0 ? 'Nobody to change.' : box.words.question}</span>
@@ -193,7 +255,7 @@ function People({ onShut }) {
                 ) : null}
               </section>
             ) : null}
-            {box !== null && box.kind !== 'ask' ? (
+            {box?.kind === 'done' || box?.kind === 'error' ? (
               <p role="status" className={`c-s15 c-w6 ${box.kind === 'error' ? 'c-tc-warn' : ''}`} style={{ margin: 0 }}>
                 {box.text}
               </p>
@@ -267,7 +329,7 @@ function People({ onShut }) {
               {list.loading ? <p className="c-hint" style={{ padding: 16, margin: 0 }}>Loading…</p> : null}
               {!list.loading && !list.error && list.people.length === 0 ? (
                 <p className="c-s15" style={{ padding: 16, margin: 0 }}>
-                  {search === '' ? 'Nobody has signed up yet.' : `Nobody matches “${search}”.`}
+                  {search === '' ? PLAN_FILTERS.find((f) => f.plan === plan).nobody : `Nobody matches “${search}”.`}
                 </p>
               ) : null}
             </div>
@@ -357,8 +419,15 @@ export default function Admin() {
             <Globe size={16} aria-hidden="true" />
             Business websites
           </button>
+          <button type="button" aria-pressed={view === 'changes'} className={`c-btn c-btn-sm ${view === 'changes' ? 'c-btn-p' : 'c-btn-s'}`} onClick={() => setView('changes')}>
+            <History size={16} aria-hidden="true" />
+            What you did
+          </button>
         </div>
-        {view === 'people' ? <People onShut={readAgain} /> : view === 'day' ? <ByDay onShut={readAgain} /> : <AdminWebsites onShut={readAgain} />}
+        {view === 'people' ? <People onShut={readAgain} /> : null}
+        {view === 'day' ? <ByDay onShut={readAgain} /> : null}
+        {view === 'websites' ? <AdminWebsites onShut={readAgain} /> : null}
+        {view === 'changes' ? <AdminChanges onShut={readAgain} /> : null}
       </>
     );
   }

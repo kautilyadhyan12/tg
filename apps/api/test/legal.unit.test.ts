@@ -27,6 +27,7 @@ import {
   GYM_CAN_SEE,
   GYM_NEVER_SEES,
   GYM_SEES_IF_YOU_ALLOW,
+  adminChangesResponseSchema,
   adminDayResponseSchema,
   adminPeopleResponseSchema,
   adminPersonDaysResponseSchema,
@@ -672,18 +673,25 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(said).toContain("saved each day, without their contents");
   });
 
-  it("everything the admin page's three people routes send about a person is a line of 8.5's list", () => {
+  it("everything the admin page's four people routes send about a person is a line of 8.5's list", () => {
     const fields = (s: unknown, at: string): string[] => {
       if (s instanceof z.ZodObject) return Object.entries(s.shape).flatMap(([k, v]) => [`${at}${k}`, ...fields(v, `${at}${k}.`)]);
       if (s instanceof z.ZodArray) return fields(s.element, at);
       if (s instanceof z.ZodNullable || s instanceof z.ZodOptional) return fields(s.unwrap(), at);
+      if (s instanceof z.ZodUnion) return s.options.flatMap((o) => fields(o, at));
       return [];
     };
-    const sent = [adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema].flatMap((s) => fields(s, ""));
+    const sent = [adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema, adminChangesResponseSchema].flatMap((s) => fields(s, ""));
     const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
     const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
+    const plan =
+      "Subscription or plan information, including the store a plan was bought from, whether it renews, the date it renews or ends, and any KWAZO Pro given free of charge.";
+    // What You did (14c): each change made to an account, with its day.
+    const change = "KWAZO keeps a record of each change its personnel make on that page to a user's account, such as a daily limit set or KWAZO Pro given free of charge, with the date it was made.";
     // Each field, and the line of 8.5 that names it; null for what says nothing about a person (lists, pages, a day's totals).
     const LINE: Record<string, string | null> = {
+      changes: null, "changes.kind": null, "changes.id": null, "changes.business": null, "changes.person": null,
+      "changes.person.name": "Name.", "changes.person.email": "Email address.",
       people: null, next: null, day: null, today: null, days: null, "days.day": null, person: null, totals: null,
       "totals.people": null, "totals.minutes": null, "totals.mealScans": null, "totals.routePlans": null, "totals.costMicro": null,
       id: null, "person.id": null, "people.id": null,
@@ -691,7 +699,6 @@ describe("what the rewrite added is the code's own (15b)", () => {
       email: "Email address.", "person.email": "Email address.", "people.email": "Email address.",
       signedUpAt: "Account registration or sign-up date.", "people.signedUpAt": "Account registration or sign-up date.",
       lastSeenAt: "Most recent visit or activity.", "people.lastSeenAt": "Most recent visit or activity.",
-      "people.ownPlan": "Subscription or plan information.",
       "people.gyms": "The businesses they belong to.",
       zone: "Their device's time zone.", zoneFromPhone: "Their device's time zone.",
       "days.minutes": "Time spent using the Application.", "people.minutes": "Time spent using the Application.",
@@ -701,6 +708,8 @@ describe("what the rewrite added is the code's own (15b)", () => {
     const lineOf = (field: string): string | null | undefined => {
       if (Object.hasOwn(LINE, field)) return LINE[field];
       if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit|yours))?$/.test(field)) return usage;
+      if (/^people\.(?:own(?:\.(?:interval|from|status|renews|periodEnd))?|giftUntil)$/.test(field)) return plan;
+      if (/^changes\.(?:at|feature|perDay|days|until)$/.test(field)) return change;
       if (/^(?:days|people)\.used(?:\.[a-zA-Z]+)?$/.test(field)) return saved;
       return undefined;
     };

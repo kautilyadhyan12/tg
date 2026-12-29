@@ -4,6 +4,7 @@
 // everyone's name and email, or gives themselves more scans. So the first test: a signed-out
 // visitor, a stranger, a gym owner and a gym's staff each meet the not-found reply at every admin
 // address, the same reply as an address that does not exist, and nobody's numbers change.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
@@ -13,7 +14,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import { quotaKey, refundUse, requireQuota, type CountedUse } from "../src/modules/quotas/service.js";
 import { createDoorPassword } from "../src/modules/admin/repo.js";
 import { saveMinutes } from "../src/modules/appMinutes/repo.js";
-import { getEntitlements } from "../src/modules/entitlements/service.js";
+import { bustEntitlements, getEntitlements } from "../src/modules/entitlements/service.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 
 const url = process.env["DATABASE_URL"];
@@ -189,7 +190,7 @@ d("the admin page (real Postgres)", () => {
     if (setup !== undefined) await setup.close();
     await clean();
     await sql.end({ timeout: 5 });
-  });
+  }, 180_000);
 
   const ADDRESSES = (target: string) => [
     { method: "GET" as const, url: "/v1/admin/door" },
@@ -204,6 +205,11 @@ d("the admin page (real Postgres)", () => {
     { method: "GET" as const, url: `/v1/admin/people/${target}/days?zone=UTC&before=2026-11-01` },
     { method: "GET" as const, url: "/v1/admin/days/2026-11-08?zone=UTC" },
     { method: "GET" as const, url: "/v1/admin/days/2026-11-08?zone=UTC&from=50" },
+    { method: "GET" as const, url: "/v1/admin/people?plan=paying" },
+    { method: "GET" as const, url: "/v1/admin/people/summary?zone=UTC" },
+    { method: "POST" as const, url: "/v1/admin/pro-gifts", body: { pressId: randomUUID(), userIds: [target], days: 365 } },
+    { method: "POST" as const, url: "/v1/admin/pro-gifts/take-back", body: { userIds: [target] } },
+    { method: "GET" as const, url: "/v1/admin/changes" },
   ];
 
   /** What a caller can tell apart: the status, the body with its address taken out, and which headers came. */
@@ -246,6 +252,7 @@ d("the admin page (real Postgres)", () => {
       }
     }
     expect((await limitsRows())[0]?.n).toBe(0);
+    expect(await sql`SELECT 1 FROM pro_gifts g JOIN users u ON u.id = g.user_id WHERE u.email LIKE ${`${PREFIX}%`}`).toHaveLength(0);
     // Nothing behind the check ran for them: their Lock presses, holding the admin's door, did not close it.
     expect((await asAdmin({ url: "/v1/admin/door" })).json<{ open: boolean }>().open).toBe(true);
     expect(await sql`SELECT 1 FROM admin_passwords WHERE user_id <> ${admin.userId} AND user_id IN (SELECT id FROM users WHERE email LIKE ${`${PREFIX}%`})`).toHaveLength(0);
@@ -392,12 +399,12 @@ d("the admin page (real Postgres)", () => {
     const res = await asAdmin({ url: `/v1/admin/people?search=${PREFIX}` });
     expect(res.statusCode).toBe(200);
     expect(res.headers["cache-control"]).toBe("no-store");
-    const body = res.json<{ people: { id: string; email: string; ownPlan: string | null; gyms: string[]; mealScans: unknown; routePlans: unknown; signedUpAt: string }[]; next: string | null }>();
+    const body = res.json<{ people: { id: string; email: string; own: unknown; gyms: string[]; mealScans: unknown; routePlans: unknown; signedUpAt: string }[]; next: string | null }>();
     const byId = new Map(body.people.map((p) => [p.id, p]));
     expect(byId.has(gone)).toBe(false);
-    expect(byId.get(stranger.userId)).toMatchObject({ email: `${PREFIX}stranger@example.com`, ownPlan: null, gyms: [], mealScans: { window: "month", limit: 3, yours: false }, routePlans: { window: "month", limit: 2, yours: false } });
-    expect(byId.get(member.userId)).toMatchObject({ ownPlan: null, gyms: ["A14i Gym"], mealScans: { window: "day", limit: 7, yours: false } });
-    expect(byId.get(payer.userId)).toMatchObject({ ownPlan: "month", gyms: [], mealScans: { window: "day", limit: 15, yours: false } });
+    expect(byId.get(stranger.userId)).toMatchObject({ email: `${PREFIX}stranger@example.com`, own: null, giftUntil: null, gyms: [], mealScans: { window: "month", limit: 3, yours: false }, routePlans: { window: "month", limit: 2, yours: false } });
+    expect(byId.get(member.userId)).toMatchObject({ own: null, gyms: ["A14i Gym"], mealScans: { window: "day", limit: 7, yours: false } });
+    expect(byId.get(payer.userId)).toMatchObject({ own: { interval: "month", from: "elsewhere", status: "active" }, gyms: [], mealScans: { window: "day", limit: 15, yours: false } });
     // Newest sign-up first.
     const times = body.people.map((p) => p.signedUpAt);
     expect([...times].sort().reverse()).toEqual(times);
@@ -414,16 +421,24 @@ d("the admin page (real Postgres)", () => {
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${oldGymId}, ${lapsedId})`;
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('user', ${staff.userId}, ${await planId("pro_us_y")}, 'canceled', 'pilot')`;
     try {
-      const listed = (await asAdmin({ url: `/v1/admin/people?search=${PREFIX}` })).json<{ people: { id: string; gyms: string[]; ownPlan: string | null; mealScans: { window: string; limit: number }; routePlans: { window: string; limit: number } }[] }>().people;
+      const listed = (await asAdmin({ url: `/v1/admin/people?search=${PREFIX}` })).json<{ people: { id: string; gyms: string[]; own: unknown; mealScans: { window: string; limit: number }; routePlans: { window: string; limit: number } }[] }>().people;
       const byId = new Map(listed.map((p) => [p.id, p]));
       expect(byId.get(lapsedId)).toMatchObject({ gyms: [], mealScans: { window: "month", limit: 3 } });
-      expect(byId.get(staff.userId)).toMatchObject({ ownPlan: null, mealScans: { window: "month", limit: 3 } });
+      expect(byId.get(staff.userId)).toMatchObject({ own: null, mealScans: { window: "month", limit: 3 } });
+      // KWAZO Pro free from Kd (14c): somebody with nothing else, and a gym's member.
+      await sql`INSERT INTO pro_gifts (press_id, user_id, days, starts_at, ends_at) SELECT gen_random_uuid(), id, 15, now(), now() + interval '15 days' FROM unnest(ARRAY[${owner.userId}, ${member.userId}]::uuid[]) AS id`;
+      for (const p of [owner, member]) await bustEntitlements(redis, p.userId);
+      const gifted = (await asAdmin({ url: `/v1/admin/people?search=${PREFIX}` })).json<{ people: typeof listed }>().people;
+      for (const p of gifted) byId.set(p.id, p);
+      expect(byId.get(owner.userId)).toMatchObject({ mealScans: { window: "day", limit: 15 } });
       for (const p of [stranger, owner, staff, member, payer]) {
         const one = await mealScan(p);
         const row = byId.get(p.userId);
         expect({ meal: { window: row?.mealScans.window, limit: row?.mealScans.limit }, route: { window: row?.routePlans.window, limit: row?.routePlans.limit } }).toEqual({ meal: one.meal_scan, route: one.route_gen });
       }
     } finally {
+      await sql`DELETE FROM pro_gifts WHERE user_id IN (${owner.userId}, ${member.userId})`;
+      for (const p of [owner, member]) await bustEntitlements(redis, p.userId);
       await sql`DELETE FROM subscriptions WHERE owner_id IN (${oldGymId}, ${staff.userId})`;
       await sql`DELETE FROM gym_members WHERE gym_id = ${oldGymId}`;
       await sql`DELETE FROM gyms WHERE id = ${oldGymId}`;

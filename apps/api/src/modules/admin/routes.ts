@@ -9,12 +9,16 @@ import type { IncomingMessage } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import {
+  adminChangesQuerySchema,
   adminDayQuerySchema,
+  adminGiveProRequestSchema,
   adminPagesQuerySchema,
   adminPasswordRequestSchema,
   adminPeopleQuerySchema,
+  adminPeopleSummaryQuerySchema,
   adminPersonDaysQuerySchema,
   adminSetLimitsRequestSchema,
+  adminTakeBackProRequestSchema,
   calendarDaySchema,
 } from "@app/shared";
 import { knownTimeZone } from "../timeZones/repo.js";
@@ -222,6 +226,14 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   /** The admin's own zone, from the browser, by today's name (item 42); one the database cannot read days in is read
    *  as UTC, and the answer's `zone` says so. */
   const readableZone = async (zone: string): Promise<string> => (await knownTimeZone(deps.sql, zone)) ?? "UTC";
+
+  /** How many people have the app each way, and what AI has cost this month (14c). */
+  app.get("/v1/admin/people/summary", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminPeopleSummaryQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await service.peopleSummary(deps, await readableZone(query.zone)));
+  });
+
   const notFound = async (req: FastifyRequest, reply: FastifyReply) =>
     await reply.status(404).send({ error: "not_found", message: "Person not found", requestId: req.id });
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -279,7 +291,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   );
   app.post<{ Params: { id: string } }>("/v1/admin/reports/:id/done", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
     if (!UUID.test(req.params.id)) return noWebsite(req, reply);
-    return noStore(reply).status(200).send(await websites.reportDone(websiteDeps, req.params.id));
+    return noStore(reply).status(200).send(await websites.reportDone(websiteDeps, adminUserId(req), req.params.id));
   });
 
   app.post<{ Params: { id: string } }>("/v1/admin/websites/:id/put-back", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
@@ -292,5 +304,24 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     const body = parseOr400(adminSetLimitsRequestSchema, req.body, req, reply);
     if (body === null) return;
     return noStore(reply).status(200).send(await service.setLimits(deps, adminUserId(req), body));
+  });
+
+  // ── KWAZO PRO FREE FROM KD (14c): given to the people he ticks, for a number of days, and taken back ──
+  app.post("/v1/admin/pro-gifts", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminGiveProRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return noStore(reply).status(200).send(await service.givePro(deps, adminUserId(req), body));
+  });
+  app.post("/v1/admin/pro-gifts/take-back", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminTakeBackProRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return noStore(reply).status(200).send(await service.takeBackPro(deps, adminUserId(req), body.userIds));
+  });
+
+  /** What you did (14c): every change made here, newest first. */
+  app.get("/v1/admin/changes", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminChangesQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await service.changes(deps, adminUserId(req), query.before));
   });
 }

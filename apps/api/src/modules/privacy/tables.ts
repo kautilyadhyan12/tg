@@ -58,6 +58,8 @@ export const DIRECT_DELETE_TABLES = [
   // Kd's own number of meal scans or route plans a day for the person (migration 0226, ROADMAP
   // Stage 2 item 14a-i): about them, so deleted and exported with their own records.
   "usage_limits",
+  // KWAZO Pro free from Kd (migration 0303, ROADMAP Stage 2 item 14c): the days each person was given, deleted and exported.
+  "pro_gifts",
   // The admin door's password hash (migration 0226, 14a-i): deleted, never exported.
   "admin_passwords",
   // The minutes the app was open each day, and each meal scan and route plan used, with when
