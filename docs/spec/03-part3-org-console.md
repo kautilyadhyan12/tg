@@ -8645,7 +8645,7 @@ stands.
 
 - **The menu.** A line is 32 px and a heading 26 with a mouse, 44 on touch. **Settings is at the foot**, above the person's
   name, always in sight; on a phone it stays under Manage in More. While the list is longer than its window a strip under it
-  names the parts further down ("Money, Community, Manage"), and a press goes on; at the end it is gone and its room stays
+  names the parts further down ("Money, Community, Manage"; past three, "People, Money and more"), and a press goes on; at the end it is gone and its room stays
   empty, so nothing moves under the finger. It is for the mouse and the thumb: the keys bring each line into sight by
   themselves. At 1920 × 950 the whole menu shows.
 - **The collapsed menu.** Pressing the business's name at the top of the menu, or its two arrows, collapses the menu, and

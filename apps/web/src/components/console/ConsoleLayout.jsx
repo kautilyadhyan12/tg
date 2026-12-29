@@ -71,9 +71,11 @@ function MenuTop({ org, fallback, slim, onPress }) {
   const place = org ? [org.city, orgTypeLabel(org.orgType)].filter(Boolean).join(' · ') : '';
   const title = org?.name ?? fallback;
   const does = slim ? 'Expand menu' : 'Collapse menu';
+  // Collapsed, this is the one place in the menu that names the business; open, a long name is cut.
+  const tip = `${title} · ${does}`;
   const Arrows = slim ? ChevronsRight : ChevronsLeft;
   return (
-    <button type="button" className="c-switcher" title={slim ? undefined : does} data-tip={does} aria-label={`${title}. ${does}`} aria-expanded={!slim} onClick={onPress} data-testid="menu-top">
+    <button type="button" className="c-switcher" title={slim ? undefined : tip} data-tip={tip} aria-label={`${title}. ${does}`} aria-expanded={!slim} onClick={onPress} data-testid="menu-top">
       <span className="c-gymicon">
         <Building2 size={20} />
       </span>

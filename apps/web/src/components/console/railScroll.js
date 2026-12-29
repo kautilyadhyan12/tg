@@ -18,6 +18,12 @@ export function namesBelow(parts, edge) {
   return names.length === 1 ? `More in ${names[0]}` : names.join(', ');
 }
 
+/** Those names as the strip has room for them, never cut: three, or the first two "and more". */
+export function stripNames(words) {
+  const names = words.split(', ');
+  return names.length > 3 ? `${names[0]}, ${names[1]} and more` : words;
+}
+
 /** Which of the two scrolls the menu: its list, or (in a short window) the whole menu. */
 export function railScroller(rail, nav) {
   if (nav && nav.scrollHeight > nav.clientHeight + 1) return nav;

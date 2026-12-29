@@ -31,7 +31,7 @@
 //      different sentences: one is "we could not ask", the other is "there is
 //      nothing to buy", and this console has shipped that confusion before.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent, within, configure } from '@testing-library/react';
+import { act, render, screen, waitFor, cleanup, fireEvent, within, configure } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { attendanceDay, overview } from './__fixtures__/overview';
 import { pickZone } from '../../test-pickers';
@@ -248,6 +248,40 @@ describe('the forced trial prompt', () => {
     expect(plans.getByText('Prices are a month. Tax is added at checkout where it applies.')).toBeTruthy();
     // The trial is still the first thing, above the plans.
     expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
+  });
+
+  it('says More plans below while a plan is under the box’s foot, and not once the last is in sight', async () => {
+    const runs = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(run) {
+          runs.push(run);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    // jsdom lays nothing out: the foot starts at 500, and the last plan ends at `last`.
+    let last = 900;
+    const sizes = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      const [top, bottom] = this.classList.contains('c-plan-row') ? [last - 80, last] : [500, 560];
+      return { top, bottom, left: 0, right: 0, width: 0, height: bottom - top };
+    });
+    try {
+      orgService.getMine.mockResolvedValue(mineIs(ORG));
+      renderConsole(Overview);
+      const box = await screen.findByTestId('plan-modal');
+      await within(box).findByText('$129 a month');
+      act(() => runs.forEach((run) => run([])));
+      expect(within(box).getByTestId('plans-below').textContent).toBe('More plans below');
+      last = 480;
+      act(() => runs.forEach((run) => run([])));
+      expect(within(box).queryByTestId('plans-below')).toBeNull();
+    } finally {
+      sizes.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('CANNOT BE CLOSED — no X, no Escape, no click-outside', async () => {

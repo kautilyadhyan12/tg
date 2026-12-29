@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { namesBelow, railScroller } from './railScroll';
+import { namesBelow, railScroller, stripNames } from './railScroll';
 
 /** Under the menu's list while the list is longer than its window (33d-i): the names of the parts further down, and a
  *  press goes to them. At the end the strip is gone (Kd, 33d-i's click-through) and its room stays empty, so the list
@@ -66,7 +66,7 @@ export default function RailMore({ railRef, listRef, footRef, pages, onShown }) 
   return (
     <button ref={strip} type="button" className="c-rail-more" tabIndex={-1} aria-hidden="true" data-tip={shown} onClick={press} data-testid="rail-more">
       {/* The names need the menu's whole width: the slim menu says More. */}
-      <span className="c-ell c-rail-more-names">{shown}</span>
+      <span className="c-ell c-rail-more-names">{stripNames(shown)}</span>
       <span className="c-rail-more-short">More</span>
       <ChevronDown size={16} />
     </button>

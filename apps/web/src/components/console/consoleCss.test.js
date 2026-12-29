@@ -76,9 +76,22 @@ describe('what each width shows', () => {
     root.walkRules(/\.c-slim.*(\.c-nav > \.c-ell|c-switcher-arrows|c-rail-you$)/, (rule) => rule.walkDecls('display', (d) => expect(d.value, rule.selector).not.toBe('none')));
   });
 
+  it('a page’s title has its one line beside it, on a block that holds the two and nothing after', () => {
+    const block = '.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a))';
+    expect(declarations(block)).toMatchObject({ display: 'flex', 'flex-flow': 'row wrap', 'align-items': 'baseline' });
+    // The small label keeps a line of its own, and a long line under the title may take the next.
+    expect(declarations(`${block} > .c-eyebrow`)).toMatchObject({ flex: '0 0 100%' });
+    expect(declarations(`${block} > .c-sub`)).toMatchObject({ flex: '0 1 auto', 'min-width': '0' });
+  });
+
   it('in the open menu a line is as wide as Settings under the list, its scroll bar in the menu’s own edge', () => {
-    const edge = declarations('.c-rail', COMPUTER).padding.split(' ')[1];
-    expect(declarations('.c-rail-nav')).toMatchObject({ margin: `0 -${edge} 0 -6px`, 'scrollbar-gutter': 'stable' });
+    const rail = declarations('.c-rail', COMPUTER);
+    const [, right, , left] = rail.padding.split(' ');
+    expect(declarations('.c-rail-nav')).toMatchObject({ margin: `0 -${right} 0 -6px`, 'scrollbar-gutter': 'stable' });
+    // A touch screen's scroll bar is thinner: the lines keep their width all the same.
+    const line = `${String(parseInt(rail.width, 10) - 1 - parseInt(left, 10) - parseInt(right, 10))}px`;
+    expect(declarations('.c-rail > *')['max-width']).toBe(line);
+    expect(declarations('.c-rail-nav > *')['max-width']).toBe(line);
   });
 
   it('the menu’s foot, with Settings, stays in sight: beside the list, and over it in a window under 600 px tall', () => {

@@ -11,7 +11,7 @@
 // there; it now brings Memberships, a page of its own, and Settings holds nothing for it. Every mix of them is drawn, and the computer menu and
 // the phone's tabs plus More must each hold exactly those pages.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, cleanup, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
 
@@ -455,7 +455,7 @@ describe('pressing the business’s name at the top of the menu collapses it, an
       expect(screen.getByTestId('rail-tip').textContent, el.textContent).toBe(el.querySelector('.c-ell').textContent);
     }
     over(top());
-    expect(screen.getByTestId('rail-tip').textContent).toBe('Expand menu');
+    expect(screen.getByTestId('rail-tip').textContent).toBe('Iron House · Expand menu');
     over(rail.querySelector('.c-rail-av'));
     expect(screen.getByTestId('rail-tip').textContent).toBe('Jordan Hayes · Owner');
     fireEvent(rail, new Event('pointerleave'));
@@ -463,6 +463,60 @@ describe('pressing the business’s name at the top of the menu collapses it, an
     over(top());
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('rail-tip')).toBeNull();
+  });
+
+  it('collapsed, the keys name their line too, also when it scrolls into sight, and a scroll never leaves an old name', async () => {
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    fireEvent.click(top());
+    const rail = screen.getByTestId('console-rail');
+    const line = (name) => within(rail).getByRole('link', { name });
+    const tip = () => screen.queryByTestId('rail-tip')?.textContent ?? null;
+    const scroll = () => fireEvent.scroll(rail.querySelector('.c-rail-nav'));
+    // jsdom lays nothing out: what is in sight at the point asked is said here.
+    let there = null;
+    document.elementFromPoint = () => there;
+    // Nor does it know whether the keys or a press put the focus on a line.
+    const focus = (name, keys) => {
+      const el = line(name);
+      el.matches = (query) => (query === ':focus-visible' ? keys : Element.prototype.matches.call(el, query));
+      act(() => el.focus());
+    };
+    try {
+      focus('Classes', false);
+      expect(tip()).toBeNull();
+      focus('Sell', true);
+      expect(tip()).toBe('Sell');
+      there = line('Sell').querySelector('svg');
+      scroll();
+      expect(tip()).toBe('Sell');
+      // A pointer resting on the menu hears of the line that came under it; the keys keep their name.
+      fireEvent(line('Leads'), new MouseEvent('pointerover', { bubbles: true }));
+      expect(tip()).toBe('Sell');
+      // The wheel takes that line out of sight: no name beside another page's picture.
+      there = line('Leads');
+      scroll();
+      expect(tip()).toBeNull();
+      act(() => line('Sell').blur());
+      // The wheel under a still pointer: the name is the line now there.
+      fireEvent(line('Leads'), new MouseEvent('pointerover', { bubbles: true, clientX: 30, clientY: 200 }));
+      there = line('Classes');
+      scroll();
+      expect(tip()).toBe('Classes');
+      // After a press nothing comes back by itself.
+      fireEvent(line('Classes'), new Event('pointerdown', { bubbles: true }));
+      scroll();
+      expect(tip()).toBeNull();
+    } finally {
+      delete document.elementFromPoint;
+    }
+  });
+
+  it('collapsed on a wide touch screen, each name is under its picture: nothing can point at it', async () => {
+    vi.stubGlobal('matchMedia', (query) => ({ matches: query === '(hover: none)', addEventListener() {}, removeEventListener() {} }));
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    expect(slim()).toBe(false);
+    fireEvent.click(top());
+    expect(document.querySelector('.c-console').classList.contains('c-slim-named')).toBe(true);
   });
 
   it('a tablet held upright opens slim with its names, and what is chosen there is not the computer’s choice', async () => {

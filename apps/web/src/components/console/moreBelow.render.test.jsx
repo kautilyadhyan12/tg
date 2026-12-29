@@ -77,6 +77,16 @@ describe('the strip under the menu’s list', () => {
     expect(list.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 350 }));
   });
 
+  it('with four parts further down it names two and says there are more, and the collapsed menu’s label has them all', () => {
+    render(<Menu onShown={() => {}} />);
+    const list = lay(900, 0);
+    [...list.children].forEach((part, i) => at(part, 100 + i * 300, 400 + i * 300));
+    measure();
+    const strip = screen.getByTestId('rail-more');
+    expect(strip.querySelector('.c-rail-more-names').textContent).toBe('People, Money and more');
+    expect(strip.dataset.tip).toBe('People, Money, Community, Manage');
+  });
+
   it('in a longer menu a press keeps 60 px of what was in sight, so no line is passed over', () => {
     render(<Menu onShown={() => {}} />);
     const list = lay(1100, 0);

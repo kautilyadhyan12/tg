@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { namesBelow, railScroller, scrollToShow } from './railScroll';
+import { namesBelow, railScroller, scrollToShow, stripNames } from './railScroll';
 
 const rect = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) });
 
@@ -48,5 +48,12 @@ describe('the lit page is on screen in the menu', () => {
     expect(namesBelow(parts, 330)).toBe('Money, Community, Manage');
     expect(namesBelow(parts, 660)).toBe('More in Manage');
     expect(namesBelow(parts, 700)).toBe('More below');
+  });
+
+  it('the strip never cuts a name: three whole, or the first two and more', () => {
+    expect(stripNames('Money, Community, Manage')).toBe('Money, Community, Manage');
+    expect(stripNames('People, Money, Community, Manage')).toBe('People, Money and more');
+    expect(stripNames('Today, People, Money, Community, Manage')).toBe('Today, People and more');
+    expect(stripNames('More in Community')).toBe('More in Community');
   });
 });

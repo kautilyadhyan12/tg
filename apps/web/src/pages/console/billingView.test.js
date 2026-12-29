@@ -597,7 +597,6 @@ describe('bannerFor', () => {
     const cases = [
       ['a trial with weeks left', trialing(27), false],
       ['a trial two days from its end, read by whoever pays', trialing(2), true],
-
       ['a trial past its end date', trialing(-1), false],
       ['a full trial at the biggest size, read by whoever pays', trialing(20, { seatsUsed: 290, trialMembers: 300 }), false, true],
       ['a full trial at the biggest size, read by a trainer', trialing(20, { seatsUsed: 300, trialMembers: 300, ...trainer }), false],
