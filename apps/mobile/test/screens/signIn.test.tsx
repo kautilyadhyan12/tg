@@ -176,7 +176,9 @@ describe("a person KWAZO has blocked (Stage 2 item 14e)", () => {
 
   it("a phone already signed in opens on the sign-in screen with the reason, and nothing of the person", async () => {
     const { store } = await openApp({ "/v1/auth/refresh": () => refusal(401, ACCOUNT_BLOCKED, words) }, kept(1));
-    expect(await screen.findByText(words)).toBeTruthy();
+    // As it stands, its new line too: the address is never cut in two.
+    expect(await screen.findByText(words, { normalizer: (text) => text })).toBeTruthy();
+    expect(words).toMatch(/\n\S+@\S+$/);
     expect(screen.getByText("Get started.")).toBeTruthy();
     expect(screen.queryByText(/ravi/i)).toBeNull();
     expect(screen.queryAllByRole("tab")).toEqual([]);

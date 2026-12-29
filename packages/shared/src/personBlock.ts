@@ -32,10 +32,13 @@ export const BLOCK_NOTE_MOST = 300;
 /** The refusal's name, at a sign-in (403) and where a phone or browser renews one that a block ended (401). */
 export const ACCOUNT_BLOCKED = "account_blocked";
 
-const writeTo = LEGAL_FACTS.supportEmail === null ? "" : ` If you think this is a mistake, write to ${LEGAL_FACTS.supportEmail}.`;
+const MISTAKE = "If you think this is a mistake, write to";
+const support = LEGAL_FACTS.supportEmail;
 
-/** What the blocked person reads, on the phone and on the website. */
-export const accountBlockedWords = (reason: BlockReason): string => `Your account is blocked for ${BLOCKED_FOR[reason]}.${writeTo}`;
+/** What the blocked person reads, on the phone and on the website. The address starts a line of its own on the phone, which would
+ *  otherwise cut it in two at a dot; a web page reads the new line as a space. */
+export const accountBlockedWords = (reason: BlockReason): string =>
+  `Your account is blocked for ${BLOCKED_FOR[reason]}.${support === null ? "" : ` ${MISTAKE}\n${support}`}`;
 
 /** The one email, by the press that blocked them. `day`: the day of the block in words; `store`: where a KWAZO Pro they
  *  still pay for is cancelled, since a block does not stop it. Deleting the account needs no sign-in, so it is still theirs
@@ -45,7 +48,7 @@ export const PERSON_BLOCKED_EMAIL = {
   lines: (w: { reason: BlockReason; day: string; store: string | null }): string[] => [
     `Your KWAZO account was blocked on ${w.day} for ${BLOCKED_FOR[w.reason]}. You're signed out, and you can't sign in while it is blocked.`,
     ...(w.store === null ? [] : [`You still pay for KWAZO Pro on ${w.store}. To stop paying, cancel it there.`]),
-    ...(writeTo === "" ? [] : [writeTo.trim()]),
+    ...(support === null ? [] : [`${MISTAKE} ${support}.`]),
   ],
   deleteLine: "You can still delete your account and its information.",
   deleteLabel: "Delete your account",
