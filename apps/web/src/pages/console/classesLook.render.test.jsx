@@ -235,6 +235,30 @@ describe('several classes are a line each, and each opens for everything its car
     expect(button('Add class')).not.toBeNull();
   });
 
+  it('a question just asked stays while the line is closed, and its answer still works (33d-ii)', async () => {
+    reads([{ type: YOGA, schedules: [MON_WED, SAT] }, { type: PILATES, schedules: [] }]);
+    draw();
+    await screen.findByRole('heading', { name: 'Sunrise Yoga' });
+    fireEvent.click(line('Sunrise Yoga'));
+    fireEvent.click(button('Archive Sunrise Yoga'));
+    fireEvent.click(line('Sunrise Yoga'));
+    expect(line('Sunrise Yoga').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText(/^Archive Sunrise Yoga\?/).closest('[hidden]')).toBeNull();
+    fireEvent.click(button('Keep it'));
+    expect(screen.queryByText(/^Archive Sunrise Yoga\?/)).toBeNull();
+
+    // A time slot's own question is beside that time slot: closed, the line says it waits.
+    fireEvent.click(line('Sunrise Yoga'));
+    fireEvent.click(button('Cancel the Sat 09:00 time slot of Sunrise Yoga'));
+    expect(screen.queryByText(/Cancel a time slot\? Open to answer/)).toBeNull();
+    fireEvent.click(line('Sunrise Yoga'));
+    expect(screen.getByText(/Cancel a time slot\? Open to answer/)).toBeTruthy();
+    fireEvent.click(line('Sunrise Yoga'));
+    fireEvent.click(button('Keep it'));
+    fireEvent.click(line('Sunrise Yoga'));
+    expect(screen.queryByText(/Cancel a time slot\? Open to answer/)).toBeNull();
+  });
+
   it('past ten classes there is a search, by class, words about it and coach; ten have none', async () => {
     reads(many(10));
     draw();

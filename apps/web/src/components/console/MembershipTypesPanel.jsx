@@ -68,9 +68,10 @@ import {
   typeSummary,
 } from '../../pages/console/membershipTypesView';
 import { MEMBER_LIST_MAX_STATUS_CHARS } from '@app/shared';
-import { formWordsFor, notSetUp, typeTies, withSetUpCount } from '../../pages/console/membershipWordsView';
+import { formWordsFor, neverSetUp, notSetUp, typeTies, withSetUpCount } from '../../pages/console/membershipWordsView';
 import ChoiceCards from './ChoiceCards';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import { intoView } from './intoView';
 import { StepsPage } from './ConsoleBoxes';
 import CountInput from './CountInput';
 import LineSearch from './LineSearch';
@@ -1111,10 +1112,17 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
   const ledSetUp = useRef(false);
   const waitingNames = notSetUp(fromList.words);
   const namesRead = fromList.read;
+  const namesRefused = fromList.unread === 'refused';
   useEffect(() => {
-    if (setUp === null || ledSetUp.current || list === null || !namesRead) return;
+    // Names that could not be read are said under the list; led on from there once Try again has them.
+    if (setUp === null || ledSetUp.current || list === null || !(namesRead || namesRefused)) return;
     ledSetUp.current = true;
-    const row = setUp.word === null ? waitingNames[0] : waitingNames.find((w) => w.word === setUp.word);
+    if (namesRefused) {
+      void Promise.resolve().then(() => setActionError("Your role doesn't show you the memberships on the member list. The owner can set them up."));
+      onBoxOpened?.();
+      return;
+    }
+    const row = setUp.word === null ? (neverSetUp(fromList.words)[0] ?? waitingNames[0]) : waitingNames.find((w) => w.word === setUp.word);
     // Set up meanwhile, or gone from the list: said, never a page that does nothing.
     if (row === undefined) void Promise.resolve().then(() => setActionError(setUp.word === null ? 'Every membership on your member list is set up.' : `“${setUp.word}” no longer needs setting up.`));
     else {
@@ -1127,7 +1135,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
     onBoxOpened?.();
     // Once: `ledSetUp` holds it, whatever the page draws again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setUp, list, namesRead]);
+  }, [setUp, list, namesRead, namesRefused]);
 
   // Who gets a type is asked in a box in the middle; what the last press did is said in that
   // type's row while it is on the page, and under the list otherwise.
@@ -1444,6 +1452,11 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
             )}
           </section>
 
+          {fromList.unread === 'failed' ? (
+            <div role="alert" ref={setUp === null ? undefined : intoView}>
+              <ConsoleFailed message="We couldn't load the memberships on your member list." onRetry={() => void fromList.reload()} newLook />
+            </div>
+          ) : null}
           <NotSetUp
             rows={waitingNames}
             types={list.types}

@@ -1052,13 +1052,15 @@ export default function Classes() {
               <div className="flex flex-col gap-2 min-w-0">
                 {shownEntries.map((entry) => {
                   const type = entry.type;
-                  const words = classLineWords(entry);
+                  const words = classLineWords(entry, today);
                   const isOpen = lines.isOpen(type.id, lists.entries.length);
                   const inside = `class-${type.id}`;
                   const swatch = classSwatch(type.colour);
                   const archiveKey = `archive:${type.id}`;
                   const archiveEnds = endAsk?.key === archiveKey ? endAsk.ending : null;
                   const asking = confirming === archiveKey || archiveEnds !== null;
+                  // A time slot's own question is inside: the closed line says it waits.
+                  const slotAsks = entry.schedules.some((s) => confirming === `stop:${s.id}` || endAsk?.key === `stop:${s.id}`);
                   const bulkSlots = bulkEditSlots(entry.schedules, today, lists.horizonDays);
                   const allSlots = slotsAll.includes(type.id);
                   return (
@@ -1093,10 +1095,46 @@ export default function Classes() {
                             <>
                               <span style={{ color: words.tone === 'warn' ? 'var(--warn)' : undefined }}>{words.text}</span>
                               {words.link === null || isOpen ? null : <span style={{ color: 'var(--warn)' }}>{` · ${words.link}`}</span>}
+                              {!slotAsks || isOpen ? null : <span style={{ color: 'var(--warn)' }}> · Cancel a time slot? Open to answer</span>}
                             </>
                           )
                         }
                       />
+                      {/* Asked about the class itself, so it stays while the line is closed. */}
+                      {asking ? (
+                        <div className="pt-1 pb-2 md:pl-7">
+                          {archiveEnds !== null ? (
+                            <BookingsEndBox
+                              gymId={gymId}
+                              ending={archiveEnds}
+                              scope={{ by: 'class', id: type.id }}
+                              kind="class"
+                              sub={type.name}
+                              clockFormat={lists.clockFormat}
+                              busy={busy !== null}
+                              onCancel={() => setEndAsk(null)}
+                              onConfirm={() =>
+                                void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id, endingMark(archiveEnds)))
+                              }
+                            />
+                          ) : (
+                            <div className="c-callout c-cls-ask" ref={intoView}>
+                              <ConfirmInline
+                                question={`Archive ${type.name}? Its time slots are cancelled and its upcoming classes come off the calendar. You can restore the class later and add its time slots again.`}
+                                confirmLabel="Archive"
+                                cancelLabel="Keep it"
+                                busy={busy !== null}
+                                newLook
+                                onCancel={() => setConfirming(null)}
+                                onConfirm={() => {
+                                  setConfirming(null);
+                                  void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id));
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
                       <div id={inside} hidden={!isOpen}>
                         <div className="flex flex-col gap-4 min-w-0 pt-1 pb-2 md:pl-7">
                           {justIn?.id === type.id && entry.schedules.length === 0 ? (
@@ -1161,38 +1199,6 @@ export default function Classes() {
                               </div>
                             )}
                           </div>
-
-                          {archiveEnds !== null ? (
-                            <BookingsEndBox
-                              gymId={gymId}
-                              ending={archiveEnds}
-                              scope={{ by: 'class', id: type.id }}
-                              kind="class"
-                              sub={type.name}
-                              clockFormat={lists.clockFormat}
-                              busy={busy !== null}
-                              onCancel={() => setEndAsk(null)}
-                              onConfirm={() =>
-                                void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id, endingMark(archiveEnds)))
-                              }
-                            />
-                          ) : null}
-                          {asking && archiveEnds === null ? (
-                            <div className="c-callout c-cls-ask" ref={intoView}>
-                              <ConfirmInline
-                                question={`Archive ${type.name}? Its time slots are cancelled and its upcoming classes come off the calendar. You can restore the class later and add its time slots again.`}
-                                confirmLabel="Archive"
-                                cancelLabel="Keep it"
-                                busy={busy !== null}
-                                newLook
-                                onCancel={() => setConfirming(null)}
-                                onConfirm={() => {
-                                  setConfirming(null);
-                                  void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id));
-                                }}
-                              />
-                            </div>
-                          ) : null}
 
                           <div className="flex flex-col gap-2 min-w-0">
                             <span className="c-s14 c-w6 c-t2">Time slots</span>

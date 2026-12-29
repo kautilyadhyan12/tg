@@ -5,6 +5,7 @@ import {
   NAMES_SHOWN,
   againWords,
   archivedLine,
+  archivedNameLine,
   asksPaid,
   boxLabels,
   boxProblem,
@@ -332,13 +333,14 @@ export function NotSetUp({ rows, types, canCreate, off, busy, choosing, onChoose
       <div className="flex flex-col gap-1 px-5 pt-5 pb-4 md:px-6">
         <h2 className="c-h2">On your member list, not set up yet</h2>
         <p className="c-s14 c-t2 m-0" style={{ maxWidth: 640 }}>
-          Your member list says people have these memberships, but they have no price here yet. Set each one up once,
+          Your member list says people have these memberships, but they are not on your price list. Set each one up once,
           and the people who have it get it, with the renewal or end date from your list.
         </p>
       </div>
       <ul className="c-items c-items-in">
         {rows.map((word) => {
           const archived = archivedLine(word);
+          const retired = archivedNameLine(word);
           const again = againWords(word);
           return (
             <li key={word.word} className="c-item" data-word-row={word.word}>
@@ -357,7 +359,7 @@ export function NotSetUp({ rows, types, canCreate, off, busy, choosing, onChoose
                   </button>
                 )}
               </div>
-              {archived !== null ? <p className="c-s14 c-t2 m-0">{archived}</p> : null}
+              {(archived ?? retired) !== null ? <p className="c-s14 c-t2 m-0">{archived ?? retired}</p> : null}
               {asking === word.word ? (
                 <ConfirmInline
                   question={again.question}

@@ -6,6 +6,7 @@ import {
   afterImportSteps,
   againWords,
   archivedLine,
+  archivedNameLine,
   asksPaid,
   boxLabels,
   boxProblem,
@@ -98,6 +99,10 @@ describe("the member list's names are part of the gym's one list of memberships"
     expect(typeTies(GOLD, [counted({ waiting: 6, toGive: 2 })])[0].text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it. 2 of them can be given it now.');
     const nobody = typeTies(GOLD, [counted({ waiting: 6, toGive: 0 })])[0];
     expect(nobody.text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it. None of them can be given it now.');
+    // One person is never "none of them" (33d-ii).
+    expect(typeTies(GOLD, [counted({ waiting: 1, toGive: 0 })])[0].text).toBe("On your member list this is “Gold” · 42 people. 1 of them has never had it. That person can't be given it now.");
+    const alone = { word: 'Gold Monthly', people: 1, sameName: { typeId: GOLD.id, typeName: 'Gold Monthly', waiting: 1, toGive: 0, again: 0 } };
+    expect(typeTies(GOLD, [name(alone)])[0].text).toBe("1 person on your member list has Gold Monthly, but it is not on their page yet. They can't be given it now.");
     // Its button promises no giving: it opens the box that says who, and why not.
     expect(tieButton(GOLD, nobody)).toMatchObject({ label: 'See why', main: false });
     // Nobody with the name has had it: they are offered it outright.
@@ -295,6 +300,15 @@ describe("the member list's names are part of the gym's one list of memberships"
     expect(toGiveLines([named('Monthly', 1), quarterly], [GOLD], WORDS).map((l) => l.button)).toEqual(['Give them Monthly', 'Set up Quarterly']);
     expect(toGiveLines([quarterly, name({ word: 'Student' })], [GOLD], WORDS)[0]).toMatchObject({ word: null, text: '“Quarterly” and “Student” on your member list have no price here yet.', button: 'Set them up' });
     expect(toGiveLines([quarterly, name({ word: 'Student' }), name({ word: 'Staff' }), name({ word: 'Comp' })], [GOLD], WORDS)[0].text).toBe('“Quarterly”, “Student” and 2 more on your member list have no price here yet.');
+    // One staff archived had a price: never told it has none, by either page (the server's own answer for it).
+    const retired = name({ word: 'Founders', people: 1, link: null, sameName: null, archivedName: 'Founders' });
+    expect(toGiveLines([retired], [GOLD], WORDS)).toBeNull();
+    expect(toGiveLines([retired, quarterly], [GOLD], WORDS)).toMatchObject([{ word: 'Quarterly', button: 'Set up Quarterly' }]);
+    expect(afterImportSteps([retired], WORDS, [GOLD])).toEqual([]);
+    // Memberships still lists it, with what happened to it.
+    expect(notSetUp([retired])).toEqual([retired]);
+    expect(archivedNameLine(retired)).toBe('You archived Founders. Put it back, or set “Founders” up again.');
+    expect(archivedNameLine(quarterly)).toBeNull();
     // A studio's own word for its people.
     expect(toGiveLines([named('Monthly', 1)], [GOLD], { person: 'client', people: 'clients' })[0].text).toBe('2 clients have Monthly on your client list, but it is not on their pages yet.');
   });

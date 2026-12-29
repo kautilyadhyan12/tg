@@ -148,13 +148,13 @@ describe("what the member list says their membership is, where they do not hold 
       title: 'Gold Plus',
       tag: 'Not set up',
       from: 'From your member list · Renews 13 October 2026',
-      note: 'This membership has no price here yet. Set it up in Memberships, and Leo Grant gets it.',
+      note: 'This membership is not on your price list. Set it up in Memberships, and Leo Grant gets it.',
       toMemberships: true,
     });
     expect(listedRow(listed({ endsOnKind: 'ends', endsOn: '2026-12-31' }), 'Leo Grant').from).toBe('From your member list · Ends 31 December 2026');
     expect(listedRow(listed({ endsOnKind: null, endsOn: null }), 'this person')).toMatchObject({
       from: 'From your member list',
-      note: 'This membership has no price here yet. Set it up in Memberships, and this person gets it.',
+      note: 'This membership is not on your price list. Set it up in Memberships, and this person gets it.',
     });
   });
 
@@ -176,7 +176,7 @@ describe("what the member list says their membership is, where they do not hold 
   it('says nothing where the list says nothing, or they have, or have had, that type', () => {
     // Somebody who may not open Memberships is not sent there, in words or by a button.
     expect(listedRow(listed(), 'Leo Grant', false)).toMatchObject({
-      note: 'This membership has no price here yet. Once the owner sets it up, Leo Grant gets it.',
+      note: 'This membership is not on your price list. Once the owner sets it up, Leo Grant gets it.',
       toMemberships: false,
     });
     expect(listedRow(listed({ word: 'Gold', type: TYPE }), 'Zara Ali', false)).toMatchObject({

@@ -172,7 +172,7 @@ describe("the member list's names sit in the gym's one list of memberships", () 
     const region = await block();
     expect(within(region).getByText('“Gold” · 5 people')).toBeTruthy();
     expect(within(region).getByText('“Day guest” · 1 person')).toBeTruthy();
-    expect(within(region).getByText(/Your member list says people have these memberships, but they have no price here yet/)).toBeTruthy();
+    expect(within(region).getByText(/Your member list says people have these memberships, but they are not on your price list/)).toBeTruthy();
     expect(within(region).getByRole('button', { name: 'Set up Gold' })).toBeTruthy();
     expect(within(region).getByRole('button', { name: 'Set up Day guest' })).toBeTruthy();
   });
@@ -587,6 +587,53 @@ describe('the box of who gets it', () => {
     render(at('Quarterly', { readOnly: true }));
     await waitFor(() => expect(onBoxOpened).toHaveBeenCalledTimes(3));
     expect(within(rowFor('Quarterly')).getByRole('button', { name: /^Set up/ }).disabled).toBe(true);
+  });
+
+  it('led to any name, the page opens on the first that never had a price; with none it says so (33d-ii)', async () => {
+    orgService.getMembershipTypes.mockResolvedValue({ data: listOf({ types: [GOLD] }) });
+    orgService.getMembershipWords.mockResolvedValue(wordsOf([name({ word: 'Founders', archivedName: 'Founders' }), name({ word: 'Quarterly', people: 1 })]));
+    const onBoxOpened = vi.fn();
+    render(<MembershipTypesPanel org={ORG} readOnly={false} setUp={{ word: null }} onBoxOpened={onBoxOpened} />);
+    await waitFor(() => expect(onBoxOpened).toHaveBeenCalledTimes(1));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Set up Quarterly' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    // One staff archived is told as that, and can still be set up again.
+    expect(screen.getByText('You archived Founders. Put it back, or set “Founders” up again.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set up Founders' }).disabled).toBe(false);
+    cleanup();
+    orgService.getMembershipWords.mockResolvedValue(wordsOf([counted(0)]));
+    render(<MembershipTypesPanel org={ORG} readOnly={false} setUp={{ word: null }} onBoxOpened={onBoxOpened} />);
+    expect((await screen.findByRole('alert')).textContent).toBe('Every membership on your member list is set up.');
+  });
+
+  it.each([
+    ['a lost connection', new Error('Network Error')],
+    ['a 404', { response: { status: 404, data: { error: 'not_found' } } }],
+    ['a 429', { response: { status: 429, data: { error: 'rate_limited' } } }],
+    ['a 500', { response: { status: 500, data: { error: 'internal' } } }],
+  ])('names that could not be read, by %s, are said as that, never as nothing to set up; Try again leads on (33d-ii)', async (_why, err) => {
+    orgService.getMembershipTypes.mockResolvedValue({ data: listOf({ types: [GOLD] }) });
+    for (const word of ['Quarterly', null]) {
+      orgService.getMembershipWords.mockReset().mockRejectedValue(err);
+      const onBoxOpened = vi.fn();
+      render(<MembershipTypesPanel org={ORG} readOnly={false} setUp={{ word }} onBoxOpened={onBoxOpened} />);
+      expect((await screen.findByRole('alert')).textContent).toBe("We couldn't load the memberships on your member list.Try again");
+      expect(screen.queryByText(/no longer needs setting up|is set up\./)).toBeNull();
+      expect(onBoxOpened).not.toHaveBeenCalled();
+      orgService.getMembershipWords.mockResolvedValue(wordsOf([name({ word: 'Quarterly', people: 1 })]));
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(onBoxOpened).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText('“Quarterly” · 1 person')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('somebody the server refuses the names to is never told a name is set up (33d-ii)', async () => {
+    orgService.getMembershipTypes.mockResolvedValue({ data: listOf({ types: [GOLD] }) });
+    orgService.getMembershipWords.mockRejectedValue({ response: { status: 403, data: { error: 'forbidden' } } });
+    render(<MembershipTypesPanel org={ORG} readOnly={false} setUp={{ word: 'Quarterly' }} onBoxOpened={vi.fn()} />);
+    expect((await screen.findByRole('alert')).textContent).toBe("Your role doesn't show you the memberships on the member list. The owner can set them up.");
   });
 
   it('a gym that can only read is not told it can renew, and its button is off', async () => {

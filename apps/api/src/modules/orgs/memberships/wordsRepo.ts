@@ -28,6 +28,8 @@ export interface WordRow {
   link: { typeId: string; typeName: string; typeArchived: boolean; waiting: number; toGive: number; again: number; ownName: boolean } | null;
   /** Not linked, and the word is the name of one of the gym's live types. */
   sameName: { typeId: string; typeName: string; waiting: number; toGive: number; again: number } | null;
+  /** Neither, and the word is the name of a type staff archived: that type's name. */
+  archivedName: string | null;
 }
 
 /** Whether a stored membership aliased `h` is in use on `today`, as the rule's clock says
@@ -140,7 +142,7 @@ async function toGiveByWord(tx: TransactionSql, gymId: string, today: string, ty
 export async function readWords(sql: Sql, gymId: string, today: string): Promise<{ words: WordRow[]; types: HeldMembershipTypeChoice[] }> {
   return await sql.begin("isolation level repeatable read read only", async (tx) => {
     const rows = await tx<
-      { key: string; word: string; people: number; type_id: string | null; linked: boolean | null; type_name: string | null; archived: boolean | null; own_name: boolean | null; waiting: number; again: number }[]
+      { key: string; word: string; people: number; type_id: string | null; linked: boolean | null; type_name: string | null; archived: boolean | null; own_name: boolean | null; archived_name: string | null; waiting: number; again: number }[]
     >`
       WITH mine AS MATERIALIZED (
         SELECT membership_type, listed_seq FROM gym_member_list_entries
@@ -164,10 +166,18 @@ export async function readWords(sql: Sql, gymId: string, today: string): Promise
         FROM facts f
         WHERE ${RENEWED_BY_THE_LIST(tx, gymId, today)}
         GROUP BY f.key
+      ),
+      -- The archived types by name, the last one archived where several had it.
+      retired AS (
+        SELECT DISTINCT ON (lower(a.name)) lower(a.name) AS key, a.name
+        FROM gym_membership_types a
+        WHERE a.gym_id = ${gymId} AND a.archived_at IS NOT NULL
+        ORDER BY lower(a.name), a.archived_at DESC
       )
       SELECT g.key, g.word, g.people, p.type_id, p.linked, t.name AS type_name,
              (t.archived_at IS NOT NULL) AS archived,
              (lower(t.name) = g.key) AS own_name,
+             CASE WHEN p.type_id IS NULL THEN r.name END AS archived_name,
              -- The people with the word who have never held that type.
              CASE WHEN p.type_id IS NULL THEN 0
                   ELSE GREATEST(g.people - coalesce(ho.holders, 0), 0) END AS waiting,
@@ -176,6 +186,7 @@ export async function readWords(sql: Sql, gymId: string, today: string): Promise
       LEFT JOIN pairs p ON p.key = g.key
       LEFT JOIN holding ho ON ho.key = g.key
       LEFT JOIN renewing rn ON rn.key = g.key
+      LEFT JOIN retired r ON r.key = g.key
       LEFT JOIN gym_membership_types t ON t.gym_id = ${gymId} AND t.id = p.type_id
       ORDER BY g.first_seq
       LIMIT ${MEMBER_LIST_STATUS_CHIPS_MAX}`;
@@ -202,6 +213,7 @@ export async function readWords(sql: Sql, gymId: string, today: string): Promise
           row.type_id === null || row.type_name === null || row.linked !== false
             ? null
             : { typeId: row.type_id, typeName: row.type_name, waiting: row.waiting, toGive: toGive.get(row.key) ?? 0, again: row.again },
+        archivedName: row.archived_name,
       })),
       types,
     };

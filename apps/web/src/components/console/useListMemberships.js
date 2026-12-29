@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { orgService, errorCode, errorText } from '../../api/orgsApi';
+import { orgService, errorCode, errorStatus, errorText } from '../../api/orgsApi';
 import { againWords, doneWords, undoWords } from '../../pages/console/membershipWordsView';
 
 // The member list's membership names, read and acted on (spec Part 3 §13.2; ROADMAP
@@ -11,8 +11,10 @@ import { againWords, doneWords, undoWords } from '../../pages/console/membership
  *  added, renamed or archived is never shown as it was. */
 export function useListMemberships(gymId, types) {
   const [words, setWords] = useState([]);
-  // Whether the names have been read at all, so "none" is never said before they have.
+  // Whether `words` is what the server answered, so "none" is never said before it has.
   const [read, setRead] = useState(false);
+  // Why it is not: 'refused' (they may not see the names) or 'failed' (it could not be read).
+  const [unread, setUnread] = useState(null);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -20,22 +22,30 @@ export function useListMemberships(gymId, types) {
   // The membership type the last press was about: what it did is said under that type's row.
   const [at, setAt] = useState(null);
 
+  /** The names as the server has just answered them. */
+  const heard = useCallback((next) => {
+    setWords(next);
+    setUnread(null);
+    setRead(true);
+  }, []);
+
   const load = useCallback(
     (isLive = () => true) =>
       orgService
         .getMembershipWords(gymId)
         .then((res) => {
           if (!isLive()) return;
-          setWords(res.data.words);
-          setRead(true);
+          heard(res.data.words);
         })
-        // Somebody without the tick to open a member's page sees the price list alone.
-        .catch(() => {
+        // Somebody without the tick to open a member's page sees the price list alone. Any
+        // other failure is said: an empty list would read as "nothing to set up".
+        .catch((err) => {
           if (!isLive()) return;
           setWords([]);
-          setRead(true);
+          setRead(false);
+          setUnread(errorStatus(err) === 403 ? 'refused' : 'failed');
         }),
-    [gymId],
+    [gymId, heard],
   );
 
   useEffect(() => {
@@ -69,7 +79,7 @@ export function useListMemberships(gymId, types) {
     setError(null);
     try {
       const res = await orgService.linkMembershipWord(gymId, body);
-      setWords(res.data.list.words);
+      heard(res.data.list.words);
       setDone(doneWords(res.data.given, preview.word, preview.type.name));
       setPreview(null);
     } catch (err) {
@@ -104,7 +114,7 @@ export function useListMemberships(gymId, types) {
     setAt(word.link === null || word.link === undefined || word.link.typeArchived ? null : word.link.typeId);
     try {
       const res = await orgService.unlinkMembershipWord(gymId, { word: word.word });
-      setWords(res.data.words);
+      heard(res.data.words);
       // A name whose type was archived is set up again; any other goes back to be set up.
       setDone(word.link?.typeArchived ? againWords(word).done : undoWords(word).done);
       return true;
@@ -121,5 +131,5 @@ export function useListMemberships(gymId, types) {
     setError(null);
   };
 
-  return { words, read, preview, busy, error, done, at, open, give, undo, closeBox };
+  return { words, read, unread, reload: load, preview, busy, error, done, at, open, give, undo, closeBox };
 }

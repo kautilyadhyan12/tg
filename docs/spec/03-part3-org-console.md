@@ -8681,7 +8681,9 @@ Where this differs from §13.3, §13.5, §17.5 and §18, this stands. Nothing a 
   description or its coach. It asks the server nothing.
 - **Classes.** A class's line has its colour, name, how many time slots it has and its next day; opened, everything its card had. One just
   added or restored is open and says to add its time slots. With no tab in the address the page opens on **Calendar** once a class has a
-  time slot that has not ended, else on Classes, decided once a visit (`openingView`); `?view=list` and `?view=week` are the two tabs.
+  day on it, else on Classes, decided once a visit (`openingView`); `?view=list` and `?view=week` are the two tabs. A class whose time
+  slots all start later than the Calendar shows says "Starts 8 Apr 2027" on its line. "Archive this class?" stays in sight while the line
+  is closed; a time slot's own question is inside, and the closed line says it waits.
 - **The Calendar.** Its two steps are "Previous week" and "Next week" in words. A week with nothing on it has "Next class: Mon 4 Jan", which
   opens that week: the first day after it with a class still to come, inside the weeks the page can show (`nextClassDay`).
 - **Every week starts on Monday**, Personal training's too: the server moves the day asked for back to its Monday. Nothing on a day gone by,
@@ -8691,7 +8693,8 @@ Where this differs from §13.3, §13.5, §17.5 and §18, this stands. Nothing a 
   Load more is a full-size button in the middle beside "Showing 100 of 183".
 - **Memberships the list says people have, not on their pages yet** (`toGiveLines`): a line above Members' list for each, with "Give them
   Monthly", until everybody who can be given it has it; past three, the rest in one line. Names on the list that are not set up have one line, at a business
-  that has set some up. The bell counts the same people (`membershipsToGive`). Both count only whom the box would give it to today
+  that has set some up; a name that is an archived membership's own (`archivedName`) is left out, and Memberships says "You archived
+  Founders". Names that could not be read are said as that on Memberships, with Try again, never as nothing to set up. The bell counts the same people (`membershipsToGive`). Both count only whom the box would give it to today
   (`toGive`, by `linkHeldMembership`, the box's own rule), so neither ever names somebody who has it.
 - **A side panel's** "You have changes that aren't saved." wraps beside its buttons, never under them.
 

@@ -48,6 +48,9 @@ export const membershipWordSchema = z
       .object({ typeId: z.uuid(), typeName: z.string(), waiting: z.number().int().min(0), toGive: z.number().int().min(0), again: z.number().int().min(0) })
       .strict()
       .nullable(),
+    /** For a word with neither, that is the name of a type staff archived: that type's name.
+     *  It had a price here, so nobody is told it never did. */
+    archivedName: z.string().nullable(),
   })
   .strict();
 export type MembershipWord = z.infer<typeof membershipWordSchema>;

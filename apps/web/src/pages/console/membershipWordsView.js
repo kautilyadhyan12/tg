@@ -20,9 +20,20 @@ export function notSetUp(words) {
   return words.filter((w) => (w.link === null ? w.sameName === null : w.link.typeArchived));
 }
 
+/** Those of them that never had a price here: a name whose membership staff archived did. */
+export function neverSetUp(words) {
+  return words.filter((w) => w.link === null && w.sameName === null && (w.archivedName ?? null) === null);
+}
+
 /** "“Gold” · 6 people". */
 export function nameLine(w) {
   return `${quoted(w.word)} · ${people(w.people)}`;
+}
+
+/** Under a not-set-up name that is an archived type's own, never linked to it: what happened, or null. */
+export function archivedNameLine(w) {
+  if (w.link !== null || (w.archivedName ?? null) === null) return null;
+  return `You archived ${w.archivedName}. Put it back, or set ${quoted(w.word)} up again.`;
 }
 
 /** Under a not-set-up name whose type was archived: what happened, or null. */
@@ -46,7 +57,12 @@ export function typeTies(type, words, canGive = true) {
   const ties = [];
   const never = (waiting) => `${String(waiting)} of them ${waiting === 1 ? 'has' : 'have'} never had it`;
   // Fewer than all of those can be given it today (their list date has passed, say): the number Members says.
-  const canNow = (waiting, toGive) => (toGive === undefined || toGive === waiting ? '' : toGive === 0 ? ' None of them can be given it now.' : ` ${String(toGive)} of them can be given it now.`);
+  const canNow = (waiting, toGive, all) => {
+    if (toGive === undefined || toGive === waiting) return '';
+    if (toGive > 0) return ` ${String(toGive)} of them can be given it now.`;
+    if (waiting > 1) return ' None of them can be given it now.';
+    return all === 1 ? " They can't be given it now." : " That person can't be given it now.";
+  };
   // Somebody whose membership ended, and whose list shows a later end date. A gym that can
   // only read is not told it can renew.
   const renewals = (again) =>
@@ -59,7 +75,7 @@ export function typeTies(type, words, canGive = true) {
         : waiting === 0
           ? `On your member list ${people(w.people)} ${w.people === 1 ? 'has' : 'have'} ${type.name}.`
           : `On your member list ${people(w.people)} ${w.people === 1 ? 'has' : 'have'} ${type.name}. ${never(waiting)} here.`) +
-      canNow(waiting, toGive) +
+      canNow(waiting, toGive, w.people) +
       (again > 0 ? renewals(again) : ''),
     give: true,
     ...(waiting > 0 && toGive === 0 && again === 0 ? { none: true } : {}),
@@ -81,7 +97,7 @@ export function typeTies(type, words, canGive = true) {
       const is = `On your member list this is ${quoted(w.word)} · ${people(w.people)}.`;
       ties.push({
         word: w,
-        text: (waiting === 0 ? is : waiting === w.people ? `${is} They have never had it.` : `${is} ${never(waiting)}.`) + canNow(waiting, toGive) + (again > 0 ? renewals(again) : ''),
+        text: (waiting === 0 ? is : waiting === w.people ? `${is} They have never had it.` : `${is} ${never(waiting)}.`) + canNow(waiting, toGive, w.people) + (again > 0 ? renewals(again) : ''),
         give: waiting > 0 || again > 0,
         ...(waiting > 0 && toGive === 0 && again === 0 ? { none: true } : {}),
         renew: waiting === 0 && again > 0,
@@ -444,7 +460,7 @@ const giveStep = (t, peopleWords) => ({
  *  there is one. A name whose membership was archived is left out: staff did that. */
 function setUpStep(words, types, peopleWords) {
   if (!Array.isArray(types) || types.length === 0) return null;
-  const rows = words.filter((w) => w.link === null && w.sameName === null);
+  const rows = neverSetUp(words);
   if (rows.length === 0) return null;
   const [first, second] = rows;
   if (rows.length === 1) {
