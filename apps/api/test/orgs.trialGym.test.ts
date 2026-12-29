@@ -861,7 +861,7 @@ d("the trial belongs to the gym (real Postgres)", () => {
       // Kd has looked, and sends the owner a code.
       const code = makeSecondTrialCode();
       codesMade.push(sha256Hex(code));
-      await saveSecondTrialCode(sql, { email: owner.email, codeHash: sha256Hex(code), firstLetters: firstLettersOf(code), note: "", pressId: randomUUID() });
+      await saveSecondTrialCode(sql, { email: owner.email, codeHash: sha256Hex(code), codeLocked: "v1.test", firstLetters: firstLettersOf(code), note: "", pressId: randomUUID() });
       const res = await send("POST", `/v1/orgs/${gym}/trial`, { code }, owner.cookies);
       expect(res.statusCode, res.body).toBe(200);
       expect((JSON.parse(res.body) as { outcome: string }).outcome).toBe("started");

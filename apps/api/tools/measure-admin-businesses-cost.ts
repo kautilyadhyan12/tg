@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import pino from "pino";
 import postgres from "postgres";
 import { businessesSummary, listBusinesses, setTrialDay } from "../src/modules/admin/businesses.js";
+import { createCodeBox } from "../src/modules/admin/codeBox.js";
 import { listCodes, makeCodes } from "../src/modules/admin/trialCodes.js";
 
 const url = process.env["DATABASE_URL"];
@@ -67,6 +68,7 @@ try {
 
   const now = () => new Date();
   const deps = { sql, log: pino({ level: "silent" }), now };
+  const codeDeps = { sql, now, box: createCodeBox("measure-only-secret-0123456789-abcdef") }; // dummy, gitleaks:allow
   const measure = async (said: string, run: (k: number) => Promise<string>): Promise<void> => {
     let what = await run(-1); // the first one, which also opens connections and plans, is not counted
     const whole: number[] = [];
@@ -100,11 +102,11 @@ try {
     seen = await setTrialDay(deps, admin, gym, { lastDay, seen: seen.plan.lastDay });
     return `ends ${lastDay}`;
   });
-  await measure("a page of codes", async () => `${String((await listCodes({ sql, now }, undefined)).codes.length)} codes`);
   await measure("50 codes made", async () => {
     const lastDay = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
-    return `${String((await makeCodes({ sql, now }, admin, { pressId: randomUUID(), days: 60, count: 50, note: "measure-biz", lastDay, zone: "UTC" })).codes.length)} codes`;
+    return `${String((await makeCodes(codeDeps, admin, { pressId: randomUUID(), days: 60, count: 50, note: "measure-biz", lastDay, zone: "UTC" })).codes.length)} codes`;
   });
+  await measure("a page of codes, each unlocked", async () => `${String((await listCodes(codeDeps, undefined)).codes.filter((c) => c.code !== null).length)} codes`);
 } finally {
   await cleanUp();
   await sql.end();

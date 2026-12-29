@@ -733,7 +733,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
       if (/^business(?:es)?\.ownerEmail$/.test(field)) return "Email address.";
       if (/^business(?:es)?(?:\.(?:id|name|city|signedUpAt|members|plan(?:\.(?:kind|lastDay|state|on|paid))?|give|today))?$/.test(field)) return null;
       if (/^changes\.(?:from|to|count|days|firstLetters)$/.test(field)) return null;
-      if (/^codes?(?:\.(?:id|firstLetters|days|madeAt|usableUntil|state|used(?:\.(?:business|at))?))?$/.test(field)) return null;
+      if (/^codes?(?:\.(?:id|code|firstLetters|days|madeAt|usableUntil|state|used(?:\.(?:business|at))?))?$/.test(field)) return null;
       if (field === "usableUntil" || field === "hasAccount") return null;
       if (/^(?:days|people)\.used(?:\.[a-zA-Z]+)?$/.test(field)) return saved;
       return undefined;

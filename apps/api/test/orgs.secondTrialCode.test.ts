@@ -14,6 +14,7 @@ import { sha256Hex } from "../src/modules/auth/tokens.js";
 import {
   SECOND_TRIAL_CODE_DAYS,
   firstLettersOf,
+  hasConfirmedAccount,
   makeSecondTrialCode,
   saveSecondTrialCode,
   showSecondTrialCode,
@@ -170,7 +171,7 @@ d("the second-trial code (real Postgres)", () => {
   const kdMakesCode = async (email: string): Promise<string> => {
     const code = makeSecondTrialCode();
     codesMade.push(sha256Hex(code));
-    await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code), firstLetters: firstLettersOf(code), note: "", pressId: randomUUID() });
+    await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code), codeLocked: "v1.test", firstLetters: firstLettersOf(code), note: "", pressId: randomUUID() });
     return code;
   };
   const body = (res: Res) => JSON.parse(res.body) as { error?: string; message?: string; outcome?: string };
@@ -317,7 +318,7 @@ d("the second-trial code (real Postgres)", () => {
     expect((await codeRow(code))?.used_at).toBeNull();
   });
 
-  it("the code is kept only as hashes of the code and of the person, and the plans read carries where to write to us", async () => {
+  it("neither the code nor the person's address is in the database as it is, and the plans read carries where to write to us", async () => {
     const { owner, second } = await ownerOfTwo();
     const code = await kdMakesCode(`  ${owner.email.toUpperCase()} `);
     const rows = await sql<{ person_hash: string; whole: string }[]>`
@@ -333,15 +334,14 @@ d("the second-trial code (real Postgres)", () => {
 
   it("says whether the address has an account yet", async () => {
     const owner = await makeOwner();
-    const hashes = [sha256Hex(makeSecondTrialCode()), sha256Hex(makeSecondTrialCode())];
-    codesMade.push(...hashes);
-    const kept = { firstLetters: "ABC", note: "" };
-    expect((await saveSecondTrialCode(sql, { email: owner.email.toUpperCase(), codeHash: hashes[0] ?? "", ...kept, pressId: randomUUID() }))?.hasAccount).toBe(true);
+    const hash = sha256Hex(makeSecondTrialCode());
+    codesMade.push(hash);
+    expect(await hasConfirmedAccount(sql, owner.email.toUpperCase())).toBe(true);
     const nobody = `${TAG}${run}nobody${randomBytes(3).toString("hex")}@gmail.com`;
-    const saved = await saveSecondTrialCode(sql, { email: nobody, codeHash: hashes[1] ?? "", ...kept, pressId: randomUUID() });
-    if (saved === null) throw new Error("the code was not kept");
-    expect(saved.hasAccount).toBe(false);
-    const days = (saved.expiresAt.getTime() - Date.now()) / 86_400_000;
+    expect(await hasConfirmedAccount(sql, nobody)).toBe(false);
+    const until = await saveSecondTrialCode(sql, { email: nobody, codeHash: hash, codeLocked: "v1.test", firstLetters: "ABC", note: "", pressId: randomUUID() });
+    if (until === null) throw new Error("the code was not kept");
+    const days = (until.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(SECOND_TRIAL_CODE_DAYS - 0.01);
     expect(days).toBeLessThan(SECOND_TRIAL_CODE_DAYS + 0.01);
   });

@@ -1,5 +1,5 @@
-// The free trial codes on the admin page (ROADMAP Stage 2 item 14d). A code is kept only as its hash; what a code does when a
-// business types it is `startGymTrial`'s (`orgs/repo.ts`).
+// The free trial codes on the admin page (ROADMAP Stage 2 item 14d). A code is kept as its hash, and locked until it is used or
+// cancelled; what a code does when a business types it is `startGymTrial`'s (`orgs/repo.ts`).
 import type { Sql, TransactionSql } from "postgres";
 import { saveSecondTrialCode } from "../orgs/secondTrialCode.js";
 
@@ -17,13 +17,14 @@ export async function endOfDay(sql: Sql, input: { day: string; zone: string; day
 /** Keeps one press's codes for a longer first free trial, all of them or none. False: that press has made its codes already. */
 export async function saveCodes(
   sql: Sql,
-  input: { adminId: string; pressId: string; days: number; note: string; expiresAt: Date; codes: readonly { hash: string; firstLetters: string }[] },
+  input: { adminId: string; pressId: string; days: number; note: string; expiresAt: Date; codes: readonly { hash: string; locked: string; firstLetters: string }[] },
 ): Promise<boolean> {
   return await sql.begin(async (tx) => {
     const made = await tx`
-      INSERT INTO second_trial_codes (code_hash, first_letters, trial_days, note, batch_id, batch_number, expires_at)
-      SELECT c.hash, c.letters, ${input.days}, ${input.note}, ${input.pressId}, c.n, ${input.expiresAt}
-      FROM unnest(${input.codes.map((c) => c.hash)}::text[], ${input.codes.map((c) => c.firstLetters)}::text[]) WITH ORDINALITY AS c(hash, letters, n)
+      INSERT INTO second_trial_codes (code_hash, code_locked, first_letters, trial_days, note, batch_id, batch_number, expires_at)
+      SELECT c.hash, c.locked, c.letters, ${input.days}, ${input.note}, ${input.pressId}, c.n, ${input.expiresAt}
+      FROM unnest(${input.codes.map((c) => c.hash)}::text[], ${input.codes.map((c) => c.locked)}::text[], ${input.codes.map((c) => c.firstLetters)}::text[])
+        WITH ORDINALITY AS c(hash, locked, letters, n)
       ON CONFLICT (batch_id, batch_number) DO NOTHING
       RETURNING id`;
     if (made.length === 0) return false;
@@ -36,13 +37,26 @@ export async function saveCodes(
 /** Keeps a second free trial's code for one owner. Null: that press has made its code already. */
 export async function saveSecond(
   sql: Sql,
-  input: { adminId: string; pressId: string; email: string; note: string; codeHash: string; firstLetters: string },
-): Promise<{ expiresAt: Date; hasAccount: boolean } | null> {
+  input: { adminId: string; pressId: string; email: string; note: string; codeHash: string; codeLocked: string; firstLetters: string },
+): Promise<Date | null> {
   return await sql.begin(async (tx) => {
     const saved = await saveSecondTrialCode(tx, input);
     if (saved !== null) await noteMade(tx, input.adminId, input.pressId, 1);
     return saved;
   });
+}
+
+/** The codes one press made, in the order it made them: that press sent again is answered with them. */
+export async function codesOfPress(sql: Sql, pressId: string): Promise<{ code_hash: string; code_locked: string | null; expires_at: Date }[]> {
+  return await sql<{ code_hash: string; code_locked: string | null; expires_at: Date }[]>`
+    SELECT code_hash, code_locked, expires_at FROM second_trial_codes WHERE batch_id = ${pressId} ORDER BY batch_number`;
+}
+
+/** How many codes a business could still use at `now`. */
+export async function countUnused(sql: Sql, now: Date): Promise<number> {
+  const rows = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM second_trial_codes WHERE used_at IS NULL AND cancelled_at IS NULL AND expires_at > ${now}`;
+  return rows[0]?.n ?? 0;
 }
 
 /** For What you did. The note Kd typed is read from the codes, never copied here: it goes when a person's account does. */
@@ -56,6 +70,8 @@ export interface CodeRow {
   id: string;
   created_at: Date;
   created_us: string;
+  code_hash: string;
+  code_locked: string | null;
   first_letters: string | null;
   trial_days: number | null;
   note: string;
@@ -69,7 +85,7 @@ export interface CodeRow {
 export async function listCodes(sql: Sql, opts: { only: string | null; after: { us: string; id: string } | null; limit: number }): Promise<CodeRow[]> {
   return await sql<CodeRow[]>`
     SELECT c.id, c.created_at, ((extract(epoch FROM c.created_at) * 1000000)::bigint)::text AS created_us,
-           c.first_letters, c.trial_days, c.note, c.expires_at, c.used_at, c.cancelled_at, g.name AS business
+           c.code_hash, c.code_locked, c.first_letters, c.trial_days, c.note, c.expires_at, c.used_at, c.cancelled_at, g.name AS business
     FROM second_trial_codes c
     LEFT JOIN subscriptions s ON s.id = c.subscription_id
     LEFT JOIN gyms g ON g.id = s.owner_id
@@ -84,7 +100,7 @@ export async function listCodes(sql: Sql, opts: { only: string | null; after: { 
 export async function cancelCode(sql: Sql, input: { id: string; adminId: string; now: Date }): Promise<boolean> {
   const rows = await sql<{ one: number }[]>`
     WITH done AS (
-      UPDATE second_trial_codes SET cancelled_at = ${input.now} WHERE id = ${input.id} AND used_at IS NULL AND cancelled_at IS NULL RETURNING id
+      UPDATE second_trial_codes SET cancelled_at = ${input.now}, code_locked = NULL WHERE id = ${input.id} AND used_at IS NULL AND cancelled_at IS NULL RETURNING id
     )
     INSERT INTO audit_log (actor_user_id, action, target_type, target_id)
     SELECT ${input.adminId}, 'admin.trial_code_cancelled', 'trial_code', done.id::text FROM done

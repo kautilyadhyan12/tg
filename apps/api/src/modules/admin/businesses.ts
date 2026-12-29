@@ -13,6 +13,7 @@ import {
 } from "@app/shared";
 import { AdminRefusal } from "./refusal.js";
 import * as repo from "./businessesRepo.js";
+import { countUnused } from "./trialCodesRepo.js";
 import { cursorOf, parseCursor } from "./cursor.js";
 
 export interface BusinessesDeps {
@@ -74,11 +75,11 @@ export async function listBusinesses(deps: BusinessesDeps, query: AdminBusinesse
   return { businesses: page.map(businessOf), next: rows.length > BUSINESSES_PAGE && last !== undefined ? cursorOf(last) : null };
 }
 
-export async function businessesSummary(deps: Pick<BusinessesDeps, "sql">): Promise<AdminBusinessesSummary> {
-  const counts = await repo.countBusinesses(deps.sql);
+export async function businessesSummary(deps: Pick<BusinessesDeps, "sql" | "now">): Promise<AdminBusinessesSummary> {
+  const [counts, codesUnused] = await Promise.all([repo.countBusinesses(deps.sql), countUnused(deps.sql, deps.now())]);
   const of = (kind: repo.BusinessRow["kind"]): number => counts.get(kind) ?? 0;
   const kinds = { trial: of("trial"), paying: of("paying"), test: of("test"), ended: of("ended"), none: of("none"), closed: of("closed") };
-  return { everyone: Object.values(kinds).reduce((a, b) => a + b, 0), ...kinds };
+  return { everyone: Object.values(kinds).reduce((a, b) => a + b, 0), ...kinds, codesUnused };
 }
 
 /** A free trial's new last day, and the business as it now stands. */

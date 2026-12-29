@@ -236,8 +236,9 @@ export const subscriptions = pgTable(
 
 /** The free trial codes Kd makes, each used once: a second free trial for a real owner of two gyms (Stage 3 item 2e-i,
  *  migration `0134`; `person_hash`, the hash of their `trial_person_key`), or a longer first free trial for whichever business
- *  types it (14d, migration `0304`; `trial_days`). A code itself is kept only as its hash; `first_letters` and the note are how
- *  Kd knows it again, and the batch is the press that made it. */
+ *  types it (14d, migration `0304`; `trial_days`). A typed code is looked up by its hash. The code itself is kept locked
+ *  (`modules/admin/codeBox.ts`) until it is used or cancelled, so that his page can show it; `first_letters` and the note are how
+ *  he knows it after that, and the batch is the press that made it. */
 export const secondTrialCodes = pgTable(
   "second_trial_codes",
   {
@@ -245,6 +246,7 @@ export const secondTrialCodes = pgTable(
     codeHash: text("code_hash").notNull(),
     personHash: text("person_hash"),
     trialDays: smallint("trial_days"),
+    codeLocked: text("code_locked"),
     firstLetters: text("first_letters"),
     note: text("note").notNull().default(""),
     createdAt: createdAt(),

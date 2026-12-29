@@ -20,6 +20,7 @@ import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { countBusinesses } from "../src/modules/admin/businessesRepo.js";
+import { createCodeBox } from "../src/modules/admin/codeBox.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { sha256Hex } from "../src/modules/auth/tokens.js";
 import { bustEntitlements } from "../src/modules/entitlements/service.js";
@@ -50,6 +51,20 @@ type Gym = { id: string; name: string };
 
 /** `YYYY-MM-DD`, `days` from today on `zone`'s clock. */
 const dayIn = (zone: string, days: number): string => dayInTz(new Date(Date.now() + days * DAY), zone);
+
+describe("a code's lock", () => {
+  it("opens with its own key on its own row, and on nothing else", () => {
+    const box = createCodeBox("one-secret-0123456789-0123456789-ab"); // dummy, gitleaks:allow
+    const [hash, other] = [sha256Hex("ABCDEFGHJK"), sha256Hex("MNPQRSTUVW")];
+    const sealed = box.lock("ABCDEFGHJK", hash);
+    expect(sealed).not.toContain("ABCDEFGHJK");
+    expect(box.open(sealed, hash)).toBe("ABCDEFGHJK");
+    expect(box.lock("ABCDEFGHJK", hash)).not.toBe(sealed);
+    expect(box.open(sealed, other)).toBeNull();
+    expect(createCodeBox("another-secret-0123456789-0123456789").open(sealed, hash)).toBeNull(); // dummy, gitleaks:allow
+    for (const broken of ["", "v1", "v2." + sealed.slice(3), sealed + ".x", sealed.slice(0, -2)]) expect(box.open(broken, hash)).toBeNull();
+  });
+});
 
 d("businesses and their plans on the admin page (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 8 });
@@ -145,6 +160,7 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     if (row === undefined) throw new Error(`${gym.name} is not in the list`);
     return row;
   };
+  const summaryNow = async () => adminBusinessesSummarySchema.parse((await asAdmin({ url: "/v1/admin/businesses/summary" })).json());
   const setDay = (gym: { id: string }, lastDay: string, seen: string | null) =>
     asAdmin({ method: "POST", url: `/v1/admin/businesses/${gym.id}/trial-day`, body: { lastDay, seen } });
   const lastDayOf = async (gym: Gym): Promise<string> => {
@@ -168,8 +184,8 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
   };
   const hashOf = (code: string) => sha256Hex(code.replace("-", ""));
   const codeRow = async (code: string) => {
-    const row = (await sql<{ id: string; used_at: Date | null; subscription_id: string | null; cancelled_at: Date | null }[]>`
-      SELECT id, used_at, subscription_id, cancelled_at FROM second_trial_codes WHERE code_hash = ${hashOf(code)}`)[0];
+    const row = (await sql<{ id: string; used_at: Date | null; subscription_id: string | null; cancelled_at: Date | null; code_locked: string | null }[]>`
+      SELECT id, used_at, subscription_id, cancelled_at, code_locked FROM second_trial_codes WHERE code_hash = ${hashOf(code)}`)[0];
     if (row === undefined) throw new Error("no such code");
     return row;
   };
@@ -378,7 +394,8 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
 
   it("a code for a longer free trial gives its own days, 5 scans a member, and is used up by that business", SLOW, async () => {
     const code = await oneCode({ days: 90, note: "A14d Pune gyms" });
-    expect(await listed(code)).toMatchObject({ firstLetters: code.slice(0, 3), days: 90, note: "A14d Pune gyms", state: "unused", used: null });
+    // On the page to read again and copy, for as long as a business could use it.
+    for (let look = 0; look < 2; look++) expect(await listed(code)).toMatchObject({ code, firstLetters: code.slice(0, 3), days: 90, note: "A14d Pune gyms", state: "unused", used: null });
     const owner = await makeOwner();
     const gym = await makeGym(owner);
     // Typed in small letters with a space, as it is read out.
@@ -387,7 +404,8 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     expect(await lastDayOf(gym)).toBe(dayIn("America/Chicago", 90));
     await trainsThere(owner, gym);
     expect(await scansOf(owner)).toMatchObject({ window: "trial", limit: 5 });
-    expect(await listed(code)).toMatchObject({ state: "used", used: { business: gym.name } });
+    expect(await listed(code)).toMatchObject({ code: null, state: "used", used: { business: gym.name } });
+    expect((await codeRow(code)).code_locked).toBeNull();
     // The same press again: the state it asked for holds, and nothing is given twice.
     expect((await startTrial(owner, gym, code)).json<{ outcome: string }>().outcome).toBe("already_subscribed");
     expect((await plansOf(gym)).length).toBe(1);
@@ -453,11 +471,12 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const gym = await makeGym(owner);
     const cancelled = await oneCode();
     const cancel = async () => asAdmin({ method: "POST", url: `/v1/admin/trial-codes/${(await codeRow(cancelled)).id}/cancel` });
-    expect((await cancel()).json<{ code: { state: string } }>().code.state).toBe("cancelled");
+    expect((await cancel()).json<{ code: { state: string; code: string | null } }>().code).toMatchObject({ state: "cancelled", code: null });
+    expect((await codeRow(cancelled)).code_locked).toBeNull();
     expect((await cancel()).statusCode).toBe(200); // pressed twice
     const late = await oneCode();
     await sql`UPDATE second_trial_codes SET created_at = now() - interval '9 days', expires_at = now() - interval '1 second' WHERE code_hash = ${hashOf(late)}`;
-    expect((await listed(late)).state).toBe("too_late");
+    expect(await listed(late)).toMatchObject({ state: "too_late", code: null });
     const someone = await makeOwner();
     const theirs = adminSecondTrialResponseSchema.parse(
       (await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId: randomUUID(), email: someone.email, note: "A14d" } })).json(),
@@ -479,8 +498,9 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const made = adminSecondTrialResponseSchema.parse(res.json());
     expect(made.hasAccount).toBe(true);
     expect(Math.round((Date.parse(made.usableUntil) - Date.now()) / DAY)).toBe(14);
-    // The same press sent twice makes no second code, and says the first cannot be shown again.
-    expect(said(await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body }))).toMatchObject({ status: 409, error: "codes_already_made" });
+    // The same press sent twice, as after a lost answer: the same code, not a second one.
+    expect((await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body })).json()).toEqual(made);
+    expect(await listed(made.code)).toMatchObject({ code: made.code, days: null, note: "A14d second", state: "unused" });
     const kept = await sql<{ whole: string }[]>`SELECT c::text AS whole FROM second_trial_codes c WHERE batch_id = ${pressId}`;
     expect(kept.length).toBe(1);
     expect(kept[0]?.whole.toLowerCase()).not.toContain(owner.email.toLowerCase());
@@ -491,13 +511,16 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     expect(said(await startTrial(stranger.owner, stranger.gym, made.code)).error).toBe("trial_code_not_valid");
     expect((await startTrial(owner, gym, made.code)).statusCode).toBe(200);
     expect(await lastDayOf(gym)).toBe(dayIn("America/Chicago", 15));
-    expect(await listed(made.code)).toMatchObject({ days: null, state: "used", used: { business: gym.name } });
+    expect(await listed(made.code)).toMatchObject({ code: null, days: null, state: "used", used: { business: gym.name } });
+    // That press once more, with the code used: none is made in its place.
+    expect(said(await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body }))).toMatchObject({ status: 409, error: "codes_already_made" });
+    expect((await sql`SELECT 1 FROM second_trial_codes WHERE batch_id = ${pressId}`).length).toBe(1);
     const nobody = await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId: randomUUID(), email: `${PREFIX}nobody@example.com`, note: "A14d" } });
     expect(adminSecondTrialResponseSchema.parse(nobody.json()).hasAccount).toBe(false);
     expect((await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId: randomUUID(), email: "raj", note: "" } })).statusCode).toBe(400);
   });
 
-  it("making codes: as many as asked, shown once and kept as hashes; a press sent twice makes them once; a slip is refused", SLOW, async () => {
+  it("making codes: as many as asked, never in the database as they are; a press sent twice makes them once and answers the same; a slip is refused", SLOW, async () => {
     const pressId = randomUUID();
     const res = await makeCodes({ pressId, count: 50, days: 365, note: "A14d fifty" });
     const { codes, usableUntil } = adminMakeCodesResponseSchema.parse(res.json());
@@ -509,16 +532,17 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const all = kept.map((k) => k.whole).join(" ");
     for (const code of codes) expect(all).not.toContain(code.replace("-", ""));
     // Again, one after the other and two at once.
-    expect(said(await makeCodes({ pressId, count: 50, days: 365 }))).toMatchObject({ status: 409, error: "codes_already_made" });
+    expect(adminMakeCodesResponseSchema.parse((await makeCodes({ pressId, count: 50, days: 365 })).json())).toEqual({ codes, usableUntil });
     const twice = randomUUID();
-    const pair = await Promise.all([makeCodes({ pressId: twice, count: 7 }), makeCodes({ pressId: twice, count: 7 })]);
-    expect(pair.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const [one, two] = await Promise.all([makeCodes({ pressId: twice, count: 7 }), makeCodes({ pressId: twice, count: 7 })]);
+    expect(adminMakeCodesResponseSchema.parse(one.json()).codes).toEqual(adminMakeCodesResponseSchema.parse(two.json()).codes);
     expect((await sql`SELECT 1 FROM second_trial_codes WHERE batch_id = ${twice}`).length).toBe(7);
     // The list, 50 at a time, newest first, every code once.
     const first = adminCodesResponseSchema.parse((await asAdmin({ url: "/v1/admin/trial-codes" })).json());
     expect(first.codes.length).toBe(50);
     const next = adminCodesResponseSchema.parse((await asAdmin({ url: `/v1/admin/trial-codes?after=${first.next ?? ""}` })).json());
     expect(next.codes.length).toBeGreaterThanOrEqual(7);
+    expect([...first.codes, ...next.codes].map((c) => c.code)).toEqual(expect.arrayContaining(codes));
     const ids = [...first.codes, ...next.codes].map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
 
@@ -588,9 +612,22 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
       .catch((err: unknown) => {
         if (!(err instanceof Rollback)) throw err;
       });
-    const summary = adminBusinessesSummarySchema.parse((await asAdmin({ url: "/v1/admin/businesses/summary" })).json());
+    const summary = await summaryNow();
     expect(summary.trial + summary.paying + summary.test + summary.ended + summary.none + summary.closed).toBe(summary.everyone);
     expect(summary.everyone).toBeGreaterThanOrEqual(cases.length);
+  });
+
+  it("how many codes are not used: up by those made, down by one used, cancelled or out of date", SLOW, async () => {
+    const before = (await summaryNow()).codesUnused;
+    const codes = adminMakeCodesResponseSchema.parse((await makeCodes({ count: 4 })).json()).codes;
+    const [used, cancelled, late] = codes;
+    if (used === undefined || cancelled === undefined || late === undefined) throw new Error("no codes");
+    expect((await summaryNow()).codesUnused).toBe(before + 4);
+    const owner = await makeOwner();
+    await startTrial(owner, await makeGym(owner), used);
+    await asAdmin({ method: "POST", url: `/v1/admin/trial-codes/${(await codeRow(cancelled)).id}/cancel` });
+    await sql`UPDATE second_trial_codes SET created_at = now() - interval '9 days', expires_at = now() - interval '1 second' WHERE code_hash = ${hashOf(late)}`;
+    expect((await summaryNow()).codesUnused).toBe(before + 1);
   });
 
   it("the row: the owner, the members in its app, and its own today; found by its name, its city, its owner's name or email", SLOW, async () => {

@@ -34,6 +34,7 @@ import { ACCESS_COOKIE, verifyAccessTokenClaims } from "../auth/tokens.js";
 import { DoorError, doorState, lock, makePassword, requireOpenDoor, UNAVAILABLE, unlock } from "./door.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
 import * as businesses from "./businesses.js";
+import { createCodeBox } from "./codeBox.js";
 import { AdminRefusal } from "./refusal.js";
 import * as service from "./service.js";
 import * as trialCodes from "./trialCodes.js";
@@ -308,7 +309,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   // ── BUSINESSES AND THEIR PLANS, AND THE FREE TRIAL CODES (14d) ──
   const now = deps.now ?? (() => new Date());
   const businessDeps: businesses.BusinessesDeps = { sql: deps.sql, log: app.log, now };
-  const codeDeps: trialCodes.CodesDeps = { sql: deps.sql, now };
+  const codeDeps: trialCodes.CodesDeps = { sql: deps.sql, now, box: createCodeBox(deps.config.JWT_SECRET) };
   /** A change's answer, or the words of the one the server would not make. */
   const changeReply = async (reply: FastifyReply, run: () => Promise<unknown>) => {
     try {
@@ -345,7 +346,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     return noStore(reply).status(200).send(await trialCodes.listCodes(codeDeps, query.after));
   });
 
-  /** Codes for a longer first free trial, for businesses only: shown in this answer and never again. */
+  /** Codes for a longer first free trial, for businesses only. */
   app.post("/v1/admin/trial-codes", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
     const body = parseOr400(adminMakeCodesRequestSchema, req.body, req, reply);
     if (body === null) return;

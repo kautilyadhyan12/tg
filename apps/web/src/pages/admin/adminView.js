@@ -142,6 +142,12 @@ export const codeName = (firstLetters) => (firstLetters === null ? 'with no lett
 /** What a code gives. */
 export const codeForWords = (code) => (code.days === null ? `Second free trial, ${String(GYM_TRIAL_DAYS)} days` : `First free trial, ${String(code.days)} days`);
 
+/** What a second-trial code made for this email does, in one line. */
+export const secondCodeWords = (email, made) =>
+  `It gives ${days(GYM_TRIAL_DAYS)} free and works once, for ${email} only, until ${dateWords(made.usableUntil)}.${
+    made.hasAccount ? '' : ' Nobody has a confirmed account with this email yet: the code works once they sign in with it.'
+  }`;
+
 /** Where a code stands: "Not used, works until 28 Jan 2027". */
 export function codeStateWords(code) {
   if (code.state === 'used') return `Used by ${code.used.business ?? 'a deleted business'}, ${dateWords(code.used.at)}`;

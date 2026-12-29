@@ -96,3 +96,20 @@ export function usePages({ key, read, onShut, failed, failedMore }) {
   const change = (row) => setState((s) => ({ ...s, rows: s.rows.map((r) => (r.id === row.id ? row : r)) }));
   return { ...here, lastRead, reload: () => setAttempt((n) => n + 1), showMore, change };
 }
+
+/** The id one press is sent with, for what must be made once: the same press sent again after a lost answer keeps it, and an
+ *  answer of any kind ends it. */
+export function usePress() {
+  const id = useRef(null);
+  return async (send) => {
+    id.current ??= crypto.randomUUID();
+    try {
+      const answer = await send(id.current);
+      id.current = null;
+      return answer;
+    } catch (err) {
+      if (err?.response) id.current = null;
+      throw err;
+    }
+  };
+}

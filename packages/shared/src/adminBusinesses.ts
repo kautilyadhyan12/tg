@@ -65,9 +65,9 @@ export const adminBusinessesResponseSchema = z.object({ businesses: z.array(admi
 export type AdminBusinessesResponse = z.infer<typeof adminBusinessesResponseSchema>;
 
 const howMany = z.number().int().nonnegative();
-/** How many businesses there are of each kind; the kinds add up to `everyone`. */
+/** How many businesses there are of each kind, which add up to `everyone`; and how many free trial codes can still be used. */
 export const adminBusinessesSummarySchema = z
-  .object({ everyone: howMany, trial: howMany, paying: howMany, test: howMany, ended: howMany, none: howMany, closed: howMany })
+  .object({ everyone: howMany, trial: howMany, paying: howMany, test: howMany, ended: howMany, none: howMany, closed: howMany, codesUnused: howMany })
   .strict();
 export type AdminBusinessesSummary = z.infer<typeof adminBusinessesSummarySchema>;
 
@@ -101,7 +101,7 @@ export const adminMakeCodesRequestSchema = z
   })
   .strict();
 export type AdminMakeCodesRequest = z.infer<typeof adminMakeCodesRequestSchema>;
-/** The codes, shown this once: the server keeps only their hashes. */
+/** The codes made. That press sent again is answered with the same ones. */
 export const adminMakeCodesResponseSchema = z.object({ codes: z.array(z.string()).min(1).max(ADMIN_CODES_AT_ONCE), usableUntil: z.iso.datetime() }).strict();
 export type AdminMakeCodesResponse = z.infer<typeof adminMakeCodesResponseSchema>;
 
@@ -121,6 +121,9 @@ export type AdminSecondTrialResponse = z.infer<typeof adminSecondTrialResponseSc
 export const adminCodeSchema = z
   .object({
     id: z.uuid(),
+    /** The code itself while it can still be used; null once it is used, cancelled or out of date, and for one the server
+     *  cannot open. */
+    code: z.string().nullable(),
     /** The code's first letters. Null: made by the old command, which did not keep them. */
     firstLetters: z.string().nullable(),
     /** The days of a longer first free trial; null for a second free trial for one owner, which has the usual days. */

@@ -2453,7 +2453,8 @@ export async function startGymTrial(
     const trialSeatCap = plan.seatCap;
     const row = await insertFreeTrial(tx, { gymId: input.gymId, plan, ends: { inDays: codeDays ?? plan.trialDays }, deviceHash: input.deviceHash, givenAt: null });
     if (codeId !== null) {
-      await tx`UPDATE second_trial_codes SET used_at = now(), subscription_id = ${row.id} WHERE id = ${codeId}`;
+      // Used: the code itself is not kept any more.
+      await tx`UPDATE second_trial_codes SET used_at = now(), subscription_id = ${row.id}, code_locked = NULL WHERE id = ${codeId}`;
     }
 
     const subscription = toGymSubscription({

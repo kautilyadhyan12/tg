@@ -3,8 +3,10 @@
 -- `second_trial_codes` now holds both kinds of free trial code Kd makes, so a code typed is looked up in one place:
 --   the second free trial of one owner (0134): `person_hash`, the usual days;
 --   a longer first free trial (this job): `trial_days`, for whichever business types it first.
--- Exactly one of the two is set. `first_letters` and `note` are how Kd knows a code again (only its hash is kept),
--- `batch_id` and `batch_number` are the press that made it, so one press sent twice makes its codes once.
+-- Exactly one of the two is set. `code_locked` is the code itself, locked (`modules/admin/codeBox.ts`), so that Kd's page can
+-- show it until it is used, when it is emptied; `code_hash` is still what a typed code is looked up by. `first_letters` and
+-- `note` are how he knows a used one again. `batch_id` and `batch_number` are the press that made it, so one press sent twice
+-- makes its codes once.
 -- `subscriptions.trial_given_at`: when Kd last set this free trial's last day himself. He has looked at that business, so the
 -- first-people check (2d) leaves it alone, as it does a trial a code started.
 -- `usage_limits` (0226, emptied by 0303) is NOT dropped here: the online server has not run 0303's version yet, and the one
@@ -12,6 +14,7 @@
 -- is part of this commit.
 ALTER TABLE "second_trial_codes" ALTER COLUMN "person_hash" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "second_trial_codes" ADD COLUMN "trial_days" smallint;--> statement-breakpoint
+ALTER TABLE "second_trial_codes" ADD COLUMN "code_locked" text;--> statement-breakpoint
 ALTER TABLE "second_trial_codes" ADD COLUMN "first_letters" text;--> statement-breakpoint
 ALTER TABLE "second_trial_codes" ADD COLUMN "note" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "second_trial_codes" ADD COLUMN "cancelled_at" timestamp with time zone;--> statement-breakpoint

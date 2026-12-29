@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Building2, CalendarDays, Globe, History, Lock, LogOut, Search, Ticket, Users } from 'lucide-react';
+import { Building2, CalendarDays, Globe, History, Lock, LogOut, Search, Users } from 'lucide-react';
 import { adminService } from '../../api/adminApi';
 import { errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
@@ -8,7 +8,6 @@ import { CodeStep, PasswordStep } from './AdminDoor';
 import { ByDay, PersonDays } from './AdminDays';
 import AdminBusinesses from './AdminBusinesses';
 import AdminChanges from './AdminChanges';
-import AdminCodes from './AdminCodes';
 import AdminWebsites from './AdminWebsites';
 import { ADMIN_TABLE, PLAN_FILTERS, allowanceWords, dateTimeWords, dateWords, monthCostWords, myZone, openUntilWords, planWords } from './adminView';
 import { useBackToWindow, usePages, useRead } from './useRead';
@@ -16,7 +15,7 @@ import '../../components/console/console.css';
 
 // THE ADMIN PAGE (ROADMAP Stage 2 item 14a-i; Kd, 2026-11-07 and 2026-11-08): Kd's own, on
 // the website only. The people using the app, newest first, with who pays and what each person's plan
-// gives them (14c); every business with its plan, a longer free trial for one, and the free trial codes (14d). Nothing here
+// gives them (14c); every business with its plan, a longer free trial for one, and the free trial codes, all on Businesses (14d). Nothing here
 // gives a person a plan, scans or features (Kd, 2026-12-29). A plain page in the console's look (Kd:
 // "simple style is enough"). Its own door, never a gym's menu: a fresh sign-in code and his own
 // password open it for 12 hours (AdminDoor.jsx). Anybody else reads that the page is not there:
@@ -258,10 +257,6 @@ export default function Admin() {
             <Building2 size={16} aria-hidden="true" />
             Businesses
           </button>
-          <button type="button" aria-pressed={view === 'codes'} className={`c-btn c-btn-sm ${view === 'codes' ? 'c-btn-p' : 'c-btn-s'}`} onClick={() => setView('codes')}>
-            <Ticket size={16} aria-hidden="true" />
-            Free trial codes
-          </button>
           <button type="button" aria-pressed={view === 'websites'} className={`c-btn c-btn-sm ${view === 'websites' ? 'c-btn-p' : 'c-btn-s'}`} onClick={() => setView('websites')}>
             <Globe size={16} aria-hidden="true" />
             Business websites
@@ -274,7 +269,6 @@ export default function Admin() {
         {view === 'people' ? <People onShut={readAgain} /> : null}
         {view === 'day' ? <ByDay onShut={readAgain} /> : null}
         {view === 'businesses' ? <AdminBusinesses onShut={readAgain} /> : null}
-        {view === 'codes' ? <AdminCodes onShut={readAgain} /> : null}
         {view === 'websites' ? <AdminWebsites onShut={readAgain} /> : null}
         {view === 'changes' ? <AdminChanges onShut={readAgain} /> : null}
       </>

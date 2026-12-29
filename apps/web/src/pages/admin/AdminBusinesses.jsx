@@ -1,15 +1,17 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { ADMIN_TRIAL_DAYS_MOST, GYM_TRIAL_SCANS } from '@app/shared';
+import { ADMIN_CODE_NOTE_MOST, ADMIN_TRIAL_DAYS_MOST, GYM_TRIAL_DAYS, GYM_TRIAL_SCANS } from '@app/shared';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/apiErrors';
 import DatePick from '../../components/console/DatePick';
-import { ADMIN_TABLE, BUSINESS_FILTERS, addDays, businessPlanWords, calendarWords, dateWords, newDayWords } from './adminView';
-import { useBackToWindow, usePages, useRead } from './useRead';
+import { ADMIN_TABLE, BUSINESS_FILTERS, addDays, businessPlanWords, calendarWords, dateWords, newDayWords, secondCodeWords } from './adminView';
+import TrialCodes, { MadeCodes } from './TrialCodes';
+import { useBackToWindow, usePages, usePress, useRead } from './useRead';
 
 // BUSINESSES (ROADMAP Stage 2 item 14d; Kd, 2026-12-29): every business with its owner, its members and its plan. On one that is
 // on its free trial Kd moves the last day; on one whose trial ended and that never paid, the same box starts it again. The box
-// opens under the business, says what the day picked will do before it is saved, and what happened after. Nobody is emailed.
+// opens under the business, says what the day picked will do before it is saved, and what happened after; for an ended trial it
+// also makes a code for that owner. The free trial codes are at the top of the page (`TrialCodes.jsx`). Nobody is emailed.
 
 /** The businesses one read answers with: past it, Show more was pressed. */
 const FIRST_PAGE = 50;
@@ -17,7 +19,48 @@ const countThem = () => adminService.businessesSummary();
 /** The usual gifts, in days: on top of a running trial's last day, or from today for one that is over. */
 const GIFTS = [7, 15, 30];
 
-function TrialBox({ business, onChanged, onClose, onShut }) {
+const readCodes = (after) => adminService.trialCodes(after === null ? {} : { after }).then((page) => ({ rows: page.codes, next: page.next }));
+
+/** The other way back in for a business whose free trial ended: a code for its owner, whose email is known here. */
+function OwnerCode({ business, onCodeMade, onShut }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(null);
+  const [made, setMade] = useState(null);
+  const press = usePress();
+  const make = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      setMade(await press((pressId) => adminService.makeSecondTrialCode({ pressId, email: business.ownerEmail, note: business.name.slice(0, ADMIN_CODE_NOTE_MOST) })));
+      onCodeMade();
+    } catch (err) {
+      if (isDoorShut(err)) onShut();
+      setProblem(errorText(err, "That didn't work. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="c-stack-xs" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+      <p className="c-s14 c-w6 m-0">Or send the owner a code</p>
+      {made !== null ? (
+        <MadeCodes codes={[made.code]} line={`${secondCodeWords(business.ownerEmail, made)} It stays in Free trial codes, at the top of this page, until used.`} />
+      ) : (
+        <>
+          <p className="c-s14 c-t2 m-0">
+            The trial starts again when {business.ownerEmail} types the code: {GYM_TRIAL_DAYS} free days.
+          </p>
+          <button type="button" className="c-btn c-btn-sm c-btn-s" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void make()}>
+            {busy ? 'Making…' : 'Make a code for this owner'}
+          </button>
+        </>
+      )}
+      {problem !== null ? <p className="c-err m-0" role="alert">{problem}</p> : null}
+    </div>
+  );
+}
+
+function TrialBox({ business, onChanged, onCodeMade, onClose, onShut }) {
   const again = business.give === 'again';
   const from = again ? business.today : business.plan.lastDay;
   const [picked, setPicked] = useState('');
@@ -86,6 +129,7 @@ function TrialBox({ business, onChanged, onClose, onShut }) {
           {problem}
         </p>
       ) : null}
+      {again && business.ownerEmail !== null ? <OwnerCode business={business} onCodeMade={onCodeMade} onShut={onShut} /> : null}
     </section>
   );
 }
@@ -100,6 +144,11 @@ export default function AdminBusinesses({ onShut }) {
   );
   const list = usePages({ key: `${plan ?? 'all'}:${search}`, read, onShut, failed: "We couldn't load the businesses.", failedMore: "We couldn't load more businesses." });
   const summary = useRead(countThem, onShut, "We couldn't count the businesses.");
+  const codes = usePages({ key: 'codes', read: readCodes, onShut, failed: "We couldn't load the codes.", failedMore: "We couldn't load more codes." });
+  const codeMade = () => {
+    codes.reload();
+    summary.reload();
+  };
   // The business whose box is open, and what the last press did, said under it.
   const [opened, setOpened] = useState(null);
   const [said, setSaid] = useState(null);
@@ -107,6 +156,7 @@ export default function AdminBusinesses({ onShut }) {
   // Back at the window, one may have started or paid meanwhile: read again, unless a box is open or more of the list is.
   useBackToWindow(list.lastRead, () => {
     if (opened === null && list.rows.length <= FIRST_PAGE) list.reload();
+    if (codes.rows.length <= FIRST_PAGE) codes.reload();
   });
   // A new search starts again from the top.
   useEffect(() => {
@@ -131,6 +181,8 @@ export default function AdminBusinesses({ onShut }) {
           Newest first. Give a business a longer free trial, or start one again after it ended.
         </p>
       </div>
+
+      <TrialCodes unused={summary.data?.codesUnused ?? null} list={codes} onMade={codeMade} onShut={onShut} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div role="group" aria-label="Show businesses by plan" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -217,7 +269,7 @@ export default function AdminBusinesses({ onShut }) {
                   <tr>
                     <td colSpan={6} style={{ background: 'var(--raise)' }}>
                       {opened === b.id ? (
-                        <TrialBox business={b} onChanged={changed} onClose={() => setOpened(null)} onShut={onShut} />
+                        <TrialBox business={b} onChanged={changed} onCodeMade={codeMade} onClose={() => setOpened(null)} onShut={onShut} />
                       ) : (
                         <p className="c-s14 c-w6 m-0" role="status" style={{ padding: '12px 16px' }}>
                           {said.text}
