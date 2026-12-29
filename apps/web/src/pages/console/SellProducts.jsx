@@ -4,7 +4,9 @@ import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import CountInput from '../../components/console/CountInput';
 import PlaceLink from '../../components/console/PlaceLink';
+import TickLine from '../../components/console/TickLine';
 import { Refusal } from './MemberListTags';
 import { NewRateInline } from './TaxRates';
 import { FIX_ABOVE, draftKey, useFirstProblem } from './useFirstProblem';
@@ -21,7 +23,7 @@ import {
   rateLabel,
   togetherPercent,
 } from './sellView';
-import { formatMinor, PRODUCTS_MAX } from '@app/shared';
+import { formatMinor, PRODUCTS_MAX, PRODUCT_STOCK_MAX } from '@app/shared';
 
 // PRODUCTS, on the Sell page (spec Part 3 §14.3; ROADMAP 18b-i; the third look's `SellProducts`):
 // what the gym sells at the desk and the tax each charges, for staff who may change prices.
@@ -86,17 +88,16 @@ function ProductForm({ formId, gymId, country, currency, tax, onPage, draft, set
         <legend className="c-label">Tax</legend>
         {rates.length > 0 ? <p className="c-hint m-0">Tick each tax charged on this product. Leave all unticked for no tax.</p> : null}
         {rates.map((rate) => (
-          <label key={rate.id} className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-            <input type="checkbox" checked={draft.taxRateIds.includes(rate.id)} disabled={busy} onChange={(e) => tick(rate.id, e.target.checked)} />
+          <TickLine key={rate.id} checked={draft.taxRateIds.includes(rate.id)} disabled={busy} onChange={(on) => tick(rate.id, on)}>
             {rateLabel(rate)}
-          </label>
+          </TickLine>
         ))}
         {ticked.length > 1 && !problems.tax ? <p className="c-s14 c-t2 m-0">{`Together: ${togetherPercent(ticked)}`}</p> : null}
         {problems.tax ? <p className="c-s14 m-0" style={BAD}>{problems.tax}</p> : null}
         {addingRate ? null : (
           <p className="c-s14 c-t2 m-0 flex flex-wrap items-center gap-2">
             {rates.length === 0 ? 'You have no taxes yet.' : null}
-            <button type="button" className="c-btn-link c-s14 c-w6" style={{ minHeight: 44 }} disabled={busy} onClick={() => setAddingRate(true)}>
+            <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={busy} onClick={() => setAddingRate(true)}>
               Add a tax
             </button>
           </p>
@@ -117,18 +118,16 @@ function ProductForm({ formId, gymId, country, currency, tax, onPage, draft, set
         />
       ) : null}
       <div className="flex flex-col gap-1">
-        <label className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-          <input type="checkbox" checked={draft.counts} disabled={busy} onChange={(e) => set({ counts: e.target.checked })} />
+        <TickLine checked={draft.counts} disabled={busy} onChange={(counts) => set({ counts })} note="Each sale takes what was sold off this number.">
           Count how many are in stock
-        </label>
-        <p className="c-hint m-0">Each sale takes what was sold off this number.</p>
+        </TickLine>
       </div>
       {draft.counts ? (
         <div className="c-field" data-bad={problems.stock ? 'true' : undefined}>
-          <label className="c-label" htmlFor={`${id}-stock`}>
+          <span className="c-label" aria-hidden="true">
             How many you have now
-          </label>
-          <input id={`${id}-stock`} className="c-input" style={{ maxWidth: 200 }} inputMode="numeric" value={draft.stock} disabled={busy} onChange={(e) => set({ stock: e.target.value })} />
+          </span>
+          <CountInput label="How many you have now" min={0} max={PRODUCT_STOCK_MAX} value={draft.stock} disabled={busy} invalid={Boolean(problems.stock)} onChange={(stock) => set({ stock })} />
           {problems.stock ? <p className="c-s14 m-0" style={BAD}>{problems.stock}</p> : null}
         </div>
       ) : null}

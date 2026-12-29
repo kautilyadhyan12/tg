@@ -1,11 +1,15 @@
 import { useId, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { DISCOUNTS_MAX, promoCodeFrom } from '@app/shared';
+import { DISCOUNTS_MAX, DISCOUNT_USES_MAX, promoCodeFrom } from '@app/shared';
 import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import ChoiceCards from '../../components/console/ChoiceCards';
+import CountInput from '../../components/console/CountInput';
 import DatePick from '../../components/console/DatePick';
+import PickList from '../../components/console/PickList';
+import TickLine from '../../components/console/TickLine';
 import PlaceLink from '../../components/console/PlaceLink';
 import { Refusal } from './MemberListTags';
 import {
@@ -34,7 +38,7 @@ import { FIX_ABOVE, draftKey, useFirstProblem } from './useFirstProblem';
 
 const LINE = { borderTop: '1px solid var(--line)' };
 const BAD = { color: 'var(--bad)' };
-const ROW = { minHeight: 44 };
+
 const bad = (problem) => (problem ? 'true' : undefined);
 
 function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSave }) {
@@ -67,20 +71,21 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
         {problems.name ? <p className="c-s14 m-0" style={BAD}>{problems.name}</p> : null}
       </div>
 
-      <fieldset className="flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="c-label mb-2">Discount type</legend>
-        <div className="c-choices">
-          {[
-            ['percent', 'Percentage off'],
-            ['amount', 'Fixed amount off'],
-          ].map(([kind, words]) => (
-            <label key={kind} className={`c-choice c-s15 c-w6${draft.kind === kind ? ' c-choice-on' : ''}`}>
-              <input type="radio" name={`${id}-kind`} checked={draft.kind === kind} disabled={busy} onChange={() => set({ kind })} />
-              {words}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div className="c-field">
+        <span className="c-label" aria-hidden="true">
+          Discount type
+        </span>
+        <ChoiceCards
+          label="Discount type"
+          choices={[
+            { value: 'percent', title: 'Percentage off' },
+            { value: 'amount', title: 'Fixed amount off' },
+          ]}
+          value={draft.kind}
+          onChange={(kind) => set({ kind })}
+          disabled={busy}
+        />
+      </div>
       {draft.kind === 'percent' ? (
         <div className="c-field" data-bad={bad(problems.value)}>
           <label className="c-label" htmlFor={`${id}-percent`}>
@@ -118,51 +123,52 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
         {problems.code ? <p className="c-s14 m-0" style={BAD}>{problems.code}</p> : null}
       </div>
 
-      <fieldset className="flex flex-col" style={{ border: 0, padding: 0, margin: 0 }} data-bad={bad(problems.appliesTo || problems.products || problems.types || problems.payments)}>
-        <legend className="c-label">Applies to</legend>
-        <label className="flex items-center gap-3 c-s15 c-w6 c-t1" style={ROW}>
-          <input type="checkbox" checked={draft.forProducts} disabled={busy} onChange={(e) => set({ forProducts: e.target.checked })} />
+      <fieldset className="flex flex-col gap-2 min-w-0" style={{ border: 0, padding: 0, margin: 0 }} data-bad={bad(problems.appliesTo || problems.products || problems.types || problems.payments)}>
+        <legend className="c-label mb-2">Applies to</legend>
+        <TickLine checked={draft.forProducts} disabled={busy} onChange={(forProducts) => set({ forProducts })}>
           Products
-        </label>
+        </TickLine>
         {draft.forProducts ? (
-          <div className="flex flex-col pl-7">
-            <label className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-              <input type="radio" name={`${id}-scope`} checked={draft.scope === 'all'} disabled={busy} onChange={() => set({ scope: 'all' })} />
-              All products
-            </label>
-            <label className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-              <input type="radio" name={`${id}-scope`} checked={draft.scope === 'some'} disabled={busy || page.products.length === 0} onChange={() => set({ scope: 'some' })} />
-              Selected products
-            </label>
+          <div className="flex flex-col gap-2 pl-4 pb-2">
+            <PickList
+              label="Which products"
+              options={[
+                { value: 'all', label: 'All products' },
+                { value: 'some', label: 'Selected products', disabled: page.products.length === 0 },
+              ]}
+              value={draft.scope}
+              onChange={(scope) => set({ scope })}
+              disabled={busy}
+            />
             {page.products.length === 0 ? <p className="c-hint m-0">You have no products yet. Add one under Products to choose it here.</p> : null}
             {draft.scope === 'some' ? (
-              <div className="flex flex-col pl-7" role="group" aria-label="Products this discount applies to">
+              <div className="flex flex-col gap-2" role="group" aria-label="Products this discount applies to">
                 {page.products.map((product) => (
-                  <label key={product.id} className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-                    <input type="checkbox" checked={draft.productIds.includes(product.id)} disabled={busy} onChange={() => toggle(product.id)} />
+                  <TickLine key={product.id} checked={draft.productIds.includes(product.id)} disabled={busy} onChange={() => toggle(product.id)}>
                     {product.name}
-                  </label>
+                  </TickLine>
                 ))}
                 {problems.products ? <p className="c-s14 m-0" style={BAD}>{problems.products}</p> : null}
               </div>
             ) : null}
           </div>
         ) : null}
-        <label className="flex items-center gap-3 c-s15 c-w6 c-t1" style={ROW}>
-          <input type="checkbox" checked={draft.forMemberships} disabled={busy} onChange={(e) => set({ forMemberships: e.target.checked })} />
+        <TickLine checked={draft.forMemberships} disabled={busy} onChange={(forMemberships) => set({ forMemberships })}>
           Memberships
-        </label>
+        </TickLine>
         {draft.forMemberships ? (
-          <div className="flex flex-col gap-2 pl-7">
-            <div className="flex flex-col">
-              <label className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-                <input type="radio" name={`${id}-types`} checked={draft.typeScope === 'all'} disabled={busy} onChange={() => set({ typeScope: 'all' })} />
-                All memberships
-              </label>
-              <label className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-                <input type="radio" name={`${id}-types`} checked={draft.typeScope === 'some'} disabled={busy || types.length === 0} onChange={() => set({ typeScope: 'some' })} />
-                Selected memberships
-              </label>
+          <div className="flex flex-col gap-4 pl-4">
+            <div className="flex flex-col gap-2">
+              <PickList
+                label="Which memberships"
+                options={[
+                  { value: 'all', label: 'All memberships' },
+                  { value: 'some', label: 'Selected memberships', disabled: types.length === 0 },
+                ]}
+                value={draft.typeScope}
+                onChange={(typeScope) => set({ typeScope })}
+                disabled={busy}
+              />
               {types.length === 0 ? (
                 <div className="flex flex-col gap-2">
                   <p className="c-hint m-0">You have no memberships on your price list yet.</p>
@@ -170,28 +176,30 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
                 </div>
               ) : null}
               {draft.typeScope === 'some' ? (
-                <div className="flex flex-col pl-7" role="group" aria-label="Memberships this discount applies to">
+                <div className="flex flex-col gap-2" role="group" aria-label="Memberships this discount applies to">
                   {types.map((type) => (
-                    <label key={type.id} className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-                      <input type="checkbox" checked={draft.typeIds.includes(type.id)} disabled={busy} onChange={() => toggleType(type.id)} />
+                    <TickLine key={type.id} checked={draft.typeIds.includes(type.id)} disabled={busy} onChange={() => toggleType(type.id)}>
                       {type.name}
-                    </label>
+                    </TickLine>
                   ))}
                   {problems.types ? <p className="c-s14 m-0" style={BAD}>{problems.types}</p> : null}
                 </div>
               ) : null}
             </div>
-            <fieldset className="flex flex-col" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="c-label">On a membership that renews</legend>
-              {['first', 'every'].map((often) => (
-                <label key={often} className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-                  <input type="radio" name={`${id}-payments`} checked={draft.payments === often} disabled={busy} onChange={() => set({ payments: often })} />
-                  {MEMBERSHIP_PAYMENTS_WORDS[often]}
-                </label>
-              ))}
+            <div className="c-field">
+              <span className="c-label" aria-hidden="true">
+                On a membership that renews
+              </span>
+              <PickList
+                label="On a membership that renews"
+                options={['first', 'every'].map((often) => ({ value: often, label: MEMBERSHIP_PAYMENTS_WORDS[often] }))}
+                value={draft.payments}
+                onChange={(payments) => set({ payments })}
+                disabled={busy}
+              />
               <p className="c-hint m-0">A membership that is paid once, such as a day pass or a class pack, gets the discount on that one payment.</p>
               {problems.payments ? <p className="c-s14 m-0" style={BAD}>{problems.payments}</p> : null}
-            </fieldset>
+            </div>
           </div>
         ) : null}
         {problems.appliesTo ? <p className="c-s14 m-0" style={BAD}>{problems.appliesTo}</p> : null}
@@ -202,7 +210,7 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
           <span className="c-label">Start date (optional)</span>
           <DatePick newLook label="Start date" value={draft.startsOn} today={page.today} disabled={busy} emptyText="Starts right away" onChange={(day) => set({ startsOn: day })} />
           {draft.startsOn !== '' ? (
-            <button type="button" className="c-btn-link c-s14 c-w6 self-start" disabled={busy} onClick={() => set({ startsOn: '' })}>
+            <button type="button" className="c-btn c-btn-s c-btn-sm self-start" disabled={busy} onClick={() => set({ startsOn: '' })}>
               Clear start date
             </button>
           ) : null}
@@ -211,7 +219,7 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
           <span className="c-label">End date (optional)</span>
           <DatePick newLook label="End date" value={draft.endsOn} min={draft.startsOn === '' ? undefined : draft.startsOn} today={page.today} disabled={busy} emptyText="No end date" onChange={(day) => set({ endsOn: day })} />
           {draft.endsOn !== '' ? (
-            <button type="button" className="c-btn-link c-s14 c-w6 self-start" disabled={busy} onClick={() => set({ endsOn: '' })}>
+            <button type="button" className="c-btn c-btn-s c-btn-sm self-start" disabled={busy} onClick={() => set({ endsOn: '' })}>
               Clear end date
             </button>
           ) : null}
@@ -220,37 +228,34 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
       </div>
       <p className="c-hint m-0">The discount works on both of these days and every day between them.</p>
 
-      <label className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-        <input type="checkbox" checked={draft.limited} disabled={busy} onChange={(e) => set({ limited: e.target.checked })} />
+      <TickLine checked={draft.limited} disabled={busy} onChange={(limited) => set({ limited })}>
         Limit how many times it can be used in total
-      </label>
+      </TickLine>
       {draft.limited ? (
         <div className="c-field" data-bad={bad(problems.maxUses)}>
-          <label className="c-label" htmlFor={`${id}-uses`}>
+          <span className="c-label" aria-hidden="true">
             Usage limit
-          </label>
-          <input id={`${id}-uses`} className="c-input" style={{ maxWidth: 160 }} inputMode="numeric" value={draft.maxUses} disabled={busy} onChange={(e) => set({ maxUses: e.target.value })} placeholder="100" />
+          </span>
+          <CountInput label="Usage limit" min={1} max={DISCOUNT_USES_MAX} value={draft.maxUses} disabled={busy} invalid={Boolean(problems.maxUses)} onChange={(maxUses) => set({ maxUses })} placeholder="100" />
           <p className="c-hint m-0">Each sale or membership made with the discount counts as one use. A product sale you void gives its use back.</p>
           {problems.maxUses ? <p className="c-s14 m-0" style={BAD}>{problems.maxUses}</p> : null}
         </div>
       ) : null}
 
       {promoCodeFrom(draft.code) !== null ? (
-        <fieldset className="flex flex-col gap-1" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="c-label">How {promoCodeFrom(draft.code)} can be used</legend>
-          <label className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-            <input type="checkbox" checked={draft.oncePerMember} disabled={busy} onChange={(e) => set({ oncePerMember: e.target.checked })} />
+        <fieldset className="flex flex-col gap-2 min-w-0" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="c-label mb-2">How {promoCodeFrom(draft.code)} can be used</legend>
+          <TickLine checked={draft.oncePerMember} disabled={busy} onChange={(oncePerMember) => set({ oncePerMember })}>
             Limit to one use per member
-          </label>
+          </TickLine>
           <p className="c-hint m-0">
             A member can use {promoCodeFrom(draft.code)} once, at the front desk or in the app. Untick this to let members use it every time they buy.
           </p>
           {draft.forMemberships ? (
             <>
-              <label className="flex items-center gap-3 c-s15 c-t1" style={ROW}>
-                <input type="checkbox" checked={draft.inApp} disabled={busy} onChange={(e) => set({ inApp: e.target.checked })} />
+              <TickLine checked={draft.inApp} disabled={busy} onChange={(inApp) => set({ inApp })}>
                 Members can enter this code in the app
-              </label>
+              </TickLine>
               <p className="c-hint m-0">
                 Members type {promoCodeFrom(draft.code)} when they buy a membership in the app, and the discount comes off what they pay. Anyone who knows the code
                 can use it.
@@ -453,7 +458,7 @@ export default function SellDiscounts({ gymId, page, locked, lockedNote, use = '
       {shownArchived.length > 0 || noteAt === 'archived' ? (
         <div className="flex flex-col gap-2 pt-3" style={LINE}>
           {shownArchived.length > 0 ? (
-            <button type="button" className="c-btn-link c-s14 c-w6 self-start" style={ROW} aria-expanded={showArchived} onClick={() => setShowArchived((was) => !was)}>
+            <button type="button" className="c-btn-link c-s14 c-w6 self-start" style={{ minHeight: 44 }} aria-expanded={showArchived} onClick={() => setShowArchived((was) => !was)}>
               {`${showArchived ? 'Hide' : 'Show'} archived (${String(shownArchived.length)})`}
             </button>
           ) : null}

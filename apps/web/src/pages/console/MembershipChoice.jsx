@@ -1,4 +1,5 @@
 import DatePick from '../../components/console/DatePick';
+import PickField from '../../components/console/PickField';
 import { termLine } from './membershipTypesView';
 import { membershipChoice, startRange } from './heldMembershipsView';
 import { NO_PAYMENTS_LINE } from './memberBillsView';
@@ -13,15 +14,13 @@ export default function MembershipChoice({ types, today, value, onChange, canBil
   const range = startRange(today);
   return (
     <>
-      <label className="c-field">
-        <span className="c-label">Membership type</span>
-        <select className="c-sel" value={value.typeId} onChange={(e) => onChange({ ...value, typeId: e.target.value })}>
-          {types.length > 1 ? <option value="">Choose one</option> : null}
-          {types.map((t) => (
-            <option key={t.id} value={t.id}>{`${t.name} · ${termLine(t)}`}</option>
-          ))}
-        </select>
-      </label>
+      <PickField
+        label="Membership type"
+        placeholder="Choose one"
+        options={types.map((t) => ({ value: t.id, label: `${t.name} · ${termLine(t)}` }))}
+        value={value.typeId}
+        onChange={(typeId) => onChange({ ...value, typeId })}
+      />
       <div className="c-field">
         <span className="c-label">Start date</span>
         <DatePick

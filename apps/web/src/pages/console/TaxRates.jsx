@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { registerService } from '../../api/registerApi';
 import { errorCode, errorText } from '../../api/orgsApi';
+import ChoiceCards from '../../components/console/ChoiceCards';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import TickLine from '../../components/console/TickLine';
 import ReceiptTop from './ReceiptTop';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
@@ -205,16 +207,12 @@ function ChargeBox({ gymId, page, rate, onPage, onDone, onCancel }) {
           {g.choices.length === 0 ? (
             <p className="c-s14 c-t2 m-0 py-2">{g.none}</p>
           ) : (
-            <ul className="list-none m-0 p-0 flex flex-col">
+            <ul className="list-none m-0 p-0 flex flex-col gap-2 mt-2">
               {g.choices.map((c) => (
                 <li key={c.id}>
-                  <label className="flex items-start gap-3 c-s15 c-t1 py-2" style={{ minHeight: 44 }}>
-                    <input type="checkbox" className="mt-1" checked={ticked.has(c.id)} disabled={state.busy} onChange={() => toggle(c.id)} />
-                    <span className="flex flex-col">
-                      {c.name}
-                      {c.note !== null ? <span className="c-hint">{c.note}</span> : null}
-                    </span>
-                  </label>
+                  <TickLine checked={ticked.has(c.id)} disabled={state.busy} onChange={() => toggle(c.id)} note={c.note}>
+                    {c.name}
+                  </TickLine>
                 </li>
               ))}
             </ul>
@@ -250,7 +248,6 @@ function TaxMode({ gymId, page, locked, onPage }) {
   const was = page.tax.included ? 'included' : 'added';
   const [mode, setMode] = useState(was);
   const [state, setState] = useState({ saving: false, error: null, saved: false });
-  const group = useId();
   const changed = mode !== was;
   const save = async () => {
     setState({ saving: true, error: null, saved: false });
@@ -266,28 +263,16 @@ function TaxMode({ gymId, page, locked, onPage }) {
     <div className="flex flex-col gap-3 pt-4" style={LINE}>
       <fieldset className="flex flex-col gap-3" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="c-h3" style={{ marginBottom: 12 }}>How the tax is charged</legend>
-        <div className="c-choices">
-        {taxModes(page.currency, page.tax.rates[0] ?? null).map((m) => (
-          <label key={m.value} className={`c-choice c-s15${mode === m.value ? ' c-choice-on' : ''}`}>
-            <input
-              type="radio"
-              className="mt-1"
-              name={group}
-              value={m.value}
-              checked={mode === m.value}
-              disabled={locked || state.saving}
-              onChange={() => {
-                setMode(m.value);
-                setState({ saving: false, error: null, saved: false });
-              }}
-            />
-            <span className="flex flex-col gap-1">
-              <span className="c-w6">{m.label}</span>
-              <span className="c-s14 c-t2">{m.hint}</span>
-            </span>
-          </label>
-        ))}
-        </div>
+        <ChoiceCards
+          label="How the tax is charged"
+          choices={taxModes(page.currency, page.tax.rates[0] ?? null).map((m) => ({ value: m.value, title: m.label, line: m.hint }))}
+          value={mode}
+          onChange={(value) => {
+            setMode(value);
+            setState({ saving: false, error: null, saved: false });
+          }}
+          disabled={locked || state.saving}
+        />
       </fieldset>
       {/* While a choice waits for Save, Save stays on screen. */}
       <div className={changed ? 'c-box-foot' : 'flex flex-wrap items-center gap-3'}>

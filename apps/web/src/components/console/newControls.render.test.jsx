@@ -212,6 +212,16 @@ describe('choice cards', () => {
     expect([walkIn.checked, member.checked]).toEqual([false, true]);
     expect(none.disabled).toBe(true);
   });
+
+  // In a browser Enter on a radio button sends the form round it. `fireEvent` says false when the page has stopped that.
+  it('Enter on a card picks it and never sends the form', () => {
+    const heard = vi.fn();
+    render(<ChoiceCards label="When" value="today" onChange={heard} choices={[{ value: 'today', title: 'Today' }, { value: 'renewal', title: 'On the next payment date' }]} />);
+    expect(fireEvent.keyDown(screen.getByLabelText('On the next payment date'), { key: 'Enter' })).toBe(false);
+    expect(heard.mock.calls).toEqual([['renewal']]);
+    expect(fireEvent.keyDown(screen.getByLabelText('Today'), { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(screen.getByLabelText('Today'), { key: 'ArrowDown' })).toBe(true);
+  });
 });
 
 describe('a tick line', () => {
