@@ -50,6 +50,7 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Dumbbell Squat Snatch",
@@ -354,6 +355,5 @@
         0.963
       ]
     ]
-  },
-  "starter": true
+  }
 }

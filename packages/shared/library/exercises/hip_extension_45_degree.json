@@ -38,6 +38,11 @@
   "energy": {
     "compendium": "02056"
   },
+  "lifts": {
+    "count": 214627,
+    "page": "https://strengthlevel.com/strength-standards/back-extension",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "45-Degree Hip Extension",
@@ -327,6 +332,5 @@
         0.958
       ]
     ]
-  },
-  "starter": true
+  }
 }

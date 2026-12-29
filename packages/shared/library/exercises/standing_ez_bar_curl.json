@@ -36,6 +36,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 457832,
+    "page": "https://strengthlevel.com/strength-standards/ez-bar-curl",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Standing EZ-Bar Curl",

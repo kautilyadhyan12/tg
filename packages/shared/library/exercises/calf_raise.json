@@ -28,6 +28,11 @@
   "energy": {
     "compendium": "02056"
   },
+  "lifts": {
+    "count": 175423,
+    "page": "https://strengthlevel.com/strength-standards/bodyweight-calf-raise",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Calf Raise",

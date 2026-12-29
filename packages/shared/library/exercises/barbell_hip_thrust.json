@@ -38,6 +38,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 1221785,
+    "page": "https://strengthlevel.com/strength-standards/hip-thrust",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Hip Thrust",
@@ -302,5 +307,6 @@
         0.658
       ]
     ]
-  }
+  },
+  "starter": true
 }

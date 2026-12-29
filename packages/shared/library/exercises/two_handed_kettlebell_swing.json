@@ -42,6 +42,7 @@
   "energy": {
     "compendium": "02058"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Two-Handed Kettlebell Swing",
@@ -321,6 +322,5 @@
         0.84
       ]
     ]
-  },
-  "starter": true
+  }
 }

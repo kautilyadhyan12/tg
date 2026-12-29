@@ -45,6 +45,7 @@
   "energy": {
     "compendium": "02020"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Bar-Facing Burpee",
@@ -329,6 +330,5 @@
         0.834
       ]
     ]
-  },
-  "starter": true
+  }
 }

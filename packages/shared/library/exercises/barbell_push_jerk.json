@@ -48,6 +48,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 150716,
+    "page": "https://strengthlevel.com/strength-standards/push-jerk",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Push Jerk",

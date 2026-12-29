@@ -424,9 +424,9 @@ function Foot({
   const going = layer?.run ?? null;
   const reach = useCameraReach();
   // The workout asks how it is counted wherever the phone's camera counts it; on the free plan, choosing the camera for one
-  // that is not a starter says it comes with KWAZO Pro (Kd's click-through).
+  // that is not one of the 20 free says it comes with KWAZO Pro (Kd's click-through).
   const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(onThisPhone(reach), { id: x, starter: entry.starter }, measuredIn) !== null, numbers);
-  // The free plan's camera counts each movement's starter alone (21e-iv-b): another is counted by hand, and a line over Start says
+  // The free plan's camera counts the 20 free exercises alone (63h): another is counted by hand, and a line over Start says
   // that the camera comes with KWAZO Pro. The page's label says what the camera can do on every plan (65f).
   const withPro = cameraWithPro(reach, entry, numbers?.measuredIn ?? entry.set.measuredIn);
   return (

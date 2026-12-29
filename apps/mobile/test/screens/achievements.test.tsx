@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { leaderboardResponseSchema } from "@app/shared";
 import { App } from "../../src/App";
+import { pictures } from "../../src/look/pictures";
 import type { Ask } from "../../src/session/calls";
 import { ACHIEVEMENTS_READS } from "../../src/screens/achievements/AchievementsPage";
 import { fakeServer as kitServer, kept, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
@@ -302,6 +303,26 @@ describe("Achievements → Badges: the Running shelf (37c-ii)", () => {
     expect(screen.getByText("42 seconds faster than your last best.")).toBeTruthy();
     expect(screen.getByText("Tempo Run")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open Tempo Run" })).toBeTruthy();
+  });
+
+  it.each<[string, number, "greeknight" | "greekrun"]>([
+    ["Tempo Run", 7, "greekrun"],
+    ["Tempo Run", 19, "greeknight"],
+    // Round one, H1: the phone now in another time zone.
+    ["Morning Run", 20, "greekrun"],
+    ["Night Run", 9, "greeknight"],
+  ])("63h: a record set on %s, begun at %i by the phone, opens under that run's painting", async (name, hour, picture) => {
+    const set = { ...record(292, null), name, startedAt: new Date(2026, 9, 20, hour, 5).toISOString() };
+    await openAchievements(server({ [ACHIEVEMENTS_READS.records]: ok({ k1: set, mile: null, k5: null, k10: null, longest: null }) }).ask);
+    await fireEvent.press(within(await screen.findByTestId("running-shelf")).getByLabelText("Fastest 1K, 4:52"));
+    expect(await screen.findByText("Your record")).toBeTruthy();
+    // The box draws its picture once the phone has measured its width.
+    for (const band of screen.container.queryAll((node) => node.props["pointerEvents"] === "none" && typeof node.props["onLayout"] === "function")) {
+      await fireEvent(band, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 150 } } });
+    }
+    const shown = screen.container.queryAll((node) => node.props["source"] === pictures.greekrun || node.props["source"] === pictures.greeknight).map((node) => node.props["source"] as unknown);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(new Set(shown)).toEqual(new Set([pictures[picture]]));
   });
 
   it("records that could not be read say so, with Try again, and the badges as before", async () => {

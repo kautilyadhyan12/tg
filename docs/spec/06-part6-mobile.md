@@ -470,8 +470,8 @@ Nothing is said to a payer, or while the plan is not known. A run just finished 
 
 **As built (ROADMAP Stage 5 21e-iv-b, 2026-12-14; Kd, `rulings/2026-12-14-21e-iv-b.md`).** The free plan saves 2 workouts of 5
 exercises (Part 2 §13.5, "As built in 21e-iv-b"): the line under Start workout, Make a copy and See all say so with the dim See
-KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera counts each movement's starter exercise alone on the
-free plan (`starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
+KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera counts Kd's 20 free exercises alone on the
+free plan (since 63h, 2026-12-29; one of each movement until then; `starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
 the plan. Since 65f (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`) an exercise's page and the Library's filter say what the camera does for
 it on every plan ("Auto rep count & form check" where it gives a form score, since 65i-a every exercise it counts in reps), "Manual
 tracking" only where the camera does not count it; on an exercise the
@@ -480,7 +480,7 @@ rep count & form check come with KWAZO Pro.") beside See KWAZO Pro. Its workout 
 Start with camera or Count manually (Kd's click-through); choosing the camera says the same line in that box with See KWAZO Pro,
 and Start with camera during a set counted by hand says it under the set's links. Pressed into, the Library's search scrolls its
 bar to the top of the screen (`Page`'s `barUp`), so what it finds shows over the keyboard as it is typed. While the plan is not known (no signal, an older server) the camera counts every exercise it counts, so nobody who pays
-is locked out by a lost signal. A Library copy published before the mark has no starter until the seed publishes it again.
+is locked out by a lost signal. A Library copy published before the mark has no free exercise until the seed publishes it again.
 
 ## 8. Auth on mobile
 

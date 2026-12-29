@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkLibrary } from "../src/library/check.js";
-import { libraryDownloadSchema, libraryEntrySchema } from "../src/library/download.js";
+import { libraryDownloadSchema, libraryEntrySchema, storedLibraryEntrySchema } from "../src/library/download.js";
 import { readPhoneLibrary } from "../src/library/phoneLibrary.js";
 
 const LIBRARY = new URL("../library/", import.meta.url);
@@ -95,6 +95,24 @@ describe("words no list has yet are shown, never refused (§13.1, principle 7)",
   it("a MET that cannot be read leaves only the effort out", () => {
     const read = readPhoneLibrary(download([{ ...plank(), met: "light" }]));
     expect(read?.exercises[0]?.met).toBeNull();
+  });
+
+  it.each<[string, Record<string, unknown>, { count: number } | null]>([
+    ["as the server sends it", { lifts: { count: 48_909, page: "https://strengthlevel.com/strength-standards/plank", read: "2026-12-29" } }, { count: 48_909 }],
+    ["none: the site has no page for it", { lifts: null }, null],
+    ["one the phone cannot read", { lifts: { count: "48,909" } }, null],
+    ["a list published before the counts", { lifts: undefined }, null],
+  ])("63h: how many lifts are logged, %s; the exercise is shown either way", (_, change, want) => {
+    const read = readPhoneLibrary(download([{ ...plank(), ...change }]));
+    expect(read?.unread).toBe(0);
+    expect(read?.exercises.map((e) => e.lifts)).toEqual([want]);
+  });
+
+  it("63h: an entry stored before the counts, its file gone, is still carried on so that history can name it; a file's own entry must say", () => {
+    const { lifts, ...before } = plank();
+    expect(lifts).not.toBeUndefined();
+    expect(storedLibraryEntrySchema.safeParse(before).success).toBe(true);
+    expect(libraryEntrySchema.safeParse(before).success).toBe(false);
   });
 });
 

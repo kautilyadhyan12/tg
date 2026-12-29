@@ -42,6 +42,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 276386,
+    "page": "https://strengthlevel.com/strength-standards/smith-machine-squat",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Smith Machine Squat",

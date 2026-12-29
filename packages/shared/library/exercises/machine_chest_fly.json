@@ -36,6 +36,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 487945,
+    "page": "https://strengthlevel.com/strength-standards/machine-chest-fly",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Machine Chest Fly",
@@ -325,6 +330,5 @@
       null,
       null
     ]
-  },
-  "starter": true
+  }
 }

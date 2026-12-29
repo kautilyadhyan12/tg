@@ -4,12 +4,12 @@ import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLi
 import { CAMERA_EXERCISES, cameraFor, type CameraExercise } from "../src/camera/cameraExercises";
 import { RANGE_WORDS } from "../src/screens/workout/formReport";
 import { realLibrary } from "./realLibrary";
-import { FREE_EXERCISE, WAITING_FOR_PAGE } from "./waitingForPage";
+import { WAITING_FOR_PAGE } from "./waitingForPage";
 
 // What every finished camera exercise has (spec Part 2 §12.4, the list of that name; Kd, 2026-12-27,
 // `rulings/2026-12-27-exercise-list.md`). It starts from the camera files on the disk, never from a list kept by hand: a camera
-// file added without its Library page, its pictures, its voice, its report's words or its movement's free exercise is red here,
-// each missing part named. A job that gives exercises something new adds it here and to that list.
+// file added without its Library page, its pictures, its voice or its report's words is red here, each missing part named. A
+// job that gives exercises something new adds it here and to that list.
 //
 // Since 2026-12-28 (Kd, `rulings/2026-12-28-camera-and-page-jobs.md`) a camera job leaves the page, the pictures and the clip
 // to a page job: its exercises are named in `waitingForPage.ts`, and until their page is made they must have every part the
@@ -33,7 +33,6 @@ interface World {
   readonly library: readonly PhoneLibraryEntry[];
   readonly lines: readonly CameraExercise[];
   readonly waiting: readonly string[];
-  readonly free: Readonly<Record<string, string>>;
   readonly byHand: ReadonlySet<string>;
 }
 
@@ -48,8 +47,6 @@ interface Has {
   readonly voice: ExerciseVoice | null;
   /** The report can say how far its reps went. */
   readonly reportWords: boolean;
-  /** One exercise of its movement is counted on the free plan, or is chosen to be once its page is made. */
-  readonly free: boolean;
 }
 
 /** The parts an exercise lacks, each with what to do. One that waits for its page owes what its camera job gives; any other
@@ -59,7 +56,6 @@ function missingOf(has: Has): string[] {
     [has.voice?.name != null, "its name is not recorded for the coach"],
     [has.voice?.howTo != null, "how to do it is not recorded for the coach"],
     [has.reportWords, "no words for how far a rep went in the form report (RANGE_WORDS)"],
-    [has.free, "no exercise of its movement is marked for the free plan (starter), and none is chosen for it (FREE_EXERCISE)"],
   ];
   const parts: readonly (readonly [boolean, string])[] = has.waiting
     ? [
@@ -87,7 +83,6 @@ const lineFor = (lines: readonly CameraExercise[], libraryId: string, measuredIn
 
 function hasOf(file: CameraFile, w: World): Has {
   const page = w.library.find((e) => e.id === file.id);
-  const free = w.library.some((e) => e.starter && w.files.find((f) => f.id === e.id)?.movement === file.movement);
   return {
     page,
     waiting: w.waiting.includes(file.id),
@@ -95,11 +90,10 @@ function hasOf(file: CameraFile, w: World): Has {
     opens: w.byHand.has(file.id) || (page !== undefined && lineFor(w.lines, file.id, page.set.measuredIn)?.camera?.id === file.id),
     voice: heard === null ? null : exerciseVoiceOf(heard, file.id, file.cue?.words ?? null),
     reportWords: RANGE_WORDS[file.movement] !== undefined,
-    free: free || w.free[file.movement] !== undefined,
   };
 }
 
-/** What is wrong with the waiting list, the free exercises chosen and the rulings of "by hand", against the files. */
+/** What is wrong with the waiting list and the rulings of "by hand", against the files. */
 function listFaults(w: World): string[] {
   const out: string[] = [];
   const noFile = w.lines.filter((e) => e.camera === null);
@@ -114,15 +108,6 @@ function listFaults(w: World): string[] {
   for (const e of noFile) {
     if (e.libraryId === null && !TRY_THE_CAMERA_ALONE.has(e.key) && !w.waiting.includes(e.key)) out.push(`${e.key}: a line with no camera file and no page, and it is not named as waiting for one (test/waitingForPage.ts)`);
   }
-  for (const [movement, id] of Object.entries(w.free)) {
-    const page = w.library.find((e) => e.id === id);
-    if (w.files.find((f) => f.id === id)?.movement !== movement) out.push(`${id}: chosen as the free exercise of ${movement}, and it is not an exercise of that movement`);
-    if (page === undefined && !w.waiting.includes(id)) out.push(`${id}: chosen as the free exercise of ${movement}, with no page, and not named as waiting for one`);
-    if (page !== undefined && !page.starter) out.push(`${id}: chosen as the free exercise of ${movement}, and its page is not marked starter`);
-    for (const other of w.library) {
-      if (other.starter && other.id !== id && w.files.find((f) => f.id === other.id)?.movement === movement) out.push(`${other.id}: marked starter, and the free exercise chosen for ${movement} is ${id}`);
-    }
-  }
   for (const id of w.byHand) {
     const page = w.library.find((e) => e.id === id);
     if (!w.files.some((f) => f.id === id)) out.push(`${id}: ruled counted by hand, and it has no camera file`);
@@ -136,14 +121,13 @@ const faultsOf = (w: World): string[] => [...w.files.flatMap((f) => missingOf(ha
 
 const LIBRARY = realLibrary();
 const FILES = readFiles().exercises;
-const REAL: World = { files: FILES, library: LIBRARY, lines: CAMERA_EXERCISES, waiting: WAITING_FOR_PAGE, free: FREE_EXERCISE, byHand: COUNTED_BY_HAND };
+const REAL: World = { files: FILES, library: LIBRARY, lines: CAMERA_EXERCISES, waiting: WAITING_FOR_PAGE, byHand: COUNTED_BY_HAND };
 
-// Two real exercises of one movement to try the rules on: the incline fly is the chest fly's starter, the decline fly is not.
+// Two real exercises of one movement to try the rules on.
 const INCLINE = "incline_dumbbell_chest_fly";
 const DECLINE = "decline_dumbbell_chest_fly";
 const inclineFly = FILES.find((f) => f.id === INCLINE);
 if (inclineFly === undefined) throw new Error("the incline fly's camera file is gone");
-const FLY = inclineFly.movement;
 const whole = hasOf(inclineFly, REAL);
 const page = whole.page;
 const voice = whole.voice;
@@ -245,33 +229,6 @@ describe("the waiting list, held to the files", () => {
   });
 });
 
-describe("the free exercise a camera job chooses for the movement it brings", () => {
-  /** The chest fly as a camera job would bring it: its starter's page not made yet. */
-  const brought = left(REAL, INCLINE);
-  const chosen: World = { ...brought, free: { ...REAL.free, [FLY]: INCLINE } };
-  const marked = (w: World, id: string): World => ({ ...w, library: w.library.map((e) => (e.id === id ? { ...e, starter: true } : e)) });
-
-  it("a movement with no starter and none chosen is red for each of its exercises; chosen, nothing is wrong", () => {
-    expect(faultsOf(brought)).toEqual([INCLINE, DECLINE].sort().map((id) => `${id}: no exercise of its movement is marked for the free plan (starter), and none is chosen for it (FREE_EXERCISE)`));
-    expect(faultsOf(chosen)).toEqual([]);
-  });
-
-  it("the page job marks another exercise of the movement: red, by both names", () => {
-    expect(faultsOf(marked(chosen, DECLINE))).toEqual([`${DECLINE}: marked starter, and the free exercise chosen for ${FLY} is ${INCLINE}`]);
-  });
-
-  it("the chosen exercise's page is made and not marked: red", () => {
-    const unmarked: World = { ...REAL, library: REAL.library.map((e) => (e.id === INCLINE ? { ...e, starter: false } : e)), free: { ...REAL.free, [FLY]: INCLINE } };
-    expect(faultsOf(unmarked)).toEqual([`${INCLINE}: chosen as the free exercise of ${FLY}, and its page is not marked starter`]);
-    expect(faultsOf({ ...REAL, free: { ...REAL.free, [FLY]: INCLINE } })).toEqual([]);
-  });
-
-  it("the chosen exercise has no page and is not named as waiting, or is of another movement: red", () => {
-    expect(faultsOf({ ...unjoined(without(REAL, INCLINE), INCLINE), free: { ...REAL.free, [FLY]: INCLINE } })).toContain(`${INCLINE}: chosen as the free exercise of ${FLY}, with no page, and not named as waiting for one`);
-    expect(faultsOf({ ...REAL, free: { ...REAL.free, "no-such-movement": INCLINE } })).toEqual([`${INCLINE}: chosen as the free exercise of no-such-movement, and it is not an exercise of that movement`]);
-  });
-});
-
 describe("each part, taken away, is the one named", () => {
   it("whole, it lacks nothing", () => {
     expect(missingOf(whole)).toEqual([]);
@@ -285,7 +242,6 @@ describe("each part, taken away, is the one named", () => {
     ["its name is not recorded", { ...whole, voice: { ...voice, name: null } }],
     ["how to do it is not recorded", { ...whole, voice: { ...voice, howTo: null } }],
     ["no words for how far a rep went", { ...whole, reportWords: false }],
-    ["no exercise of its movement is marked for the free plan", { ...whole, free: false }],
   ])("%s", (what, has) => {
     const missing = missingOf(has);
     expect(missing).toHaveLength(1);
@@ -301,7 +257,6 @@ describe("each part, taken away, is the one named", () => {
     ["its name is not recorded", { ...waits, voice: { ...voice, name: null } }],
     ["how to do it is not recorded", { ...waits, voice: { ...voice, howTo: null } }],
     ["no words for how far a rep went", { ...waits, reportWords: false }],
-    ["no exercise of its movement is marked for the free plan", { ...waits, free: false }],
   ])("waiting for its page: %s", (what, has) => {
     const missing = missingOf(has);
     expect(missing).toHaveLength(1);

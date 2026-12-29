@@ -109,8 +109,8 @@ const proWordsOf = (camera: CameraExercise | null): string => cameraWithProWords
 
 /** The question as the first exercise the camera counts starts (Kd's words, board 1): from a box at the foot, over the workout's
  *  own screen; asked once a workout, its answer kept for the exercises after it, which the box says where there are any (53j; Kd,
- *  2026-12-17). On the free plan, for an exercise that is not its movement's starter
- *  (21e-iv-b), it is asked as for everybody, and choosing the camera says, in this box, that it comes with KWAZO Pro, with See
+ *  2026-12-17). On the free plan, for an exercise that is not one of the 20 free
+ *  (63h), it is asked as for everybody, and choosing the camera says, in this box, that it comes with KWAZO Pro, with See
  *  KWAZO Pro and Count manually (Kd's click-through: "option should as before when tap camera option shows see kwazo pro").
  *  Since 53m-i, where the exercise's own picture for the question is on the phone, the question is Kd's drawing
  *  (`docs/design/phone/pages/camera-question.webp`): the picture from the top of the phone with the camera's lines on the body,
@@ -253,7 +253,7 @@ function AskPage({ uri, tracked, children }: { uri: string; tracked: Tracked; ch
 
 /** Start with camera, for a set being counted by hand (board 5), between Reset set and Skip exercise; where the camera is
  *  turned off for the app, the line that says so, with the phone's settings. On the free plan, for an exercise that is not
- *  its movement's starter (21e-iv-b), a press calls `onLocked`: the workout says under the links that it comes with KWAZO Pro
+ *  one of the 20 free (63h), a press calls `onLocked`: the workout says under the links that it comes with KWAZO Pro
  *  (`CameraProSaid`), and the row of links stays as it is. */
 export function StartCameraLink({ run, press, onLocked }: { run: WorkoutRun; press: (p: Press) => void; onLocked: () => void }) {
   const { exercise } = setOf(run);
@@ -266,8 +266,8 @@ export function StartCameraLink({ run, press, onLocked }: { run: WorkoutRun; pre
   return <Button label={START_WITH_CAMERA} kind="link" onPress={start.go} />;
 }
 
-/** Under a set's links, once Start with camera was pressed on the free plan for an exercise that is not its movement's
- *  starter (21e-iv-b): that it comes with KWAZO Pro, with See KWAZO Pro. */
+/** Under a set's links, once Start with camera was pressed on the free plan for an exercise that is not one of
+ *  the 20 free (63h): that it comes with KWAZO Pro, with See KWAZO Pro. */
 export function CameraProSaid({ run }: { run: WorkoutRun }) {
   const { exercise } = setOf(run);
   return (

@@ -30,6 +30,11 @@
   "energy": {
     "compendium": "02024"
   },
+  "lifts": {
+    "count": 48909,
+    "page": "https://strengthlevel.com/strength-standards/plank",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Plank",

@@ -44,6 +44,7 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Barbell Sots Press",
@@ -344,6 +345,5 @@
         0.952
       ]
     ]
-  },
-  "starter": true
+  }
 }
