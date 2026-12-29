@@ -28,4 +28,7 @@
   (5) before its merge the same real videos are read on the phone both ways and count the same, and the camera's lag is measured
   before and after. Read that day: the phone's own model has read 92 wide videos of the 330 in `test/phone-points` (236 tall, 2
   square), and `cameraRules.test.ts` already holds which way is down for a picture turned 90 and 270.
+- **Added to 53q-ii the same day, Kd's own:** the phone shown turning, a small moving picture with its line, in three places (the
+  exercise's page before Start; before a camera exercise in a workout; between two exercises of a workout when the way changes,
+  spoken by the coach too, and nothing said when it stays the same). The coach's new lines are recorded by Kd, as every line is.
 - **Next in this folder:** 53q-i.

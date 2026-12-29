@@ -14,6 +14,15 @@ What was done: `handoff/2026-12-29-phone-on-its-side-plan.md`.
 - 2026-12-29 · **Which way an exercise wants is worked out from its real videos** (the body wider than it is tall), never typed
   by hand, and Kd is not asked exercise by exercise. The same *"go"*.
 
+- 2026-12-29 · **The member is shown the phone turning before they press Start** (53q-ii). Kd: *"before user cliks start button in the
+  exercises direct page for a exercise requiring flat i think a animation like thing where phone needs to be flat should be shown
+  samw for workout"*. A small moving picture of a phone turning onto its side, with the line, on the exercise's own page before
+  Start and before a camera exercise in a workout. By "flat" he means laid on its side, the picture wide (asked; *"yes"*).
+- 2026-12-29 · **A workout mixes both ways, and says so only when the way changes.** Kd: *"there could be multiple workout one after
+  another eoth different one like vertcal flat"*. Between two exercises, when the next wants the other way, the screen shows the
+  moving picture and "Turn your phone on its side." or "Stand your phone upright.", and the coach says it, at the moment the
+  coach already says where the phone goes; the way staying the same, nothing is said. Put to him so: *"yes"*.
+
 ## Order of work
 
 - 2026-12-29 · **53q is exercise folder 1's next work**, in two jobs, the screen first (53q-i), then each exercise's own way and
