@@ -168,7 +168,8 @@ function SecondTrial({ onMade, onShut }) {
     <section className="c-card c-stack-s" style={{ padding: 16 }} aria-label="A second free trial for one owner">
       <h3 className="c-s15 c-w6 m-0">A second free trial for one owner</h3>
       <p className="c-s14 c-t2 m-0">
-        For an owner who has had a free trial: their second business, or one whose trial ended. It gives {GYM_TRIAL_DAYS} days and works for that owner only.
+        For an owner who has had a free trial and opens a second business. It gives {GYM_TRIAL_DAYS} days and works for that owner only. If a business&apos;s own trial
+        ended, you can also press Start trial again on Businesses: that needs no code.
       </p>
       {made !== null ? (
         <Made

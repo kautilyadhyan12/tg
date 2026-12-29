@@ -4,7 +4,7 @@
 //
 // THE WORST THING THIS JOB COULD DO: a code Kd made for one owner gives a free trial to somebody
 // else, or works twice. The first test is that.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { normaliseSecondTrialCode, trialPersonKey } from "@app/shared";
@@ -13,6 +13,7 @@ import { loadConfig } from "../src/config.js";
 import { sha256Hex } from "../src/modules/auth/tokens.js";
 import {
   SECOND_TRIAL_CODE_DAYS,
+  firstLettersOf,
   makeSecondTrialCode,
   saveSecondTrialCode,
   showSecondTrialCode,
@@ -165,11 +166,11 @@ d("the second-trial code (real Postgres)", () => {
     expect(body(refused).error).toBe("trial_already_used");
     return { owner, second };
   };
-  /** Kd runs the tool for this address. */
+  /** Kd makes one for this address on his admin page (`admin.businesses.test.ts` has the page's own address). */
   const kdMakesCode = async (email: string): Promise<string> => {
     const code = makeSecondTrialCode();
     codesMade.push(sha256Hex(code));
-    await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code) });
+    await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code), firstLetters: firstLettersOf(code), note: "", pressId: randomUUID() });
     return code;
   };
   const body = (res: Res) => JSON.parse(res.body) as { error?: string; message?: string; outcome?: string };
@@ -334,9 +335,10 @@ d("the second-trial code (real Postgres)", () => {
     const owner = await makeOwner();
     const hashes = [sha256Hex(makeSecondTrialCode()), sha256Hex(makeSecondTrialCode())];
     codesMade.push(...hashes);
-    expect((await saveSecondTrialCode(sql, { email: owner.email.toUpperCase(), codeHash: hashes[0] ?? "" }))?.hasAccount).toBe(true);
+    const kept = { firstLetters: "ABC", note: "" };
+    expect((await saveSecondTrialCode(sql, { email: owner.email.toUpperCase(), codeHash: hashes[0] ?? "", ...kept, pressId: randomUUID() }))?.hasAccount).toBe(true);
     const nobody = `${TAG}${run}nobody${randomBytes(3).toString("hex")}@gmail.com`;
-    const saved = await saveSecondTrialCode(sql, { email: nobody, codeHash: hashes[1] ?? "" });
+    const saved = await saveSecondTrialCode(sql, { email: nobody, codeHash: hashes[1] ?? "", ...kept, pressId: randomUUID() });
     if (saved === null) throw new Error("the code was not kept");
     expect(saved.hasAccount).toBe(false);
     const days = (saved.expiresAt.getTime() - Date.now()) / 86_400_000;

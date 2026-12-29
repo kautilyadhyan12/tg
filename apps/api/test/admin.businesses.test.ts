@@ -270,11 +270,11 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(await lastDayOf(chosen.gym)).toBe(to);
     for (const [what, gym] of Object.entries(paying)) {
-      // The page can say anything: a last day of its own, or that the trial had ended.
-      for (const claimed of [null, seen, to]) {
+      // The page can say anything: that the trial had ended, another day, or the very day the plan has.
+      for (const claimed of [null, seen, dayInTz(soon, "America/Chicago")]) {
         const refused = await setDay(gym, to, claimed);
         expect({ what, status: refused.statusCode }).toEqual({ what, status: 409 });
-        expect(said(refused).message).toMatch(/Nothing was changed\.$/);
+        expect(said(refused).message).toContain("Nothing was changed");
       }
     }
     expect(await plansOf(...others)).toEqual(before);

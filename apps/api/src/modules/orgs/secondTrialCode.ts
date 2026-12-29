@@ -30,13 +30,13 @@ export const firstLettersOf = (code: string): string => code.slice(0, 3);
  *  account with that address exists yet. Null: this press (`pressId`) has made its code already. */
 export async function saveSecondTrialCode(
   sql: Sql | TransactionSql,
-  input: { email: string; codeHash: string; firstLetters?: string; note?: string; pressId?: string },
+  input: { email: string; codeHash: string; firstLetters: string; note: string; pressId: string },
 ): Promise<{ expiresAt: Date; hasAccount: boolean } | null> {
   const rows = await sql<{ expires_at: Date; has_account: boolean }[]>`
     INSERT INTO second_trial_codes (code_hash, person_hash, first_letters, note, batch_id, batch_number, expires_at)
     VALUES (${input.codeHash},
             encode(sha256(convert_to(trial_person_key(${input.email}), 'UTF8')), 'hex'),
-            ${input.firstLetters ?? null}, ${input.note ?? ""}, ${input.pressId ?? null}, ${input.pressId === undefined ? null : 1},
+            ${input.firstLetters}, ${input.note}, ${input.pressId}, 1,
             now() + ${SECOND_TRIAL_CODE_DAYS} * INTERVAL '1 day')
     ON CONFLICT (batch_id, batch_number) DO NOTHING
     RETURNING expires_at,
