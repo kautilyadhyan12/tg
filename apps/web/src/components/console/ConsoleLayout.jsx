@@ -22,6 +22,7 @@ import { attentionLines, bellLabel, countText, menuCounts, moreCount, seesAnyPar
 import { AttentionContext, useAttentionRead } from '../../pages/console/useAttention';
 import MenuCount from './MenuCount';
 import RailMore from './RailMore';
+import RailTip from './RailTip';
 import SetupTag from './SetupTag';
 import { usePaymentSetup } from '../../pages/console/usePaymentSetup';
 import SearchField from './ConsoleSearch';
@@ -72,7 +73,7 @@ function MenuTop({ org, fallback, slim, onPress }) {
   const does = slim ? 'Expand menu' : 'Collapse menu';
   const Arrows = slim ? ChevronsRight : ChevronsLeft;
   return (
-    <button type="button" className="c-switcher" title={does} aria-label={`${title}. ${does}`} aria-expanded={!slim} onClick={onPress} data-testid="menu-top">
+    <button type="button" className="c-switcher" title={slim ? undefined : does} data-tip={does} aria-label={`${title}. ${does}`} aria-expanded={!slim} onClick={onPress} data-testid="menu-top">
       <span className="c-gymicon">
         <Building2 size={20} />
       </span>
@@ -89,11 +90,25 @@ function MenuTop({ org, fallback, slim, onPress }) {
   );
 }
 
+/** The top of the menu before a business is chosen. */
+function RailTitle({ name, slim }) {
+  if (!slim) return <div className="c-rail-title">{name}</div>;
+  return (
+    <div className="c-rail-title" data-tip={name}>
+      <span className="c-gymicon">
+        <Building2 size={20} aria-hidden="true" />
+      </span>
+      <span className="sr-only">{name}</span>
+    </div>
+  );
+}
+
 /** One line of the menu on a computer. */
 function RailLink({ page, dot }) {
   const Icon = PAGE_ICONS[page.key];
+  const tip = dot?.type === SetupTag ? `${page.label} · Set up` : page.label;
   return (
-    <NavLink to={page.to} end={page.end} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
+    <NavLink to={page.to} end={page.end} data-tip={tip} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
       <Icon size={18} />
       <span className="c-ell">{page.label}</span>
       {dot}
@@ -196,6 +211,7 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
         aria-current={onAccount ? 'page' : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
+        data-tip={[name || 'Your account', role].filter(Boolean).join(' · ')}
         onClick={() => setOpen((was) => !was)}
       >
         <span className={withTone(name, 'c-rail-av')} aria-hidden="true">
@@ -436,7 +452,7 @@ function ConsoleShell({ look, children }) {
   // is never folded away: arriving on it shows its group open for this visit only, and the
   // device keeps their choice.
   const [folded, setFolded] = useState(() => readFolded(deviceStore()));
-  const [slim, turnMenu] = useSlimMenu(deviceStore());
+  const { slim, named, turn: turnMenu } = useSlimMenu(deviceStore());
   const current = menu?.pages.find((p) => pathname === p.to || (!p.end && pathname.startsWith(`${p.to}/`))) ?? null;
   const currentGroup = current?.group ?? null;
   // Settings is a line of its own at the menu's foot (33d-i): being on it opens no group.
@@ -496,10 +512,10 @@ function ConsoleShell({ look, children }) {
   );
 
   return (
-    <div className={`c-console t-${look}${slim ? ' c-slim' : ''}`}>
+    <div className={`c-console t-${look}${slim ? ' c-slim' : ''}${slim && named ? ' c-slim-named' : ''}`}>
       {/* ── The menu, on a computer ─────────────────────────────────────────── */}
       <aside ref={railRef} className="c-rail" data-testid="console-rail">
-        {menu ? <MenuTop org={org} fallback={consoleName} slim={slim} onPress={turnMenu} /> : <div className="c-rail-title">{consoleName}</div>}
+        {menu ? <MenuTop org={org} fallback={consoleName} slim={slim} onPress={turnMenu} /> : <RailTitle name={consoleName} slim={slim} />}
 
         {menu ? (
           <nav aria-label="Console" className="c-rail-box">
@@ -510,7 +526,7 @@ function ConsoleShell({ look, children }) {
                 <RailGroup
                   key={group.key}
                   group={group}
-                  folded={isFolded(group.key)}
+                  folded={!slim && isFolded(group.key)}
                   onToggle={() => toggleGroup(group.key)}
                   dot={mark}
                 />
@@ -530,6 +546,7 @@ function ConsoleShell({ look, children }) {
           </>
         )}
       </aside>
+      {slim && !named ? <RailTip railRef={railRef} /> : null}
 
       <main className={`c-main ${partClass(currentGroup)}`}>
 

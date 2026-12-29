@@ -64,7 +64,7 @@ export default function RailMore({ railRef, listRef, footRef, pages, onShown }) 
     box.scrollTo({ top: end - next <= 60 ? end : next, behavior: calm ? 'auto' : 'smooth' });
   };
   return (
-    <button ref={strip} type="button" className="c-rail-more" tabIndex={-1} aria-hidden="true" onClick={press} data-testid="rail-more">
+    <button ref={strip} type="button" className="c-rail-more" tabIndex={-1} aria-hidden="true" data-tip={shown} onClick={press} data-testid="rail-more">
       {/* The names need the menu's whole width: the slim menu says More. */}
       <span className="c-ell c-rail-more-names">{shown}</span>
       <span className="c-rail-more-short">More</span>

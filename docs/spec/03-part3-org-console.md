@@ -8648,10 +8648,15 @@ stands.
   names the parts further down ("Money, Community, Manage"), and a press goes on; at the end it is gone and its room stays
   empty, so nothing moves under the finger. It is for the mouse and the thumb: the keys bring each line into sight by
   themselves. At 1920 × 950 the whole menu shows.
-- **The slim menu.** Pressing the business's name at the top of the menu, or its two arrows, makes the menu 128 px wide, each
-  page a picture over its name; pressing it again makes it wide. The groups, the counts, folding, Settings and the foot are
-  the same. A tablet held upright (768 to 1023 wide, 600 tall or more) opens slim and anything wider opens wide; this device
-  keeps a change for each of the two by itself (`slimMenu.js`). Your organisations is under the person's name at the foot.
+- **The collapsed menu.** Pressing the business's name at the top of the menu, or its two arrows, collapses the menu, and
+  pressing it again opens it. Collapsed it is one column 72 px wide with everything centred on the same line: each page its
+  picture, its name beside the pointer or the keys (`RailTip`), what waits on the picture's corner, and a thin line where a
+  group's heading was; every page shows, folded or not. On a tablet's width, or where nothing can point (touch), it is 112
+  px and each name is under its picture. A tablet held upright (768 to 1023 wide, 600 tall or more) opens collapsed and
+  anything wider opens whole; this device keeps a change for each of the two by itself (`slimMenu.js`). Your organisations
+  is under the person's name at the foot.
+- **Edges.** In the open menu every line, the strip, Settings and the person's name start and end at the same place, and the
+  scroll bar keeps to the menu's own edge.
 - **A window under 600 tall**: the whole menu scrolls and its foot stays over it.
 - **A notice above the page** is one line on a computer, its button and its close on the same line. Its words are 128 letters
   or fewer beside a button and 145 without one, which `planNotices.render.test.jsx` holds.

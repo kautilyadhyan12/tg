@@ -52,16 +52,33 @@ describe('what each width shows', () => {
     expect(declarations('.c-main', COMPUTER)['margin-left']).toBe(declarations('.c-rail', COMPUTER).width);
   });
 
-  it('the slim menu has every page’s name, and the page starts where it ends', () => {
+  it('the collapsed menu: the page starts where it ends, and everything in it is centred on one line', () => {
     const slim = declarations('.c-slim .c-rail', COMPUTER);
-    expect(parseInt(slim.width, 10)).toBeLessThanOrEqual(130);
-    expect(declarations('.c-slim .c-main', COMPUTER)['margin-left']).toBe(slim.width);
-    // A picture over its name: the name is never hidden, and a long one takes a second line.
-    expect(declarations('.c-slim .c-rail .c-nav', COMPUTER)).toMatchObject({ 'flex-direction': 'column', height: 'auto', 'min-height': '44px' });
-    expect(declarations('.c-slim .c-rail .c-nav > .c-ell', COMPUTER)).toMatchObject({ 'white-space': 'normal' });
-    root.walkRules(/\.c-slim .*\.c-nav > \.c-ell/, (rule) => rule.walkDecls('display', (d) => expect(d.value).not.toBe('none')));
-    // The way to open it again stays in sight at every height.
-    root.walkRules(/c-switcher-arrows/, (rule) => rule.walkDecls('display', (d) => expect(d.value).not.toBe('none')));
+    expect(slim.width).toBe('var(--rail-w)');
+    expect(declarations('.c-slim .c-main', COMPUTER)['margin-left']).toBe('var(--rail-w)');
+    expect(parseInt(declarations('.c-slim', COMPUTER)['--rail-w'], 10)).toBeLessThanOrEqual(80);
+    expect(parseInt(declarations('.c-slim-named', COMPUTER)['--rail-w'], 10)).toBeLessThanOrEqual(120);
+    // The menu, its list and its foot each centre what they hold, with the same room on both sides.
+    for (const box of ['.c-slim .c-rail', '.c-slim .c-rail-nav', '.c-slim .c-rail-group', '.c-slim .c-rail-list', '.c-slim .c-rail-foot']) {
+      expect(declarations(box, COMPUTER)['align-items'], box).toBe('center');
+    }
+    expect(slim.padding).toMatch(/^\d+px 0 \d+px$/);
+    expect(declarations('.c-slim .c-rail-nav', COMPUTER)).toMatchObject({ margin: '0', padding: '0', 'scrollbar-width': 'none' });
+    for (const tile of ['.c-slim .c-rail .c-nav', '.c-slim .c-rail-more', '.c-slim .c-rail .c-rail-me']) {
+      expect(declarations(tile, COMPUTER), tile).toMatchObject({ width: 'var(--rail-tile)', 'justify-content': 'center' });
+    }
+  });
+
+  it('collapsed, a page’s name is under its picture by touch and still read out where only the picture shows', () => {
+    expect(declarations('.c-slim-named .c-rail .c-nav', COMPUTER)).toMatchObject({ 'flex-direction': 'column', height: 'auto' });
+    expect(parseInt(declarations('.c-slim-named .c-rail .c-nav', COMPUTER)['min-height'], 10)).toBeGreaterThanOrEqual(44);
+    expect(declarations('.c-slim-named .c-rail .c-nav > .c-ell', COMPUTER)).toMatchObject({ 'white-space': 'normal' });
+    root.walkRules(/\.c-slim.*(\.c-nav > \.c-ell|c-switcher-arrows|c-rail-you$)/, (rule) => rule.walkDecls('display', (d) => expect(d.value, rule.selector).not.toBe('none')));
+  });
+
+  it('in the open menu a line is as wide as Settings under the list, its scroll bar in the menu’s own edge', () => {
+    const edge = declarations('.c-rail', COMPUTER).padding.split(' ')[1];
+    expect(declarations('.c-rail-nav')).toMatchObject({ margin: `0 -${edge} 0 -6px`, 'scrollbar-gutter': 'stable' });
   });
 
   it('the menu’s foot, with Settings, stays in sight: beside the list, and over it in a window under 600 px tall', () => {

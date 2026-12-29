@@ -46,6 +46,7 @@
 .t-dark {
   --rail-bg: #0D0C0B;
   --rail-line: #211E1B;
+  --rail-divide: #3E3935;
   --rail-t1: #F3F3F3;
   --rail-t2: #CCCCCB;
   --rail-t3: #AFAEAE;
@@ -135,6 +136,7 @@
 .t-light {
   --rail-bg: #FFFFFF;
   --rail-line: #EBEAE9;
+  --rail-divide: #D3CFCA;
   --rail-t1: #191613;
   --rail-t2: #3F3A35;
   --rail-t3: #534E48;
@@ -337,8 +339,10 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0 -6px;
-  padding: 0 6px;
+  /* The scroll bar keeps to the menu's edge, so a line is as wide as the ones above and under the list. */
+  margin: 0 -14px 0 -6px;
+  padding: 0 0 0 6px;
+  scrollbar-gutter: stable;
 }
 .c-rail-group {
   display: flex;
@@ -681,7 +685,7 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 12px 12px 8px;
+    padding: 12px 14px 8px 12px;
     overflow: hidden;
     background: var(--rail-bg);
     border-right: 1px solid var(--rail-line);
@@ -760,6 +764,8 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 @media (min-width: 768px) and (max-height: 599px) {
   .c-rail {
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding-right: 0;
     padding-bottom: 0;
     /* The foot lies over the last lines: Tab stops above it. */
     scroll-padding-bottom: 148px;
@@ -769,6 +775,7 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   }
   .c-rail-nav {
     flex: 1 0 auto;
+    margin-right: 0;
     overflow: visible;
   }
   .c-rail-foot {
@@ -823,130 +830,229 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   }
 }
 
-/* The slim menu (33d-i): each page is its picture with its name under it, so the page beside it has the room. A tablet held
-   upright opens with it, and pressing the top of the menu turns it on or off on any computer or tablet (`slimMenu.js`).
-   The groups, their counts and the foot are the same. */
+/* The collapsed menu (33d-i): one column, everything in it centred on the same line. On a computer it is pictures, and a
+   page's name comes up beside the pointer (`RailTip`); on a tablet or by touch each name is under its picture
+   (`c-slim-named`). A thin line stands where a group's heading was. Which of the two menus shows is `slimMenu.js`'s. */
+.c-rail-tip {
+  position: fixed;
+  left: calc(var(--rail-w, 72px) + 8px);
+  z-index: 60;
+  transform: translateY(-50%);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--t1);
+  color: var(--page);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
 @media (min-width: 768px) {
+  .c-slim {
+    --rail-w: 72px;
+    --rail-tile: 44px;
+  }
+  .c-slim-named {
+    --rail-w: 112px;
+    --rail-tile: 100px;
+  }
   .c-slim .c-rail {
-    width: 128px;
-    padding: 10px 6px 6px;
+    width: var(--rail-w);
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0 8px;
+    scrollbar-width: none;
   }
   .c-slim .c-main {
-    margin-left: 128px;
+    margin-left: var(--rail-w);
   }
-  .c-slim .c-rail .c-switcher,
-  .c-slim .c-rail .c-rail-me {
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px 2px;
-    text-align: center;
+  .c-slim .c-rail-box {
+    width: 100%;
   }
-  .c-slim .c-rail .c-switcher-text,
-  .c-slim .c-rail .c-rail-you {
-    flex: none;
-    align-self: stretch;
+  .c-slim .c-rail-nav {
+    align-items: center;
     gap: 0;
-  }
-  .c-slim .c-rail .c-switcher-text > :first-child {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .c-slim .c-rail .c-switcher {
-    position: relative;
-  }
-  .c-slim .c-rail .c-switcher-arrows {
-    position: absolute;
-    top: 14px;
-    right: 6px;
-  }
-  .c-slim .c-rail .c-rail-me > svg {
-    display: none;
-  }
-  .c-slim .c-rail .c-nav {
-    position: relative;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    justify-content: center;
-    gap: 2px;
-    height: auto;
-    min-height: 44px;
-    padding: 5px 2px;
-    line-height: 18px;
-    text-align: center;
-  }
-  .c-slim .c-rail .c-nav > .c-ell {
-    flex: none;
-    max-width: 100%;
-    white-space: normal;
-  }
-  .c-slim .c-rail .c-nav > .c-count,
-  .c-slim .c-rail .c-nav > .c-glow-dot {
-    position: absolute;
-    top: 3px;
-    left: calc(50% + 10px);
     margin: 0;
+    padding: 0;
+    scrollbar-width: none;
   }
-  .c-slim .c-rail .c-nav:has(> .c-setup-tag) {
-    flex-wrap: nowrap;
-    padding: 5px 2px;
-  }
-  .c-slim .c-rail .c-nav:has(> .c-setup-tag) > .c-ell {
-    flex: none;
-  }
-  .c-slim .c-rail .c-nav > .c-setup-tag {
-    margin: 2px 0 0;
+  .c-slim .c-rail-group,
+  .c-slim .c-rail-list {
+    align-items: center;
+    gap: 2px;
   }
   .c-slim .c-rail-grp {
-    margin: 0;
-    letter-spacing: 0.02em;
-  }
-  .c-slim .c-rail-grp-btn {
-    gap: 2px;
-    padding: 0 4px;
-  }
-  .c-slim .c-rail-more {
-    justify-content: center;
-    gap: 4px;
-    padding: 0 4px;
-  }
-  .c-slim .c-rail-more-names {
     display: none;
   }
-  .c-slim .c-rail-more-short {
-    display: inline;
+  .c-slim .c-rail-group::before {
+    content: '';
+    width: 24px;
+    height: 1px;
+    margin: 5px 0;
+    background: var(--rail-divide);
   }
-}
-@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
   .c-slim .c-rail .c-nav {
-    gap: 0;
-    min-height: 40px;
-    padding: 3px 2px;
+    position: relative;
+    justify-content: center;
+    width: var(--rail-tile);
+    padding: 0;
   }
-}
-/* A laptop's window: the room goes to the pages. Where the business is and your name are on the bar and the page beside it. */
-@media (min-width: 768px) and (max-height: 799px) {
-  .c-slim .c-rail .c-switcher-text > :nth-child(2) {
-    display: none;
+  .c-slim .c-rail .c-nav > svg {
+    width: 20px;
+    height: 20px;
   }
-  .c-slim .c-rail .c-rail-me {
-    min-height: 44px;
-    padding: 4px 2px;
-  }
-  .c-slim .c-rail .c-rail-you {
+  /* A name that is not shown is still read out. */
+  .c-slim:not(.c-slim-named) .c-rail .c-nav > .c-ell,
+  .c-slim:not(.c-slim-named) .c-rail .c-switcher-text,
+  .c-slim:not(.c-slim-named) .c-rail .c-rail-you {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* What waits sits on the picture's corner. */
+  .c-slim .c-rail .c-nav > .c-count {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 3px);
+    min-width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0 5px;
+    box-shadow: 0 0 0 2px var(--rail-bg);
+  }
+  .c-slim .c-rail .c-nav > .c-glow-dot,
+  .c-slim:not(.c-slim-named) .c-rail .c-nav > .c-setup-tag {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 8px);
+    width: 8px;
+    min-width: 0;
+    height: 8px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--rail-warn);
+    color: transparent;
+    box-shadow: 0 0 0 2px var(--rail-bg);
+  }
+
+  .c-slim .c-rail .c-switcher {
+    flex-direction: column;
+    gap: 3px;
+    width: 52px;
+    padding: 6px 0 3px;
+  }
+  .c-slim .c-rail-title {
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  .c-slim .c-rail-foot {
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding-top: 8px;
+  }
+  .c-slim .c-rail-more {
+    justify-content: center;
+    gap: 4px;
+    width: var(--rail-tile);
+    padding: 0;
+  }
+  .c-slim .c-rail-more-end {
+    width: 100%;
+  }
+  .c-slim .c-rail-more-names {
+    display: none;
+  }
+  .c-slim .c-rail .c-rail-me {
+    justify-content: center;
+    width: var(--rail-tile);
+    min-height: 44px;
+    padding: 0;
+  }
+  .c-slim .c-rail .c-rail-me > svg {
+    display: none;
+  }
+
+  /* With its names, on a tablet or by touch. */
+  .c-slim-named .c-rail .c-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 3px;
+    height: auto;
+    min-height: 52px;
+    padding: 6px 2px;
+    line-height: 17px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-nav > .c-ell {
+    flex: none;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .c-slim-named .c-rail .c-nav > .c-setup-tag {
+    margin: 1px 0 0;
+  }
+  .c-slim-named .c-rail .c-switcher {
+    width: var(--rail-tile);
+    padding: 8px 4px 4px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-switcher-text {
+    flex: none;
+    align-self: stretch;
+  }
+  .c-slim-named .c-rail .c-switcher-text > :first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 19px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .c-slim-named .c-rail .c-switcher-text > :nth-child(2),
+  .c-slim-named .c-rail .c-rail-you > :nth-child(2) {
+    display: none;
+  }
+  .c-slim-named .c-rail-more-short {
+    display: inline;
+  }
+  .c-slim-named .c-rail .c-rail-me {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 2px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-rail-you {
+    flex: none;
+    align-self: stretch;
+  }
+}
+/* With a mouse the pictures stand closer: 36 px, so a full-size monitor shows them all, and 40 where there is room for it. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .c-slim:not(.c-slim-named) .c-rail .c-nav {
+    height: 40px;
+    min-height: 0;
+    padding: 0;
+  }
+  .c-slim .c-rail-more {
+    min-height: 26px;
+  }
+}
+@media (min-width: 768px) and (max-height: 1039px) and (hover: hover) and (pointer: fine) {
+  .c-slim:not(.c-slim-named) .c-rail .c-nav {
+    height: 36px;
+  }
 }
 @media (min-width: 768px) and (max-height: 599px) {
   .c-slim .c-rail {
     padding-bottom: 0;
-    scroll-padding-bottom: 148px;
   }
 }
 

@@ -400,7 +400,7 @@ describe('New, in the bar across the top (spec Part 3 §17.11)', () => {
   });
 });
 
-describe('pressing the business’s name at the top of the menu makes it slim, and wide again (Kd, 2026-12-29)', () => {
+describe('pressing the business’s name at the top of the menu collapses it, and opens it again (Kd, 2026-12-29)', () => {
   const top = () => screen.getByTestId('menu-top');
   const slim = () => document.querySelector('.c-console').classList.contains('c-slim');
   const pages = () => hrefs(screen.getByTestId('console-rail')).sort();
@@ -431,10 +431,45 @@ describe('pressing the business’s name at the top of the menu makes it slim, a
     expect(slim()).toBe(false);
   });
 
-  it('a tablet held upright opens slim, and what is chosen there is not the computer’s choice', async () => {
+  it('collapsed, a folded group’s pages show too: its heading is not there to open it, and it is folded again after', async () => {
+    window.localStorage.setItem('kwazo.console.folded', JSON.stringify(['money']));
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    const sell = () => within(screen.getByTestId('console-rail')).queryByRole('link', { name: 'Sell' });
+    expect(sell()).toBeNull();
+    fireEvent.click(top());
+    expect(sell()).not.toBeNull();
+    fireEvent.click(top());
+    expect(sell()).toBeNull();
+  });
+
+  it('collapsed on a computer, what the pointer is on is named beside it, and nothing once it leaves', async () => {
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    const rail = screen.getByTestId('console-rail');
+    const over = (el) => fireEvent(el, new Event('pointerover', { bubbles: true }));
+    over(within(rail).getByRole('link', { name: 'Leads' }));
+    expect(screen.queryByTestId('rail-tip')).toBeNull();
+    fireEvent.click(top());
+    // Every line, the way back, Settings and you: whatever is only a picture has its name.
+    for (const el of within(rail).getAllByRole('link')) {
+      over(el.querySelector('svg'));
+      expect(screen.getByTestId('rail-tip').textContent, el.textContent).toBe(el.querySelector('.c-ell').textContent);
+    }
+    over(top());
+    expect(screen.getByTestId('rail-tip').textContent).toBe('Expand menu');
+    over(rail.querySelector('.c-rail-av'));
+    expect(screen.getByTestId('rail-tip').textContent).toBe('Jordan Hayes · Owner');
+    fireEvent(rail, new Event('pointerleave'));
+    expect(screen.queryByTestId('rail-tip')).toBeNull();
+    over(top());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('rail-tip')).toBeNull();
+  });
+
+  it('a tablet held upright opens slim with its names, and what is chosen there is not the computer’s choice', async () => {
     windowIs(true);
     await openMore('owner', [...ROLE_PRIVILEGES.owner]);
     expect(slim()).toBe(true);
+    expect(document.querySelector('.c-console').classList.contains('c-slim-named')).toBe(true);
     fireEvent.click(top());
     expect(slim()).toBe(false);
     await again();
