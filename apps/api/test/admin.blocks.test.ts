@@ -839,6 +839,17 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     expect((await byApple(other.apple, elsewhere())).statusCode).toBe(200);
   });
 
+  it("an address an open account uses is never said to be blocked with no account, though its mailbox's other one is", async () => {
+    const other = await makePerson("Two", sam.email.replace("@", "+two@"));
+    await block(sam, "spam");
+    await deleteAndPurge(sam);
+    const used = await people(`search=${encodeURIComponent(other.email)}`);
+    expect({ kept: used.kept, found: used.people.map((p) => p.id) }).toEqual({ kept: null, found: [other.userId] });
+    // The blocked address itself is still found, and the other account still signs in.
+    expect((await people(`search=${encodeURIComponent(sam.email)}`)).kept).toMatchObject({ email: sam.email, reason: "spam" });
+    expect((await byCode(other.email)).statusCode).toBe(200);
+  });
+
   it("What you did lists each block with its reason and note, and each unblock; the reason and the note go with the account", async () => {
     await sql`DELETE FROM audit_log WHERE actor_user_id = ${admin.userId} AND action LIKE 'admin.%block%'`;
     await block(sam, "terms", "posted a stranger's phone number");

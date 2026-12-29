@@ -97,8 +97,11 @@ export async function tellOnce(sql: Sql, blockId: string, now: () => Date, send:
 // then for BLOCKED_SIGN_IN_KEEP_DAYS as the hashes the purge wrote; and so does one an Undo this change let go of
 // (`auth/blockedKeys.ts`). Found by the address, however it is spelled, as a sign-in finds it.
 
-/** Why this address is still blocked with no account to show for it, and until when; null where it is not. */
+/** Why this address is still blocked with no account to show for it, and until when; null where it is not, or where an open account
+ *  has exactly this address, though it is the same mailbox as the blocked one. */
 export async function keptBlock(sql: SqlOrTx, email: string): Promise<{ reason: BlockReason; until: Date } | null> {
+  const inUse = await sql<{ one: number }[]>`SELECT 1 AS one FROM users WHERE email = ${email} AND status = 'active'`;
+  if (inUse.length > 0) return null;
   const rows = await sql<{ reason: string; until: Date }[]>`
     SELECT b.reason, u.deleted_at + make_interval(days => ${BLOCKED_SIGN_IN_KEEP_DAYS}) AS until
     FROM users u JOIN person_blocks b ON b.user_id = u.id AND b.ended_at IS NULL
