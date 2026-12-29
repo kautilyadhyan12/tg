@@ -75,8 +75,9 @@ export async function countUnused(sql: Sql, now: Date): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
-/** For What you did. The note Kd typed is read from the codes, never copied here: where it can name somebody, it goes when their
- *  account does (`privacy/repo.ts`, `deleteAddressKeyedRows`). */
+/** For What you did. The note Kd typed is read from the codes, never copied here, so that it goes from both: with the account
+ *  whose free trial the code started, or that it was made for, and on a code nobody used some days after it was cancelled or ran
+ *  out (`privacy/repo.ts`, `deleteAddressKeyedRows` and `emptyOldCodeNotes`). */
 async function noteMade(tx: TransactionSql, adminId: string, pressId: string, count: number): Promise<void> {
   await tx`
     INSERT INTO audit_log (actor_user_id, action, target_type, target_id, meta)

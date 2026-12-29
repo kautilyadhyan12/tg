@@ -41,3 +41,8 @@ export const DPDP_RETENTION_MS = DPDP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
  *  privacy.export.test.ts pins it against real dates. */
 export const CONSENT_PROOF_RETENTION_YEARS = 6;
 export const CONSENT_PROOF_RETENTION_DAYS = CONSENT_PROOF_RETENTION_YEARS * 365 + 2;
+
+/** The note Kd writes beside a free trial code (14d) can name whoever it is for. On a code nobody used it is linked to no
+ *  account, so no person's deletion reaches it: it is emptied this many days after the code was cancelled or its last day
+ *  passed, long enough for him to see what it was. */
+export const UNUSED_CODE_NOTE_KEEP_DAYS = 30;

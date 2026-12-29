@@ -10,6 +10,7 @@
 //
 // Every statement is keyed by the owning userId (R3.2). The whole set runs
 // inside ONE transaction per user (§5.2), supplied by the caller.
+import { UNUSED_CODE_NOTE_KEEP_DAYS } from "../../retention.js";
 import type { Sql, TransactionSql } from "postgres";
 import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
 
@@ -530,6 +531,18 @@ export async function deleteExpiredWebsiteReports(sql: Sql, now: Date): Promise<
   const rows = await sql<{ id: string }[]>`
     DELETE FROM website_reports
     WHERE created_at <= ${now}::timestamptz - make_interval(days => ${WEBSITE_REPORT_KEEP_DAYS})
+    RETURNING id`;
+  return rows.length;
+}
+
+/** The note on a free trial code nobody used (14d), UNUSED_CODE_NOTE_KEEP_DAYS after it was cancelled or its last day passed, and the
+ *  code itself where it ran out. A used code's note goes with the account whose free trial it started
+ *  (`deleteAddressKeyedRows`). */
+export async function emptyOldCodeNotes(sql: Sql, now: Date): Promise<number> {
+  const rows = await sql<{ id: string }[]>`
+    UPDATE second_trial_codes SET note = '', code_locked = NULL
+    WHERE used_at IS NULL AND (note <> '' OR code_locked IS NOT NULL)
+      AND LEAST(cancelled_at, expires_at) <= ${now}::timestamptz - make_interval(days => ${UNUSED_CODE_NOTE_KEEP_DAYS})
     RETURNING id`;
   return rows.length;
 }
