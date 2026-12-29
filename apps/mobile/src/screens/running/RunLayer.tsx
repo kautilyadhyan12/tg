@@ -133,6 +133,8 @@ interface RunLayerValue {
   run: LiveRun | null;
   units: Units;
   done: RunDone;
+  /** The run just saved is still on its own page over the tabs, until Done (21o). */
+  savedOpen: boolean;
   clearDone: () => void;
   /** Android refused to start the run after 3, 2, 1: the Running page says so. Cleared at the next Start,
    *  when somebody else signs in, and when the Running page is left. */
@@ -373,6 +375,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
       run: shownRun,
       units,
       done,
+      savedOpen: keptOpen !== null,
       clearDone: () => {
         setDone(null);
       },
@@ -381,7 +384,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
         setStartFailed(false);
       },
     }),
-    [start, shownRun, units, done, startFailed],
+    [start, shownRun, units, done, keptOpen, startFailed],
   );
 
   const barUp = shownRun !== null && counting === null && !shown;
@@ -1115,20 +1118,29 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
               </View>
             </View>
             <View style={styles.summaryActions}>
-              <Button kind={waits ? "main" : "plain"} label="Done" onPress={onDone} style={styles.grow} />
+              {/* Each in a half of its own: a button that came beside another, the phone drew narrower than it. */}
+              <View style={styles.grow}>
+                <Button wide kind={waits ? "main" : "plain"} label="Done" onPress={onDone} />
+              </View>
               {refused === undefined ? null : (
-                <Button
-                  label="Try again"
-                  say={`Send ${name} again`}
-                  busy={sending}
-                  onPress={() => {
-                    setSending(true);
-                    void outbox?.retryRefused(run.runId).then(() => outbox.send()).then(() => { setSending(false); });
-                  }}
-                  style={styles.grow}
-                />
+                <View style={styles.grow}>
+                  <Button
+                    wide
+                    label="Try again"
+                    say={`Send ${name} again`}
+                    busy={sending}
+                    onPress={() => {
+                      setSending(true);
+                      void outbox?.retryRefused(run.runId).then(() => outbox.send()).then(() => { setSending(false); });
+                    }}
+                  />
+                </View>
               )}
-              {onServer ? <Button icon="shareUp" label="Share" say={`Share ${name}`} onPress={() => { setSharing(true); }} style={styles.grow} /> : null}
+              {onServer ? (
+                <View style={styles.grow}>
+                  <Button wide icon="shareUp" label="Share" say={`Share ${name}`} onPress={() => { setSharing(true); }} />
+                </View>
+              ) : null}
             </View>
           </View>
         ) : (

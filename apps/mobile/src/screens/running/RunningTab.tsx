@@ -203,9 +203,11 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   // With no run to show and none waiting, the runs that couldn't be saved are counted: never an empty box (L3).
   const refusedHere = lastRun === null && waitingHere === 0 ? view.refused.length : 0;
   const saidUnderStart = ((said !== null || batteryOn) && !pressedBox) || layer.done !== null || view.refused.length > 0;
+  // Not while the saved run's own page lies over this one (21o): moved then, the page grew under it (the records came), and
+  // Done landed with the line half under START.
   useEffect(() => {
-    if (saidUnderStart) showEnd();
-  }, [saidUnderStart, said, layer.done, showEnd]);
+    if (saidUnderStart && !layer.savedOpen) showEnd();
+  }, [saidUnderStart, said, layer.done, layer.savedOpen, showEnd]);
 
   // The page moved up by what of it lies below six tenths of the screen, under START.
   const showUnderBox = useCallback(() => {

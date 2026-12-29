@@ -5390,12 +5390,15 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   Cloudflare R2 (Stage 4 item 4). `GET /v1/library/media/<sha256>.<webp|mp4|m4a>` (the voice, `.m4a`: §12.6, 53k), signed in: 400 for any other name; 404 for a file no
   live, retired or hidden exercise names, one the server does not hold, or one whose bytes are not its name's sha256 and what its
   ending says (logged by its name alone); 304 to a phone that holds it; kept a year. A server without the files answers 404 and
-  the phone keeps the app's own picture.
+  the phone keeps the picture's own plain wall and floor.
 - **The check.** One exercise's picture or clip is never named by a second, and a clip and its picture are one shape; the phone's
   reading takes a picture or clip it cannot read as none.
 - **The phone.** It fetches a picture with the person's token the first time its exercise is shown, keeps it only when its
   sha256 is its name, in the documents folder under that name (the app's content, nobody's data, so it is kept for everybody on
-  the phone), and never asks again. Until then, and for an exercise with none, the app's picture of its kind is shown. The
+  the phone), and never asks again. Until then its own plain wall and floor stand alone (on its page its small picture where that
+  has come), never another exercise's photo; the app's picture of its kind is only for an exercise with none (21o; Kd,
+  2026-12-29). What the screen shows large is fetched in a line of its own, ahead of the lists' small pictures (four at a time)
+  and a workout's files. The
   exercise's page shows its picture whole under the top buttons, its own edge colour from the top of the phone and to both sides,
   the name under it; the card fits it whole beside the small muscle box, the kind word on a dark backing; My Workout, Saved
   workouts, the calendar's day and the workout's sets show it small. The workout screen's big picture changes in 62b, with the
@@ -5421,7 +5424,7 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   the new exercise's clip, its picture while the clip is still coming, and never the last one's.
 - **The page:** the clip over the picture, the same box; a pause button at the band's foot on the side away from KWAZO ("Pause the
   clip" / "Play the clip"). With the phone's Remove animations on it waits for Play, and nothing moves before that setting is read.
-  The page and a workout show the clip by one rule: once the exercise's own picture has come (it is small and comes first).
+  The page and a workout show the clip by one rule: once the clip has come, over the exercise's own picture or its plain wall and floor.
 - **A workout:** the exercise's own picture whole at the top on its own grey, the top's buttons above it, the clip over it, the
   line above the name and the name under it (`workoutPictureHeight`: its shape at the phone's width, at most 29 % of the screen's
   height, never under 160); an exercise with no picture of its own keeps the band of 64a-ii. In a rest it is the exercise coming up
