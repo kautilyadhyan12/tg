@@ -1,0 +1,327 @@
+{
+  "id": "seated_cable_row",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "lower_traps",
+      "teres_major"
+    ],
+    "also": [
+      "rear_delts",
+      "infraspinatus",
+      "biceps",
+      "brachialis",
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "lower_back",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ]
+  },
+  "equipment": [
+    "cable_machine"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Seated Cable Row",
+      "otherNames": [
+        "Cable row",
+        "Seated row",
+        "Low cable row",
+        "Seated low row"
+      ],
+      "about": "You sit at a cable machine with your feet on its plates and pull a handle to your waist. The cable keeps your back muscles working all the way there and all the way back.",
+      "steps": [
+        "Sit on the bench with your feet on the foot plates and your knees slightly bent.",
+        "Lean forward from your hips with a flat back and take the handle in both hands.",
+        "Sit up tall with your arms straight, your chest up and your shoulders down. Tighten your abs.",
+        "Pull your shoulder blades back, then breathe out and pull the handle to your waist, your elbows close to your body.",
+        "Squeeze your shoulder blades together for a second. Stay almost upright.",
+        "Breathe in and let your arms straighten slowly, for 2 to 3 seconds. Let your shoulders stretch forward, but do not round your lower back.",
+        "After the last rep, lean forward from your hips to put the weight down slowly."
+      ],
+      "mistakes": [
+        {
+          "id": "body_swings",
+          "says": "Body swings back and forth, so your lower back and the swing do the work. Stay almost upright and use less weight."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds as you reach forward, which strains it. Keep it flat and let only your shoulders stretch."
+        },
+        {
+          "id": "shoulders_shrug",
+          "says": "Shoulders lift towards your ears, so the top of your shoulders does the work instead of your back. Keep them down."
+        },
+        {
+          "id": "pulls_with_arm",
+          "says": "Pulling with your arms only, so your biceps tire before your back. Pull your shoulder blades back first."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows out wide with a narrow handle, which takes the work off your lats. Keep them close to your body."
+        },
+        {
+          "id": "knees_locked",
+          "says": "Knees locked straight, which strains your hamstrings and lower back. Keep them slightly bent."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning far back at the end of the pull, which arches your lower back too much. Finish sitting tall."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy, so your reps get short. Choose one you can pull all the way without swinging."
+        },
+        {
+          "id": "short_range",
+          "says": "Stopping short, so your back misses part of the work. Pull to your waist and let your arms straighten every time."
+        },
+        {
+          "id": "yanked_forward",
+          "says": "Weight yanks you forward, which can round your back. Take 2 to 3 seconds to let your arms straighten."
+        },
+        {
+          "id": "head_drops",
+          "says": "Looking down or pushing your chin forward, which strains your neck. Look straight ahead."
+        }
+      ],
+      "cautions": [
+        "Begin light and add weight little by little, so your lower back can get used to it.",
+        "If you have a lower back problem, keep your body fully upright, or choose a row with a pad for your chest."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Cable Straight Back Seated Row",
+      "url": "https://exrx.net/WeightExercises/BackGeneral/CBStraightBackSeatedRow"
+    },
+    {
+      "name": "PureGym, Exercises: Seated Cable Row",
+      "url": "https://www.puregym.com/exercises/back/rows/seated-cable-row/"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Seated Row",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/48/seated-row/"
+    }
+  ],
+  "clip": {
+    "file": "8b6c7531e40d9ad24e9f00b81c5100404d52c072df55b45e734b105b90e5d87e.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 230047,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#DEDED9",
+        "#DEDFDA",
+        "#E3E3E2",
+        "#E7E7E7",
+        "#E8E8E8",
+        "#E8E9E8",
+        "#E7E8E8",
+        "#E4E8E7",
+        "#CBCCCC"
+      ],
+      "right": [
+        "#DEDED9",
+        "#DEDFDA",
+        "#E3E3E2",
+        "#E7E7E7",
+        "#E8E8E8",
+        "#E8E9E8",
+        "#E7E8E8",
+        "#E4E8E7",
+        "#CBCCCC"
+      ]
+    }
+  },
+  "picture": {
+    "file": "88a17ffb81c9fe7b8fbfd18f476cf4d16b22c936eb50489921cbb3604a98609e.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 40826,
+    "ground": "#D3D3D4",
+    "wall": {
+      "left": [
+        "#D3D3D4",
+        "#D3D3D4",
+        "#D3D3D5",
+        "#D3D3D5",
+        "#D3D3D4",
+        "#D3D3D5",
+        "#D3D3D5",
+        "#D3D3D5",
+        "#D1D1D3"
+      ],
+      "right": [
+        "#D3D3D4",
+        "#D3D3D4",
+        "#D3D3D5",
+        "#D3D3D5",
+        "#D3D3D4",
+        "#D3D3D5",
+        "#D3D3D5",
+        "#D3D3D5",
+        "#D1D1D3"
+      ]
+    },
+    "small": {
+      "file": "c29e5c8ee30c3caf77a327e9876817be9baea94cb91e1cca90c748e1948e743d.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 7078
+    }
+  },
+  "tracked": {
+    "file": "d5cdb7a37749fe86c6d9d461b8b3f614955e54928c762361335db907458ba7a1.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 26190,
+    "points": [
+      [
+        0.722,
+        0.245
+      ],
+      [
+        0.732,
+        0.217
+      ],
+      [
+        0.735,
+        0.216
+      ],
+      [
+        0.739,
+        0.215
+      ],
+      [
+        0.728,
+        0.216
+      ],
+      [
+        0.729,
+        0.215
+      ],
+      [
+        0.73,
+        0.214
+      ],
+      [
+        0.767,
+        0.229
+      ],
+      [
+        0.754,
+        0.224
+      ],
+      [
+        0.732,
+        0.275
+      ],
+      [
+        0.727,
+        0.276
+      ],
+      [
+        0.801,
+        0.399
+      ],
+      [
+        0.738,
+        0.376
+      ],
+      [
+        0.757,
+        0.623
+      ],
+      null,
+      [
+        0.64,
+        0.591
+      ],
+      null,
+      [
+        0.611,
+        0.593
+      ],
+      null,
+      [
+        0.615,
+        0.56
+      ],
+      null,
+      [
+        0.623,
+        0.558
+      ],
+      null,
+      [
+        0.705,
+        0.787
+      ],
+      [
+        0.668,
+        0.736
+      ],
+      [
+        0.504,
+        0.758
+      ],
+      [
+        0.5,
+        0.698
+      ],
+      [
+        0.324,
+        0.923
+      ],
+      [
+        0.35,
+        0.824
+      ],
+      [
+        0.308,
+        0.969
+      ],
+      [
+        0.326,
+        0.89
+      ],
+      [
+        0.238,
+        0.837
+      ],
+      [
+        0.265,
+        0.762
+      ]
+    ]
+  },
+  "starter": true
+}

@@ -1,0 +1,334 @@
+{
+  "id": "bar_facing_burpee",
+  "status": "live",
+  "kind": "cardio",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lower_chest",
+      "upper_chest",
+      "front_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "calves"
+    ],
+    "also": [
+      "soleus"
+    ],
+    "steady": [
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "rhomboids",
+      "middle_traps"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "never",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02020"
+  },
+  "text": {
+    "en": {
+      "name": "Bar-Facing Burpee",
+      "otherNames": [
+        "Burpee over the bar"
+      ],
+      "about": "You face a barbell on the floor, drop until your chest and thighs touch the floor, get up, jump over the bar and turn round to face it again. It works your whole body and raises your heart rate quickly.",
+      "steps": [
+        "Lay a barbell with bumper plates flat on a dry floor that is not slippery. Leave clear space on both sides of it.",
+        "Stand facing the bar with your feet hip-width apart, your toes about 30 cm from the plates.",
+        "Bend down and put your hands on the floor, shoulder-width apart, about 30 cm in front of your toes.",
+        "Jump or step your feet back and lower your chest and thighs to the floor.",
+        "Push up with your abs tight, keeping your body in a straight line.",
+        "Jump or step your feet in towards your hands. Land with your whole foot down and your knees in line with your toes.",
+        "Stand up tall, then jump over the bar with both feet together.",
+        "Land on both feet with your knees slightly bent, then turn round to face the bar. That is one rep.",
+        "With the camera, jump over the bar on every rep. A step over it is not counted."
+      ],
+      "mistakes": [
+        {
+          "id": "hips_sag",
+          "says": "Hips sag or your lower back arches as you push up, which strains your back. Squeeze your glutes and tighten your abs."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Keep them about 45 degrees from your body."
+        },
+        {
+          "id": "chest_not_down",
+          "says": "Chest and thighs do not touch the floor, so the rep is short. Lower all the way every time."
+        },
+        {
+          "id": "lands_on_bar",
+          "says": "Landing on the bar, which can make you fall or hurt your ankle. Jump high enough to clear the plates."
+        },
+        {
+          "id": "one_foot_jump",
+          "says": "Jumping off one foot, which makes it easier to stumble. Take off and land with both feet."
+        },
+        {
+          "id": "landing_locked",
+          "says": "Landing with straight legs, which jars your knees and back. Bend your knees as you land."
+        },
+        {
+          "id": "jumps_early",
+          "says": "Jumping before you have stood up, so you lose power and balance. Stand tall first, then jump."
+        },
+        {
+          "id": "turns_slowly",
+          "says": "Slow or clumsy turns, which cost time and lead to mistakes. Turn with small, controlled steps."
+        },
+        {
+          "id": "head_drops",
+          "says": "Head drops as you push up, which strains your neck. Keep it in line with your back."
+        },
+        {
+          "id": "rushing",
+          "says": "Going too fast to stay in control, so your landings get sloppy. Slow down, above all when you are tired."
+        }
+      ],
+      "cautions": [
+        "Learn it in stages: a plain burpee first, then one with a small hop over a line on the floor, then one over a light or empty bar.",
+        "Never use metal plates. They can roll and are harder to clear.",
+        "Stop when you are too tired to push up in a straight line or to land well.",
+        "If you have knee, hip, ankle, shoulder or back problems, or are pregnant, check with a doctor or physiotherapist before doing jump exercises."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Burpee",
+      "url": "https://www.crossfit.com/essentials/the-burpee"
+    }
+  ],
+  "clip": {
+    "file": "27b045a0da746625c34e7d1cedffe626bb2a154ccb9f05331370df4e193eacd3.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 348713,
+    "seconds": 7.83,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#DCDADC",
+        "#D9D9DC",
+        "#DCDADC",
+        "#DCDADC",
+        "#DCDADC",
+        "#DDDBDD",
+        "#DBDADC",
+        "#D9D9DA",
+        "#DBDADC"
+      ],
+      "right": [
+        "#DCDADC",
+        "#DCDBDD",
+        "#DEDCDD",
+        "#DDDBDD",
+        "#DDDBDD",
+        "#DCDADC",
+        "#DBDADC",
+        "#DCDADC",
+        "#DBDADC"
+      ]
+    },
+    "floor": {
+      "at": 488,
+      "colour": "#959697"
+    }
+  },
+  "picture": {
+    "file": "6bf3fc04383b8046dcdf4612855854822583c18a086b413304bc5a50850f082d.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 24006,
+    "ground": "#DCDADC",
+    "wall": {
+      "left": [
+        "#DCDADC",
+        "#DCDBDC",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDADC",
+        "#DBDADC",
+        "#DCDADC"
+      ],
+      "right": [
+        "#DCDADC",
+        "#DCDADC",
+        "#DCDBDD",
+        "#DCDBDC",
+        "#DCDBDD",
+        "#DCDBDC",
+        "#DCDADC",
+        "#DBDADC",
+        "#DCDADC"
+      ]
+    },
+    "floor": {
+      "at": 532,
+      "colour": "#9D9B9E"
+    },
+    "small": {
+      "file": "05593d56626c04eb965e9f05804dfc7747421836abc7435fff15722e2f811c69.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3290
+    }
+  },
+  "tracked": {
+    "file": "5f53a16c53123004877e2d3ea5576bba16a5b3c1e92c802934a5f112a33cc256.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 13742,
+    "points": [
+      [
+        0.455,
+        0.628
+      ],
+      [
+        0.462,
+        0.613
+      ],
+      [
+        0.462,
+        0.611
+      ],
+      [
+        0.461,
+        0.608
+      ],
+      [
+        0.461,
+        0.613
+      ],
+      [
+        0.461,
+        0.611
+      ],
+      [
+        0.46,
+        0.61
+      ],
+      [
+        0.453,
+        0.587
+      ],
+      [
+        0.452,
+        0.595
+      ],
+      [
+        0.445,
+        0.628
+      ],
+      [
+        0.445,
+        0.627
+      ],
+      [
+        0.392,
+        0.58
+      ],
+      [
+        0.395,
+        0.606
+      ],
+      null,
+      [
+        0.359,
+        0.711
+      ],
+      null,
+      [
+        0.369,
+        0.82
+      ],
+      [
+        0.388,
+        0.78
+      ],
+      [
+        0.386,
+        0.833
+      ],
+      [
+        0.39,
+        0.784
+      ],
+      [
+        0.388,
+        0.823
+      ],
+      [
+        0.384,
+        0.784
+      ],
+      [
+        0.383,
+        0.819
+      ],
+      [
+        0.274,
+        0.619
+      ],
+      [
+        0.271,
+        0.646
+      ],
+      [
+        0.191,
+        0.704
+      ],
+      [
+        0.181,
+        0.726
+      ],
+      [
+        0.108,
+        0.737
+      ],
+      [
+        0.079,
+        0.76
+      ],
+      [
+        0.095,
+        0.727
+      ],
+      [
+        0.06,
+        0.749
+      ],
+      [
+        0.115,
+        0.798
+      ],
+      [
+        0.085,
+        0.834
+      ]
+    ]
+  },
+  "starter": true
+}

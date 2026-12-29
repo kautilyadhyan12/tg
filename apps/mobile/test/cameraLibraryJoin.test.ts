@@ -404,7 +404,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
 
   it("65g: a lift the camera counts only with the weight in the hand nearer the phone is one hand a set, never half each side within one", () => {
     const nearHand = CAMERA_EXERCISES.filter((e) => inNearHand(e.side) && e.libraryId !== null);
-    expect(nearHand.map((e) => e.libraryId).sort()).toEqual(["dumbbell_squat_snatch", "kettlebell_snatch", "one_handed_kettlebell_swing"]);
+    expect(nearHand.map((e) => e.libraryId).sort()).toEqual(["dumbbell_squat_snatch", "kettlebell_snatch", "one_arm_kettlebell_row", "one_handed_kettlebell_swing"]);
     for (const e of nearHand) {
       const set = LIBRARY.find((l) => l.id === e.libraryId)?.set;
       expect([set?.changeHandsEachSet, set?.eachSide, set?.sidesTakeTurns], String(e.libraryId)).toEqual([true, false, false]);
@@ -423,11 +423,37 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(e !== null && "movement" in e.counts ? e.counts.movement.name : null).toBe(movement);
   });
 
+  // 65l: the four rows and the burpee. Two rows are done bent over and two sat at a machine, each pair one movement: a mixed-up join would count
+  // a member's rows by the other pair's rules, which count nothing of theirs, or show them the other's clip.
+  const SIXTY_FIVE_L = [
+    ["bar_facing_burpee", "bar-facing-burpee", "Bar-Facing Burpee", "burpee"],
+    ["bent_over_barbell_row", "bent-over-barbell-row", "Bent-Over Barbell Row", "bent-over-row"],
+    ["one_arm_kettlebell_row", "one-arm-kettlebell-row", "One-Arm Kettlebell Row", "bent-over-row"],
+    ["plate_loaded_low_row", "plate-loaded-low-row", "Plate-Loaded Low Row", "seated-row"],
+    ["seated_cable_row", "seated-cable-row", "Seated Cable Row", "seated-row"],
+  ] as const;
+
+  it.each(SIXTY_FIVE_L)("65l, the worst thing: %s opens its own camera file on its own movement, never another row's", (libraryId, key, name, movement) => {
+    expect(LIBRARY.find((l) => l.id === libraryId)?.text.en.name, `${libraryId} is in the Library`).toBe(name);
+    const e = cameraFor(libraryId, "reps");
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id]).toEqual([key, name, libraryId, libraryId]);
+    expect(e !== null && "movement" in e.counts ? e.counts.movement.name : null).toBe(movement);
+  });
+
+  it("65l: one starter for each of the three movements, the ones their camera jobs chose (Kd's go, 2026-12-28)", () => {
+    expect(SIXTY_FIVE_L.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual(["bar_facing_burpee", "one_arm_kettlebell_row", "seated_cable_row"]);
+  });
+
+  it("65l: the kettlebell row's page says how to keep the bell in the hand nearer the phone when hands change: at a bench, turning round is not enough", () => {
+    expect(LIBRARY.find((l) => l.id === "one_arm_kettlebell_row")?.text.en.steps.at(-1)).toMatch(/other end of the bench.*hand nearer your phone/);
+  });
+
   // The first characters of the names of each exercise's clip, picture, small picture and question picture, written here once they were looked
   // at beside its name (the three flat bench presses' questions have no lines, so nothing else tells a twin's apart)
   // (62d, 2026-12-24: all made again with KWAZO on the wall behind the person): a clip swapped with a twin's is caught, and one made
   // again is looked at and written here again.
   const LOOKED_AT: readonly (readonly [string, string, string, string, string])[] = [
+    ["bar_facing_burpee", "27b045a0", "6bf3fc04", "05593d56", "5f53a16c"],
     ["barbell_back_squat", "48dd2dde", "fa91a86a", "415bf002", "667a84b6"],
     ["barbell_clean_and_jerk", "8931328a", "ce9fd5b2", "643506a7", "a1cb9c2a"],
     ["barbell_curl", "fdd63094", "10877f0c", "c0864ff9", "37072b58"],
@@ -450,6 +476,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["barbell_sumo_deadlift_high_pull", "d43f4a31", "ad7da2db", "56639135", "0507a62c"],
     ["barbell_thruster", "774fa6fc", "8e36584e", "9ebf6223", "6a1df2fd"],
     ["barbell_zercher_squat", "59ec41a7", "8b9144c5", "816553b9", "1e14fda8"],
+    ["bent_over_barbell_row", "fc1bc90b", "994a4aa6", "9d93bee3", "3b129da3"],
     ["cable_preacher_curl", "439a875f", "3a3c81ae", "a172a638", "5a7ac0e1"],
     ["calf_raise", "c27ed331", "178e6f4d", "50d51734", "1d733d20"],
     ["close_grip_kettlebell_floor_press", "16239f5a", "36ad44a1", "0d48b948", "dc445046"],
@@ -486,13 +513,16 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["kettlebell_snatch", "1854b754", "9f039864", "4bfff646", "c35b5368"],
     ["kettlebell_thruster", "591e0a9f", "bd5c7a13", "f6eb45a9", "a5d962c5"],
     ["lying_ez_bar_triceps_extension", "5cd5c38a", "3863d148", "5a1af623", "3ec90be9"],
-    ["one_handed_kettlebell_swing", "e4f2ad8b", "8820fd6d", "5041f2f6", "08b87779"],
-    ["prisoner_squat", "d563ad5a", "894897f8", "a7bbdf7e", "377a0d79"],
-    ["pvc_front_squat", "11dfe689", "e685105c", "6bf8df17", "88239c2f"],
     ["machine_chest_fly", "8b2a5aa7", "5087dc35", "f84f55c4", "8fbf6554"],
     ["machine_chest_press", "08e8a4c9", "9bb201d1", "8b6d1860", "9f40a028"],
+    ["one_arm_kettlebell_row", "66302cdb", "a40ba584", "a4215581", "9a115de1"],
+    ["one_handed_kettlebell_swing", "e4f2ad8b", "8820fd6d", "5041f2f6", "08b87779"],
+    ["plate_loaded_low_row", "3aaf6d1c", "1af611e6", "826dbe82", "b2adb895"],
+    ["prisoner_squat", "d563ad5a", "894897f8", "a7bbdf7e", "377a0d79"],
+    ["pvc_front_squat", "11dfe689", "e685105c", "6bf8df17", "88239c2f"],
     ["pvc_overhead_squat", "762a89f7", "986f2b2a", "f1d9aec6", "bc3973e9"],
     ["pvc_snatch_grip_deadlift", "451c769c", "04a4377a", "48b853a7", "02e81c67"],
+    ["seated_cable_row", "8b6c7531", "88a17ffb", "c29e5c8e", "d5cdb7a3"],
     ["seated_dumbbell_curl", "6be5d2f1", "96d9d671", "38462291", "3e67a75b"],
     ["smith_machine_hip_thrust", "d4185819", "e2aebde1", "96f395b7", "6409ffea"],
     ["smith_machine_split_squat", "82777de5", "35e35967", "cc668859", "5404a9d5"],

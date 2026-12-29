@@ -134,11 +134,12 @@ describe("the tags, on every exercise's own picture and every shape of phone", (
     expect(hiding.filter((h) => !h.endsWith("hides 1"))).toEqual([]);
   });
 
-  // By eye on each picture (54t-iii's walk: the Dumbbell Squat Snatch's Range pointed at the empty hand held out in front).
+  // By eye on each picture (54t-iii's walk: the Dumbbell Squat Snatch's Range pointed at the empty hand held out in front; 65l: the kettlebell
+  // row's bell is drawn to the hip, no hand raised, and its Range had no tag at all).
   it("the worst thing here: an exercise of one hand a set is pointed at on the arm that holds the weight, never the empty one", () => {
     const LEFT = { hands: 15, elbows: 13 };
     const RIGHT = { hands: 16, elbows: 14 };
-    const HOLDS = { dumbbell_squat_snatch: RIGHT, kettlebell_push_press: LEFT, kettlebell_snatch: RIGHT, one_handed_kettlebell_swing: LEFT };
+    const HOLDS = { dumbbell_squat_snatch: RIGHT, kettlebell_push_press: LEFT, kettlebell_snatch: RIGHT, one_arm_kettlebell_row: RIGHT, one_handed_kettlebell_swing: LEFT };
     const oneHand = entries.filter((e) => e.set.changeHandsEachSet === true);
     expect(oneHand.map((e) => e.id).sort()).toEqual(Object.keys(HOLDS).sort());
     for (const [id, arm] of Object.entries(HOLDS)) {

@@ -185,8 +185,9 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
         }
       }
     }
-    // Those whose heads were cut, the kettlebell deadlift's by its hair alone, 65e's floor press lying across its picture, and no other.
-    expect([...moved].sort()).toEqual(["close_grip_kettlebell_floor_press", "hip_extension_45_degree", "kettlebell_deadlift"]);
+    // Those whose heads were cut, the kettlebell deadlift's by its hair alone, 65e's floor press lying across its picture, 65l's burpee at the
+    // top of its push-up, and no other.
+    expect([...moved].sort()).toEqual(["bar_facing_burpee", "close_grip_kettlebell_floor_press", "hip_extension_45_degree", "kettlebell_deadlift"]);
   });
 
   it("65e: the three flat bench presses, shown with no lines: the lifter, measured on the pictures, is whole in the room on every phone", () => {

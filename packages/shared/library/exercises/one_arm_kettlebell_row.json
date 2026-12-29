@@ -1,0 +1,342 @@
+{
+  "id": "one_arm_kettlebell_row",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "rear_delts"
+    ],
+    "also": [
+      "biceps",
+      "brachialis",
+      "brachioradialis",
+      "forearm_flexors",
+      "teres_major",
+      "infraspinatus"
+    ],
+    "steady": [
+      "lower_traps",
+      "lower_back",
+      "obliques",
+      "transverse_abdominis",
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ]
+  },
+  "equipment": [
+    "kettlebell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "changeHandsEachSet": true,
+    "start": {
+      "sets": 4,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "One-Arm Kettlebell Row",
+      "otherNames": [
+        "Single-arm kettlebell row",
+        "Kettlebell row",
+        "KB row"
+      ],
+      "about": "You lean on a bench with one hand and pull a kettlebell to your hip with the other. The bench takes some of your weight off your lower back, so you can think about your back muscles, one side at a time.",
+      "steps": [
+        "Stand facing the end of a bench with your feet hip to shoulder-width apart, the kettlebell on the floor beside one foot.",
+        "Push your hips back, bend your knees slightly and put your free hand on the bench. With no bench, rest it on your front thigh.",
+        "Lean forward with a flat back, about halfway between upright and level with the floor, or a little lower.",
+        "Take the handle with your palm facing your body and let your arm hang straight down.",
+        "Take a breath, tighten your abs and pull your shoulder down, away from your ear.",
+        "Breathe out and pull the bell to your hip, leading with your elbow and keeping it close to your side.",
+        "Stop when your upper arm is level with your back. Squeeze for a moment, your shoulders square to the floor.",
+        "Breathe in and lower the bell slowly, for 2 to 3 seconds, until your arm is straight.",
+        "Do the whole set with one hand, then the next set with the other.",
+        "With the camera, when you change hands, go to the other end of the bench and face the other way, so the kettlebell is still in the hand nearer your phone."
+      ],
+      "mistakes": [
+        {
+          "id": "torso_twists",
+          "says": "Body twists to lift the bell, which takes the work off your back. Keep your shoulders and hips square to the floor."
+        },
+        {
+          "id": "shoulders_shrug",
+          "says": "Shoulder lifts towards your ear, so the top of your shoulder does the work instead of your back. Keep it down."
+        },
+        {
+          "id": "pulls_with_arm",
+          "says": "Pulling with your hand and biceps, which tires your arm before your back. Think of your hand as a hook and pull with your elbow."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, which puts the load on your spine. Keep your back flat and your hips back, or use a lighter bell."
+        },
+        {
+          "id": "rises_as_pulls",
+          "says": "Standing up as you pull, which turns the row into a jerk. Keep your back at the same angle."
+        },
+        {
+          "id": "uses_momentum",
+          "says": "Jerking the bell up, which takes the work off your back. Slow down and use a lighter bell."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbow points out to the side, which strains your shoulder. Keep it close to your body."
+        },
+        {
+          "id": "short_range",
+          "says": "Half reps, which miss the stretch and the squeeze. Go from a straight arm up to your hip every time."
+        },
+        {
+          "id": "dropping_bell",
+          "says": "Bell drops on the way down, so you lose half the work. Take 2 to 3 seconds to lower it."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bell too heavy, which twists your body. Choose one you can pull while staying square to the floor."
+        }
+      ],
+      "cautions": [
+        "Pick the bell up and put it down by pushing your hips back with a flat back.",
+        "Stop if you feel sharp pain in your lower back, shoulder or elbow.",
+        "If you have a lower back or shoulder problem, ask a coach or physiotherapist first and begin with a light bell."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "Nuffield Health, How to: Kettlebell Row",
+      "url": "https://www.nuffieldhealth.com/articles/fitness/how-to-kettlebell-row"
+    },
+    {
+      "name": "PureGym, Exercises: Single Arm Dumbbell Row",
+      "url": "https://www.puregym.com/exercises/back/rows/single-arm-dumbbell-row/"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Bent-over Row",
+      "url": "https://exrx.net/WeightExercises/BackGeneral/DBBentOverRow"
+    }
+  ],
+  "clip": {
+    "file": "66302cdb2850cd7b169a612ebf41b5f4ba944375962d5ab9b074543d779a2b32.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 199117,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D7D7D8",
+        "#DBDBDB",
+        "#DFE0DF",
+        "#DCDEDB",
+        "#DDDDDA",
+        "#DDDCD9",
+        "#CBCAC7",
+        "#E7E6E5",
+        "#EDEDED"
+      ],
+      "right": [
+        "#D7D7D8",
+        "#DBDBDB",
+        "#DFE0DF",
+        "#DCDEDB",
+        "#DDDDDA",
+        "#DDDCD9",
+        "#CBCAC7",
+        "#E7E6E5",
+        "#EDEDED"
+      ]
+    }
+  },
+  "picture": {
+    "file": "a40ba58444f07e3a7ac07c6d3fa72f83fc4b5b74d8e06dcd2cd10a1253b4a94f.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 35442,
+    "ground": "#D7D7D8",
+    "wall": {
+      "left": [
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D6D6D7",
+        "#D7D7D8",
+        "#D7D7D8"
+      ],
+      "right": [
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D7D7D8",
+        "#D6D6D7",
+        "#D7D7D8",
+        "#D7D7D8"
+      ]
+    },
+    "small": {
+      "file": "a421558186a11d1b30f4ca4d2c2f5f12a1bbf05ad12b2323b449b167c2af801c.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 5638
+    }
+  },
+  "tracked": {
+    "file": "9a115de1b41516da1717775cb3ad3eb358400cb019faa0fdb1db886ff68cdc7d.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 17836,
+    "points": [
+      [
+        0.764,
+        0.306
+      ],
+      [
+        0.772,
+        0.285
+      ],
+      [
+        0.77,
+        0.284
+      ],
+      [
+        0.769,
+        0.283
+      ],
+      [
+        0.766,
+        0.284
+      ],
+      [
+        0.76,
+        0.281
+      ],
+      [
+        0.754,
+        0.279
+      ],
+      [
+        0.725,
+        0.276
+      ],
+      [
+        0.711,
+        0.271
+      ],
+      [
+        0.739,
+        0.318
+      ],
+      [
+        0.729,
+        0.314
+      ],
+      [
+        0.616,
+        0.356
+      ],
+      [
+        0.529,
+        0.311
+      ],
+      [
+        0.641,
+        0.468
+      ],
+      [
+        0.306,
+        0.352
+      ],
+      [
+        0.715,
+        0.564
+      ],
+      [
+        0.396,
+        0.471
+      ],
+      [
+        0.76,
+        0.58
+      ],
+      [
+        0.408,
+        0.504
+      ],
+      [
+        0.76,
+        0.579
+      ],
+      [
+        0.436,
+        0.5
+      ],
+      [
+        0.74,
+        0.572
+      ],
+      [
+        0.436,
+        0.488
+      ],
+      [
+        0.279,
+        0.482
+      ],
+      [
+        0.186,
+        0.471
+      ],
+      [
+        0.357,
+        0.606
+      ],
+      [
+        0.273,
+        0.644
+      ],
+      [
+        0.3,
+        0.753
+      ],
+      [
+        0.252,
+        0.821
+      ],
+      [
+        0.269,
+        0.774
+      ],
+      [
+        0.226,
+        0.848
+      ],
+      [
+        0.41,
+        0.798
+      ],
+      [
+        0.381,
+        0.857
+      ]
+    ]
+  },
+  "starter": true
+}
