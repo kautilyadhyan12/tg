@@ -861,6 +861,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21n-i. [ ] **A fast start and a lighter download**: the phone measured first, on a sheet every later job runs again; a page's code loaded when it is first used, the payment library's website code and the 14 unused font files out of the app, a size check at every store build; each change kept only if the sheet shows it saves.
       - 21n-ii. [ ] **Pages show at once**: a page's last answer kept on the phone for its own person, shown at once and read again behind, and not asked again within a short time; only the person's own numbers on the phone's files, nothing of another person's or a business's; all of it gone at sign-out.
       - 21n-iii. [ ] **Smooth screens and a limit on storage**: the three slowest screens of 21n-i's sheet put right and measured again; the map's, the pictures' and the web view's own stores at set sizes, so the whole app stays under 200 MB on a member's phone.
+    - 21o. [ ] **The word EXAMPLE off the KWAZO Pro boxes** (Kd, 2026-12-29, `rulings/2026-12-29-no-card-until-pro.md`): the Dashboard, Food, Running, Progress and the rest of 21e-iii's eight places. Feature folder 1; a screen job; `handoff/2026-12-29-no-card-until-pro.md`.
+    - 21p. [ ] **A person with no business sees nothing that is only for a business's members** (Kd, 2026-12-29): Settings draws its Leaderboards part with Hide me for everybody; the job walks the whole app as a person with no business and takes out the rest. Feature folder 1; `handoff/2026-12-29-no-card-until-pro.md`.
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
@@ -1006,6 +1008,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 39c. [x] **Share a meal** — merged 2026-12-07 (PR #763).
     - 39d. [x] **Straight into an Instagram story** — merged 2026-12-08 (PR #767).
     - 39e. [x] **Share's two extra passes** — merged 2026-12-26 (PR #913).
+    - 39f. [ ] **Share on the page where a run is saved** (Kd, 2026-12-29): Share shows only on the Running tab's "is saved." line and the run's own page; a workout's summary already shows it once saved. Feature folder 2; `handoff/2026-12-29-no-card-until-pro.md`.
 43. **What the first testers said** (Kd, 2026-12-20, `rulings/2026-12-20-43-testers-plan.md`; planned with his drawings, feature folder 2's `reviews/2026-12-20-testers-drawing/`, his pictures in its `new/`; `handoff/2026-12-20-43-testers-plan.md` before any plan). Built as drawn, on Opus high, each from its brief in that folder's `reviews/43-briefs/` (`RULES.md` first); in the order Kd gives.
     - 43a. [x] **The Dashboard as drawn** — merged 2026-12-21 (PR #864).
     - 43b. [x] **Setup in four screens, one agreement**, merged 2026-12-21 (PR #865).
@@ -1177,6 +1180,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 62b. [x] **The clip plays** — merged 2026-11-25 (PR #643).
     - 62c. [ ] **Each clip checked against its exercise's camera rules**: once job 54 has that exercise's rules.
     - 62d. [x] **KWAZO on the wall behind the person** — merged 2026-12-24 (PR #890).
+    - 62e. [ ] **An exercise's own picture the first time its page opens** (Kd, 2026-12-29: a new person saw the same picture on every exercise): the app's picture of its kind is drawn until the exercise's own has come; measure first how long that takes on a new install. Exercise folder 2; `handoff/2026-12-29-no-card-until-pro.md`.
 63. **The Exercise Library on the phone** (§13.6; after 60). Split 2026-11-19 by its terminal, after Kd's drawings, in three.
     - 63a. [x] **The Library and an exercise's page** — merged 2026-11-19 (PR #596).
     - 63b. [x] **Find exercises** — merged 2026-11-20 (PR #599).
@@ -1185,6 +1189,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
     - 63f. [x] **The Library's bar stays, and an empty workout says what to do** — merged 2026-12-02 (PR #708).
     - 63g. [x] **Sets and reps on an exercise's page, remembered** — merged 2026-12-02 (PR #713).
+    - 63h. [ ] **The camera free on 20 exercises, and the Library's most common first** (Kd, 2026-12-29, `rulings/2026-12-29-no-card-until-pro.md`): the fixed list of 20 in place of one free exercise for each movement; the Library and its search by how common an exercise is. Exercise folder 2, one job, Opus 5.6 xhigh; its plan is in `handoff/2026-12-29-no-card-until-pro.md`.
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).
