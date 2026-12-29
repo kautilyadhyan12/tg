@@ -206,7 +206,12 @@ d("how each person has the app (real Postgres)", () => {
         else if (entry.name.endsWith(".ts")) {
           const text = readFileSync(new URL(entry.name, dir), "utf8");
           for (const m of text.matchAll(/\.(post|put|patch|delete|route|all)\b(?:<[^(]*>)?\(\s*["'`](\/v1\/admin\/[^"'`]*)/g)) writes.push(`${m[1] ?? ""} ${m[2] ?? ""}`);
-          // Any other way of writing the address (a list, a constant) is not read above, so it is not used.
+          // Any other way of writing an address (`app.route({ url })`, a list, a constant) is not read above: every address in
+          // the admin's own file is one of its calls, and no other file names one.
+          const named = [...text.matchAll(/["'`]\/v1\/admin\/[^"'`]*/g)].length;
+          const called = [...text.matchAll(/\bapp\s*\.(?:get|post|put|patch|delete)\b(?:<[^(]*>)?\(\s*["'`]\/v1\/admin\/[a-z]/g)].length;
+          const prefix = [...text.matchAll(/\.startsWith\("\/v1\/admin\/"\)/g)].length;
+          if (named !== called + prefix) writes.push(`not a plain call: ${entry.name}`);
           if (text.includes("/v1/admin/") && !/modules\/admin\/routes\.ts$/.test(new URL(entry.name, dir).pathname)) writes.push(`elsewhere: ${entry.name}`);
         }
       }
