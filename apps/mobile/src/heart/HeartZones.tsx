@@ -220,8 +220,9 @@ export interface HeartCardProps {
   distanceM: number;
   units: Units;
   /** "summary": the run is not saved yet, so a maximum set now gives it zones; "sending": Save was pressed and the server has
-   *  not answered, so it works the zones out from the maximum it holds then (21o); "saved": zones stay as saved. */
-  when: "summary" | "sending" | "saved";
+   *  not answered, so it works the zones out from the maximum it holds then (21o); "lost": the server would not take the run, or
+   *  it was deleted, so none are to come and none are promised; "saved": zones stay as saved. */
+  when: "summary" | "sending" | "lost" | "saved";
   onSetMax: () => void;
 }
 
@@ -247,7 +248,7 @@ export function HeartCard({ heartAvg, heartMax, line, zones, maxRead, said = nul
           <Figure value={String(heartMax)} label="Max bpm" red />
         </View>
       )}
-      <Txt kind="h3">Heart rate zones</Txt>
+      {zones === null && when === "lost" ? null : <Txt kind="h3">Heart rate zones</Txt>}
       {zones !== null ? (
         <>
           <ZoneBars zones={zones} />
@@ -262,7 +263,7 @@ export function HeartCard({ heartAvg, heartMax, line, zones, maxRead, said = nul
             </Pressable>
           </View>
         </>
-      ) : when !== "saved" ? (
+      ) : when === "lost" ? null : when !== "saved" ? (
         <>
           <Txt kind="small" colour="textSoft">
             {noMaximum

@@ -46,8 +46,8 @@ beforeEach(async () => {
 /** The server: the person's age (null for none) and own maximum, changed by a PUT; a run saved once.
  *  `maxDown`: the maximum's route does not answer (no signal, the server busy). */
 /** `held`: the save's answer waits for it. `heldMax`: the maximum the server works a saved run's zones out from, where it is
- *  not the one the phone was told. */
-function server(age: number | null, own: number | null = null, maxDown = false, more: { held?: Promise<void>; heldMax?: number } = {}) {
+ *  not the one the phone was told; `answers`: it will not take the run (400), or says it was deleted (410). */
+function server(age: number | null, own: number | null = null, maxDown = false, more: { held?: Promise<void>; heldMax?: number; answers?: 400 | 410 } = {}) {
   const saved: SaveRunRequest[] = [];
   const puts: unknown[] = [];
   let mine = own;
@@ -70,6 +70,7 @@ function server(age: number | null, own: number | null = null, maxDown = false, 
       if (body === undefined) return { status: 200, body: { items: [], nextCursor: null, months: [], total: { runs: 0, distanceM: 0 } } };
       const run = saveRunRequestSchema.parse(body);
       if (more.held !== undefined) await more.held;
+      if (more.answers !== undefined) return { status: more.answers, body: { error: "x", message: "No.", requestId: "r1" } };
       saved.push(run);
       // As the api works them out as it takes the run, from the maximum it holds then.
       const heldMax = more.heldMax ?? heartMaxOf(mine, age);
@@ -278,6 +279,21 @@ describe("I set my maximum heart rate once, and my runs show my zones", () => {
     expect(screen.getByText("From a maximum heart rate of 180 bpm.")).toBeTruthy();
     expect(screen.getAllByLabelText(new RegExp(`^Zone 5, Maximum, 162\\+ bpm: ${times[4] ?? ""}`))).toHaveLength(1);
     expect(screen.queryByText("No heart rate zones for this run.")).toBeNull();
+  });
+
+  // The re-check's N1.
+  it.each([
+    [400, "This run couldn't be saved."],
+    [410, "This run was deleted."],
+  ] as const)("a run the server answers %s for is promised no zones: %s", async (answers, words) => {
+    const s = server(40, null, true, { answers });
+    await openRunning(s);
+    await startRunning();
+    await runTenMinutes();
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.getByTestId("heart-card")).toBeTruthy();
+    expect(screen.queryByText(/zones/i)).toBeNull();
   });
 
   it("Save pressed with the maximum read: the zones stay on the page, and are the server's once it has the run", async () => {

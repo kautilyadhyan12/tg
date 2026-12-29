@@ -1093,7 +1093,7 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
             maxRead={heartMaxRead}
             distanceM={sums.distanceM}
             units={units}
-            when={!saved ? "summary" : zonesKnown ? "saved" : "sending"}
+            when={!saved ? "summary" : refused !== undefined || deleted ? "lost" : zonesKnown ? "saved" : "sending"}
             onSetMax={() => {
               setSettingMax(true);
             }}
