@@ -390,10 +390,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "incline-dumbbell-chest-fly", name: "Incline Dumbbell Chest Fly", ...inclineDumbbellChestFlyWithCamera, libraryId: "incline_dumbbell_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "in front" },
   { key: "machine-chest-fly", name: "Machine Chest Fly", ...machineChestFlyWithCamera, libraryId: "machine_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "machine-chest-press", name: "Machine Chest Press", ...machineChestPressWithCamera, libraryId: "machine_chest_press", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
-  { key: "bent-over-barbell-row", name: "Bent-Over Barbell Row", ...bentOverBarbellRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
-  { key: "one-arm-kettlebell-row", name: "One-Arm Kettlebell Row", ...oneArmKettlebellRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "near hand" },
-  { key: "seated-cable-row", name: "Seated Cable Row", ...seatedCableRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
-  { key: "plate-loaded-low-row", name: "Plate-Loaded Low Row", ...plateLoadedLowRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "bent-over-barbell-row", name: "Bent-Over Barbell Row", ...bentOverBarbellRowWithCamera, libraryId: "bent_over_barbell_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "one-arm-kettlebell-row", name: "One-Arm Kettlebell Row", ...oneArmKettlebellRowWithCamera, libraryId: "one_arm_kettlebell_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "near hand" },
+  { key: "seated-cable-row", name: "Seated Cable Row", ...seatedCableRowWithCamera, libraryId: "seated_cable_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "plate-loaded-low-row", name: "Plate-Loaded Low Row", ...plateLoadedLowRowWithCamera, libraryId: "plate_loaded_low_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: "barbell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: "kettlebell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: "barbell_push_jerk", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
@@ -412,7 +412,7 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "barbell-squat-snatch", name: "Barbell Squat Snatch", ...barbellSquatSnatchWithCamera, libraryId: "barbell_squat_snatch", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
   { key: "dumbbell-squat-snatch", name: "Dumbbell Squat Snatch", ...dumbbellSquatSnatchWithCamera, libraryId: "dumbbell_squat_snatch", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free", side: "near hand, dumbbell" },
   { key: "barbell-snatch-balance", name: "Barbell Snatch Balance", ...barbellSnatchBalanceWithCamera, libraryId: "barbell_snatch_balance", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
-  { key: "bar-facing-burpee", name: "Bar-Facing Burpee", ...barFacingBurpeeWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
+  { key: "bar-facing-burpee", name: "Bar-Facing Burpee", ...barFacingBurpeeWithCamera, libraryId: "bar_facing_burpee", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 
