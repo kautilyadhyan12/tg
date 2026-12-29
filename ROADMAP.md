@@ -619,7 +619,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 33b. [x] **The new look, and the Light · Dark · Auto switch** — merged 2026-12-28 (PR #930).
    - 33c-i. [x] **Every page but the money forms uses the new controls** — merged 2026-12-28 (PR #933).
    - 33c-ii. [x] **The money forms use the new controls** — merged 2026-12-29 (PR #935).
-   - 33d. [ ] **Pages that fit the window**: the menu, notices and title block; Members, Classes and Memberships as shorter lines; the calendar's next class; a person's own link opens them on a slow start too (`handoff/2026-12-28-33c-ii.md`). After 33b. Ordinary; Opus high.
+   - 33d-i. [x] **Pages that fit the window: the menu, the notices and the top of every page** — merged 2026-12-29 (PR #941).
+   - 33d-ii. [ ] **Pages that fit the window: the lists and the calendar** (`handoff/2026-12-29-33d-i.md`, "For 33d-ii"). After 33d-i. Ordinary; Opus high.
    - 33e. [ ] **A person's page**: two columns, the payment form under its button, a waiver signed over the whole window with no staff notes in sight. Waits for nothing. Ordinary; Opus high.
    - 33f. [ ] **The words, and the missing next steps**: standard words, one name for one thing, one way to write a date; the website builder keeps answers, Automatic messages as a list. After 33c to 33e. Ordinary; Opus high.
    - 33g. [ ] **Getting in and out**: one business opens straight after signing in; Switch person asks first. Risky; Opus xhigh.

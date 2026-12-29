@@ -43,9 +43,9 @@ export default function BookingRulesLine({ org, orgSlug, privileges, of = 'class
     return own === null ? null : <p className="c-s14 c-t2 m-0">{own}</p>;
   }
   return (
-    <p className="c-s14 c-t2 m-0 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="booking-rules-line">
-      {settings !== null ? <span>{bookingRulesLine(settings, org.orgType, fees)}</span> : null}
-      <PlaceLink to={placeTo(orgSlug, 'bookingRules')} className="c-btn c-btn-s c-btn-sm">
+    <p className="c-s14 c-t2 m-0 flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-2" data-testid="booking-rules-line">
+      {settings !== null ? <span className="min-w-0">{bookingRulesLine(settings, org.orgType, fees)}</span> : null}
+      <PlaceLink to={placeTo(orgSlug, 'bookingRules')} className="c-btn c-btn-s c-btn-sm flex-none">
         Change booking rules
       </PlaceLink>
     </p>

@@ -51,6 +51,56 @@ describe('what each width shows', () => {
     expect(declarations('.c-tabbar', COMPUTER).display).toBe('none');
     expect(declarations('.c-main', COMPUTER)['margin-left']).toBe(declarations('.c-rail', COMPUTER).width);
   });
+
+  it('the collapsed menu: the page starts where it ends, and everything in it is centred on one line', () => {
+    const slim = declarations('.c-slim .c-rail', COMPUTER);
+    expect(slim.width).toBe('var(--rail-w)');
+    expect(declarations('.c-slim .c-main', COMPUTER)['margin-left']).toBe('var(--rail-w)');
+    expect(parseInt(declarations('.c-slim', COMPUTER)['--rail-w'], 10)).toBeLessThanOrEqual(80);
+    expect(parseInt(declarations('.c-slim-named', COMPUTER)['--rail-w'], 10)).toBeLessThanOrEqual(120);
+    // The menu, its list and its foot each centre what they hold, with the same room on both sides.
+    for (const box of ['.c-slim .c-rail', '.c-slim .c-rail-nav', '.c-slim .c-rail-group', '.c-slim .c-rail-list', '.c-slim .c-rail-foot']) {
+      expect(declarations(box, COMPUTER)['align-items'], box).toBe('center');
+    }
+    expect(slim.padding).toMatch(/^\d+px 0 \d+px$/);
+    expect(declarations('.c-slim .c-rail-nav', COMPUTER)).toMatchObject({ margin: '0', padding: '0', 'scrollbar-width': 'none' });
+    for (const tile of ['.c-slim .c-rail .c-nav', '.c-slim .c-rail-more', '.c-slim .c-rail .c-rail-me']) {
+      expect(declarations(tile, COMPUTER), tile).toMatchObject({ width: 'var(--rail-tile)', 'justify-content': 'center' });
+    }
+  });
+
+  it('collapsed, a page’s name is under its picture by touch and still read out where only the picture shows', () => {
+    expect(declarations('.c-slim-named .c-rail .c-nav', COMPUTER)).toMatchObject({ 'flex-direction': 'column', height: 'auto' });
+    expect(parseInt(declarations('.c-slim-named .c-rail .c-nav', COMPUTER)['min-height'], 10)).toBeGreaterThanOrEqual(44);
+    expect(declarations('.c-slim-named .c-rail .c-nav > .c-ell', COMPUTER)).toMatchObject({ 'white-space': 'normal' });
+    root.walkRules(/\.c-slim.*(\.c-nav > \.c-ell|c-switcher-arrows|c-rail-you$)/, (rule) => rule.walkDecls('display', (d) => expect(d.value, rule.selector).not.toBe('none')));
+  });
+
+  it('a page’s title has its one line beside it, on a block that holds the two and nothing after', () => {
+    const block = '.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a))';
+    expect(declarations(block)).toMatchObject({ display: 'flex', 'flex-flow': 'row wrap', 'align-items': 'baseline' });
+    // The small label keeps a line of its own, and a long line under the title may take the next.
+    expect(declarations(`${block} > .c-eyebrow`)).toMatchObject({ flex: '0 0 100%' });
+    expect(declarations(`${block} > .c-sub`)).toMatchObject({ flex: '0 1 auto', 'min-width': '0' });
+  });
+
+  it('in the open menu a line is as wide as Settings under the list, its scroll bar in the menu’s own edge', () => {
+    const rail = declarations('.c-rail', COMPUTER);
+    const [, right, , left] = rail.padding.split(' ');
+    expect(declarations('.c-rail-nav')).toMatchObject({ margin: `0 -${right} 0 -6px`, 'scrollbar-gutter': 'stable' });
+    // A touch screen's scroll bar is thinner: the lines keep their width all the same.
+    const line = `${String(parseInt(rail.width, 10) - 1 - parseInt(left, 10) - parseInt(right, 10))}px`;
+    expect(declarations('.c-rail > *')['max-width']).toBe(line);
+    expect(declarations('.c-rail-nav > *')['max-width']).toBe(line);
+  });
+
+  it('the menu’s foot, with Settings, stays in sight: beside the list, and over it in a window under 600 px tall', () => {
+    expect(declarations('.c-rail-foot')['flex-shrink']).toBe('0');
+    expect(declarations('.c-rail-nav').overflow).toBe('hidden auto');
+    expect(declarations('.c-rail-foot', '(min-width: 768px) and (max-height: 599px)')).toMatchObject({ position: 'sticky', bottom: '0', background: 'var(--rail-bg)' });
+    // The keyboard's line stops above the foot that lies over the list there.
+    expect(parseInt(declarations('.c-rail', '(min-width: 768px) and (max-height: 599px)')['scroll-padding-bottom'], 10)).toBeGreaterThanOrEqual(140);
+  });
 });
 
 describe('the banner above every page reads in both looks', () => {
@@ -382,11 +432,12 @@ describe('the third look', () => {
     expect(declarations('.c-icon-btn')['border-radius']).toBe('999px');
   });
 
-  it('a menu line is 36 px with a mouse and 44 on touch or when the screen cannot tell', () => {
+  it('a menu line is 32 px with a mouse and 44 on touch or when the screen cannot tell', () => {
     expect(declarations('.c-nav').height).toBe('44px');
-    expect(declarations('.c-nav', MOUSE).height).toBe('36px');
+    expect(declarations('.c-nav', MOUSE).height).toBe('32px');
     expect(declarations('.c-rail-grp-btn')['min-height']).toBe('44px');
-    expect(declarations('.c-rail-grp-btn', MOUSE)['min-height']).toBe('32px');
+    expect(declarations('.c-rail-grp-btn', MOUSE)['min-height']).toBe('26px');
+    expect(declarations('.c-rail-more')['min-height']).toBe('44px');
     expect(declarations('.c-utab').height).toBe('44px');
     expect(declarations('.c-utab', MOUSE).height).toBe('36px');
     expect(declarations('.c-menu-row')['min-height']).toBe('44px');

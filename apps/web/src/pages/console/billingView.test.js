@@ -580,11 +580,12 @@ describe('bannerFor', () => {
     expect(b?.text).not.toMatch(/ended|expired/i);
   });
 
-  it('carries one button only, to Plan on the Overview, and only where its sentence sends the reader there', () => {
+  it('carries one button only, to Plan on the Overview, and only where the reader has something to do there', () => {
     // The CTAs §4.2 pairs with each state open a Billing screen that does not exist, so
-    // none is offered. A sentence that names Plan on the Overview carries `place: 'plan'`
-    // (23d), where that card is; one that says "write to us" carries `mailto` (4a-i, a full
-    // free trial, for whoever pays); any other new field has to be added here on purpose.
+    // none is offered. A sentence about the plan or its card carries `place: 'plan'` (23d), where
+    // that card is; one that says "write to us" carries `mailto` (4a-i, a full free trial, for
+    // whoever pays); any other new field has to be added here on purpose. What staff who cannot
+    // manage the plan read is in `planNotices.render.test.jsx`, every role by every notice.
     const trainer = { staffRole: 'trainer', privileges: ['members.read'] };
     const lateBy = (over = {}) => gym({ subscription: { status: 'past_due', trialEndsAt: inDays(-10), seatCap: 100 }, ...over });
     const fullPaid = (over = {}) =>
@@ -596,23 +597,22 @@ describe('bannerFor', () => {
     const cases = [
       ['a trial with weeks left', trialing(27), false],
       ['a trial two days from its end, read by whoever pays', trialing(2), true],
-      ['the same trial, read by a trainer', trialing(2, trainer), false],
       ['a trial past its end date', trialing(-1), false],
       ['a full trial at the biggest size, read by whoever pays', trialing(20, { seatsUsed: 290, trialMembers: 300 }), false, true],
-      ['a full trial at the biggest size, read by a trainer', trialing(20, { seatsUsed: 290, trialMembers: 300, ...trainer }), false],
+      ['a full trial at the biggest size, read by a trainer', trialing(20, { seatsUsed: 300, trialMembers: 300, ...trainer }), false],
       ['a full trial begun before 4a-i, below the biggest size', trialing(20, { seatsUsed: 290, trialMembers: 2000 }), false],
       ['a failed payment, read by whoever pays', lateBy(), true],
       ['a failed payment, read by a trainer', lateBy(trainer), false],
       ['a full paying gym, read by whoever pays', fullPaid(), true],
       ['a full paying gym at its list\'s biggest size, read by whoever pays', fullPaid({ trialMembers: 100 }), false, true],
-      ['a full paying gym, read by a trainer', fullPaid(trainer), false],
+      ['a full paying gym, read by a trainer', fullPaid({ seatsUsed: 100, ...trainer }), false],
       ['a gym with no plan', gym({ consoleReadOnly: true }), false],
     ];
     for (const [what, org, sent, mail = false] of cases) {
       const b = bannerFor(org, NOW);
       expect(b, what).not.toBeNull();
-      // The button and the words that name its place go together, both ways.
-      expect(b.text.includes('under Plan on the Overview'), what).toBe(sent);
+      // The button and the words that say what to do there go together, both ways.
+      expect(/Press Change size under Plan on the Overview|Choose a plan|you can update it/.test(b.text), what).toBe(sent);
       expect(b.text.includes('write to us'), what).toBe(mail);
       expect(Object.keys(b).sort(), what).toEqual(['dismissible', 'key', 'text', 'tone', ...(sent ? ['place'] : []), ...(mail ? ['mailto'] : [])].sort());
       expect(b.place, what).toBe(sent ? 'plan' : undefined);
@@ -658,7 +658,7 @@ describe('bannerFor', () => {
     // The payment method is updated on Paddle's page from the plan card (1c-i), and the grace is
     // the worker's 2 days (Kd, RULINGS 2026-09-24); it promises no retry of its own.
     expect(b?.text).toBe(
-      "A payment for your gym didn't go through. Paddle will try your card again by itself, or you can update your payment method under Plan on the Overview. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Paddle will try your card again, or you can update it. Your members keep everything for 2 days after it failed.',
     );
     expect(b?.text).not.toMatch(/retry|retrying/i);
   });
@@ -667,16 +667,16 @@ describe('bannerFor', () => {
     const owed = gym({ subscription: null, consoleReadOnly: true, paymentOverdue: true });
     expect(bannerFor(owed, NOW)).toMatchObject({
       key: 'read_only',
-      text: 'A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Update your payment method to pay now; Paddle also tries your card again by itself.',
+      text: 'Payment overdue. Nothing here can be changed and your members get the free app only until it is paid. Update your payment method to pay now.',
     });
     // Staff who cannot pay are told who can, not to press what they are not shown.
     const trainer = { ...owed, staffRole: 'trainer', privileges: ['members.read'] };
     expect(bannerFor(trainer, NOW)?.text).toBe(
-      'A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Whoever manages billing can update the payment method; Paddle also tries the card again by itself.',
+      'Payment overdue. Nothing here can be changed and your members get the free app only until whoever manages billing pays it.',
     );
     const lateForTrainer = gym({ staffRole: 'trainer', privileges: ['members.read'], subscription: { status: 'past_due', seatCap: 100 } });
     expect(bannerFor(lateForTrainer, NOW)?.text).toBe(
-      "A payment for your gym didn't go through. Paddle will try the card again by itself, or whoever manages billing can update the payment method. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Paddle will try again, or whoever manages billing can update the card. Your members keep everything for 2 days after it failed.',
     );
     // Without the flag (an older api, or a trial that ended) it is the plain read-only line.
     expect(bannerFor(gym({ subscription: null, consoleReadOnly: true }), NOW)?.text).toMatch(/has no plan/);
@@ -927,9 +927,10 @@ describe('the banner for a trial the gym has paid for', () => {
 
   it('tells a free trial’s billing staff, near the end, that choosing a plan is paying today', () => {
     const text = bannerFor(trialing(2), NOW)?.text;
-    expect(text).toContain('To keep them, choose a plan under Plan on the Overview: you pay today and get its full size at once.');
+    expect(text).toContain("Choose a plan so your members keep your gym's features. You pay today, and it starts at once.");
     expect(text).not.toContain('when the trial ends');
-    expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)?.text).not.toContain('choose a plan');
+    // Staff who cannot choose a plan are not told to (33d-i): `planNotices.render.test.jsx` has every role.
+    expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)).toBeNull();
   });
 
   it('a business full at the biggest size it can buy writes to us, with a button that opens an email, on its trial or paying; one on a smaller size does not', () => {
@@ -1211,12 +1212,12 @@ describe('an Indian gym paying through Razorpay (1d-i)', () => {
 
   it('an overdue payment is paid with Pay now (1d-ii), never on Paddle\'s page; staff who can\'t pay are told who can', () => {
     expect(paymentOverdueBanner('gym', true, 'razorpay')).toBe(
-      "A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Press Pay now to pay it; once it's paid, everything opens again by itself.",
+      'Payment overdue. Nothing here can be changed and your members get the free app only until it is paid. Press Pay now to pay it.',
     );
     expect(paymentOverdueBanner('gym', false, 'razorpay')).toBe(
-      "A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Whoever manages billing can pay it; once it's paid, everything opens again by itself.",
+      'Payment overdue. Nothing here can be changed and your members get the free app only until whoever manages billing pays it.',
     );
-    expect(paymentOverdueBanner('gym', true)).toMatch(/Paddle also tries your card/);
+    expect(paymentOverdueBanner('gym', true)).toMatch(/Update your payment method to pay now\.$/);
   });
 });
 
@@ -1341,10 +1342,10 @@ describe('a plan paid through Razorpay, managed from the console (1d-ii)', () =>
 
   it('a failed payment on a Razorpay plan says Pay now, to billing staff only', () => {
     expect(bannerFor(gym({ status: 'past_due' }), NOW)?.text).toBe(
-      "A payment for your gym didn't go through. Razorpay tries again by itself, or you can pay now under Plan on the Overview. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Razorpay will try again, or you can pay now. Your members keep everything for 2 days after it failed.',
     );
     expect(bannerFor(gym({ status: 'past_due' }, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)?.text).toBe(
-      "A payment for your gym didn't go through. Razorpay tries again by itself, or whoever manages billing can pay it now. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Razorpay will try again, or whoever manages billing can pay it. Your members keep everything for 2 days after it failed.',
     );
   });
 });

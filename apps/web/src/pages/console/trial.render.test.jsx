@@ -309,7 +309,7 @@ describe('the plan card', () => {
 
     expect(await screen.findByText('Up to 500 members · $129 a month')).toBeTruthy();
     expect(screen.queryByText(/^Next payment /)).toBeNull();
-    expect(screen.getByText(/didn't go through/)).toBeTruthy();
+    expect(screen.getByText(/^Payment failed\./)).toBeTruthy();
   });
 
   it('says a cancelled plan ends, rather than renews', async () => {
@@ -406,7 +406,7 @@ describe('the banner above every console screen', () => {
     );
     renderConsole(Members, '/console/iron-house/members');
     const banner = within(await screen.findByTestId('console-banner'));
-    expect(banner.getByText(/choose a plan under Plan on the Overview/)).toBeTruthy();
+    expect(banner.getByText(/Choose a plan so your members keep your gym's features/)).toBeTruthy();
     expect(banner.getByRole('link', { name: 'Open Plan' }).getAttribute('href')).toBe('/console/iron-house#plan');
     cleanup();
     // The plan's card is what that address names on the Overview.
@@ -488,6 +488,23 @@ describe('the seat meter', () => {
     renderConsole(Members, '/console/iron-house/members');
 
     expect((await screen.findByTestId('seat-meter')).textContent).toMatch(/full/i);
+  });
+
+  it('is for whoever manages the plan: a manager reads the business’s name there, and the meter once nobody else can join', async () => {
+    const manager = { staffRole: 'manager', privileges: ORG.privileges.filter((p) => p !== 'billing.manage') };
+    orgService.getMine.mockResolvedValue(mineIs(onTrial({ seatsUsed: 42, ...manager })));
+    renderConsole(Members, '/console/iron-house/members');
+    const title = await screen.findByRole('heading', { level: 1, name: /^Members/ });
+    expect(title.nextElementSibling.textContent).toBe('Iron House');
+    expect(screen.queryByTestId('seat-meter')).toBeNull();
+    // Nor the free trial's countdown over the page.
+    expect(screen.queryByTestId('console-banner')).toBeNull();
+    cleanup();
+    resetConsoleOrgs();
+    orgService.getMine.mockResolvedValue(mineIs(onTrial({ seatsUsed: 300, ...manager })));
+    renderConsole(Members, '/console/iron-house/members');
+    expect((await screen.findByTestId('seat-meter')).textContent).toMatch(/full/i);
+    expect(screen.getByTestId('console-banner').textContent).toMatch(/nobody else can join/);
   });
 
   it('draws no meter at all for a gym on no plan', async () => {

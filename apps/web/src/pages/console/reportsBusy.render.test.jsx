@@ -280,6 +280,26 @@ describe('On this page', () => {
     }
   });
 
+  it('opened, the first part is lit, though Staff activity is on the page before the figures arrive', async () => {
+    let arrive;
+    svc.members.mockReturnValue(new Promise((done) => { arrive = done; }));
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function rect() {
+      return this.id === 'reports-staff' ? { top: 355, bottom: 455, left: 0, right: 0, width: 0, height: 100 } : real.call(this);
+    };
+    try {
+      open();
+      await waitFor(() => expect(document.getElementById('reports-staff')).not.toBeNull());
+      expect(document.getElementById('reports-members')).toBeNull();
+      await new Promise((done) => setTimeout(done, 60));
+      arrive(MEMBERS);
+      const side = within(await screen.findByRole('navigation', { name: 'On this page' }));
+      expect(side.getAllByRole('button').filter((b) => b.getAttribute('aria-current') === 'true').map((b) => b.textContent)).toEqual(['Members']);
+    } finally {
+      Element.prototype.getBoundingClientRect = real;
+    }
+  });
+
   it('staff who may not manage staff have no Staff activity in it', async () => {
     orgApi.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, staffRole: 'manager', privileges: ORG.privileges.filter((p) => p !== 'staff.manage') }], formerOrgs: [] } });
     render(
