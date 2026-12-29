@@ -45,6 +45,7 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "One-Arm Kettlebell Row",
@@ -337,6 +338,5 @@
         0.857
       ]
     ]
-  },
-  "starter": true
+  }
 }

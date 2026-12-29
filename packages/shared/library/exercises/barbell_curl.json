@@ -29,6 +29,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 2565545,
+    "page": "https://strengthlevel.com/strength-standards/barbell-curl",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Curl",

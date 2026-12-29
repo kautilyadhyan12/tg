@@ -1660,12 +1660,10 @@ phone and the walk cost a job nearly the same for two exercises as for fourteen,
 
 - **A camera job** is the camera's work alone: the parts marked "camera" below. It makes no Library page, picture or clip. It names
   each of its exercises in `apps/mobile/test/waitingForPage.ts` (`WAITING_FOR_PAGE`): by its camera file's id, or, for a hold, which has
-  no camera file, by the `key` of its line in `CAMERA_EXERCISES`. Where it brings a movement, its plan names that
-  movement's free exercise and writes it there too (`FREE_EXERCISE`).
+  no camera file, by the `key` of its line in `CAMERA_EXERCISES`. Its camera is KWAZO Pro's: which exercises are free is Kd's fixed
+  list of 20 (63h, §13.2), and no job adds to it.
 - **A page job** makes the parts marked "page" for the exercises that wait, as many as Kd says, when he says, in whichever exercise
-  folder he asks. It takes each off the waiting list, and marks `starter` the exercise the camera job chose, never another of its
-  movement. A movement's free exercise gets its page with or before the movement's others
-  (`cameraStarters.test.ts`).
+  folder he asks. It takes each off the waiting list, and writes how common each is (`lifts`, §13.2).
 - **No member meets an exercise that waits**: the camera opens only from an exercise's page (`cameraFor`), and Try the camera is in a
   folder's own copy alone. Every exercise job's plan and its last message say how many wait, by name.
 
@@ -1678,7 +1676,7 @@ phone and the walk cost a job nearly the same for two exercises as for fourteen,
 | Its Library page: the name, other names, what it is in plain words, steps, muscles, equipment, level, sources (§13.2) | page | `packages/shared/library/exercises` | `finishedExercise.test.ts` |
 | Its picture, its clip, and the picture with the body's lines, shown before the camera starts | page | `apps/api/tools/library-media.ts`, from Kd's `final` folder | `finishedExercise.test.ts` |
 | The coach's voice: its name and how to do it, recorded by Kd | camera | `packages/movement/voice` | `finishedExercise.test.ts` |
-| Free or Pro: one exercise of each movement is counted on the free plan, named in the plan of the job that brings the movement | camera names it (`FREE_EXERCISE`); the page job marks it | `starter` in its Library file | `finishedExercise.test.ts`, `cameraStarters.test.ts` |
+| How common it is: its count of lifts on Strength Level, its page there and the day it was read, or `null` where the site has none for this very exercise; it is the Library's order (63h) | page | `lifts` in its Library file | the Library's check refuses a file that does not say |
 | The form score: how far, how steady, how still a proper rep is, from the real videos (§13.10) | camera | `quality` in the movement's file, by `quality-check` | the file is refused without it |
 | The form report: the words for a rep that went less far | camera | `RANGE_WORDS` | `finishedExercise.test.ts`, `formReport.test.ts` |
 | The form report's tags on the right parts of its picture | page | the report's page | by eye, on the phone |
@@ -5279,7 +5277,8 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the camera job that brings the movement (`FREE_EXERCISE`, §12.4), and marked by the page job that makes its page; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk; since 54n-iii the Machine Chest Fly and the Machine Chest Press; since 54t-iii the Barbell Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance; since 65l the Bar-Facing Burpee, the One-Arm Kettlebell Row and the Seated Cable Row |
+| How common it is | `lifts` (63h; Kd, `rulings/2026-12-29-no-card-until-pro.md`): how many of its lifts people have logged on Strength Level, the page that says so and the day it was read. Never left out: `null` where the site has no page for this very exercise (one page is one exercise's; the check refuses a second). It is the Library's order, most common first (§13.6); no number of it is shown |
+| Free | `"starter": true` on Kd's fixed 20 (63h; `rulings/2026-12-29-no-card-until-pro.md`, `rulings/2026-12-29-63h.md`): the camera counts them on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Missing is not free, and a new exercise is never free by itself: the list, held by name in `cameraStarters.test.ts`, changes only by Kd's word. No equipment: Squat, Squat Jump, Squat Jack, Calf Raise, Prisoner Squat, Sumo Squat. With equipment: Flat Bench Press (Medium Grip), Barbell Back Squat, Conventional Barbell Deadlift, Barbell Overhead Press, Barbell Curl, Incline Barbell Bench Press, Bent-Over Barbell Row, Dumbbell Shoulder Press, Barbell Front Squat, Barbell Hip Thrust, Barbell Romanian Deadlift, Sumo Barbell Deadlift, Machine Chest Press, Seated Cable Row. Until 63h it was one exercise of each movement, which "starter" and "its movement's free exercise" still mean in the "As built" notes before it |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5970,7 +5969,7 @@ as the testers' store version (17 November) has no Start workout.
   be read is left out, never shown without them. Only live exercises are listed.
 - **Search** (`search.ts`, table-tested): the name (whole, its start, every word starting a word of it, then held in it with
   spaces and marks aside), then another name, then the muscles it works (main and also, never the steadying row), its
-  equipment or kind; A to Z within each. A search made of a muscle's plain name ("biceps") reads plain names only, so the
+  equipment or kind; within each the most common first (63h; A to Z until then). A search made of a muscle's plain name ("biceps") reads plain names only, so the
   hamstring's "biceps femoris" does not answer it.
 - **A card:** a picture (the app's own of that exercise, else of its kind, until job 62) shown whole in its own colours
   inside the card's top, never cut and never faded (Kd), a small figure lit, the level as plates, the main muscles' plain
@@ -5990,6 +5989,12 @@ as the testers' store version (17 November) has no Start workout.
   account. A Library not yet published (404) reads "Exercises aren't available yet". Search takes the muscle words people
   type ("quads", "core").
 - **Not in 63a:** the filter button and "Find by muscle" (63b); records, calories a minute and Add to workout (63c).
+
+**As built in 63h (2026-12-29; `rulings/2026-12-29-no-card-until-pro.md`, `rulings/2026-12-29-63h.md`).** The Library, its filters and Find by
+muscle list the most common exercise first, by `lifts` (§13.2); one with no count comes after the counted ones, and those and any two alike
+are A to Z. A search keeps its best match first, then the most common. The line over the cards, where one is shown, says "Most common
+first". A list kept on the phone from before the counts is A to Z until the next one comes. The camera is free on 20 exercises by name
+(§13.2, "Free"). A workout already under way keeps the camera it began with: the mark is in the workout, never read again from the list.
 
 **As built in 63b (2026-11-19, Kd's second drawing after his click-through).** Two screens, each from its own place on
 the Library. **Find by muscle** (`FindByMuscle.tsx`; from the card, which shows the person's own figure front and back and
@@ -6269,8 +6274,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   settings. The answer is kept for every exercise after it in this workout (`choice`; Kd, 2026-12-17, 53j), which the box says where
   the camera counts another ("Your choice is kept for this whole workout."); a new workout asks again. Start with camera in a set by
   hand changes it from there on. An exercise the camera does not count is by hand and leaves the choice as it was; Follow along is
-  for its own exercise. On the free plan the exercises that are not a movement's starter are by hand, and the first set of each says
-  why, with See KWAZO Pro (`proOnly`); the camera wanted at such an exercise still counts the starters after it. The plan is read as
+  for its own exercise. On the free plan the exercises that are not among the 20 free (§13.2) are by hand, and the first set of each says
+  why, with See KWAZO Pro (`proOnly`); the camera wanted at such an exercise still counts the free ones after it. The plan is read as
   each exercise begins and never kept in the workout, so KWAZO Pro bought in the middle counts from the next one. Where a camera set
   begins and the phone has not allowed its camera, the workout asks again, and Start with camera asks the phone (`askAgain`); once the
   camera has counted in the set, the rest of it is by hand.
@@ -6387,7 +6392,7 @@ Read in the member web on 2026-11-16. Each line is ticked by the job named.
 
 | What a member does today | Job |
 |---|---|
-| Search exercises; filter by category and difficulty; A to Z; 20 at a time with Load more; "none found" with Clear filters; "could not load" with Try again | 63 |
+| Search exercises; filter by category and difficulty; A to Z (the most common first since 63h); 20 at a time with Load more; "none found" with Clear filters; "could not load" with Try again | 63 |
 | An exercise's card and page: picture, clips, difficulty, equipment, calories a minute, reps or time, sets, about, how to do it, common mistakes, main and other muscles; a link that opens one exercise | 63 (clips: 62b) |
 | What the camera can do for it, said on the card (was "AI Supported") | 63, from folder 1's data |
 | Add to workout, no repeats; My Workout with its count | 63, 64a |

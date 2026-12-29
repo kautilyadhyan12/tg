@@ -44,6 +44,7 @@
   "energy": {
     "compendium": "02022"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Weighted Sit-Up",
@@ -310,6 +311,5 @@
       ],
       null
     ]
-  },
-  "starter": true
+  }
 }

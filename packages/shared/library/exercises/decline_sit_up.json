@@ -37,6 +37,11 @@
   "energy": {
     "compendium": "02022"
   },
+  "lifts": {
+    "count": 166641,
+    "page": "https://strengthlevel.com/strength-standards/decline-sit-up",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Decline Sit-Up",

@@ -44,6 +44,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 5644500,
+    "page": "https://strengthlevel.com/strength-standards/shoulder-press",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Overhead Press",
@@ -337,5 +342,6 @@
         0.927
       ]
     ]
-  }
+  },
+  "starter": true
 }

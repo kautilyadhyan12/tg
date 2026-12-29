@@ -48,6 +48,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 163070,
+    "page": "https://strengthlevel.com/strength-standards/power-snatch",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Power Snatch",
@@ -345,6 +350,5 @@
         0.82
       ]
     ]
-  },
-  "starter": true
+  }
 }

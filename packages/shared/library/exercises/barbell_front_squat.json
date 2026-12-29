@@ -45,6 +45,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 1597959,
+    "page": "https://strengthlevel.com/strength-standards/front-squat",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Front Squat",
@@ -319,5 +324,6 @@
         0.834
       ]
     ]
-  }
+  },
+  "starter": true
 }

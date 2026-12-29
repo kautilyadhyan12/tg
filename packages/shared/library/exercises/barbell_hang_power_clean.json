@@ -47,6 +47,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 112707,
+    "page": "https://strengthlevel.com/strength-standards/hang-power-clean",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Hang Power Clean",

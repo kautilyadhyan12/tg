@@ -45,6 +45,7 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Dumbbell Step-Up",
@@ -299,6 +300,5 @@
         0.757
       ]
     ]
-  },
-  "starter": true
+  }
 }

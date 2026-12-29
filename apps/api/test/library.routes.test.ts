@@ -48,13 +48,13 @@ const cookieMap = (res: { cookies: { name: string; value: string }[] }) => Objec
 
 class RolledBack extends Error {}
 
-/** The real folder, with one more exercise: the barbell curl's file under another id and name, without its clip and pictures
- *  (each belongs to one exercise). */
+/** The real folder, with one more exercise: the barbell curl's file under another id and name, without its clip, pictures
+ *  and count of lifts (each belongs to one exercise). */
 function withExtra(input: LibraryInput, id: string, name: string): LibraryInput {
   const curl = input.exerciseFiles.find((f) => f.name === "barbell_curl.json");
   if (curl === undefined) throw new Error("the real folder has no barbell_curl.json");
   const file = exerciseFileSchema.parse(JSON.parse(curl.text));
-  const text = JSON.stringify({ ...file, clip: null, picture: null, tracked: undefined, id, text: { en: { ...file.text.en, name, otherNames: [] } } });
+  const text = JSON.stringify({ ...file, lifts: null, clip: null, picture: null, tracked: undefined, id, text: { en: { ...file.text.en, name, otherNames: [] } } });
   return { ...input, exerciseFiles: [...input.exerciseFiles, { name: `${id}.json`, text }] };
 }
 
@@ -391,10 +391,10 @@ d("the Exercise Library on the server (real Postgres)", () => {
         await publishLibrary(tx, withExtra(real, "zz_library_old_words", "Library Old Words"));
         const lift = await idOf(tx, "zz_library_old_words");
         await saveSet(tx, lift, "old-words");
-        // Its stored entry as an earlier word list wrote it.
+        // Its stored entry as an earlier word list wrote it, before entries had a count of lifts (63h).
         await tx`
           UPDATE library_exercises
-          SET entry = jsonb_set(entry, '{muscles}', ${tx.json({ main: ["biceps"], also: ["forearms"] })})
+          SET entry = jsonb_set(entry, '{muscles}', ${tx.json({ main: ["biceps"], also: ["forearms"] })}) - 'lifts'
           WHERE exercise_id = ${lift}`;
         expect(await publishLibrary(tx, real)).toMatchObject({ hidden: 1, removed: 0 });
         const rows = await tx<{ body: string }[]>`SELECT body FROM library_copies WHERE channel = 'live' ORDER BY version DESC LIMIT 1`;

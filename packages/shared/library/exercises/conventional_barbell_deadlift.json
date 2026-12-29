@@ -44,6 +44,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 22978599,
+    "page": "https://strengthlevel.com/strength-standards/deadlift",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Conventional Barbell Deadlift",
@@ -318,5 +323,6 @@
       ],
       null
     ]
-  }
+  },
+  "starter": true
 }

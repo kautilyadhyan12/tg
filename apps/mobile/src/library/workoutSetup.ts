@@ -43,8 +43,8 @@ export function planOf(item: Item, entry: PhoneLibraryEntry | null): Plan | null
 export type CameraCounts = (libraryId: string, measuredIn: string) => boolean;
 
 /** One exercise as a workout does it: its sets as set up, the first `RUN_SETS_MOST`, marked where the camera counts it on
- *  this phone, and where it is its movement's starter (21e-iv-b): the workout asks how it is counted whatever the plan, and on
- *  the free plan only a starter's camera starts. */
+ *  this phone, and where it is one of the 20 free exercises (63h): the workout asks how it is counted whatever the plan, and on
+ *  the free plan only a free one's camera starts. */
 export function runExerciseOf(entry: PhoneLibraryEntry, plan: Plan, cameraCounts: CameraCounts): RunExercise {
   const camera = cameraCounts(entry.id, plan.measuredIn);
   return {

@@ -26,6 +26,7 @@ function squat(): Record<string, unknown> {
     equipment: [],
     set: { measuredIn: "reps", weight: "never", eachSide: false, start: { sets: 3, reps: 12 } },
     energy: { compendium: "02056" },
+    lifts: null,
     text: {
       en: {
         name: "Squat",
@@ -92,6 +93,36 @@ const HASH_A = "a".repeat(63) + "1";
 const HASH_B = "b".repeat(63) + "2";
 const PICTURE_A = { file: `${HASH_A}.webp`, width: 720, height: 1280, bytes: 30_412, ground: "#D5D5D5" };
 const CLIP_A = { file: `${HASH_A}.mp4`, width: 720, height: 1280, bytes: 188_211, seconds: 4 };
+
+const LIFTS = { count: 547_653, page: "https://strengthlevel.com/strength-standards/bodyweight-squat", read: "2026-12-29" };
+
+describe("63h: how common an exercise is, which is the Library's order", () => {
+  it("a count with its page and its day passes, and so does null, for one the site has no page for", () => {
+    expect(faultsOf([file(changed("lifts", LIFTS)), file(plank())])).toEqual([]);
+  });
+
+  it("left out, it is refused by name: a new exercise never falls to the end of the Library unseen", () => {
+    expect(faultsOf([file(changed("lifts", undefined))]).map((f) => f.at)).toEqual(["lifts"]);
+  });
+
+  it.each<[string, unknown, string]>([
+    ["a count of none", { ...LIFTS, count: 0 }, "lifts.count"],
+    ["a count that is not whole", { ...LIFTS, count: 12.5 }, "lifts.count"],
+    ["a count as it is printed", { ...LIFTS, count: "547,653" }, "lifts.count"],
+    ["another site's page", { ...LIFTS, page: "https://www.acefitness.org/squat" }, "lifts.page"],
+    ["the site's list, not an exercise's page", { ...LIFTS, page: "https://strengthlevel.com/strength-standards" }, "lifts.page"],
+    ["no day", { count: LIFTS.count, page: LIFTS.page }, "lifts.read"],
+    ["a day that never was", { ...LIFTS, read: "2026-02-30" }, "lifts.read"],
+  ])("%s is refused", (_, lifts, at) => {
+    expect(faultsOf([file(changed("lifts", lifts))]).map((f) => f.at)).toEqual([at]);
+  });
+
+  it("one page's count named by two exercises is refused: the second would be listed as common as the first", () => {
+    expect(faultsOf([file(changed("lifts", LIFTS)), file(changed("lifts", LIFTS, plank()))]).map(faultLine)).toEqual([
+      `squat.json · lifts.page: ${LIFTS.page} is already plank.json's; an exercise with no page of its own has null`,
+    ]);
+  });
+});
 
 describe("62a's worst thing: another exercise's picture or clip shown, so somebody copies the wrong movement", () => {
   it("a second exercise naming another's picture is refused, in the file read second (files are read in name order)", () => {

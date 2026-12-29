@@ -40,6 +40,11 @@
   "energy": {
     "compendium": "02020"
   },
+  "lifts": {
+    "count": 151606,
+    "page": "https://strengthlevel.com/strength-standards/squat-jump",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Squat Jump",

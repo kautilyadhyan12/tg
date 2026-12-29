@@ -1239,7 +1239,7 @@ describe("the camera's corner picture (65a)", () => {
 });
 
 describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should as before when tap camera option shows see kwazo pro\")", () => {
-  it("Kettlebell Goblet Squat, not a starter, is still asked; Start with camera says Auto rep count & form check come with KWAZO Pro, the camera never comes on, and Count manually counts it", async () => {
+  it("Kettlebell Goblet Squat, not one of the 20 free, is still asked; Start with camera says Auto rep count & form check come with KWAZO Pro, the camera never comes on, and Count manually counts it", async () => {
     keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
     const box = within(await screen.findByTestId("camera-ask"));
@@ -1266,7 +1266,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(cameraOn()).toBe(false);
   });
 
-  it("the camera chosen at Squat, a starter: Kettlebell Goblet Squat after it is by hand, unasked, and says why with nothing pressed (53j)", async () => {
+  it("the camera chosen at Squat, one of the 20 free: Kettlebell Goblet Squat after it is by hand, unasked, and says why with nothing pressed (53j)", async () => {
     keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
     await settle(50);
@@ -1279,6 +1279,33 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     // Said once, on its first set.
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     expect(screen.queryByTestId("camera-pro-said")).toBeNull();
+  });
+
+  // 63h took the free camera off 24 exercises. The Library read anew in the middle of a workout never takes the camera from it.
+  it("63h: a workout begun when its exercise was free keeps the camera though the list, read anew, no longer has it free", async () => {
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+    const whenFree = download((e) => ({ ...e, starter: true }));
+    const { unmount } = await render(<App extra={extra} store={memoryStore(kept(1))} ask={server(whenFree, true).ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^My Workout/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+    await screen.findByTestId("camera-ask");
+    await settle(50);
+    // The app closed and opened again: the new list comes down, and the workout goes on from the phone.
+    await unmount();
+    forgetStores();
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server({ ...download(), fingerprint: "d".repeat(64) }, true).ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    // The Library as it is now: this exercise's camera is KWAZO Pro's.
+    await fireEvent.press(await screen.findByRole("button", { name: /^Kettlebell Goblet Squat,/ }));
+    expect(await screen.findByTestId("camera-pro-line")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Open workout" }));
+    const box = within(await screen.findByTestId("camera-ask"));
+    await settle(50);
+    await fireEvent.press(box.getByRole("button", { name: "Start with camera" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(screen.queryByText("Auto rep count & form check come with KWAZO Pro.")).toBeNull();
   });
 
   // Round one, H1: the camera turned back on from Follow along lost the free plan's lock for every exercise after it.
@@ -1296,8 +1323,8 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(cameraOn()).toBe(false);
   });
 
-  // Round one, H4: the camera came on for a starter though the phone had never been asked.
-  it("the phone never asked for its camera: the starter after an exercise that is not one asks the workout's question, then the phone's, before any camera", async () => {
+  // Round one, H4: the camera came on for a free exercise though the phone had never been asked.
+  it("the phone never asked for its camera: a free exercise after one that is not asks the workout's question, then the phone's, before any camera", async () => {
     camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
     keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
@@ -1392,7 +1419,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(await screen.findByText(ASK_ONCE)).toBeTruthy();
   });
 
-  it("Squat, a starter, starts the camera on the free plan", async () => {
+  it("Squat, one of the 20 free, starts the camera on the free plan", async () => {
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
     await settle(50);

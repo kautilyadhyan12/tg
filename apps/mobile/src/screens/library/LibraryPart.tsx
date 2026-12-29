@@ -257,7 +257,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
             <>
               {wholeCounted || searching || picked > 0 ? (
                 <Txt kind="small" colour="textFaint">
-                  {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · A to Z"}`}
+                  {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · Most common first"}`}
                 </Txt>
               ) : null}
               <Cards entries={shown} sex={sex} mine={mine} own={ownSets?.view.byExercise ?? null} onOpen={setOpen} onFull={openFull} />

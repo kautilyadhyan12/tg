@@ -39,6 +39,11 @@
   "energy": {
     "compendium": "02056"
   },
+  "lifts": {
+    "count": 112642,
+    "page": "https://strengthlevel.com/strength-standards/sumo-squat",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Sumo Squat",
@@ -328,5 +333,6 @@
         0.913
       ]
     ]
-  }
+  },
+  "starter": true
 }

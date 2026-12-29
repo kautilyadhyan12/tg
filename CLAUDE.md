@@ -407,11 +407,11 @@ that list, and to that check where a test can see it, in the same pull request (
 `rulings/2026-12-28-camera-and-page-jobs.md`). A camera job is the camera's work alone: the movement and its numbers, the proof, the
 phone's own reading of the videos, the form score and the report's words, the coach's voice, the exercise's line in the app, and
 a short look on the phone that each new exercise's camera screen opens. It makes no Library page, picture or clip: it names each
-of its exercises in `apps/mobile/test/waitingForPage.ts` (a hold, which has no camera file, by its line's `key`), with the free
-exercise of a movement it brings. A page job makes the
-page, pictures and clip of the exercises that wait, as many as Kd says, when he says; it marks the free exercise, takes each off
+of its exercises in `apps/mobile/test/waitingForPage.ts` (a hold, which has no camera file, by its line's `key`). A page job makes the
+page, pictures and clip of the exercises that wait, as many as Kd says, when he says; it writes how common each is, takes each off
 that list, and walks every one on the phone as the list of §12.4 says. No member can open an exercise that waits, and GitHub is
-red for a camera file with no page that is not named there, and for one named there that has a page. An exercise that does not pass the proof is published as "count by hand". Kd tries one
+red for a camera file with no page that is not named there, and for one named there that has a page. The camera is free on Kd's fixed list of 20 and
+no other: a new exercise is KWAZO Pro's (Kd, 2026-12-29, `rulings/2026-12-29-no-card-until-pro.md`). An exercise that does not pass the proof is published as "count by hand". Kd tries one
 exercise of each kind of movement on the phone, never each exercise. The coach's lines are
 in proper coaching language; one that says how the member did (a correction, "Good form") plays only for what the
 camera has just seen, while encouragement and how to do the exercise may go by the clock, and a line heard every set has

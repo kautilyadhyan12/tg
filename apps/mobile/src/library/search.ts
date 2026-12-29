@@ -54,13 +54,16 @@ function nameTier(name: string, query: string, words: readonly string[]): number
   return null;
 }
 
+/** The most common first (63h; Kd, 2026-12-29: "improve the listing of exercises in the libary instead of a to z"): by how many
+ *  of its lifts people have logged; those with no count after them, and any two alike, A to Z. */
+const byCommon = (a: PhoneLibraryEntry, b: PhoneLibraryEntry): number => (b.lifts?.count ?? -1) - (a.lifts?.count ?? -1) || a.text.en.name.localeCompare(b.text.en.name, "en");
+
 /** Ranks the exercises for a search: the exercise's own name (tiers 0 to 3), then another of its names
  *  (4 to 7), then the muscles it works (main and also), its equipment or kind (8, every word of the search found there). Within a tier,
- *  A to Z. An empty search is every exercise A to Z. */
+ *  the most common first. An empty search is every exercise so. */
 export function searchExercises(list: readonly PhoneLibraryEntry[], search: string): PhoneLibraryEntry[] {
   const query = normalise(search);
-  const byName = (a: PhoneLibraryEntry, b: PhoneLibraryEntry) => a.text.en.name.localeCompare(b.text.en.name, "en");
-  if (query === "") return [...list].sort(byName);
+  if (query === "") return [...list].sort(byCommon);
   const words = query.split(" ");
   // Each word as typed, and the muscle it stands for if it is one people type for a muscle.
   const forms = words.map((w) => [w, ...(MUSCLE_ALIASES[w] === undefined ? [] : [MUSCLE_ALIASES[w]])]);
@@ -87,5 +90,5 @@ export function searchExercises(list: readonly PhoneLibraryEntry[], search: stri
     }
     if (tier !== null) ranked.push({ entry, tier });
   }
-  return ranked.sort((a, b) => a.tier - b.tier || byName(a.entry, b.entry)).map((r) => r.entry);
+  return ranked.sort((a, b) => a.tier - b.tier || byCommon(a.entry, b.entry)).map((r) => r.entry);
 }
