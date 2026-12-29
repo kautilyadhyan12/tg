@@ -2397,7 +2397,8 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       await waitFor(() => expect(chosenWay()).toBe('terminal'));
       fireEvent.click(takeButton());
       await within(newSale()).findByTestId('terminal-pay-ended');
-      expect(shown.mock.calls).toEqual([['c-sale-after']]);
+      // The page is brought to the answer in an effect, after the answer is drawn.
+      await waitFor(() => expect(shown.mock.calls).toEqual([['c-sale-after']]));
       fireEvent.change(screen.getByLabelText('How many'), { target: { value: '' } });
       fireEvent.change(screen.getByLabelText('How many'), { target: { value: '3' } });
       expect(shown).toHaveBeenCalledTimes(1);
