@@ -14,6 +14,7 @@ import * as runLiveModule from "../../src/screens/running/runLive";
 import { saveRequestOf, sentOf, sumsAt } from "../../src/screens/running/runLive";
 import { endRunAtLeaving } from "../../src/screens/running/runLeaving";
 import { spokenTime } from "../../src/screens/running/runVoice";
+import { keepRunFor } from "../../src/screens/running/RunOutbox";
 import { readRunFile } from "../../src/screens/running/runQueue";
 import { clock, distance, keptRunWhen, runName } from "../../src/screens/running/runWords";
 import type { Ask, AskInit } from "../../src/session/calls";
@@ -107,9 +108,10 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP, setup?: Route) {
   // `postHeld`: a save's answer waits for it; `postDown`: the server answers every save with a fault of its own.
   // `listDown`: the list of runs cannot be read (no signal); `meDown`: nor the account; `weightKg`: the account's weight.
   // `free`: the person has no KWAZO Pro (21e-iii); otherwise the server does not say, as before it.
-  // `refuses`: the server reads a run and will not take it.
-  const state: { refuses: boolean; online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null; listDown: boolean; meDown: boolean; weightKg: number | null; free: boolean } = {
+  // `refuses`: the server reads a run and will not take it; `gone`: it says the run was deleted (410).
+  const state: { refuses: boolean; gone: boolean; online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null; listDown: boolean; meDown: boolean; weightKg: number | null; free: boolean } = {
     refuses: false,
+    gone: false,
     free: false,
     listDown: false,
     meDown: false,
@@ -144,6 +146,7 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP, setup?: Route) {
         return { status: 200, body: { items: items.slice(-1), nextCursor: null, months: [], total: { runs: items.length, distanceM: 1800 * items.length } } };
       }
       const run = saveRunRequestSchema.parse(body);
+      if (state.gone) return { status: 410, body: { error: "run_deleted", message: "This run was deleted.", requestId: "r1" } };
       if (state.refuses) return { status: 400, body: { error: "validation_error", message: "points: invalid", requestId: "r1" } };
       if (!saved.some((r) => r.runId === run.runId)) saved.push(run);
       const sums = runSums(run.points, run.pauses, run.elapsedMs, 60, run.still);
@@ -295,6 +298,29 @@ describe("the worst thing (37o): a run left recording somebody's location after 
     expect(await signOutFromSettings()).toBe("Your run will be saved first.");
     expect(runNow()).toBeNull();
     expect(readRunFile(s.file() ?? "").waiting.map((r) => r.runId)).toEqual([run.runId]);
+  });
+
+  // 21o's review, L6: the sign-out's own copy, which knows nothing of how the run felt, took the place of the person's.
+  it("signed out just after Save: the run in their saved runs stays as they saved it, with how it felt and the note", async () => {
+    const runId = randomUUID();
+    const body: SaveRunRequest = {
+      runId, startedAt: "2026-12-29T02:05:00.000Z", elapsedMs: 60_000, name: "Canal loop", effort: 4, note: "Felt strong",
+      points: Array.from({ length: 61 }, (_, i): SaveRunRequest["points"][number] => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
+    };
+    let file: string | null = JSON.stringify({ version: 1, waiting: [body], refused: [] });
+    const store = () => ({
+      read: () => Promise.resolve(file),
+      write: (text: string) => {
+        file = text;
+        return Promise.resolve();
+      },
+    });
+    expect(await keepRunFor(randomUUID(), store)({ ...body, name: "Morning Run", effort: null, note: null })).toBe(true);
+    expect(readRunFile(file).waiting).toEqual([body]);
+    // Another run is added beside it, as before.
+    const other = { ...body, runId: randomUUID(), effort: null, note: null };
+    expect(await keepRunFor(randomUUID(), store)(other)).toBe(true);
+    expect(readRunFile(file).waiting).toEqual([body, other]);
   });
 
   it("an account deleted mid-run: the run is thrown away, the location stops, nothing is put in its saved runs; another person's run is left alone", async () => {
@@ -763,6 +789,76 @@ describe("a run, Start to Save", () => {
     expect(await (await savedPage()).findByText("Saved to your account")).toBeTruthy();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.getByTestId("new-record-longest")).toBeTruthy();
+  });
+
+  // 21o's review, L1.
+  it("a run the server says was deleted is never said to be saved: this page and the Running page say so, with no Share", async () => {
+    const s = runServer();
+    s.state.gone = true;
+    await openRunning(s);
+    const name = await finishARun();
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    const foot = await savedPage();
+    expect(await foot.findByText("This run was deleted.")).toBeTruthy();
+    expect(foot.queryByText("Saved to your account")).toBeNull();
+    await fireEvent.press(foot.getByRole("button", { name: "Done" }));
+    expect(screen.getByText(`${name} was deleted.`)).toBeTruthy();
+    expect(screen.queryByText(`${name} is saved.`)).toBeNull();
+    expect(screen.queryByRole("button", { name: `Share ${name}` })).toBeNull();
+  });
+
+  // 21o's review, L2: the recorder lets a run go only once Android's location has stopped.
+  it("Done pressed while the recorder still holds the saved run: its Save and Discard never come back, and a new run waits until it is let go", async () => {
+    const s = runServer();
+    await openRunning(s);
+    await finishARun();
+    const stop: { done: () => void } = { done: () => undefined };
+    // Android still says the location runs, and takes its time to stop it.
+    location.running = true;
+    stopping.whileStopping = () =>
+      new Promise<void>((resolve) => {
+        stop.done = resolve;
+      });
+    const first = runNow()?.runId ?? "";
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    const foot = await savedPage();
+    expect(await foot.findByText("Saved to your account")).toBeTruthy();
+    // The stop is held: the recorder still has the run.
+    expect(runNow()?.runId).toBe(first);
+    await fireEvent.press(foot.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("button", { name: "Save run" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard run" })).toBeNull();
+    // START at once: nothing of the new run is cleared with the old one.
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start now" }));
+    expect(runNow()?.runId).toBe(first);
+    await act(async () => {
+      stop.done();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await waitFor(() => {
+      expect(runNow()?.phase).toBe("running");
+    });
+    expect(runNow()?.runId).not.toBe(first);
+    expect(s.saved.map((r) => r.runId)).toEqual([first]);
+  });
+
+  // 21o's review, T2: found on Kd's phone, where Done landed with the line half under START.
+  it("the Running page goes to its saved line as Done closes the run's page, never while that page lies over it", async () => {
+    const s = runServer();
+    await openRunning(s);
+    const name = await finishARun();
+    const ends = jest.mocked(jest.requireActual<{ ScrollView: { prototype: { scrollToEnd: () => void } } }>("react-native").ScrollView.prototype.scrollToEnd);
+    ends.mockClear();
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    const foot = await savedPage();
+    expect(await foot.findByText("Saved to your account")).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(ends).not.toHaveBeenCalled();
+    await fireEvent.press(foot.getByRole("button", { name: "Done" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(ends).toHaveBeenCalled();
+    expect(screen.getByText(`${name} is saved.`)).toBeTruthy();
   });
 
   it("the phone's Back leaves the saved page as Done does", async () => {

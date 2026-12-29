@@ -14,12 +14,16 @@ const RunOutboxContext = createContext<RunOutbox | null>(null);
 const openOutboxes = new Map<string, RunOutbox>();
 
 /** Adds a run to `userId`'s saved runs on this phone: to their open outbox, or, with them not signed in, to their file
- *  (37o, round one H3: a run must reach its own person, whoever is signed in now). True once it is written. */
+ *  (37o, round one H3: a run must reach its own person, whoever is signed in now). True once it is written. A run their own
+ *  Save has already put there stays as they saved it, with how it felt and the note (21o's review, L6): it is only written
+ *  again, so that it is known to be kept. */
 export function keepRunFor(userId: string, store: (userId: string) => TextStore): (run: SaveRunRequest) => Promise<boolean> {
   return async (run) => {
     const outbox = openOutboxes.get(userId) ?? createRunOutbox(store(userId), () => Promise.resolve({ kind: "later" }));
     await outbox.start();
-    return outbox.add(run);
+    const { waiting, saved } = outbox.view();
+    if (saved.some((r) => r.id === run.runId)) return true;
+    return outbox.add(waiting.find((r) => r.runId === run.runId) ?? run);
   };
 }
 
@@ -56,7 +60,7 @@ export function RunOutboxProvider({ store, children }: { store: (userId: string)
   return <RunOutboxContext.Provider value={outbox}>{children}</RunOutboxContext.Provider>;
 }
 
-const EMPTY: RunOutboxView = { waiting: [], failing: [], saved: [], refused: [], sent: 0, unsaved: false, ready: false };
+const EMPTY: RunOutboxView = { waiting: [], failing: [], saved: [], deleted: [], refused: [], sent: 0, unsaved: false, ready: false };
 const noListen = () => () => undefined;
 
 /** The outbox and what it holds now; null until the person's file is open. */

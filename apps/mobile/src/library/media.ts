@@ -173,7 +173,9 @@ export type AskedFor = "shown" | "list" | "keep";
  *  The voice has a line of its own: a voice clip is small (0.1 MB at most), and one asked for as Start is pressed must not
  *  wait behind a workout's pictures and clips (53k). So has what the screen shows large (21o): the Library asks for every
  *  exercise's small picture as it first opens, about 80 of them, and an exercise opened then waited for them all, 14 s or more
- *  from the live server, under another exercise's photo. The small ones, 13 KB at most, go four at a time. */
+ *  from the live server, under another exercise's photo. Its pictures and its clips have a line each, so a picture never waits
+ *  behind a clip, and the newest asked goes first: somebody who opened five exercises quickly is looking at the fifth. The
+ *  small ones, 13 KB at most, go four at a time. */
 export const AT_ONCE = 2;
 const LIST_AT_ONCE = 4;
 interface Waiting {
@@ -183,32 +185,36 @@ interface Waiting {
 }
 interface Lane {
   readonly most: number;
+  /** The newest asked goes first; otherwise in the order asked. */
+  readonly newest: boolean;
   running: number;
   waiting: Waiting[];
 }
 const newLanes = () => {
-  const lane = (most: number): Lane => ({ most, running: 0, waiting: [] });
-  return { shown: lane(AT_ONCE), list: lane(LIST_AT_ONCE), keep: lane(AT_ONCE), voices: lane(AT_ONCE) };
+  const lane = (most: number, newest = false): Lane => ({ most, newest, running: 0, waiting: [] });
+  return { shown: lane(AT_ONCE, true), clips: lane(AT_ONCE, true), list: lane(LIST_AT_ONCE), keep: lane(AT_ONCE), voices: lane(AT_ONCE) };
 };
 let lanes = newLanes();
-const laneOf = (file: string, asked: AskedFor): Lane => (file.endsWith(".m4a") ? lanes.voices : lanes[asked]);
+const laneOf = (file: string, asked: AskedFor): Lane =>
+  file.endsWith(".m4a") ? lanes.voices : asked === "shown" && file.endsWith(".mp4") ? lanes.clips : lanes[asked];
 
-/** Starts `one` where its line has room, or puts it at the line's end. */
+/** Starts `one` where its line has room, or puts it at the line's end (its front, where the newest goes first). */
 function line(lane: Lane, one: Waiting): void {
   if (lane.running < lane.most) one.go(lane);
+  else if (lane.newest) lane.waiting.unshift(one);
   else lane.waiting.push(one);
 }
 
-/** A file already waiting in another line, now shown on the screen: it goes over to `shown`'s. */
+/** A file already waiting, now shown on the screen: it goes to the front of the line for what is shown. */
 function hurry(file: string): void {
-  for (const lane of [lanes.list, lanes.keep]) {
+  for (const lane of [lanes.shown, lanes.clips, lanes.list, lanes.keep]) {
     const at = lane.waiting.findIndex((one) => one.file === file);
     const [one] = at < 0 ? [] : lane.waiting.splice(at, 1);
-    if (one !== undefined) line(lanes.shown, one);
+    if (one !== undefined) line(laneOf(file, "shown"), one);
   }
 }
 
-/** Runs `job` once fewer of its line run than its most, in the order asked. */
+/** Runs `job` once fewer of its line run than its most, in the line's order. */
 function inTurn<T>(first: Lane, file: string, job: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const go = (lane: Lane) => {

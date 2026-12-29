@@ -136,7 +136,11 @@ export interface Session {
   keepPassKeys: (keys: readonly CheckinPhoneDayKey[], signIn: number) => Promise<void>;
   /** Whether the last places the server answered held one the person belongs to; null before any. */
   belongs: () => boolean | null;
-  keepBelongs: (belongs: boolean) => Promise<void>;
+  /** A number for a read as it begins, larger for each: `keepBelongs` is told which read its answer came from. */
+  readNumber: () => number;
+  /** Keeps what a read of the places said, unless a read begun after it has already said (21o's review, L3: the Dashboard's
+   *  slow answer undid a business just joined). `from`: that read's own number; none, a read begun now. */
+  keepBelongs: (belongs: boolean, from?: number) => Promise<void>;
   /** Told before anybody is signed out, by their own Sign out, the server, or a deleted account, while the
    *  person is still the one signed in: a run going on is finished and kept for them (37o). Returns the undo. */
   beforeLeaving: (listener: LeavingListener) => () => void;
@@ -164,6 +168,9 @@ export function createSession({
   let refreshing: { run: Promise<void>; of: PhoneKeptSession } | null = null;
   let signIns = 0;
   let here = false;
+  // How many reads have been numbered, and the number of the one whose answer `belongs` came from.
+  let reads = 0;
+  let belongsFrom = 0;
   /** This install is not marked yet: what the key store holds may be an earlier one's. */
   let unmarked = false;
   const leaving = new Set<LeavingListener>();
@@ -503,7 +510,16 @@ export function createSession({
 
     belongs: () => kept?.belongs ?? null,
 
-    keepBelongs: async (belongs) => {
+    readNumber: () => {
+      reads += 1;
+      return reads;
+    },
+
+    keepBelongs: async (belongs, from) => {
+      reads += 1;
+      const read = from ?? reads;
+      if (read < belongsFrom) return;
+      belongsFrom = read;
       const mine = kept;
       if (mine === null || mine.belongs === belongs) return;
       mine.belongs = belongs;

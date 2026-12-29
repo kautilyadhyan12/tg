@@ -7,7 +7,7 @@ import { memberSinceText, signInWays } from "../../src/screens/Settings";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask } from "../../src/session/calls";
 import { appleHealthNative } from "../../src/watch/appleHealthNative";
-import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply, type Route } from "../kit";
+import { RAVI, fakeServer, kept, lost, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -309,6 +309,16 @@ describe("Hide me is for whoever is on a board (the worst thing: a member loses 
       expect(await screen.findByLabelText("Hide me on leaderboards")).toBeTruthy();
       await screen.unmount();
     }
+  });
+
+  it("while their places are still being read nobody meets the part: it would come and go at each opening for somebody with none (21o's review, T4)", async () => {
+    const server = fakeServer(routes({ "/v1/orgs/mine": never, [HIDE_ME]: account().hide }));
+    await openSettings(server.ask);
+    await waitFor(() => {
+      expect(server.asked.some((a) => a.path === HIDE_ME)).toBe(true);
+    });
+    await act(() => new Promise<void>((done) => setTimeout(done, 30)));
+    expect(screen.queryByText("Leaderboards")).toBeNull();
   });
 
   it("somebody with no business has no Leaderboards part, with their places read or, known on this phone, not", async () => {

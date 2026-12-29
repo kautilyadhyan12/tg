@@ -5397,8 +5397,8 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   sha256 is its name, in the documents folder under that name (the app's content, nobody's data, so it is kept for everybody on
   the phone), and never asks again. Until then its own plain wall and floor stand alone (on its page its small picture where that
   has come), never another exercise's photo; the app's picture of its kind is only for an exercise with none (21o; Kd,
-  2026-12-29). What the screen shows large is fetched in a line of its own, ahead of the lists' small pictures (four at a time)
-  and a workout's files. The
+  2026-12-29). What the screen shows large is fetched in a line of its own, its pictures and its clips apart and the newest
+  asked first, ahead of the lists' small pictures (four at a time) and a workout's files. The
   exercise's page shows its picture whole under the top buttons, its own edge colour from the top of the phone and to both sides,
   the name under it; the card fits it whole beside the small muscle box, the kind word on a dark backing; My Workout, Saved
   workouts, the calendar's day and the workout's sets show it small. The workout screen's big picture changes in 62b, with the

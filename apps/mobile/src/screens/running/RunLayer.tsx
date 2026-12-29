@@ -217,6 +217,10 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
   // is saved and i went back"): Share is where Save was pressed. Only its own person's, whoever signs in next.
   const [savedRun, setSavedRun] = useState<LiveRun | null>(null);
   const keptOpen = savedRun !== null && savedRun.userId === me ? savedRun : null;
+  // The saved run's id, from Save on: the recorder waits for Android's location to stop before it lets the run go, and Done
+  // pressed meanwhile never brings its Save and Discard back (21o's review, L2).
+  const [letGo, setLetGo] = useState<string | null>(null);
+  const letting = useRef<Promise<void>>(Promise.resolve());
   const [startFailed, setStartFailed] = useState(false);
   const [kg, setKg] = useState(0);
   // A start that failed is the person's own: never said to whoever signs in next on this phone.
@@ -263,7 +267,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     if (decided) setOpenedFinished(null);
   }, [decided]);
   const hidden = openedFinished !== null && run?.runId === openedFinished && (held || outbox === null || !outboxView.ready);
-  const shownRun = hidden ? null : run;
+  const shownRun = hidden || (run !== null && run.runId === letGo) ? null : run;
 
   // The run kept on the phone, once: after the app was closed, it is there to carry on or finish. A
   // run whose service Android stopped (the phone restarted) is paused where its last point was.
@@ -280,8 +284,8 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
 
   // The recorder lets the saved run go once its page holds it, never before: the page is not drawn again from nothing.
   useEffect(() => {
-    if (savedRun !== null && run?.runId === savedRun.runId) void forgetRun();
-  }, [savedRun, run]);
+    if (letGo !== null && run?.runId === letGo) letting.current = forgetRun().catch(() => undefined);
+  }, [letGo, run]);
 
   // The person's weight, for the calories as the run goes (the server works them out again): read
   // when a run is there, never at every opening of the app.
@@ -353,6 +357,8 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     const count = counting;
     setCounting(null);
     if (count === null || me === null) return;
+    // The run before it is let go first, or what clears that one would clear this one.
+    await letting.current;
     Vibration.vibrate(300);
     try {
       // The phone's proper random source, as a workout's id (the two extra passes over running, security L3): the id is
@@ -428,6 +434,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
             onSaved={(name) => {
               setDone({ name, runId: finishedRun.runId });
               setSavedRun(finishedRun);
+              setLetGo(finishedRun.runId);
             }}
             onDone={closeSaved}
           />
@@ -974,9 +981,9 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
   // An indoor run never sets a record (Kd, 2026-11-28, `rulings/2026-11-28-37q-i.md`).
   const beatenNow = records === null || otherWaiting || indoor !== null ? [] : newRecords(sums.bests, sums.distanceM, records, units);
   const zonesNow = zoneSeconds === null || maxNow === null ? null : { max: maxNow, seconds: zoneSeconds };
-  // As they stood at Save: the server's records hold this run from then on, and would take its new record away.
-  const [atSave, setAtSave] = useState<{ beaten: typeof beatenNow; zones: typeof zonesNow } | null>(null);
-  const { beaten, zones } = saved && atSave !== null ? atSave : { beaten: beatenNow, zones: zonesNow };
+  // As it stood at Save: the server's records hold this run from then on, and would take its new record away.
+  const [atSave, setAtSave] = useState<typeof beatenNow | null>(null);
+  const beaten = saved && atSave !== null ? atSave : beatenNow;
 
   const save = async () => {
     if (outbox === null || busy) return;
@@ -994,7 +1001,7 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
     setNotKept(false);
     setNaming(false);
     setName(kept);
-    setAtSave({ beaten: beatenNow, zones: zonesNow });
+    setAtSave(beatenNow);
     setSending(true);
     onSaved(kept);
     scroller.current?.scrollTo({ y: 0, animated: true });
@@ -1003,7 +1010,13 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
   };
   const refused = saved ? view.refused.find((r) => r.runId === run.runId) : undefined;
   const waits = saved && refused === undefined && view.waiting.some((r) => r.runId === run.runId);
-  const onServer = saved && refused === undefined && !waits;
+  const deleted = saved && view.deleted.includes(run.runId);
+  const onServer = saved && refused === undefined && !waits && !deleted;
+  // The zones as the server worked them out, once it has the run; until then as it will, from the maximum known now (21o's
+  // review, H1: "No heart rate zones for this run" was said while the server was adding them).
+  const asSaved = saved ? view.saved.find((r) => r.id === run.runId) : undefined;
+  const zones = asSaved === undefined ? zonesNow : asSaved.heartZones;
+  const zonesKnown = asSaved !== undefined || (onServer && heartMaxRead.kind === "ok");
 
   return (
     <View style={styles.summaryPage}>
@@ -1080,7 +1093,7 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
             maxRead={heartMaxRead}
             distanceM={sums.distanceM}
             units={units}
-            when={saved ? "saved" : "summary"}
+            when={!saved ? "summary" : zonesKnown ? "saved" : "sending"}
             onSetMax={() => {
               setSettingMax(true);
             }}
@@ -1107,12 +1120,12 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
         {saved ? (
           <View testID="run-saved" style={styles.summaryFootLines}>
             <View style={styles.savedLine} accessibilityLiveRegion="polite">
-              <Icon name={onServer ? "check" : refused !== undefined ? "warn" : "phone"} size={20} colour={onServer ? "goodText" : refused !== undefined ? "badText" : "orangeLight"} />
+              <Icon name={onServer ? "check" : refused !== undefined ? "warn" : deleted ? "trash" : "phone"} size={20} colour={onServer ? "goodText" : refused !== undefined ? "badText" : deleted ? "textSoft" : "orangeLight"} />
               <View style={styles.grow}>
                 <Txt kind="strong" colour={refused !== undefined ? "badText" : "text"}>
-                  {onServer ? "Saved to your account" : refused !== undefined ? refused.message : "Saved on this phone"}
+                  {onServer ? "Saved to your account" : refused !== undefined ? refused.message : deleted ? "This run was deleted." : "Saved on this phone"}
                 </Txt>
-                {onServer || refused !== undefined ? null : (
+                {onServer || refused !== undefined || deleted ? null : (
                   <Txt kind="small">{view.failing.includes(run.runId) ? "Not sent yet. Trying again soon." : sending ? "Sending…" : "It will be sent when you're online."}</Txt>
                 )}
               </View>
@@ -1120,7 +1133,7 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
             <View style={styles.summaryActions}>
               {/* Each in a half of its own: a button that came beside another, the phone drew narrower than it. */}
               <View style={styles.grow}>
-                <Button wide kind={waits ? "main" : "plain"} label="Done" onPress={onDone} />
+                <Button wide kind={waits || deleted ? "main" : "plain"} label="Done" onPress={onDone} />
               </View>
               {refused === undefined ? null : (
                 <View style={styles.grow}>

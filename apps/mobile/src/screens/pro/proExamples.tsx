@@ -13,12 +13,13 @@ import { Txt } from "../../look/Txt";
 import { useKindTabs, type RecommendedKind } from "../dashboard/KindTabs";
 import { EASY_BY_FEEL, planDistance } from "../running/runPlanWords";
 import { pictures } from "../../look/pictures";
-import { Eyebrow, FoodLines, FromRow, NumberTiles, ART_SIZE, type FoodLine } from "../food/MealCard";
+import { Eyebrow, FoodLines, FromRow, ART_SIZE, type FoodLine } from "../food/MealCard";
 import { PaceChart } from "../running/PaceChart";
 import type { ForecastDay } from "../progress/predictionWords";
 
 /** A breakfast with none of the foods an allergy law names on a label (US, EU), and vegan, so that nobody who takes it for
- *  their own plan is shown what they must not eat (21o). Its numbers are the app's own food list's, added up. */
+ *  their own plan is shown what they must not eat (21o). No calories or grams of protein, carbs and fat with it: they would read
+ *  as the person's own. */
 const EXAMPLE_FOODS: readonly FoodLine[] = [
   { name: "Quinoa (cooked)", amount: "185 g" },
   { name: "Banana", amount: "120 g" },
@@ -30,7 +31,7 @@ const EXAMPLE_FOODS: readonly FoodLine[] = [
 export function ExampleMealPlan({ art = false }: { art?: boolean }) {
   const words = (
     <View style={styles.gap}>
-      <FromRow badge={{ icon: "calendar" }} title="Your plan" sub={null} />
+      <FromRow badge={{ icon: "calendar" }} title="Meal plan" sub={null} />
       <Eyebrow words="Next meal · Breakfast" />
       <FoodLines foods={EXAMPLE_FOODS} />
     </View>
@@ -47,7 +48,6 @@ export function ExampleMealPlan({ art = false }: { art?: boolean }) {
       ) : (
         words
       )}
-      <NumberTiles kcal={542} proteinG={19} carbsG={84} fatG={18} />
     </View>
   );
 }
@@ -96,13 +96,13 @@ export function RecommendedFrame({ kind, children }: { kind: RecommendedKind; ch
   );
 }
 
-/** Today's run of a plan, as Recommended For You shows it. */
+/** A plan's first run, drawn as Recommended For You draws one. */
 export function ExampleTodayRun({ units }: { units: Units }) {
   return (
     <View style={styles.beside}>
       <View style={[styles.grow, styles.gap]}>
-        <FromRow badge={{ icon: "sparkles" }} title="Picked for you" sub={exampleWeekLine(units)} />
-        <Eyebrow words="Today’s run" />
+        <FromRow badge={{ icon: "sparkles" }} title="Run plan" sub={exampleWeekLine(units)} />
+        <Eyebrow words="First run" />
         <Txt kind="h2">{`Easy run · ${planDistance(EXAMPLE_PLAN.todayM, units)}`}</Txt>
         <Txt kind="small">{EASY_BY_FEEL}</Txt>
       </View>

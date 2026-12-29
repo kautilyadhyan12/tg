@@ -45,7 +45,9 @@ beforeEach(async () => {
 
 /** The server: the person's age (null for none) and own maximum, changed by a PUT; a run saved once.
  *  `maxDown`: the maximum's route does not answer (no signal, the server busy). */
-function server(age: number | null, own: number | null = null, maxDown = false) {
+/** `held`: the save's answer waits for it. `heldMax`: the maximum the server works a saved run's zones out from, where it is
+ *  not the one the phone was told. */
+function server(age: number | null, own: number | null = null, maxDown = false, more: { held?: Promise<void>; heldMax?: number } = {}) {
   const saved: SaveRunRequest[] = [];
   const puts: unknown[] = [];
   let mine = own;
@@ -64,10 +66,16 @@ function server(age: number | null, own: number | null = null, maxDown = false) 
       }
       return { status: 200, body: max() };
     },
-    [PATH]: (body): Reply => {
+    [PATH]: async (body): Promise<Reply> => {
       if (body === undefined) return { status: 200, body: { items: [], nextCursor: null, months: [], total: { runs: 0, distanceM: 0 } } };
       const run = saveRunRequestSchema.parse(body);
+      if (more.held !== undefined) await more.held;
       saved.push(run);
+      // As the api works them out as it takes the run, from the maximum it holds then.
+      const heldMax = more.heldMax ?? heartMaxOf(mine, age);
+      const seconds = heldMax === null ? null : heartZoneSeconds(run.heart ?? [], run.pauses, run.elapsedMs, heldMax);
+      const [z1, z2, z3, z4, z5] = seconds ?? [];
+      const heartZones = heldMax === null || z1 === undefined || z2 === undefined || z3 === undefined || z4 === undefined || z5 === undefined ? null : { max: heldMax, seconds: [z1, z2, z3, z4, z5] };
       const sums = runSums(run.points, run.pauses, run.elapsedMs, 60);
       const heart = heartSums(run.heart ?? [], run.pauses, run.elapsedMs);
       return {
@@ -77,7 +85,7 @@ function server(age: number | null, own: number | null = null, maxDown = false) 
           run: {
             id: run.runId, startedAt: run.startedAt, name: run.name, effort: run.effort, note: run.note, distanceM: sums.distanceM, movingS: sums.movingS,
             elapsedS: sums.elapsedS, leftOutM: sums.leftOutM, leftOutS: sums.leftOutS, kcal: sums.kcal, splitsKm: sums.splitsKm, splitsMi: sums.splitsMi,
-            polyline: "", trackStarts: sums.trackStarts, climbM: null, heartAvg: heart?.avg ?? null, heartMax: heart?.max ?? null, heartZones: null,
+            polyline: "", trackStarts: sums.trackStarts, climbM: null, heartAvg: heart?.avg ?? null, heartMax: heart?.max ?? null, heartZones,
           },
         },
       };
@@ -244,6 +252,74 @@ describe("I set my maximum heart rate once, and my runs show my zones", () => {
     await waitFor(() => {
       expect(s.saved).toHaveLength(1);
     });
+  });
+
+  // 21o's review, H1: the page a run is saved on said "No heart rate zones for this run." while the server was adding them.
+  it("WORST THING: Save pressed with the maximum not read: the page never says the run has no zones, and shows the server's own once it has the run", async () => {
+    const answer: { give: () => void } = { give: () => undefined };
+    const held = new Promise<void>((resolve) => {
+      answer.give = resolve;
+    });
+    const s = server(40, null, true, { held });
+    await openRunning(s);
+    await startRunning();
+    await runTenMinutes();
+    const times = zoneTimes(180);
+    expect(await screen.findByText("Your zones are added when you save, if you have a maximum heart rate.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
+    expect(await screen.findByTestId("run-saved")).toBeTruthy();
+    expect(screen.getByText("Your zones will be on this run's page, if you have a maximum heart rate.")).toBeTruthy();
+    expect(screen.queryByText("No heart rate zones for this run.")).toBeNull();
+    await act(async () => {
+      answer.give();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(await screen.findByText("Saved to your account")).toBeTruthy();
+    expect(screen.getByText("From a maximum heart rate of 180 bpm.")).toBeTruthy();
+    expect(screen.getAllByLabelText(new RegExp(`^Zone 5, Maximum, 162\\+ bpm: ${times[4] ?? ""}`))).toHaveLength(1);
+    expect(screen.queryByText("No heart rate zones for this run.")).toBeNull();
+  });
+
+  it("Save pressed with the maximum read: the zones stay on the page, and are the server's once it has the run", async () => {
+    const answer: { give: () => void } = { give: () => undefined };
+    const held = new Promise<void>((resolve) => {
+      answer.give = resolve;
+    });
+    // The person's maximum was changed on another phone since this one read it.
+    const s = server(40, null, false, { held, heldMax: 200 });
+    await openRunning(s);
+    await startRunning();
+    await runTenMinutes();
+    expect(await screen.findByText("From a maximum heart rate of 180 bpm.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
+    expect(await screen.findByTestId("run-saved")).toBeTruthy();
+    expect(screen.getByText("From a maximum heart rate of 180 bpm.")).toBeTruthy();
+    await act(async () => {
+      answer.give();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(await screen.findByText("From a maximum heart rate of 200 bpm.")).toBeTruthy();
+  });
+
+  it("no maximum set: while the run waits, one set now still counts for it; on the server without zones, it says so and offers the next runs", async () => {
+    const answer: { give: () => void } = { give: () => undefined };
+    const held = new Promise<void>((resolve) => {
+      answer.give = resolve;
+    });
+    const s = server(null, null, false, { held });
+    await openRunning(s);
+    await startRunning();
+    await runTenMinutes();
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await screen.findByTestId("run-saved")).toBeTruthy();
+    expect(screen.getByText("Add your maximum heart rate to see your zones.")).toBeTruthy();
+    expect(screen.queryByText("Add your maximum heart rate to see zones on your next runs.")).toBeNull();
+    await act(async () => {
+      answer.give();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(await screen.findByText("No heart rate zones for this run.")).toBeTruthy();
+    expect(screen.getByText("Add your maximum heart rate to see zones on your next runs.")).toBeTruthy();
   });
 
   it("in Settings: the maximum from the age, the person's own typed, then back to the age's", async () => {

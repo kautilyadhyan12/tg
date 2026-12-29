@@ -771,6 +771,37 @@ describe("Your Rank on the Dashboard", () => {
     }
   });
 
+  it("somebody who joins while the Dashboard's read is still away stays a member on this phone when it answers (21o's review, L3)", async () => {
+    const answers: ((reply: Reply) => void)[] = [];
+    let joined = false;
+    const store = memoryStore(kept(1));
+    const server = fakeServer(
+      routes({
+        // The first read is the Dashboard's, held; every later one says what is so now.
+        "/v1/orgs/mine": () =>
+          answers.length === 0
+            ? new Promise<Reply>((resolve) => {
+                answers.push(resolve);
+              })
+            : { status: 200, body: { orgs: joined ? [org(IRON)] : [], formerOrgs: [] } },
+      }),
+    );
+    await render(<App extra={extra} ask={server.ask} store={store} wait={noWait} />);
+    await screen.findByText("Latest Badges");
+    joined = true;
+    const places = (await screen.findAllByRole("tab"))[3];
+    if (places === undefined) throw new Error("no fourth tab");
+    await fireEvent.press(places);
+    await waitFor(() => {
+      expect(JSON.parse(store.value ?? "{}")).toMatchObject({ belongs: true });
+    });
+    await act(async () => {
+      for (const answer of answers) answer({ status: 200, body: { orgs: [], formerOrgs: [] } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(JSON.parse(store.value ?? "{}")).toMatchObject({ belongs: true });
+  });
+
   it("the phone keeps what the Dashboard read of their places, so a member's box waits for its place at the next opening", async () => {
     const store = memoryStore(kept(1));
     const first = fakeServer(routes({ "/v1/orgs/mine": mine(IRON) }));

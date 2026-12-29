@@ -174,9 +174,10 @@ export function DashboardScreen() {
   // The phone keeps whether they belong to one, so the box waits for a member's place alone: somebody with no business never
   // meets Your Rank, not even while their places are read (21o).
   const belongsNow = places.read.kind === "ok" ? firstGym !== null : null;
+  const { shownRead } = places;
   useEffect(() => {
-    if (belongsNow !== null) void session.keepBelongs(belongsNow);
-  }, [belongsNow, session]);
+    if (belongsNow !== null) void session.keepBelongs(belongsNow, shownRead);
+  }, [belongsNow, shownRead, session]);
   const rank = useGymRank(firstGym?.id ?? null);
   const targets = useRead(DASHBOARD_READS.targets, nutritionTargetsResponseSchema);
   const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank, targets];

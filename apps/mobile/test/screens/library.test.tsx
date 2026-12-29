@@ -907,14 +907,11 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     got.push(fetchMedia(extra.apiUrl, page, signIn, "shown"), fetchMedia(extra.apiUrl, clip, signIn, "shown"));
     await settle(10);
     expect(held.slice(6).map((h) => h.name)).toEqual([page, clip]);
-    // The workout's last clip, still waiting, is now on the screen: the next to go once the page's picture is in, asked for once.
+    // The workout's last clip, still waiting, is now on the screen: it goes over at once, and is asked for once.
     const again = fetchMedia(extra.apiUrl, workout[4] ?? "", signIn, "shown");
-    await act(async () => {
-      held[6]?.land();
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
+    await settle(10);
     expect(held.slice(8).map((h) => h.name)).toEqual([workout[4]]);
-    const landed = new Set<string>([page]);
+    const landed = new Set<string>();
     while (landed.size < small.length + workout.length + 2) {
       const next = held.find((h) => !landed.has(h.name));
       if (next === undefined) throw new Error("a file was never asked for");
@@ -926,6 +923,39 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     }
     await Promise.all([...got, again]);
     expect(held.map((h) => h.name).sort()).toEqual([...small, ...workout, page, clip].sort());
+  });
+
+  // 21o's review, L5: pages opened and left quickly on a slow signal put the one being looked at behind the others' clips.
+  it("five exercises opened quickly: no picture waits behind a clip, and the last one opened goes before those left", async () => {
+    const pages = Array.from({ length: 5 }, (_, i) => ({ picture: named(`page ${String(i)}`, "webp"), clip: named(`page ${String(i)}'s`, "mp4") }));
+    const got = pages.flatMap((p) => [fetchMedia(extra.apiUrl, p.picture, signIn, "shown"), fetchMedia(extra.apiUrl, p.clip, signIn, "shown")]);
+    await settle(10);
+    // The first two pages' files are on their way; three pictures and three clips wait.
+    expect(held.map((h) => h.name)).toEqual([pages[0]?.picture, pages[0]?.clip, pages[1]?.picture, pages[1]?.clip]);
+    await act(async () => {
+      held[0]?.land();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(held.at(-1)?.name).toBe(pages[4]?.picture);
+    // Back to the third: it goes before the fourth, which was opened after it.
+    const back = fetchMedia(extra.apiUrl, pages[2]?.picture ?? "", signIn, "shown");
+    await act(async () => {
+      held[2]?.land();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(held.at(-1)?.name).toBe(pages[2]?.picture);
+    const landed = new Set<string>([pages[0]?.picture ?? "", pages[1]?.picture ?? ""]);
+    while (landed.size < 10) {
+      const next = held.find((h) => !landed.has(h.name));
+      if (next === undefined) throw new Error("a file was never asked for");
+      landed.add(next.name);
+      await act(async () => {
+        next.land();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+    }
+    await Promise.all([...got, back]);
+    expect(held).toHaveLength(10);
   });
 
   it("a voice clip never waits behind pictures and clips: it has a line of its own, two at a time (53k)", async () => {

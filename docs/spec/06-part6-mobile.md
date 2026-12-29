@@ -447,7 +447,8 @@ to the front, after a purchase or a check, and when a read is refused `pro_only`
 known. A free person sees, in that box alone, a look of the thing from one fixed example (never their own numbers),
 fading into the box's ground, and over it KWAZO Pro, a line from Kd's own list and See KWAZO Pro. The word EXAMPLE is not on
 it (21o; Kd, 2026-12-29), so nothing in a look may read as the person's own: Nutrients, daily numbers, predictions and a
-pace have no number, the sample meal has no food an allergy law names (US, EU), and the sample week is week 1 with no run done.
+pace have no number, the sample plans are "Meal plan" and "Run plan", never "Your plan", the meal has no calories and no food
+an allergy law names (US, EU), and the sample week is week 1 with no run done.
 See KWAZO Pro opens the KWAZO Pro page: What to eat and Recommended For You's Food, My own daily numbers, the Nutrients page (the
 day's, a meal's, a photo scan's), the Training plan box and Recommended For You's Running, a run's pace chart (saved and
 right after a run) and Progress's predictions. The phone asks for none of them. Meal ideas after a workout stay free.

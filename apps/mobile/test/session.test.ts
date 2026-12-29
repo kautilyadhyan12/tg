@@ -648,6 +648,20 @@ describe("the keys for passes with no signal", () => {
     expect(JSON.parse(store.value ?? "{}")).toMatchObject({ belongs: false });
   });
 
+  // 21o's review, L3: the Dashboard's read began, the person joined a business on Places, and the Dashboard's older answer came last.
+  it("a slow read of the places that began before the last one kept changes nothing; one begun after it does", async () => {
+    const { session, store } = phone(refreshed, kept(1));
+    await session.start();
+    const dashboard = session.readNumber();
+    const places = session.readNumber();
+    await session.keepBelongs(true, places);
+    await session.keepBelongs(false, dashboard);
+    expect(session.belongs()).toBe(true);
+    expect(JSON.parse(store.value ?? "{}")).toMatchObject({ belongs: true });
+    await session.keepBelongs(false, session.readNumber());
+    expect(session.belongs()).toBe(false);
+  });
+
   it("a key store written before this job, with no keys, still opens signed in", async () => {
     const { session } = phone(refreshed, kept(1));
     await session.start();

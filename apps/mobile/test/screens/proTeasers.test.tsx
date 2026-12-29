@@ -303,24 +303,63 @@ describe("with no EXAMPLE on it, a look never reads as the person's own", () => 
     expect(words.filter((w) => NAMED_ON_LABELS.test(w))).toEqual([]);
   });
 
-  it("the Dashboard, Food, Progress, the daily numbers, the run plan and a run's pace: the word is on none of them", async () => {
+  it("all eight looks: the word EXAMPLE is on none of them", async () => {
     const s = server({ pro: false });
     await open(s);
-    const marks = () => screen.queryAllByText(/example/i, { includeHiddenElements: true });
+    // The word alone, as the mark had it: the person's own address on Me is at example.com.
+    const marks = () => screen.queryAllByText(/^\s*example\s*$/i, { includeHiddenElements: true }).length;
     await screen.findByTestId("pro-teaser-eat");
-    expect(marks()).toEqual([]);
+    expect(marks()).toBe(0);
     await fireEvent.press(await screen.findByRole("radio", { name: "Running" }));
     await screen.findByTestId("pro-teaser-runPlan");
-    expect(marks()).toEqual([]);
+    expect(marks()).toBe(0);
     await openTab("Workout");
     await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
     await screen.findByTestId("run-plan-box");
-    expect(marks()).toEqual([]);
+    expect(marks()).toBe(0);
     await openTab("Food");
     await fireEvent.press(await screen.findByLabelText("Change your daily numbers"));
     await fireEvent.press(await screen.findByText("My own"));
     await screen.findByTestId("pro-teaser-ownNumbers");
-    expect(marks()).toEqual([]);
+    expect(marks()).toBe(0);
+    await screen.unmount();
+
+    // What to eat, then Progress.
+    await open(s);
+    await openWhatToEat();
+    await screen.findByTestId("pro-teaser-eat");
+    expect(marks()).toBe(0);
+    await openTab("Me");
+    await fireEvent.press(await screen.findByRole("button", { name: "Progress" }));
+    await screen.findByTestId("pro-teaser-predictions");
+    expect(marks()).toBe(0);
+    await screen.unmount();
+
+    // The Nutrients page and a run's pace.
+    const free = jest.spyOn(ProState, "useProState").mockReturnValue({ now: "free", pastDays: null, pastFrom: null, pastHeard: null, again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined });
+    await render(<Nutrients items={[]} daily={null} />);
+    free.mockRestore();
+    expect(screen.getByTestId("pro-teaser-nutrients")).toBeTruthy();
+    expect(marks()).toBe(0);
+    await screen.unmount();
+    await render(<PaceCard paceLine={[]} hillLine={[]} distanceM={5200} movingS={1560} units="metric" locked />);
+    expect(screen.getByTestId("pro-teaser-pace")).toBeTruthy();
+    expect(marks()).toBe(0);
+  });
+
+  // 21o's review, L4: a free person has no plan, so no look calls one theirs, nor counts its calories for them.
+  it("the sample plans are named for what they are, never as the person's own, and the meal has no calories", async () => {
+    const s = server({ pro: false });
+    await open(s);
+    await screen.findByTestId("pro-teaser-eat");
+    const meal = drawnIn("pro-teaser-eat");
+    expect(meal).toContain("Meal plan");
+    expect(meal.filter((w) => /your plan|picked for you|kcal|calorie|protein|carbs/i.test(w))).toEqual([]);
+    await fireEvent.press(await screen.findByRole("radio", { name: "Running" }));
+    await screen.findByTestId("pro-teaser-runPlan");
+    const run = drawnIn("pro-teaser-runPlan");
+    expect(run).toContain("Run plan");
+    expect(run.filter((w) => /your plan|picked for you|today/i.test(w))).toEqual([]);
   });
 
   it("daily numbers, nutrients, predictions and a pace show no number, and no day trained or time of day as theirs", async () => {

@@ -195,6 +195,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const justSaved = layer.done;
   const doneWaiting = justSaved !== null && view.waiting.some((r) => r.runId === justSaved.runId);
   const doneRefused = justSaved !== null && view.refused.some((r) => r.runId === justSaved.runId);
+  const doneDeleted = justSaved !== null && view.deleted.includes(justSaved.runId);
   // The server answered and could not take it: the words Your runs gives it, never "when you're online".
   const doneFailing = justSaved !== null && view.failing.includes(justSaved.runId);
   // Runs waiting to be sent but the one said under START, unless the box would hold nothing else (a first run saved with
@@ -468,7 +469,11 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
             </View>
           </View>
           {!pressedBox ? problemBox : null}
-          {layer.done === null || doneRefused ? null : doneFailing || doneWaiting ? (
+          {layer.done === null || doneRefused ? null : doneDeleted ? (
+            <Txt kind="small" colour="textSoft" style={styles.said}>
+              {`${layer.done.name} was deleted.`}
+            </Txt>
+          ) : doneFailing || doneWaiting ? (
             <Txt kind="small" colour={doneWaiting ? "textSoft" : "goodText"} style={styles.said}>
               {doneFailing
                 ? `${layer.done.name} is saved on this phone. Not sent yet. Trying again soon.`
