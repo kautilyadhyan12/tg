@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sizes } from "../src/look/colours";
-import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopSplit, modalHeight, READABLE_MOST, sideKept, TODAY, todayShape, underClock, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+import { PAGE_MOST, READABLE_MOST, TODAY, WHOLE_PICTURE_LEAST, acrossFor, cameraSideSizes, columnSide, floorLineIn, lyingOnSide, modalHeight, pictureTopHeight, pictureTopSplit, sideKept, todayShape, underClock, wholePictureHeight, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
 
 // 21h-iii-a: on a big screen a page uses the screen, up to a column of PAGE_MOST, its boxes several a row; a phone's page is as
 // it was. The widths are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm
@@ -272,5 +272,42 @@ describe("a picture that starts clear of the phone's clock", () => {
     ["an iPhone with the island", 59, 51],
   ])("%s: %s points of strip, the picture starts %s down", (_name, strip, down) => {
     expect(underClock(strip)).toBe(down);
+  });
+});
+
+// The camera screen with the phone on its side (53q-i; round one, T3): which screens are one, and how its pieces shrink on a shorter phone.
+describe("the camera screen on a phone lying on its side", () => {
+  it.each([
+    ["Kd's phone on its side (1080x2400 at 400)", 960, 432, true],
+    ["a phone 411 points wide, on its side", 914, 411, true],
+    ["CLAUDE.md's small phone on its side (720x1520 at 320)", 760, 360, true],
+    ["the smallest iPhone on its side", 667, 375, true],
+    ["a wide folding phone, closed, on its side", 678, 466, true],
+    ["Kd's phone upright", 432, 960, false],
+    ["an opened folding phone (1812x2176 at 420)", 690, 829, false],
+    ["the same on its side: tall enough for the upright look", 829, 690, false],
+    ["a tablet on its side", 1280, 800, false],
+    ["exactly Android's big-screen line", 1024, 600, false],
+    ["the top half of a phone's split screen", 432, 420, false],
+    ["the same on a phone on its side", 480, 432, false],
+  ])("%s", (_, width, height, onSide) => {
+    expect(lyingOnSide({ width, height })).toBe(onSide);
+  });
+
+  const WIDE = { width: 1280, height: 720 };
+  const TALL = { width: 720, height: 1280 };
+  it.each([
+    ["as drawn", 914, 411, WIDE, { digits: 74, tile: { width: 166, height: 94 }, beside: 187 }],
+    ["a tall clip as drawn", 914, 411, TALL, { digits: 74, tile: { width: 76, height: 135 }, beside: 187 }],
+    ["Kd's phone: no larger than drawn, the words' room the same, more at the sides", 960, 432, WIDE, { digits: 74, tile: { width: 166, height: 94 }, beside: 210 }],
+    ["the small phone: everything 360 of 411", 760, 360, WIDE, { digits: 65, tile: { width: 145, height: 82 }, beside: 161 }],
+    ["the small phone, a tall clip", 760, 360, TALL, { digits: 65, tile: { width: 67, height: 118 }, beside: 161 }],
+    ["no clip of its own yet: a tall one's room", 760, 360, null, { digits: 65, tile: { width: 67, height: 118 }, beside: 161 }],
+    ["a short wide phone", 678, 466, WIDE, { digits: 74, tile: { width: 166, height: 94 }, beside: 184 }],
+  ])("%s", (_, width, height, clip, sizes) => {
+    expect(cameraSideSizes({ width, height }, clip)).toEqual(sizes);
+    // The clip, 14 from the phone's side, ends before the words at the foot begin, and they keep a line's room.
+    expect(sizes.tile.width + 14).toBeLessThanOrEqual(sizes.beside);
+    expect(width - sizes.beside * 2).toBeGreaterThanOrEqual(300);
   });
 });

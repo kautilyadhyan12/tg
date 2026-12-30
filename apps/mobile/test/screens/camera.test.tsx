@@ -243,7 +243,7 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await turnOn();
     const drawing = poseCamera.props?.drawing;
     expect(drawing?.lines).toEqual(BODY_LINES.flatMap(([a, b]) => [a, b]));
-    expect(drawing?.words).toBe("TRACKING YOU");
+    expect(drawing?.words).toBe("YOU");
     expect(drawing?.font).toBe("Inter_700Bold");
     // The look's colours by their names, made the phone's own numbers.
     expect(drawing?.line).toBe(processColor(colours.bodyLine));
@@ -254,7 +254,7 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await play(SQUATS.slice(0, 40));
     // Drawn by the app's script, the lines reached the screen after the picture (Kd at 53a's run).
     expect(screen.queryByTestId("camera-body")).toBeNull();
-    expect(screen.queryByText(/Tracking you/i)).toBeNull();
+    expect(screen.queryByText(/^(Tracking you|You)$/i)).toBeNull();
   });
 
   it("a tap opens everything else; a rep put right by hand, the target and the weight; Set done says what I did", async () => {

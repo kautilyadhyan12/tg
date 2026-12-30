@@ -10,6 +10,18 @@ import UIKit
 // black: the still the iPhone keeps shows nobody (the camera's security pass, H1, on Android). They come back with the
 // next picture once the app is in front again. The person's own screenshots still work.
 
+/// Where the picture is cut above and below to fill the screen (an iPhone on its side, 53q-i), this share of what is cut is cut from
+/// above: somebody on the floor or a bench is low on the picture. Android's own (PoseCameraView.kt `CUT_ABOVE`, where it is measured).
+private let cutAbove: CGFloat = 0.75
+
+/// The picture as the screen shows it: as tall as the view, or as wide, whichever covers it, never stretched; centred across,
+/// and what is cut above and below by `cutAbove`.
+private func laid(_ view: CGSize, aspect: CGFloat) -> CGRect {
+  let tall = max(view.width / aspect, view.height)
+  let wide = tall * aspect
+  return CGRect(x: (view.width - wide) / 2, y: (view.height - tall) * cutAbove, width: wide, height: tall)
+}
+
 /// How the screen draws the body, handed over once by the app (src/camera/skeleton.ts and CameraSet.tsx's `BODY_DRAWING`).
 struct Drawing {
   var lines: [Int] = []
@@ -39,6 +51,8 @@ final class PoseCameraScreen: UIView {
   /// The model's own pictures, filling the view (cut at its sides or top, never stretched) and mirrored.
   private let shown = UIView()
   private let body = BodyOverlay()
+  /// The shown picture's width over its height; 0 before the first.
+  private var aspect: CGFloat = 0
   private var covered = false
   private var heard: [NSObjectProtocol] = []
 
@@ -75,10 +89,15 @@ final class PoseCameraScreen: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    // The mirror turns the view about its own middle: its place is set through its middle and size, never its frame.
-    shown.bounds = CGRect(origin: .zero, size: bounds.size)
-    shown.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    place()
     body.frame = bounds
+  }
+
+  /// The mirror turns the view about its own middle: its place is set through its middle and size, never its frame.
+  private func place() {
+    let at = aspect > 0 && bounds.width > 0 && bounds.height > 0 ? laid(bounds.size, aspect: aspect) : bounds
+    shown.bounds = CGRect(origin: .zero, size: at.size)
+    shown.center = CGPoint(x: at.midX, y: at.midY)
   }
 
   func setDrawing(_ drawing: Drawing) {
@@ -91,6 +110,10 @@ final class PoseCameraScreen: UIView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     if let picture = answer.picture { shown.layer.contents = picture }
+    if answer.aspect > 0, answer.aspect != aspect {
+      aspect = answer.aspect
+      place()
+    }
     body.show(answer.drawn, aspect: answer.aspect)
     CATransaction.commit()
   }
@@ -165,11 +188,7 @@ final class BodyOverlay: UIView {
     let w = bounds.width
     let h = bounds.height
     guard aspect > 0, w > 0, h > 0 else { return }
-    // The picture as the screen shows it: as tall as the view, or as wide, whichever covers it; centred.
-    let tall = max(w / aspect, h)
-    let wide = tall * aspect
-    let left = (w - wide) / 2
-    let top = (h - tall) / 2
+    let picture = laid(bounds.size, aspect: aspect)
     let sure = Float(d.sure)
     var xs = [CGFloat](repeating: 0, count: posePoints)
     var ys = [CGFloat](repeating: 0, count: posePoints)
@@ -178,8 +197,8 @@ final class BodyOverlay: UIView {
       let x = p[k * 4]
       let y = p[k * 4 + 1]
       seen[k] = x.isFinite && y.isFinite && p[k * 4 + 2] >= sure && p[k * 4 + 3] >= sure
-      xs[k] = w - (left + CGFloat(x) * wide)
-      ys[k] = top + CGFloat(y) * tall
+      xs[k] = w - (picture.minX + CGFloat(x) * picture.width)
+      ys[k] = picture.minY + CGFloat(y) * picture.height
     }
     let ok = { (k: Int) -> Bool in k >= 0 && k < posePoints && seen[k] }
 

@@ -42,3 +42,18 @@ appId: ${APP_ID}
 - assertVisible: "Reps, weight, pause"
 - assertNotVisible: "Skip exercise"
 - takeScreenshot: 63-try-camera
+# The iPhone laid on its side (53q-i): the simulator's own turning stands in for the gravity it has not
+# (modules/screen-turn/ios). The camera is set up again for it, and the set is still the camera's.
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "No screen shows these words"
+    timeout: 8000
+    optional: true
+- assertVisible: "Reps, weight, pause"
+- assertNotVisible: "Skip exercise"
+- takeScreenshot: 63-try-camera-side
+- tapOn: "Reps, weight, pause"
+- waitForAnimationToEnd
+- takeScreenshot: 63-try-camera-side-box
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd

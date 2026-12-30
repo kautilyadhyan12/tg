@@ -26,7 +26,7 @@ import { CameraFirst } from "./CameraFirst";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "./CameraSet";
 import { FollowAlong, FollowBox, FollowDone } from "./FollowAlong";
-import { useReference } from "./Reference";
+import { useReference, useReferenceShape } from "./Reference";
 
 export { FOLLOW_TICK_MS };
 
@@ -229,6 +229,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
   }, [set, live, result, soundOn, stopped]);
 
   const referenceOf = useReference(exercise);
+  const shape = useReferenceShape(exercise);
   const timed = exercise.measuredIn === "time";
   const digits = timed ? holdWords(set.heldMs / 1000).replace(" s", "") : String(shownReps(set)).padStart(2, "0");
   const sound = {
@@ -290,6 +291,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
       now={{ byHand: shownOffset(set), target: set.target }}
       stopped={stopped}
       reference={referenceOf("tile", !set.paused && result === null)}
+      shape={shape}
       onCamera={(reps, heldMs) => { press({ kind: "camera", reps, heldMs }); }}
       onProblem={() => { setStopped("failed"); press({ kind: "stopped" }); }}
       onTap={() => { setBox(true); }}

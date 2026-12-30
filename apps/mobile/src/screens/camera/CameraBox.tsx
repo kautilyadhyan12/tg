@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { TryPress, TrySet } from "../../camera/trySet";
 import { shownReps } from "../../camera/trySet";
@@ -7,6 +7,7 @@ import { holdWords, weightParts, type Units } from "../../library/records";
 import { clockDigits } from "../../library/workoutSetup";
 import { Button } from "../../look/Button";
 import { colours, shadows, sizes } from "../../look/colours";
+import { useWholeScreen } from "../../look/Sides";
 import { Icon, type IconName } from "../../look/Icon";
 import { Txt } from "../../look/Txt";
 import { Led } from "../library/Records";
@@ -51,8 +52,9 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
   const timed = set.measuredIn === "time";
   const reps = shownReps(set);
   const main = timed ? `Set done · ${holdWords(set.heldMs / 1000)}` : `Set done · ${repsWords(reps)}`;
-  return (
-    <BoxSheet testID="camera-box" closeID="camera-box-close" onClose={byHand ? null : onClose}>
+  // A phone on its side is wide and short: the rows and what acts stand side by side, so that all of it fits (53q-i).
+  const beside = useWholeScreen().onSide;
+  const rows = (
       <BoxRows>
         {timed ? (
           <Row label="HELD">
@@ -78,6 +80,9 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
         <WeightRow grams={set.weightGrams} units={units} onPress={(by) => { press({ kind: "weight", by, units }); }} />
         {plan === undefined ? null : <PlanRows plan={plan} />}
       </BoxRows>
+  );
+  const acts = (
+    <>
       <Button label={main} onPress={() => { press({ kind: "done" }); }} raised wide />
       <BoxPills>
         <Pill icon={set.paused ? "play" : "pause"} words={set.paused ? "Resume" : "Pause"} onPress={() => { press({ kind: set.paused ? "resume" : "pause" }); }} />
@@ -91,6 +96,23 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
       </BoxLinks>
       {/* The camera screen's one line of privacy (spec Part 2 §11.8, step 7), here and not over the person. */}
       <CameraPrivacy />
+    </>
+  );
+  return (
+    <BoxSheet testID="camera-box" closeID="camera-box-close" onClose={byHand ? null : onClose}>
+      {beside ? (
+        <View testID="camera-box-beside" style={styles.beside}>
+          <View style={styles.half}>{rows}</View>
+          <ScrollView style={[styles.half, styles.actsHalf]} contentContainerStyle={styles.acts} bounces={false}>
+            {acts}
+          </ScrollView>
+        </View>
+      ) : (
+        <>
+          {rows}
+          {acts}
+        </>
+      )}
     </BoxSheet>
   );
 }
@@ -152,11 +174,12 @@ export function BoxBar({ words, onPress, onEnd }: { words: string; onPress: () =
  *  the box left a strip of about 30 dp). */
 export function BoxSheet({ testID, closeID, onClose, children }: { testID: string; closeID?: string; onClose: (() => void) | null; children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const above = [styles.above, { minHeight: insets.top + ABOVE_LEAST }];
+  const beside = useWholeScreen().onSide;
+  const above = [styles.above, { minHeight: insets.top + (beside ? ABOVE_LEAST_BESIDE : ABOVE_LEAST) }];
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {onClose === null ? <View style={above} pointerEvents="none" /> : <Pressable testID={closeID} style={above} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />}
-      <View testID={testID} style={[styles.box, { paddingBottom: insets.bottom + 18 }]}>
+      <View testID={testID} style={[styles.box, { paddingBottom: insets.bottom + (beside ? 12 : 18) }, beside ? styles.boxBeside : null]}>
         <View style={styles.grab} />
         {children}
       </View>
@@ -165,11 +188,12 @@ export function BoxSheet({ testID, closeID, onClose, children }: { testID: strin
 }
 
 /** The box's lit rows, on the wall timer's own dark face. Never taller than 45% of the phone: on a small phone at its largest
- *  text they scroll, and Set done, the round buttons and the words that act stay in view under them. */
+ *  text they scroll, and Set done, the round buttons and the words that act stay in view under them. With the phone on its side
+ *  those stand beside the rows, which have the box's whole height. */
 export function BoxRows({ children }: { children: ReactNode }) {
-  const screen = useWindowDimensions();
+  const screen = useWholeScreen();
   return (
-    <ScrollView style={[styles.rowsScroll, { maxHeight: screen.height * 0.45 }]} bounces={false}>
+    <ScrollView style={[styles.rowsScroll, screen.onSide ? null : { maxHeight: screen.height * 0.45 }]} bounces={false}>
       <View style={styles.rows}>{children}</View>
     </ScrollView>
   );
@@ -241,8 +265,9 @@ export function WeightRow({ grams, units, onPress }: { grams: number | null; uni
 /** One lit row: its name, −, what it shows, +. A − or + that can do nothing now (`canLess`, `canMore` false) is faint. `say`:
  *  what the lit number reads as to a screen reader. */
 export function Row({ label, less, more, onPress, canLess = true, canMore = true, line = false, say, children }: { label: string; less?: string; more?: string; onPress?: (by: 1 | -1) => void; canLess?: boolean; canMore?: boolean; line?: boolean; say?: string; children: ReactNode }) {
+  const beside = useWholeScreen().onSide;
   return (
-    <View style={[styles.row, line ? styles.rowLine : null]}>
+    <View style={[styles.row, line ? styles.rowLine : null, beside ? styles.rowBeside : null]}>
       <Txt kind="tiny" colour="timerWords" style={styles.label}>
         {label}
       </Txt>
@@ -264,10 +289,11 @@ function Round({ mark, say, disabled, onPress }: { mark: IconName; say: string; 
 }
 
 export function Pill({ icon, words, danger = false, onPress }: { icon?: IconName; words: string; danger?: boolean; onPress: () => void }) {
+  const beside = useWholeScreen().onSide;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={words} onPress={onPress} style={styles.pill}>
+    <Pressable accessibilityRole="button" accessibilityLabel={words} onPress={onPress} style={[styles.pill, beside ? styles.pillBeside : null]}>
       {icon === undefined ? null : <Icon name={icon} size={18} colour="text" filled={icon === "pause" || icon === "play"} />}
-      <Txt kind="strong" colour={danger ? "badText" : "text"} numberOfLines={1}>
+      <Txt kind="strong" colour={danger ? "badText" : "text"} numberOfLines={1} fit={beside} style={beside ? styles.pillWords : null}>
         {words}
       </Txt>
     </Pressable>
@@ -276,6 +302,9 @@ export function Pill({ icon, words, danger = false, onPress }: { icon?: IconName
 
 /** The least of the screen left above a box, under the phone's top bar, for the tap that closes it. */
 const ABOVE_LEAST = 64;
+/** The same with the phone on its side, where the whole screen is about 400 tall. */
+const ABOVE_LEAST_BESIDE = 44;
+const GLOW_ROOM = 12;
 
 const styles = StyleSheet.create({
   pills: { flexDirection: "row", gap: 8 },
@@ -289,6 +318,18 @@ const styles = StyleSheet.create({
   barEnd: { minWidth: 78, minHeight: 44, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   above: { flex: 1 },
+  // As wide as it needs, in the middle: the tap that closes the box reaches down both its sides.
+  boxBeside: { width: "90%", maxWidth: 850, alignSelf: "center" },
+  beside: { flexShrink: 1, flexDirection: "row", gap: 18 },
+  half: { flex: 1, flexShrink: 1 },
+  // A little wider than the rows, so that its three words that act stand on one line at the phone's usual text sizes; and room round
+  // it for the main button's glow, which a list that scrolls cuts at its own edge.
+  actsHalf: { flex: 1.1, marginHorizontal: -GLOW_ROOM, marginTop: -GLOW_ROOM },
+  acts: { gap: 10, paddingHorizontal: GLOW_ROOM, paddingTop: GLOW_ROOM },
+  rowBeside: { paddingVertical: 4 },
+  // Three in half a small phone's width: less room at their ends, and their words a little smaller before they would be cut.
+  pillBeside: { paddingHorizontal: 6, gap: 5 },
+  pillWords: { flexShrink: 1 },
   box: {
     flexShrink: 1,
     backgroundColor: colours.box,

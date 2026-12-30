@@ -101,7 +101,7 @@ enum CameraTrial {
     nose: 0,
     sure: 0.5,
     room: 0.06,
-    words: "TRACKING YOU",
+    words: "YOU",
     font: "Inter_700Bold",
     wordsSize: 12,
     wordsLine: 24,

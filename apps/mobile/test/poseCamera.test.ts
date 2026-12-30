@@ -168,11 +168,22 @@ describe("the body drawn by the phone, on the very picture it was read from (Kd 
     expect(view).toContain("val tall = maxOf(w / aspect, h)");
     expect(view).toContain("xs[k] = w - (left + x * wide)");
     expect(view).toContain("ys[k] = top + y * tall");
-    expect(view).toContain("scaleType = ImageView.ScaleType.CENTER_CROP\n    scaleX = -1f");
+    expect(view).toContain("private val shown = Picture(context).apply {\n    scaleX = -1f");
     // The body lies over its picture, never beside it: Expo's own view lays its children out in a row.
     expect(view).toContain("stack.addView(shown, ");
     expect(view).toContain("stack.addView(body, ");
     expect(view).toContain("addView(stack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))");
+  });
+
+  it("a phone on its side cuts the picture above and below to fill the screen, more from above, the body's points by the very same share; upright it is Android's own centred cut, as ever (53q-i)", () => {
+    expect(view).toContain("private const val CUT_ABOVE = 0.75f");
+    // Cut at its sides, or not at all: nothing of the wide way is touched.
+    expect(view).toContain("if (down * scale <= height) {\n      if (scaleType != ScaleType.CENTER_CROP) scaleType = ScaleType.CENTER_CROP\n      return\n    }");
+    expect(view).toContain("laid.setScale(scale, scale)\n    laid.postTranslate(0f, (height - down * scale) * CUT_ABOVE)\n    imageMatrix = laid");
+    // The picture as tall as the view is cut nowhere above: (h - tall) is then nothing, whatever the share.
+    expect(view).toContain("val left = (w - wide) / 2f\n    val top = (h - tall) * CUT_ABOVE");
+    // Laid again whenever a picture or the view changes size.
+    expect(view.match(/^ {4}lay\(\)$/gm)).toHaveLength(2);
   });
 
   it("a point drawn only when the model is sure enough of it, and only a real number", () => {
