@@ -623,7 +623,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 33d-ii. [x] **Pages that fit the window: the lists and the calendar** — merged 2026-12-30 (PR #947).
    - 33e. [x] **A person's page** — merged 2026-12-30 (PR #951).
    - 33e-ii. [x] **A person's bills as a year of months** — merged 2026-12-30 (PR #954).
-   - 33f-i. [ ] **The words, and one way to write days and times**: standard words, one name for one thing. After 33e-ii. Ordinary; Opus high.
+   - 33f-i. [x] **The words, and one way to write days and times** — merged 2026-12-31 (PR #959).
    - 33f-ii. [ ] **The missing next steps** (`docs/design/console-sweep/plan.md` §6, "The missing next steps", and what `handoff/2026-12-30-33f-i.md` leaves it): the website builder keeps answers, Automatic messages as a list, View fewer, Settings in the business's own words. After 33f-i. Ordinary; Opus high.
    - 33g. [ ] **Getting in and out**: one business opens straight after signing in; Switch person asks first. Risky; Opus xhigh.
    - 33h. [ ] **"Other fitness business" at sign-up**, the sixth kind, with a migration. Ordinary; Opus high.
