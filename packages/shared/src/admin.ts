@@ -135,8 +135,8 @@ export type AdminPeopleResponse = z.infer<typeof adminPeopleResponseSchema>;
 /** Block a person (14e): the reason they are told, and a note only Kd sees. */
 export const adminBlockRequestSchema = z.object({ reason: blockReasonSchema, note: adminTextSchema.trim().max(BLOCK_NOTE_MOST) }).strict();
 export type AdminBlockRequest = z.infer<typeof adminBlockRequestSchema>;
-/** The person as they now stand; whether this press blocked them (`took`; false where they were blocked already), and whether it
- *  sent the email with the reason. */
+/** The person as they now stand; whether this press blocked them (`took`; false where they were blocked already), and whether
+ *  the email with the reason went: for the press that blocked them, whichever press sent it; for a later one, whether it did. */
 export const adminBlockResponseSchema = z.object({ person: adminPersonSchema, took: z.boolean(), emailed: z.boolean() }).strict();
 export type AdminBlockResponse = z.infer<typeof adminBlockResponseSchema>;
 export const adminUnblockResponseSchema = z.object({ person: adminPersonSchema }).strict();

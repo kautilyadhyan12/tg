@@ -23,6 +23,7 @@ import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import type { EmailMessage } from "../src/email/resend.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { tellOnce } from "../src/modules/admin/blocksRepo.js";
 import type { AppleIdentity, AppleVerifier } from "../src/modules/auth/apple.js";
 import { createAppleTokenBox } from "../src/modules/auth/appleTokenBox.js";
 import type { GoogleIdentity, GooglePhoneIdentity } from "../src/modules/auth/google.js";
@@ -567,6 +568,9 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     const both = await Promise.all([block(sam, "abuse", "first"), block(sam, "spam", "second")]);
     expect(both.map((b) => b.took).sort()).toEqual([false, true]);
     expect(sent).toHaveLength(1);
+    // Whichever of the two sent it, both say it has gone.
+    expect(both.map((b) => b.person.block?.told)).toEqual([true, true]);
+    expect(both.find((b) => b.took)?.emailed).toBe(true);
     const kept = both.find((b) => b.took)?.person.block;
     const again = await block(sam, "terms", "third");
     expect(again).toMatchObject({ took: false, emailed: false });
@@ -577,6 +581,18 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     await unblock(sam);
     await unblock(sam);
     expect((await sql`SELECT 1 FROM audit_log WHERE action = 'admin.person_unblocked' AND target_id = ${sam.userId}`).length).toBe(1);
+  });
+
+  it("of two presses at once either may send the email, and the one that blocked them is told it went, whichever did", async () => {
+    for (let round = 0; round < 8; round += 1) {
+      sent.length = 0;
+      const both = await Promise.all([block(sam), block(sam)]);
+      expect({ round, sent: sent.length, told: both.map((b) => b.person.block?.told), blocked: both.filter((b) => b.took).map((b) => b.emailed) }).toEqual({ round, sent: 1, told: [true, true], blocked: [true] });
+      // Asked once more, it is told already and nothing is sent.
+      const [live] = await sql<{ id: string }[]>`SELECT id FROM person_blocks WHERE user_id = ${sam.userId} AND ended_at IS NULL`;
+      expect(await tellOnce(sql, live?.id ?? "", () => new Date(), () => Promise.reject(new Error("sent twice")))).toBe("already");
+      await unblock(sam);
+    }
   });
 
   it("the email: the reason, how to write to us and the Delete page; the store only where they still pay; never to an address nobody proved", async () => {

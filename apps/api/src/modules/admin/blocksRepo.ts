@@ -73,21 +73,22 @@ export interface PersonToTell {
 
 /** Emails the person about their block, by `send`, unless it has gone already: only at an address they have proved, since one
  *  typed and never proved may be anybody's. The block's row is held while it goes, so two presses at once send one, and a send
- *  that throws, or a server that stops, leaves it to be sent again. Whether this call sent it. */
-export async function tellOnce(sql: Sql, blockId: string, now: () => Date, send: (to: PersonToTell) => Promise<void>): Promise<boolean> {
+ *  that throws, or a server that stops, leaves it to be sent again. "sent" by this call, "already" by another, or "no". */
+export async function tellOnce(sql: Sql, blockId: string, now: () => Date, send: (to: PersonToTell) => Promise<void>): Promise<"sent" | "already" | "no"> {
   return await sql.begin(async (tx) => {
-    const rows = await tx<PersonToTell[]>`
-      SELECT u.email::text AS email, u.display_name AS name, b.reason,
+    const rows = await tx<(PersonToTell & { told: boolean })[]>`
+      SELECT b.told_at IS NOT NULL AS told, u.email::text AS email, u.display_name AS name, b.reason,
              (b.blocked_at AT TIME ZONE CASE WHEN EXISTS (SELECT 1 FROM pg_timezone_names z WHERE z.name = u.timezone) THEN u.timezone ELSE 'UTC' END)::date::text AS day
       FROM person_blocks b JOIN users u ON u.id = b.user_id
-      WHERE b.id = ${blockId} AND b.told_at IS NULL AND b.ended_at IS NULL AND u.status = 'active' AND u.email IS NOT NULL
+      WHERE b.id = ${blockId} AND b.ended_at IS NULL AND u.status = 'active' AND u.email IS NOT NULL
         AND EXISTS (SELECT 1 FROM one_time_tokens t WHERE t.user_id = u.id AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL)
       FOR UPDATE OF b`;
     const to = rows[0];
-    if (to === undefined) return false;
+    if (to === undefined) return "no";
+    if (to.told) return "already";
     await send(to);
     await tx`UPDATE person_blocks SET told_at = ${now()} WHERE id = ${blockId}`;
-    return true;
+    return "sent";
   });
 }
 

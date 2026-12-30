@@ -63,11 +63,13 @@ export async function blockPerson(deps: BlocksDeps, adminId: string, userId: str
   if (took) deps.log.info({ event: "admin.person_blocked", userId, reason: body.reason }, "a person was blocked");
   const before = await personRow(deps, adminId, userId);
   if (before === null) throw notFound();
-  const emailed = await tell(deps, done.blockId, before);
-  return { person: { ...before, block: before.block === null ? null : { ...before.block, told: before.block.told || emailed } }, took, emailed };
+  const told = await tell(deps, done.blockId, before);
+  // The press that blocked them says the email went whichever of two presses at once sent it.
+  const emailed = told === "sent" || (took && told === "already");
+  return { person: { ...before, block: before.block === null ? null : { ...before.block, told: told !== "no" } }, took, emailed };
 }
 
-async function tell(deps: BlocksDeps, blockId: string, person: AdminPerson): Promise<boolean> {
+async function tell(deps: BlocksDeps, blockId: string, person: AdminPerson): Promise<"sent" | "already" | "no"> {
   try {
     return await repo.tellOnce(deps.sql, blockId, deps.now, async (to) => {
       await deps.email.send({
@@ -79,7 +81,7 @@ async function tell(deps: BlocksDeps, blockId: string, person: AdminPerson): Pro
   } catch (err) {
     // Who, by account; never their address.
     deps.log.warn({ event: "admin.person_blocked.email_failed", userId: person.id, errName: err instanceof Error ? err.name : typeof err }, "the email to a blocked person did not go");
-    return false;
+    return "no";
   }
 }
 
