@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Directory, File, Paths } from "expo-file-system";
-import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { AppState, Dimensions, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
@@ -1437,5 +1437,105 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     await settle(50);
     expect(screen.queryByText("Auto rep count & form check come with KWAZO Pro.")).toBeNull();
     expect(cameraOn()).toBe(true);
+  });
+});
+
+// The phone on its side through a whole workout (53q-ii; Kd, 2026-12-30: whichever way they keep the phone, KWAZO works). The task in the
+// person's words: "I lay my phone on its side on the floor, and my sets, my rests and the clip I follow all stay readable from there."
+describe("the phone on its side, from the first set to the last", () => {
+  const screenTurn = jest.requireMock<{ screenTurn: { missing: boolean; asked: string[]; tilt: (gravity: unknown) => void; reset: () => void } }>("../../src/camera/screenTurnNative").screenTurn;
+  const was = { window: Dimensions.get("window"), screen: Dimensions.get("screen") };
+  const shown = async (size: { width: number; height: number }) => {
+    await act(() => {
+      Dimensions.set({ window: { ...was.window, ...size, fontScale: 1 }, screen: { ...was.screen, ...size, fontScale: 1 } });
+    });
+  };
+  /** Kd's phone in its own points. */
+  const UPRIGHT = { width: 432, height: 960 };
+  const SIDE = { width: 960, height: 432 };
+  /** The phone laid on its side, its screen turned with it as its own code turns it, where it is asked to. */
+  const onSide = async () => {
+    await act(() => {
+      screenTurn.tilt([9.7, 0, 1.5]);
+    });
+    if (screenTurn.asked.at(-1) === "left") await shown(SIDE);
+  };
+  const whole = () => screen.getByTestId("follow-picture-squat", { includeHiddenElements: true }).props.resizeMode as string;
+
+  beforeEach(async () => {
+    screenTurn.reset();
+    screenTurn.missing = false;
+    await shown(UPRIGHT);
+  });
+  afterEach(async () => {
+    await act(() => {
+      Dimensions.set(was);
+    });
+    screenTurn.reset();
+  });
+
+  it("two camera sets: the reps count, the rest between is the wide one with the clip whole, and nothing is turned upright until the workout is over", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    const s = server();
+    await start(s.ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await onSide();
+    await play(SQUATS);
+    expect(await screen.findByTestId("camera-rest-side")).toBeTruthy();
+    expect(screen.getByLabelText("Reps 3")).toBeTruthy();
+    expect(screen.getByLabelText(/^Form score \d{1,3}$/)).toBeTruthy();
+    expect(whole()).toBe("contain");
+    await settle(20);
+    await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+    await play(SQUATS);
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await settle(50);
+    expect(screenTurn.asked).toEqual(["left", "upright"]);
+    expect(s.saves[0]?.sets.map((set) => [set.counted, set.done])).toEqual([["camera", 3], ["camera", 3]]);
+  });
+
+  it("two sets followed with the clip: the clip whole, the rest between is the wide one too, and stood upright it is the workout's own page, as before", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    await onSide();
+    expect(await screen.findByTestId("follow-panel")).toBeTruthy();
+    expect(whole()).toBe("contain");
+    await fireEvent.press(screen.getByRole("button", { name: "Time, weight, pause" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Done · \d+ reps?$/ }));
+    expect(await screen.findByTestId("camera-rest-side")).toBeTruthy();
+    expect(screen.queryByText(/form score/i)).toBeNull();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+    // Picked up and stood upright in the rest: the page it always was, with the rest's own buttons; laid down again, the wide one.
+    await shown(UPRIGHT);
+    expect(screen.queryByTestId("camera-rest")).toBeNull();
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeTruthy();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+    await shown(SIDE);
+    await fireEvent.press(within(await screen.findByTestId("camera-rest-side")).getByRole("button", { name: "Skip rest" }));
+    expect(await screen.findByTestId("follow-panel")).toBeTruthy();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+  });
+
+  it("a set counted by hand, and its rest before another by hand, never turn the screen", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    await onSide();
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    await onSide();
+    expect(screen.queryByTestId("camera-rest")).toBeNull();
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeTruthy();
+    expect(screenTurn.asked).toEqual([]);
   });
 });

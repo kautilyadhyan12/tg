@@ -8,6 +8,8 @@ What was done: `handoff/2026-12-29-phone-on-its-side-plan.md`.
   landscpae will be neded and in vertical it can not as it will not get the full body , so what is the solution"*. Shown the plan
   (stood upright the picture is tall; laid on its side it is wide, with the lines, the count, the words and the buttons the right
   way up; for every exercise, never a screen fixed one way for some): *"go"*.
+- **Replaced on 2026-12-30 (`2026-12-30-53q-ii.md`): the app says nothing of which way to stand the phone, but in one line where the camera
+  cannot see enough of the body and turning would mend it. The next four lines are kept for what was decided first.**
 - 2026-12-29 · **Each exercise knows which way suits it, upright or on its side, and says so before the set, as advice only.**
   When the phone stands the other way the screen says one line ("Turn your phone on its side."); the set is still counted, since
   in a big room an upright phone fits a lying body too. The same *"go"*.

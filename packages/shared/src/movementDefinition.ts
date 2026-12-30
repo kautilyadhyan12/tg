@@ -600,6 +600,10 @@ export type CheckedMistake = z.infer<typeof checkedMistakeSchema>;
 export type ExerciseMistake = z.infer<typeof exerciseMistakeSchema>;
 export type ExerciseCamera = z.infer<typeof exerciseCameraSchema>;
 
+/** The exercises whose body lies clearly wider than it is tall over a set (`packages/movement/wide-exercises.json`; ROADMAP 53q-ii), by
+ *  their camera files' ids, or, for a hold, which has none, by its line's key in the app. */
+export const wideExercisesSchema = z.array(z.string().min(1).max(60)).max(2000);
+
 /** The two marks an exercise's page shows beside each common mistake (Kd, 2026-11-23): one the camera checks, or one the
  *  camera's counting refuses (a quarter rep is not counted), is checked by the camera; one it cannot see, or does not
  *  check yet, is not. */

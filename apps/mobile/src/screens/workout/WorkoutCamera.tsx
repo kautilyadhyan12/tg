@@ -2,9 +2,9 @@ import type { Say } from "@app/movement";
 import type { SavedSet, WorkoutRun } from "@app/shared";
 import { useCameraPermissions } from "expo-camera";
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AppState, Linking, ScrollView, StatusBar, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cameraFor, cameraLocked, coaches, type CameraExercise } from "../../camera/cameraExercises";
+import { cameraFor, cameraLocked, coaches, setUpOf, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
@@ -20,8 +20,8 @@ import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
-import { usePageSize } from "../../look/Sides";
-import { followDigits, READABLE_MOST } from "../../look/sizing";
+import { usePageSize, useWholeScreen } from "../../look/Sides";
+import { besideClip, followDigits, READABLE_MOST } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
@@ -31,6 +31,7 @@ import { QuestionPicture, type Tracked } from "../camera/QuestionPicture";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference, useReferenceShape } from "../camera/Reference";
+import { useTurnsWithPhone } from "../camera/useCameraWay";
 import { useCameraReach } from "../library/useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
 import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askLine, lastSetNumber, restWords } from "./cameraWords";
@@ -376,9 +377,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
       const first = sayHowTo(run, exercise.exercise);
       const now = Date.now();
       return new LiveSet(camera.counts, camera.camera, run.set + 1, first && coach.howToAtStart(exercise.exercise), coach.said, {
-        needs: camera.needs,
-        spot: camera.spot,
-        ...(camera.side === undefined ? {} : { side: camera.side }),
+        ...setUpOf(camera),
         sayPlace: first && coach.placeDue(exercise.exercise, now),
       });
     },
@@ -640,83 +639,134 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
   );
 }
 
-/** The rest after a set the camera counted (board 4): read from where the person stands, 2 to 3 metres away. The countdown
- *  in big lit digits, the camera off and saying so, the set's reps and its form score, what comes next. Its box: the rest
- *  longer or shorter, the set just done put right, Pause, Sound and End. */
+/** The rest after a set the camera counted (board 4), and, with the phone on its side, before one it is to count or that is followed:
+ *  read from where the person stands, 2 to 3 metres away. The countdown in big lit digits, the camera off and saying so, the set's reps
+ *  and its form score, what comes next. Its box: the rest longer or shorter, the set just done put right, Pause, Sound and End. It turns
+ *  with the phone (53q-ii, as drawn): on its side the time and the set stand at the left, the clip, whole, what comes next and the
+ *  buttons at the right. */
 export function CameraRest({ run, last, units, sound, press, onEnd }: { run: WorkoutRun; last: SavedSet; units: Units; sound: SoundSwitch; press: (p: Press) => void; onEnd: () => void }) {
   const insets = useSafeAreaInsets();
-  const screen = useWindowDimensions();
+  const whole = useWholeScreen();
+  const side = whole.onSide;
+  useTurnsWithPhone();
   const [box, setBox] = useState(false);
   const words = restWords(run, last, units);
   const reference = useReference(cameraFor(last.exercise, last.measuredIn));
   const left = countdown(leftOf(run)?.leftMs ?? 0);
   const label = run.paused ? "PAUSED" : "REST";
   const reps = last.measuredIn === "reps";
-  return (
-    <View testID="camera-rest" style={styles.page}>
-      <View style={[styles.restTop, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.restTimer} accessible accessibilityLabel={`${label.toLowerCase()} ${left}`}>
-          <Txt kind="tiny" colour={run.paused ? "ledAmber" : "text"} style={styles.label}>
-            {label}
+  const sizes = besideClip(whole);
+  const timer = (
+    <View style={styles.restTimer} accessible accessibilityLabel={`${label.toLowerCase()} ${left}`}>
+      <Txt kind="tiny" colour={run.paused ? "ledAmber" : "text"} style={styles.label}>
+        {label}
+      </Txt>
+      <Led text={left} colour={run.paused ? "ledAmber" : "ledGreen"} height={side ? sizes.digits : followDigits(whole.height)} bare />
+    </View>
+  );
+  const cameraOff = (
+    <View style={[styles.cameraOff, side ? styles.cameraOffSide : null]}>
+      <Icon name="cameraOff" size={18} colour="text" />
+      <Txt kind="strong">{CAMERA_OFF_WORDS}</Txt>
+    </View>
+  );
+  const set = (
+    <>
+      <Txt kind="eyebrow">{words.eyebrow}</Txt>
+      <View style={styles.stats}>
+        <View style={[styles.stat, side ? styles.statSide : null]} accessible accessibilityLabel={`${words.doneLabel} ${words.done}`}>
+          <Txt kind="tiny" colour="timerWords" style={styles.label}>
+            {words.doneLabel.toUpperCase()}
           </Txt>
-          <Led text={left} colour={run.paused ? "ledAmber" : "ledGreen"} height={followDigits(screen.height)} bare />
+          <Led text={words.done} colour="ledRed" height={36} />
         </View>
-        <View style={styles.cameraOff}>
-          <Icon name="cameraOff" size={18} colour="text" />
-          <Txt kind="strong">{CAMERA_OFF_WORDS}</Txt>
-        </View>
-      </View>
-      <View style={styles.clip} pointerEvents="none">
-        {reference("follow", !run.paused)}
-        <View style={[styles.melt, styles.meltTop]} />
-        <View style={[styles.melt, styles.meltFoot]} />
-      </View>
-      <View style={[styles.restFoot, { paddingBottom: insets.bottom + 18 }]}>
-        <Txt kind="eyebrow">{words.eyebrow}</Txt>
-        <View style={styles.stats}>
-          <View style={styles.stat} accessible accessibilityLabel={`${words.doneLabel} ${words.done}`}>
-            <Txt kind="tiny" colour="timerWords" style={styles.label}>
-              {words.doneLabel.toUpperCase()}
-            </Txt>
-            <Led text={words.done} colour="ledRed" height={36} />
-          </View>
-          {words.form === null ? null : (
-            <>
-              <View style={styles.statSplit} />
-              <View style={styles.stat} accessible accessibilityLabel={`Form score ${String(words.form)}`}>
-                <Txt kind="tiny" colour="timerWords" style={styles.label}>
-                  FORM SCORE
-                </Txt>
-                <Led text={String(words.form)} colour={gradeLight(words.form)} height={36} />
-              </View>
-            </>
-          )}
-        </View>
-        <View style={styles.next}>
-          <Txt kind="eyebrow">Next up</Txt>
-          <Txt kind="body" colour="text" style={styles.grow}>
-            {words.next}
-          </Txt>
-        </View>
-        {words.resumes ? <Txt kind="small">{RESUMES_WORDS}</Txt> : null}
-        <Button
-          label={mainWords(run)}
-          wide
-          raised
-          onPress={() => {
-            press({ kind: "main" });
-          }}
-        />
-        {box ? null : (
-          <BoxFoot
-            words={reps ? REST_BOX_WORDS : REST_BOX_HOLD_WORDS}
-            onPress={() => {
-              setBox(true);
-            }}
-            onEnd={onEnd}
-          />
+        {words.form === null ? null : (
+          <>
+            <View style={styles.statSplit} />
+            <View style={[styles.stat, side ? styles.statSide : null]} accessible accessibilityLabel={`Form score ${String(words.form)}`}>
+              <Txt kind="tiny" colour="timerWords" style={styles.label}>
+                FORM SCORE
+              </Txt>
+              <Led text={String(words.form)} colour={gradeLight(words.form)} height={36} />
+            </View>
+          </>
         )}
       </View>
+    </>
+  );
+  const next = (
+    <View style={styles.next}>
+      <Txt kind="eyebrow">Next up</Txt>
+      <Txt kind="body" colour="text" style={styles.grow}>
+        {words.next}
+      </Txt>
+    </View>
+  );
+  const resumes = words.resumes ? <Txt kind="small">{RESUMES_WORDS}</Txt> : null;
+  const main = (
+    <Button
+      label={mainWords(run)}
+      wide={!side}
+      raised
+      onPress={() => {
+        press({ kind: "main" });
+      }}
+      {...(side ? { style: styles.restMain } : {})}
+    />
+  );
+  const foot = box ? null : (
+    <BoxFoot
+      words={reps ? REST_BOX_WORDS : REST_BOX_HOLD_WORDS}
+      onPress={() => {
+        setBox(true);
+      }}
+      onEnd={onEnd}
+    />
+  );
+  return (
+    <View testID="camera-rest" style={styles.page}>
+      {side ? (
+        <View testID="camera-rest-side" style={[styles.restSide, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 14 }]}>
+          {/* As on the camera's own screen, whose place this takes: the phone's clock would come and go with each set. */}
+          <StatusBar hidden />
+          <View style={[styles.restPanel, { width: sizes.panel }]}>
+            {timer}
+            {set}
+            <View style={styles.grow} />
+            {cameraOff}
+            {resumes}
+          </View>
+          <View style={styles.restBeside}>
+            <View testID="camera-rest-clip" style={styles.clipBox} pointerEvents="none">
+              {reference("follow", !run.paused)}
+            </View>
+            {next}
+            <View style={styles.restButtons}>
+              {main}
+              {foot}
+            </View>
+          </View>
+        </View>
+      ) : (
+        <>
+          <View style={[styles.restTop, { paddingTop: insets.top + 12 }]}>
+            {timer}
+            {cameraOff}
+          </View>
+          <View testID="camera-rest-clip" style={styles.clip} pointerEvents="none">
+            {reference("follow", !run.paused)}
+            <View style={[styles.melt, styles.meltTop]} />
+            <View style={[styles.melt, styles.meltFoot]} />
+          </View>
+          <View style={[styles.restFoot, { paddingBottom: insets.bottom + 18 }]}>
+            {set}
+            {next}
+            {resumes}
+            {main}
+            {foot}
+          </View>
+        </>
+      )}
       {box ? (
         <BoxSheet
           testID="rest-box"
@@ -805,4 +855,14 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, paddingHorizontal: 14 },
   statSplit: { width: 1, backgroundColor: colours.timerSplit },
   next: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
+  // The rest with the phone on its side (53q-ii): the clip in a box of its own, whole in it, with what comes next and the buttons under
+  // it; on a small phone at its largest text the buttons take a second line and the clip gives them the room.
+  restSide: { flex: 1, flexDirection: "row", gap: 22, paddingHorizontal: 16 },
+  restPanel: { gap: 10 },
+  cameraOffSide: { minHeight: 0 },
+  statSide: { paddingVertical: 10 },
+  restBeside: { flex: 1, gap: 10 },
+  clipBox: { flex: 1, borderRadius: 18, overflow: "hidden", backgroundColor: colours.raised },
+  restButtons: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  restMain: { flexGrow: 1 },
 });

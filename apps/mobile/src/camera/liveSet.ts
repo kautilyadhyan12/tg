@@ -1,4 +1,4 @@
-import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, worksOf, type CameraCounts, type MatchFrame, type Say, type SetNumbers } from "@app/movement";
+import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, turnedHolds, worksOf, type CameraCounts, type MatchFrame, type Say, type SetNumbers } from "@app/movement";
 import { FORM_GRADES, type EngineSetSummary, type ExerciseCamera, type SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
 import { HOW_TO_MS, SetUpGuide, adviceWords, guideWhen, placeWords, type Place } from "./setUpGuide";
@@ -416,6 +416,7 @@ export class LiveSet {
       gap,
       standing: !moving,
       view: body === null ? "nobody" : inPicture(body, this.setUp.needs) ? "all" : "part",
+      turning: this.setUp.wide === true && body !== null && turnedHolds(body, this.setUp.needs, frame.aspect),
       inPosition: match !== null ? match.poised || match.state !== "waiting" : held,
       ready: match !== null ? match.state !== "waiting" : held,
       still: !moved,
@@ -450,7 +451,7 @@ export class LiveSet {
           this.lineUntil = this.howTo.until;
         }
       }
-    } else if (guided.say !== null) say = this.coach.guide(wordsFor(guideWhen(guided.say, this.setUp, picture)), guided.say, t);
+    } else if (guided.say !== null) say = this.coach.guide(wordsFor(guideWhen(guided.say, this.setUp, picture)), guided.say === "back or turn" ? "step back" : guided.say, t);
     const again = stage === "setUp" && this.howTo !== null && t < this.howTo.until ? this.howTo.words : null;
     const advice = again ?? (guided.advice === null ? null : adviceWords(guided.advice, this.setUp, picture));
     // At the foot once the set counts, under any line that says what the camera has just seen.

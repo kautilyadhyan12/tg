@@ -21,7 +21,7 @@ import type { Finished } from "../../library/workoutRunStore";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import { restRowWords, setsWords } from "../camera/CameraBox";
 import { STOPPED_WORDS } from "../camera/CameraSet";
-import { lastCameraSet, lastSetNumber } from "./cameraWords";
+import { inRestBeforeCamera, lastCameraSet, lastSetNumber } from "./cameraWords";
 import { CameraAsk, CameraProSaid, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
 import type { WaitingView } from "../../session/waitingList";
 import { ClipOver } from "../library/ExerciseClip";
@@ -37,7 +37,8 @@ import { useHeartNow, type BluetoothState, type Monitor } from "../../heart/moni
 import { Summary } from "./Summary";
 import type { EffortHand, SoundSwitch } from "./WorkoutLayer";
 import { clock, countdown, eyebrowWords, mainWords, nextWords, ringShare, setLine } from "./words";
-import { usePageSize } from "../../look/Sides";
+import { usePageSize, useWholeScreen } from "../../look/Sides";
+import { useTurnsWithPhone } from "../camera/useCameraWay";
 
 // The workout's own screen (ROADMAP Stage 5 64a-ii, Kd's drawing of 2026-11-21): one screen for the whole workout. The
 // exercise's picture with where the workout is; the gym's LED wall timer with the reps counted (+ for each, the set
@@ -126,8 +127,15 @@ function SoundPill({ sound }: { sound: SoundSwitch }) {
   );
 }
 
+/** Turns the screen with the phone while it is drawn (`useTurnsWithPhone`). */
+function TurnsWithPhone() {
+  useTurnsWithPhone();
+  return null;
+}
+
 function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: WorkoutRun; units: Units; sound: SoundSwitch; press: (p: Press) => void; onPutAway: () => void; onDiscard: () => void; keep: CameraKeep }) {
   const insets = useSafeAreaInsets();
+  const { onSide } = useWholeScreen();
   const clockStrip = useTopStrip();
   const heart: { monitor: Monitor | null; bpm: number | null; bluetooth: BluetoothState } = useHeartNow(true);
   const [asking, setAsking] = useState(false);
@@ -281,12 +289,15 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
       </View>
     );
   }
-  // The rest after a set the camera counted: read from where the person stands, the camera off.
-  const lastCamera = lastCameraSet(run);
-  if (lastCamera !== null) {
+  // The rest after a set the camera counted: read from where the person stands, the camera off. And, with the phone on its side, the
+  // rest before a set that is the camera's or followed with the clip, however the last was done: the phone stands there already, and is
+  // never turned upright between two sets (53q-ii). Upright that rest is this page, as every other.
+  const beforeCamera = inRestBeforeCamera(run);
+  const restOf = lastCameraSet(run) ?? (beforeCamera && onSide ? (last ?? null) : null);
+  if (restOf !== null) {
     return (
       <View style={styles.page}>
-        <CameraRest run={run} last={lastCamera} units={units} sound={sound} press={press} onEnd={askEnd} />
+        <CameraRest run={run} last={restOf} units={units} sound={sound} press={press} onEnd={askEnd} />
         {endSheet}
       </View>
     );
@@ -295,6 +306,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const offerCamera = inSet && !run.paused && !askingWay(run) && exercise.camera === true && PoseCameraView !== null && (run.cam === undefined || run.cam.left === null);
   return (
     <View style={styles.page}>
+      {beforeCamera ? <TurnsWithPhone /> : null}
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         {/* The page's rule too: its own picture whole, its plain wall and floor until it has come, the clip over it. */}
         {own.picture !== null ? (

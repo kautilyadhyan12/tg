@@ -30,6 +30,24 @@ const PARTS: Readonly<Record<BodyNeeded, readonly (readonly [number, number])[]>
   ],
 };
 
+/** Whether the person, cut off at the sides of a picture taller than it is wide, would be held whole by the same phone turned on its side
+ *  (ROADMAP 53q-ii): the picture then reaches as far to each side as it reached up and down, and up and down as far as it reached to
+ *  each side, about the same middle. False where every part is in the picture already; where none lies past a side (the model puts one cut
+ *  off there past it: measured on four of Kd's sets cropped as a phone too near sees them); and where turning would lose a part, one
+ *  cut off below or somebody lying low in the picture. */
+export function turnedHolds(person: SeenPerson, needs: BodyNeeded, aspect: number): boolean {
+  if (!(aspect > 0 && aspect < 1) || inPicture(person, needs)) return false;
+  const at = (i: number): readonly [number, number] | null => {
+    const p = person.points[i];
+    return p === undefined ? null : [p[0] - 0.5, p[1] - 0.5];
+  };
+  const turned = PARTS[needs].every((sides) => sides.some((i) => {
+    const p = at(i);
+    return p !== null && Math.abs(p[0]) * aspect <= 0.5 && Math.abs(p[1]) <= 0.5 * aspect;
+  }));
+  return turned && PARTS[needs].some((sides) => sides.every((i) => Math.abs(at(i)?.[0] ?? 0) > 0.5));
+}
+
 /** Whether every part the exercise needs lies in the picture, hidden there or not. */
 export function inPicture(person: SeenPerson, needs: BodyNeeded): boolean {
   const here = (i: number): boolean => {

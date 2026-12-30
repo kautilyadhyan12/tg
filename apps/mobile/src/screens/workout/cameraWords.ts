@@ -45,6 +45,10 @@ export function lastCameraSet(r: WorkoutRun): SavedSet | null {
   return r.phase === "rest" && last?.counted === "camera" ? last : null;
 }
 
+/** A rest whose next set the camera counts, or is followed with the clip: the phone stands, or is being stood, where it is read from a
+ *  distance (53q-ii). */
+export const inRestBeforeCamera = (r: WorkoutRun): boolean => r.phase === "rest" && r.way === "camera";
+
 /** What the rest after a camera set says of it: "SET 2 COMPLETE", the reps (or seconds held) kept, and its form score where
  *  the camera judged its reps; and what comes next, with its exercise's name where it is another. */
 export function restWords(r: WorkoutRun, last: SavedSet, units: Units): { eyebrow: string; done: string; doneLabel: string; form: number | null; next: string; resumes: boolean } {

@@ -1673,6 +1673,7 @@ phone and the walk cost a job nearly the same for two exercises as for fourteen,
 | The camera counts it, proven on Kd's real videos and read the same by the phone (§12.5) | camera | `packages/movement/movements`, `exercises` | the proof |
 | Every common mistake of its research file, checked or marked with why; its page shows the same list | camera; its page shows the list once the page job makes it | its camera file, its Library file | `cameraLibraryJoin.test.ts` |
 | Its line in the app: what of the body the camera needs, who moves back, where the phone goes | camera, with `libraryId: null`; the page job joins it to its page | `CAMERA_EXERCISES` | the app does not compile; `finishedExercise.test.ts` |
+| Whether its body lies wide, from its real videos, so that somebody cut off at the sides of an upright phone may be told it can be turned (53q-ii, §12.6) | camera: name its videos in `scripts/bodyShape.ts`, then `body-shape --write` | `packages/movement/wide-exercises.json` | `bodyShape.test.ts` |
 | Its Library page: the name, other names, what it is in plain words, steps, muscles, equipment, level, sources (§13.2) | page | `packages/shared/library/exercises` | `finishedExercise.test.ts` |
 | Its picture, its clip, and the picture with the body's lines, shown before the camera starts | page | `apps/api/tools/library-media.ts`, from Kd's `final` folder | `finishedExercise.test.ts` |
 | The coach's voice: its name and how to do it, recorded by Kd | camera | `packages/movement/voice` | `finishedExercise.test.ts` |
@@ -4900,7 +4901,7 @@ somebody who has never used the camera, from the moment its screen opens until t
 |---|---|---|
 | The camera screen opens | "Place your phone like the picture. Match the same angle." | the first camera set of an exercise, in its first three workouts, then again after 30 days without it: counted beside the how-to, by itself (`placeOf`, the same file) |
 | The person is seen | how to do the exercise | the first camera set of an exercise, in every workout (53n), unless the rest before said it; never now to an empty room |
-| 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back | once a set |
+| 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back; "Move the phone back, or turn it on its side." where turning it would hold them (53q-ii, below) | once a set |
 | All of them seen, 6 s out of the start position | "Copy the starting position in the picture." | once a set |
 | 20 s in view, moving (`Stillness`), no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |
 
@@ -5033,7 +5034,7 @@ heat and two other apps at work. The old look was not run beside that one, so it
 
 **As built, the camera screen turned with the phone (53q-i, 2026-12-30; `rulings/2026-12-29-phone-on-its-side-plan.md`,
 `rulings/2026-12-30-53q-i.md`).** The camera screen is upright or on its side, whichever way the phone is laid, on Android and iPhone; every
-other screen of a phone stays upright, the rest timer among them (53q-ii). **Which way** is the phone's own gravity, read by
+other screen of a phone stays upright, but, since 53q-ii, the two others read from a distance (below). **Which way** is the phone's own gravity, read by
 `modules/screen-turn` about eight times a second while the camera screen is on, so it works with the phone's screen turning switched off;
 the rule is `phoneWay.ts`: within 30 degrees of a way, held 300 ms, and none (the way stays) for a phone within 37 degrees of flat, between
 two ways or upside down. Android's own rule says a phone tipped 30 degrees sideways while lying in the hand is on its side; ours does not.
@@ -5059,6 +5060,31 @@ bench is low on the picture (on Kd's wide videos the floor press lies between 0.
 hip thrusts in the camera's place were counted upright and on its side, and paused at 6, turned, went on to 7, 8 and 9; each picture cost the
 app 323 ms of chip time upright and 321 on its side (three turns each way in turn, the model 111 and 112 of them), so the wide
 screen does not slow the camera; the phone, short of memory, varied far more by itself.
+
+**As built, whichever way the phone stands (53q-ii, 2026-12-30; `rulings/2026-12-30-53q-ii.md`).** Kd: people turn a phone where it suits
+them and the room they are in; *"in whatevr the way they keep the mibile thngs should work properly"*. So the app never says which way to
+stand it, on no page, in no rest and by no voice, but in the one line below.
+- **The other two screens read from a distance turn with it** (`useTurnsWithPhone`, 53q-i's rule at any moment, since no camera counts on
+  them): Follow along, and the rest before or after a set the camera counts or that is followed. So a phone laid on its side stays so from
+  the first set to the last; it is upright again as the workout leaves them. A rest before a followed set is, upright, the workout's own
+  page as before, and on its side the wide rest. Screens used in the hand (the question, a set counted by hand, the results) stay upright.
+- **On its side** (Kd's drawings): the rest has the time and the set at the left, the clip, what comes next and the buttons at the right;
+  Follow along has the timer and its buttons at the left and the clip from the phone's top to its foot beside them. Every word and button
+  upright has is there. **The clip is always shown whole**, 9 by 16 or 16 by 9, its own wall and floor running on to the sides (41 of the
+  Library's clips are tall and 47 wide).
+- **The one line: "Move the phone back, or turn it on its side."** It takes the place of "Move the phone back until ..." only where all of
+  this holds for 2 s, 8 s after the phone stood: the phone stands upright; the exercise's body lies wide; what the exercise needs is cut
+  off at the picture's sides and nothing of it below or above; and the phone turned where it stands would hold all of it (`turnedHolds`,
+  `packages/movement/src/body/inPicture.ts`). Once a set, and nothing after it but the usual lines. A sit-up whose ends are cut off a
+  little still counts, and hears nothing.
+- **Which exercises lie wide** is worked out from their real videos, never typed: how wide the whole body lies for how tall over the set, the
+  middle of each person's videos, then of the people; 1.1 or more is wide (from there a turned phone stands a tenth nearer, or more). A
+  video whose body runs off the picture in half its frames measures nothing. `body-shape --write` puts them into
+  `packages/movement/wide-exercises.json`, which the app reads; `bodyShape.test.ts` holds the file to the videos and is red for a camera
+  file whose videos are not named (`VIDEOS_OF`). Twelve on 2026-12-30, one of them counted by hand.
+- **Measured:** four of Kd's sets, six crops, as a phone standing too near sees them, read by the phone's own model: a part past the picture's
+  side is put past it, and feet under the picture under it. Over every exercise's sets, seen from 75 places each, wherever the rule says turned
+  the turned picture holds every part (`turnedHolds.test.ts`).
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

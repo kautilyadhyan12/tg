@@ -120,7 +120,8 @@ import tricepsExtension from "@app/movement/movements/triceps-extension.json";
 import stepUp from "@app/movement/movements/step-up.json";
 import swing from "@app/movement/movements/swing.json";
 import squat from "@app/movement/movements/squat.json";
-import type { ExerciseCamera, Movement } from "@app/shared";
+import wideJson from "@app/movement/wide-exercises.json";
+import { wideExercisesSchema, type ExerciseCamera, type Movement } from "@app/shared";
 import type { PictureName } from "../look/pictures";
 import type { Place } from "./setUpGuide";
 
@@ -428,6 +429,13 @@ export function coaches(e: CameraExercise): boolean {
 export function cameraFor(libraryId: string, measuredIn: string): CameraExercise | null {
   return CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.measuredIn === measuredIn) ?? null;
 }
+
+/** The exercises whose body lies clearly wider than it is tall, by their camera files' ids (a hold's by its line's key), as worked out
+ *  from their real videos (`corepack pnpm --filter @app/movement body-shape --write`; 53q-ii). */
+const WIDE: ReadonlySet<string> = new Set(wideExercisesSchema.parse(wideJson));
+
+/** What the camera screen's set-up knows of this exercise's place (`Place`), its one reading of it for every host. */
+export const setUpOf = (e: CameraExercise): Place => ({ needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), wide: WIDE.has(e.camera?.id ?? e.key) });
 
 /** The camera question's picture of a Library exercise (53m-i), to be asked for ahead: only where the camera counts it, the rule
  *  the workout asks by, as no other exercise ever opens the question (53m-i's review, D3: at 2000 exercises a count-by-hand

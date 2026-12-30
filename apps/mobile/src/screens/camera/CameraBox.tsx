@@ -52,8 +52,6 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
   const timed = set.measuredIn === "time";
   const reps = shownReps(set);
   const main = timed ? `Set done · ${holdWords(set.heldMs / 1000)}` : `Set done · ${repsWords(reps)}`;
-  // A phone on its side is wide and short: the rows and what acts stand side by side, so that all of it fits (53q-i).
-  const beside = useWholeScreen().onSide;
   const rows = (
       <BoxRows>
         {timed ? (
@@ -100,20 +98,30 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
   );
   return (
     <BoxSheet testID="camera-box" closeID="camera-box-close" onClose={byHand ? null : onClose}>
-      {beside ? (
-        <View testID="camera-box-beside" style={styles.beside}>
-          <View style={styles.half}>{rows}</View>
-          <ScrollView style={[styles.half, styles.actsHalf]} contentContainerStyle={styles.acts} bounces={false}>
-            {acts}
-          </ScrollView>
-        </View>
-      ) : (
-        <>
-          {rows}
-          {acts}
-        </>
-      )}
+      <RowsAndActs testID="camera-box-beside" rows={rows} acts={acts} />
     </BoxSheet>
+  );
+}
+
+/** A box's rows, and what acts under them; beside them with the phone on its side, which is wide and short, so that all of it fits
+ *  (53q-i). */
+export function RowsAndActs({ testID, rows, acts }: { testID: string; rows: ReactNode; acts: ReactNode }) {
+  const beside = useWholeScreen().onSide;
+  if (!beside) {
+    return (
+      <>
+        {rows}
+        {acts}
+      </>
+    );
+  }
+  return (
+    <View testID={testID} style={styles.beside}>
+      <View style={styles.half}>{rows}</View>
+      <ScrollView style={[styles.half, styles.actsHalf]} contentContainerStyle={styles.acts} bounces={false}>
+        {acts}
+      </ScrollView>
+    </View>
   );
 }
 
