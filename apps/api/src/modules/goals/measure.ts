@@ -78,11 +78,15 @@ export interface GoalFacts {
   /** 'YYYY-MM-DD' in the person's own time zone. */
   today: string;
   rules: GoalRules;
+  /** The days trained, as the streak and the perfect week count them (45a), so a goal never says a week was trained
+   *  that they do not. */
+  trainingDays: readonly string[];
   workoutDays: readonly WorkoutDay[];
   mealDays: readonly MealDay[];
   visitDays: readonly string[];
   /** The most reps in one set, by exercise id. */
   bestReps: ReadonlyMap<string, number>;
+  /** Weeks in a row. */
   streak: number;
   weightKg: number | null;
   targetWeightKg: number | null;
@@ -147,7 +151,7 @@ export function measureGoal(goal: StoredGoal, facts: GoalFacts): MeasuredGoal {
 
   switch (goal.kind) {
     case "training_days":
-      return atLeast(inWindow(facts.workoutDays).length, goal.target);
+      return atLeast(window === null ? 0 : facts.trainingDays.filter((d) => within(d, window)).length, goal.target);
     case "gym_visits":
       return atLeast(window === null ? 0 : facts.visitDays.filter((d) => within(d, window)).length, goal.target);
     case "food_logged_days":

@@ -39,7 +39,7 @@ import { sendDueLeadEmails } from "./modules/orgs/leads/sender.js";
 import { sendDueStaffInvites } from "./modules/orgs/staffInvites/sender.js";
 import { inviteSettings } from "./modules/orgs/invites/settings.js";
 import { ORGS_ARCHIVE_JOB, unscheduleArchiveSweep } from "./modules/orgs/archiveSchedule.js";
-import { postChallengeResults } from "./modules/orgs/challenges/resultPosts.js";
+import { runChallengeResults } from "./modules/orgs/challenges/resultsJob.js";
 import { ORGS_CHALLENGE_RESULTS_JOB, scheduleChallengeResults } from "./modules/orgs/challenges/resultPostsSchedule.js";
 import { keepTrialLooks } from "./modules/orgs/trialLook/keep.js";
 import { ORGS_TRIAL_LOOKS_JOB, scheduleTrialLooks } from "./modules/orgs/trialLook/schedule.js";
@@ -1311,9 +1311,9 @@ const worker = new Worker(
     }
 
     if (job.name === ORGS_CHALLENGE_RESULTS_JOB) {
-      const posted = await postChallengeResults({ sql, log });
+      const done = await runChallengeResults({ sql, log, now: () => new Date() });
       log.info(
-        { ...posted, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name },
+        { ...done, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name },
         "job finished",
       );
       return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appWorkoutSchema, type Meal, type RunSummary, type WorkoutListItem } from "@app/shared";
+import { BADGES, BADGE_KEYS, appWorkoutSchema, type Meal, type RunSummary, type WorkoutListItem } from "@app/shared";
 import {
   BADGE_NAMES,
   activeDaysWords,
@@ -321,18 +321,15 @@ describe("the latest badges", () => {
       { code: "streak_3", earnedAt: "2026-10-20T10:00:00.000Z" },
       { code: "ten_workouts", earnedAt: "2026-10-10T10:00:00.000Z" },
     ];
-    expect(latestBadges(earned)).toEqual(["3-Day Streak", "10 Workouts"]);
+    expect(latestBadges(earned)).toEqual(["3-Week Streak", "10 Workouts"]);
     expect(latestBadges([])).toEqual([]);
   });
 
   it("every badge the server gives has a name", () => {
-    // apps/api/src/modules/gamification/badges.ts, the 19 codes on 2026-10-27.
-    const server = [
-      "first_workout", "ten_workouts", "fifty_workouts", "hundred_workouts", "streak_3", "streak_7", "streak_30",
-      "streak_100", "form_perfect", "form_master", "calorie_1k", "calorie_10k", "early_bird", "night_owl",
-      "variety_5", "variety_all", "first_meal", "macro_master", "photo_meal",
-    ];
+    const server = BADGE_KEYS.flatMap((key) => BADGES[key].stages.map(([code]) => code));
+    expect(server).toHaveLength(76);
     expect(Object.keys(BADGE_NAMES).sort()).toEqual([...server].sort());
+    expect([BADGE_NAMES["ten_workouts"], BADGE_NAMES["steps_1m"]]).toEqual(["10 Workouts", "Steps, Gold"]);
   });
 });
 

@@ -458,6 +458,50 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
     expect(usedFormer.page).toEqual({ state: "closed", reason: "not_owner" });
   });
 
+  it("WORST THING: the link of an owner KWAZO has blocked, or of a business it has closed, shows nothing and signs nobody out; it works again once that ends", async () => {
+    const { ana, ben, mia, gymId } = await business();
+    expect((await send("DELETE", `/v1/orgs/${gymId}/staff/${mia.userId}`, ana.cookies)).statusCode).toBe(200);
+    await waitFor(() => emailsTo(ben).length === 1);
+    const bensLink = tokenIn(emailsTo(ben)[0]);
+    const shut = async (what: string) => {
+      const read = await page("read", bensLink);
+      expect({ what, page: read.page }).toEqual({ what, page: { state: "closed", reason: "no_access" } });
+      const pressed = await page("stop", bensLink);
+      expect({ what, status: pressed.status, page: pressed.page }).toEqual({ what, status: 409, page: { state: "closed", reason: "no_access" } });
+      expect(await liveSignIns(ana)).toBe(1);
+    };
+    await sql`UPDATE users SET blocked_at = now() WHERE id = ${ben.userId}`;
+    await shut("the owner is blocked");
+    await sql`UPDATE users SET blocked_at = NULL WHERE id = ${ben.userId}`;
+    await sql`UPDATE gyms SET status = 'archived' WHERE id = ${gymId}`;
+    await shut("the business is closed");
+    await sql`UPDATE gyms SET status = 'active' WHERE id = ${gymId}`;
+    expect((await page("read", bensLink)).page?.state).toBe("open");
+    expect((await page("stop", bensLink)).page?.state).toBe("done");
+    expect(await liveSignIns(ana)).toBe(0);
+    // Used, it shows nothing of the change to a blocked owner either.
+    await sql`UPDATE users SET blocked_at = now() WHERE id = ${ben.userId}`;
+    expect((await page("read", bensLink)).page).toEqual({ state: "closed", reason: "no_access" });
+  });
+
+  it("an alert still to be sent goes to no owner KWAZO has blocked, and to nobody of a business it has closed", async () => {
+    const due = async (after: (b: { ben: { userId: string }; gymId: string }) => Promise<unknown>) => {
+      const b = await business();
+      refusing.add(b.ana.email);
+      refusing.add(b.ben.email);
+      expect((await send("DELETE", `/v1/orgs/${b.gymId}/staff/${b.mia.userId}`, b.ana.cookies)).statusCode).toBe(200);
+      await waitFor(() => tries.some((t) => t.to === b.ana.email) && tries.some((t) => t.to === b.ben.email));
+      refusing.clear();
+      await after(b);
+      await sql`UPDATE owner_alerts SET next_try_at = now() - interval '1 minute' WHERE gym_id = ${b.gymId}`;
+      await sendDueOwnerAlerts({ sql, transport, log: api().log, config: config() });
+      return { ana: emailsTo(b.ana).length, ben: emailsTo(b.ben).length };
+    };
+    expect(await due(({ ben }) => sql`UPDATE users SET blocked_at = now() WHERE id = ${ben.userId}`)).toEqual({ ana: 1, ben: 0 });
+    expect(await due(({ gymId }) => sql`UPDATE gyms SET status = 'archived' WHERE id = ${gymId}`)).toEqual({ ana: 0, ben: 0 });
+    expect(await due(() => Promise.resolve())).toEqual({ ana: 1, ben: 1 });
+  });
+
   it("an owner the provider refused is emailed by the worker later, once, and an owner already reached is not emailed again", async () => {
     const { ana, ben, mia, gymId } = await business();
     refusing.add(ben.email);

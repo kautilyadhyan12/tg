@@ -4,7 +4,7 @@ import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { LEADERBOARD_BOARDS, LEADERBOARD_CHECKIN_DAYS, type LeaderboardBoard, type LeaderboardWorkoutNotCounted } from "@app/shared";
 import { boardUnder18Sql } from "../../users/age.js";
 import { membersAgainstList } from "../memberList/repo.js";
-import { countedDays, gymWeeks, removedVisitsWithOwner, streaks, visitsWithOwner } from "./visits.js";
+import { countedDays, gymWeeks, memberThen, removedVisitsWithOwner, streaks, visitsWithOwner } from "./visits.js";
 import { countedWorkoutDays, memberWorkouts } from "./workouts.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -103,7 +103,7 @@ function under18(sql: SqlOrTx, at: string) {
 }
 
 /** The live app members of the gym, at the instant `at`; one Kd has blocked is on no board and has no page (14e). */
-function members(sql: SqlOrTx, gymId: string, at: string) {
+function members(sql: SqlOrTx, gymId: string, at: string, leftSince?: Date) {
   return sql`
     SELECT m.user_id, u.display_name, u.email::text AS email,
            nullif(btrim(e.full_name), '') AS record_name,
@@ -115,7 +115,7 @@ function members(sql: SqlOrTx, gymId: string, at: string) {
     FROM gym_members m
     JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     LEFT JOIN gym_member_list_entries e ON e.gym_id = m.gym_id AND e.id = m.entry_id
-    WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL`;
+    WHERE m.gym_id = ${gymId} AND ${memberThen(sql, leftSince)}`;
 }
 
 /** One person's facts, or null when they are not a live app member of the gym. */
@@ -173,9 +173,10 @@ export function workoutDaysBoard(sql: SqlOrTx, input: DaysBoardInput): Promise<D
   return daysBoard(sql, countedWorkoutDays(sql, input), input);
 }
 
-/** Every live app member of the gym, once: the people a challenge's board is drawn from. */
-export async function allMemberFacts(sql: SqlOrTx, gymId: string, at: string): Promise<MemberFacts[]> {
-  const rows = await sql<RawFacts[]>`SELECT * FROM (${members(sql, gymId, at)}) mem`;
+/** Every live app member of the gym, once: the people a challenge's board is drawn from. `leftSince`: whoever has left since
+ *  then too, once each, for a board as it stood at that moment. */
+export async function allMemberFacts(sql: SqlOrTx, gymId: string, at: string, leftSince?: Date): Promise<MemberFacts[]> {
+  const rows = await sql<RawFacts[]>`SELECT * FROM (${members(sql, gymId, at, leftSince)}) mem`;
   return rows.map(toFacts);
 }
 
@@ -220,6 +221,8 @@ export interface RangesInput {
   ranges: readonly DayRange[];
   /** Whose counted days are sent as well as their number. */
   daysOf: string | null;
+  /** Whoever has left since then is counted too (`memberThen`). */
+  leftSince?: Date | undefined;
 }
 
 const firstDay = (ranges: readonly DayRange[]): string => ranges.reduce((min, r) => (r.from < min ? r.from : min), ranges[0]?.from ?? "");
@@ -229,7 +232,7 @@ const lastDay = (ranges: readonly DayRange[]): string => ranges.reduce((max, r) 
 export async function gymDaysInRanges(sql: SqlOrTx, input: RangesInput): Promise<RangeCounts> {
   if (input.ranges.length === 0) return { rows: [], days: [] };
   const counted = sql`
-    SELECT c.owner_id, c.day FROM (${countedDays(sql, input.gymId, input.today)}) c
+    SELECT c.owner_id, c.day FROM (${countedDays(sql, input.gymId, input.today, input.leftSince)}) c
     WHERE c.day >= ${firstDay(input.ranges)}::date AND c.day <= ${lastDay(input.ranges)}::date`;
   return daysInRanges(sql, counted, input.ranges, input.daysOf);
 }
@@ -237,7 +240,7 @@ export async function gymDaysInRanges(sql: SqlOrTx, input: RangesInput): Promise
 /** Workout days inside each span: the Workout days board's own count (`countedWorkoutDays`). */
 export async function workoutDaysInRanges(sql: SqlOrTx, input: RangesInput): Promise<RangeCounts> {
   if (input.ranges.length === 0) return { rows: [], days: [] };
-  const counted = countedWorkoutDays(sql, { gymId: input.gymId, at: input.at, from: firstDay(input.ranges), to: lastDay(input.ranges) });
+  const counted = countedWorkoutDays(sql, { gymId: input.gymId, at: input.at, from: firstDay(input.ranges), to: lastDay(input.ranges), leftSince: input.leftSince });
   return daysInRanges(sql, counted, input.ranges, input.daysOf);
 }
 

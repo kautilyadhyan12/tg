@@ -210,6 +210,7 @@ export const workoutSummarySchema = z.object({
   formAccuracy: z.number().int().nullable(),
   /** DISTINCT exercises in the workout — the count the old screen showed. */
   exercisesCount: z.number().int(),
+  /** In weeks. */
   currentStreak: z.number().int(),
   currentLevel: z.number().int(),
   currentXp: z.number().int(),

@@ -339,9 +339,13 @@ reason picked from five, and he opens it again there. `gyms.status` is `archived
   front desk's devices and joining it stop.
 - **Its plan with KWAZO** takes no more payments. A running one is set to end with the month paid for, at
   Paddle at once or at Razorpay in the hours before; one whose payment failed ends now; a payment window left
-  open is closed; a payment taken after the closing is refunded. Opened again while that month still runs, the
-  plan carries on, unless the business had asked for the cancel itself or its end is too close to keep it. What
-  a payment company does not answer, the worker asks again every minute.
+  open is closed; a payment taken after the closing is refunded, by when the money was taken, and the plan it was for
+  ends at once. Opened again while that month still runs, the plan carries on, with a smaller size it had chosen
+  for its next month, unless the business had asked for the cancel itself or its end is too close to keep it. What
+  a payment company does not answer, the worker asks again every minute; a refusal to carry on, for a day. A
+  business is not closed in the minute its owner's change of size is with the payment company.
+- **What is still sent by a link** follows the same rule: the link in an owner's security alert shows and does
+  nothing while the business is closed, or its owner blocked, and no such alert is sent then.
 - **Opening** is refused once the owner's account is deleted. Nothing of the business is deleted by a closing.
 
 ### 4.3 Members
@@ -5227,7 +5231,7 @@ place of a number for each board; then the posts. A person's own page has Edit p
 their own row and circle on every board as well as from their posts. Report photo is behind the three dots at its top.
 
 **As built in 38b (2026-12-26): a person's training on their profile** (`rulings/2026-12-26-38b.md`). Under the name, one
-strip of four numbers, all time (workouts saved, reps the camera counted, distance run, the day streak Achievements counts)
+strip of four numbers, all time (workouts saved, reps the camera counted, distance run, the streak in weeks Achievements counts)
 and one row of badges, the newest four and a circle for the rest. The person reads their own (`GET /v1/users/me/training`),
 on **Your profile**, opened from the card at the head of the Me tab, whether or not they belong anywhere. Another member of a
 business they share reads them (`GET …/leaderboard/people/:userId/training`) unless the person is one its leaderboards never

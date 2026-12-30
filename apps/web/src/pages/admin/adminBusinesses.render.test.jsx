@@ -325,8 +325,10 @@ describe('Free trial codes, at the top of Businesses', () => {
         code({ id: 'c2', code: null, firstLetters: 'MNP', days: null, note: '', state: 'used', used: { business: 'Iron Temple', at: '2026-12-29T10:00:00.000Z' } }),
         code({ id: 'c3', code: null, firstLetters: null, days: null, note: '', state: 'too_late' }),
         code({ id: 'c4', code: null, firstLetters: 'XYZ', state: 'cancelled' }),
-        // One the server cannot open any more: still cancelled from here, and nothing to copy.
-        code({ id: 'c5', code: null, firstLetters: 'QRS' }),
+        // One made by the old command, which kept none of it: still cancelled from here, and nothing to copy.
+        code({ id: 'c5', code: null, firstLetters: null }),
+        // One from before the server's secret changed.
+        code({ id: 'c6', code: null, firstLetters: null, state: 'lost' }),
       ],
       next: null,
     });
@@ -341,7 +343,8 @@ describe('Free trial codes, at the top of Businesses', () => {
       ['MNP…', 'Second free trial, 15 days', '', '29 Dec 2026', 'Used by Iron Temple, 29 Dec 2026', ''],
       ['Not kept', 'Second free trial, 15 days', '', '29 Dec 2026', `Not used in time, stopped ${dateWords(until)}`, ''],
       ['XYZ…', 'First free trial, 60 days', 'Gyms in Pune', '29 Dec 2026', 'Cancelled', ''],
-      ['QRS…', 'First free trial, 60 days', 'Gyms in Pune', '29 Dec 2026', `Not used, works until ${dateWords(until)}`, 'Cancel'],
+      ['Not kept', 'First free trial, 60 days', 'Gyms in Pune', '29 Dec 2026', `Not used, works until ${dateWords(until)}`, 'Cancel'],
+      ['Not kept', 'First free trial, 60 days', 'Gyms in Pune', '29 Dec 2026', 'No longer works. Make a new one.', ''],
     ]);
     fireEvent.click(within(list).getByRole('button', { name: 'Copy ABCDE-FGHJK' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('ABCDE-FGHJK'));

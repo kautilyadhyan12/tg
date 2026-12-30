@@ -219,9 +219,9 @@ describe("the words", () => {
   });
 
   it.each([
-    [0, "0 days"],
-    [1, "1 day"],
-    [12, "12 days"],
+    [0, "0 weeks"],
+    [1, "1 week"],
+    [12, "12 weeks"],
   ])("a streak of %i reads %s", (days, words) => {
     expect(streakWords(days)).toBe(words);
   });
@@ -251,7 +251,7 @@ describe("personal records", () => {
       // A day of another year keeps its year.
       ["Best form", "94", "30 Dec 2025"],
       ["Total workouts", "4", null],
-      ["Longest streak", "3 days", null],
+      ["Longest streak", "3 weeks", null],
     ]);
   });
   it("an hour and more, and what has no record yet", () => {
@@ -261,7 +261,7 @@ describe("personal records", () => {
       ["None yet", null, false],
       ["No score yet", null, false],
       ["4", null, true],
-      ["0 days", null, false],
+      ["0 weeks", null, false],
     ]);
   });
   // Records take no period: the box says what they are from, so nobody reads them as the chip's.

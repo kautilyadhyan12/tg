@@ -519,6 +519,8 @@ export type AnswerOwnerOutcome =
   | { kind: "plan_renewing" }
   /** A size change is being made at the payment company: asked again in a moment. */
   | { kind: "plan_changing" }
+  /** Kd has closed the business (14b): the request waits. */
+  | { kind: "org_archived" }
   /** `closed`: the payment windows Accept closed that the payment company holds, to cancel there.
    *  `planEnds`: who takes the payments of the plan the old owner paid, set to end here, to be
    *  told. `reread`: handed back to its payer, a Paddle plan to read again from Paddle. */
@@ -535,8 +537,8 @@ export async function answerOwnerRequest(
 ): Promise<AnswerOwnerOutcome> {
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId);
-    const rows = await tx<{ state: string; expires_at: Date; requested_by: string | null; owner_user_id: string }[]>`
-      SELECT r.state, r.expires_at, r.requested_by, g.owner_user_id
+    const rows = await tx<{ state: string; expires_at: Date; requested_by: string | null; owner_user_id: string; closed: boolean }[]>`
+      SELECT r.state, r.expires_at, r.requested_by, g.owner_user_id, g.status <> 'active' AS closed
       FROM gym_owner_requests r JOIN gyms g ON g.id = r.gym_id
       WHERE r.id = ${input.requestId} AND r.gym_id = ${input.gymId} AND r.user_id = ${input.userId}`;
     const request = rows[0];
@@ -544,6 +546,7 @@ export async function answerOwnerRequest(
     if (request.state === "accepted" && input.accept) {
       return request.owner_user_id === input.userId ? { kind: "accepted", closed: [], planEnds: null, reread: null } : { kind: "request_gone" };
     }
+    if (request.closed) return { kind: "org_archived" };
     if (request.state !== "pending") return { kind: "request_gone" };
     if (request.expires_at.getTime() <= input.now.getTime()) {
       await endStaleOwnerRequest(tx, input.gymId, input.now);

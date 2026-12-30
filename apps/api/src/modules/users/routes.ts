@@ -37,7 +37,7 @@ import type { RedisLike } from "../../redis.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
 import type { PhotoStore } from "../orgs/gymPage/photoStore.js";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
-import { onHealthAnswered } from "../gamification/service.js";
+import { onHealthAnswered, onTimeZoneChanged } from "../gamification/service.js";
 import { keepTodaysTargetsAfterChange } from "../nutrition/service.js";
 import { createLogOnlyUsersEmailSender, type UsersEmailSender } from "./email.js";
 import { changeEmail, requestChangeEmailCode, type ChangeEmailDeps } from "./changeEmail.js";
@@ -173,13 +173,18 @@ export function registerUserRoutes(
       if (patch === null) return;
       // What a gym shows, as it was, read under the save's own lock: only a change is news to the
       // person's gyms.
-      const seen: { was: { displayName: string; leaderboardOptOut: boolean } | null } = { was: null };
+      const seen: { was: { displayName: string; leaderboardOptOut: boolean; timezone: string | null } | null } = { was: null };
       const user = await service.updateProfile(usersDeps, authedUserId(req), patch, (before) => {
         seen.was = before;
       });
       // A weight or a time zone can move today's food targets: Week reads today against what they became.
       if (patch.weightKg !== undefined || patch.timezone !== undefined) await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
       const was = seen.was;
+      if (was !== null && user.timezone !== was.timezone) {
+        await onTimeZoneChanged({ sql: deps.sql }, authedUserId(req)).catch((err: unknown) => {
+          app.log.warn({ event: "gamification.zone_settle_failed", errName: err instanceof Error ? err.name : typeof err }, "rewards not worked out again after a change of time zone");
+        });
+      }
       const nameChanged = was !== null && user.displayName !== was.displayName;
       const optOutChanged = was !== null && user.leaderboardOptOut !== was.leaderboardOptOut;
       counted.changed = nameChanged || optOutChanged;

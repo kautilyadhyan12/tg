@@ -236,6 +236,8 @@ export const paddleTransactionSchema = z.object({
   /** When it was billed: a renewal's month, after or before a hand-over (4b-iii-a). */
   billed_at: instant.nullable().optional(),
   created_at: instant.optional(),
+  /** Its payment attempts. A bill that failed at first is paid days after `billed_at`: `captured_at` says when. */
+  payments: z.array(z.object({ status: z.string().max(40), captured_at: instant.nullable().optional() })).max(500).optional(),
   currency_code: z.string().length(3),
   items: z
     .array(

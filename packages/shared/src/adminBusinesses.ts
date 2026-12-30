@@ -211,8 +211,7 @@ export type AdminSecondTrialResponse = z.infer<typeof adminSecondTrialResponseSc
 export const adminCodeSchema = z
   .object({
     id: z.uuid(),
-    /** The code itself while it can still be used; null once it is used, cancelled or out of date, and for one the server
-     *  cannot open. */
+    /** The code itself while it can still be used; null otherwise, and for one made by the old command, which kept none. */
     code: z.string().nullable(),
     /** The code's first letters. Null: made by the old command, which did not keep them. */
     firstLetters: z.string().nullable(),
@@ -221,7 +220,8 @@ export const adminCodeSchema = z
     note: z.string(),
     madeAt: z.iso.datetime(),
     usableUntil: z.iso.datetime(),
-    state: z.enum(["unused", "used", "cancelled", "too_late"]),
+    /** `lost`: the server's secret has changed since it was made, so it opens nothing any more. */
+    state: z.enum(["unused", "used", "cancelled", "too_late", "lost"]),
     /** The business that used it, and when; the name is null where the business is gone. */
     used: z.object({ business: z.string().nullable(), at: z.iso.datetime() }).strict().nullable(),
   })

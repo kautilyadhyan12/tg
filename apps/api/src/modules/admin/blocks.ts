@@ -13,6 +13,7 @@ import {
   type BlockReason,
 } from "@app/shared";
 import type { EmailMessage } from "../../email/resend.js";
+import type { LiveNewsSender } from "../live/news.js";
 import { BRAND, kwazoEmail } from "../../email/layout.js";
 import * as repo from "./blocksRepo.js";
 import { AdminRefusal } from "./refusal.js";
@@ -24,6 +25,7 @@ export interface BlocksDeps {
   email: { send(message: EmailMessage): Promise<void> };
   /** The website, for the Delete your account page in the email. */
   webOrigin: string;
+  news: LiveNewsSender;
   now: () => Date;
 }
 
@@ -60,7 +62,11 @@ export async function blockPerson(deps: BlocksDeps, adminId: string, userId: str
   const done = await repo.blockPerson(deps.sql, { userId, adminId, reason: body.reason, note: body.note, now: deps.now() });
   if (done.kind === "not_found") throw notFound();
   const took = done.kind === "blocked";
-  if (took) deps.log.info({ event: "admin.person_blocked", userId, reason: body.reason }, "a person was blocked");
+  if (took) {
+    // Never the reason: it is kept with the block, and goes with the account, which a log would outlive.
+    deps.log.info({ event: "admin.person_blocked", userId }, "a person was blocked");
+    deps.news.endLinesOf(userId);
+  }
   const before = await personRow(deps, adminId, userId);
   if (before === null) throw notFound();
   const told = await tell(deps, done.blockId, before);

@@ -59,9 +59,13 @@ export async function closeBusiness(deps: ClosuresDeps, adminId: string, gymId: 
   await readPlanToClose(deps.billing, gymId);
   const done = await repo.closeBusiness(deps.sql, { gymId, adminId, reason: body.reason, note: body.note, now: deps.now() });
   if (done.kind === "not_found") throw notFound();
+  if (done.kind === "plan_changing") {
+    throw new AdminRefusal(409, "plan_changing", "Its owner is changing the size of its plan right now, so it can't be closed yet. Try again in a minute or two. Nothing was changed.");
+  }
   const took = done.kind === "closed";
   if (took) {
-    deps.log.info({ event: "admin.business_closed", gymId, reason: body.reason }, "a business was closed");
+    // Never the reason: it is kept with the closing, and a log outlives that.
+    deps.log.info({ event: "admin.business_closed", gymId }, "a business was closed");
     await settleIn(deps, gymId);
   }
   const plan = await stopPlanOfClosed(deps.billing, { gymId, hadPlan: took && done.hadPlan, windows: took ? done.windows : [] });

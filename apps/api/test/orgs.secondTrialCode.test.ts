@@ -13,11 +13,11 @@ import { loadConfig } from "../src/config.js";
 import { sha256Hex } from "../src/modules/auth/tokens.js";
 import {
   SECOND_TRIAL_CODE_DAYS,
-  firstLettersOf,
   hasConfirmedAccount,
   makeSecondTrialCode,
   saveSecondTrialCode,
   showSecondTrialCode,
+  trialCodeHasher,
 } from "../src/modules/orgs/secondTrialCode.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -74,6 +74,8 @@ d("the second-trial code (real Postgres)", () => {
     return app;
   };
   const codesMade: string[] = [];
+  /** What the server keeps and looks a code up by. */
+  const keptAs = trialCodeHasher(baseEnv.JWT_SECRET);
 
   const cleanup = async () => {
     const people = sql`SELECT id FROM users WHERE email ILIKE ${`${TAG}%`}`;
@@ -170,8 +172,8 @@ d("the second-trial code (real Postgres)", () => {
   /** Kd makes one for this address on his admin page (`admin.businesses.test.ts` has the page's own address). */
   const kdMakesCode = async (email: string): Promise<string> => {
     const code = makeSecondTrialCode();
-    codesMade.push(sha256Hex(code));
-    await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code), codeLocked: "v1.test", firstLetters: firstLettersOf(code), note: "", pressId: randomUUID() });
+    codesMade.push(keptAs(code));
+    await saveSecondTrialCode(sql, { email, codeHash: keptAs(code), codeLocked: "v1.test", note: "", pressId: randomUUID() });
     return code;
   };
   const body = (res: Res) => JSON.parse(res.body) as { error?: string; message?: string; outcome?: string };
@@ -181,7 +183,7 @@ d("the second-trial code (real Postgres)", () => {
     );
   const codeRow = async (code: string) =>
     (await sql<{ used_at: Date | null; subscription_id: string | null }[]>`
-      SELECT used_at, subscription_id FROM second_trial_codes WHERE code_hash = ${sha256Hex(code)}`)[0];
+      SELECT used_at, subscription_id FROM second_trial_codes WHERE code_hash = ${keptAs(code)}`)[0];
 
   it(
     "WORST THING: a code made for one owner gives nobody else a trial, and works only once",
@@ -249,13 +251,26 @@ d("the second-trial code (real Postgres)", () => {
     expect(await trialsOf(gym)).toEqual(["trialing"]);
   });
 
+  it("a code from the old command, kept by its plain hash, still works for its 14 days, and shows its first letters once used", async () => {
+    const { owner, second } = await ownerOfTwo();
+    const code = makeSecondTrialCode();
+    codesMade.push(sha256Hex(code));
+    await sql`
+      INSERT INTO second_trial_codes (code_hash, person_hash, expires_at)
+      VALUES (${sha256Hex(code)}, ${sha256Hex(trialPersonKey(owner.email))}, now() + interval '3 days')`;
+    expect((await startTrial(owner, second, code)).statusCode).toBe(200);
+    const row = (await sql<{ used: boolean; first_letters: string | null }[]>`
+      SELECT used_at IS NOT NULL AS used, first_letters FROM second_trial_codes WHERE code_hash = ${sha256Hex(code)}`)[0];
+    expect(row).toEqual({ used: true, first_letters: code.slice(0, 3) });
+  });
+
   it("refuses a code out of date, a made-up one and one of the wrong shape, all with one answer", async () => {
     const { owner, second } = await ownerOfTwo();
     const old = await kdMakesCode(owner.email);
     await sql`
       UPDATE second_trial_codes
       SET created_at = now() - ${SECOND_TRIAL_CODE_DAYS + 1} * INTERVAL '1 day', expires_at = now() - INTERVAL '1 day'
-      WHERE code_hash = ${sha256Hex(old)}`;
+      WHERE code_hash = ${keptAs(old)}`;
     for (const typed of [old, makeSecondTrialCode(), "hello", "O0O0O-I1I1I"]) {
       const res = await startTrial(owner, second, typed);
       expect(res.statusCode).toBe(409);
@@ -322,7 +337,7 @@ d("the second-trial code (real Postgres)", () => {
     const { owner, second } = await ownerOfTwo();
     const code = await kdMakesCode(`  ${owner.email.toUpperCase()} `);
     const rows = await sql<{ person_hash: string; whole: string }[]>`
-      SELECT person_hash, c::text AS whole FROM second_trial_codes c WHERE code_hash = ${sha256Hex(code)}`;
+      SELECT person_hash, c::text AS whole FROM second_trial_codes c WHERE code_hash = ${keptAs(code)}`;
     expect(rows.length).toBe(1);
     expect(rows[0]?.person_hash).toBe(sha256Hex(trialPersonKey(owner.email)));
     expect(rows[0]?.whole.toUpperCase()).not.toContain(code);
@@ -339,7 +354,7 @@ d("the second-trial code (real Postgres)", () => {
     expect(await hasConfirmedAccount(sql, owner.email.toUpperCase())).toBe(true);
     const nobody = `${TAG}${run}nobody${randomBytes(3).toString("hex")}@gmail.com`;
     expect(await hasConfirmedAccount(sql, nobody)).toBe(false);
-    const until = await saveSecondTrialCode(sql, { email: nobody, codeHash: hash, codeLocked: "v1.test", firstLetters: "ABC", note: "", pressId: randomUUID() });
+    const until = await saveSecondTrialCode(sql, { email: nobody, codeHash: hash, codeLocked: "v1.test", note: "", pressId: randomUUID() });
     const days = (until.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(SECOND_TRIAL_CODE_DAYS - 0.01);
     expect(days).toBeLessThan(SECOND_TRIAL_CODE_DAYS + 0.01);

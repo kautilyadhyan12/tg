@@ -1,96 +1,147 @@
-// Every badge, earned or not (ROADMAP 35c-iii): the rules behind the list, case by case.
-// The worst thing is a badge shown as earned, or as reached, when it was not: every
-// target is tried just under, at and over, and an unearned badge never reads as full.
+// The badges (ROADMAP 45a), case by case, against Kd's own table of 2026-12-23. The worst thing is a badge shown as
+// earned, or as reached, when it was not, or one taken away: every stage is tried just under, at and over its number.
 import { describe, expect, it } from "vitest";
-import { ACHIEVEMENTS, badgeList, earnedCodes, proteinRun, type ProteinDay } from "../src/modules/gamification/badges.js";
+import { BADGES, BADGE_KEYS, BADGE_NAMES, badgeStage, type BadgeKey } from "@app/shared";
+import { ACHIEVEMENTS, STAGES, badgeList, badgeXpForCodes, medalOthersMaySee, reachedCodes, workoutCanEarn, type BadgeStats } from "../src/modules/gamification/badges.js";
 
 const NONE = new Map<string, Date>();
+const ANYONE = { safeMode: false, atAGym: true };
+const ZERO: BadgeStats = {
+  workouts: 0, longestStreak: 0, currentStreak: 0, perfectWeeks: 0, hoursTrained: 0, kcalBurned: 0, perfectFormWorkouts: 0,
+  form90Workouts: 0, exerciseFamilies: 0, morningWorkouts: 0, nightWorkouts: 0, kmRun: 0, meals: 0, photoMeals: 0, foodDays: 0,
+  proteinDays: 0, steps: 0, gymVisitDays: 0, classesAttended: 0, gymChallenges: 0, weeklyChallenges: 0, monthsEarned: 0,
+};
 
-describe("badgeList: an unearned badge never reads as reached", () => {
-  // Every badge, its figure one under, at and one over its target, nothing awarded yet.
-  const cases = ACHIEVEMENTS.flatMap((a) =>
-    [a.criteria.gte - 1, a.criteria.gte, a.criteria.gte + 1].map((value) => ({ code: a.code, stat: a.criteria.stat, gte: a.criteria.gte, value })),
-  );
-  it.each(cases)("$code at $value of $gte", ({ code, stat, gte, value }) => {
-    const stats = { [stat]: value, total_workouts: Math.max(value, 0) };
-    const one = badgeList(stats, NONE).find((b) => b.code === code);
-    expect(one).toBeDefined();
-    expect(one?.earnedAt).toBeNull();
-    expect(one?.target).toBe(gte);
-    expect(one?.current).toBe(Math.min(Math.max(Math.floor(value), 0), gte));
-    expect(one?.current).toBeLessThanOrEqual(gte);
+/** Kd's table, typed again from his paper and not from the code: the figure, then Bronze, Silver, Gold, Platinum. */
+const PAPER: Record<BadgeKey, [stat: keyof BadgeStats, name: string, from: [number | null, number | null, number | null, number | null]]> = {
+  workouts: ["workouts", "Workouts", [1, 10, 50, 100]],
+  week_streak: ["longestStreak", "Week Streak", [3, 7, 30, 100]],
+  perfect_week: ["perfectWeeks", "Perfect Week", [1, 4, 12, 26]],
+  training_time: ["hoursTrained", "Training Time", [5, 25, 100, 250]],
+  calories: ["kcalBurned", "Calories Burned", [1000, 10000, 50000, 100000]],
+  perfect_form: ["perfectFormWorkouts", "Perfect Form", [1, 5, 20, 50]],
+  form_master: ["form90Workouts", "Form Master", [5, 20, 50, 100]],
+  variety: ["exerciseFamilies", "Variety", [null, 5, 12, null]],
+  early_bird: ["morningWorkouts", "Early Bird", [5, 20, 50, 100]],
+  night_owl: ["nightWorkouts", "Night Owl", [5, 20, 50, 100]],
+  distance_run: ["kmRun", "Distance Run", [10, 50, 250, 1000]],
+  first_meal: ["meals", "First Meal Logged", [1, null, null, null]],
+  food_days: ["foodDays", "Food Days", [7, 30, 100, 365]],
+  protein_target: ["proteinDays", "Protein Target", [7, 30, 100, 250]],
+  first_meal_photo: ["photoMeals", "First Meal Photo", [1, null, null, null]],
+  steps: ["steps", "Steps", [100000, 500000, 1000000, 3000000]],
+  gym_visits: ["gymVisitDays", "Gym Visits", [10, 50, 100, 250]],
+  classes: ["classesAttended", "Classes", [5, 25, 50, 100]],
+  gym_challenges: ["gymChallenges", "Gym Challenges", [1, 5, 10, 25]],
+  weekly_challenges: ["weeklyChallenges", "Weekly Challenges", [5, 25, 50, 100]],
+  month_badge: ["monthsEarned", "Month Badge", [1, 3, 6, 12]],
+};
+const TIERS = ["bronze", "silver", "gold", "platinum"] as const;
+const ON_PAPER = BADGE_KEYS.flatMap((badge) =>
+  PAPER[badge][2].flatMap((gte, i) => (gte === null ? [] : [{ badge, stat: PAPER[badge][0], tier: TIERS[i] ?? "bronze", gte }])),
+);
+
+describe("the badges are Kd's paper, stage for stage", () => {
+  it("the same 21 badges, 76 stages, metals and numbers", () => {
+    expect(Object.keys(PAPER)).toHaveLength(21);
+    expect(STAGES.map((s) => ({ badge: s.badge, tier: s.tier, gte: s.gte }))).toEqual(ON_PAPER.map(({ badge, tier, gte }) => ({ badge, tier, gte })));
+    for (const badge of BADGE_KEYS) expect(BADGES[badge].name).toBe(PAPER[badge][1]);
   });
 
-  it("an average of 89.6 reads 89 of 90, never 90", () => {
-    const one = badgeList({ avg_form_last5: 89.6, total_workouts: 12, scored_workouts: 9 }, NONE).find((b) => b.code === "form_master");
-    expect(one).toMatchObject({ current: 89, target: 90, workoutsFirst: { current: 5, target: 5 }, earnedAt: null });
+  it("every code once, with a name, and a row for the database", () => {
+    const codes = STAGES.map((s) => s.code);
+    expect(new Set(codes).size).toBe(76);
+    expect(ACHIEVEMENTS.map((a) => a.code)).toEqual(codes);
+    for (const code of codes) expect(BADGE_NAMES[code], code).toBeTruthy();
+    expect(new Set(codes.map((c) => BADGE_NAMES[c])).size).toBe(76);
   });
 
-  it("Form Master with 3 scored workouts of 9 says 3 of 5 first: the average is of scored workouts", () => {
-    const one = badgeList({ avg_form_last5: 95, total_workouts: 9, scored_workouts: 3 }, NONE).find((b) => b.code === "form_master");
-    expect(one?.workoutsFirst).toEqual({ current: 3, target: 5 });
-  });
-
-  it("a figure the app does not have yet reads 0, never a guess", () => {
-    const list = badgeList({}, NONE);
-    expect(list.every((b) => b.current === 0 && b.earnedAt === null)).toBe(true);
-  });
-
-  it("a negative figure reads 0", () => {
-    expect(badgeList({ total_kcal: -40 }, NONE).find((b) => b.code === "calorie_1k")?.current).toBe(0);
+  it("the codes people already hold still stand for a stage", () => {
+    for (const code of [
+      "first_workout", "ten_workouts", "fifty_workouts", "hundred_workouts", "streak_3", "streak_7", "streak_30", "streak_100",
+      "form_perfect", "form_master", "calorie_1k", "calorie_10k", "early_bird", "night_owl", "variety_5", "variety_all",
+      "first_meal", "macro_master", "photo_meal",
+    ]) expect(badgeStage(code), code).not.toBeNull();
   });
 });
 
-describe("badgeList: an earned badge", () => {
-  it("keeps its day and reads full, even when its figure has fallen since (a streak broken)", () => {
-    const day = new Date("2026-10-14T18:30:00.000Z");
-    const one = badgeList({ current_streak: 0 }, new Map([["streak_3", day]])).find((b) => b.code === "streak_3");
-    expect(one).toMatchObject({ earnedAt: "2026-10-14T18:30:00.000Z", current: 3, target: 3 });
+describe("the worst thing: a stage not reached", () => {
+  const cases = ON_PAPER.flatMap((s, i) => [s.gte - 1, s.gte - 0.01, s.gte, s.gte + 1].map((value) => ({ ...s, code: STAGES[i]?.code ?? "", value })));
+  it.each(cases)("$badge $tier at $value of $gte", ({ code, stat, gte, value }) => {
+    const stats = { ...ZERO, [stat]: value };
+    expect(reachedCodes(stats, false).includes(code)).toBe(value >= gte);
+    const one = badgeList(stats, NONE, ANYONE).find((b) => b.code === code);
+    // The list never says it is held, and never as full while the figure is under it.
+    expect(one).toMatchObject({ earnedAt: null, target: gte });
+    if (stat !== "longestStreak") expect(one?.current).toBe(Math.min(Math.max(Math.floor(value), 0), gte));
+    if (value < gte) expect(one?.current).toBeLessThan(gte);
   });
 
-  it("gives each badge its metal's XP", () => {
-    const xp = Object.fromEntries(badgeList({}, NONE).map((b) => [b.code, [b.tier, b.xp]]));
-    expect(xp["first_workout"]).toEqual(["bronze", 50]);
-    expect(xp["ten_workouts"]).toEqual(["silver", 150]);
-    expect(xp["fifty_workouts"]).toEqual(["gold", 400]);
-    expect(xp["hundred_workouts"]).toEqual(["platinum", 1000]);
+  it("one figure earns its own badge's stages and nothing else", () => {
+    for (const badge of BADGE_KEYS) {
+      const codes = reachedCodes({ ...ZERO, [PAPER[badge][0]]: 1e9 }, false);
+      expect(codes.map((c) => badgeStage(c)?.badge), badge).toEqual(BADGES[badge].stages.map(() => badge));
+    }
   });
 
-  it("lists all 19, once each", () => {
-    const codes = badgeList({}, NONE).map((b) => b.code);
-    expect(codes).toHaveLength(19);
-    expect(new Set(codes).size).toBe(19);
+  it("nothing done, nothing reached; a protein figure that could not be read reaches nothing and shows 0", () => {
+    expect(reachedCodes(ZERO, false)).toEqual([]);
+    expect(reachedCodes({ ...ZERO, proteinDays: null }, false)).toEqual([]);
+    expect(badgeList({ ...ZERO, proteinDays: null }, NONE, ANYONE).every((b) => b.current === 0 && b.count === 0)).toBe(true);
   });
 });
 
-describe("proteinRun: the days in a row the protein target was hit (Macro Master)", () => {
-  // Days as Your week in food bands them: the run reads that screen's own bands, so the two agree.
-  type Band = "under" | "on" | "over";
-  const TODAY = "2026-11-05";
-  const back = (n: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-  const day = (n: number, protein: Band | null): ProteinDay => ({
-    day: back(n),
-    today: n === 0,
-    bands: protein === null ? null : { kcal: "on", proteinG: protein, carbsG: "on", fatG: "on" },
+describe("the worst thing: a stage held is never taken away", () => {
+  const day = new Date("2026-10-14T18:30:00.000Z");
+  it("a held stage reads full with its day whatever its figure is now, and the next shows how far along", () => {
+    const list = badgeList({ ...ZERO, longestStreak: 7, currentStreak: 2 }, new Map([["streak_3", day], ["streak_7", day]]), ANYONE);
+    const streak = list.filter((b) => b.badge === "week_streak");
+    expect(streak.map((b) => [b.code, b.current, b.target, b.earnedAt === null])).toEqual([
+      ["streak_3", 3, 3, false], ["streak_7", 7, 7, false], ["streak_30", 2, 30, true], ["streak_100", 2, 100, true],
+    ]);
   });
 
-  it.each([
-    { name: "nothing logged", days: [day(1, null), day(0, null)], run: 0 },
-    { name: "today alone, on", days: [day(0, "on")], run: 1 },
-    { name: "today under so far: the run up to yesterday stands", days: [day(1, "over"), day(0, "under")], run: 1 },
-    { name: "today with no meal yet: the run up to yesterday stands", days: [day(2, "on"), day(1, "on"), day(0, null)], run: 2 },
-    { name: "yesterday missed: today starts again", days: [day(2, "on"), day(1, null), day(0, "on")], run: 1 },
-    { name: "yesterday under: the run ends there", days: [day(2, "on"), day(1, "under"), day(0, "on")], run: 1 },
-    { name: "seven in a row up to today", days: [6, 5, 4, 3, 2, 1, 0].map((n) => day(n, "on")), run: 7 },
-    { name: "seven in a row up to yesterday, today not yet", days: [...[7, 6, 5, 4, 3, 2, 1].map((n) => day(n, "on")), day(0, "under")], run: 7 },
-    { name: "over counts as on", days: [day(1, "over"), day(0, "over")], run: 2 },
-    { name: "the order the days come in does not matter", days: [day(0, "on"), day(2, "on"), day(1, "on")], run: 3 },
-  ])("$name → $run", ({ days, run }) => {
-    expect(proteinRun(days)).toBe(run);
+  it("a gym's badge stays on the shelf of somebody who has left the gym, once a stage of it is held", () => {
+    const away = { safeMode: false, atAGym: false };
+    const shown = (earned: Map<string, Date>) => new Set(badgeList(ZERO, earned, away).map((b) => b.badge));
+    expect(["gym_visits", "classes", "gym_challenges"].filter((b) => shown(NONE).has(b))).toEqual([]);
+    expect(shown(NONE).size).toBe(18);
+    expect(shown(new Map([["visits_10", day]])).has("gym_visits")).toBe(true);
+    expect(shown(new Map([["visits_10", day]])).has("classes")).toBe(false);
+  });
+});
+
+describe("Safe mode never urges effort", () => {
+  it("Calories Burned is not shown, not given, and nothing else changes", () => {
+    const stats = { ...ZERO, kcalBurned: 1e6, workouts: 10 };
+    expect(reachedCodes(stats, true)).toEqual(["first_workout", "ten_workouts"]);
+    const list = badgeList(stats, new Map([["calorie_1k", new Date()]]), { safeMode: true, atAGym: true });
+    expect(list.some((b) => b.badge === "calories")).toBe(false);
+    expect(new Set(list.map((b) => b.badge)).size).toBe(20);
+  });
+});
+
+describe("what a stage gives, and who may see it", () => {
+  it("50, 100, 200 and 400 by its metal; a code the app does not know gives nothing", () => {
+    expect(["first_workout", "ten_workouts", "fifty_workouts", "hundred_workouts"].map((c) => badgeXpForCodes([c]))).toEqual([50, 100, 200, 400]);
+    expect(badgeXpForCodes(["first_workout", "streak_3", "not_a_badge"])).toBe(100);
+    expect(badgeXpForCodes([])).toBe(0);
+    expect(badgeList(ZERO, NONE, ANYONE).every((b) => b.xp === badgeXpForCodes([b.code]))).toBe(true);
   });
 
-  it("seven days earn Macro Master, six do not", () => {
-    expect(earnedCodes({ protein_target_streak: 7 })).toContain("macro_master");
-    expect(earnedCodes({ protein_target_streak: 6 })).not.toContain("macro_master");
+  it("another member sees only the seven training badges he ruled, never food, calories, steps, visits or one unknown", () => {
+    const seen = new Set(STAGES.filter((s) => medalOthersMaySee(s.code)).map((s) => s.badge));
+    expect([...seen].sort()).toEqual(["early_bird", "form_master", "night_owl", "perfect_form", "variety", "week_streak", "workouts"]);
+    expect(medalOthersMaySee("not_a_badge")).toBe(false);
+  });
+
+  it("the screen after a workout claims only what a workout can earn", () => {
+    const not = new Set(STAGES.filter((s) => !workoutCanEarn(s.code)).map((s) => s.badge));
+    expect([...not].sort()).toEqual(["classes", "distance_run", "first_meal", "first_meal_photo", "food_days", "gym_challenges", "gym_visits", "protein_target", "steps"]);
+  });
+
+  it("the month badge's whole count is sent past its last stage: ×15 at 15 months", () => {
+    const months = badgeList({ ...ZERO, monthsEarned: 15 }, NONE, ANYONE).filter((b) => b.badge === "month_badge");
+    expect(months.map((b) => [b.current, b.count])).toEqual([[1, 15], [3, 15], [6, 15], [12, 15]]);
   });
 });

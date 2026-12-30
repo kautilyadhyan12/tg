@@ -24,11 +24,12 @@ export const streaks = pgTable("streaks", {
     .references(() => users.id, { onDelete: "cascade" }),
   current: integer("current").notNull().default(0),
   longest: integer("longest").notNull().default(0),
-  lastActivityDate: date("last_activity_date"),
+  // The Monday of the last week that counted, or that a freeze covered (0307): the streak is in weeks.
+  lastWeek: date("last_week"),
   freezesAvailable: smallint("freezes_available").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
-});
+}, (t) => [check("streaks_last_week_check", sql`${t.lastWeek} IS NULL OR extract(isodow FROM ${t.lastWeek}) = 1`)]);
 
 // Kd-authorised XP storage (beyond-spec; DECISIONS 2026-07-24 "XP/levels KEEP,
 // add storage"). 1:1 with users, mirrors `streaks`: total_xp is RECOMPUTED from
@@ -42,6 +43,10 @@ export const userXp = pgTable("user_xp", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   totalXp: integer("total_xp").notNull().default(0),
+  // The total as the person's own history gives it (0307): what they have above it was earned, and is kept.
+  workedOutXp: integer("worked_out_xp").notNull().default(0),
+  // The time zone it was read in; null until it first is.
+  workedOutZone: text("worked_out_zone"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 });
@@ -121,6 +126,27 @@ export const leaderboardSnapshots = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique("leaderboard_snapshots_gym_board_period_uq").on(t.gymId, t.board, t.period)],
+);
+
+// The training days a week a person had planned, in each week they trained (migration 0307; ROADMAP 45a): a week stays
+// perfect, or not, by the number it had.
+export const trainingWeeks = pgTable(
+  "training_weeks",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The week's Monday, in the person's own time zone.
+    weekStart: date("week_start").notNull(),
+    // Null: no number answered when the week was trained.
+    plannedDays: smallint("planned_days"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "training_weeks_pkey", columns: [t.userId, t.weekStart] }),
+    check("training_weeks_monday_check", sql`extract(isodow FROM ${t.weekStart}) = 1`),
+    check("training_weeks_planned_check", sql`${t.plannedDays} BETWEEN 1 AND 7`),
+  ],
 );
 
 // Each person's weekly challenges (migration 0111; ROADMAP 35b): the ones picked for a

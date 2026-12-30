@@ -46,7 +46,7 @@ const PLAN_ANSWERS = {
   dayActivity: "sitting", trainingDays: 3, sessionMinutes: 45, fitnessLevel: "intermediate",
 };
 const FINISH = { diet: "non_vegetarian", mealsPerDay: 3, onboardingCompleted: true };
-const EFFORT = ["burn_kcal_1500", "burn_kcal_3000", "train_minutes_120", "train_minutes_300", "train_days_5", "train_days_7", "form_80_workouts_3", "form_90_workouts_3", "families_3", "families_5"];
+const EFFORT = ["burn_kcal_1500", "burn_kcal_3000", "train_minutes_120", "train_minutes_300", "train_days_5", "train_days_6", "train_days_7", "form_80_workouts_3", "form_90_workouts_3", "families_3", "families_5"];
 
 d("weekly challenges (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
@@ -247,9 +247,9 @@ d("weekly challenges (real Postgres)", () => {
       await onWorkoutSynced({ sql }, p.id, "UTC");
       const withDays = await xpOf(p.id);
       await sql`DELETE FROM weekly_challenges WHERE user_id = ${p.id}`;
-      await onWorkoutSynced({ sql }, p.id, "UTC");
+      await onWorkoutSynced({ sql }, p.id, "UTC", { removed: true });
       const withoutChallenge = await xpOf(p.id);
-      expect(withDays).toBe(withoutChallenge + 200);
+      expect(withDays).toBe(withoutChallenge + 100);
       await setPicks(p.id, weekStart, ["train_days_3"]);
       for (let n = 0; n < 3; n++) await onWorkoutSynced({ sql }, p.id, "UTC");
       await read(p.cookies);
@@ -268,7 +268,7 @@ d("weekly challenges (real Postgres)", () => {
       const before = await xpOf(p.id);
       const w = await getWeeklyChallenges({ sql }, p.id, now);
       expect(w.weekStart).toBe("2026-09-14");
-      expect(w.xpThisWeek).toBeGreaterThanOrEqual(200);
+      expect(w.xpThisWeek).toBeGreaterThanOrEqual(100);
       expect(await xpOf(p.id)).toBe(before + w.xpThisWeek);
       await getWeeklyChallenges({ sql }, p.id, now);
       await onWorkoutSynced({ sql }, p.id, "UTC");
@@ -290,7 +290,7 @@ d("weekly challenges (real Postgres)", () => {
       const withoutPicks = await xpOf(p.id);
       await setPicks(p.id, last, ["train_days_3"]);
       await onWorkoutSynced({ sql }, p.id, "UTC");
-      expect(await xpOf(p.id)).toBe(withoutPicks + 200);
+      expect(await xpOf(p.id)).toBe(withoutPicks + 100);
       expect(withoutPicks).toBeGreaterThan(twoDays);
     });
   });
@@ -338,7 +338,17 @@ d("weekly challenges (real Postgres)", () => {
       expect(one(w, "families_3")).toMatchObject({ current: 3, done: true });
       expect(one(w, "train_minutes_120")).toMatchObject({ current: 119, done: false });
       expect(one(w, "form_80_workouts_3")).toMatchObject({ current: 1, done: false });
-      expect(w.xpThisWeek).toBe(250);
+      expect(w.xpThisWeek).toBe(100);
+    });
+
+    it("a workout under five minutes counts for no challenge (Kd, 2026-12-30)", { timeout: 60_000 }, async () => {
+      const p = await makeUser("short");
+      const [f] = await sql<{ id: string }[]>`SELECT id::text AS id FROM exercises WHERE family IS NOT NULL ORDER BY id LIMIT 1`;
+      await setPicks(p.id, "2026-09-14", ["train_days_3", "families_3", "form_80_workouts_3"]);
+      await putWorkout(p.id, at("2026-09-14", "07:00"), { minutes: 4, form: 95, kcal: 900, exerciseIds: [f?.id ?? ""] });
+      await putWorkout(p.id, at("2026-09-15", "07:00"), { minutes: 5, form: 95, exerciseIds: [f?.id ?? ""] });
+      const w = await getWeeklyChallenges({ sql }, p.id, at("2026-09-18", "12:00"));
+      expect(w.challenges.map((c) => [c.code, c.current])).toEqual([["train_days_3", 1], ["families_3", 1], ["form_80_workouts_3", 1]]);
     });
   });
 
@@ -350,7 +360,7 @@ d("weekly challenges (real Postgres)", () => {
       // Before Safe mode: 1,600 kcal (done), 100 minutes on 2 days (not done).
       for (let n = 0; n < 2; n++) await putWorkout(p.id, at(plus(weekStart, n), "07:00"), { minutes: 50, kcal: 800 });
       await onWorkoutSynced({ sql }, p.id, "UTC");
-      expect((await read(p.cookies)).xpThisWeek).toBe(250);
+      expect((await read(p.cookies)).xpThisWeek).toBe(100);
       const before = await xpOf(p.id);
       const health = (checkFirst: string) =>
         inject({ method: "PUT", url: "/v1/users/me/health-screening", body: { hasCondition: true, checkFirst }, cookies: p.cookies });
@@ -367,7 +377,7 @@ d("weekly challenges (real Postgres)", () => {
       await onWorkoutSynced({ sql }, p.id, "UTC");
       const third = await read(p.cookies);
       expect(one(third, "train_minutes_120")).toMatchObject({ done: true, held: { code: "safe_mode" } });
-      expect(third.xpThisWeek).toBe(250 + 200);
+      expect(third.xpThisWeek).toBe(100 + 100);
 
       // A professional clears them the same week: the paused challenge stays paused until Sunday.
       expect((await health("cleared")).statusCode).toBe(200);
@@ -375,16 +385,16 @@ d("weekly challenges (real Postgres)", () => {
       const [row] = await sql<{ held_codes: string[] }[]>`
         SELECT held_codes FROM weekly_challenges WHERE user_id = ${p.id} AND week_start = ${weekStart}::date`;
       expect(row?.held_codes).toEqual(["train_minutes_120"]);
-      // What the week adds to the total: 450, never the paused 200.
+      // What the week adds to the total: 200, never the paused 100.
       const withWeek = await xpOf(p.id);
       await sql`DELETE FROM weekly_challenges WHERE user_id = ${p.id}`;
-      await onWorkoutSynced({ sql }, p.id, "UTC");
-      expect(withWeek - (await xpOf(p.id))).toBe(450);
+      await onWorkoutSynced({ sql }, p.id, "UTC", { removed: true });
+      expect(withWeek - (await xpOf(p.id))).toBe(200);
     });
   });
 
   describe("a meal deleted or moved", () => {
-    it("a deleted meal takes its week's food challenge XP back at once", { timeout: 60_000 }, async () => {
+    it("a deleted meal takes its week's food challenge XP back at once, and its day's", { timeout: 60_000 }, async () => {
       const p = await makeUser("meal-delete");
       await setPicks(p.id, "2026-09-14", ["food_days_5"]);
       const ids: string[] = [];
@@ -393,7 +403,7 @@ d("weekly challenges (real Postgres)", () => {
       const withChallenge = await xpOf(p.id);
       const res = await inject({ method: "DELETE", url: `/v1/nutrition/meals/${ids[0] ?? ""}`, cookies: p.cookies });
       expect(res.statusCode).toBe(204);
-      expect(await xpOf(p.id)).toBe(withChallenge - 200);
+      expect(await xpOf(p.id)).toBe(withChallenge - 100 - 10);
     });
 
     it("a meal moved into a week finishes its food challenge at once", { timeout: 60_000 }, async () => {
@@ -405,7 +415,7 @@ d("weekly challenges (real Postgres)", () => {
       const fourDays = await xpOf(p.id);
       const res = await inject({ method: "PATCH", url: `/v1/nutrition/meals/${later}`, body: { takenAt: "2026-09-18T08:00:00Z" }, cookies: p.cookies });
       expect(res.statusCode, res.body).toBe(200);
-      expect(await xpOf(p.id)).toBe(fourDays + 200);
+      expect(await xpOf(p.id)).toBe(fourDays + 100);
     });
   });
 
@@ -451,7 +461,7 @@ d("weekly challenges (real Postgres)", () => {
   });
 
   describe("the XP is paid in the week's own days", () => {
-    it("India: three workouts after midnight on Monday to Wednesday finish training on 3 days, and a later change of zone moves nothing", { timeout: 60_000 }, async () => {
+    it("India: three workouts after midnight on Monday to Wednesday finish training on 3 days, and a later change of zone takes nothing", { timeout: 60_000 }, async () => {
       const p = await makeUser("xp-india");
       await sql`UPDATE users SET timezone = 'Asia/Kolkata' WHERE id = ${p.id}`;
       for (const day of ["2026-09-13", "2026-09-14", "2026-09-15"]) await putWorkout(p.id, at(day, "19:00")); // 00:30 the next day in India
@@ -459,11 +469,12 @@ d("weekly challenges (real Postgres)", () => {
       const without = await xpOf(p.id);
       await setPicks(p.id, "2026-09-14", ["train_days_3"], "Asia/Kolkata");
       await onWorkoutSynced({ sql }, p.id, "Asia/Kolkata");
-      expect(await xpOf(p.id)).toBe(without + 200);
-      // In Los Angeles the first of them is a Sunday; the week was picked in India and stays India's.
+      expect(await xpOf(p.id)).toBe(without + 100);
+      // In Los Angeles the first of them is a Sunday; the challenge's week was picked in India and stays India's. The
+      // perfect week those three days made is two days there, and what it earned is not taken away.
       await sql`UPDATE users SET timezone = 'America/Los_Angeles' WHERE id = ${p.id}`;
       await onWorkoutSynced({ sql }, p.id, "America/Los_Angeles");
-      expect(await xpOf(p.id)).toBe(without + 200);
+      expect(await xpOf(p.id)).toBe(without + 100);
     });
 
     it("Los Angeles: a workout at 22:00 on the week's last Sunday, Monday in UTC, counts in that week", { timeout: 60_000 }, async () => {

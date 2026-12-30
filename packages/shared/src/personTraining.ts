@@ -21,8 +21,8 @@ export const personTrainingSchema = z.object({
   reps: z.number().int().nonnegative(),
   /** Metres run, all time. */
   runMetres: z.number().int().nonnegative(),
-  /** Days in a row, as Achievements counts them. */
-  dayStreak: z.number().int().nonnegative(),
+  /** Weeks in a row, as Achievements counts them. */
+  weekStreak: z.number().int().nonnegative(),
   /** The medals this reader may be shown, by code, the newest first. */
   medals: z.array(z.string().min(1)).max(200),
 });

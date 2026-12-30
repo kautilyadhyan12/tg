@@ -24,6 +24,7 @@ import { useNamed, useSetupFacts } from "../library/useLibrary";
 import { SharePage } from "../share/SharePage";
 import { SharePill } from "../share/SharePill";
 import {
+  UNPAID_WORDS,
   exerciseBlocks,
   ideaTotals,
   kcalLine,
@@ -373,6 +374,7 @@ function Waiting({ saving, words, onAgain }: { saving: boolean; words: string; o
 }
 
 function XpBox({ after }: { after: WorkoutAfter }) {
+  const why = xpWhy(after.xp, after.badges.length);
   const share = useGrow(xpShare(after.xp.view), 300, 1100);
   const width = share.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] });
   return (
@@ -384,7 +386,8 @@ function XpBox({ after }: { after: WorkoutAfter }) {
           </View>
           <View style={styles.grow}>
             <Txt kind="big" colour="ledAmber" style={styles.digits}>{`+${String(after.xp.earned)} XP`}</Txt>
-            <Txt kind="small">{xpWhy(after.xp.forWorkout, after.xp.forForm, after.xp.forStreak, after.xp.forBadges)}</Txt>
+            {why === "" ? null : <Txt kind="small">{why}</Txt>}
+            {after.xp.unpaid === null ? null : <Txt kind="small">{UNPAID_WORDS[after.xp.unpaid]}</Txt>}
           </View>
           <View style={styles.levelSide}>
             <Txt kind="eyebrow" colour="textSoft">
@@ -399,13 +402,13 @@ function XpBox({ after }: { after: WorkoutAfter }) {
         <Txt kind="small" style={styles.digits}>
           {xpNext(after.xp.view)}
         </Txt>
-        {after.streak.days > 0 ? (
+        {after.streak.weeks > 0 ? (
           <View style={[styles.row, styles.streak]}>
             <Icon name="flame" size={22} colour="orange" filled />
             {/* One under the other: side by side, a small phone cut the streak's own words. */}
             <View style={styles.grow}>
-              <Txt kind="strong">{streakWords(after.streak.days)}</Txt>
-              <Txt kind="small">{streakNext(after.streak.days, after.streak.today)}</Txt>
+              <Txt kind="strong">{streakWords(after.streak.weeks)}</Txt>
+              <Txt kind="small">{streakNext(after.streak.weeks, after.streak.thisWeek)}</Txt>
             </View>
           </View>
         ) : null}

@@ -126,6 +126,7 @@ d("goals routes (real Postgres)", () => {
     await sql`DELETE FROM gyms WHERE owner_user_id IN (${mine})`;
     // Workouts and meals do not go with the users row; the rest of what these tests make does.
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM meal_logs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'goal-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'goal-%@example.com'`;
@@ -509,6 +510,8 @@ d("goals routes (real Postgres)", () => {
     await workout(userId, "2026-03-09T06:00:00Z", 300, 30, 18, squatId);
     // 23:30 on Sunday the 8th in Kolkata: last week, this month.
     await workout(userId, "2026-03-08T18:00:00Z", 400, 40, 9, lungeId);
+    // Four minutes on Tuesday the 3rd: no day trained, though its calories and minutes are the person's.
+    await workout(userId, "2026-03-03T06:00:00Z", 0, 4, 3, lungeId);
     // January: this year only.
     await workout(userId, "2026-01-15T06:00:00Z", 500, 50, 5, squatId);
     // Last year, and somebody else's: never counted.
@@ -538,22 +541,26 @@ d("goals routes (real Postgres)", () => {
     for (const day of ["2026-03-11", "2026-03-10", "2026-03-02", "2026-01-05", "2025-12-30"]) await visit(userId, day);
     await visit(other.userId, "2026-03-09");
 
-    const today = new Date().toISOString().slice(0, 10);
-    await sql`
-      INSERT INTO streaks (user_id, current, longest, last_activity_date) VALUES (${userId}, 5, 9, ${today}::date)
-      ON CONFLICT (user_id) DO UPDATE SET current = 5, longest = 9, last_activity_date = ${today}::date`;
+    // The streak reads the real clock: a run in each of the last five weeks, this one among them.
+    const runsIn2026 = [0, 1, 2, 3, 4].filter((week) => new Date(Date.now() - week * 7 * 86_400_000 + 5.5 * 3_600_000).getUTCFullYear() === 2026).length;
+    for (let week = 0; week < 5; week++) {
+      await sql`
+        INSERT INTO runs (id, user_id, started_at, distance_m, duration_s, run_calc_version)
+        VALUES (${randomUUID()}, ${userId}, now() - ${week * 7} * interval '1 day', 3000, 1200, 1)`;
+    }
 
     const want: [Record<string, unknown>, number, number | null][] = [
-      [{ kind: "training_days", period: "week", target: 3 }, 2, 3],
-      [{ kind: "training_days", period: "month", target: 3 }, 3, 3],
-      [{ kind: "training_days", period: "year", target: 10 }, 4, 10],
+      // Workouts on the 9th and the 11th, and visits on the 10th and the 11th: three days trained this week.
+      [{ kind: "training_days", period: "week", target: 3 }, 3, 3],
+      [{ kind: "training_days", period: "month", target: 3 }, 5, 3],
+      [{ kind: "training_days", period: "year", target: 10 }, 7 + runsIn2026, 10],
       [{ kind: "calories_burned", period: "day", target: 250 }, 200, 250],
       [{ kind: "calories_burned", period: "week", target: 500 }, 500, 500],
       [{ kind: "calories_burned", period: "month", target: 1000 }, 900, 1000],
       [{ kind: "calories_burned", period: "year", target: 1400 }, 1400, 1400],
       [{ kind: "active_minutes", period: "day", target: 20 }, 20, 20],
       [{ kind: "active_minutes", period: "week", target: 60 }, 50, 60],
-      [{ kind: "active_minutes", period: "year", target: 100 }, 140, 100],
+      [{ kind: "active_minutes", period: "year", target: 100 }, 144, 100],
       [{ kind: "gym_visits", period: "week", target: 2 }, 2, 2],
       [{ kind: "gym_visits", period: "month", target: 4 }, 3, 4],
       [{ kind: "gym_visits", period: "year", target: 4 }, 4, 4],

@@ -1,30 +1,20 @@
-// P2.3 — streak state machine (Part 7 §3), PURE: dates in, new state out.
-// Persistence is repo.ts's job; the day-close sweep is replaced by lazy
-// reconciliation with identical stored outcomes (DECISIONS P2.3 GAP-5).
-// Day = calendar day in the user's timezone (§3.1); fallback 'UTC' while
-// users.timezone is null (GAP-3).
+// The streak, in weeks (Part 7 §3; ROADMAP 45a, Kd's rules of 2026-12-23). Pure: days in, state out. A week is Monday
+// to Sunday in the person's own time zone and counts once they trained in it, so a rest day never breaks anything.
 import { currentZoneName } from "@app/shared";
 
 export interface StreakState {
   current: number;
   longest: number;
-  /** 'YYYY-MM-DD' in the user's timezone; null = never active. */
-  lastActivityDate: string | null;
+  /** The Monday of the last week that counted, or that a freeze covered; null = never trained. */
+  lastWeek: string | null;
   freezesAvailable: number;
 }
 
-export const EMPTY_STREAK: StreakState = {
-  current: 0,
-  longest: 0,
-  lastActivityDate: null,
-  freezesAvailable: 0,
-};
+export const EMPTY_STREAK: StreakState = { current: 0, longest: 0, lastWeek: null, freezesAvailable: 0 };
 
-/** §3.2: earn 1 per 7 consecutive active days, bank cap 3. `current` is the
- *  consecutive-active-day counter the schema affords (Part 4 §3.8 has no
- *  separate counter), so earning fires when current hits a multiple of 7. */
-export const FREEZE_EARN_EVERY = 7;
-export const FREEZE_CAP = 3;
+/** A freeze is earned for every 4 weeks kept, and two can be held. One covers one missed week. */
+export const FREEZE_EARN_EVERY = 4;
+export const FREEZE_CAP = 2;
 
 /** IANA zone the runtime actually knows, by the name every database knows (item 42: "Asia/Calcutta" is
  *  "Asia/Kolkata"), else 'UTC' — a user-supplied string must never throw out of date math (or SQL). */
@@ -44,68 +34,82 @@ export function dayInTz(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
+const utc = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+
 /** Whole days from a to b (positive when b is later). Both 'YYYY-MM-DD'. */
 export function dayDiff(a: string, b: string): number {
-  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+  return Math.round((utc(b) - utc(a)) / 86_400_000);
 }
 
-function addDays(day: string, n: number): string {
-  const d = new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000);
-  return d.toISOString().slice(0, 10);
+export function addDays(day: string, n: number): string {
+  return new Date(utc(day) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** §3.2 auto-spend, lazily: cover fully-missed days (strictly between
- *  lastActivityDate and today — today itself is still open, matching the
- *  day-CLOSE sweep semantics) with banked freezes. A covered day advances
- *  lastActivityDate (that is how "this miss was already paid for" is stored —
- *  the schema has no spend ledger). Not enough freezes → streak resets to 0;
- *  the remaining bank is NOT confiscated (spec is silent; freezes are
- *  earn-only property, and §3.3 bans loss-moment punishment). */
-export function reconcile(state: StreakState, today: string): StreakState {
-  if (state.lastActivityDate === null || state.current === 0) return state;
-  const gap = dayDiff(state.lastActivityDate, today);
-  if (gap <= 1) return state; // yesterday/today/future-skew: nothing missed yet
-  const missed = gap - 1;
-  if (state.freezesAvailable >= missed) {
-    return {
-      ...state,
-      freezesAvailable: state.freezesAvailable - missed,
-      lastActivityDate: addDays(state.lastActivityDate, missed),
-    };
-  }
-  return { ...state, current: 0 };
+/** The Monday of the week `day` is in. */
+export function mondayOf(day: string): string {
+  return addDays(day, -((new Date(utc(day)).getUTCDay() + 6) % 7));
 }
 
-/** One fold step over ASCENDING activity days. Days ≤ lastActivityDate are
- *  a no-op at THIS level only — retroactive restores (Part 7 §3.5: "offline
- *  workouts arriving late can restore a 'lost' streak") happen by replaying
- *  the full day history through replayActivityDays, which the sync path
- *  always does. */
-export function recordActivity(state: StreakState, day: string): StreakState {
-  const s = reconcile(state, day);
-  if (s.lastActivityDate !== null && dayDiff(s.lastActivityDate, day) <= 0) return s;
-  const consecutive =
-    s.current > 0 && s.lastActivityDate !== null && dayDiff(s.lastActivityDate, day) === 1;
-  const current = consecutive ? s.current + 1 : 1;
-  const earned = current % FREEZE_EARN_EVERY === 0 ? 1 : 0;
+/** The Mondays of the weeks these days are in, once each, oldest first. */
+export const weeksOf = (days: readonly string[]): string[] => [...new Set(days.map(mondayOf))].sort();
+
+/** Covers the weeks missed between the last one and `thisWeek`, which is still open, with the freezes held. Too few
+ *  for all of them: the streak is 0, and the freezes stay. */
+export function reconcile(state: StreakState, thisWeek: string): StreakState {
+  if (state.lastWeek === null || state.current === 0) return state;
+  const missed = dayDiff(state.lastWeek, thisWeek) / 7 - 1;
+  if (missed <= 0) return state;
+  if (state.freezesAvailable < missed) return { ...state, current: 0 };
+  return { ...state, freezesAvailable: state.freezesAvailable - missed, lastWeek: addDays(thisWeek, -7) };
+}
+
+function recordWeek(state: StreakState, week: string): StreakState {
+  const s = reconcile(state, week);
+  const current = s.current + 1;
   return {
     current,
     longest: Math.max(s.longest, current),
-    lastActivityDate: day,
-    freezesAvailable: Math.min(FREEZE_CAP, s.freezesAvailable + earned),
+    lastWeek: week,
+    freezesAvailable: Math.min(FREEZE_CAP, s.freezesAvailable + (current % FREEZE_EARN_EVERY === 0 ? 1 : 0)),
   };
 }
 
-/** Part 7 §3.5: streak state is a pure function of the user's qualifying-
- *  activity day history — "the sweep re-runs affected days idempotently".
- *  Deterministic fold over sorted distinct days: gaps spend freezes banked
- *  at that point in the replay (or reset), exactly as they would have live.
- *  A late offline day fills its gap on the next replay → retroactive
- *  restore for free. */
-export function replayActivityDays(days: readonly string[]): StreakState {
-  let s = EMPTY_STREAK;
-  for (const day of [...days].sort()) s = recordActivity(s, day);
-  return s;
+/** The streak after these training days, worked out again from the whole history each time: a workout that reaches the
+ *  server late fills its week, and a streak that looked lost comes back. */
+export const replayDays = (days: readonly string[]): StreakState => weeksOf(days).reduce(recordWeek, EMPTY_STREAK);
+
+/** The stored streak with the weeks trained since added to it. */
+const carriedOn = (stored: StreakState, weeks: readonly string[]): StreakState =>
+  stored.lastWeek === null ? EMPTY_STREAK : weeks.filter((week) => week > (stored.lastWeek ?? "")).reduce(recordWeek, stored);
+
+/** The stored streak read on another clock, which can put the week it last counted a week later: the same training, so it
+ *  is never counted again. */
+export function onNewClock(stored: StreakState, days: readonly string[]): StreakState {
+  const newest = weeksOf(days).at(-1);
+  return stored.lastWeek === null || newest === undefined || newest <= stored.lastWeek ? stored : { ...stored, lastWeek: newest };
+}
+
+export interface StreakNow {
+  state: StreakState;
+  /** This week counts already. */
+  thisWeek: boolean;
+  /** A freeze covered last week. */
+  freezeLastWeek: boolean;
+}
+
+/** The streak as it stands on `today`. `stored`: the one the person has been shown, unless some training was deleted. It is
+ *  kept, and carried on, where the whole history would now give less: a workout that arrives late for an old week can have a
+ *  freeze spent earlier than it was, and nobody's running streak ends because they trained more. */
+export function streakOn(days: readonly string[], today: string, stored: StreakState = EMPTY_STREAK): StreakNow {
+  const thisWeek = mondayOf(today);
+  const lastWeek = addDays(thisWeek, -7);
+  const weeks = new Set(weeksOf(days));
+  const [replayed, kept] = [reconcile(replayDays(days), thisWeek), reconcile(carriedOn(stored, [...weeks].sort()), thisWeek)];
+  const keptIsMore = kept.current > replayed.current || (kept.current === replayed.current && kept.freezesAvailable > replayed.freezesAvailable);
+  const longest = Math.max(replayed.longest, kept.longest);
+  const state = { ...(keptIsMore ? kept : replayed), longest };
+  const counts = weeks.has(thisWeek);
+  return { state, thisWeek: counts, freezeLastWeek: !weeks.has(lastWeek) && state.current > (counts ? 1 : 0) };
 }
 
 /** The hour of an instant on a timezone's clock, 0–23. */

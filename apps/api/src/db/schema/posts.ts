@@ -455,6 +455,8 @@ export const gymChallenges = pgTable(
     /** 'none' alone · 'staff' the staff put people in teams · 'members' people pick (`0086`). */
     teams: text("teams").notNull().default("none"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** When who reached the number, or came in the first three, was written down (`0307`); null until then. */
+    finishersAt: timestamp("finishers_at", { withTimezone: true }),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -538,6 +540,27 @@ export const gymChallengeScores = pgTable(
     foreignKey({ name: "gym_challenge_scores_challenge_fk", columns: [t.gymId, t.challengeId], foreignColumns: [gymChallenges.gymId, gymChallenges.id] }).onDelete("cascade"),
     check("gym_challenge_scores_value_check", sql`${t.value} BETWEEN 1 AND 1000000`),
     index("gym_challenge_scores_user_idx").on(t.userId),
+  ],
+);
+
+/** Who reached the number, or finished in the first three, of a challenge that has ended (`0307_rewards.sql`; ROADMAP 45a):
+ *  the person's Gym Challenges badge. About the person: deleted with their account (`DIRECT_DELETE_TABLES`). */
+export const gymChallengeFinishes = pgTable(
+  "gym_challenge_finishes",
+  {
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    challengeId: uuid("challenge_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "gym_challenge_finishes_pk", columns: [t.challengeId, t.userId] }),
+    foreignKey({ name: "gym_challenge_finishes_challenge_fk", columns: [t.gymId, t.challengeId], foreignColumns: [gymChallenges.gymId, gymChallenges.id] }).onDelete("cascade"),
+    index("gym_challenge_finishes_user_idx").on(t.userId),
   ],
 );
 

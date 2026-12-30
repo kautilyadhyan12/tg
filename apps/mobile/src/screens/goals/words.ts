@@ -84,7 +84,7 @@ export function goalLine(goal: GoalFacts, units: string): string {
     case "training_days":
       return `Train ${count(t)} ${t === 1 ? "day" : "days"}${each}`;
     case "streak":
-      return `Keep a ${count(t)}-day streak`;
+      return `Keep a ${count(t)}-week streak`;
     case "gym_visits":
       return `Check in ${count(t)} ${t === 1 ? "day" : "days"}${each}`;
     case "calories_burned":
@@ -124,6 +124,7 @@ export type Progress =
 
 const UNIT_WORDS: Readonly<Record<Goal["unit"], (n: number) => string>> = {
   days: (n) => (n === 1 ? "day" : "days"),
+  weeks: (n) => (n === 1 ? "week" : "weeks"),
   kcal: () => "kcal",
   minutes: (n) => (n === 1 ? "minute" : "minutes"),
   reps: (n) => (n === 1 ? "rep" : "reps"),
@@ -184,7 +185,7 @@ const PER_WEEK: Readonly<Partial<Record<GoalKind, number>>> = {
   active_minutes: 150,
   food_logged_days: 5,
 };
-const MARKS: Readonly<Partial<Record<GoalKind, number>>> = { streak: 7, reps_in_set: 10 };
+const MARKS: Readonly<Partial<Record<GoalKind, number>>> = { streak: 4, reps_in_set: 10 };
 
 export function startingTarget(kind: GoalKind, period: GoalPeriod | null): number | null {
   const max = goalTargetMax(kind, period);
@@ -205,11 +206,11 @@ export function checkTarget(typed: string, kind: GoalKind, period: GoalPeriod | 
   return { ok: true, target: n };
 }
 
-const UNIT_LABELS: Readonly<Record<Goal["unit"], string>> = { days: "Days", kcal: "Kcal", minutes: "Minutes", reps: "Reps", kg: "Kg", g: "Grams" };
+const UNIT_LABELS: Readonly<Record<Goal["unit"], string>> = { days: "Days", weeks: "Weeks", kcal: "Kcal", minutes: "Minutes", reps: "Reps", kg: "Kg", g: "Grams" };
 
-/** The number box's label: "Days a week", "Kcal a day", "Days in a row", "Reps". */
+/** The number box's label: "Days a week", "Kcal a day", "Weeks in a row", "Reps". */
 export function targetLabel(kind: GoalKind, period: GoalPeriod | null): string {
-  if (kind === "streak") return "Days in a row";
+  if (kind === "streak") return "Weeks in a row";
   const unit = UNIT_LABELS[GOAL_KIND_RULES[kind].unit];
   return period === null ? unit : `${unit} ${EACH[period]}`;
 }

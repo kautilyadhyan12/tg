@@ -355,7 +355,7 @@ d("a watch run's map, asked for on its page (real Postgres)", () => {
     const mine = async (userId: string) => (await sql<{ id: string }[]>`SELECT id FROM runs WHERE user_id = ${userId}`).map((r) => r.id);
     expect(await mine(runner.id)).toEqual([short.runId]);
     expect(await detail(runner.cookies, short.runId)).toMatchObject({ name: "Race day", effort: 8, note: "Windy" });
-    expect((await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${runner.id}`)[0]?.total_xp).toBe(50);
+    expect((await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${runner.id}`)[0]?.total_xp).toBe(50 + 30);
     // Read again from Health Connect, the copy stays out; and nobody else's run at that time is touched.
     expect((await inject({ method: "POST", url: "/v1/geo/runs/from-app", body: copy, cookies: runner.cookies, key: copy.runId })).statusCode).toBe(410);
     expect((await mine(other.id)).length).toBe(1);

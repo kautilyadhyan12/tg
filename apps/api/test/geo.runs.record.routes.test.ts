@@ -177,7 +177,6 @@ d("record a run (real Postgres)", () => {
         // A workout's summary (64a-iii) asks when the person's own next run was saved, so a badge that run earned is
         // never told as the workout's: a time, never a route, a place or a gym.
         "modules/training/historyRepo.ts",
-        "modules/workouts/repo.ts",
       ]);
     });
 
@@ -392,13 +391,13 @@ d("record a run (real Postgres)", () => {
     });
   });
 
-  it("a run of 200 m or more keeps the streak and earns a workout's 50 XP; a few steps earn nothing", async () => {
+  it("a run of 200 m or more keeps the streak and earns a workout's 50 XP, and its week's 30; a few steps earn nothing", async () => {
     const me = await makeUser("streak");
     const before = await xpOf(me.id);
     expect((await save(me.cookies, body({ points: northRun(60, 1.5), elapsedMs: 60_000 }))).statusCode).toBe(201); // about 90 m
     expect(await xpOf(me.id)).toBe(before);
     expect((await save(me.cookies, body({ points: northRun(120, 3), elapsedMs: 120_000 }))).statusCode).toBe(201); // about 360 m
-    expect(await xpOf(me.id)).toBe(before + 50);
+    expect(await xpOf(me.id)).toBe(before + 50 + 30);
     const streak = await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${me.id}`;
     expect(streak[0]?.current).toBe(1);
   });
@@ -548,24 +547,26 @@ d("which runs count for the streak and XP (round one of 37a, T1, T2, L6)", () =>
     await putRun("2026-10-02", 7, 120); // a few steps
     await putRun("2026-10-03", 7, 4000);
     await putRun("2026-10-04", 7, 9000, false); // imported from before: never recorded by this app
-    const { getActivityDays, getStreakDays, getXpAccrualCounts } = await import("../src/modules/gamification/repo.js");
-    await sql.begin(async (tx) => {
-      expect(await getStreakDays(tx, USER, "UTC")).toEqual(["2026-10-01", "2026-10-03"]);
-      expect(await getActivityDays(tx, USER, "UTC")).toEqual(["2026-10-01", "2026-10-03"]);
-      expect((await getXpAccrualCounts(tx, USER)).runCount).toBe(2);
-    });
+    const { otherFigures, trainingDays } = await import("../src/modules/gamification/repo.js");
+    expect(await trainingDays(sql, USER, "UTC")).toEqual(["2026-10-01", "2026-10-03"]);
+    expect(await otherFigures(sql, USER, "UTC", new Date())).toMatchObject({ runs: 2, runMetres: 9000 });
   });
 
-  it("a counted run earlier the same day takes the day's streak bonus from a workout after it; a later or short one does not", async () => {
-    const { hasEarlierWorkoutOnDay } = await import("../src/modules/workouts/repo.js");
-    const workoutAt = at("2026-10-10", 9);
+  it("a counted run saved before a workout takes the week's 30 from it, whatever was run first; one saved after, or a short one, does not", async () => {
+    const { workoutXp } = await import("../src/modules/gamification/service.js");
+    const workoutAt = at("2026-10-14", 9); // a Wednesday
     const workoutId = randomUUID();
-    expect(await hasEarlierWorkoutOnDay(sql, USER, workoutId, workoutAt, "UTC")).toBe(false);
-    await putRun("2026-10-10", 10, 5000); // after the workout
-    expect(await hasEarlierWorkoutOnDay(sql, USER, workoutId, workoutAt, "UTC")).toBe(false);
-    await putRun("2026-10-10", 7, 150); // before, but a few steps
-    expect(await hasEarlierWorkoutOnDay(sql, USER, workoutId, workoutAt, "UTC")).toBe(false);
-    await putRun("2026-10-10", 8, 3000); // before, and counted
-    expect(await hasEarlierWorkoutOnDay(sql, USER, workoutId, workoutAt, "UTC")).toBe(true);
+    await sql`
+      INSERT INTO workouts (id, user_id, started_at, platform, engine_version, duration_ms, created_at)
+      VALUES (${workoutId}, ${USER}, ${workoutAt}, 'android', 'test', 1800000, now() - interval '1 hour')`;
+    const forWeek = async () => (await workoutXp({ sql }, USER, "UTC", { id: workoutId, startedAt: workoutAt, avgFormScore: null })).forWeek;
+    expect(await forWeek()).toBe(30);
+    await putRun("2026-10-12", 8, 3000); // run on Monday, and saved after the workout had been told of its week
+    expect(await forWeek()).toBe(30);
+    await putRun("2026-10-13", 7, 150); // a few steps, saved first
+    await sql`UPDATE runs SET created_at = now() - interval '2 hours' WHERE user_id = ${USER} AND distance_m = 150`;
+    expect(await forWeek()).toBe(30);
+    await sql`UPDATE runs SET created_at = now() - interval '2 hours' WHERE user_id = ${USER} AND distance_m = 3000`;
+    expect(await forWeek()).toBe(0);
   });
 });

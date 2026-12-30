@@ -2242,6 +2242,12 @@ export type StartTrialOutcome =
   | { kind: "org_archived" }
   | { kind: "not_found" };
 
+/** A free trial code as typed: what it may be kept under (none where it is no code of ours), and its first letters. */
+export interface TypedTrialCode {
+  hashes: readonly string[];
+  firstLetters: string | null;
+}
+
 /** THE GYM STARTS ITS OWN FREE TRIAL — the first statement in this product
  *  that has ever written `subscriptions`, and the reason the seat cap stops being
  *  correct-but-inert.
@@ -2326,9 +2332,8 @@ export async function startGymTrial(
   sql: Sql,
   // `deviceHash`: the SHA-256 of the browser's trial mark (2c), never the mark. The route always
   // sends one (a request with no mark is given a new one); null is a caller with no request.
-  // `code`: a free trial code typed with the press (2e-i, 14d), as its SHA-256, or a null hash
-  // when what was typed cannot be a code; null when none was typed.
-  input: { gymId: string; actorUserId: string; deviceHash: string | null; code: { hash: string | null } | null },
+  // `code`: a free trial code typed with the press (2e-i, 14d), as what it may be kept under; null when none was typed.
+  input: { gymId: string; actorUserId: string; deviceHash: string | null; code: TypedTrialCode | null },
 ): Promise<StartTrialOutcome> {
   return await sql.begin(async (tx) => {
     // The trailing note is not decoration: `await lockOrgRow(tx, input.gymId);`
@@ -2351,7 +2356,7 @@ export async function startGymTrial(
       if (input.code !== null && existing.status === "trialing" && (existing.provider === "none" || existing.provider === "pilot")) {
         const byIt = await tx`
           SELECT 1 FROM second_trial_codes c JOIN subscriptions s ON s.id = c.subscription_id
-          WHERE c.code_hash = ${input.code.hash} AND s.owner_type = 'gym' AND s.owner_id = ${input.gymId} AND s.status = 'trialing'`;
+          WHERE c.code_hash = ANY(${[...input.code.hashes]}::text[]) AND s.owner_type = 'gym' AND s.owner_id = ${input.gymId} AND s.status = 'trialing'`;
         if (byIt.length === 0) return { kind: "trial_already_running" };
       }
       return { kind: "already_subscribed", subscription: existing };
@@ -2440,7 +2445,7 @@ export async function startGymTrial(
       const codes = await tx<{ id: string; trial_days: number | null; theirs: boolean | null }[]>`
         SELECT id, trial_days, person_hash = encode(sha256(convert_to(${personKey}, 'UTF8')), 'hex') AS theirs
         FROM second_trial_codes
-        WHERE code_hash = ${input.code.hash} AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > now()
+        WHERE code_hash = ANY(${[...input.code.hashes]}::text[]) AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > now()
         FOR UPDATE`;
       const code = codes[0];
       if (code === undefined || (code.trial_days === null && code.theirs !== true)) return { kind: "trial_code_not_valid" };
@@ -2463,8 +2468,10 @@ export async function startGymTrial(
     const trialSeatCap = plan.seatCap;
     const row = await insertFreeTrial(tx, { gymId: input.gymId, plan, ends: { inDays: codeDays ?? plan.trialDays }, deviceHash: input.deviceHash, givenAt: null });
     if (codeId !== null) {
-      // Used: the code itself is not kept any more.
-      await tx`UPDATE second_trial_codes SET used_at = now(), subscription_id = ${row.id}, code_locked = NULL WHERE id = ${codeId}`;
+      // Used: the code itself is not kept any more, and its first letters, which open nothing now, are.
+      await tx`
+        UPDATE second_trial_codes SET used_at = now(), subscription_id = ${row.id}, code_locked = NULL, first_letters = COALESCE(first_letters, ${input.code?.firstLetters ?? null})
+        WHERE id = ${codeId}`;
     }
 
     const subscription = toGymSubscription({
@@ -5934,7 +5941,7 @@ const REGULARS_LOOKBACK_DAYS = 400;
  *
  *  **EVERY FIGURE COMES FROM `gym_attendance` AT THIS GYM AND NOWHERE ELSE.**
  *  :26469 §1.3 is his ruling that a gym is never shown what a member did away
- *  from it. **`getStreakDays` in `modules/gamification` is the obvious function
+ *  from it. **`trainingDays` in `modules/gamification` is the obvious function
  *  to reach for and is wrong TWICE OVER**: it unions workouts from every gym and
  *  from home, AND it spends Part 7 §3.2 freezes, so it reports days on which
  *  nobody attended anything. A gym-facing *"5 days in a row"* for a member who
@@ -6155,7 +6162,7 @@ export interface GymSlippingAwayResult {
  *
  *  **IT MUST NEVER READ `org_member_stats` AND MUST NEVER IMPORT FROM
  *  `gamification/`** — the view counts workouts ANYWHERE and has sat unread since
- *  `0001_init` (:29961 §6.1, :36503 §3b), and `getStreakDays` unions every gym
+ *  `0001_init` (:29961 §6.1, :36503 §3b), and `trainingDays` unions every gym
  *  and spends freezes. Both are the obvious thing to reach for on this screen and
  *  both are :26469 §1.3's one forbidden thing.
  *
