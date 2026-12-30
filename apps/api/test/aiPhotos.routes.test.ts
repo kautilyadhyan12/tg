@@ -266,7 +266,7 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
       const sends: [string, number, () => ReturnType<typeof inject>][] = [
         ["their own photo", 1, () => inject("PUT", MY_PICTURE_PATH, tom.cookies, { pictureKey: randomUUID(), contentBase64: FACE })],
         ["their own, asked of the staff", 1, () => inject("PUT", MY_PICTURE_PATH, tom.cookies, { pictureKey: randomUUID(), contentBase64: FACE, askStaff: true })],
-        ["a post's two", 2, () => inject("POST", `/v1/orgs/${gym.id}/posts/mine`, tom.cookies, { postKey: randomUUID(), body: "Leg day", photos: [PHONE_PHOTO, PHONE_PHOTO] })],
+        ["a post's two", 2, () => inject("POST", `/v1/orgs/${gym.id}/posts/mine`, tom.cookies, { postKey: randomUUID(), body: "Leg day", photos: [PHONE_PHOTO, FACE] })],
       ];
       for (const [what, photos, sendIt] of sends) {
         await agreeBoth(tom);
@@ -276,8 +276,11 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
         whileItHasIt = null;
         expect(res.statusCode, `${what}: ${res.body}`).toBe(403);
         expect(res.json(), what).toMatchObject({ error: AI_PHOTOS_NOT_AGREED });
-        // The first try of each, sent while they agreed, and no more.
-        expect(left.length, what).toBe(photos);
+        // The first try of each at the most, sent while they agreed: a post's photos go together, and one may turn it off
+        // before the other has left. No photo goes twice.
+        expect(left.length, what).toBeGreaterThan(0);
+        expect(left.length, what).toBeLessThanOrEqual(photos);
+        expect(new Set(left.map((one) => one.body)).size, what).toBe(left.length);
       }
       expect(await sql`SELECT 1 FROM user_pictures WHERE user_id = ${tom.userId}`).toHaveLength(0);
       expect(await sql`SELECT 1 FROM gym_posts WHERE gym_id = ${gym.id}`).toHaveLength(0);
