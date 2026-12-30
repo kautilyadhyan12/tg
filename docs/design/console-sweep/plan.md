@@ -312,6 +312,9 @@ review; the plan says Risky if anything in how a payment is recorded has to chan
 - Failed payments, in a business whose country has no card payments yet, says so in place of "Connect Square", from the
   same place Settings reads it.
 - The sign-in page reads right for somebody coming back; its Terms line is inside the window at 609 high.
+- Whatever opens closes again (Kd, 2026-12-30, 33e's click-through): a list opened with View all or Show more has View fewer in the same
+  place, on Classes, the class week, Personal training, Events, Challenges, the Leaderboard, Updates and At risk. A question's box is left:
+  its own Cancel closes it.
 - The menu's lines can be told apart: each has the one-line description search already shows, on hover and for screen
   readers. Moving "Your website" out of People, or renaming a menu line, is Kd's to say: bring it as one question.
 

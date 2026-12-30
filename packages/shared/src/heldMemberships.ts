@@ -1364,6 +1364,9 @@ export const heldMembershipsResponseSchema = z
     /** The business asks for any of its agreements to be signed (18u-i); each membership says
      *  whether its own is asked (`agreementAsked`). */
     agreementInUse: z.boolean().default(false),
+    /** Where this person may sign it besides the front desk (33e): in the app now, once they join it, or nowhere
+     *  else. It never says why not. */
+    agreementInApp: z.enum(["now", "after_joining", "no"]).default("no"),
     /** Each membership in use whose line asks for a renewal reminder (18v-iv), and what happens to it. */
     renewalReminders: z.array(z.object({ membershipId: z.uuid(), when: renewalReminderWhenSchema, status: renewalReminderStatusSchema }).strict()).default([]),
     /** Each membership in use whose price staff raised and that is not yet charged at it (18w): what happens to it,

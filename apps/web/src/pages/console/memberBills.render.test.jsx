@@ -218,7 +218,7 @@ describe('what the bills show', () => {
     expect(within(row).getByText('£50.00 is due. This only writes it in your records: no money is taken.')).toBeTruthy();
   });
 
-  it('shows the three newest bills, and the rest behind one line', async () => {
+  it('shows the three newest bills, and the rest behind one line that closes them again', async () => {
     // Given on 4 July and paid each month since: four bills.
     const gold = held(1, GOLD, '2026-07-04', true, [
       [{ type: 'paid', paidPeriods: 2 }, '2026-08-04'],
@@ -234,6 +234,10 @@ describe('what the bills show', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Show all 4 bills' }));
     expect(billsOf(row)).toHaveLength(4);
     expect(within(row).getByText('3 older bills are not shown.')).toBeTruthy();
+    fireEvent.click(within(row).getByRole('button', { name: 'Show fewer bills' }));
+    expect(billsOf(row)).toHaveLength(3);
+    expect(within(row).queryByText('3 older bills are not shown.')).toBeNull();
+    expect(within(row).getByRole('button', { name: 'Show all 4 bills' }).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('a membership that is over and still owes a bill is not folded away, and its bill can be paid', async () => {

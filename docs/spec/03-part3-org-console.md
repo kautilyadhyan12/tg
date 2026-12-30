@@ -8712,7 +8712,15 @@ or a signature keeps is unchanged.
 - **Record payment opens where it was pressed**: under the strip below their name (whose own button waits while it is open), or inside the
   bill or fee it is for. Its Record payment and Cancel are held in sight. What it did, or why it was refused, is said in that place until
   something else is done; Cancel gives the keys back to the button pressed.
-- **Bills**: the newest three, then "Show all 7 bills". A bill still to be paid always shows, however old, and so does one whose box is open.
+- **Bills**: the newest three, then "Show all 7 bills", which becomes "Show fewer bills". A bill still to be paid always shows, however
+  old, and so does one whose box is open. "Show older notes" has "Show fewer notes" beside it. What opens closes again.
+- **Where else they can sign** is said beside Sign waiver and Sign agreement, in the strip, on the membership's own line and on the page that
+  opens after Add membership: "They can sign it here, or in the app.", or "… in the app when they join." for somebody not in it yet.
+  For the agreement it is the server's answer (`agreementInApp`, by `ownRecord`'s rule): under 18, paid for by somebody else, or two
+  accounts on one record sign only at the front desk, and the page then says nothing about the app, nor why.
+- **The notices over the Members list** ("1 membership can be renewed", "Review them") are one box: the first, and "Show all 5 notices" at its
+  end, which opens the rest inside the box, scrolling past 45 % of the window's height, and closes them again. The one about the list as it
+  is filtered now stays drawn. Every notice keeps its words and its button.
 - **A page handed to the member to sign** (`SignPage`, a waiver or a membership agreement): the whole window, with only the paper, who
   signs, their name, the tick and the buttons. The console behind it is hidden whole (`data-signing`), not only covered: no menu, notes,
   bills or names, by eye, by the keys, by the browser's Find or by a screen reader. Escape does nothing and the browser's Back leaves it

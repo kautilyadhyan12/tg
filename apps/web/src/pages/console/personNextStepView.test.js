@@ -255,6 +255,28 @@ describe('the first step that applies, in order', () => {
     expect(step(answer(ADA, [PAID()])).kind).toBe('none');
   });
 
+  it('beside Sign, where else they can sign: in the app, once they join it, or nothing where only the desk will do (33e)', () => {
+    const member = (sharedEmail) => ({ waiverSigned: null, sharedEmail });
+    const waiver = (members, opts = {}) => step(answer(ADA, [PAID()]), person({ waiverInUse: true, members }), opts);
+    for (const [members, detail] of [
+      [[], 'They can sign it here, or in the app when they join.'],
+      [[member(false)], 'They can sign it here, or in the app.'],
+      [[member(true), member(false)], 'They can sign it here, or in the app.'],
+      [[member(true)], null],
+    ]) {
+      expect(waiver(members)).toMatchObject({ kind: 'waiver', detail });
+      // A business that can only read signs nothing here.
+      expect(waiver(members, { readOnly: true })).toMatchObject({ kind: 'waiver', detail: null, button: null });
+    }
+    const m = { ...PAID(), agreementAsked: true };
+    const agreement = (more) => step(answer(ADA, [m], more), person());
+    expect(agreement({ agreementInApp: 'now' }).note).toBe('They can sign it here, or in the app.');
+    expect(agreement({ agreementInApp: 'after_joining', unsignedStopsBookings: true }).note).toBe("They can sign it here, or in the app when they join. Can't book until signed.");
+    // Under 18, or somebody else pays: the server says no, and the page never says they can.
+    expect(agreement({ agreementInApp: 'no' }).note).toBeNull();
+    expect(agreement({}).note).toBeNull();
+  });
+
   it('a waiver not signed: Sign waiver, unless signed at the desk or by them in the app', () => {
     const h = answer(ADA, [PAID()]);
     expect(step(h, person({ waiverInUse: true }), { inviteAction: 'invite' })).toMatchObject({ kind: 'waiver', button: { label: 'Sign waiver' } });

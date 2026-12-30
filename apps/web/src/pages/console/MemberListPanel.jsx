@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronRight, ClipboardList, CreditCard, Download, ListChecks, Loader2, Mail, MessageSquare, Minus, Search, SlidersHorizontal, Tag, Trash2, Upload, UserMinus, UserPlus, X } from 'lucide-react';
@@ -291,13 +291,41 @@ function AppWord({ view }) {
   );
 }
 
+/** Notices drawn over the list before Show all. */
+const NOTICES_FOLDED = 1;
+
+/** THE NOTICES OVER THE LIST, IN ONE BOX (33e): however many there are, the first and a button for the rest, so they
+ *  never push the list out of the window; opened, they scroll inside the box and the button closes them again.
+ *  `notices`: `{ key, keep, node }`, each node one line; one marked `keep` says what the list shows now, so it stays. */
+function ListNotices({ notices }) {
+  const [all, setAll] = useState(false);
+  const first = notices.filter((notice, i) => i < NOTICES_FOLDED || notice.keep);
+  if (notices.length === 0) return null;
+  const folds = first.length < notices.length;
+  const open = all && folds;
+  return (
+    <section className="c-signs" aria-label="Notices" data-testid="list-notices">
+      <ul className={open ? 'c-signs-rows c-signs-all' : 'c-signs-rows'}>
+        {(open ? notices : first).map((notice) => (
+          <Fragment key={notice.key}>{notice.node}</Fragment>
+        ))}
+      </ul>
+      {folds ? (
+        <button type="button" className="c-btn c-btn-link c-s14 c-w6 c-signs-fold" aria-expanded={open} onClick={() => setAll(!open)}>
+          {open ? 'Show fewer notices' : `Show all ${count(notices.length)} notices`}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
 /** THE SIGN ATOP MEMBERS WHILE AN IMPORT LEFT ANYBODY TO REVIEW (5b-v-d-iv; RULINGS
  *  2026-09-29): it glows until nobody is left. See who opens the review page (Kd at the
  *  click-through: names in the sign would pile up), and the list tags every one. */
 function ReviewSign({ review, words }) {
   const { orgSlug } = useParams();
   return (
-    <section className="c-callout c-sign" data-testid="review-sign">
+    <li className="c-sign" data-testid="review-sign">
       <span className="c-glow-dot" aria-hidden="true" />
       <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -308,7 +336,7 @@ function ReviewSign({ review, words }) {
         </div>
         <span className="c-s14 c-t2">An import found something to check on each. They&apos;re tagged Review needed in the list.</span>
       </div>
-    </section>
+    </li>
   );
 }
 
@@ -319,7 +347,7 @@ function ReviewSign({ review, words }) {
  *  only read, which is told nothing it cannot do. */
 function RenewalsSign({ sign, to, off }) {
   return (
-    <section className="c-callout c-sign" data-testid="renewals-sign">
+    <li className="c-sign" data-testid="renewals-sign">
       <span className="c-glow-dot" aria-hidden="true" />
       <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -332,34 +360,28 @@ function RenewalsSign({ sign, to, off }) {
         </div>
         <span className="c-s14 c-t2">{to !== null || off ? sign.detail : `${sign.detail} ${sign.ask}`}</span>
       </div>
-    </section>
+    </li>
   );
 }
 
 /** THE SIGN WHILE A MEMBERSHIP ON THE LIST IS NOT ON SOMEBODY'S PAGE (33d-ii): what the import's
- *  last screen said is still to do, for whoever pressed Done, until it is done. A line and a button
- *  each. `to` gives a line's address, or null for somebody who may not open Memberships, who
- *  reads who can. */
-function GiveSign({ lines, to, off }) {
+ *  last screen said is still to do, for whoever pressed Done, until it is done. One a membership, with
+ *  its button. `to` is null for somebody who may not open Memberships, who reads who can. */
+function GiveSign({ line, to, off }) {
   return (
-    <section className="c-callout c-sign" data-testid="give-sign">
+    <li className="c-sign" data-testid="give-sign">
       <span className="c-glow-dot" aria-hidden="true" />
-      <ul className="c-sign-lines">
-        {lines.map((line) => {
-          const address = to(line);
-          return (
-            <li key={line.key}>
-              <span className="c-s15">{address !== null || off ? line.text : `${line.text} ${line.ask}`}</span>
-              {address !== null && !off ? (
-                <Link to={address} className="c-s14 c-w6 c-lk">
-                  {line.button}
-                </Link>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+      <div className="c-sign-words">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="c-s15">{to !== null || off ? line.text : `${line.text} ${line.ask}`}</span>
+          {to !== null && !off ? (
+            <Link to={to} className="c-s14 c-w6 c-lk">
+              {line.button}
+            </Link>
+          ) : null}
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -368,7 +390,7 @@ function GiveSign({ lines, to, off }) {
  *  those people in the list below; once it has, the sign says what can be done with each. */
 function OverSign({ sign, onReview, onShowOwing }) {
   return (
-    <section className="c-callout c-sign" data-testid="over-sign">
+    <li className="c-sign" data-testid="over-sign">
       <span className="c-glow-dot" aria-hidden="true" />
       <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -393,7 +415,7 @@ function OverSign({ sign, onReview, onShowOwing }) {
           </div>
         ) : null}
       </div>
-    </section>
+    </li>
   );
 }
 
@@ -402,7 +424,7 @@ function OverSign({ sign, onReview, onShowOwing }) {
 function DuplicatesSign({ duplicates }) {
   const { orgSlug } = useParams();
   return (
-    <section className="c-callout c-sign" data-testid="duplicates-sign">
+    <li className="c-sign" data-testid="duplicates-sign">
       <span className="c-glow-dot" aria-hidden="true" />
       <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -413,7 +435,7 @@ function DuplicatesSign({ duplicates }) {
         </div>
         <span className="c-s14 c-t2">Each is two records that share a name, a phone or a member number. Merge them, or mark them as different people.</span>
       </div>
-    </section>
+    </li>
   );
 }
 
@@ -1082,21 +1104,32 @@ export default function MemberListPanel({
     </span>
   );
 
+  const notices = [
+    (list?.review?.count ?? 0) > 0 ? { key: 'review', node: <ReviewSign review={list.review} words={words} /> } : null,
+    (list?.duplicates?.count ?? 0) > 0 ? { key: 'duplicates', node: <DuplicatesSign duplicates={list.duplicates} /> } : null,
+    ...renewalSigns.map((sign) => ({
+      key: sign.key,
+      node: <RenewalsSign sign={sign} to={opensMemberships ? membershipBoxTo(gym.slug, sign.typeId, sign.word) : null} off={readOnly} />,
+    })),
+    ...(giveLines ?? []).map((line) => ({ key: line.key, node: <GiveSign line={line} to={opensMemberships ? membershipStepTo(gym.slug, line) : null} off={readOnly} /> })),
+    overCount > 0 || owingCount > 0
+      ? {
+          key: 'over',
+          keep: overView || owingView,
+          node: (
+            <OverSign
+              sign={overSignWords(overCount, words, { inView: overView, readOnly, owing: owingCount, owingInView: owingView })}
+              onReview={reviewOver}
+              onShowOwing={showOwing}
+            />
+          ),
+        }
+      : null,
+  ].filter((notice) => notice !== null);
+
   return (
     <div className={`flex flex-col gap-4 ${picked > 0 ? 'pb-32 md:pb-0' : ''}`} data-testid="member-list-panel">
-      {(list?.review?.count ?? 0) > 0 ? <ReviewSign review={list.review} words={words} /> : null}
-      {(list?.duplicates?.count ?? 0) > 0 ? <DuplicatesSign duplicates={list.duplicates} /> : null}
-      {renewalSigns.map((sign) => (
-        <RenewalsSign key={sign.key} sign={sign} to={opensMemberships ? membershipBoxTo(gym.slug, sign.typeId, sign.word) : null} off={readOnly} />
-      ))}
-      {giveLines !== null ? <GiveSign lines={giveLines} to={(line) => (opensMemberships ? membershipStepTo(gym.slug, line) : null)} off={readOnly} /> : null}
-      {overCount > 0 || owingCount > 0 ? (
-        <OverSign
-          sign={overSignWords(overCount, words, { inView: overView, readOnly, owing: owingCount, owingInView: owingView })}
-          onReview={reviewOver}
-          onShowOwing={showOwing}
-        />
-      ) : null}
+      <ListNotices notices={notices} />
       {/* The toolbar stays at the top of the screen on a computer while the list scrolls, and
           with people selected the bar over them sits in it (Kd, 2026-09-28: at the bottom of
           the list he had to scroll back up to act), as Gmail and HubSpot keep theirs. */}

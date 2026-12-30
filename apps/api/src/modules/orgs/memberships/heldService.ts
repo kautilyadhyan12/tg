@@ -82,6 +82,7 @@ import { giftDaysOn, giftsOnBills, waitingGiftFor } from "../referrals/memberGif
 import { billDayOf, overdueDaysOf, type BillRow, type PaymentRow, type RefundRow, type VoidedPaymentRow, type VoidedRefundRow } from "./billsSql.js";
 import * as feesRepo from "./feesRepo.js";
 import * as agreementRepo from "../agreement/repo.js";
+import { signsInApp } from "../agreement/toSign.js";
 import { recordStopped, unsignedStopsRecord } from "../classes/bookingStops.js";
 import { freezeFeeOf } from "./freezeFees.js";
 import { chargesOfBills } from "../payments/cardChargesRepo.js";
@@ -616,6 +617,11 @@ export async function readOr404(deps: HeldDeps, gymId: string, entryId: string, 
     })),
     agreementInUse: anyAsked,
     unsignedStopsBookings: anyAsked && unsignedStops,
+    // Read only while one of them waits to be signed.
+    agreementInApp:
+      !list.past && listed.some((id) => asked.has(id) && !agreementSigned.has(id))
+        ? await signsInApp(deps.sql, { gymId, entryId, today, now: deps.now() })
+        : "no",
     renewalReminders: list.past ? [] : await remindersOfRecord(deps.sql, deps.emailKey ?? null, gymId, entryId, today),
     priceRaises: list.past ? [] : await raisesOfRecord(deps.sql, deps.emailKey ?? null, gymId, entryId, today),
     earlierNotShown: over.length - shown.length + stored,

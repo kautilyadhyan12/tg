@@ -70,6 +70,25 @@ describe('the line under a membership', () => {
   });
 });
 
+describe('where else they can sign it (33e)', () => {
+  it('is said on the line and on the page that opens after Add membership, and never where the server says no', async () => {
+    for (const [inApp, line, added] of [
+      ['now', 'They can sign it here, or in the app.', 'Membership added. Maya Patel can sign the agreement now, or later in the app.'],
+      ['after_joining', 'They can sign it here, or in the app when they join.', 'Membership added. Maya Patel can sign the agreement now, or in the app when they join.'],
+      ['no', null, 'Membership added. Maya Patel can sign the agreement now.'],
+    ]) {
+      orgService.getMembershipAgreement.mockResolvedValue({ data: BOX });
+      draw({ inApp });
+      if (line === null) expect(screen.getByTestId('held-agreement-line').textContent).not.toContain('app');
+      else expect(screen.getByText(line)).toBeTruthy();
+      cleanup();
+      draw({ inApp, open: true, justGiven: true });
+      expect(await screen.findByText(added)).toBeTruthy();
+      cleanup();
+    }
+  });
+});
+
 describe('signing at the desk', () => {
   it('shows the details and the terms, waits for the name and the tick, and sends back the wording and the key of the details it showed', async () => {
     orgService.getMembershipAgreement.mockResolvedValue({ data: BOX });

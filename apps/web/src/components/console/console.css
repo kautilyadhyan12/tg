@@ -2007,19 +2007,27 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   color: var(--t1);
 }
 
-/* A notice over a list, in one line where it fits (33d-i): what it is and its button, then why. */
-.c-sign { align-items: baseline; padding: 9px 16px; }
+/* The notices over a list, in one box (33e): the first, and at its end the button for the rest, which scroll inside the
+   box, so however many there are the list stays in the window. */
+.c-signs { display: flex; align-items: flex-start; border-radius: 16px; background: var(--warn-bg); color: var(--t1); }
+.c-signs-rows { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.c-signs-all { max-height: min(45vh, 360px); overflow-y: auto; }
+.c-signs-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
+.c-signs-fold { flex: none; justify-content: flex-end; min-width: 190px; min-height: 0; padding: 9px 16px; }
+/* A notice, in one line where it fits (33d-i): what it is and its button, then why. */
+.c-sign { display: flex; align-items: baseline; gap: 12px; padding: 9px 16px; }
 .c-sign-words { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
 .c-sign-words .c-btn-link { min-height: 0; }
-.c-sign-lines { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.c-sign-lines > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-sign-words .c-btn-link,
-  .c-sign-words .c-lk,
-  .c-sign-lines .c-lk { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-sign-words .c-lk { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-signs-fold { min-height: 44px; }
 }
 /* On a phone what it is takes the line, with its button at the end of it. */
 @media (max-width: 767px) {
+  .c-signs { flex-direction: column; }
+  .c-signs-rows { width: 100%; }
+  .c-signs-fold { justify-content: flex-start; padding: 0 14px 0 34px; }
   .c-sign { padding: 4px 14px 10px; }
   .c-sign-words > :first-child { flex: 1 1 100%; flex-wrap: nowrap; }
   .c-sign-words > :first-child > :first-child { flex: 1; min-width: 0; }

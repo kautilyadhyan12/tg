@@ -254,8 +254,9 @@ describe('the line while a membership on the list is not on somebody’s page', 
   it('says each membership, not only the first, and each button opens its own box; given, it goes', async () => {
     reads([own(MONTHLY, 'Monthly', 2), own(ANNUAL, 'Annual', 1), { word: 'Quarterly', people: 1, link: null, sameName: null }]);
     const { rerender } = drawFor(OWNER);
-    const sign = within(await screen.findByTestId('give-sign'));
-    expect(sign.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all 3 notices' }));
+    const sign = within(screen.getByTestId('list-notices'));
+    expect(screen.getAllByTestId('give-sign').map((li) => li.textContent)).toEqual([
       '2 members have Monthly on your member list, but it is not on their pages yet.Give them Monthly',
       '1 member has Annual on your member list, but it is not on their page yet.Give them Annual',
       '1 member has “Quarterly” on your member list, but it has no price here yet.Set up Quarterly',
@@ -285,6 +286,48 @@ describe('the line while a membership on the list is not on somebody’s page', 
     sign = within(await screen.findByTestId('give-sign'));
     expect(sign.getByText('2 members have Monthly on your member list, but it is not on their pages yet.')).toBeTruthy();
     expect(sign.queryByRole('link')).toBeNull();
+  });
+});
+
+// 33e, Kd at the click-through: three notices filled the page, and a business has as many as it has memberships.
+describe('the notices over the list', () => {
+  const OWNER = { name: 'Iron House', slug: 'iron-house', orgType: 'gym', staffRole: 'owner' };
+  const line = (n) => {
+    const typeId = `55555555-5555-4555-8555-5555555555${String(n).padStart(2, '0')}`;
+    return { word: `Plan ${n}`, people: 3, link: null, sameName: { typeId, typeName: `Plan ${n}`, waiting: 0, toGive: 0, again: 2 } };
+  };
+  const drawWith = (n) => {
+    orgService.getMembershipWords.mockResolvedValue({ data: { words: Array.from({ length: n }, (_, i) => line(i + 1)), types: [] } });
+    render(
+      <MemoryRouter>
+        <MemberListPanel gymId={GYM} gym={OWNER} words={WORDS} readOnly={false} refreshKey={0} />
+      </MemoryRouter>,
+    );
+  };
+
+  it('however many there are, one shows with a button that opens the rest and closes them again', async () => {
+    drawWith(40);
+    const open = await screen.findByRole('button', { name: 'Show all 40 notices' });
+    expect(screen.getAllByTestId('renewals-sign')).toHaveLength(1);
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(open);
+    expect(screen.getAllByTestId('renewals-sign')).toHaveLength(40);
+    // Each still has its own button, and they scroll inside the box.
+    expect(within(screen.getByTestId('list-notices')).getAllByRole('link')).toHaveLength(40);
+    expect(screen.getByTestId('list-notices').querySelector('ul').className).toContain('c-signs-all');
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer notices' }));
+    expect(screen.getAllByTestId('renewals-sign')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Show all 40 notices' })).toBeTruthy();
+  });
+
+  it('one alone has no button to open, and with none there is no box', async () => {
+    drawWith(1);
+    expect(await screen.findAllByTestId('renewals-sign')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /notices/ })).toBeNull();
+    cleanup();
+    drawWith(0);
+    await screen.findAllByTestId('list-row');
+    expect(screen.queryByTestId('list-notices')).toBeNull();
   });
 });
 

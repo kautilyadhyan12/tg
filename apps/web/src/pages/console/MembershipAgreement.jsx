@@ -4,8 +4,8 @@ import { AGREEMENT_LINK_DAYS, waiverReadyToSign } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { SignPage } from '../../components/console/ConsoleBoxes';
 import { SignHere, SignPaper, WhoSigns } from './SignParts';
-import { deskSigner } from './waiverView';
-import { UNSIGNED_STOPS_LINE, agreementBoxWords, agreementCardLine, agreementCopyLine, agreementLineParts, agreementLinkSentLine, agreementResentLine, agreementSignedBy, agreementSignedLine } from './agreementView';
+import { deskSigner, whereToSignLine } from './waiverView';
+import { UNSIGNED_STOPS_LINE, agreementBoxWords, agreementCardLine, agreementCopyLine, agreementLineParts, agreementLinkSentLine, agreementResentLine, agreementSignedBy, agreementSignedLine, membershipAddedLine } from './agreementView';
 
 // THE MEMBERSHIP AGREEMENT UNDER ONE MEMBERSHIP (ROADMAP 18u-i; rulings/2026-10-23-18u-i.md),
 // on a person's page. The line says whether this membership's agreement was signed; Sign
@@ -55,7 +55,8 @@ function Terms({ label, text }) {
 // after Add membership, so its way out is Sign later. `when` writes a day in the business's calendar.
 // `hasEmail`: the record has an address to email a link to; `onLinkSent` takes the link that works now.
 // `stopsBookings`: the business stops this person's new bookings until they sign (18u-iv).
-export default function MembershipAgreement({ gymId, entryId, membership, inUse, signable, readOnly, open, justGiven, onOpen, onClose, onSigned, when, hasEmail = false, onLinkSent, stopsBookings = false }) {
+// `inApp`: where they may sign it besides here (the server's `agreementInApp`).
+export default function MembershipAgreement({ gymId, entryId, membership, inUse, signable, readOnly, open, justGiven, onOpen, onClose, onSigned, when, hasEmail = false, onLinkSent, stopsBookings = false, inApp = 'no' }) {
   const [box, setBox] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -241,8 +242,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
       <p className="c-s14 c-t2 m-0">This membership is over, cancelled or frozen, so it can&apos;t be signed now.</p>
     ) : (
       <>
-        {/* Opened by itself after Add membership, whose own line is behind this page. */}
-        {justGiven ? <p className="c-s16 c-t1 m-0">{`Membership added. ${box.personName === '' ? 'They' : box.personName} can sign the agreement now.`}</p> : null}
+        {justGiven ? <p className="c-s16 c-t1 m-0">{membershipAddedLine(box.personName, inApp)}</p> : null}
         {box.minor === null ? (
           <WhoSigns
             personName={box.personName}
@@ -274,6 +274,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 c-s14 c-t2 m-0" data-testid="held-agreement-line">
             <span className={`c-tag ${TAG[parts.tone]}`}>{parts.label}</span>
             {parts.rest !== '' ? <span>{parts.rest}</span> : null}
+            {!parts.signed && !readOnly && whereToSignLine(inApp) !== null ? <span>{whereToSignLine(inApp)}</span> : null}
             {!parts.signed && stopsBookings ? <span data-testid="held-agreement-stops">{UNSIGNED_STOPS_LINE}</span> : null}
           </p>
           {!viewing ? (

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
+import { bringInSight } from '../../components/console/floating';
 import { intoView } from '../../components/console/intoView';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, CreditCard, Loader2, Plus } from 'lucide-react';
@@ -1964,7 +1965,7 @@ export default function MemberMemberships({
   };
 
   /** A membership's bills, each a box of its own, the newest first; the older ones
-   *  behind "Show all". `payHere`: Record payment is drawn inside the bill it is for. */
+   *  behind "Show all", which closes again. `payHere`: Record payment is drawn inside the bill it is for. */
   const renderBills = (m, payHere) => {
     const billing = m.billing;
     if (billing === null || billing.bills.length === 0) return null;
@@ -1976,7 +1977,7 @@ export default function MemberMemberships({
     const boxInBill = payBoxAt(m, 'bill');
     const drawn = billsToDraw(billing, all, boxBillOf(here) ?? payBillId);
     const rows = drawn.bills.map((bill) => ({ ...billRow(bill, m.currency, today), credit: changeCreditLine(bill, m) }));
-    const hidden = drawn.hidden;
+    const folds = billsToDraw(billing, false, boxBillOf(here) ?? payBillId).hidden > 0;
     // Staff who can change things here act on a bill, and not while another box is open
     // under this membership.
     const acts = !readOnly && !(open !== null && open.id === m.id);
@@ -2106,9 +2107,19 @@ export default function MemberMemberships({
             );
           })}
         </ul>
-        {hidden > 0 ? (
-          <button type="button" className="c-btn c-btn-link c-btn-sm self-start" onClick={() => setAllBills(m.id)}>
-            {`Show all ${String(billing.bills.length)} bills`}
+        {folds ? (
+          <button
+            type="button"
+            className="c-btn c-btn-link c-btn-sm self-start"
+            aria-expanded={all}
+            onClick={(event) => {
+              const list = event.currentTarget.parentElement;
+              setAllBills(all ? null : m.id);
+              // The bills that go were over the window: the newest come back into it.
+              if (all) requestAnimationFrame(() => bringInSight(list));
+            }}
+          >
+            {all ? 'Show fewer bills' : `Show all ${String(billing.bills.length)} bills`}
           </button>
         ) : null}
         {all && billing.billsNotShown > 0 ? (
@@ -2780,6 +2791,7 @@ export default function MemberMemberships({
           inUse={m.agreementAsked === true}
           signable={!shown.past && (m.view.status === 'active' || m.view.status === 'upcoming')}
           stopsBookings={shown.unsignedStopsBookings === true}
+          inApp={shown.agreementInApp}
           readOnly={readOnly}
           open={agreementFor?.id === m.id}
           justGiven={agreementFor?.id === m.id && agreementFor.justGiven}

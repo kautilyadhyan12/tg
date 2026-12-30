@@ -110,15 +110,29 @@ export function signedInApp(entry) {
   return (entry?.members ?? []).some((member) => member.waiverSigned != null && member.sharedEmail !== true);
 }
 
+/** Where the waiver can be signed besides the front desk: in the app now, or once they join it. Nowhere else on an
+ *  email a family shares, which signs no record in the app (`signed.ts`). */
+export function waiverInApp(entry) {
+  const members = entry?.members ?? [];
+  if (members.length === 0) return 'after_joining';
+  return members.some((member) => member.sharedEmail !== true) ? 'now' : 'no';
+}
+
+/** Said beside Sign waiver and Sign agreement (33e). Null where only the front desk will do: the page says no more. */
+export function whereToSignLine(inApp) {
+  if (inApp === 'now') return 'They can sign it here, or in the app.';
+  if (inApp === 'after_joining') return 'They can sign it here, or in the app when they join.';
+  return null;
+}
+
 /** The Waiver card's label and sentence for a record signed at the desk, or not signed. */
 export function deskWaiverParts(entry, when) {
   const desk = entry?.waiverDesk ?? null;
   const name = entry?.fullName === '' || entry?.fullName == null ? 'This person' : entry.fullName;
   if (desk === null) {
-    // Somebody on an email a family shares signs no record in the app (`signed.ts`).
-    const inApp = (entry?.members ?? []).some((member) => member.sharedEmail !== true);
-    if (!inApp && (entry?.members ?? []).length > 0) return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk.` };
-    return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk, or in the app${inApp ? '' : ' when they join'}.` };
+    const inApp = waiverInApp(entry);
+    if (inApp === 'no') return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk.` };
+    return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk, or in the app${inApp === 'now' ? '' : ' when they join'}.` };
   }
   const day = when(desk.at);
   const on = day === '' ? '' : ` on ${day}`;
