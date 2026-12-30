@@ -116,6 +116,20 @@ describe("the rule, part by part", () => {
     expect([turnedHolds(lying(0.2, 1.1, 0.5), "whole", 0.75), turnedHolds(lying(0.2, 1.1, 0.5), "upper", 0.75)]).toEqual([true, false]);
   });
 
+  // The re-check's fly: seen from the feet, his arms open past both sides; they come up and out of a turned phone's lower picture.
+  it("open arms, a hand past each side, are no body lying across it; both hands past one side, before somebody seen from the side, are", () => {
+    const arms = (left: number, right: number): SeenPerson => ({
+      points: Array.from({ length: 33 }, (_, i): SeenPoint => {
+        const x = i === KP.left_wrist ? left : i === KP.right_wrist ? right : 0.5;
+        return [x, i < 23 ? 0.45 : 0.6, 0, 0.99, 0.99];
+      }),
+      world: null,
+    });
+    expect([turnedHolds(arms(1.1, -0.1), "upper", 0.75), turnedHolds(arms(1.1, 1.12), "upper", 0.75), turnedHolds(arms(-0.1, -0.12), "upper", 0.75)]).toEqual([false, true, true]);
+    // One hand alone cut off: the other is in the picture, and that is enough to count by.
+    expect(turnedHolds(arms(1.1, 0.8), "upper", 0.75)).toBe(false);
+  });
+
   it("every exercise is played above", () => {
     const played = new Set(VIDEOS.flatMap((v) => exercisesOf(v.entry.file)));
     expect(Object.keys(VIDEOS_OF).filter((e) => !played.has(e) && e !== "l-sit")).toEqual([]);

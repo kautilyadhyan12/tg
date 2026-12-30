@@ -5077,7 +5077,8 @@ stand it, on no page, in no rest and by no voice, but in the one line below.
   Library's clips are tall and 47 wide).
 - **The one line: "Move the phone back, or turn it on its side."** It takes the place of "Move the phone back until ..." only where all of
   this holds for 2 s, 8 s after the phone stood: the phone stands upright; the exercise's body lies wide; what the exercise needs is cut
-  off at the picture's sides and nothing of it below or above; and the phone turned where it stands would hold all of it, with a tenth of its picture's
+  off at the picture's sides, left and right together past one of them (open arms, a hand past each side as a fly begins, are not a body lying
+  across the picture), and nothing of it below or above; and the phone turned where it stands would hold all of it, with a tenth of its picture's
   height to spare over and under them, since the set moves them (`turnedHolds`, `packages/movement/src/body/inPicture.ts`). Once a set, and nothing after it but the usual lines. A sit-up whose ends are cut off a
   little still counts, and hears nothing.
 - **Which exercises lie wide** is worked out from their real videos, never typed: how wide the whole body lies for how tall over the set, the
@@ -5088,8 +5089,10 @@ stand it, on no page, in no rest and by no voice, but in the one line below.
   file whose videos are not named (`VIDEOS_OF`). Eleven on 2026-12-30, one of them counted by hand.
 - **Measured:** four of Kd's sets, six crops, as a phone standing too near sees them, read by the phone's own model: a part past the picture's
   side is put past it, and feet under the picture under it. Over every exercise's sets, seen from 75 places each, wherever the rule says turned
-  the turned picture holds every part (`turnedHolds.test.ts`). And over the whole set, counted as the app counts it: told from 261 places,
-  the turned phone counted more reps than the upright one in 104, as many in 157 and fewer in none (`setUpGuide.test.ts`).
+  the turned picture holds every part (`turnedHolds.test.ts`). And over the whole set, counted as the app counts it: told from 281 places,
+  the turned phone counted more reps than the upright one in 135, as many in 146 and fewer in none (`setUpGuide.test.ts`). With the phone off
+  to one side or the other too, 2,444 places in all (2026-12-30): more in 1,309, as many in 1,130, fewer in 5 (a hip extension and a floor
+  press very near), which more room in the turned picture does not mend.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

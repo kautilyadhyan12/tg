@@ -245,15 +245,16 @@ describe("turning the phone, said to nobody but whom it would help (53q-ii)", ()
         const parts = frames.flatMap((f) => f.people.slice(0, 1).flatMap((p) => [KP.left_shoulder, KP.right_shoulder, KP.left_ankle, KP.right_ankle].flatMap((i) => (p.points[i] === undefined ? [] : [{ x: p.points[i][0] * f.aspect, y: p.points[i][1] }]))));
         const [l, r] = [Math.min(...parts.map((q) => q.x)), Math.max(...parts.map((q) => q.x))];
         const height = (Math.min(...parts.map((q) => q.y)) + Math.max(...parts.map((q) => q.y))) / 2;
-        for (const past of [0, 0.05, 0.1, 0.15, 0.2]) {
-          for (const up of [-0.3, -0.15, 0, 0.15, 0.3]) {
+        // Too near them, and a little further off, where only their hands or feet are cut off (the re-check's fly).
+        for (const past of [-0.13, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2]) {
+          for (const up of past < 0 ? [0, 0.1, 0.15, 0.2] : [-0.3, -0.15, 0, 0.15, 0.3]) {
             const wide = (r - l) / (1 + 2 * past);
             const tall = wide / 0.75;
             const seenBy = (across: number, down: number): MovementFrame[] =>
               frames.map((f) => ({ ...f, aspect: across / down, people: f.people.map((p) => ({ ...p, points: p.points.map(([x, y, ...rest]) => [(x * f.aspect - (l + r) / 2) / across + 0.5, (y - height - up * tall) / down + 0.5, ...rest] as (typeof p.points)[number]) })) }));
             const upright = seenBy(wide, tall);
             const turned = seenBy(tall, wide);
-            for (const share of [0.1, 0.35, 0.6, 0.85]) {
+            for (const share of [0, 0.1, 0.35, 0.6, 0.85]) {
               const at = Math.floor(share * (frames.length - 1));
               if (upright[at]?.people[0] === undefined || !turnedHolds(upright[at].people[0], e.needs, 0.75)) continue;
               const counted = (set: readonly MovementFrame[]): { told: boolean; reps: number } => {
