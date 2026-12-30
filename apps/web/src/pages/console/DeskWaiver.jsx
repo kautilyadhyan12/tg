@@ -35,6 +35,7 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
   const [askSeen, setAskSeen] = useState(ask);
   const [askOpened, setAskOpened] = useState(0);
   const sectionRef = useRef(null);
+  const titleRef = useRef(null);
   if (ask !== askSeen) {
     setAskSeen(ask);
     if (ask !== 0 && !readOnly && entry.waiverDesk == null) {
@@ -114,7 +115,9 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
 
   return (
     <section ref={sectionRef} className="c-card px-4 py-3 md:px-5 md:py-4" data-testid="desk-waiver">
-      <h3 className="c-h2 mb-1">Waiver</h3>
+      <h3 ref={titleRef} tabIndex={-1} className="c-h2 c-back-to mb-1">
+        Waiver
+      </h3>
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 c-s14 c-t2 m-0" data-testid="waiver-line">
         <span className={`c-tag ${WAIVER_TAG[parts.tone]}`}>{parts.label}</span>
         <span>{parts.rest}</span>
@@ -135,6 +138,7 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
           title={box === null || box.waiver === null ? 'Waiver' : `${box.gymName}'s waiver`}
           thanks={thanks ? 'Thank you. The waiver is signed.' : null}
           onDone={() => setThanks(false)}
+          backTo={titleRef}
           foot={
             loadError !== null || box?.waiver === null ? (
               <button type="button" onClick={close} className="c-btn c-btn-s c-btn-lg">

@@ -225,6 +225,8 @@ describe('whose membership is on screen', () => {
     expect(within(form).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
     fireEvent.click(within(form).getByRole('button', { name: 'Record payment' }));
     expect(within(form).getByRole('alert').textContent).toBe('Choose a payment method.');
+    // Said with the buttons, which stay in sight: over the form's fields it was behind them.
+    expect(within(form).getByRole('alert').parentElement).toBe(within(form).getByRole('button', { name: 'Record payment' }).parentElement);
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
     pickWay(within(form).getByLabelText('Payment method'), 'card_at_desk');
     fireEvent.click(within(form).getByRole('button', { name: 'Record payment' }));
@@ -1835,6 +1837,93 @@ describe('the membership agreement (18u-i)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign later' }));
     expect(screen.getByText('Agreement not signed')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign agreement' })).toBeTruthy();
+  });
+
+  // The worst thing the page to sign could do: vanish from the member's hands, with what staff wrote under it. A membership
+  // no longer in use is folded away with the earlier ones, or gone from the answer, while they are still signing it.
+  describe('while a member signs, whatever the server says of the membership', () => {
+    const SIGN_BOX = {
+      gymName: 'Iron House',
+      personName: 'Ada Lovelace',
+      timezone: 'Europe/London',
+      minor: false,
+      agreement: { id: '66666666-6666-4666-8666-666666666666', version: 1, text: 'Cancel at the desk.' },
+      facts: [{ label: 'Membership', value: 'Gold Monthly' }],
+      factsKey: 'a'.repeat(64),
+      signed: null,
+      hasEmail: true,
+    };
+    const gold = held(1, GOLD, '2026-10-04', true);
+    const silver = held(2, { ...PACK, name: 'Silver pack' }, '2026-10-10', true);
+    const cancelled = held(1, GOLD, '2026-10-04', true, [[{ type: 'cancel', when: 'today' }, TODAY]]);
+    const news = async () => {
+      const reads = orgService.getHeldMemberships.mock.calls.length;
+      await act(async () => {
+        for (const listener of live.listeners) if (listener.gymId === GYM) listener.fn({ what: 'memberships', entryId: ADA });
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(orgService.getHeldMemberships.mock.calls.length).toBe(reads + 1);
+    };
+    const signing = async (memberships) => {
+      orgService.getHeldMemberships.mockResolvedValueOnce(answer(memberships, false, { agreementInUse: true }));
+      orgService.getMembershipAgreement.mockResolvedValue({ data: SIGN_BOX });
+      render(draw(ADA, 'Ada Lovelace'));
+      const row = (await screen.findAllByTestId('held-membership')).find((r) => within(r).queryByText('Gold Monthly') !== null);
+      fireEvent.click(within(row).getByRole('button', { name: 'Sign agreement' }));
+      fireEvent.change(await screen.findByLabelText('Your full name'), { target: { value: 'Ada Lovelace' } });
+      fireEvent.click(screen.getByRole('checkbox'));
+    };
+    const page = () => screen.queryByRole('dialog', { name: 'Sign the agreement' });
+
+    it.each([
+      ['cancelled, the only one', [gold], [cancelled]],
+      ['cancelled, beside another', [gold, silver], [silver, cancelled]],
+      ['gone from the answer', [gold], []],
+      ['gone from the answer, beside another', [silver, gold], [silver]],
+    ])('%s: the page to sign stays, with what they typed, and Cancel closes it', async (_what, before, after) => {
+      await signing(before);
+      orgService.getHeldMemberships.mockResolvedValue(answer(after, false, { agreementInUse: true }));
+      await news();
+      expect(page()).not.toBeNull();
+      expect(screen.getByLabelText('Your full name').value).toBe('Ada Lovelace');
+      expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(page()).toBeNull();
+      // Closed, it is with the earlier memberships, or not on the page at all.
+      expect(screen.queryAllByText('Gold Monthly')).toHaveLength(0);
+    });
+
+    it.each([
+      ['cancelled', [cancelled]],
+      ['gone from the answer', []],
+    ])('signed, and %s before Done: "Please hand this screen back" stays until Done', async (_what, after) => {
+      await signing([gold]);
+      orgService.signMembershipAgreement.mockResolvedValue({ data: { signed: { at: '2026-10-20T10:00:00.000Z' }, emailed: 'sent' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
+      expect(await screen.findByText('Please hand this screen back.')).toBeTruthy();
+      orgService.getHeldMemberships.mockResolvedValue(answer(after, false, { agreementInUse: true }));
+      await news();
+      expect(screen.getByText('Please hand this screen back.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(page()).toBeNull();
+    });
+  });
+
+  it("where they may sign it is read again when the page says a payer or their details changed, and on news of the gym's people", async () => {
+    const inApp = (where) => answer([held(1, GOLD, '2026-10-04', true)], false, { agreementInUse: true, agreementInApp: where });
+    orgService.getHeldMemberships.mockResolvedValueOnce(inApp('after_joining')).mockResolvedValueOnce(inApp('no')).mockResolvedValue(inApp('now'));
+    const view = render(draw(ADA, 'Ada Lovelace', { readAgain: 0 }));
+    const line = await screen.findByTestId('held-agreement-line');
+    expect(line.textContent).toContain('They can sign it here, or in the app when they join.');
+    // A payer was named on this page: the app sends them to the front desk now.
+    view.rerender(draw(ADA, 'Ada Lovelace', { readAgain: 1 }));
+    await waitFor(() => expect(screen.getByTestId('held-agreement-line').textContent).toBe('Agreement not signed'));
+    // Their age or their account changed elsewhere.
+    act(() => {
+      for (const listener of live.listeners) if (listener.gymId === GYM) listener.fn({ what: 'people' });
+    });
+    await waitFor(() => expect(screen.getByTestId('held-agreement-line').textContent).toContain('They can sign it here, or in the app.'));
+    expect(orgService.getHeldMemberships).toHaveBeenCalledTimes(3);
   });
 
   it("under the business's Stop new bookings until they sign, a membership not signed says they can't book (18u-iv)", async () => {

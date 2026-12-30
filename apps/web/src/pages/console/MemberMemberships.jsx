@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
 import { bringInSight } from '../../components/console/floating';
-import { intoView } from '../../components/console/intoView';
+import { growsInView, intoView } from '../../components/console/intoView';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, CreditCard, Loader2, Plus } from 'lucide-react';
 import { MEMBER_FEE_WORDS, UNDO_CANCEL_BUTTON, UNDO_CANCEL_WORDS, appCancelLine, formatMinor, memberGiftDaysLine, paidThroughSquare, undoCancelDoneLine } from '@app/shared';
@@ -248,6 +248,8 @@ export default function MemberMemberships({
   /** A press of the strip's button (V2a): { n, what: 'pay' | 'add' | 'agreement', membershipId, feeBillId },
    *  `n` new each press. It opens the box this box's own button opens, and brings it into view. */
   stripAsk = null,
+  /** A number the person's page changes when it has saved what this answer reads (their payer, their details): it is read again. */
+  readAgain = 0,
   /** The place under that strip (33e): Record payment pressed there opens there, not down in the bills. Null: it opens in the bill. */
   paySlot = null,
 }) {
@@ -281,6 +283,8 @@ export default function MemberMemberships({
   const [showPast, setShowPast] = useState(false);
   /** The membership whose agreement box is open (18u-i): { id, justGiven }, or null. */
   const [agreementFor, setAgreementFor] = useState(null);
+  /** The membership whose agreement a member is signing on this screen, as it was drawn, or null. */
+  const [signingOn, setSigningOn] = useState(null);
   /** The receipt open under its payment or refund, by its number. */
   const [receiptFor, setReceiptFor] = useState(null);
   const toggleReceipt = (number) => setReceiptFor((was) => (was === number ? null : number));
@@ -418,9 +422,16 @@ export default function MemberMemberships({
     }
     if (message.what === 'ready') setLiveRefused(null);
     const readAll = message.what === 'ready' || message.what === 'cameBack';
-    if (!readAll && !(message.what === 'memberships' && message.entryId === entryId)) return;
+    // `people`: their age, or joining or leaving the app, decides where they may sign.
+    if (!readAll && message.what !== 'people' && !(message.what === 'memberships' && message.entryId === entryId)) return;
     readQuietly.current();
   });
+  const readAgainSeen = useRef(readAgain);
+  useEffect(() => {
+    if (readAgainSeen.current === readAgain) return;
+    readAgainSeen.current = readAgain;
+    readQuietly.current();
+  }, [readAgain]);
   useEffect(() => {
     readQuietly.current = () => {
       const asked = ++readSeq.current;
@@ -461,7 +472,9 @@ export default function MemberMemberships({
           const periodIndex = waiting.feeBillId === null ? (shownNow.current?.memberships.find((x) => x.id === waiting.membershipId)?.billing?.pay?.periodIndex ?? null) : null;
           setTerminalPay((was) => was ?? { membershipId: waiting.membershipId, feeBillId: waiting.feeBillId, payment: waiting, periodIndex });
           setOpen((was) => was ?? { what: 'terminalPay', id: waiting.membershipId });
-          setPayAt((was) => (was !== null && was.id === waiting.membershipId ? was : { strip: false, id: waiting.membershipId, periodIndex, feeBillId: waiting.feeBillId }));
+          // Where it was pressed, only if that is the bill or the fee it is for.
+          const isFor = (at) => at.id === waiting.membershipId && at.feeBillId === waiting.feeBillId && (waiting.feeBillId !== null || at.periodIndex === periodIndex);
+          setPayAt((was) => (was !== null && isFor(was) ? was : { strip: false, id: waiting.membershipId, periodIndex, feeBillId: waiting.feeBillId }));
         }
       },
       // Without them the form offers only the ways recorded by hand.
@@ -642,8 +655,11 @@ export default function MemberMemberships({
   const owes = (m) => m.billing !== null && (m.billing.pay !== null || feesOwed(m).length > 0 || m.billing.coolingOffRefund !== null);
   // One with a box open stays where it is, so a box whose bill was paid elsewhere says so instead of vanishing (M2).
   const boxOn = (m) => open !== null && open.id === m.id;
-  const live = shown.memberships.filter((m) => isLive(m) || owes(m) || boxOn(m));
-  const over = shown.memberships.filter((m) => !isLive(m) && !owes(m) && !boxOn(m));
+  // One being signed stays too, over or gone from the answer altogether: the page in the member's hands is drawn by its row.
+  const staysPut = (m) => isLive(m) || owes(m) || boxOn(m) || signingOn?.id === m.id;
+  const signingGone = signingOn !== null && !shown.memberships.some((m) => m.id === signingOn.id);
+  const live = [...shown.memberships, ...(signingGone ? [signingOn] : [])].filter(staysPut);
+  const over = shown.memberships.filter((m) => !staysPut(m));
   const canAct = !readOnly && !shown.past;
 
   // Where Record payment's box stands, and what it said (33e). A membership folded away once it is paid says it at the top.
@@ -1035,6 +1051,22 @@ export default function MemberMemberships({
     }
   }
 
+  /** What stops a payment form, or why a card was refused: over its buttons, inside the bar that keeps them in sight. */
+  const payFormSays = (stops, refused) => (
+    <>
+      {stops !== null ? (
+        <span className="c-s14 w-full" style={{ color: 'var(--bad)' }} role="alert">
+          {stops}
+        </span>
+      ) : null}
+      {refused !== null ? (
+        <span className="c-s14 w-full" style={{ color: 'var(--bad)' }} role="alert" data-testid="card-charge-said">
+          {refused}
+        </span>
+      ) : null}
+    </>
+  );
+
   /** The box a fee's button opened, drawn inside that fee. */
   const renderFeeBox = (m, fee) => {
     const path = `fees/${encodeURIComponent(fee.id)}`;
@@ -1085,17 +1117,8 @@ export default function MemberMemberships({
           <PayWays value={feeForm.method} onChange={(method) => setFeeForm((f) => ({ ...f, ...wayChosen(method) }))} choices={payMethodsWithSquare} />
           {cardOnFileStoppedLine(cardOnFile) !== null ? <p className="c-s14 c-t2 m-0">{cardOnFileStoppedLine(cardOnFile)}</p> : null}
           {onTerminal && asksTerminal(terminalList, feeForm.terminalId) ? renderTerminalPick(feeForm, setFeeForm) : null}
-          {feeForm.tried && (problem ?? terminalProblem) !== null ? (
-            <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
-              {problem ?? terminalProblem}
-            </span>
-          ) : null}
-          {said !== null ? (
-            <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert" data-testid="card-charge-said">
-              {said}
-            </span>
-          ) : null}
           <div className="c-inbox-a">
+            {payFormSays(feeForm.tried ? (problem ?? terminalProblem) : null, said)}
             <button type="submit" className={MAIN} disabled={busy}>
               {busy ? (
                 <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
@@ -1844,17 +1867,8 @@ export default function MemberMemberships({
           </Tick>
         ) : null}
         {onCard ? <p className="c-s14 c-t2 m-0">{cardOnFileDetail(cardOnFile, body?.amountMinor ?? null, m.currency, name)}</p> : null}
-        {payForm.tried && (problem ?? terminalProblem) !== null ? (
-          <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
-            {problem ?? terminalProblem}
-          </span>
-        ) : null}
-        {said !== null ? (
-          <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert" data-testid="card-charge-said">
-            {said}
-          </span>
-        ) : null}
         <div className="c-inbox-a">
+          {payFormSays(payForm.tried ? (problem ?? terminalProblem) : null, said)}
           <button type="submit" className={MAIN} disabled={busy}>
             {busy ? (
               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
@@ -2423,7 +2437,7 @@ export default function MemberMemberships({
       <div className="c-paying" data-testid="pay-box" data-open={box === null ? undefined : 'yes'}>
         {said}
         {box === null ? null : (
-          <div key={open.what} ref={intoView}>
+          <div key={open.what} ref={growsInView}>
             {box}
           </div>
         )}
@@ -2792,6 +2806,7 @@ export default function MemberMemberships({
           signable={!shown.past && (m.view.status === 'active' || m.view.status === 'upcoming')}
           stopsBookings={shown.unsignedStopsBookings === true}
           inApp={shown.agreementInApp}
+          onSigning={setSigningOn}
           readOnly={readOnly}
           open={agreementFor?.id === m.id}
           justGiven={agreementFor?.id === m.id && agreementFor.justGiven}

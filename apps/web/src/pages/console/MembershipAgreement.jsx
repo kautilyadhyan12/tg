@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { AGREEMENT_LINK_DAYS, waiverReadyToSign } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
@@ -56,7 +56,9 @@ function Terms({ label, text }) {
 // `hasEmail`: the record has an address to email a link to; `onLinkSent` takes the link that works now.
 // `stopsBookings`: the business stops this person's new bookings until they sign (18u-iv).
 // `inApp`: where they may sign it besides here (the server's `agreementInApp`).
-export default function MembershipAgreement({ gymId, entryId, membership, inUse, signable, readOnly, open, justGiven, onOpen, onClose, onSigned, when, hasEmail = false, onLinkSent, stopsBookings = false, inApp = 'no' }) {
+// `onSigning`: told the membership while the page to sign is up, its thanks included, and null after: whoever draws this
+// keeps drawing it meanwhile, whatever is read, or the page would vanish from the member's hands.
+export default function MembershipAgreement({ gymId, entryId, membership, inUse, signable, readOnly, open, justGiven, onOpen, onClose, onSigned, when, hasEmail = false, onLinkSent, stopsBookings = false, inApp = 'no', onSigning }) {
   const [box, setBox] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -76,6 +78,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
   const [toSign, setToSign] = useState(membership.agreement == null);
   /** Signed here, and the screen still in the member's hands. */
   const [thanks, setThanks] = useState(false);
+  const lineRef = useRef(null);
 
   // Opened or closed, by this box or by the page: nothing typed or ticked before is kept, so
   // a tick given to one wording or one set of details never signs another.
@@ -94,6 +97,17 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
     setProblem(null);
     setCopyLine(null);
   }
+
+  const signPage = (open && toSign) || thanks;
+  const asDrawn = useRef(membership);
+  useEffect(() => {
+    asDrawn.current = membership;
+  });
+  useEffect(() => {
+    if (!signPage) return undefined;
+    onSigning?.(asDrawn.current);
+    return () => onSigning?.(null);
+  }, [signPage, onSigning]);
 
   // The box reads the details and the words each time it opens, and again after a change.
   useEffect(() => {
@@ -271,7 +285,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
     <div className="flex flex-col gap-2" data-testid="held-agreement">
       {parts !== null ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 c-s14 c-t2 m-0" data-testid="held-agreement-line">
+          <p ref={lineRef} tabIndex={-1} className="c-back-to flex flex-wrap items-center gap-x-1.5 gap-y-1 c-s14 c-t2 m-0" data-testid="held-agreement-line">
             <span className={`c-tag ${TAG[parts.tone]}`}>{parts.label}</span>
             {parts.rest !== '' ? <span>{parts.rest}</span> : null}
             {!parts.signed && !readOnly && whereToSignLine(inApp) !== null ? <span>{whereToSignLine(inApp)}</span> : null}
@@ -305,12 +319,13 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
           {nothing && signed === null ? closeButton('c-btn c-btn-s self-start') : null}
         </div>
       ) : null}
-      {(open && toSign) || thanks ? (
+      {signPage ? (
         <SignPage
           label="Sign the agreement"
           title={box?.agreement?.name ?? 'Membership agreement'}
           thanks={thanks ? 'Thank you. The agreement is signed.' : null}
           onDone={() => setThanks(false)}
+          backTo={lineRef}
           foot={
             nothing ? (
               closeButton('c-btn c-btn-s c-btn-lg')

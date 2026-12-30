@@ -64,6 +64,8 @@ function useBoxKeys(boxRef, onEscape, ready, opener = null) {
     const onKey = (event) => {
       const el = boxRef.current;
       if (el === null || OPEN_BOXES[OPEN_BOXES.length - 1] !== me) return;
+      // "Still there?" on a shared computer is over every box, and its keys are its own.
+      if (event.target instanceof Element && event.target.closest('.c-lock') !== null) return;
       if (event.key === 'Escape') {
         // An open list or calendar in the box takes it, and closes alone.
         if (isFloating()) return;
@@ -307,8 +309,9 @@ export function SidePanel({
  *  hidden whole, not only covered (`data-signing` on its root, console.css), so the keys, the browser's Find and a
  *  screen reader meet none of it. It is left by its own buttons alone: Escape does nothing, and a person's page keeps
  *  the browser's Back while one is open (`isSigning`). `foot`: its buttons, always in sight. `thanks`: signed, what the
- *  member reads until staff have the screen back and press Done (`onDone`); null before that. */
-export function SignPage({ label, title, foot, thanks = null, onDone, children }) {
+ *  member reads until staff have the screen back and press Done (`onDone`); null before that. `backTo`: what has the
+ *  keys after it, where the button that opened it is gone (signed, there is nothing left to press). */
+export function SignPage({ label, title, foot, thanks = null, onDone, backTo, children }) {
   const boxRef = useRef(null);
   const titleRef = useRef(null);
   const { ready, draw } = useLookHost();
@@ -316,6 +319,14 @@ export function SignPage({ label, title, foot, thanks = null, onDone, children }
   useBoxKeys(boxRef, null, ready, opener);
   useStillPage();
   useSigning();
+  useEffect(
+    () => () => {
+      requestAnimationFrame(() => {
+        if (document.activeElement === null || document.activeElement === document.body) backTo?.current?.focus({ preventScroll: true });
+      });
+    },
+    [backTo],
+  );
   useLayoutEffect(() => {
     const root = boxRef.current?.parentElement ?? null;
     if (root === null) return undefined;

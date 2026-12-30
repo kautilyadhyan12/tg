@@ -2704,6 +2704,11 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 .c-handed .c-chip { max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; white-space: normal; text-align: start; }
 /* Done stands at the other end from Sign: a second press where Sign was does not open the console to the member. */
 .c-handed-done { margin-left: auto; }
+/* Given the keys by the page, never by Tab: no ring round a line nobody can press. */
+.c-back-to:focus { outline: none; }
+/* "Still there?" on a shared computer asks over everything, the page to sign included. */
+.c-lock .c-scrim,
+.c-lock .c-ask { z-index: 80; }
 /* What has the keys is never under the pinned buttons. */
 .c-handed-b :is(input, button) { scroll-margin-bottom: 160px; }
 @media (min-width: 768px) {
@@ -3759,7 +3764,8 @@ button.c-ov-money-who {
   .c-paying .c-inbox-a { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 }
 /* A phone number on one line, a space drawn between its groups: copied, it is the number as it is kept. */
-.c-phone { display: inline-flex; gap: 0.3em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-phone { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-phone > span + span { margin-left: 0.3em; }
 /* A membership's price, dates and payment (V2a-ii): side by side where they fit, each at least
    160 px, one under another in a narrow column or on a phone. */
 .c-held-facts {

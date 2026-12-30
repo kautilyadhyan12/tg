@@ -489,6 +489,8 @@ export default function MemberListPerson({
   const [cardReads, setCardReads] = useState(0);
   /** Their memberships as the Memberships box last read them, for the strip under the name. */
   const [heldNow, setHeldNow] = useState(null);
+  /** Counts what is saved on this page that their memberships' answer reads (a payer, their details): Memberships reads again. */
+  const [heldReads, setHeldReads] = useState(0);
   /** A press of the strip's button, for the box it opens: Memberships' or the waiver's. */
   const [stripAsk, setStripAsk] = useState(null);
   /** The place under the strip where its Record payment opens. */
@@ -864,6 +866,7 @@ export default function MemberListPerson({
     const joined = res.data.lead === undefined ? null : `${res.data.lead.fullName} was in Leads and is now marked Joined.`;
     setNotice([outcomeWords(res.data.outcome, words, res.data.app), joined, invited].filter((line) => line !== null).join(' '));
     setRefusal(null);
+    setHeldReads((n) => n + 1);
     onChanged();
   };
 
@@ -1683,12 +1686,24 @@ export default function MemberListPerson({
           onHeld={setHeldNow}
           stripAsk={stripAsk}
           paySlot={paySlot}
+          readAgain={heldReads}
         />
         <MemberPurchases key={`purchases-${p.entryId}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} past={p.formerAt !== null} />
         </div>
         {/* Who pays, and their card. */}
         <div className="c-person-col c-person-pays" data-testid="person-pays">
-        <MemberPayer key={`payer-${p.entryId}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} readOnly={readOnly} onChanged={onChanged} />
+        <MemberPayer
+          key={`payer-${p.entryId}`}
+          gymId={gymId}
+          gym={gym}
+          entryId={p.entryId}
+          name={p.fullName}
+          readOnly={readOnly}
+          onChanged={() => {
+            setHeldReads((n) => n + 1);
+            onChanged();
+          }}
+        />
         {/* The card on file is for staff holding the payments tick alone (18d-ii). */}
         {canRecordPayments(viewerPrivileges(gym)) ? (
           <MemberCard key={`card-${p.entryId}-${cardReads}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} readOnly={readOnly} />

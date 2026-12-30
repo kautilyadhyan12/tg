@@ -35,6 +35,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 const { orgService } = await import('../../api/orgsApi');
 const MemberListPerson = (await import('./MemberListPerson')).default;
 const MembershipAgreement = (await import('./MembershipAgreement')).default;
+const { leaveAtOnce } = await import('../../components/console/signing');
 
 const GYM = '11111111-1111-4111-8111-111111111111';
 const ADA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -188,6 +189,69 @@ describe('the waiver, on a screen handed to the member', () => {
     });
     expect(staffOnly()).toEqual(NOTHING);
     expect(screen.getByLabelText('Your full name').value).toBe('Ada Lovelace');
+  });
+
+  // Chrome's second Back, with nothing pressed since the first, leaves the whole app: only the browser's own question
+  // stops it (walked with Chrome's real Back; a page cannot make one up).
+  it('the browser asks before the app is left, from the press until Done, and never once the page is back', async () => {
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented ? 'asks' : 'leaves';
+    };
+    expect(leaving()).toBe('leaves');
+    await openWaiver();
+    expect(leaving()).toBe('asks');
+    fillIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
+    const done = await screen.findByRole('button', { name: 'Done' });
+    expect(leaving()).toBe('asks');
+    fireEvent.click(done);
+    expect(leaving()).toBe('leaves');
+  });
+
+  it('a sign-in that has ended leaves without asking: nothing holds a signed-out screen open', async () => {
+    await openWaiver();
+    leaveAtOnce();
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('signed, the keys go to the waiver’s own line, as the button that opened it is gone', async () => {
+    render(
+      <MemoryRouter>
+        <Shell />
+      </MemoryRouter>,
+    );
+    // A real press gives the button the keys first; a made-up one does not.
+    const opener = await screen.findByRole('button', { name: 'Sign waiver' });
+    opener.focus();
+    fireEvent.click(opener);
+    await screen.findByText('I take part at my own risk.');
+    fillIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('button', { name: 'Sign waiver' })).toBeNull();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Waiver'));
+  });
+
+  it('"Still there?" on a shared computer takes the keys while a member signs', async () => {
+    await openWaiver();
+    const pressed = vi.fn();
+    render(
+      <div className="c-lock" onKeyDown={(e) => pressed(e.key)}>
+        <button type="button">Sign out</button>
+        <button type="button">Stay signed in</button>
+      </div>,
+    );
+    const stay = screen.getByRole('button', { name: 'Stay signed in' });
+    stay.focus();
+    // Tab is the browser's, not pulled back into the paper; Escape reaches the box.
+    expect(fireEvent.keyDown(stay, { key: 'Tab', shiftKey: true })).toBe(true);
+    expect(document.activeElement).toBe(stay);
+    fireEvent.keyDown(stay, { key: 'Escape' });
+    expect(pressed.mock.calls.map(([key]) => key)).toEqual(['Tab', 'Escape']);
   });
 });
 

@@ -373,8 +373,18 @@ describe("a person's page (33e)", () => {
     expect(only('.c-strip-box:empty')[0].says).toEqual({ display: 'none' });
   });
 
-  it('a phone number is never broken over two lines', () => {
+  it('a phone number is never broken over two lines, on the page or when it is copied', () => {
     expect(only('.c-phone')[0].says['white-space']).toBe('nowrap');
+    // Plain words on a line: a flex or a grid makes each group a line of its own to the clipboard.
+    expect(only('.c-phone')[0].says).not.toHaveProperty('display');
+    expect(only('.c-phone > span + span')).toEqual([{ at: '', says: { 'margin-left': '0.3em' } }]);
+  });
+
+  it('"Still there?" on a shared computer is over everything, the page to sign included', () => {
+    const signing = Number(only('.c-handed')[0].says['z-index']);
+    const over = found((s) => s.includes('.c-lock .c-scrim') && s.includes('.c-lock .c-ask'));
+    expect(over).toHaveLength(1);
+    expect(Number(over[0].says['z-index'])).toBeGreaterThan(signing);
   });
 });
 

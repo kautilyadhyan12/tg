@@ -83,6 +83,15 @@ export function bringInSight(el) {
   el.scrollIntoView({ block: 'nearest' });
 }
 
+/** Brings a form's last line out from behind its own buttons, pinned over its foot; left where it is while it is clear of them. */
+export function bringOverFoot(line, foot) {
+  if (typeof line.scrollIntoView !== 'function') return;
+  const { top } = foot.getBoundingClientRect();
+  if (line.getBoundingClientRect().bottom <= top) return;
+  line.style.scrollMarginBottom = `${String(Math.round(window.innerHeight - top) + EDGE_PX)}px`;
+  line.scrollIntoView({ block: 'nearest' });
+}
+
 const OPEN = new Set();
 
 /** While something floats, Escape closes it alone: a panel round it stays open (`useBoxKeys`). */
