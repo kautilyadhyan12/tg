@@ -164,7 +164,7 @@ function resting(...by: readonly Press[]): WorkoutRun {
 const rest = (run: WorkoutRun) => {
   const last = run.done[run.done.length - 1];
   if (last === undefined) throw new Error("no set done");
-  return <CameraRest run={run} last={last} units="metric" sound={sound} press={nothing} onEnd={nothing} />;
+  return <CameraRest run={run} last={last} units="metric" sound={sound} press={nothing} onEnd={nothing} onPutAway={nothing} />;
 };
 
 describe("the rest with the phone on its side", () => {
@@ -173,10 +173,11 @@ describe("the rest with the phone on its side", () => {
   it.each([
     ["Kd's phone", SIDE],
     ["a small phone", SMALL_SIDE],
-  ] as const)("%s: every word and every button it has upright", async (_, size) => {
+  ] as const)("%s: every word and every button the rest after a camera set has upright, and Put workout away", async (_, size) => {
+    // What it has beside the workout's own page, in whose place it is after a set followed or counted by hand: workoutCamera.test.tsx.
     const run = resting(...FOLLOWED);
     const { upright, wide } = await bothWays(rest(run), size);
-    expect(wide.buttons).toEqual(upright.buttons);
+    expect(wide.buttons).toEqual([...upright.buttons, "Put workout away"].sort());
     expect([...wide.words].sort()).toEqual([...upright.words].sort());
     expect(wide.words).toEqual(expect.arrayContaining(["REST", "Set 1 complete", "Camera off", "Set 2 of 3 · 10 reps", "Skip rest"]));
   });
@@ -188,6 +189,17 @@ describe("the rest with the phone on its side", () => {
     await render(rest(last));
     expect(screen.getByText(/^Plank · /)).toBeTruthy();
     expect(playing).toHaveBeenLastCalledWith({ key: "plank", libraryId: "plank", picture: exercisePicture("plank", "strength") });
+  });
+
+  it("the camera not on yet in this workout: it starts when the rest ends, not again", async () => {
+    const run = resting(...FOLLOWED);
+    const byHand: WorkoutRun = { ...run, follow: undefined };
+    await render(rest(byHand));
+    expect(screen.getByText("The camera starts when the rest ends.")).toBeTruthy();
+    const seen: WorkoutRun = { ...byHand, done: byHand.done.map((d) => ({ ...d, counted: "camera" as const })) };
+    await cleanup();
+    await render(rest(seen));
+    expect(screen.getByText("The camera starts again when the rest ends.")).toBeTruthy();
   });
 
   it("paused, it says so and offers Resume, both ways", async () => {

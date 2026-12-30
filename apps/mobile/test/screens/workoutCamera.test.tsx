@@ -1488,6 +1488,8 @@ describe("the phone on its side, from the first set to the last", () => {
     expect(screen.getByText(RESUMES_WORDS)).toBeTruthy();
     expect(whole()).toBe("contain");
     await settle(20);
+    // As on a phone: whether the camera is allowed is known only a moment after the next set has begun (round one, H2).
+    camera.late = true;
     await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
     await settle(20);
@@ -1518,8 +1520,17 @@ describe("the phone on its side, from the first set to the last", () => {
     expect(screen.queryByText(RESUMES_WORDS)).toBeNull();
     await settle(20);
     expect(screenTurn.asked).toEqual(["left"]);
+    // Everything the upright rest does, which here is the workout's own page, the wide one does too, on itself or in its box (round one, T3).
+    const labels = () => screen.getAllByRole("button").map((b) => String(b.props.accessibilityLabel));
+    const onWide = labels();
+    await fireEvent.press(screen.getByRole("button", { name: "Rest, reps, pause" }));
+    const wideAll = new Set([...onWide, ...labels()]);
+    await fireEvent.press(screen.getByTestId("rest-box-close"));
     // Picked up and stood upright in the rest: the page it always was, with the rest's own buttons; laid down again, the wide one.
     await shown(UPRIGHT);
+    const SAME: Record<string, string> = { "Pause workout": "Pause", "End workout": "End" };
+    expect(labels().length).toBeGreaterThan(6);
+    expect(labels().filter((l) => !wideAll.has(SAME[l] ?? l))).toEqual([]);
     expect(screen.queryByTestId("camera-rest")).toBeNull();
     expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeTruthy();
     await settle(20);

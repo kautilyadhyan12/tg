@@ -72,10 +72,10 @@ describe("the worst thing: nobody is told to turn a phone that would then hold l
     for (const { p, aspect } of frames) expect([turnedHolds(p, "whole", aspect), turnedHolds(p, "whole", 0.75)]).toEqual([false, false]);
   });
 
-  it("his shoulders past the side of an upright phone's, as the model really reads it: in every picture that lacks them", () => {
+  it("his shoulders past the side of an upright phone's, as the model really reads it: in nine of ten pictures that lack them, the rest leaving no room to move", () => {
     const lacking = cut("cut_floor_near").filter(({ p }) => !inPicture(p, "upper"));
     expect(lacking.length).toBeGreaterThan(90);
-    expect(lacking.filter(({ p, aspect }) => turnedHolds(p, "upper", aspect))).toHaveLength(lacking.length);
+    expect(lacking.filter(({ p, aspect }) => turnedHolds(p, "upper", aspect)).length).toBeGreaterThan(lacking.length * 0.9);
   });
 
   it("a burpee cut off at the side: never in a picture that has all of him, nor where his feet lie further out than a turned phone's reaches", () => {
@@ -103,6 +103,8 @@ describe("the rule, part by part", () => {
     ["the feet past one side", lying(0.2, 1.1, 0.5), 0.75, true],
     ["the feet further out than the turned picture reaches", lying(0.2, 1.3, 0.5), 0.75, false],
     ["lying so low that the turned picture ends above them", lying(-0.1, 1.1, 0.95), 0.75, false],
+    ["inside the turned picture, with a tenth of its height over them", lying(-0.1, 1.1, 0.21), 0.75, true],
+    ["inside it, with less room than that to move", lying(-0.1, 1.1, 0.19), 0.75, false],
     ["the phone on its side already", lying(-0.1, 1.1, 0.5), 4 / 3, false],
     ["a square picture, which turning does not change", lying(-0.1, 1.1, 0.5), 1, false],
     ["the feet inside the picture's edge, which the model says are not there", lying(0.05, 0.95, 0.5, 0.2), 0.75, false],

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { exerciseCameraSchema, wideExercisesSchema, type MovementFrame, type SeenPoint } from "@app/shared/movement";
 import { describe, expect, it } from "vitest";
-import { VIDEOS_OF, WIDE, exercisesOf, isWide, shapeOf, videosOf, widthForHeight } from "../scripts/bodyShape.js";
+import { STANDS, VIDEOS_OF, WIDE, exercisesOf, isWide, onFeet, shapeOf, videosOf, widthForHeight } from "../scripts/bodyShape.js";
 import { proofVideos } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
 
@@ -22,8 +22,17 @@ describe("the app's file is what the videos say", () => {
   });
 
   // What anybody would say of them, from outside the numbers: somebody lying down is wide, somebody standing is not.
-  it.each(["decline_sit_up", "weight_plate_sit_up", "close_grip_kettlebell_floor_press", "dumbbell_hip_thrust", "bar_facing_burpee", "hip_extension_45_degree"])("%s, lying or on the hands and feet: wide", (e) => {
+  it.each(["decline_sit_up", "weight_plate_sit_up", "close_grip_kettlebell_floor_press", "dumbbell_hip_thrust", "flat_bench_press_medium_grip", "hip_extension_45_degree"])("%s, lying: wide", (e) => {
     expect(shapes.find((s) => s.exercise === e)?.ratio ?? 0).toBeGreaterThan(WIDE);
+    expect(shapes.filter(isWide).map((s) => s.exercise)).toContain(e);
+  });
+  // Round one's H1: turned, the lower picture loses him each time he stands.
+  it("the burpee, wide as he lies and standing up in every rep: never", () => {
+    const burpee = shapes.find((s) => s.exercise === "bar_facing_burpee");
+    expect(burpee?.ratio ?? 0).toBeGreaterThan(WIDE);
+    expect(burpee?.onFeet ?? 0).toBeGreaterThan(STANDS * 2);
+    expect(shapes.filter(isWide).map((s) => s.exercise)).not.toContain("bar_facing_burpee");
+    expect(shapes.filter(isWide).filter((s) => (s.onFeet ?? 1) > STANDS / 2)).toEqual([]);
   });
   it.each(["squat", "barbell_back_squat", "conventional_barbell_deadlift", "barbell_overhead_press", "barbell_curl", "calf_raise", "barbell_split_jerk", "two_handed_kettlebell_swing", "bent_over_barbell_row", "barbell_forward_lunge"])("%s, standing: never", (e) => {
     expect(shapes.find((s) => s.exercise === e)?.ratio ?? 9).toBeLessThan(0.8);
@@ -75,10 +84,25 @@ describe("how wide for how tall", () => {
   it("one frame's wrong guess is no part of it", () => {
     expect(widthForHeight(many(100, (i) => frame(i, i === 40 ? [0, 1, 0.4, 0.6] : [0.4, 0.6, 0.4, 0.6], 1)))).toBeCloseTo(1);
   });
+  it("on their feet: the ankles under the shoulders, and not sitting up from the floor; nobody there says nothing", () => {
+    /** The shoulders at one place and the ankles at another, in a square picture. */
+    const body = (t: number, shoulders: readonly [number, number], ankles: readonly [number, number], present = 0.99): MovementFrame => ({
+      t,
+      aspect: 1,
+      down: null,
+      people: [{ points: Array.from({ length: 33 }, (_, i): SeenPoint => [...(i < 23 ? shoulders : ankles), 0, 0.99, present]), world: null }],
+    });
+    expect(onFeet(many(10, (i) => body(i, [0.5, 0.2], [0.55, 0.9])))).toBe(1);
+    expect(onFeet(many(10, (i) => body(i, [0.3, 0.5], [0.8, 0.8])))).toBe(0);
+    expect(onFeet(many(10, (i) => body(i, i < 4 ? [0.5, 0.2] : [0.1, 0.8], [0.55, 0.9])))).toBeCloseTo(0.4);
+    expect(onFeet(many(10, (i) => body(i, [0.5, 0.2], [0.55, 0.9], 0.1)))).toBeNull();
+  });
   it("a body off the picture in most frames, or not there, says nothing; and nothing is never wide", () => {
     expect(widthForHeight(many(50, (i) => frame(i, [-0.2, 0.8, 0.4, 0.6], 1)))).toBeNull();
     expect(widthForHeight(many(50, (i) => frame(i, [0.2, 0.8, 0.4, 0.6], 1, 0.1)))).toBeNull();
-    expect(isWide({ exercise: "x", ratio: null, people: 0, videos: [] })).toBe(false);
-    expect([isWide({ exercise: "x", ratio: 1.09, people: 1, videos: [] }), isWide({ exercise: "x", ratio: 1.1, people: 1, videos: [] })]).toEqual([false, true]);
+    const says = (ratio: number | null, stood: number | null): boolean => isWide({ exercise: "x", ratio, onFeet: stood, people: 1, videos: [] });
+    expect([says(null, 0), says(1.09, 0), says(1.1, 0)]).toEqual([false, false, true]);
+    // On their feet in over a tenth of it, or nobody can say: never.
+    expect([says(2, 0.1), says(2, 0.11), says(2, null)]).toEqual([true, false, false]);
   });
 });

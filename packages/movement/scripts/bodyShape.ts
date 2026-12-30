@@ -3,7 +3,8 @@
 // laid on its side when it is wider than it is tall, and exactly then. So an exercise whose body is clearly wider than it is tall is
 // one for which a phone turned on its side holds more of somebody it cuts off at the sides; the camera screen says so to nobody else.
 // The answer is kept in `wide-exercises.json`, which the app reads; `body-shape` writes it, and bodyShape.test.ts holds it to the videos.
-import type { MovementFrame } from "@app/shared/movement";
+// Nor to somebody who stands up within the rep (a burpee): turned, the picture is lower, and they would run out of it each time.
+import { KP, type MovementFrame, type SeenPoint } from "@app/shared/movement";
 import { LIMITS } from "../src/index.js";
 import type { ProofVideo } from "./movementCheck.js";
 import { median } from "./middle.js";
@@ -107,6 +108,9 @@ export const VIDEOS_OF: Readonly<Record<string, readonly string[]>> = {
 /** A body this many times wider than it is tall is wide: a phone turned on its side then holds all of it from a tenth nearer or more.
  *  Under it either way holds it from about as near, and turning would mend nothing. */
 export const WIDE = 1.1;
+/** On their feet in more of the set than this, they stand up within the rep. A burpee is, in 27 to 49 of 100 pictures; every other wide
+ *  exercise in none, or 3 where the video begins before he lies down (measured 2026-12-30). */
+export const STANDS = 0.1;
 /** Running off the picture in more of its frames than this, a video shows too little of the body to measure it by. */
 const OFF_MOST = 0.5;
 /** The body's extent leaves out this share of its points at each end: one frame's wrong guess is no part of it. */
@@ -138,10 +142,30 @@ export function widthForHeight(frames: readonly MovementFrame[]): number | null 
   return tall > 0 ? (at(xs, 1 - ENDS) - at(xs, ENDS)) / tall : null;
 }
 
+/** The share of the set they are on their feet: the ankles under the shoulders, at least twice as far down as aside. Null where the model
+ *  never has both. */
+export function onFeet(frames: readonly MovementFrame[]): number | null {
+  let read = 0;
+  let on = 0;
+  for (const f of frames) {
+    const p = f.people[0]?.points ?? [];
+    const middle = (a: SeenPoint | undefined, b: SeenPoint | undefined): { x: number; y: number } | null =>
+      a === undefined || b === undefined || a[4] < LIMITS.sure || b[4] < LIMITS.sure ? null : { x: ((a[0] + b[0]) / 2) * f.aspect, y: (a[1] + b[1]) / 2 };
+    const shoulders = middle(p[KP.left_shoulder], p[KP.right_shoulder]);
+    const ankles = middle(p[KP.left_ankle], p[KP.right_ankle]);
+    if (shoulders === null || ankles === null) continue;
+    read += 1;
+    if (ankles.y - shoulders.y > 2 * Math.abs(ankles.x - shoulders.x)) on += 1;
+  }
+  return read === 0 ? null : on / read;
+}
+
 export interface BodyShape {
   readonly exercise: string;
   /** The middle of its people's, each the middle of their own videos; null where no video holds the whole body. */
   readonly ratio: number | null;
+  /** How much of the set they are on their feet, the middle of its people's as the ratio is; null where no video says. */
+  readonly onFeet: number | null;
   readonly people: number;
   readonly videos: readonly string[];
 }
@@ -160,16 +184,19 @@ export const videosOf = (exercise: string, videos: readonly ProofVideo[]): Proof
 
 export function shapeOf(exercise: string, videos: readonly ProofVideo[]): BodyShape {
   const people = new Map<string, number[]>();
+  const feet = new Map<string, number[]>();
   const read: string[] = [];
   for (const v of videosOf(exercise, videos)) {
     const ratio = widthForHeight(v.video.frames);
     if (ratio === null) continue;
+    const stood = onFeet(v.video.frames);
+    if (stood !== null) feet.set(v.entry.person, [...(feet.get(v.entry.person) ?? []), stood]);
     read.push(v.video.label);
     people.set(v.entry.person, [...(people.get(v.entry.person) ?? []), ratio]);
   }
-  const each = [...people.values()].map((r) => median(r));
-  return { exercise, ratio: each.length === 0 ? null : median(each), people: people.size, videos: read };
+  const middle = (of: ReadonlyMap<string, number[]>): number | null => (of.size === 0 ? null : median([...of.values()].map((r) => median(r))));
+  return { exercise, ratio: middle(people), onFeet: middle(feet), people: people.size, videos: read };
 }
 
-/** Clearly wider than tall. Unsure is never wide: nothing is then said of turning the phone. */
-export const isWide = (s: BodyShape): boolean => s.ratio !== null && s.ratio >= WIDE;
+/** Clearly wider than tall, and never on their feet in it. Unsure is never wide: nothing is then said of turning the phone. */
+export const isWide = (s: BodyShape): boolean => s.ratio !== null && s.ratio >= WIDE && s.onFeet !== null && s.onFeet <= STANDS;

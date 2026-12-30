@@ -12,7 +12,7 @@ const videos = proofVideos(MOVEMENT_VIDEOS.filter((v) => v.movement !== null));
 const shapes = Object.keys(VIDEOS_OF)
   .map((e) => shapeOf(e, videos))
   .sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));
-for (const s of shapes) console.log(`${isWide(s) ? "WIDE" : "    "}  ${s.ratio === null ? "  - " : s.ratio.toFixed(2)}  ${s.exercise.padEnd(40)} ${String(s.people)} people, ${String(s.videos.length)} videos`);
+for (const s of shapes) console.log(`${isWide(s) ? "WIDE" : "    "}  ${s.ratio === null ? "  - " : s.ratio.toFixed(2)}  on their feet ${s.onFeet === null ? "  - " : s.onFeet.toFixed(2)}  ${s.exercise.padEnd(40)} ${String(s.people)} people, ${String(s.videos.length)} videos`);
 if (process.argv.includes("--write")) {
   const file = join(import.meta.dirname, "../wide-exercises.json");
   writeFileSync(file, `${JSON.stringify(shapes.filter(isWide).map((s) => s.exercise).sort(), null, 2)}\n`);

@@ -2,7 +2,7 @@ import type { Say } from "@app/movement";
 import type { SavedSet, WorkoutRun } from "@app/shared";
 import { useCameraPermissions } from "expo-camera";
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Linking, ScrollView, StatusBar, StyleSheet, View } from "react-native";
+import { AppState, Linking, Pressable, ScrollView, StatusBar, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cameraFor, cameraLocked, coaches, setUpOf, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, type FollowPress } from "../../camera/followAlong";
@@ -326,7 +326,8 @@ export const WorkoutCameraSet = memo(
     }, [refused, of, press]);
     // Until the phone has said so (a moment), and where it has not: no camera screen, which would open the camera and, taken away
     // again, cut off what the coach is saying (the re-check's N1).
-    if (refused || (counting && permission === null)) return <View style={styles.page} />;
+    if (refused) return <View style={styles.page} />;
+    if (counting && permission === null) return <PhoneAsked />;
     if (camera === null || PoseCameraView === null) return <CameraGone of={of} press={props.press} />;
     // One screen for one set: the next set, begun with no rest, gets its own, with its box shut and nothing of the set before
     // still on its way. Reset set keeps the screen, and its box open, and changes the set's name (`of`).
@@ -335,6 +336,14 @@ export const WorkoutCameraSet = memo(
   },
   (a, b) => cameraKey(a.run) === cameraKey(b.run) && a.sound === b.sound && a.units === b.units && a.press === b.press && a.keep === b.keep && a.onEnd === b.onEnd,
 );
+
+/** The moment before the phone says whether its camera may be used: an empty page that keeps the screen turned as the rest before it left
+ *  it, and the phone's clock off it. */
+function PhoneAsked() {
+  const { onSide } = useWholeScreen();
+  useTurnsWithPhone();
+  return <View style={styles.page}>{onSide ? <StatusBar hidden /> : null}</View>;
+}
 
 /** No camera for this exercise on this phone (a copy without its module, or an exercise the app no longer counts): the set
  *  goes on by hand, as when the camera stops. */
@@ -645,7 +654,7 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
  *  and its form score, what comes next. Its box: the rest longer or shorter, the set just done put right, Pause, Sound and End. It turns
  *  with the phone (53q-ii, as drawn): on its side the time and the set stand at the left, the clip, whole, what comes next and the
  *  buttons at the right. */
-export function CameraRest({ run, last, units, sound, press, onEnd }: { run: WorkoutRun; last: SavedSet; units: Units; sound: SoundSwitch; press: (p: Press) => void; onEnd: () => void }) {
+export function CameraRest({ run, last, units, sound, press, onEnd, onPutAway }: { run: WorkoutRun; last: SavedSet; units: Units; sound: SoundSwitch; press: (p: Press) => void; onEnd: () => void; onPutAway: () => void }) {
   const insets = useSafeAreaInsets();
   const whole = useWholeScreen();
   const side = whole.onSide;
@@ -734,7 +743,13 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
           {/* As on the camera's own screen, whose place this takes: the phone's clock would come and go with each set. */}
           <StatusBar hidden />
           <View style={[styles.restPanel, { width: sizes.panel }]}>
-            {timer}
+            <View style={styles.restClock}>
+              {timer}
+              {/* As on the workout's own page, which this is in the place of after a set followed or counted by hand. */}
+              <Pressable accessibilityRole="button" accessibilityLabel="Put workout away" onPress={onPutAway} style={styles.putAway} hitSlop={4}>
+                <Icon name="down" size={24} colour="text" />
+              </Pressable>
+            </View>
             {set}
             <View style={styles.grow} />
             {cameraOff}
@@ -849,6 +864,8 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.bold, letterSpacing: 1.54 },
   restTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
   restTimer: { gap: 8 },
+  restClock: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
+  putAway: { width: sizes.press, height: sizes.press, borderRadius: sizes.round, alignItems: "center", justifyContent: "center", backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
   cameraOff: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 },
   clip: { flex: 1, overflow: "hidden" },
   melt: { position: "absolute", left: 0, right: 0, height: 32 },

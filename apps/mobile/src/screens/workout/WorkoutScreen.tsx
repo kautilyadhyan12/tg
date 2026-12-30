@@ -297,7 +297,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   if (restOf !== null) {
     return (
       <View style={styles.page}>
-        <CameraRest run={run} last={restOf} units={units} sound={sound} press={press} onEnd={askEnd} />
+        <CameraRest run={run} last={restOf} units={units} sound={sound} press={press} onEnd={askEnd} onPutAway={onPutAway} />
         {endSheet}
       </View>
     );

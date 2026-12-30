@@ -5069,23 +5069,27 @@ stand it, on no page, in no rest and by no voice, but in the one line below.
   the first set to the last; it is upright again as the workout leaves them. A rest before a followed set is, upright, the workout's own
   page as before, and on its side the wide rest. Screens used in the hand (the question, a set counted by hand, the results) stay upright.
 - **On its side** (Kd's drawings): the rest has the time and the set at the left, the clip, what comes next and the buttons at the right;
-  Follow along has the timer and its buttons at the left and the clip from the phone's top to its foot beside them. Every word and button
-  upright has is there. The rest says what the next set is: the camera again, or Follow along again. Its clip, both
+  Follow along has the timer and its buttons at the left and the clip from the phone's top to its foot beside them. Every button upright
+  has is there, on the screen or in its box, Put workout away too; the workout's name and time, and the heart rate of somebody with a
+  monitor, stand on the workout's own page alone, never on a camera's screen or rest. The moment a phone takes to say its camera may be used
+  keeps the screen as it is turned. The rest says what the next set is: the camera, again or for the first time, or Follow along again. Its clip, both
   ways up, is the exercise that comes next: the same one while sets of it are left, the next one once they are done (Kd, 2026-12-30). **The clip is always shown whole**, 9 by 16 or 16 by 9, its own wall and floor running on to the sides (41 of the
   Library's clips are tall and 47 wide).
 - **The one line: "Move the phone back, or turn it on its side."** It takes the place of "Move the phone back until ..." only where all of
   this holds for 2 s, 8 s after the phone stood: the phone stands upright; the exercise's body lies wide; what the exercise needs is cut
-  off at the picture's sides and nothing of it below or above; and the phone turned where it stands would hold all of it (`turnedHolds`,
-  `packages/movement/src/body/inPicture.ts`). Once a set, and nothing after it but the usual lines. A sit-up whose ends are cut off a
+  off at the picture's sides and nothing of it below or above; and the phone turned where it stands would hold all of it, with a tenth of its picture's
+  height to spare over and under them, since the set moves them (`turnedHolds`, `packages/movement/src/body/inPicture.ts`). Once a set, and nothing after it but the usual lines. A sit-up whose ends are cut off a
   little still counts, and hears nothing.
 - **Which exercises lie wide** is worked out from their real videos, never typed: how wide the whole body lies for how tall over the set, the
-  middle of each person's videos, then of the people; 1.1 or more is wide (from there a turned phone stands a tenth nearer, or more). A
+  middle of each person's videos, then of the people; 1.1 or more is wide (from there a turned phone stands a tenth nearer, or more). Not one whose people stand up within the rep, on their
+  feet in over a tenth of the set (the burpee, 27 to 49 in 100 pictures): a turned phone's lower picture loses them each time. A
   video whose body runs off the picture in half its frames measures nothing. `body-shape --write` puts them into
   `packages/movement/wide-exercises.json`, which the app reads; `bodyShape.test.ts` holds the file to the videos and is red for a camera
-  file whose videos are not named (`VIDEOS_OF`). Twelve on 2026-12-30, one of them counted by hand.
+  file whose videos are not named (`VIDEOS_OF`). Eleven on 2026-12-30, one of them counted by hand.
 - **Measured:** four of Kd's sets, six crops, as a phone standing too near sees them, read by the phone's own model: a part past the picture's
   side is put past it, and feet under the picture under it. Over every exercise's sets, seen from 75 places each, wherever the rule says turned
-  the turned picture holds every part (`turnedHolds.test.ts`).
+  the turned picture holds every part (`turnedHolds.test.ts`). And over the whole set, counted as the app counts it: told from 261 places,
+  the turned phone counted more reps than the upright one in 104, as many in 157 and fewer in none (`setUpGuide.test.ts`).
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

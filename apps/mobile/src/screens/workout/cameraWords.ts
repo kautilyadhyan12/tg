@@ -19,6 +19,8 @@ export const COUNT_MANUALLY = "Count manually";
 export const OPEN_SETTINGS = "Open settings";
 /** The rest after a camera set, where the next set is the camera's too. */
 export const RESUMES_WORDS = "The camera starts again when the rest ends.";
+/** The same where no set of this workout was the camera's yet (Start with camera pressed on an exercise it did not count). */
+export const STARTS_WORDS = "The camera starts when the rest ends.";
 /** The same where the next set is followed with the clip, as the one before it was (`complete` in workoutRun.ts). */
 export const FOLLOWS_WORDS = "Follow along starts again when the rest ends.";
 /** The button that opens the rest's box. */
@@ -62,6 +64,6 @@ export function restWords(r: WorkoutRun, last: SavedSet, units: Units): { eyebro
     doneLabel: last.measuredIn === "time" ? "Seconds" : "Reps",
     form: last.measuredIn === "reps" ? setFormScore(last.camera?.summary?.repScores ?? []) : null,
     next: exercise.exercise === last.exercise ? line : `${exercise.name} · ${line}`,
-    resumes: r.way !== "camera" ? null : r.follow === true ? FOLLOWS_WORDS : RESUMES_WORDS,
+    resumes: r.way !== "camera" ? null : r.follow === true ? FOLLOWS_WORDS : r.done.some((s) => s.counted === "camera") ? RESUMES_WORDS : STARTS_WORDS,
   };
 }

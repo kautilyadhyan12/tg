@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readKept } from "../../../packages/movement/scripts/bodyCheck";
 import { exercisesOf } from "../../../packages/movement/scripts/bodyShape";
+import { turnedHolds } from "../../../packages/movement/src/index";
 import { proofVideos, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { readFiles } from "../../../packages/movement/scripts/voiceLines";
@@ -227,9 +228,76 @@ describe("turning the phone, said to nobody but whom it would help (53q-ii)", ()
       return spoken === 1 && shown;
     })).map((e) => e.key);
     // The presses and the fly, filmed from the feet, have their arms past the sides here and nothing else, never still: the floor press
-    // from its side is the next test's. The burpee's reps count all the same.
+    // from its side is a test of its own below.
     expect(heard(0.15)).toEqual(["weighted-sit-up", "decline-sit-up", "dumbbell-hip-thrust", "hip-extension", "seated-cable-row"]);
     expect(heard(0.05)).toEqual([]);
+  }, 60_000);
+
+  // Round one's H1 and T2: one picture is not the set. Turned, the picture is lower, and the set moves them up and down in it. So the whole set
+  // is counted both ways, as the app counts it: nobody in the picture, then them still in it, told, then their set.
+  it("told to turn, the turned phone counts as many of their reps as the upright one, or more: every wide exercise, from near and far, high and low", () => {
+    let more = 0;
+    let same = 0;
+    const fewer: string[] = [];
+    for (const e of CAMERA_EXERCISES.filter((x) => setUpOf(x).wide === true)) {
+      for (const v of VIDEOS.filter((x) => of(x).includes(e))) {
+        const frames = v.video.frames.filter((_, i) => i % 3 === 0);
+        const parts = frames.flatMap((f) => f.people.slice(0, 1).flatMap((p) => [KP.left_shoulder, KP.right_shoulder, KP.left_ankle, KP.right_ankle].flatMap((i) => (p.points[i] === undefined ? [] : [{ x: p.points[i][0] * f.aspect, y: p.points[i][1] }]))));
+        const [l, r] = [Math.min(...parts.map((q) => q.x)), Math.max(...parts.map((q) => q.x))];
+        const height = (Math.min(...parts.map((q) => q.y)) + Math.max(...parts.map((q) => q.y))) / 2;
+        for (const past of [0, 0.05, 0.1, 0.15, 0.2]) {
+          for (const up of [-0.3, -0.15, 0, 0.15, 0.3]) {
+            const wide = (r - l) / (1 + 2 * past);
+            const tall = wide / 0.75;
+            const seenBy = (across: number, down: number): MovementFrame[] =>
+              frames.map((f) => ({ ...f, aspect: across / down, people: f.people.map((p) => ({ ...p, points: p.points.map(([x, y, ...rest]) => [(x * f.aspect - (l + r) / 2) / across + 0.5, (y - height - up * tall) / down + 0.5, ...rest] as (typeof p.points)[number]) })) }));
+            const upright = seenBy(wide, tall);
+            const turned = seenBy(tall, wide);
+            for (const share of [0.1, 0.35, 0.6, 0.85]) {
+              const at = Math.floor(share * (frames.length - 1));
+              if (upright[at]?.people[0] === undefined || !turnedHolds(upright[at].people[0], e.needs, 0.75)) continue;
+              const counted = (set: readonly MovementFrame[]): { told: boolean; reps: number } => {
+                const still = set[at];
+                if (still === undefined) throw new Error("no picture");
+                const all = [...Array.from({ length: 70 }, () => ({ ...still, people: [] })), ...Array.from({ length: 35 }, () => still), ...set].map((f, i) => ({ ...f, t: i * 100 }));
+                const { said, views } = play(e, all);
+                return { told: said.some((x) => x.words === TURN), reps: views.at(-1)?.w.reps ?? 0 };
+              };
+              const before = counted(upright);
+              if (!before.told) continue;
+              const after = counted(turned);
+              if (after.reps > before.reps) more += 1;
+              else if (after.reps === before.reps) same += 1;
+              else fewer.push(`${e.key} ${v.video.label}, ${String(past)} past, ${String(up)} up, at ${String(share)}: ${String(before.reps)} upright, ${String(after.reps)} turned`);
+            }
+          }
+        }
+      }
+    }
+    expect(fewer).toEqual([]);
+    // It is said often enough here to mean something, and helps in many of them.
+    expect(more).toBeGreaterThan(80);
+    expect(more + same).toBeGreaterThan(200);
+  }, 120_000);
+
+  // Down on the floor before the camera has read him, as near as a burpee is cut off: turned, the phone would lose him each time he stands.
+  it("a burpee, down on the floor first: never, however near", () => {
+    const burpee = exercise("bar-facing-burpee");
+    const own = VIDEOS.filter((v) => of(v).includes(burpee));
+    expect(own).toHaveLength(4);
+    const told = own.flatMap((v) => [0.02, 0.05, 0.1, 0.15].flatMap((past) => {
+      const frames = near(v, 0.75, past);
+      const across = (f: MovementFrame): number => {
+        const xs = (f.people[0]?.points ?? []).map((p) => p[0]);
+        return Math.max(...xs) - Math.min(...xs);
+      };
+      const down = frames.filter((f) => f.people.length > 0).reduce((a, b) => (across(b) > across(a) ? b : a));
+      const still = Array.from({ length: 101 }, (_, i): MovementFrame => ({ ...down, t: i * 100, people: i < 70 ? [] : down.people }));
+      const set = looped(frames, 10_000).map((f) => ({ ...f, t: f.t + 10_100 }));
+      const { said, views } = play(burpee, [...still, ...set]);
+      return said.some((s) => s.words === TURN) || views.some(({ w }) => w.advice === TURN) ? [`${v.video.label} ${String(past)}`] : [];
+    }));
+    expect(told).toEqual([]);
   }, 60_000);
 
   it("a floor press his shoulders cut off at the side, as the phone's own model reads it: told once, after where the phone goes, and shown", () => {
@@ -251,7 +319,7 @@ describe("turning the phone, said to nobody but whom it would help (53q-ii)", ()
 
   it("the wide exercises are the ones their videos say, and each stands still: its phone is what moves", () => {
     const wide = CAMERA_EXERCISES.filter((e) => setUpOf(e).wide === true);
-    expect(wide.map((e) => e.key).sort()).toEqual(["bar-facing-burpee", "decline-dumbbell-chest-fly", "decline-sit-up", "dumbbell-hip-thrust", "flat-bench-press-close-grip", "flat-bench-press-medium-grip", "flat-bench-press-wide-grip", "hip-extension", "kettlebell-floor-press", "seated-cable-row", "weighted-sit-up"]);
+    expect(wide.map((e) => e.key).sort()).toEqual(["decline-dumbbell-chest-fly", "decline-sit-up", "dumbbell-hip-thrust", "flat-bench-press-close-grip", "flat-bench-press-medium-grip", "flat-bench-press-wide-grip", "hip-extension", "kettlebell-floor-press", "seated-cable-row", "weighted-sit-up"]);
     expect(wide.filter((e) => e.spot !== "fixed")).toEqual([]);
   });
 });
