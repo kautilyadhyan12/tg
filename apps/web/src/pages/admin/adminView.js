@@ -271,6 +271,12 @@ export function clueLines(clues) {
   });
 }
 
+// ── Businesses by their owner (14b) ──────────────────────────────────────────
+
+const businesses = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'business' : 'businesses'}`;
+/** "2 businesses", or "1 of 2 businesses shown" while a search, a filter or the first five leave some out. */
+export const ownedWords = (owner) => (owner.businesses.length < owner.total ? `${owner.businesses.length.toLocaleString('en')} of ${businesses(owner.total)} shown` : businesses(owner.total));
+
 const days = (n) => `${String(n)} ${n === 1 ? 'day' : 'days'}`;
 
 /** What a picked last day will do, before it is saved: "It will end on 28 Jan 2027, 16 days later than now." */

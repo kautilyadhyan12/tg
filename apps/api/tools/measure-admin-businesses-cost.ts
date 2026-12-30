@@ -90,8 +90,9 @@ try {
     console.log(`${said}: ${what}; whole median ${median(whole)} ms; the server's own work (answering nobody) ${((used.user + used.system) / 1000 / READS).toFixed(1)} ms each`);
   };
   const page = async (query: Parameters<typeof listBusinesses>[1]) => {
-    const { businesses } = await listBusinesses(deps, query);
-    return `${String(businesses.length)} businesses, ${String(businesses.reduce((n, b) => n + b.members, 0))} members counted`;
+    const { owners } = await listBusinesses(deps, query);
+    const businesses = owners.flatMap((o) => o.businesses);
+    return `${String(owners.length)} owners, ${String(businesses.length)} businesses, ${String(businesses.reduce((n, b) => n + b.members, 0))} members counted`;
   };
   const total = await businessesSummary(deps);
   console.log(`businesses in this database: ${String(total.everyone)}`);
@@ -103,7 +104,7 @@ try {
   await measure("the counts", async () => JSON.stringify(await businessesSummary(deps)));
   const admin = people[0] ?? "";
   const gym = gyms[0] ?? "";
-  let seen = (await listBusinesses(deps, { search: "Measure Gym 1", plan: "trial" })).businesses.find((b) => b.id === gym);
+  let seen = (await listBusinesses(deps, { search: "Measure Gym 1", plan: "trial" })).owners.flatMap((o) => o.businesses).find((b) => b.id === gym);
   await measure("a new last day, on a full business", async (k) => {
     if (seen?.plan.kind !== "trial" || seen.plan.lastDay === null) throw new Error("not on a free trial");
     const lastDay = new Date(Date.now() + (30 + k) * 86_400_000).toISOString().slice(0, 10);

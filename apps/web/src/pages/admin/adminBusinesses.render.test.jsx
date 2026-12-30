@@ -2,7 +2,7 @@
 // `apps/api/test/admin.businesses.test.ts`; here, that a press names the business it was made under, says what it will do
 // before it is saved, and is safe to press again after a lost answer.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 vi.mock('../../api/adminApi', () => ({
   adminService: {
@@ -42,12 +42,18 @@ const business = (name, over = {}) => ({
 const asana = business('Asana Studio');
 const iron = business('Iron Temple', { members: 1180, plan: { kind: 'paying', state: 'renews', on: '2027-02-01' }, give: null });
 const fit = business('Fit Hub', { plan: { kind: 'ended', on: '2026-11-19', paid: 'never' }, give: 'again', ownerName: null, ownerEmail: null });
+/** Businesses as the server groups them: each owner once, with their own. */
+const owned = (...groups) => ({
+  owners: groups.map(({ id = 'o1', name = 'Maya Rao', email = 'maya@example.com', joinedAt = '2026-11-03T09:00:00.000Z', blocked = false, businesses, total = businesses.length }) => ({ id, name, email, joinedAt, blocked, total, businesses })),
+  next: null,
+});
+const gone = { id: 'o2', name: null, email: null, joinedAt: null };
 const lost = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
 const refused = (error, message) => Object.assign(new Error(message), { response: { status: 409, data: { error, message } } });
 const onShut = vi.fn();
 
 beforeEach(() => {
-  vi.mocked(adminService.businesses).mockResolvedValue({ businesses: [asana, iron, fit], next: null });
+  vi.mocked(adminService.businesses).mockResolvedValue(owned({ businesses: [asana, iron] }, { ...gone, businesses: [fit] }));
   vi.mocked(adminService.businessesSummary).mockResolvedValue({ everyone: 3, trial: 1, paying: 1, test: 0, ended: 1, none: 0, closed: 0, codesUnused: 3 });
   vi.mocked(adminService.trialCodes).mockResolvedValue({ codes: [], next: null });
   vi.mocked(adminService.looks).mockResolvedValue({ looks: [], total: 0 });
@@ -58,22 +64,62 @@ afterEach(() => {
 });
 
 describe('Businesses', () => {
-  it('each business with its owner, members and plan; only one on a free trial, or whose trial ended unpaid, has a button for it, and each can be closed', async () => {
+  it('each owner once, with who they are and how many they own, over their businesses with members and plan; only one on a free trial, or whose trial ended unpaid, has a button for it, and each can be closed', async () => {
     render(<AdminBusinesses onShut={onShut} />);
     await screen.findByText('Asana Studio', {}, SLOW);
-    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).filter((r) => within(r).queryAllByRole('cell').length > 0).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    expect(within(screen.getByRole('table')).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['Maya Raomaya@example.comJoined 3 Nov 20262 businesses', 'Account deleted1 business']);
+    // Each business is under its own owner.
+    expect(screen.getByText('Iron Temple').closest('tbody').textContent).toContain('Maya Rao');
+    expect(screen.getByText('Fit Hub').closest('tbody').textContent).not.toContain('Maya Rao');
     expect(rows).toEqual([
-      ['Asana StudioAustin', 'Maya Raomaya@example.com', '28 Dec 2026', '42', 'Free trial, ends 12 Jan 2027', 'Add daysClose'],
-      ['Iron TempleAustin', 'Maya Raomaya@example.com', '28 Dec 2026', '1,180', 'Paying, next payment 1 Feb 2027', 'Close'],
-      ['Fit HubAustin', 'Account deleted', '28 Dec 2026', '42', 'Ended 19 Nov 2026, never paid', 'Start trial againClose'],
+      ['Asana StudioAustin', '28 Dec 2026', '42', 'Free trial, ends 12 Jan 2027', 'Add daysClose'],
+      ['Iron TempleAustin', '28 Dec 2026', '1,180', 'Paying, next payment 1 Feb 2027', 'Close'],
+      ['Fit HubAustin', '28 Dec 2026', '42', 'Ended 19 Nov 2026, never paid', 'Start trial againClose'],
     ]);
     const filters = within(screen.getByRole('group', { name: 'Show businesses by plan' })).getAllByRole('button').map((b) => b.textContent);
     // Test mode and Closed are offered once there is one.
     expect(filters).toEqual(['All3', 'Free trial1', 'Paying1', 'Ended1', 'Not started0']);
-    vi.mocked(adminService.businesses).mockResolvedValue({ businesses: [], next: null });
+    vi.mocked(adminService.businesses).mockResolvedValue(owned());
     fireEvent.click(screen.getByRole('button', { name: /^Not started/ }));
     expect(await screen.findByText('Every business has started its free trial or a plan.', {}, SLOW)).toBeTruthy();
     expect(adminService.businesses).toHaveBeenLastCalledWith({ search: '', plan: 'none' });
+  });
+
+  it('an owner with some left out says how many, and Show all brings every one of theirs, that owner\'s alone; one that cannot be read says so', async () => {
+    const zen = business('Zen Loft', { give: null, plan: { kind: 'none' } });
+    vi.mocked(adminService.businesses).mockResolvedValue(owned({ businesses: [asana], total: 2 }, { id: 'o3', name: 'Leo Singh', email: 'leo@example.com', blocked: true, businesses: [zen] }));
+    render(<AdminBusinesses onShut={onShut} />);
+    expect(await screen.findByText('1 of 2 businesses shown', {}, SLOW)).toBeTruthy();
+    expect(screen.getByText('Blocked')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: "Show all of Leo Singh's businesses" })).toBeNull();
+    const all = screen.getByRole('button', { name: "Show all of Maya Rao's businesses" });
+    vi.mocked(adminService.businesses).mockRejectedValueOnce(lost());
+    fireEvent.click(all);
+    expect(await screen.findByRole('alert', {}, SLOW)).toBeTruthy();
+    vi.mocked(adminService.businesses).mockResolvedValueOnce(owned({ businesses: [asana, iron] }));
+    fireEvent.click(all);
+    expect(await screen.findByText('Iron Temple', {}, SLOW)).toBeTruthy();
+    expect(adminService.businesses).toHaveBeenLastCalledWith({ owner: 'o1' });
+    expect(screen.getByText('2 businesses')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Zen Loft').closest('tbody').textContent).toContain('Leo Singh');
+  });
+
+  it('Show all answered after a filter was pressed is dropped: the filter shows only its own', async () => {
+    let answer;
+    const slow = new Promise((resolve) => {
+      answer = resolve;
+    });
+    vi.mocked(adminService.businesses).mockImplementation(({ owner }) => (owner ? slow : Promise.resolve(owned({ businesses: [asana], total: 2 }))));
+    render(<AdminBusinesses onShut={onShut} />);
+    fireEvent.click(await screen.findByRole('button', { name: "Show all of Maya Rao's businesses" }, SLOW));
+    expect(screen.getByRole('button', { name: "Show all of Maya Rao's businesses" }).textContent).toBe('Loading…');
+    fireEvent.click(screen.getByRole('button', { name: /^Free trial\d/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: "Show all of Maya Rao's businesses" }).textContent).toBe('Show all'), SLOW);
+    await act(async () => answer(owned({ businesses: [asana, iron] })));
+    expect(screen.queryByText('Iron Temple')).toBeNull();
+    expect(screen.getByText('1 of 2 businesses shown')).toBeTruthy();
   });
 
   it('Add days: the box opens under that business, says what the day will do, saves it for that business alone, and says so there', async () => {
@@ -218,7 +264,7 @@ describe('Free trial codes, at the top of Businesses', () => {
 
   it("under a business whose trial ended: a code for its own owner, nothing to type; none where the owner's account is gone", async () => {
     const zen = business('Zen Yoga', { plan: { kind: 'ended', on: '2026-11-19', paid: 'never' }, give: 'again', ownerEmail: 'omar@example.com' });
-    vi.mocked(adminService.businesses).mockResolvedValue({ businesses: [zen, fit], next: null });
+    vi.mocked(adminService.businesses).mockResolvedValue(owned({ businesses: [zen] }, { ...gone, businesses: [fit] }));
     vi.mocked(adminService.makeSecondTrialCode).mockResolvedValue({ code: 'ABCDE-FGHJK', usableUntil: until, hasAccount: true });
     render(<AdminBusinesses onShut={onShut} />);
     fireEvent.click(await screen.findByRole('button', { name: "Start Zen Yoga's free trial again" }, SLOW));

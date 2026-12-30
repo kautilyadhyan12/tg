@@ -9,7 +9,7 @@ export async function listLooks(deps: BusinessesDeps): Promise<AdminLooksRespons
   const { looks, total } = await repo.openLooks(deps.sql, ADMIN_LOOKS_SHOWN);
   if (looks.length === 0) return { looks: [], total: 0 };
   const [rows, others] = await Promise.all([
-    businesses.listBusinesses(deps.sql, { search: null, kind: null, only: looks.map((l) => l.gymId), after: null, limit: looks.length, now: deps.now() }),
+    businesses.businessesById(deps.sql, looks.map((l) => l.gymId), deps.now()),
     repo.otherBusinesses(deps.sql, [...new Set(looks.flatMap((l) => l.clues.map((c) => c.gymId)))]),
   ]);
   const byId = new Map(rows.map((row) => [row.id, businessOf(row)]));

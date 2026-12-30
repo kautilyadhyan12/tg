@@ -737,7 +737,10 @@ describe("what the rewrite added is the code's own (15b)", () => {
     };
     const lineOf = (whole: string): string | null | undefined => {
       // 14b: a "have a look" warning names a business and the older ones it is like, with the row of the list it is about.
-      const field = whole.replace(/^looks\.business/, "business");
+      // The list is by owner (14b): each with their name, address, day of joining, whether they are blocked, and their businesses.
+      const field = whole.replace(/^(?:looks\.business|owners\.businesses)(?=\.|$)/, "business");
+      if (/^owners\.(?:name|email|joinedAt|blocked)$/.test(field)) return { name: "Name.", email: "Email address.", joinedAt: "Account registration or sign-up date.", blocked }[field.slice("owners.".length)];
+      if (/^owners\.(?:id|total)$/.test(field)) return null;
       if (/^looks(?:\.(?:gymId|name|city|trialStartedOn|clues(?:\.(?:kind|gymId|name|plan))?))?$/.test(field)) return null;
       if (field === "looks.ownerEmail") return "Email address.";
       if (/^(?:took|total|emailed|plan)$/.test(field) || field === "owners") return null;

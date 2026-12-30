@@ -3,6 +3,8 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
 import {
+  ADMIN_OWNER_BUSINESSES_MOST,
+  ADMIN_OWNER_FIRST,
   ADMIN_TRIAL_DAYS_MOST,
   type AdminBusiness,
   type AdminBusinessKind,
@@ -10,6 +12,7 @@ import {
   type AdminBusinessesResponse,
   type AdminBusinessesSummary,
   type AdminBusinessPlan,
+  type AdminOwner,
   closeReasonSchema,
   type AdminTrialDayRequest,
 } from "@app/shared";
@@ -24,7 +27,8 @@ export interface BusinessesDeps {
   now: () => Date;
 }
 
-export const BUSINESSES_PAGE = 50;
+/** Owners a page of the list holds, each with their first ADMIN_OWNER_FIRST businesses. */
+export const OWNERS_PAGE = 25;
 
 function paidState(row: repo.BusinessRow): "renews" | "ends" | "failed" | "starts" {
   if (row.status === "past_due") return "failed";
@@ -76,23 +80,45 @@ export function businessOf(row: repo.BusinessRow): AdminBusiness {
   };
 }
 
+/** Businesses by their owner (Kd, 2026-12-30), a page of owners at a time; or, by `owner`, all of one owner's. */
 export async function listBusinesses(deps: BusinessesDeps, query: AdminBusinessesQuery): Promise<AdminBusinessesResponse> {
-  const rows = await repo.listBusinesses(deps.sql, {
-    search: query.search ?? null,
-    kind: query.plan ?? null,
-    only: null,
-    after: parseCursor(query.after),
-    limit: BUSINESSES_PAGE + 1,
+  const alone = query.owner ?? null;
+  const rows = await repo.listOwned(deps.sql, {
+    search: alone === null ? (query.search ?? null) : null,
+    kind: alone === null ? (query.plan ?? null) : null,
+    owner: alone,
+    after: alone === null ? parseCursor(query.after) : null,
+    owners: OWNERS_PAGE + 1,
+    each: alone === null ? ADMIN_OWNER_FIRST : ADMIN_OWNER_BUSINESSES_MOST,
     now: deps.now(),
   });
-  const page = rows.slice(0, BUSINESSES_PAGE);
-  const last = page[page.length - 1];
-  return { businesses: page.map(businessOf), next: rows.length > BUSINESSES_PAGE && last !== undefined ? cursorOf(last) : null };
+  const byOwner = new Map<string, repo.OwnedRow[]>();
+  for (const row of rows) byOwner.set(row.owner_user_id, [...(byOwner.get(row.owner_user_id) ?? []), row]);
+  const groups = [...byOwner.values()];
+  const page = groups.slice(0, OWNERS_PAGE);
+  const last = page[page.length - 1]?.[0];
+  return { owners: page.flatMap(ownerOf), next: groups.length > OWNERS_PAGE && last !== undefined ? cursorOf({ created_us: last.top_us, id: last.top_id }) : null };
+}
+
+function ownerOf(rows: readonly repo.OwnedRow[]): AdminOwner[] {
+  const first = rows[0];
+  if (first === undefined) return [];
+  return [
+    {
+      id: first.owner_user_id,
+      name: first.owner_name,
+      email: first.owner_email,
+      joinedAt: first.owner_joined?.toISOString() ?? null,
+      blocked: first.owner_blocked,
+      total: first.owner_total,
+      businesses: rows.map(businessOf),
+    },
+  ];
 }
 
 /** One business as the list shows it; null where there is none. */
 export async function businessRow(deps: Pick<BusinessesDeps, "sql" | "now">, gymId: string): Promise<AdminBusiness | null> {
-  const row = (await repo.listBusinesses(deps.sql, { search: null, kind: null, only: [gymId], after: null, limit: 1, now: deps.now() }))[0];
+  const row = (await repo.businessesById(deps.sql, [gymId], deps.now()))[0];
   return row === undefined ? null : businessOf(row);
 }
 

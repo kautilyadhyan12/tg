@@ -40,10 +40,12 @@ const look = (name, n = 1) => ({
   clues: Array.from({ length: n }, (_, i) => ({ kind: 'address', gymId: `other-${String(i)}`, name: `Old Gym ${String(i)}`, plan: 'trial_ended' })),
   business: business(name),
 });
+/** Businesses as the server groups them, all of one owner's. */
+const owned = (...businesses) => ({ owners: [{ id: 'o1', name: 'Maya Rao', email: 'maya@example.com', joinedAt: '2026-11-03T09:00:00.000Z', blocked: false, total: businesses.length, businesses }], next: null });
 const onShut = vi.fn();
 
 beforeEach(() => {
-  vi.mocked(adminService.businesses).mockResolvedValue({ businesses: [asana, iron], next: null });
+  vi.mocked(adminService.businesses).mockResolvedValue(owned(asana, iron));
   vi.mocked(adminService.businessesSummary).mockResolvedValue({ everyone: 2, trial: 1, paying: 1, test: 0, ended: 0, none: 0, closed: 0, codesUnused: 0 });
   vi.mocked(adminService.trialCodes).mockResolvedValue({ codes: [], next: null });
   vi.mocked(adminService.looks).mockResolvedValue({ looks: [], total: 0 });
@@ -99,7 +101,7 @@ describe('Close', () => {
 describe('Open again', () => {
   const closedIron = (over) => shut({ ...iron, plan: { kind: 'paying', state: 'ends', on: '2027-01-14' } }, over);
   it('says when it was closed, why, the note and what its plan does; opens that business, and says so there', async () => {
-    vi.mocked(adminService.businesses).mockResolvedValue({ businesses: [asana, closedIron()], next: null });
+    vi.mocked(adminService.businesses).mockResolvedValue(owned(asana, closedIron()));
     vi.mocked(adminService.openBusiness).mockResolvedValue({ business: iron, took: true, plan: 'carries_on' });
     render(<AdminBusinesses onShut={onShut} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Open Iron Temple again' }, SLOW));
@@ -115,7 +117,7 @@ describe('Open again', () => {
   });
 
   it('an email that did not go is sent again with that closing\'s own reason; an owner gone leaves nothing to open', async () => {
-    vi.mocked(adminService.businesses).mockResolvedValue({ businesses: [closedIron({ told: false }), shut(asana, { canOpen: false, note: '' })], next: null });
+    vi.mocked(adminService.businesses).mockResolvedValue(owned(closedIron({ told: false }), shut(asana, { canOpen: false, note: '' })));
     vi.mocked(adminService.closeBusiness)
       .mockResolvedValueOnce({ business: closedIron({ told: false }), took: false, owners: 1, emailed: 0, plan: 'none' })
       .mockResolvedValueOnce({ business: closedIron(), took: false, owners: 1, emailed: 1, plan: 'none' });
@@ -153,6 +155,21 @@ describe('Have a look', () => {
     await show();
     expect(within(section()).getByText('Four')).toBeTruthy();
     expect(within(section()).getByText('Showing the newest 4 of 70. Clear some to see the rest.')).toBeTruthy();
+  });
+
+  it('more than one reading holds: the line under them counts what is left as they are cleared, and brings the next', async () => {
+    vi.mocked(adminService.looks).mockResolvedValue({ looks: [look('One'), look('Two')], total: 5 });
+    vi.mocked(adminService.clearLook).mockResolvedValue({ cleared: true });
+    render(<AdminBusinesses onShut={onShut} />);
+    await show();
+    expect(within(section()).queryByRole('button', { name: 'Show the next ones' })).toBeNull();
+    fireEvent.click(within(section()).getByRole('button', { name: 'Clear the warning about One' }));
+    expect(await within(section()).findByText(/^Showing the newest 1 of 4\./, {}, SLOW)).toBeTruthy();
+    expect(waiting()).toBe('4 free trials may be an older business opening again');
+    vi.mocked(adminService.looks).mockResolvedValue({ looks: [look('Two'), look('Three')], total: 4 });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Show the next ones' }));
+    expect(await within(section()).findByText('Three', {}, SLOW)).toBeTruthy();
+    expect(within(section()).getByText('Showing the newest 2 of 4. Clear some to see the rest.')).toBeTruthy();
   });
 
   it('many clues: the first five, and the rest by a button', async () => {

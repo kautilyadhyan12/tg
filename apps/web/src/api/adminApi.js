@@ -120,9 +120,11 @@ export const adminService = {
   /** How many people have the app each way, and what AI has cost this month in the admin's own zone (14c). */
   peopleSummary: async ({ zone }) => read(adminPeopleSummarySchema, (await ask('get', '/v1/admin/people/summary', { params: { zone } })).data, 'the counts'),
 
-  /** One page of the businesses, all of them or one kind (`plan`), newest first; `after` is the last page's `next` (14d). */
-  businesses: async ({ search = '', plan = null, after = null } = {}) => {
+  /** One page of the businesses by their owner, all of them or one kind (`plan`), the owner of the newest first; `after` is the last
+   *  page's `next` (14d, 14b). `owner`: all of that owner's, whatever else is asked. */
+  businesses: async ({ search = '', plan = null, after = null, owner = null } = {}) => {
     const params = {};
+    if (owner !== null) params.owner = owner;
     if (search.trim() !== '') params.search = search.trim();
     if (plan !== null) params.plan = plan;
     if (after !== null) params.after = after;

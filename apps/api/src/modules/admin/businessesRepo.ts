@@ -78,32 +78,14 @@ export interface BusinessRow {
   today: string;
 }
 
-/** One page of the businesses, newest first: all of them, one kind, or those whose name, city or owner matches. The page's
- *  businesses are picked first, and only theirs are counted for members. */
-export async function listBusinesses(
-  sql: SqlOrTx,
-  opts: { search: string | null; kind: AdminBusinessKind | null; only: readonly string[] | null; after: { us: string; id: string } | null; limit: number; now: Date },
-): Promise<BusinessRow[]> {
-  const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
-  return await sql<BusinessRow[]>`
-    WITH b AS (${classified(sql)}), page AS (
-      SELECT b.*, u.id AS owner_id, u.display_name AS owner_name, u.email::text AS owner_email
-      FROM b LEFT JOIN users u ON u.id = b.owner_user_id AND u.status = 'active'
-      WHERE (${opts.only === null ? null : [...opts.only]}::uuid[] IS NULL OR b.id = ANY(${opts.only === null ? null : [...opts.only]}::uuid[]))
-        AND (${opts.kind}::text IS NULL OR ${kindOf(sql)} = ${opts.kind}::text)
-        AND (${pattern}::text IS NULL OR b.name ILIKE ${pattern} ESCAPE '\\' OR b.city ILIKE ${pattern} ESCAPE '\\'
-             OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
-        AND (${opts.after?.us ?? null}::bigint IS NULL
-             OR (b.created_at, b.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
-      ORDER BY b.created_at DESC, b.id DESC
-      LIMIT ${opts.limit}
-    )
-    SELECT p.id, p.name, p.city, p.owner_id, p.owner_name, p.owner_email, p.created_at, p.stands, p.closed, p.status, p.cancel_at_period_end, p.paid, p.owes,
+/** What a row of `page p` says of its business, for the few picked: only theirs are counted for members and owners. */
+const rowFacts = (sql: SqlOrTx, now: Date): PendingQuery<Row[]> => sql`
+           p.id, p.name, p.city, p.owner_id, p.owner_name, p.owner_email, p.created_at, p.stands, p.closed, p.status, p.cancel_at_period_end, p.paid, p.owes,
            CASE WHEN p.closed THEN COALESCE(c.closed_at, p.archived_at, p.created_at) END AS closed_at,
            c.reason AS close_reason, c.note AS close_note, c.told_at IS NOT NULL AS close_told,
            -- As opening again would find it (billing/closureRepo.ts): the plan that closing stopped, its cancel not yet out of our hands.
            (c.stopped_subscription_id IS NOT NULL AND c.stopped_subscription_id = p.live_id AND p.status IN ('trialing','active') AND p.handed_over_at IS NULL
-             AND p.cancel_sent_at IS NULL AND p.current_period_end > ${opts.now}::timestamptz + ${CANCEL_LEAD_MS} * interval '1 millisecond') IS TRUE AS carries_on,
+             AND p.cancel_sent_at IS NULL AND p.current_period_end > ${now}::timestamptz + ${CANCEL_LEAD_MS} * interval '1 millisecond') IS TRUE AS carries_on,
            COALESCE((SELECT array_agg(COALESCE(NULLIF(btrim(o.display_name), ''), o.email::text, 'An owner with no name') ORDER BY st.created_at, o.id)
              FROM gym_staff st JOIN users o ON o.id = st.user_id AND o.status = 'active' WHERE st.gym_id = p.id AND st.role = 'owner'), '{}') AS owners,
            (SELECT count(*)::int FROM gym_staff st JOIN users o ON o.id = st.user_id AND o.status = 'active' AND o.email IS NOT NULL
@@ -114,9 +96,65 @@ export async function listBusinesses(
            (p.trial_ends_at AT TIME ZONE p.timezone)::date::text AS trial_day,
            (p.current_period_end AT TIME ZONE p.timezone)::date::text AS period_day,
            (p.ended_at AT TIME ZONE p.timezone)::date::text AS ended_day,
-           (${opts.now}::timestamptz AT TIME ZONE p.timezone)::date::text AS today
-    FROM page p LEFT JOIN admin_closures c ON c.gym_id = p.id AND c.opened_at IS NULL AND p.closed
+           (${now}::timestamptz AT TIME ZONE p.timezone)::date::text AS today`;
+const CLOSING = (sql: SqlOrTx): PendingQuery<Row[]> => sql`LEFT JOIN admin_closures c ON c.gym_id = p.id AND c.opened_at IS NULL AND p.closed`;
+
+/** These businesses, newest first. */
+export async function businessesById(sql: SqlOrTx, ids: readonly string[], now: Date): Promise<BusinessRow[]> {
+  return await sql<BusinessRow[]>`
+    WITH b AS (${classified(sql)}), page AS (
+      SELECT b.*, u.id AS owner_id, u.display_name AS owner_name, u.email::text AS owner_email
+      FROM b LEFT JOIN users u ON u.id = b.owner_user_id AND u.status = 'active'
+      WHERE b.id = ANY(${[...ids]}::uuid[])
+    )
+    SELECT ${rowFacts(sql, now)}
+    FROM page p ${CLOSING(sql)}
     ORDER BY p.created_at DESC, p.id DESC`;
+}
+
+export interface OwnedRow extends BusinessRow {
+  owner_user_id: string;
+  owner_joined: Date | null;
+  owner_blocked: boolean;
+  /** Every business they own, found or not. */
+  owner_total: number;
+  /** The newest of theirs that was found, which the owners are ordered by and the next page starts after. */
+  top_us: string;
+  top_id: string;
+}
+
+/** One page of owners with their businesses: the owner whose newest business found is newest comes first, and each owner's are
+ *  together, at most `each` of them. Found: all of them, one kind, or those whose name, city or owner matches. `owner`: theirs alone. */
+export async function listOwned(
+  sql: SqlOrTx,
+  opts: { search: string | null; kind: AdminBusinessKind | null; owner: string | null; after: { us: string; id: string } | null; owners: number; each: number; now: Date },
+): Promise<OwnedRow[]> {
+  const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
+  return await sql<OwnedRow[]>`
+    WITH b AS (${classified(sql)}), found AS (
+      SELECT b.*, u.id AS owner_id, u.display_name AS owner_name, u.email::text AS owner_email, u.created_at AS owner_joined, u.blocked_at IS NOT NULL AS owner_blocked,
+             row_number() OVER (PARTITION BY b.owner_user_id ORDER BY b.created_at DESC, b.id DESC) AS nth
+      FROM b LEFT JOIN users u ON u.id = b.owner_user_id AND u.status = 'active'
+      WHERE (${opts.owner}::uuid IS NULL OR b.owner_user_id = ${opts.owner}::uuid)
+        AND (${opts.kind}::text IS NULL OR ${kindOf(sql)} = ${opts.kind}::text)
+        AND (${pattern}::text IS NULL OR b.name ILIKE ${pattern} ESCAPE '\\' OR b.city ILIKE ${pattern} ESCAPE '\\'
+             OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
+    ), tops AS (
+      SELECT f.owner_user_id, f.created_at AS top_at, f.id AS top_id FROM found f
+      WHERE f.nth = 1
+        AND (${opts.after?.us ?? null}::bigint IS NULL
+             OR (f.created_at, f.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
+      ORDER BY f.created_at DESC, f.id DESC
+      LIMIT ${opts.owners}
+    ), page AS (
+      SELECT f.*, t.top_at, t.top_id FROM found f JOIN tops t ON t.owner_user_id = f.owner_user_id WHERE f.nth <= ${opts.each}
+    )
+    SELECT ${rowFacts(sql, opts.now)},
+           p.owner_user_id, p.owner_joined, COALESCE(p.owner_blocked, false) AS owner_blocked,
+           (SELECT count(*)::int FROM gyms o WHERE o.owner_user_id = p.owner_user_id) AS owner_total,
+           ((extract(epoch FROM p.top_at) * 1000000)::bigint)::text AS top_us, p.top_id
+    FROM page p ${CLOSING(sql)}
+    ORDER BY p.top_at DESC, p.top_id DESC, p.nth`;
 }
 
 /** How many businesses there are of each kind. */

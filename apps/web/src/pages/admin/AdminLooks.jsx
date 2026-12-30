@@ -89,7 +89,8 @@ export default function AdminLooks({ looks, onClosed, onShut }) {
   const words = done.of === looks.data ? done.words : {};
   const say = (gymId, text) => setDone({ of: looks.data, words: { ...words, [gymId]: text } });
   const rows = looks.data?.looks ?? [];
-  const waiting = looks.data === null ? null : Math.max(0, looks.data.total - Object.keys(words).length);
+  const dealtWith = Object.keys(words).length;
+  const waiting = looks.data === null ? null : Math.max(0, looks.data.total - dealtWith);
   return (
     <section className="c-card" aria-label="Have a look">
       <button
@@ -150,7 +151,14 @@ export default function AdminLooks({ looks, onClosed, onShut }) {
           ) : null}
           {looks.data !== null && looks.data.total > rows.length ? (
             <p className="c-s14 c-t2" style={{ margin: 0, padding: '10px 16px 14px', borderTop: '1px solid var(--line)' }}>
-              Showing the newest {rows.length} of {looks.data.total.toLocaleString('en')}. Clear some to see the rest.
+              Showing the newest {rows.length - dealtWith} of {waiting.toLocaleString('en')}.{' '}
+              {dealtWith === 0 ? (
+                'Clear some to see the rest.'
+              ) : (
+                <button type="button" className="c-btn c-btn-link" disabled={looks.loading} onClick={looks.reload}>
+                  Show the next ones
+                </button>
+              )}
             </p>
           ) : null}
         </div>

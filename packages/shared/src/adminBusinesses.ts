@@ -67,16 +67,39 @@ export const adminBusinessSchema = z
   .strict();
 export type AdminBusiness = z.infer<typeof adminBusinessSchema>;
 
+/** `owner`: that owner's businesses, all of them, whatever else is asked. */
 export const adminBusinessesQuerySchema = z
   .object({
     search: adminTextSchema.trim().min(1).max(100).optional(),
     plan: adminBusinessKindSchema.optional(),
     after: adminPeopleCursorSchema.optional(),
+    owner: z.uuid().optional(),
   })
   .strict();
 export type AdminBusinessesQuery = z.infer<typeof adminBusinessesQuerySchema>;
 
-export const adminBusinessesResponseSchema = z.object({ businesses: z.array(adminBusinessSchema), next: adminPeopleCursorSchema.nullable() }).strict();
+/** How many of an owner's businesses come with the list, and the most when that owner's are asked for alone. */
+export const ADMIN_OWNER_FIRST = 5;
+export const ADMIN_OWNER_BUSINESSES_MOST = 200;
+/** An owner with their businesses (Kd, 2026-12-30: the list is grouped by owner). `total` is every business they own; `businesses`
+ *  the newest of those the search and the filter find. */
+export const adminOwnerSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string().nullable(),
+    /** Null: their account was deleted. */
+    email: z.string().nullable(),
+    /** When they made their account; null where it was deleted. */
+    joinedAt: z.iso.datetime().nullable(),
+    /** Kd has them blocked (14e). */
+    blocked: z.boolean(),
+    total: howMany,
+    businesses: z.array(adminBusinessSchema).min(1).max(ADMIN_OWNER_BUSINESSES_MOST),
+  })
+  .strict();
+export type AdminOwner = z.infer<typeof adminOwnerSchema>;
+/** Owners, the one with the newest business found first. */
+export const adminBusinessesResponseSchema = z.object({ owners: z.array(adminOwnerSchema), next: adminPeopleCursorSchema.nullable() }).strict();
 export type AdminBusinessesResponse = z.infer<typeof adminBusinessesResponseSchema>;
 
 /** How many businesses there are of each kind, which add up to `everyone`; and how many free trial codes can still be used. */

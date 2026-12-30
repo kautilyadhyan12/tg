@@ -274,8 +274,9 @@ d("close a business and open it again (real Postgres)", () => {
     expect(res.statusCode, res.body).toBe(200);
     return adminOpenResponseSchema.parse(res.json());
   };
+  const listedIn = (res: { json: () => unknown }): AdminBusiness[] => adminBusinessesResponseSchema.parse(res.json()).owners.flatMap((o) => o.businesses);
   const rowOf = async (gym: Gym): Promise<AdminBusiness> => {
-    const row = adminBusinessesResponseSchema.parse((await asAdmin({ url: `/v1/admin/businesses?search=${encodeURIComponent(gym.name)}` })).json()).businesses.find((b) => b.id === gym.id);
+    const row = listedIn(await asAdmin({ url: `/v1/admin/businesses?search=${encodeURIComponent(gym.name)}` })).find((b) => b.id === gym.id);
     if (row === undefined) throw new Error(`${gym.name} is not in the list`);
     return row;
   };
@@ -634,7 +635,7 @@ d("close a business and open it again (real Postgres)", () => {
     expect(await rowOf(gym)).toMatchObject({ plan: before.plan, give: null, closure: { reason: "second_trial", note: "Same laptop", canOpen: true, planCarriesOn: false } });
     const is = await counted();
     expect({ everyone: is.everyone - was.everyone, closed: is.closed - was.closed, trial: is.trial - was.trial }).toEqual({ everyone: 0, closed: 1, trial: -1 });
-    const only = adminBusinessesResponseSchema.parse((await asAdmin({ url: "/v1/admin/businesses?plan=closed&search=A14b" })).json()).businesses;
+    const only = listedIn(await asAdmin({ url: "/v1/admin/businesses?plan=closed&search=A14b" }));
     expect(only.map((b) => b.id)).toContain(gym.id);
     expect(only.every((b) => b.closure !== null)).toBe(true);
     await open(gym);
