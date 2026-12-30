@@ -99,6 +99,7 @@ afterEach(() => {
   window.removeEventListener('error', heard);
   document.body.innerHTML = '';
   delete window.turnstile;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -267,6 +268,8 @@ describe('the page’s code takes over what is on the screen', () => {
   });
 
   it('no date turns round under the reader: days stay as the business’s country writes them, in the payment box too', async () => {
+    // A day carries its year only when it is not this one, so today is fixed (the clock alone; the timers are real).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });
     for (const [country, words] of [['IN', '31 January'], ['US', 'January 31'], ['GB', '31 January']]) {
       arrive({ page: { ...PAGE, country } });
       const ends = () => document.querySelector('.pg-offer-ends').textContent;

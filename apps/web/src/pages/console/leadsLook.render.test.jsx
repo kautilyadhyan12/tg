@@ -76,6 +76,8 @@ function deferred() {
 }
 
 beforeEach(() => {
+  // A day carries its year only when it is not this one, so today is fixed (the clock alone; the timers are real).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });
   resetConsoleOrgs();
   for (const fn of Object.values(api)) fn.mockReset();
   useOrg(ORG);
@@ -84,6 +86,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   resetConsoleOrgs();
 });
 

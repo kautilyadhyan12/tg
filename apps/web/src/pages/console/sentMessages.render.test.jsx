@@ -78,11 +78,16 @@ const box = () => within(screen.getByTestId('sent-to-box'));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // A day carries its year only when it is not this one, so today is fixed (the clock alone; the timers are real).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });
   resetConsoleOrgs();
   orgService.getMine.mockResolvedValue({ data: { orgs: [gymRow(), otherRow] } });
   orgService.getMemberList.mockRejectedValue(failed());
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('the words of a sent message', () => {
   it("when it was sent, on the gym's own calendar and clock", () => {

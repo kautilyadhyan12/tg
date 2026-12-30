@@ -194,6 +194,11 @@ describe('every console page says whose clock a day or a time is on', () => {
     shortWhen: 2, goneWords: 2, appView: 2, invitationView: 2, pastWords: 2, staffInviteView: 2, postedText: 2,
     rowWords: 3, inviteWhyNot: 3, leadLine: 3, memberLine: 4,
   };
+  /** Where a time's 12 or 24 hours is given: left out, a business that chose 12 hours reads 24. */
+  const CLOCK_AT = {
+    timeOf: 2, visitTimeLabel: 2, visitText: 2, updatedText: 2, nextStep: 2, appPayingNotice: 2, feeAppPayingNotice: 2, appBuyingNotice: 2,
+    sentWhen: 2, sentTime: 2, postedText: 3,
+  };
   /** Read on the reader's own clock, and why. */
   const READERS_OWN = [
     [/(billingView\.js|PlanChoiceDialog\.jsx)$/, /^(dayOf|timeOf|trialEndDateLabel)$/, 'the plan the business pays KWAZO for: its dates and deadlines, for whoever pays'],
@@ -227,25 +232,27 @@ describe('every console page says whose clock a day or a time is on', () => {
     }
     return found;
   }
-  const zoneless = (source, name) => {
+  const without = (at, source, name) => {
     // A card inside Updates or a person's page gets its `postedText` with the business already in it.
     const bound = /const postedText = usePostedText\(\)/.test(source);
-    return calls(source).filter(([helper, args]) => !(helper === 'postedText' && bound) && /^(undefined|null|)$/.test(args[ZONE_AT[helper]] ?? '') && !READERS_OWN.some(([file, one]) => file.test(name) && one.test(helper)));
+    return calls(source).filter(([helper, args]) => at[helper] !== undefined && !(helper === 'postedText' && bound) && /^(undefined|null|)$/.test(args[at[helper]] ?? '') && !READERS_OWN.some(([file, one]) => file.test(name) && one.test(helper)));
   };
 
   it('finds a call with no zone, however it is written', () => {
-    const at = (source) => zoneless(source, 'x.jsx').map(([helper]) => helper);
+    const at = (source) => without(ZONE_AT, source, 'x.jsx').map(([helper]) => helper);
     expect(at("a(formatJoinedAt(m.joinedAt)); b(formatJoinedAt(m.joinedAt, gym?.timezone));")).toEqual(['formatJoinedAt']);
     expect(at("rowWords(entry, today(), words.person)")).toEqual(['rowWords']);
     expect(at("rowWords(entry, f(1, 2), 'a, b', gym?.timezone)")).toEqual([]);
     expect(at('noteDay(iso, undefined)')).toEqual(['noteDay']);
     expect(at("// noteDay(iso)\nfunction noteDay(iso) {}\n/* noteDay(iso) */")).toEqual([]);
     expect(at('const postedText = usePostedText(); postedText(p.at)')).toEqual([]);
+    expect(without(CLOCK_AT, 'appPayingNotice(m, gym?.timezone ?? null)', 'x.jsx')).toHaveLength(1);
+    expect(without(CLOCK_AT, 'appPayingNotice(m, gym?.timezone ?? null, clockFormat)', 'x.jsx')).toEqual([]);
   });
 
   it('on every page and in every box', () => {
     const all = files.flatMap((f) => calls(readFileSync(f, 'utf8')));
     expect(all.length).toBeGreaterThan(80);
-    expect(files.flatMap((f) => zoneless(readFileSync(f, 'utf8'), f).map(([helper, args, line]) => `${f}:${line} ${helper}(${args.join(', ')})`))).toEqual([]);
+    for (const at of [ZONE_AT, CLOCK_AT]) expect(files.flatMap((f) => without(at, readFileSync(f, 'utf8'), f).map(([helper, args, line]) => `${f}:${line} ${helper}(${args.join(', ')})`))).toEqual([]);
   });
 });
