@@ -641,7 +641,7 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     const total = async () => (await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${userB}`)[0]?.total_xp ?? 0;
     const read = async () => gamificationMeSchema.parse((await inject({ method: "GET", url: "/v1/gamification/me", access: cookieB })).json()).xp.total;
     const real = await total();
-    await sql`UPDATE user_xp SET total_xp = 1 WHERE user_id = ${userB}`; // a save whose own work failed after it
+    await sql`UPDATE user_xp SET total_xp = 1, worked_out_xp = 1 WHERE user_id = ${userB}`; // a save whose own work failed after it
     expect(await read()).toBe(real);
     expect(await total()).toBe(real);
     await sql`UPDATE user_xp SET total_xp = 999 WHERE user_id = ${userB}`;
