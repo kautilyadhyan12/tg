@@ -31,6 +31,9 @@ export type LiveMessage = z.infer<typeof liveMessageSchema>;
 export const liveNewsForGymSchema = z.object({ gymId: z.uuid(), news: liveNewsSchema }).strict();
 export type LiveNewsForGym = z.infer<typeof liveNewsForGymSchema>;
 
+/** And whose open lines end now, at every business: somebody KWAZO has blocked. */
+export const liveLinesEndSchema = z.object({ endLinesOf: z.uuid() }).strict();
+
 /** Refusals of the line, in the console's words. */
 export const LIVE_WORDS = {
   too_many_lines: "This account has too many console windows open. Close one and try again.",

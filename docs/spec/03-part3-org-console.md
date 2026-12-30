@@ -339,9 +339,13 @@ reason picked from five, and he opens it again there. `gyms.status` is `archived
   front desk's devices and joining it stop.
 - **Its plan with KWAZO** takes no more payments. A running one is set to end with the month paid for, at
   Paddle at once or at Razorpay in the hours before; one whose payment failed ends now; a payment window left
-  open is closed; a payment taken after the closing is refunded. Opened again while that month still runs, the
-  plan carries on, unless the business had asked for the cancel itself or its end is too close to keep it. What
-  a payment company does not answer, the worker asks again every minute.
+  open is closed; a payment taken after the closing is refunded, by when the money was taken, and the plan it was for
+  ends at once. Opened again while that month still runs, the plan carries on, with a smaller size it had chosen
+  for its next month, unless the business had asked for the cancel itself or its end is too close to keep it. What
+  a payment company does not answer, the worker asks again every minute; a refusal to carry on, for a day. A
+  business is not closed in the minute its owner's change of size is with the payment company.
+- **What is still sent by a link** follows the same rule: the link in an owner's security alert shows and does
+  nothing while the business is closed, or its owner blocked, and no such alert is sent then.
 - **Opening** is refused once the owner's account is deleted. Nothing of the business is deleted by a closing.
 
 ### 4.3 Members

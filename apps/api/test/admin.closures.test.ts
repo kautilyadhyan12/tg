@@ -30,7 +30,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import { carryOnPlans, stopClosedPlans } from "../src/modules/billing/closure.js";
 import * as closureRepo from "../src/modules/billing/closureRepo.js";
 import { claimPlanEndReminders } from "../src/modules/billing/repo.js";
-import { CANCEL_LEAD_MS, applyPaddleSubscription, applyRazorpaySubscription, type BillingDeps } from "../src/modules/billing/service.js";
+import { CANCEL_LEAD_MS, applyPaddleSubscription, applyRazorpaySubscription, decideRazorpaySizes, sendDueRazorpayCancels, type BillingDeps } from "../src/modules/billing/service.js";
 import { goneForGoodEmail } from "../src/modules/orgs/goneForGood/emails.js";
 import { gymHasLivePlan, lockOrgRow } from "../src/modules/orgs/repo.js";
 import { hasNewClue, keepTrialLooks } from "../src/modules/orgs/trialLook/keep.js";
@@ -69,6 +69,7 @@ const SLOW = { timeout: 90_000 };
 const PRICE = "pri_" + "w".repeat(26);
 const PADDLE_PLAN = "zz_a14b_paddle";
 const RAZORPAY_PLAN = "zz_a14b_razorpay";
+const RAZORPAY_SMALL = "zz_a14b_razor_small";
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 type Person = { userId: string; email: string; name: string; access: string };
@@ -132,6 +133,7 @@ d("close a business and open it again (real Postgres)", () => {
   const paddle = new FakePaddle({ [PRICE]: { amount: "2900", currency: "USD" } });
   const razorpay = new FakeRazorpay();
   const RAZORPAY_REF = razorpay.addPlan(290000);
+  const SMALL_REF = razorpay.addPlan(100000);
   const billing: BillingDeps = {
     sql,
     redis,
@@ -311,13 +313,14 @@ d("close a business and open it again (real Postgres)", () => {
   beforeAll(async () => {
     await seed(url ?? "");
     await clean();
-    for (const [code, currency, price, paddleId, razorpayId] of [
-      [PADDLE_PLAN, "USD", 2900, PRICE, null],
-      [RAZORPAY_PLAN, "INR", 290000, null, RAZORPAY_REF],
+    for (const [code, currency, price, paddleId, razorpayId, seats] of [
+      [PADDLE_PLAN, "USD", 2900, PRICE, null, 200],
+      [RAZORPAY_PLAN, "INR", 290000, null, RAZORPAY_REF, 200],
+      [RAZORPAY_SMALL, "INR", 100000, null, SMALL_REF, 50],
     ] as const) {
       await sql`
         INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, seat_cap, trial_days, rank, entitlements, member_entitlements, paddle_price_id, razorpay_plan_id)
-        SELECT ${code}, 'org', ${`plan.${code}`}, ${price}, ${currency}, 'month', 200, 0, 10, entitlements, member_entitlements, ${paddleId}, ${razorpayId} FROM plans WHERE code = 'org_b1_us_m'
+        SELECT ${code}, 'org', ${`plan.${code}`}, ${price}, ${currency}, 'month', ${seats}, 0, 10, entitlements, member_entitlements, ${paddleId}, ${razorpayId} FROM plans WHERE code = 'org_b1_us_m'
         ON CONFLICT (code) DO UPDATE SET active = true, paddle_price_id = ${paddleId}, razorpay_plan_id = ${razorpayId}`;
     }
     const email = `${PREFIX}admin@example.com`;
@@ -335,7 +338,7 @@ d("close a business and open it again (real Postgres)", () => {
   afterAll(async () => {
     if (app !== undefined) await app.close();
     await clean();
-    await sql`DELETE FROM plans WHERE code IN (${PADDLE_PLAN}, ${RAZORPAY_PLAN})`;
+    await sql`DELETE FROM plans WHERE code IN (${PADDLE_PLAN}, ${RAZORPAY_PLAN}, ${RAZORPAY_SMALL})`;
     await sql.end({ timeout: 5 });
   }, 180_000);
 
@@ -399,15 +402,17 @@ d("close a business and open it again (real Postgres)", () => {
     const [member, stranger] = [await makePerson("Member"), await makePerson("Stranger")];
     await join(member, gym);
     const all = addressesOf(must()).filter((a) => a.url === "/v1/orgs/:gymId" || a.url.startsWith("/v1/orgs/:gymId/"));
-    const mine = all.filter((a) => a.method !== "HEAD" && a.method !== "OPTIONS");
-    // 483 on the day this was written: a list read wrongly would be short.
+    const mine = all.filter((a) => a.method !== "OPTIONS");
+    // 483 on the day this was written, and a HEAD beside each GET since: a list read wrongly would be short.
     expect(mine.length).toBeGreaterThan(450);
     const CLOSURE = "/v1/orgs/:gymId/closure";
     await close(gym);
     const wrong: unknown[] = [];
     // Kd's door is not asked for here: a server of the test's own, whose clock runs an hour an address so no limit is met.
     let hours = 0;
-    const apart = await buildApp(loadConfig(baseEnv), { redis: createMemoryRedis(() => Date.now() + hours * 60 * 60 * 1000), paddleApi: paddle, razorpayApi: razorpay });
+    const server = () => buildApp(loadConfig(baseEnv), { redis: createMemoryRedis(() => Date.now() + hours * 60 * 60 * 1000), paddleApi: paddle, razorpayApi: razorpay });
+    // The HEADs go to a second one: 600 requests a minute is the most one person has at a server, by the real clock.
+    const [apart, forHeads] = [await server(), await server()];
     for (const { method, url: address } of mine) {
       if (address === CLOSURE) continue;
       const at = address.replace(":gymId", gym.id).replace(/:[A-Za-z]+/g, randomUUID());
@@ -417,23 +422,25 @@ d("close a business and open it again (real Postgres)", () => {
         ["stranger", stranger, 404, "org_not_found"],
       ] as const) {
         hours += 1;
+        const reads = method === "GET" || method === "HEAD";
         // An address that opens (the console's live line never ends by itself) is said, not waited for.
-        const answered = apart.inject({
+        const answered = (method === "HEAD" ? forHeads : apart).inject({
           method: method as Method,
           url: at,
           remoteAddress: "10.45.0.1",
-          headers: { origin: "http://localhost:5173", ...(method === "GET" ? {} : { "content-type": "application/json" }) },
+          headers: { origin: "http://localhost:5173", ...(reads ? {} : { "content-type": "application/json" }) },
           cookies: { accessToken: p.access },
-          ...(method === "GET" ? {} : { payload: "{}" }),
+          ...(reads ? {} : { payload: "{}" }),
         });
         const res = await Promise.race([answered, new Promise<{ statusCode: number; body: string }>((done) => setTimeout(done, 3000, { statusCode: 0, body: '{"error":"never answered"}' }).unref())]);
         const answer = res.statusCode === 204 || res.body === "" ? { status: res.statusCode, error: undefined } : said(res);
         // Refused a step before the gate, open or closed: retired for everybody, KWAZO Pro's alone, and a member's own posts to staff.
         const before = ["join_codes_retired", "member_tap_retired", "pro_only"].includes(answer.error ?? "") || (who === "owner" && address === "/v1/orgs/:gymId/posts/mine" && answer.status === 404);
-        if (!before && (answer.status !== status || answer.error !== error)) wrong.push({ who, method, address, ...answer });
+        // HEAD has no words to read: its status alone, which is its GET's.
+        if (method === "HEAD" ? ![status, 404, 410, 403].includes(answer.status) : !before && (answer.status !== status || answer.error !== error)) wrong.push({ who, method, address, ...answer });
       }
     }
-    await apart.close();
+    await Promise.all([apart.close(), forHeads.close()]);
     expect(wrong).toEqual([]);
     expect(said(await call({ url: `/v1/orgs/${gym.id}/members`, access: owner.access })).message).toBe(BUSINESS_CLOSED_MESSAGE);
     // The one that stays: when and why, to its staff alone.
@@ -620,7 +627,7 @@ d("close a business and open it again (real Postgres)", () => {
     await close(cut.gym);
     paddle.down = false;
     const [plan] = await closureRepo.closedPlansToStop(sql, { provider: "paddle", gymId: cut.gym.id, limit: 1 });
-    const asking = { gymId: cut.gym.id, rowId: plan?.rowId ?? "" };
+    const asking = { gymId: cut.gym.id, rowId: plan?.rowId ?? "", owes: false };
     expect((await closureRepo.startAsking(sql, asking)).go).toBe(true);
     // One at a time: a press or a minute meanwhile does not ask as well.
     expect((await closureRepo.startAsking(sql, asking)).go).toBe(false);
@@ -704,6 +711,241 @@ d("close a business and open it again (real Postgres)", () => {
     // Whatever Razorpay says of it later, it stays ended.
     expect(await applyRazorpaySubscription(billing, owed.sub)).not.toBe("applied");
     expect(await planRow(owed.gym)).toMatchObject({ status: "expired" });
+  });
+
+  /** Next month's smaller size chosen and approved at Razorpay, waiting on the plan. */
+  const smallerWaiting = async (owner: Person, gym: Gym, sub: string): Promise<string> => {
+    await applyRazorpaySubscription(billing, sub);
+    const chosen = await must().inject({
+      method: "POST",
+      url: `/v1/orgs/${gym.id}/billing/size/razorpay`,
+      remoteAddress: `10.46.0.${String((ips++ % 250) + 1)}`,
+      headers: { origin: "http://localhost:5173", "content-type": "application/json", "idempotency-key": randomUUID() },
+      cookies: { accessToken: owner.access },
+      payload: JSON.stringify({ planCode: RAZORPAY_SMALL }),
+    });
+    expect(chosen.statusCode, chosen.body).toBe(200);
+    const window = chosen.json<{ checkoutId: string; subscriptionId: string }>();
+    razorpay.authenticate(window.subscriptionId);
+    const approved = await call({ method: "POST", url: `/v1/orgs/${gym.id}/billing/checkouts/${window.checkoutId}/sync`, access: owner.access, body: {} });
+    expect(approved.statusCode, approved.body).toBe(200);
+    return window.subscriptionId;
+  };
+  const waitingRef = async (gym: Gym) =>
+    (await sql<{ ref: string | null }[]>`SELECT pending_subscription_ref AS ref FROM subscriptions WHERE owner_id = ${gym.id} AND status IN ('trialing','active') ORDER BY created_at DESC LIMIT 1`)[0]?.ref ?? null;
+
+  it("through Razorpay, a smaller size chosen for next month is still waiting once the business is opened again; closed to the end, it goes with the plan", SLOW, async () => {
+    const back = await payingRazorpay();
+    const small = await smallerWaiting(back.owner, back.gym, back.sub);
+    expect(await waitingRef(back.gym)).toBe(small);
+    expect((await close(back.gym)).plan).toBe("stopped");
+    // The worker's minute decides sizes too, and leaves this one waiting.
+    await worker(back.gym);
+    await decideRazorpaySizes(billing);
+    expect({ waiting: await waitingRef(back.gym), at: razorpay.subs.get(small)?.status }).toEqual({ waiting: small, at: "authenticated" });
+    expect((await open(back.gym)).plan).toBe("carries_on");
+    expect({ waiting: await waitingRef(back.gym), at: razorpay.subs.get(small)?.status }).toEqual({ waiting: small, at: "authenticated" });
+    expect((await planRow(back.gym)).cancel_at_period_end).toBe(false);
+
+    const shut = await payingRazorpay();
+    const gone = await smallerWaiting(shut.owner, shut.gym, shut.sub);
+    await close(shut.gym);
+    await sql`UPDATE subscriptions SET current_period_end = ${new Date(Date.now() + CANCEL_LEAD_MS / 2)} WHERE owner_id = ${shut.gym.id} AND provider_ref = ${shut.sub}`;
+    await sendDueRazorpayCancels(billing, shut.gym.id);
+    await decideRazorpaySizes(billing);
+    expect(await waitingRef(shut.gym)).toBeNull();
+    expect(razorpay.cancelled).toContain(gone);
+    expect(razorpay.endAtCycleEnd.has(shut.sub)).toBe(true);
+  });
+
+  it("a payment that had failed goes through after the closing, its company silent as Kd pressed: the plan ends and that month goes back", SLOW, async () => {
+    const closedAWhileAgo = (gym: Gym) => sql`UPDATE admin_closures SET closed_at = now() - interval '2 days' WHERE gym_id = ${gym.id}`;
+    const p = await payingPaddle({ status: "past_due" });
+    paddle.down = true;
+    expect((await close(p.gym)).plan).toBe("waiting");
+    paddle.down = false;
+    await closedAWhileAgo(p.gym);
+    // Paddle's own retry: the same bill, billed before the closing, paid after it.
+    const bill = paddle.renew(p.sub, new Date(Date.now() - 4 * DAY).toISOString());
+    const txn = paddle.txns.get(bill);
+    if (txn === undefined) throw new Error("no bill");
+    paddle.txns.set(bill, { ...txn, payments: [{ status: "error", captured_at: null }, { status: "captured", captured_at: new Date(Date.now() - DAY).toISOString() }] });
+    await applyPaddleSubscription(billing, p.sub);
+    expect((await planRow(p.gym)).status).toBe("active");
+    expect((await worker(p.gym)).stopped).toBe(1);
+    expect(paddle.subs.get(p.sub)?.status).toBe("canceled");
+    expect((await planRow(p.gym)).status).toBe("expired");
+    expect(await refundsOwed(p.gym)).toBe(1);
+    expect(await worker(p.gym)).toEqual({ stopped: 0, carried: [] });
+
+    const r = await payingRazorpay({ failed: "past_due" });
+    // The month before was paid long ago.
+    razorpay.invoices.set(r.sub, (razorpay.invoices.get(r.sub) ?? []).map((i) => (i.status === "paid" ? { ...i, paid_at: Math.floor((Date.now() - 20 * DAY) / 1000) } : i)));
+    razorpay.down = true;
+    expect((await close(r.gym)).plan).toBe("waiting");
+    razorpay.down = false;
+    await closedAWhileAgo(r.gym);
+    razorpay.clock = Math.floor(Date.now() / 1000);
+    razorpay.retrySucceeds(r.sub);
+    await applyRazorpaySubscription(billing, r.sub);
+    expect(await planRow(r.gym)).toMatchObject({ status: "active", cancel_at_period_end: false });
+    expect((await worker(r.gym)).stopped).toBe(1);
+    expect(razorpay.cancelled).toContain(r.sub);
+    expect((await planRow(r.gym)).status).toBe("expired");
+    expect(await refundsOwed(r.gym)).toBe(1);
+    expect(await worker(r.gym)).toEqual({ stopped: 0, carried: [] });
+    // Razorpay's own word of the cancel, coming later, owes nothing twice.
+    await applyRazorpaySubscription(billing, r.sub);
+    expect(await refundsOwed(r.gym)).toBe(1);
+  });
+
+  it("a payment that had failed was paid before the closing, the word of it coming after: the month is the business's, and opening again carries the plan on", SLOW, async () => {
+    const p = await payingPaddle({ status: "past_due" });
+    paddle.down = true;
+    await close(p.gym);
+    paddle.down = false;
+    const bill = paddle.renew(p.sub, new Date(Date.now() - 4 * DAY).toISOString());
+    const txn = paddle.txns.get(bill);
+    if (txn === undefined) throw new Error("no bill");
+    paddle.txns.set(bill, { ...txn, payments: [{ status: "captured", captured_at: new Date(Date.now() - DAY).toISOString() }] });
+    expect((await worker(p.gym)).stopped).toBe(1);
+    expect(paddle.subs.get(p.sub)).toMatchObject({ status: "active", scheduled_change: { action: "cancel" } });
+    expect(await refundsOwed(p.gym)).toBe(0);
+    expect((await open(p.gym)).plan).toBe("carries_on");
+    expect(paddle.renews(p.sub)).toBe(true);
+
+    const r = await payingRazorpay({ failed: "past_due" });
+    razorpay.clock = Math.floor((Date.now() - DAY) / 1000);
+    razorpay.retrySucceeds(r.sub);
+    razorpay.down = true;
+    await close(r.gym);
+    razorpay.down = false;
+    await applyRazorpaySubscription(billing, r.sub);
+    expect((await worker(r.gym)).stopped).toBe(1);
+    expect(await planRow(r.gym)).toMatchObject({ status: "active", cancel_at_period_end: true });
+    expect(await refundsOwed(r.gym)).toBe(0);
+    expect((await open(r.gym)).plan).toBe("carries_on");
+    expect(await planRow(r.gym)).toMatchObject({ status: "active", cancel_at_period_end: false });
+    expect(razorpay.cancelled).not.toContain(r.sub);
+  });
+
+  it("opened in the instant a month charged after the closing is being ended at once: Kd is never told that its plan carries on", SLOW, async () => {
+    const { gym, sub } = await payingPaddle();
+    paddle.down = true;
+    await close(gym);
+    paddle.down = false;
+    await sql`UPDATE admin_closures SET closed_at = now() - interval '5 days' WHERE gym_id = ${gym.id}`;
+    paddle.renew(sub, new Date(Date.now() - 2 * DAY).toISOString());
+    const real = paddle.cancelSubscriptionNow.bind(paddle);
+    let opened: AdminOpenResponse | undefined;
+    paddle.cancelSubscriptionNow = async (id: string) => {
+      paddle.cancelSubscriptionNow = real;
+      opened = await open(gym);
+      return await real(id);
+    };
+    await worker(gym);
+    paddle.cancelSubscriptionNow = real;
+    expect(opened).toMatchObject({ took: true, plan: "waiting" });
+    expect(paddle.subs.get(sub)?.status).toBe("canceled");
+    expect(await refundsOwed(gym)).toBe(1);
+    await worker(gym);
+    expect(await worker(gym)).toEqual({ stopped: 0, carried: [] });
+    expect((await planRow(gym)).status).toBe("expired");
+  });
+
+  it("opened again while Paddle is silent, its month nearly over: nobody is told that the plan ends, unless it does", SLOW, async () => {
+    const { gym, sub } = await payingPaddle({ endsIn: 5 * DAY });
+    const reminders = async () => (await claimPlanEndReminders(sql, { now: new Date(), week: 7 * DAY, day: DAY, limit: 5000 })).filter((r) => r.gymId === gym.id).length;
+    await close(gym);
+    paddle.down = true;
+    expect((await open(gym)).plan).toBe("waiting");
+    expect(await reminders()).toBe(0);
+    paddle.down = false;
+    expect((await worker(gym)).carried).toEqual(["carries_on"]);
+    expect(paddle.renews(sub)).toBe(true);
+    expect(await reminders()).toBe(0);
+    // Its owner ends it themselves: that is still said.
+    await paddle.cancelAtPeriodEnd(sub);
+    await applyPaddleSubscription(billing, sub);
+    expect(await reminders()).toBe(1);
+  });
+
+  it("Paddle refuses for a moment to carry the plan on: asked again for a day, and only then is it left to end", SLOW, async () => {
+    const { gym, sub } = await payingPaddle();
+    await close(gym);
+    paddle.refuseNextRemoveCancel = true;
+    expect((await open(gym)).plan).toBe("waiting");
+    expect((await worker(gym)).carried).toEqual(["carries_on"]);
+    expect(paddle.renews(sub)).toBe(true);
+    const never = await payingPaddle();
+    await close(never.gym);
+    paddle.refuseNextRemoveCancel = true;
+    await open(never.gym);
+    await sql`UPDATE admin_closures SET opened_at = now() - interval '25 hours', closed_at = now() - interval '26 hours' WHERE gym_id = ${never.gym.id}`;
+    paddle.refuseNextRemoveCancel = true;
+    expect((await worker(never.gym)).carried).toEqual(["ends"]);
+    expect(await worker(never.gym)).toEqual({ stopped: 0, carried: [] });
+  });
+
+  it("not closed while its owner's change of size is with the payment company, which would charge it after; closed a moment later", SLOW, async () => {
+    const { owner, gym } = await payingPaddle();
+    await sql`
+      INSERT INTO billing_plan_changes (gym_id, subscription_id, from_plan_id, to_plan_id, created_by, idempotency_key, provider, state)
+      SELECT ${gym.id}, s.id, s.plan_id, s.plan_id, ${owner.userId}, ${randomUUID()}, 'paddle', 'pending' FROM subscriptions s WHERE s.owner_id = ${gym.id}`;
+    expect(said(await pressClose(gym))).toMatchObject({ status: 409, error: "plan_changing" });
+    expect((await rowOf(gym)).closure).toBeNull();
+    expect(told(gym)).toEqual([]);
+    // One never answered is given up on after two minutes, as everywhere.
+    await sql`UPDATE billing_plan_changes SET created_at = now() - interval '3 minutes' WHERE gym_id = ${gym.id}`;
+    expect((await close(gym)).took).toBe(true);
+    await sql`DELETE FROM billing_plan_changes WHERE gym_id = ${gym.id}`;
+  });
+
+  it("the ownership handed over as Kd presses Close: the business keeps its owner, and the request waits", SLOW, async () => {
+    const { owner, gym } = await onTrial();
+    const next = await makePerson("Next");
+    await staff(next, gym);
+    const asked = await call({ method: "POST", url: `/v1/orgs/${gym.id}/staff/${next.userId}/owner-request`, access: owner.access, body: {} });
+    expect(asked.statusCode, asked.body).toBe(201);
+    const request = (await sql<{ id: string }[]>`SELECT id FROM gym_owner_requests WHERE gym_id = ${gym.id} AND state = 'pending'`)[0]?.id ?? "";
+    // Accept is past the gate and waits behind Close for the business's row.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let ready: () => void = () => undefined;
+    const locked = new Promise<void>((done) => (ready = done));
+    const holder = sql.begin(async (tx) => {
+      await lockOrgRow(tx, gym.id);
+      ready();
+      await held;
+    });
+    await locked;
+    const waiters = async (n: number) => {
+      for (let i = 0; i < 200; i += 1) {
+        const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND pid <> pg_backend_pid()`;
+        if ((row?.n ?? 0) >= n) return;
+        await new Promise((done) => setTimeout(done, 25));
+      }
+      throw new Error("nobody waits");
+    };
+    const shut = pressClose(gym);
+    await waiters(1);
+    const accept = call({ method: "POST", url: `/v1/orgs/${gym.id}/owner-request/${request}/accept`, access: next.access, body: {} });
+    await waiters(2);
+    release();
+    await holder;
+    expect((await shut).statusCode).toBe(200);
+    expect(said(await accept)).toMatchObject({ status: 409, error: "org_archived" });
+    expect((await sql<{ owner: string }[]>`SELECT owner_user_id AS owner FROM gyms WHERE id = ${gym.id}`)[0]?.owner).toBe(owner.userId);
+    expect((await sql<{ state: string }[]>`SELECT state FROM gym_owner_requests WHERE id = ${request}`)[0]?.state).toBe("pending");
+  });
+
+  it("a plan paid in test mode from before that was kept reads as a test once Paddle says anything of it, and once over a free trial can be given", SLOW, async () => {
+    const { gym, sub } = await payingPaddle();
+    await sql`UPDATE subscriptions SET paid_at = now(), sandbox = false WHERE owner_id = ${gym.id}`;
+    expect((await rowOf(gym)).plan.kind).toBe("paying");
+    paddle.renew(sub, new Date().toISOString());
+    await applyPaddleSubscription(billing, sub);
+    expect((await rowOf(gym)).plan.kind).toBe("test");
   });
 
   it("its owners are emailed the reason once: every owner with an address they proved, and nobody else; one that did not go is sent again, alone", SLOW, async () => {
@@ -904,8 +1146,19 @@ d("close a business and open it again (real Postgres)", () => {
     await close(another.gym);
     const clues = (await looks()).mine.find((l) => l.gymId === newer.gym.id)?.clues ?? [];
     expect(new Map(clues.map((c) => [c.gymId, c.plan]))).toEqual(new Map([[older.gym.id, "trial_ended"], [another.gym.id, "closed"]]));
-    await sql`UPDATE subscriptions SET status = 'expired', ended_at = now() WHERE owner_id = ${newer.gym.id}`;
+    // Cleared, its free trial over for many of the worker's hours, and started again: still cleared, until there is a new clue.
+    const known = (await looks()).mine.find((l) => l.gymId === newer.gym.id)?.clues.map(({ kind, gymId }) => ({ kind, gymId })) ?? [];
+    expect((await clear(newer.gym.id, known)).statusCode).toBe(200);
+    const trial = (over: boolean) => sql`UPDATE subscriptions SET status = ${over ? "expired" : "trialing"}, ended_at = ${over ? new Date() : null} WHERE owner_id = ${newer.gym.id}`;
+    await trial(true);
     expect((await looks()).mine.map((l) => l.gymId)).not.toContain(newer.gym.id);
+    await keepTrialLooks(sql, new Date());
+    await trial(false);
+    await keepTrialLooks(sql, new Date());
+    expect((await looks()).mine.map((l) => l.gymId)).not.toContain(newer.gym.id);
+    // One he never cleared goes with its free trial.
+    await sql`UPDATE trial_looks SET cleared_at = NULL, cleared_clues = '[]' WHERE gym_id = ${newer.gym.id}`;
+    await trial(true);
     await keepTrialLooks(sql, new Date());
     expect((await sql`SELECT 1 FROM trial_looks WHERE gym_id = ${newer.gym.id}`).length).toBe(0);
     for (const body of [{}, { clues: [] }, { clues: [{ kind: "guess", gymId: older.gym.id }] }]) {

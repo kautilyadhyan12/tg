@@ -1,7 +1,15 @@
 // The time zones Postgres knows: a zone sent from a phone or a browser (a person's own, a run's, a day of steps or of
 // minutes in the app) is kept only by a name the database, and so every page, can read days in.
 import { currentZoneName } from "@app/shared";
-import type { Sql, TransactionSql } from "postgres";
+import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
+
+/** The last second of `day` (a date) on `zone`'s clock (a text), as part of a statement. Where that night's midnight comes twice,
+ *  the clocks going back at one o'clock (Havana, the Azores), it is the first of the two: an hour earlier than Postgres reads it. */
+export function lastMomentOf(sql: Sql | TransactionSql, day: PendingQuery<Row[]>, zone: PendingQuery<Row[]>): PendingQuery<Row[]> {
+  return sql`(
+    SELECT CASE WHEN (e.at AT TIME ZONE ${zone})::date > ${day} THEN e.at - interval '1 hour' ELSE e.at END
+    FROM (SELECT ((${day} + 1)::timestamp AT TIME ZONE ${zone}) - interval '1 second' AS at) e)`;
+}
 
 /** The time zones Postgres knows, read once for the process: their names by their names in small letters. */
 let zoneNames: Promise<Map<string, string>> | null = null;

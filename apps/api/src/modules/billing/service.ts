@@ -1499,11 +1499,9 @@ interface PlanToStop {
 }
 
 export interface StopAsks {
-  /** Whether the plan is still to be stopped, read just before it is ended at once. */
-  still: () => Promise<boolean>;
-  /** The same, just before Paddle is asked to end it with its month, and written down first: from here on that cancel may land
-   *  there. False: not to be asked now. */
-  start: () => Promise<boolean>;
+  /** Whether the plan is still to be stopped, just before Paddle is asked to end it, with its month or at once, and written down
+   *  first: from here on that cancel may land there. `owes`: at once, for a payment that failed. False: not to be asked now. */
+  start: (owes: boolean) => Promise<boolean>;
   /** Paddle has answered: that cancel has landed or never will. */
   answered: () => Promise<void>;
 }
@@ -1533,8 +1531,14 @@ export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled
   const started = sub.current_billing_period === null ? null : Date.parse(sub.current_billing_period.starts_at);
   const renewedSince = started !== null && started > input.since.getTime() + STOP_SLACK_MS;
   if (sub.status === "past_due" || renewedSince) return await endAtPaddleNow(deps, paddle, sub, input, sub.status === "past_due" ? "past_due" : "renewed", settled);
+  if (input.why === "closed") {
+    // A bill that had failed before the closing and was paid after it, Paddle not told in time: that month is not the business's.
+    const listed = await paddle.api.listSubscriptionTransactions(sub.id);
+    if (listed.kind !== "ok") return false;
+    if (takenAfter(listed.value, input.since.getTime() + STOP_SLACK_MS).length > 0) return await endAtPaddleNow(deps, paddle, sub, input, "paid_late", settled);
+  }
   if (sub.scheduled_change?.action !== "cancel") {
-    if (input.asks !== undefined && !(await input.asks.start())) return false;
+    if (input.asks !== undefined && !(await input.asks.start(false))) return false;
     const asked = await paddle.api.cancelAtPeriodEnd(input.subscriptionRef);
     // Refused: Paddle locks a plan with a change already waiting; read back, and one set to end
     // meanwhile (Accept and the worker at once) counts.
@@ -1551,9 +1555,28 @@ export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled
   return true;
 }
 
-/** Paddle's clock and ours differ a little: a month starting this long after a plan was to stop is
- *  one charged after it. */
+/** The payment companies' clocks and ours differ a little: a month starting, or a payment taken, this long after a plan was to
+ *  stop is one charged after it. */
 const STOP_SLACK_MS = 60_000;
+
+/** The payments Paddle took after `since`: by when the money was taken, which for a bill that failed at first is not when it was
+ *  billed. */
+function takenAfter(transactions: readonly PaddleTransaction[], since: number): PaddleTransaction[] {
+  return transactions.filter((t) => {
+    if (!MONEY_TAKEN.has(t.status) || t.details?.totals?.grand_total === "0") return false;
+    const captured = (t.payments ?? []).flatMap((p) => (p.status === "captured" && p.captured_at != null ? [Date.parse(p.captured_at)] : []));
+    const billed = t.billed_at ?? t.created_at ?? null;
+    const at = captured.length > 0 ? Math.max(...captured) : billed === null ? null : Date.parse(billed);
+    return at !== null && at > since;
+  });
+}
+
+/** Whether Razorpay took a payment of this plan after `since`; null when it does not answer. */
+export async function razorpayPaidAfter(razorpay: RazorpaySettings, subscriptionRef: string, since: Date): Promise<boolean | null> {
+  const invoices = await razorpay.api.listSubscriptionInvoices(subscriptionRef);
+  if (invoices.kind !== "ok") return null;
+  return invoices.value.some((i) => i.subscription_id === subscriptionRef && i.status === "paid" && (i.paid_at ?? 0) * 1000 > since.getTime() + STOP_SLACK_MS);
+}
 
 /** End a plan to stop at Paddle now, owing back every payment taken since. The refunds are written
  *  before the cancel, so a cancel whose answer is lost still leaves them. */
@@ -1562,25 +1585,23 @@ async function endAtPaddleNow(
   paddle: PaddleSettings,
   sub: PaddleSubscription,
   input: PlanToStop,
-  found: "past_due" | "renewed",
+  found: "past_due" | "renewed" | "paid_late",
   settled: (over: boolean) => Promise<void>,
 ): Promise<boolean> {
   const listed = await paddle.api.listSubscriptionTransactions(sub.id);
   if (listed.kind !== "ok") return false;
-  if (input.asks !== undefined && !(await input.asks.still())) return false;
-  const after = (t: PaddleTransaction) => {
-    const at = t.billed_at ?? t.created_at ?? null;
-    return at !== null && Date.parse(at) > input.since.getTime();
-  };
+  if (input.asks !== undefined && !(await input.asks.start(found === "past_due"))) return false;
   await repo.oweRefunds(deps.sql, {
     gymId: input.gymId,
     provider: "paddle",
     subscriptionRef: sub.id,
     reason: "cancelled",
-    transactionRefs: listed.value.filter((t) => MONEY_TAKEN.has(t.status) && t.details?.totals?.grand_total !== "0" && after(t)).map((t) => t.id),
+    transactionRefs: takenAfter(listed.value, input.since.getTime()).map((t) => t.id),
   });
   const cancelled = await paddle.api.cancelSubscriptionNow(sub.id);
-  if (cancelled.kind !== "ok" && !(await paddleEnded(paddle, sub.id))) {
+  const ended = cancelled.kind === "ok" || (await paddleEnded(paddle, sub.id));
+  if (ended || cancelled.kind !== "unavailable") await input.asks?.answered();
+  if (!ended) {
     deps.log.error({ event: "billing.plan_not_stopped", why: input.why, gymId: input.gymId, result: cancelled.kind, found }, "a plan to stop was not ended at Paddle; retrying");
     return false;
   }
@@ -2005,18 +2026,7 @@ async function endChargedAfterCancel(
   sub: RazorpaySubscription,
   input: { gymId: string; planId: string; placed: repo.PaddleRow; after: Date; askedAt: Date; payments: number },
 ): Promise<ApplyResult> {
-  if (input.placed.status === "trialing" || input.placed.status === "active" || input.placed.status === "past_due") {
-    await repo.applySnapshot(deps.sql, {
-      gymId: input.gymId,
-      provider: "razorpay",
-      subscriptionId: sub.id,
-      customerId: sub.customer_id ?? null,
-      snapshot: { status: "canceled", updatedAt: input.askedAt, planId: input.planId, currentPeriodEnd: input.placed.currentPeriodEnd, cancelAtPeriodEnd: true },
-      checkoutId: null,
-      now: deps.now(),
-      sandbox: razorpayInTestMode(razorpay),
-    });
-  }
+  if (LIVE_STATUSES.has(input.placed.status)) await endRazorpayRowNow(deps, razorpay, sub, input);
   return await setAsideRazorpay(deps, razorpay, sub, input.gymId, "cancelled", {
     payments: input.payments,
     paidAfter: input.after,
@@ -2416,10 +2426,32 @@ export async function endOverdueRazorpay(
   const askedAt = deps.now();
   const fetched = await razorpay.api.getSubscription(input.subscriptionRef);
   if (fetched.kind === "ok") {
-    await applyRazorpay(deps, razorpay, fetched.value, askedAt);
+    const placed = await repo.findProviderSubscription(deps.sql, "razorpay", input.subscriptionRef);
+    // Paid by a retry before the cancel landed, it reads as running with a month ahead: that month's money goes back, so it ends now.
+    if (placed !== null && (placed.status === "active" || placed.status === "trialing")) await endRazorpayRowNow(deps, razorpay, fetched.value, { gymId: input.gymId, planId: placed.planId, placed, askedAt });
+    else await applyRazorpay(deps, razorpay, fetched.value, askedAt);
     await setAsideRazorpay(deps, razorpay, fetched.value, input.gymId, "cancelled", { payments: paymentsTaken(fetched.value, false), paidAfter: input.since });
   }
   return true;
+}
+
+/** The gym's row of a plan through Razorpay ended at once, whatever month it had been paid to. */
+async function endRazorpayRowNow(
+  deps: BillingDeps,
+  razorpay: RazorpaySettings,
+  sub: RazorpaySubscription,
+  input: { gymId: string; planId: string; placed: repo.PaddleRow; askedAt: Date },
+): Promise<void> {
+  await repo.applySnapshot(deps.sql, {
+    gymId: input.gymId,
+    provider: "razorpay",
+    subscriptionId: sub.id,
+    customerId: sub.customer_id ?? null,
+    snapshot: { status: "canceled", updatedAt: input.askedAt, planId: input.planId, currentPeriodEnd: input.placed.currentPeriodEnd, cancelAtPeriodEnd: true },
+    checkoutId: null,
+    now: deps.now(),
+    sandbox: razorpayInTestMode(razorpay),
+  });
 }
 
 /** Cancel a new owner's plan before it starts (4b-vi-a): Paddle ends it with its trial, so nothing

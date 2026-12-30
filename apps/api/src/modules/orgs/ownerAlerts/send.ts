@@ -10,7 +10,8 @@
 //
 // Who: everybody holding the owner role at the business, co-owners included, with an active account and a proved
 // address, read when it is sent (`ownersToTell`, as the email before new Business Terms reads them); never a manager or
-// a trainer, never a former owner, never another business's owner.
+// a trainer, never a former owner, never another business's owner, never one KWAZO has blocked; and nobody while the
+// business is closed.
 //
 // Once: an alert is taken with its next try set further off before anything is sent (one statement), so two runs never
 // hold it together; each owner's email is marked when the provider takes it, and a later try emails only the owners not
@@ -93,11 +94,14 @@ export type SendResult = "sent" | "partly" | "none" | "no_owner" | "gone";
 export async function sendAlert(deps: OwnerAlertDeps, alertId: string, tries: number): Promise<SendResult> {
   const alert = await repo.readAlert(deps.sql, alertId);
   const org = alert === null ? null : await getOrgById(deps.sql, alert.gymId);
-  if (alert === null || org === null) {
+  // A business Kd has closed (14b) answers nobody: what was done there is not sent after it.
+  if (alert === null || org === null || org.status !== "active") {
     await repo.alertDone(deps.sql, alertId);
     return "gone";
   }
-  const owners = await ownersToTell(deps.sql, alert.gymId);
+  const all = await ownersToTell(deps.sql, alert.gymId);
+  const blocked = await repo.blockedAmong(deps.sql, all.map((o) => o.id));
+  const owners = all.filter((o) => !blocked.has(o.id));
   if (owners.length === 0) {
     await repo.alertDone(deps.sql, alertId);
     deps.log.warn({ event: "orgs.owner_alert.no_owner", gymId: alert.gymId, alertId }, "an owner alert had no owner who can be emailed");

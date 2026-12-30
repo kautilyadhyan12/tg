@@ -162,7 +162,7 @@ export default function OwnerAlert() {
       page.state === 'closed' && page.reason === 'expired'
         ? [W.expiredTitle, W.expired]
         : page.state === 'closed'
-          ? [W.notOwnerTitle, W.notOwner]
+          ? [W.notOwnerTitle, page.reason === 'no_access' ? W.noAccess : W.notOwner]
           : [W.notValidTitle, W.notValid];
     card = (
       <>
