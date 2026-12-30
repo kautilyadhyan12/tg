@@ -1,5 +1,5 @@
-import { BADGE_NAMES } from "@app/shared";
-import type { AppWorkout, Meal, MealType, RunSummary, Units, WeeklyChallenge, WorkoutListItem } from "@app/shared";
+import { highestStages, type BadgeStage } from "@app/shared";
+import type { AppWorkout, GamificationMe, Meal, MealType, RunSummary, Units, WeeklyChallenge, WorkoutListItem } from "@app/shared";
 import type { DayShort } from "../food/day";
 import { distance as runDistance, unitWord } from "../running/runWords";
 
@@ -55,19 +55,16 @@ export function weekOf(now: Date): WeekDay[] {
   });
 }
 
-/** The days of this week with a workout or a run, and how many sessions, from the server's days. Two
- *  on one day are one day trained and two sessions. */
-export function weekTrained(
+/** How many workouts and runs this week holds, from the server's days. */
+export function weekSessions(
   points: readonly { date: string; workouts: number }[],
   week: readonly WeekDay[],
   runDays: readonly { date: string; runs: number }[] = [],
-) {
+): number {
   const byDay = new Map<string, number>();
   for (const p of points) byDay.set(p.date, (byDay.get(p.date) ?? 0) + Math.max(0, p.workouts));
   for (const r of runDays) byDay.set(r.date, (byDay.get(r.date) ?? 0) + Math.max(0, r.runs));
-  const trained = week.map((day) => (byDay.get(day.key) ?? 0) > 0);
-  const workouts = week.reduce((n, day) => n + (byDay.get(day.key) ?? 0), 0);
-  return { trained, days: trained.filter(Boolean).length, workouts };
+  return week.reduce((n, day) => n + (byDay.get(day.key) ?? 0), 0);
 }
 
 export interface TodayTotals {
@@ -110,8 +107,39 @@ export function msToNextDay(now: Date): number {
   return Math.max(1, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime());
 }
 
-export function activeDaysWords(days: number): string {
-  return `${count(days)} of 7 days active`;
+/** This Week's days: "2 of your 3 days", the number the person planned in setup; "2 of 7 days active" before they have
+ *  answered it. */
+export function weekDaysWords(days: number, planned: number | null): string {
+  if (planned === null) return `${count(days)} of 7 days active`;
+  if (days > planned) return `${count(days)} days, ${count(planned)} planned`;
+  return `${count(days)} of your ${planned === 1 ? "1 day" : `${count(planned)} days`}`;
+}
+
+export interface WeekLine {
+  words: string;
+  tone: "text" | "orangeLight" | "gold";
+}
+
+/** Where the week and the streak stand, in one line under the week's days (45b, as drawn). In Safe mode it never asks for
+ *  more training, as the reminder does not. Null where there is nothing to say. */
+export function weekLine({ streak, week, safeMode }: Pick<GamificationMe, "streak" | "week" | "safeMode">): WeekLine | null {
+  const weeks = count(streak.current);
+  if (week.perfect) {
+    const planned = week.plannedDays ?? week.trainingDays;
+    // Six days are the most a perfect week needs, whatever was planned.
+    if (week.trainingDays < planned) return { words: `Perfect week: ${count(week.trainingDays)} days trained.`, tone: "gold" };
+    return { words: planned === 1 ? "Perfect week: the day you planned." : `Perfect week: all ${count(planned)} days you planned.`, tone: "gold" };
+  }
+  const covered = streak.freezeLastWeek ? "A freeze covered last week. " : "";
+  if (streak.thisWeek) {
+    if (covered !== "") return { words: `${covered}Your ${weeks}-week streak goes on.`, tone: "text" };
+    return { words: streak.current > 1 ? `Week ${weeks} of your streak. This week counts.` : "This week counts. Your streak has started.", tone: "text" };
+  }
+  if (safeMode) return streak.current > 0 ? { words: `${covered}Your streak is ${weeks} ${streak.current === 1 ? "week" : "weeks"}.`, tone: "text" } : null;
+  if (streak.current === 0) return { words: "Train once this week to start your streak.", tone: "orangeLight" };
+  // With a freeze saved the streak is kept either way, so the line says what training adds.
+  if (streak.freezesAvailable > 0) return { words: `${covered}Train once this week to make your streak ${count(streak.current + 1)} weeks.`, tone: "orangeLight" };
+  return { words: `${covered}Train once this week to keep your ${weeks}-week streak.`, tone: "orangeLight" };
 }
 
 /** "Level 7 · 1,240/1,500 XP to Level 8": the person's level, and what is earned in it of what the next one needs. */
@@ -280,17 +308,11 @@ export function challengeProgress(c: Pick<WeeklyChallenge, "current" | "target">
   return `${count(Math.min(c.current, c.target))} of ${count(c.target)}`;
 }
 
-// The badges' names, by the server's codes, live in @app/shared, where the notification of a new badge
-// reads them too (19e-ii).
-export { BADGE_NAMES };
-
-/** The newest badges first, by name; a code this phone does not know yet is left out, never shown raw. */
-export function latestBadges(earned: readonly { code: string; earnedAt: string }[], most = 2): string[] {
-  return [...earned]
-    .sort((a, b) => Date.parse(b.earnedAt) - Date.parse(a.earnedAt))
-    .map((one) => BADGE_NAMES[one.code])
-    .filter((name): name is string => name !== undefined)
-    .slice(0, most);
+/** The badges the person reached last, newest first, one line a badge at its highest stage; a code this phone does not know
+ *  yet is left out, never shown raw. */
+export function latestBadges(earned: readonly { code: string; earnedAt: string }[], most = 2): BadgeStage[] {
+  const newest = [...earned].sort((a, b) => Date.parse(b.earnedAt) - Date.parse(a.earnedAt));
+  return highestStages(newest.map((one) => one.code)).slice(0, most);
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;

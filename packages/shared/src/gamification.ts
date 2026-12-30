@@ -19,6 +19,8 @@ export type StreakView = z.infer<typeof streakViewSchema>;
 export const trainingWeekSchema = z.object({
   /** Days trained this week: a workout, a run, a visit to their gym, or a gym workout from a watch. */
   trainingDays: z.number().int().min(0).max(7),
+  /** Which days those are, the first first: the week's ticks, its count and the streak are one list. */
+  days: z.array(z.iso.date()).max(7),
   /** The training days a week they chose in setup; null while not chosen. */
   plannedDays: z.number().int().min(1).max(7).nullable(),
   perfect: z.boolean(),
@@ -46,6 +48,8 @@ export const gamificationMeSchema = z.object({
   week: trainingWeekSchema,
   xp: xpViewSchema,
   achievements: z.array(earnedAchievementSchema),
+  /** Safe mode is on: no line asks for one more day of training. */
+  safeMode: z.boolean(),
 });
 export type GamificationMe = z.infer<typeof gamificationMeSchema>;
 
@@ -143,7 +147,25 @@ export const badgeSchema = z.object({
 });
 export type Badge = z.infer<typeof badgeSchema>;
 
-export const badgeListSchema = z.object({ badges: z.array(badgeSchema) });
+/** A calendar month in the person's own time zone, "2026-12", and its training days. */
+const monthDaysSchema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), days: z.number().int().min(0).max(31) });
+export type MonthDays = z.infer<typeof monthDaysSchema>;
+
+/** The Month Badge's own page: this month so far, and every month earned, the newest first. */
+export const monthBadgeSchema = z.object({
+  /** Training days that earn a month. */
+  needed: z.number().int().positive(),
+  now: monthDaysSchema,
+  earned: z.array(monthDaysSchema),
+});
+export type MonthBadge = z.infer<typeof monthBadgeSchema>;
+
+export const badgeListSchema = z.object({
+  badges: z.array(badgeSchema),
+  months: monthBadgeSchema,
+  /** The streak's freezes held now, for the Week Streak's own page. */
+  freezesAvailable: z.number().int().nonnegative(),
+});
 export type BadgeList = z.infer<typeof badgeListSchema>;
 
 export const badgeListQuerySchema = z.object({}).strict();

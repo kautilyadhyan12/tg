@@ -18,6 +18,8 @@ import {
   xpNext,
   xpShare,
   xpWhy,
+  badgeRows,
+  badgesOf,
 } from "../src/screens/workout/afterWords";
 
 // A workout's last screen (64a-iii): its words, worked out from the sets the phone holds and the server's numbers, and
@@ -136,6 +138,23 @@ describe("the numbers' words", () => {
     [118, 82, "imperial", "About 118 kcal for you, at 180.8 lb"],
   ] as const)("%d kcal at %s kg (%s)", (kcal, kg, units, words) => {
     expect(kcalLine(kcal, kg, units)).toBe(words);
+  });
+
+  it("the badges a workout moved up: one line each, at the highest stage, upgrades first; one this phone does not know is left out", () => {
+    const after = {
+      badges: ["early_bird", "fifty_workouts", "moon_landing", "form_perfect", "form_perfect_5"],
+      stages: [{ code: "fifty_workouts", target: 50 }, { code: "form_perfect", target: 1 }, { code: "form_perfect_5", target: 5 }, { code: "early_bird", target: 5 }],
+    };
+    expect(badgeRows(after)).toEqual([
+      { code: "fifty_workouts", title: "Workouts is now Gold", line: "You finished 50 workouts." },
+      { code: "early_bird", title: "New badge: Early Bird", line: "You started 5 workouts before 8 am." },
+      { code: "form_perfect_5", title: "New badge: Perfect Form", line: "You finished 5 workouts with form 100." },
+    ]);
+    // A stage whose number did not come is named by its metal, never a number of our own.
+    expect(badgeRows({ badges: ["ten_workouts"], stages: [] })).toEqual([{ code: "ten_workouts", title: "Workouts is now Silver", line: "Silver." }]);
+    expect(badgeRows({ badges: [], stages: [] })).toEqual([]);
+    // Two stages of one badge are one badge in "for 4 badges"; one unknown is still counted, as its XP is.
+    expect([badgesOf(after.badges), badgesOf([])]).toEqual([4, 0]);
   });
 
   it("XP, the level and the streak", () => {

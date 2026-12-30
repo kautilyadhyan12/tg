@@ -1,6 +1,7 @@
 // The person's training weeks (ROADMAP 45a): a perfect week, a month's badge, and what one workout made of its week.
 // Pure. A training day is a day with a workout or a run that counts, a visit to their gym, or a gym workout from a watch
 // (`trainingDays` in repo.ts): one meaning for the streak, a perfect week and a month.
+import type { MonthBadge } from "@app/shared";
 import { mondayOf } from "./streak.js";
 
 /** No week ever needs all seven days: a rest day is part of training (Kd, 2026-12-30). */
@@ -19,8 +20,21 @@ function countBy(days: readonly string[], group: (day: string) => string): Map<s
 
 export const daysByWeek = (days: readonly string[]): Map<string, number> => countBy(days, mondayOf);
 
-export const monthsEarned = (days: readonly string[]): number =>
-  [...countBy(days, (day) => day.slice(0, 7)).values()].filter((n) => n >= MONTH_BADGE_DAYS).length;
+const monthOf = (day: string): string => day.slice(0, 7);
+
+/** The Month Badge: this month's training days so far, and every month that earned it, the newest first. */
+export function monthBadge(days: readonly string[], today: string): MonthBadge {
+  const byMonth = countBy(days, monthOf);
+  const now = monthOf(today);
+  return {
+    needed: MONTH_BADGE_DAYS,
+    now: { month: now, days: byMonth.get(now) ?? 0 },
+    earned: [...byMonth]
+      .filter(([, n]) => n >= MONTH_BADGE_DAYS)
+      .map(([month, n]) => ({ month, days: n }))
+      .sort((a, b) => b.month.localeCompare(a.month)),
+  };
+}
 
 /** The planned days each trained week is judged by; null where the person had answered no number, and the week is then never
  *  judged by a later one. A week keeps what it was first given; this week follows the person's answer until it is perfect, so

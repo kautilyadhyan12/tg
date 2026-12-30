@@ -42,10 +42,10 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
     <View testID="running-shelf">
       <View style={styles.heading}>
         <Txt kind="eyebrow" style={styles.headingWords}>
-          Running
+          Running records
         </Txt>
         <View style={styles.headingLine} />
-        <Txt kind="tiny">{`${String(shown.filter((r) => r.record !== null).length)} of ${String(shown.length)}`}</Txt>
+        <Txt kind="tiny" colour="textSoft">{`${String(shown.filter((r) => r.record !== null).length)} of ${String(shown.length)}`}</Txt>
       </View>
       {pastDays === null ? null : <Txt kind="small">{`From ${lastDaysWords(pastDays)}`}</Txt>}
       {rows.map((row) => (
@@ -111,7 +111,7 @@ function Medal({ r, onPress }: { r: ShownRecord; onPress: () => void }) {
       <Txt kind="small" colour={lit ? "text" : "textSoft"} numberOfLines={2} style={styles.name}>
         {r.name}
       </Txt>
-      <Txt kind="tiny" colour={lit ? "orange" : "textFaint"} numberOfLines={1} fit style={styles.line}>
+      <Txt kind="tiny" colour={lit ? "orange" : "textSoft"} numberOfLines={1} fit style={styles.line}>
         {line}
       </Txt>
     </Pressable>

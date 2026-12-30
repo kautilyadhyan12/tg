@@ -34,6 +34,12 @@ BANDS = {
     "first_meal": (G + "Greek Chiton Stretching on Nutrition Poster-4.png", 0.5, 0.72, 0.36),
     "macro_master": (G + "Greek peplos daily steps poster-2.png", 0.33, 1.0, 0.5),
     "photo_meal": (G + "Greek Chiton Stretching on Nutrition Poster-4.png", 0.30, 1.0, 0.5),
+    # The badges of 45b with no painting of their own among those above.
+    "steps": (G + "Greek peplos daily steps poster-2.png", 0.55, 0.80, 0.40),
+    "gym_visits": (V + "WhatsApp Image 2026-10-27 at 9.13.03 PM.jpeg", 0.375, 1.0, 0.5),
+    "classes": (E + "WhatsApp Image 2026-10-27 at 8.47.26 PM.jpeg", 0.375, 1.0, 0.5),
+    "gym_challenges": (E + "WhatsApp Image 2026-10-27 at 8.B47.28 PM.jpeg", 0.375, 1.0, 0.5),
+    "weekly_challenges": (V + "WhatsApp Image 2026-150-27 at 9.13.04 PM.jpeg", 0.375, 1.0, 0.5),
     "c_training_days": (V + "WhatsApp Image 2026-10-27 at 9.13.04 PM.jpeg", 0.42, 1.0, 0.5),
     "c_kcal_burned": (C + "WhatsApp Image 2026-10-27 at 9.26.03 PM.jpeg", 0.45, 1.0, 0.5),
     "c_training_minutes": (C + "WhatsApp Image 2026-10-27 at 9.426.02 PM.jpeg", 0.45, 1.0, 0.5),

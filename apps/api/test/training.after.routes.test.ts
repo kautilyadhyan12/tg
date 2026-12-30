@@ -200,6 +200,7 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       expect(got).toMatchObject({ workoutId: id, kcalPoint: kcal, weightKg: null, effort: null, records: [] });
       expect(got.xp).toMatchObject({ earned: 130, forWorkout: 50, forForm: 0, forWeek: 30, forPerfectWeek: 0, forBadges: 50, unpaid: null });
       expect(got.badges).toEqual(["first_workout"]);
+      expect(got.stages).toEqual([{ code: "first_workout", target: 1 }]);
       // Nothing before it: what this workout earned is the whole total, so the screen's +XP and its level agree.
       expect(got.xp.view.total).toBe(got.xp.earned);
       // Done yesterday: this week counts, but on a Monday, whose yesterday was last week.
@@ -219,7 +220,8 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       // Only first_workout (bronze, 50) is the first save's; early_bird is the second's, first_meal a meal's.
       expect(one.xp.forBadges).toBe(50);
       expect(one.badges).toEqual(["first_workout"]);
-      expect((await read(a, second)).badges).toEqual(["early_bird"]);
+      const then = await read(a, second);
+      expect([then.badges, then.stages]).toEqual([["early_bird"], [{ code: "early_bird", target: 5 }]]);
     });
 
     it("a workout done today makes this week count for the streak", async () => {

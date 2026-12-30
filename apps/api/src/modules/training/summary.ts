@@ -5,7 +5,7 @@
 // phone shows the time, the sets and the stretches from what it holds; the server works out what has value.
 import { FOOD_ALLERGY_CAUTION, recordValues, type WorkoutAfter } from "@app/shared";
 import type { Sql } from "postgres";
-import { badgeXpForCodes, workoutCanEarn } from "../gamification/badges.js";
+import { badgeXpForCodes, stagesOf, workoutCanEarn } from "../gamification/badges.js";
 import { getMe as getGamificationMe, workoutXp } from "../gamification/service.js";
 import { getAfterWorkoutIdeas } from "../nutrition/service.js";
 import { getUserSyncContext } from "../users/service.js";
@@ -52,6 +52,7 @@ export async function workoutSummary(deps: SummaryDeps, userId: string, workoutI
     effort: row.effort,
     xp: { earned: made.forWorkout + made.forForm + made.forWeek + made.forPerfectWeek + made.forChallenges + forBadges, ...made, forBadges, view: me.xp },
     badges,
+    stages: stagesOf(badges),
     streak: { weeks: me.streak.current, thisWeek: me.streak.thisWeek },
     records: recordValues(w),
     food: {

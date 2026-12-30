@@ -83,30 +83,27 @@ const STAGE_BY_CODE: ReadonlyMap<string, BadgeStage> = new Map(
 /** The stage a code stands for; null for a code this app does not know. */
 export const badgeStage = (code: string): BadgeStage | null => STAGE_BY_CODE.get(code) ?? null;
 
-/** The stages that have a name of their own on a screen that shows one stage by itself. */
-const OWN_NAMES: Readonly<Record<string, string>> = {
-  first_workout: "First Workout",
-  ten_workouts: "10 Workouts",
-  fifty_workouts: "50 Workouts",
-  hundred_workouts: "100 Workouts",
-  streak_3: "3-Week Streak",
-  streak_7: "7-Week Streak",
-  streak_30: "30-Week Streak",
-  streak_100: "100-Week Streak",
-  form_perfect: "Perfect Form",
-  form_master: "Form Master",
-  calorie_1k: "1,000 kcal Burned",
-  calorie_10k: "10,000 kcal Burned",
-  early_bird: "Early Bird",
-  night_owl: "Night Owl",
-  variety_5: "5 Kinds of Exercise",
-  variety_all: "Every Kind of Exercise",
-  first_meal: "First Meal Logged",
-  macro_master: "Protein Target, 7 Days",
-  photo_meal: "First Meal Photo",
-};
+export const isBadgeKey = (key: string): key is BadgeKey => Object.hasOwn(BADGES, key);
 
-/** One stage's name by itself, one name for one thing: the Dashboard's, Achievements' and a profile's. */
-export const BADGE_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
-  [...STAGE_BY_CODE.values()].map((s) => [s.code, OWN_NAMES[s.code] ?? `${s.name}, ${TIER_NAMES[s.tier]}`]),
-);
+/** One line a badge: the highest of its stages among these codes, in the order each badge first comes. A code the app does
+ *  not know is left out. */
+export function highestStages(codes: readonly string[]): BadgeStage[] {
+  const highest = new Map<BadgeKey, BadgeStage>();
+  for (const code of codes) {
+    const stage = badgeStage(code);
+    if (stage === null) continue;
+    const had = highest.get(stage.badge);
+    if (had === undefined || stage.at > had.at) highest.set(stage.badge, stage);
+  }
+  return [...highest.values()];
+}
+
+/** What stages just earned come to: badges had for the first time, and ones that moved up, each at its highest stage here. */
+export function badgeNews(codes: readonly string[]): { fresh: BadgeStage[]; upgraded: BadgeStage[] } {
+  const first = new Set(codes.flatMap((code) => (badgeStage(code)?.at === 0 ? [badgeStage(code)?.badge] : [])));
+  const all = highestStages(codes);
+  return { fresh: all.filter((s) => first.has(s.badge)), upgraded: all.filter((s) => !first.has(s.badge)) };
+}
+
+/** "Workouts is now Gold": a badge that moved up, on the phone's notification and on every screen. */
+export const nowAt = (s: Pick<BadgeStage, "name" | "tier">): string => `${s.name} is now ${TIER_NAMES[s.tier]}`;

@@ -4,7 +4,7 @@
 // another member, or anybody's to somebody outside their business. That is the first test below.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { BADGE_NAMES, badgeStage, personTrainingSchema, type PersonTraining } from "@app/shared";
+import { badgeStage, personTrainingSchema, type PersonTraining } from "@app/shared";
 import { ACHIEVEMENTS, medalOthersMaySee } from "../src/modules/gamification/badges.js";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
@@ -316,7 +316,7 @@ d("a person's training on their profile (real Postgres)", () => {
 
   it("every medal the app has is one others may see or the person's own, and one it has never heard of is the person's own", () => {
     const own = ACHIEVEMENTS.filter((a) => !medalOthersMaySee(a.code)).map((a) => a.code).sort();
-    expect(own.filter((code) => !Object.hasOwn(BADGE_NAMES, code))).toEqual([]);
+    expect(own.filter((code) => badgeStage(code) === null)).toEqual([]);
     const badges = new Set(own.map((code) => badgeStage(code)?.badge));
     expect([...badges].sort()).toEqual([
       "calories", "classes", "distance_run", "first_meal", "first_meal_photo", "food_days", "gym_challenges", "gym_visits", "month_badge",

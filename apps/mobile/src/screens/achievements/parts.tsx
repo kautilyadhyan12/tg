@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Animated, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import type { XpView } from "@app/shared";
 import { colours, medal, medalShades, orangeGradient, pictureFadeUnderWords, shadows, sizes } from "../../look/colours";
-import { TORCH, WREATH_LEAVES } from "../../look/laurel";
+import { TORCH } from "../../look/laurel";
+import { LevelWreath } from "../../look/LevelWreath";
 import { useLoop } from "../../look/Motion";
 import { pictures, type PictureName } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
@@ -99,43 +100,6 @@ export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { 
           </View>
         </FadesAtTop>
       </OnPicture>
-    </View>
-  );
-}
-
-const WREATH = 84;
-
-/** The level as a gold laurel wreath round its number, in carved capitals (Kd, 2026-11-05). */
-function LevelWreath({ level, failed }: { level: number | null; failed: boolean }) {
-  return (
-    <View style={styles.wreath} accessible accessibilityLabel={level !== null ? `Level ${String(level)}` : failed ? "Level couldn’t load" : "Level loading"}>
-      <Svg width={WREATH} height={WREATH} viewBox="0 0 78 78" style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id="wreathGold" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={medal.goldLight} />
-            <Stop offset="0.5" stopColor={medal.gold} />
-            <Stop offset="1" stopColor={medal.goldDeep} />
-          </LinearGradient>
-        </Defs>
-        <Circle cx={39} cy={39} r={27} fill={medal.wreathInside} stroke={medal.wreathRing} strokeWidth={1.5} />
-        {WREATH_LEAVES.map((l) => (
-          <Ellipse
-            key={`${l.x.toFixed(1)}-${l.y.toFixed(1)}`}
-            cx={l.x}
-            cy={l.y}
-            rx={3}
-            ry={7}
-            transform={`rotate(${l.turn.toFixed(1)} ${l.x.toFixed(1)} ${l.y.toFixed(1)})`}
-            fill="url(#wreathGold)"
-            stroke={medal.leafEdge}
-            strokeWidth={0.5}
-          />
-        ))}
-      </Svg>
-      {level === null ? <SoftBar kind="h1" width={28} failed={failed} /> : <Txt style={styles.levelNumber}>{String(level)}</Txt>}
-      <Txt kind="tiny" numberOfLines={1} fit style={styles.levelWord}>
-        LEVEL
-      </Txt>
     </View>
   );
 }
@@ -264,11 +228,8 @@ const styles = StyleSheet.create({
   titleLines: { gap: 8 },
   level: { flexDirection: "row", alignItems: "center", gap: 14 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
-  wreath: { width: WREATH, height: WREATH, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: fonts.carved, fontSize: 32, lineHeight: 40, letterSpacing: 1, color: medal.gold, textShadowColor: colours.wordShadow, textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
   key: { height: 16, marginTop: 4, maxWidth: 260 },
-  levelWord: { width: 40, textAlign: "center", fontFamily: fonts.carved, letterSpacing: 0.6, color: medal.levelWord, marginTop: -4 },
-  levelNumber: { fontFamily: fonts.carved, fontSize: 28, lineHeight: 32, color: medal.goldLight },
   // The row's gap under the level is its fading frame's, so the frame's top is the row's own (21j).
   tabsAt: { marginTop: 6 },
   tabs: { flexDirection: "row", padding: 4, borderRadius: sizes.round, backgroundColor: colours.fill, borderWidth: 1, borderColor: colours.line },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { badgeListSchema, gamificationMeSchema, myOrgsResponseSchema, runRecordsSchema, weeklyChallengesSchema } from "@app/shared";
 import { CoverPage } from "../../look/CoverPage";
@@ -7,6 +7,7 @@ import { useRead } from "../dashboard/useRead";
 import { useSession } from "../../session/SessionProvider";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { WORLDWIDE_SHOWN, badgeCountWords, tabsShown, type TabKey } from "./achievementsRules";
+import { BadgeReached } from "./BadgeReached";
 import { BadgesTab } from "./BadgesTab";
 import { BoardTab } from "./BoardTab";
 import { ChallengesTab } from "./ChallengesTab";
@@ -76,6 +77,9 @@ function Tabs({ tab, onCount, onBoard }: { tab: TabKey; onCount: (words: string 
   useEffect(() => {
     if (boardShown !== null) onBoard(boardShown);
   }, [boardShown, onBoard]);
+  const orgs = places.read.kind === "ok" ? places.read.data.orgs : null;
+  const names = useMemo(() => (orgs ?? []).filter((o) => o.isMember).map((o) => o.name), [orgs]);
+  const [box, setBox] = useState(false);
   const records = useRead(ACHIEVEMENTS_READS.records, runRecordsSchema);
   const motion = useMotion();
   const shown = useRef(new Animated.Value(1)).current;
@@ -106,8 +110,9 @@ function Tabs({ tab, onCount, onBoard }: { tab: TabKey; onCount: (words: string 
   const built = (key: TabKey) => key === tab || rest;
   return (
     <View>
-      <Animated.View style={page("badges")}>{built("badges") ? <BadgesTab read={badges.read} again={badges.again} records={records.read} recordsAgain={records.again} /> : null}</Animated.View>
+      <Animated.View style={page("badges")}>{built("badges") ? <BadgesTab read={badges.read} again={badges.again} records={records.read} recordsAgain={records.again} places={names} onBox={setBox} /> : null}</Animated.View>
       <Animated.View style={page("challenges")}>{built("challenges") ? <ChallengesTab read={challenges.read} again={challenges.again} /> : null}</Animated.View>
+      <BadgeReached read={badges.read} free={tab === "badges" && rest && !box} />
       <Animated.View style={page("leaderboard")}>{built("leaderboard") ? <BoardTab places={places.read} again={places.again} /> : null}</Animated.View>
     </View>
   );

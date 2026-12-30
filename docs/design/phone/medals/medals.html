@@ -15,7 +15,7 @@ html,body{margin:0;background:transparent}
  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff7cf"/><stop offset=".22" stop-color="#f4cc58"/><stop offset=".46" stop-color="#a26d14"/><stop offset=".62" stop-color="#f9dc7c"/><stop offset=".82" stop-color="#c38d1d"/><stop offset="1" stop-color="#6a400a"/></linearGradient>
  <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".22" stop-color="#dfe4ea"/><stop offset=".46" stop-color="#7c848d"/><stop offset=".62" stop-color="#f1f4f7"/><stop offset=".82" stop-color="#a5aeb7"/><stop offset="1" stop-color="#4d545b"/></linearGradient>
  <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3c8"/><stop offset=".22" stop-color="#d98e55"/><stop offset=".46" stop-color="#7a4120"/><stop offset=".62" stop-color="#eeb07c"/><stop offset=".82" stop-color="#a65f2c"/><stop offset="1" stop-color="#47230c"/></linearGradient>
- <linearGradient id="plat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".22" stop-color="#d6f0ff"/><stop offset=".46" stop-color="#6f98ad"/><stop offset=".62" stop-color="#f4fcff"/><stop offset=".82" stop-color="#99c0d6"/><stop offset="1" stop-color="#3b505c"/></linearGradient>
+ <linearGradient id="plat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2fdff"/><stop offset=".22" stop-color="#6fd6ff"/><stop offset=".46" stop-color="#0f63a8"/><stop offset=".62" stop-color="#b8f0ff"/><stop offset=".82" stop-color="#2f9fe6"/><stop offset="1" stop-color="#0a2f57"/></linearGradient>
  <radialGradient id="e-crimson" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#e2574a"/><stop offset=".6" stop-color="#9c1d16"/><stop offset="1" stop-color="#4d0a07"/></radialGradient>
  <radialGradient id="e-royal" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#5c86e6"/><stop offset=".6" stop-color="#1d3a93"/><stop offset="1" stop-color="#0b1645"/></radialGradient>
  <radialGradient id="e-fire" cx=".5" cy=".7" r=".8"><stop offset="0" stop-color="#ffe9a3"/><stop offset=".35" stop-color="#ffab3a"/><stop offset=".7" stop-color="#e2461b"/><stop offset="1" stop-color="#7a160a"/></radialGradient>
@@ -93,32 +93,6 @@ const romanK=(t,metal,size)=>roman(t,metal,size).replace(/y="([\d.]+)"/,(m,y)=>`
 const road=(metal)=>`<g filter="url(#emb)"><path d="M54 116 L58 72 H62 L66 116Z" fill="url(#${metal})"/><path d="M60 112 V106 M60 100 V95 M60 90 V86 M60 82 V79" stroke="#1d1a14" stroke-width="1.6"/><path d="M32 116 C44 100 50 86 56 74 M88 116 C76 100 70 86 64 74" stroke="url(#${metal})" stroke-width="1.4" fill="none"/><circle cx="60" cy="66" r="6" fill="#fff1c2" filter="url(#glow)"/></g>`;
 
 const R={orange:['#ff8a1f','#2a1608'],red:['#c4261b','#f3d8a8'],blue:['#1d3a93','#f2e2b8'],green:['#23733a','#f2e2b8'],purple:['#4d2190','#f2c14e'],night:['#141c48','#9fb4ff'],teal:['#11716a','#f2e2b8']};
-const B={
- first_workout:()=>coin({metal:'bronze',enamel:'e-crimson',emblem:roman('I','bronze',40)+laurel(60,88,26,'bronze'),rib:R.orange,text:'FIRST WORKOUT'}),
- ten_workouts:()=>coin({metal:'silver',enamel:'e-crimson',emblem:roman('X','silver',38)+laurel(60,88,26,'silver'),rib:R.orange,text:'TEN WORKOUTS'}),
- fifty_workouts:()=>coin({metal:'gold',enamel:'e-crimson',emblem:roman('L','gold',38)+laurel(60,88,26,'gold'),rib:R.orange,text:'FIFTY WORKOUTS'}),
- hundred_workouts:()=>coin({metal:'plat',enamel:'e-royal',emblem:roman('C','plat',38)+laurel(60,88,26,'plat'),rib:R.blue,text:'CENTURION'}),
- streak_3:()=>coin({metal:'bronze',enamel:'e-fire',emblem:num('3','bronze',112,28),shape:'flame',rib:R.red}),
- streak_7:()=>coin({metal:'silver',enamel:'e-fire',emblem:num('7','silver',112,28),shape:'flame',rib:R.red}),
- streak_30:()=>coin({metal:'gold',enamel:'e-fire',emblem:num('30','gold',110,24),shape:'flame',rib:R.red}),
- streak_100:()=>coin({metal:'plat',enamel:'e-fire',emblem:diamond,shape:'flame',rib:R.red}),
- form_perfect:()=>coin({metal:'silver',enamel:'e-royal',emblem:vitruvian('silver',false),shape:'vitru',rib:R.blue}),
- form_master:()=>coin({metal:'gold',enamel:'e-royal',emblem:vitruvian('gold',true),shape:'vitru',rib:R.blue}),
- calorie_1k:()=>coin({metal:'bronze',enamel:'e-lava',emblem:torch('bronze'),shape:'hex',rib:R.red}),
- calorie_10k:()=>coin({metal:'gold',enamel:'e-lava',emblem:volcano('gold'),shape:'hex',rib:R.red}),
- early_bird:()=>coin({metal:'silver',enamel:'e-dawn',emblem:dawn('silver'),shape:'sun',rib:R.orange}),
- night_owl:()=>coin({metal:'silver',enamel:'e-night',emblem:night('silver'),rib:R.night,text:'NIGHT OWL'}),
- variety_5:()=>coin({metal:'silver',enamel:'e-purple',emblem:roman('V','silver',22).replace('y="100.24"','y="96"'),shape:'star',rib:R.purple}),
- variety_all:()=>coin({metal:'gold',enamel:'e-purple',emblem:roman('XII','gold',15),shape:'star12',rib:R.purple}),
- first_meal:()=>coin({metal:'bronze',enamel:'e-green',emblem:apple('gold'),rib:R.green,text:'FIRST MEAL'}),
- macro_master:()=>coin({metal:'gold',enamel:'e-green',emblem:scales('gold'),shape:'shield',rib:R.green}),
- photo_meal:()=>coin({metal:'bronze',enamel:'e-lens',emblem:lens('bronze'),shape:'lens',rib:R.teal,text:'MEAL PHOTO'}),
- fastest_1k:()=>coin({metal:'bronze',enamel:'e-teal',emblem:sandal('bronze'),rib:R.teal,text:'FASTEST'}),
- fastest_5k:()=>coin({metal:'silver',enamel:'e-teal',emblem:romanK('V','silver',30)+laurel(60,88,26,'silver'),rib:R.teal}),
- fastest_10k:()=>coin({metal:'gold',enamel:'e-teal',emblem:romanK('X','gold',30)+laurel(60,88,26,'gold'),rib:R.teal}),
- longest_run:()=>coin({metal:'plat',enamel:'e-dawn',emblem:road('plat'),shape:'sun',rib:R.teal}),
-};
-
 const EMB={
  training_days:(m)=>`<g stroke="url(#${m})" stroke-width="3.4" stroke-linecap="round" filter="url(#emb)"><path d="M44 88 H76 M47 78 V98 M73 78 V98 M41 82 V94 M79 82 V94"/></g>`,
  kcal_burned:(m)=>`<path d="M60 64 C64 74 76 80 76 94 C76 104 69 112 60 112 C51 112 44 104 44 94 C44 86 49 82 51 76 C53 82 56 84 57 87 C60 80 59 72 60 64Z" fill="url(#e-fire)" stroke="url(#${m})" stroke-width="2" filter="url(#emb)"/>`,
@@ -128,10 +102,61 @@ const EMB={
  families:(m)=>`<g fill="url(#${m})" filter="url(#emb)"><circle cx="50" cy="80" r="9"/><rect x="61" y="86" width="17" height="17" rx="2"/><polygon points="66,66 76,82 56,82"/><polygon points="44,96 54,96 49,106"/></g>`,
  food_days:(m)=>apple(m),
 };
+
+// The badges of 45a (Kd's rules of 2026-12-23): one badge, up to four stages, each stage's medal by its code. Where the
+// picture changes with the stage it is one of the first set; everywhere else the metal does. The new emblems are Kd's
+// medals of 2026-12-23.
+const milestone=(m)=>`<g filter="url(#emb)"><path d="M45 113 V84 A15 15 0 0 1 75 84 V113 Z" fill="url(#${m})"/><path d="M40 113 H80" stroke="url(#${m})" stroke-width="3" stroke-linecap="round"/></g><text x="60" y="101" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-weight="700" letter-spacing="1" fill="#2a1608">KM</text>`;
+const feet=(m)=>`<g fill="url(#${m})" filter="url(#emb)"><g transform="rotate(-12 50 96)"><path d="M44 92 C44 84 56 84 56 92 C56 99 54 104 54 108 C54 113 46 113 46 108 C46 104 44 99 44 92Z"/><circle cx="45" cy="82" r="2"/><circle cx="49" cy="79.5" r="2.2"/><circle cx="53.5" cy="80" r="2"/><circle cx="57" cy="82.5" r="1.7"/></g><g transform="rotate(12 70 82)"><path d="M64 80 C64 72 76 72 76 80 C76 87 74 92 74 96 C74 101 66 101 66 96 C66 92 64 87 64 80Z"/><circle cx="63" cy="70.5" r="1.7"/><circle cx="66.5" cy="68" r="2"/><circle cx="71" cy="67.5" r="2.2"/><circle cx="75" cy="70" r="2"/></g></g>`;
+const temple=(m)=>`<g fill="url(#${m})" filter="url(#emb)"><polygon points="36,80 60,64 84,80"/><rect x="38" y="81.5" width="44" height="4"/><rect x="41" y="87.5" width="5" height="19"/><rect x="51.5" y="87.5" width="5" height="19"/><rect x="63.5" y="87.5" width="5" height="19"/><rect x="74" y="87.5" width="5" height="19"/><rect x="37" y="108" width="46" height="3.5"/><rect x="33" y="112.5" width="54" height="3.5"/></g>`;
+const people=(m)=>`<g fill="url(#${m})" filter="url(#emb)"><circle cx="42" cy="82" r="5.5"/><path d="M31 108 C31 93 53 93 53 108Z"/><circle cx="78" cy="82" r="5.5"/><path d="M67 108 C67 93 89 93 89 108Z"/></g><g fill="url(#${m})" filter="url(#emb)" stroke="rgba(0,0,0,.5)" stroke-width="1.2"><circle cx="60" cy="75" r="7.5"/><path d="M44 111 C44 88 76 88 76 111Z"/></g>`;
+const cup=(m)=>`<g filter="url(#emb)"><path d="M46 70 C36 70 36 86 49 87 M74 70 C84 70 84 86 71 87" stroke="url(#${m})" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M45 66 H75 C75 86 69 95 60 95 C51 95 45 86 45 66Z" fill="url(#${m})"/><rect x="57.5" y="95" width="5" height="9" fill="url(#${m})"/><path d="M48 112 C48 104 72 104 72 112 Z" fill="url(#${m})"/><rect x="45" y="111.5" width="30" height="3.5" rx="1" fill="url(#${m})"/></g><ellipse cx="53" cy="76" rx="2.5" ry="7" fill="rgba(255,255,255,.4)"/>`;
+const calendar=(m)=>`<g filter="url(#emb)"><rect x="40" y="70" width="40" height="40" rx="5" fill="rgba(0,0,0,.25)" stroke="url(#${m})" stroke-width="2.6"/><path d="M40 75 A5 5 0 0 1 45 70 H75 A5 5 0 0 1 80 75 V81 H40 Z" fill="url(#${m})"/><path d="M49 65 V74 M71 65 V74" stroke="url(#${m})" stroke-width="3" stroke-linecap="round"/><path d="M50 95 L57 102 L71 87" stroke="url(#${m})" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const week=(m)=>EMB.training_days(m).replace(/88/g,'84').replace(/78/g,'74').replace(/98/g,'94').replace(/82/g,'78').replace('M41 78 V94','M41 78 V90').replace('M79 78 V94','M79 78 V90')+[0,1,2,3,4,5,6].map(i=>`<circle cx="${42+i*6}" cy="106" r="2" fill="url(#${m})"/>`).join('');
+const METALS=['bronze','silver','gold','plat'];
+const stages=(codes,make)=>Object.fromEntries(codes.map((code,i)=>[code,()=>make(METALS[i])]));
+const B={
+ first_workout:()=>coin({metal:'bronze',enamel:'e-crimson',emblem:roman('I','bronze',40)+laurel(60,88,26,'bronze'),rib:R.orange,text:'FIRST WORKOUT'}),
+ ten_workouts:()=>coin({metal:'silver',enamel:'e-crimson',emblem:roman('X','silver',38)+laurel(60,88,26,'silver'),rib:R.orange,text:'TEN WORKOUTS'}),
+ fifty_workouts:()=>coin({metal:'gold',enamel:'e-crimson',emblem:roman('L','gold',38)+laurel(60,88,26,'gold'),rib:R.orange,text:'FIFTY WORKOUTS'}),
+ hundred_workouts:()=>coin({metal:'plat',enamel:'e-royal',emblem:roman('C','plat',38)+laurel(60,88,26,'plat'),rib:R.blue,text:'CENTURION'}),
+ streak_3:()=>coin({metal:'bronze',enamel:'e-fire',emblem:num('3','bronze',112,28),shape:'flame',rib:R.red}),
+ streak_7:()=>coin({metal:'silver',enamel:'e-fire',emblem:num('7','silver',112,28),shape:'flame',rib:R.red}),
+ streak_30:()=>coin({metal:'gold',enamel:'e-fire',emblem:num('30','gold',110,24),shape:'flame',rib:R.red}),
+ streak_100:()=>coin({metal:'plat',enamel:'e-fire',emblem:diamond,shape:'flame',rib:R.red}),
+ variety_5:()=>coin({metal:'silver',enamel:'e-purple',emblem:roman('V','silver',22).replace('y="100.24"','y="96"'),shape:'star',rib:R.purple}),
+ variety_all:()=>coin({metal:'gold',enamel:'e-purple',emblem:roman('XII','gold',15),shape:'star12',rib:R.purple}),
+ first_meal:()=>coin({metal:'bronze',enamel:'e-green',emblem:apple('gold'),rib:R.green,text:'FIRST MEAL'}),
+ photo_meal:()=>coin({metal:'bronze',enamel:'e-lens',emblem:lens('bronze'),shape:'lens',rib:R.teal,text:'MEAL PHOTO'}),
+ ...stages(['perfect_week_1','perfect_week_4','perfect_week_12','perfect_week_26'],(m)=>coin({metal:m,enamel:'e-crimson',emblem:week(m),rib:R.orange})),
+ ...stages(['hours_5','hours_25','hours_100','hours_250'],(m)=>coin({metal:m,enamel:'e-crimson',emblem:EMB.training_minutes(m),rib:R.red})),
+ ...stages(['calorie_1k','calorie_10k','calorie_50k','calorie_100k'],(m)=>coin({metal:m,enamel:'e-lava',emblem:m==='gold'||m==='plat'?volcano(m):torch(m),shape:'hex',rib:R.red})),
+ ...stages(['form_perfect','form_perfect_5','form_perfect_20','form_perfect_50'],(m)=>coin({metal:m,enamel:'e-royal',emblem:vitruvian(m,false),shape:'vitru',rib:R.blue})),
+ ...stages(['form_master','form_master_20','form_master_50','form_master_100'],(m)=>coin({metal:m,enamel:'e-royal',emblem:vitruvian(m,true),shape:'vitru',rib:R.blue})),
+ ...stages(['early_bird','early_bird_20','early_bird_50','early_bird_100'],(m)=>coin({metal:m,enamel:'e-dawn',emblem:dawn(m),shape:'sun',rib:R.orange})),
+ ...stages(['night_owl','night_owl_20','night_owl_50','night_owl_100'],(m)=>coin({metal:m,enamel:'e-night',emblem:night(m),rib:R.night,text:'NIGHT OWL'})),
+ ...stages(['run_10k','run_50k','run_250k','run_1000k'],(m)=>coin({metal:m,enamel:'e-teal',emblem:milestone(m)+laurel(60,88,26,m),rib:R.teal})),
+ ...stages(['food_logged_7','food_logged_30','food_logged_100','food_logged_365'],(m)=>coin({metal:m,enamel:'e-green',emblem:apple(m)+laurel(60,88,26,m),rib:R.green})),
+ ...stages(['macro_master','protein_days_30','protein_days_100','protein_days_250'],(m)=>coin({metal:m,enamel:'e-green',emblem:scales(m),shape:'shield',rib:R.green})),
+ ...stages(['steps_100k','steps_500k','steps_1m','steps_3m'],(m)=>coin({metal:m,enamel:'e-purple',emblem:feet(m),rib:R.purple})),
+ ...stages(['visits_10','visits_50','visits_100','visits_250'],(m)=>coin({metal:m,enamel:'e-lava',emblem:temple(m),shape:'shield',rib:R.orange})),
+ ...stages(['classes_5','classes_25','classes_50','classes_100'],(m)=>coin({metal:m,enamel:'e-lava',emblem:people(m),rib:R.orange})),
+ ...stages(['gym_challenges_1','gym_challenges_5','gym_challenges_10','gym_challenges_25'],(m)=>coin({metal:m,enamel:'e-lava',emblem:cup(m),shape:'hex',rib:R.orange})),
+ ...stages(['weekly_challenges_5','weekly_challenges_25','weekly_challenges_50','weekly_challenges_100'],(m)=>coin({metal:m,enamel:'e-purple',emblem:EMB.families(m),rib:R.purple})),
+ ...stages(['months_1','months_3','months_6','months_12'],(m)=>coin({metal:m,enamel:'e-night',emblem:calendar(m),rib:R.night})),
+ // The running records (37c-ii).
+ fastest_1k:()=>coin({metal:'bronze',enamel:'e-teal',emblem:sandal('bronze'),rib:R.teal,text:'FASTEST'}),
+ fastest_5k:()=>coin({metal:'silver',enamel:'e-teal',emblem:romanK('V','silver',30)+laurel(60,88,26,'silver'),rib:R.teal}),
+ fastest_10k:()=>coin({metal:'gold',enamel:'e-teal',emblem:romanK('X','gold',30)+laurel(60,88,26,'gold'),rib:R.teal}),
+ longest_run:()=>coin({metal:'plat',enamel:'e-dawn',emblem:road('plat'),shape:'sun',rib:R.teal}),
+};
+// Platinum is a clear ice blue with a cut gem on its clasp, told apart from silver by more than its colour (Kd, 2026-12-23).
+const GEM=`<g><polygon points="60,33 68,43 60,54 52,43" fill="url(#gem)" stroke="#eafaff" stroke-width="1"/><polygon points="52,43 60,33 68,43 60,46" fill="rgba(255,255,255,.6)"/><path d="M56 43 L60 54 L64 43" stroke="rgba(255,255,255,.55)" stroke-width=".7" fill="none"/></g>`;
+const withGem=(svg)=>svg.includes('url(#plat)')?svg.replace('</svg>',GEM+'</svg>'):svg;
 const out=document.getElementById('out');const cells=[];
 const put=(name,svg,square)=>{const i=cells.length;const x=(i%8)*380,y=Math.floor(i/8)*440;cells.push({name,x,y,w:360,h:square?360:420});
  out.insertAdjacentHTML('beforeend',`<div class="cell${square?' sq':''}" style="left:${x}px;top:${y}px">${svg}</div>`);};
-for(const k of Object.keys(B)) put('medal_'+k,B[k]());
+for(const k of Object.keys(B)) put('medal_'+k,withGem(B[k]()));
 const sq=(svg)=>svg.replace('viewBox="0 0 120 140"','viewBox="12 40 96 96"');
 for(const m of Object.keys(EMB)) for(const metal of ['bronze','silver','gold']) put(`coin_${m}_${metal}`,sq(coin({metal,enamel:'e-crimson',emblem:EMB[m](metal)})),true);
 ['gold','silver','bronze'].forEach((metal,i)=>put(`place_${i+1}`,sq(coin({metal,enamel:'e-crimson',emblem:roman(['I','II','III'][i],metal,i===2?28:32)})),true));

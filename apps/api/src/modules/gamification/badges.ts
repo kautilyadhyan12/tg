@@ -109,6 +109,10 @@ export function workoutCanEarn(code: string): boolean {
   return stage !== null && RULES[stage.badge].byWorkout === true;
 }
 
+/** These stages with where each begins, in the shelves' order, a badge's lowest first; a code the app does not know is left out. */
+export const stagesOf = (codes: readonly string[]): { code: string; target: number }[] =>
+  STAGES.filter((s) => codes.includes(s.code)).map((s) => ({ code: s.code, target: s.gte }));
+
 /** The XP these stages give. A code the app does not know gives none. */
 export const badgeXpForCodes = (codes: readonly string[]): number =>
   codes.reduce((sum, code) => {

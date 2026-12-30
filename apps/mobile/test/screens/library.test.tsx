@@ -2447,6 +2447,7 @@ describe("doing a workout (64a-ii)", () => {
     effort: null,
     xp: { earned: 80, forWorkout: 50, forForm: 0, forWeek: 30, forPerfectWeek: 0, forChallenges: 0, challenges: 0, forBadges: 0, unpaid: null, view: { total: 532, level: 3, xpInLevel: 184, xpForNext: 374, progressPct: 49.2, nextLevelAt: 722 } },
     badges: [],
+    stages: [],
     streak: { weeks: 5, thisWeek: true },
     records: [{ exercise: "squat", exerciseName: "Squat", measuredIn: "reps", kind: "most_reps", position: 0, value: 2 }],
     food: { ideas: [{ when: "soon", idea: { kind: "light", items: [yogurt], totals: { kcal: 162, proteinG: 19.2, carbsG: 20.6, fatG: 1.1 } } }], caution: ALLERGY, labelCaution: LABELS },
@@ -2573,12 +2574,26 @@ describe("doing a workout (64a-ii)", () => {
     expect(await screen.findByText("+80 XP")).toBeTruthy();
   });
 
+  // 45b, as drawn: the level in its wreath, and each badge that moved up on a line of its own with its medal.
+  it("after it: a badge that moved up and one had for the first time, each once; the level in its wreath", async () => {
+    const over = { badges: ["ten_workouts", "fifty_workouts", "early_bird", "moon_landing"], stages: [{ code: "ten_workouts", target: 10 }, { code: "fifty_workouts", target: 50 }, { code: "early_bird", target: 5 }] };
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { ...over, xp: { ...afterOf(id).xp, earned: 430, forBadges: 350 } }) })).ask);
+    expect(await screen.findByText("Workouts is now Gold")).toBeTruthy();
+    expect(screen.getByText("You finished 50 workouts.")).toBeTruthy();
+    expect(screen.getByText("New badge: Early Bird")).toBeTruthy();
+    expect(screen.getAllByTestId(/^badge-row-/)).toHaveLength(2);
+    expect(screen.queryByText(/moon/i)).toBeNull();
+    expect(screen.getByText("50 for the workout · 30 for the week · 350 for 3 badges")).toBeTruthy();
+    expect(screen.getByLabelText("Level 3")).toBeTruthy();
+  });
+
   it("after it, a first workout: no records box and no streak line", async () => {
     await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { records: [], streak: { weeks: 0, thisWeek: false }, xp: { ...afterOf(id).xp, earned: 50, forWeek: 0 } }) })).ask);
     expect(await screen.findByText("+50 XP")).toBeTruthy();
     expect(screen.getByText("50 for the workout")).toBeTruthy();
     expect(screen.queryByText(/^New records/)).toBeNull();
     expect(screen.queryByText(/-week streak$/)).toBeNull();
+    expect(screen.queryAllByTestId(/^badge-row-/)).toHaveLength(0);
   });
 
   it.each([

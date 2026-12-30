@@ -179,6 +179,19 @@ places as members see the board, ties included; in teams, by the people who did 
 came first. It is written once (`gym_challenge_finishes`), a day after the challenge ends where the app counts and three days
 after where staff type the numbers, for those who were members when its last day ended. Somebody hidden from the boards has the place they would have; staff have none.
 
+**On the phone (45b, Kd's drawings of 2026-12-23).** One medal a badge, at the highest stage the server says is earned, on
+dark shelves in six groups: Training, Running (its badge, then the running records on a shelf of their own), Food, Steps, "At"
+the place's name for a member's own three, and Every week and month. Under it the stage and what the next one takes; one not
+started is grey. A stage whose number is reached and not yet given is never drawn as earned. Pressed, it opens its box: the
+stages in a row with their days, how far the next one is and its XP; the Week Streak's freezes; the Month Badge's months. A
+badge reached since the person last looked is shown once over Achievements ("Badge upgraded" or "New badge"), the best metal
+large and the others beside it; a phone that has shown them nothing yet tells only the last day's. The medals are drawn by
+`docs/design/phone/medals/make.py`; platinum is ice blue with a cut gem.
+
+**This Week on the Dashboard** ticks the training days the server sends (§3.1), never the days with any workout, so its ticks, its
+"2 of your 3 days" and its line about the streak are one list. The days of the week are not asked, so no day is marked as
+planned (Kd, 2026-12-30). In Safe mode the line never asks for more training.
+
 ### 3.5 Points (XP)
 
 A workout 50, for the first two saved in a day · a run of 200 m or more 50 · form 80 or more 20, form 100 50 instead · a week

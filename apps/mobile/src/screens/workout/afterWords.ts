@@ -1,5 +1,6 @@
-import { EFFORT_WORDS, type AfterIdea, type AfterRecord, type RunExercise, type SavedSet, type WorkoutAfter, type XpView } from "@app/shared";
+import { EFFORT_WORDS, badgeNews, badgeStage, nowAt, TIER_NAMES, type AfterIdea, type AfterRecord, type RunExercise, type SavedSet, type WorkoutAfter, type XpView } from "@app/shared";
 import { holdWords, weightWords, wholeWeight, type Units } from "../../library/records";
+import { BADGE_WORDS } from "../achievements/achievementsRules";
 import { count } from "../dashboard/words";
 import { exerciseFormScore, formSetOfSaved } from "./formWords";
 
@@ -21,6 +22,28 @@ export function kcalLine(kcal: number, weightKg: number | null, units: Units): s
   const at = weightWords(Math.round((weightKg ?? 70) * 1000), units);
   return weightKg === null ? `About ${count(kcal)} kcal, at ${at}` : `About ${count(kcal)} kcal for you, at ${at}`;
 }
+
+export interface BadgeRow {
+  code: string;
+  /** "Workouts is now Gold", or "New badge: Early Bird". */
+  title: string;
+  /** "You finished 50 workouts." */
+  line: string;
+}
+
+/** The badges a workout moved up, one line each at its highest stage, the upgrades first. A code this phone does not know
+ *  is left out. */
+export function badgeRows(after: Pick<WorkoutAfter, "badges" | "stages">): BadgeRow[] {
+  const { fresh, upgraded } = badgeNews(after.badges);
+  return [...upgraded, ...fresh].map((s) => {
+    const target = after.stages.find((one) => one.code === s.code)?.target;
+    const did = target === undefined ? `${TIER_NAMES[s.tier]}.` : BADGE_WORDS[s.badge].did(target);
+    return { code: s.code, title: upgraded.includes(s) ? nowAt(s) : `New badge: ${s.name}`, line: did };
+  });
+}
+
+/** How many badges those stages are of. */
+export const badgesOf = (codes: readonly string[]): number => new Set(codes.map((code) => badgeStage(code)?.badge ?? code)).size;
 
 /** Where the XP came from: "50 for the workout · 20 for form · 30 for the week · 50 for a badge". Empty where none came. */
 export function xpWhy(xp: WorkoutAfter["xp"], badges: number): string {

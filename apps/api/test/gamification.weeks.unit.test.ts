@@ -3,7 +3,7 @@
 // changed later, and a workout told it earned what another did.
 import { describe, expect, it } from "vitest";
 import { EMPTY_STREAK, addDays, mondayOf, reconcile, replayDays, streakOn, weeksOf, type StreakState } from "../src/modules/gamification/streak.js";
-import { daysByWeek, madeWeek, monthsEarned, perfectAt, perfectWeeks, plannedByWeek } from "../src/modules/gamification/weeks.js";
+import { daysByWeek, madeWeek, monthBadge, perfectAt, perfectWeeks, plannedByWeek } from "../src/modules/gamification/weeks.js";
 import { computeTotalXp, formBonusXp, type XpCounts } from "../src/modules/gamification/xp.js";
 
 const W1 = "2026-11-02"; // a Monday
@@ -114,7 +114,19 @@ describe("the month badge: 12 training days in a month, earned afresh each month
     [[...days("2026-10", 12), ...days("2026-11", 11)], 1], [[...days("2026-10", 12), ...days("2026-11", 12), ...days("2027-10", 12)], 3],
     [[...days("2026-10", 6), ...days("2026-10", 6)], 0],
   ])("case %#", (all, months) => {
-    expect(monthsEarned(all)).toBe(months);
+    expect(monthBadge(all, "2026-12-30").earned).toHaveLength(months);
+  });
+
+  it("says this month so far, and each month earned with its days, the newest first", () => {
+    const all = [...days("2026-08", 17), ...days("2026-09", 11), ...days("2026-10", 12), ...days("2026-12", 9), ...days("2025-12", 14)];
+    expect(monthBadge(all, "2026-12-30")).toEqual({
+      needed: 12,
+      now: { month: "2026-12", days: 9 },
+      earned: [{ month: "2026-10", days: 12 }, { month: "2026-08", days: 17 }, { month: "2025-12", days: 14 }],
+    });
+    // The first day of a month nobody has trained in yet, and a month that is earned while it still runs.
+    expect(monthBadge(all, "2027-01-01").now).toEqual({ month: "2027-01", days: 0 });
+    expect(monthBadge(days("2026-12", 12), "2026-12-13")).toMatchObject({ now: { month: "2026-12", days: 12 }, earned: [{ month: "2026-12", days: 12 }] });
   });
 });
 
