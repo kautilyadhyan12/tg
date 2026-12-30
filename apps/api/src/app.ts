@@ -107,6 +107,8 @@ export interface BuildAppOverrides {
   coOwnerEmailSender?: CoOwnerEmailSender;
   /** The email to a business's owners when its website is taken down (Q6). */
   takeDownEmailSender?: TakeDownEmailSender;
+  /** The email with the reason to a person Kd has blocked (14e). */
+  blockedEmailSender?: TakeDownEmailSender;
   /** A business website's report, emailed to the support address (Q6). */
   reportEmailSender?: TakeDownEmailSender;
   /** The copy of a signed membership agreement (ROADMAP 18u-i). */
@@ -504,6 +506,9 @@ export async function buildApp(
     takeDownEmail:
       overrides.takeDownEmailSender ??
       (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production")),
+    blockedEmail:
+      overrides.blockedEmailSender ??
+      (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production", "person_blocked")),
     ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
   });
   // The minutes the app is open each day, from the person's phone (14a-ii; the phone's part is 21f).

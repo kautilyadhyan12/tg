@@ -214,6 +214,8 @@ d("DPDP data export (real Postgres)", () => {
     await sql`INSERT INTO meal_log_corrections (meal_log_id, field, original, corrected)
               VALUES (${meal[0]?.id ?? ""}, ${`grams-${label}`}, ${sql.json({ g: 100 })}, ${sql.json({ g: 120 })})`;
     await sql`INSERT INTO meal_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
+    // Blocked once and let back in (14e): the note is Kd's own.
+    await sql`INSERT INTO person_blocks (user_id, reason, note, blocked_at, ended_at) VALUES (${userId}, 'spam', 'a note of Kd''s', now() - interval '2 days', now())`;
     await sql`INSERT INTO email_changes (id, user_id, old_email, new_email, token_hash, expires_at) VALUES (gen_random_uuid(), ${userId}, ${`old-export-${userId}@example.com`}, ${`new-export-${userId}@example.com`}, md5(random()::text), now() + interval '14 days')`;
     await sql`INSERT INTO body_measurement_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
     await sql`INSERT INTO run_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
@@ -268,6 +270,9 @@ d("DPDP data export (real Postgres)", () => {
       expect({ t, n: out.data[t]?.length ?? -1 }).toEqual({ t, n: 1 });
     }
     expect(out.user["display_name"]).toBe(u.name);
+    // Each time they were blocked, with the reason they were told; Kd's own note about it is his (14e).
+    expect(out.data["person_blocks"]).toEqual([expect.objectContaining({ reason: "spam" })]);
+    expect(JSON.stringify(out.data["person_blocks"])).not.toContain("note");
     // The date of birth given on Before you start (14e-i) is the person's own, and comes with the rest.
     expect(out.user["date_of_birth"]).toBe("1994-04-21");
     // The notification switches they set in Settings (19d).

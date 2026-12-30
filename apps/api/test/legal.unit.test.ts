@@ -164,6 +164,7 @@ const SENDS_NOTHING_ABOUT_A_PERSON: Record<string, string> = {
 const KEPT_TABLES: Record<string, KeptAfterDeletionId> = {
   users: "tombstone",
   consent_log: "consent",
+  blocked_sign_ins: "blocked_sign_in",
   gym_waiver_signatures: "signed_papers",
   gym_waiver_desk_signatures: "signed_papers",
   gym_agreement_signatures: "signed_papers",
@@ -669,7 +670,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
     // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
     // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
-    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-27", hash: "9a87d04a3e8e453d" });
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-30", hash: "f0a9c0235e259227" });
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
@@ -705,6 +706,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
     const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
     const plan = "Subscription or plan information.";
+    const blocked = "Whether KWAZO has blocked the account, with the date, the reason, and KWAZO's own note.";
     // Each field, and the line of 8.5 that names it; null for what says nothing about a person (lists, pages, a day's totals).
     const LINE: Record<string, string | null> = {
       changes: null, "changes.kind": null, "changes.id": null, "changes.at": null, "changes.business": null, "changes.person": null,
@@ -712,6 +714,12 @@ describe("what the rewrite added is the code's own (15b)", () => {
       people: null, next: null, day: null, today: null, days: null, "days.day": null, person: null, totals: null,
       "totals.people": null, "totals.minutes": null, "totals.mealScans": null, "totals.routePlans": null, "totals.costMicro": null,
       id: null, "person.id": null, "people.id": null,
+      // 14e: blocks. The businesses they own, for the box that blocks them; the address searched for, still blocked with no account.
+      "people.block": blocked, "people.block.at": blocked, "people.block.reason": blocked, "people.block.note": blocked, "people.block.told": blocked,
+      "people.staff": "The businesses they belong to.", "people.sameMailbox": "Email address.",
+      "people.owns": null, "people.owns.name": "The businesses they belong to.", "people.owns.alone": "The businesses they belong to.",
+      "people.emailProved": "Email address.", "people.you": null,
+      kept: blocked, "kept.email": "Email address.", "kept.reason": blocked, "kept.until": blocked, "changes.reason": blocked,
       name: "Name.", "person.name": "Name.", "people.name": "Name.",
       email: "Email address.", "person.email": "Email address.", "people.email": "Email address.",
       signedUpAt: "Account registration or sign-up date.", "people.signedUpAt": "Account registration or sign-up date.",

@@ -50,11 +50,11 @@ export function useRead(load, onShut, failed) {
   return { loading, error: same && !loading ? state.error : null, data: same ? state.data : null, reload: () => setAttempt((n) => n + 1) };
 }
 
-const NOTHING_YET = { loading: true, error: null, rows: [], next: null, more: false };
+const NOTHING_YET = { loading: true, error: null, rows: [], next: null, more: false, extra: null };
 
 /** A list read a page at a time, with Show more. What it holds belongs to one asking (`key`: a search and a filter): under
  *  another it starts empty, and a page asked for under the last one is dropped when it comes. `read(after)` answers
- *  `{ rows, next }`; `failed` and `failedMore` are the words when it cannot. A door that shut sends the page back to it. */
+ *  `{ rows, next }`, with `extra` for what else the first page says; `failed` and `failedMore` are the words when it cannot. A door that shut sends the page back to it. */
 export function usePages({ key, read, onShut, failed, failedMore }) {
   const [state, setState] = useState({ ...NOTHING_YET, key });
   const [attempt, setAttempt] = useState(0);
@@ -66,12 +66,12 @@ export function usePages({ key, read, onShut, failed, failedMore }) {
     setState((s) => (s.key === key ? { ...s, loading: true, error: null } : { ...NOTHING_YET, key }));
     read(null)
       .then((page) => {
-        if (!cancelled) setState({ key, loading: false, error: null, rows: page.rows, next: page.next, more: false });
+        if (!cancelled) setState({ key, loading: false, error: null, rows: page.rows, next: page.next, more: false, extra: page.extra ?? null });
       })
       .catch((err) => {
         if (cancelled) return;
         if (isDoorShut(err)) onShut();
-        else setState({ key, loading: false, error: errorText(err, failed), rows: [], next: null, more: false });
+        else setState({ key, loading: false, error: errorText(err, failed), rows: [], next: null, more: false, extra: null });
       });
     return () => {
       cancelled = true;

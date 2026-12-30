@@ -143,11 +143,12 @@ export function createResendTakeDownEmailSender(transport: { send(message: Email
   };
 }
 
-export function createDevTakeDownEmailSender(log: FastifyBaseLogger, production: boolean): TakeDownEmailSender {
+/** `what`: the letter, as the log names it; one sender serves every letter KWAZO writes from the admin page. */
+export function createDevTakeDownEmailSender(log: FastifyBaseLogger, production: boolean, what = "website_taken_down"): TakeDownEmailSender {
   if (production) throw new Error("the dev email sender must never be constructed in production");
   return {
     send: (message) => {
-      log.info({ event: "email.website_taken_down.dev", subject: message.subject }, "DEV ONLY — website taken down email (no RESEND_API_KEY set)");
+      log.info({ event: `email.${what}.dev`, subject: message.subject }, "DEV ONLY — an email KWAZO would send (no RESEND_API_KEY set)");
       return Promise.resolve();
     },
   };

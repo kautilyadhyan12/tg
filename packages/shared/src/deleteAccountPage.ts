@@ -6,7 +6,7 @@ import { z } from "zod";
 import { authEmailSchema, signInCodeSchema } from "./auth.js";
 import type { KeptAfterDeletionId } from "./legal.js";
 import { OWNER_ALERT_KEEP_DAYS } from "./ownerAlerts.js";
-import { ACCOUNT_UNDO_DAYS } from "./privacy.js";
+import { ACCOUNT_UNDO_DAYS, BLOCKED_SIGN_IN_KEEP_DAYS } from "./privacy.js";
 
 /** The page's Delete: the address typed and the code emailed to it. */
 export const deleteByEmailRequestSchema = z.object({ email: authEmailSchema, code: signInCodeSchema }).strict();
@@ -48,6 +48,10 @@ export const DELETE_PAGE_KEPT: Record<KeptAfterDeletionId, readonly [what: strin
   security_emails: [
     "Security emails sent to a business's owners about a change made in the business's account, including the name of the individual who made the change and the browser used",
     `Deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
+  ],
+  blocked_sign_in: [
+    "If KWAZO had blocked the account, a one-way coded form (a hash) of its email address and of the Google or Apple account linked to it, with the reason for the block and without the user's name or email address, so that the same sign-in does not open a new account",
+    `Deleted ${String(BLOCKED_SIGN_IN_KEEP_DAYS)} days after the account deletion request, or when the block ends.`,
   ],
   totals: [
     "Aggregated information without personal names, including daily business statistics, KWAZO's operating costs, and leaderboards with names removed",

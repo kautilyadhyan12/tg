@@ -1,6 +1,6 @@
 // The admin page's words (ROADMAP Stage 2 item 14a-i), worked out here so the table test reads
 // them as the page shows them.
-import { GYM_TRIAL_DAYS, sameZone } from '@app/shared';
+import { BLOCK_REASON_LABELS, GYM_TRIAL_DAYS, sameZone } from '@app/shared';
 
 const FEATURE_WORDS = { meal_scan: 'meal scans', route_gen: 'route plans' };
 
@@ -36,15 +36,62 @@ export function planWords(person) {
   return parts.length === 0 ? 'Free' : parts.join(' · ');
 }
 
-/** The list's filters (14c): the server's name for each kind, the words on its button, and nobody's words under it. */
-export const PLAN_FILTERS = [
-  { plan: null, count: 'everyone', label: 'Everyone', nobody: 'Nobody has signed up yet.' },
-  { plan: 'paying', count: 'paying', label: 'Paying', nobody: 'Nobody pays for KWAZO Pro yet.' },
+/** The list's filters (14c), with the people Kd has blocked (14e): the server's name for each, the words on its button, and
+ *  nobody's words under it. */
+export const PEOPLE_FILTERS = [
+  { show: null, count: 'everyone', label: 'Everyone', nobody: 'Nobody has signed up yet.' },
+  { show: 'paying', count: 'paying', label: 'Paying', nobody: 'Nobody pays for KWAZO Pro yet.' },
   // Shown once there is one: testers and the stores' reviewers, whose test purchases take no money.
-  { plan: 'test', count: 'test', label: 'Test purchases', nobody: 'Nobody has KWAZO Pro by a test purchase.', onlyWithSome: true },
-  { plan: 'business', count: 'business', label: 'Covered by a business', nobody: 'Nobody is covered by a business yet.' },
-  { plan: 'free', count: 'free', label: 'Free', nobody: 'Nobody is on the free plan.' },
+  { show: 'test', count: 'test', label: 'Test purchases', nobody: 'Nobody has KWAZO Pro by a test purchase.', onlyWithSome: true },
+  { show: 'business', count: 'business', label: 'Covered by a business', nobody: 'Nobody is covered by a business yet.' },
+  { show: 'free', count: 'free', label: 'Free', nobody: 'Nobody is on the free plan.' },
+  { show: 'blocked', count: 'blocked', label: 'Blocked', nobody: "You haven't blocked anybody." },
 ];
+
+// ── Block a person (14e) ─────────────────────────────────────────────────────
+
+/** What the page calls somebody: their name, else their address. */
+export const personName = (person) => person.name || person.email || 'this person';
+
+/** "Iron Gym", "Iron Gym and Asana", "Iron Gym, Asana and 2 more". */
+function named(names) {
+  if (names.length <= 2) return names.join(' and ');
+  return names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : `${names[0]}, ${names[1]} and ${String(names.length - 2)} more`;
+}
+
+const CANCELS_AT = { google_play: 'on Google Play', app_store: 'on the App Store', elsewhere: 'where they bought it' };
+
+/** What blocking this person does and does not do, a line each, before it is done. */
+export function blockLines(person) {
+  const lines = [
+    `${personName(person)} is signed out everywhere and can't sign in until you unblock them.`,
+    'Other members stop seeing their posts, comments, photo and place on leaderboards. Nothing is deleted.',
+  ];
+  if (person.staff) lines.push("What they posted for a business as its staff stays up under the business's name, without theirs.");
+  if (person.emailProved) lines.push(`We email the reason to ${person.email} once.`);
+  else lines.push(`${person.email === null ? 'They have no email address' : "Their email address isn't confirmed"}, so nobody is emailed. They read the reason when they try to sign in.`);
+  if (person.own !== null && person.own.renews && !person.own.test) {
+    lines.push(`They keep paying for KWAZO Pro until they cancel it ${CANCELS_AT[person.own.from]}. Blocking doesn't stop it.`);
+  }
+  const alone = person.owns.filter((b) => b.alone).map((b) => b.name);
+  const shared = person.owns.filter((b) => !b.alone).map((b) => b.name);
+  const stay = (names) => (names.length === 1 ? 'stays' : 'stay');
+  if (alone.length > 0) lines.push(`${named(alone)} ${stay(alone)} open for members and staff, but ${alone.length === 1 ? 'has' : 'have'} no other owner to run ${alone.length === 1 ? 'it' : 'them'}.`);
+  if (shared.length > 0) lines.push(`${named(shared)} ${stay(shared)} open, and the other owners carry on.`);
+  if (person.sameMailbox.length > 0) {
+    lines.push(`They also use KWAZO as ${named(person.sameMailbox)}, the same mailbox. This doesn't block ${person.sameMailbox.length === 1 ? 'that account' : 'those accounts'}: search for ${person.sameMailbox.length === 1 ? 'it and block it' : 'them and block them'} too.`);
+  }
+  lines.push('They can still make a new account with a different email address. Block that one too if they do.');
+  return lines;
+}
+
+/** What a press on Block did. */
+export function blockedWords({ person, took, emailed }) {
+  const name = personName(person);
+  if (!took) return `${name} was blocked already. ${emailed ? 'We emailed them the reason.' : 'Nothing was changed.'}`;
+  const told = emailed ? 'We emailed them the reason.' : `${person.emailProved ? "The email with the reason didn't go. " : ''}They read the reason when they next open KWAZO.`;
+  return `Done. ${name} is blocked and signed out everywhere. ${told}`;
+}
 
 /** "15 a day", "3 a month", "5 in a free trial" (a member of a business on its free trial, 4a-i). */
 export function allowanceWords(allowance) {
@@ -64,6 +111,12 @@ export function changeWords(change) {
       return `Took down the website of ${business}`;
     case 'website_put_back':
       return `Put the website of ${business} back online`;
+    case 'person_blocked':
+      return change.reason === null ? `Blocked ${who}` : `Blocked ${who}. Reason: ${BLOCK_REASON_LABELS[change.reason]}${noteWords(change.note)}`;
+    case 'person_unblocked':
+      return `Unblocked ${who}`;
+    case 'sign_in_unblocked':
+      return 'Unblocked an email address no account uses';
     case 'trial_day':
       return `Moved the last day of ${business}'s free trial from ${calendarWords(change.from)} to ${calendarWords(change.to)}`;
     case 'trial_again':

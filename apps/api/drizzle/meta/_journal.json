@@ -2129,6 +2129,13 @@
       "when": 1791072000304,
       "tag": "0304_business_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1791072000305,
+      "tag": "0305_person_blocks",
+      "breakpoints": true
     }
   ]
 }

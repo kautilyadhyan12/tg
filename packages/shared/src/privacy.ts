@@ -16,6 +16,10 @@ import type { OrgPrivilege } from "./orgs.js";
  *  link, the purge and every screen that names the day read this one number (the api's retention.ts). */
 export const ACCOUNT_UNDO_DAYS = 14;
 
+/** How long the same email address, Google account or Apple Account stays blocked after a blocked person deleted their
+ *  account (Stage 2 item 14e; Kd, 2026-12-29): a hash of each and nothing else is kept, and goes after these days. */
+export const BLOCKED_SIGN_IN_KEEP_DAYS = 365;
+
 /** A business gone for good (ROADMAP Stage 4 item 14; Kd, RULINGS 2026-10-02): with no paid plan and no sign-in from
  *  any of its staff for this many months, its member list, leads and staff invitations are deleted. The sweep
  *  (apps/api goneForGood) and the Business Terms and Data Processing Agreement read these same numbers. */

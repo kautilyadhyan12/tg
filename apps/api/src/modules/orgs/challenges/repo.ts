@@ -265,14 +265,15 @@ export async function joinedBy(sql: SqlOrTx, gymId: string, challengeIds: readon
   return new Map(rows.map((row) => [row.challenge_id, new Set(row.user_ids.split(","))]));
 }
 
-/** How many live app members have joined each of the gym's `challengeIds`. */
+/** How many live app members have joined each of the gym's `challengeIds`: the people the boards are made of, so nobody Kd has
+ *  blocked (14e), as in the three counts below. */
 export async function joinedCounts(sql: SqlOrTx, gymId: string, challengeIds: readonly string[]): Promise<Map<string, number>> {
   if (challengeIds.length === 0) return new Map();
   const rows = await sql<{ challenge_id: string; n: number }[]>`
     SELECT p.challenge_id, count(*)::int AS n
     FROM gym_challenge_people p
     JOIN gym_members m ON m.gym_id = p.gym_id AND m.user_id = p.user_id AND m.removed_at IS NULL
-    JOIN users u ON u.id = p.user_id AND u.status = 'active'
+    JOIN users u ON u.id = p.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE p.gym_id = ${gymId} AND p.challenge_id = ANY(${[...challengeIds]}::uuid[])
     GROUP BY p.challenge_id`;
   return new Map(rows.map((r) => [r.challenge_id, r.n]));
@@ -294,7 +295,7 @@ export async function leave(sql: SqlOrTx, gymId: string, challengeId: string, us
 export async function inAppCount(sql: SqlOrTx, gymId: string): Promise<number> {
   const rows = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n
-    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active'
+    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL`;
   return rows[0]?.n ?? 0;
 }
@@ -327,7 +328,7 @@ export async function scoresOf(sql: SqlOrTx, gymId: string, challengeIds: readon
 export async function inChallenge(tx: TransactionSql, gymId: string, challengeId: string, joinedOnly: boolean, userIds: readonly string[]): Promise<Set<string>> {
   const rows = await tx<{ user_id: string }[]>`
     SELECT m.user_id
-    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active'
+    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL AND m.user_id = ANY(${[...userIds]}::uuid[])
       AND (NOT ${joinedOnly} OR EXISTS (
         SELECT 1 FROM gym_challenge_people p WHERE p.gym_id = ${gymId} AND p.challenge_id = ${challengeId} AND p.user_id = m.user_id
@@ -417,7 +418,7 @@ export async function teamSizes(sql: SqlOrTx, gymId: string, challengeIds: reado
     FROM gym_challenge_team_people p
     JOIN gym_challenges c ON c.gym_id = p.gym_id AND c.id = p.challenge_id
     JOIN gym_members m ON m.gym_id = p.gym_id AND m.user_id = p.user_id AND m.removed_at IS NULL
-    JOIN users u ON u.id = p.user_id AND u.status = 'active'
+    JOIN users u ON u.id = p.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE p.gym_id = ${gymId} AND p.challenge_id = ANY(${[...challengeIds]}::uuid[])
       AND (c.who = 'everyone' OR EXISTS (
         SELECT 1 FROM gym_challenge_people j WHERE j.gym_id = p.gym_id AND j.challenge_id = p.challenge_id AND j.user_id = p.user_id
