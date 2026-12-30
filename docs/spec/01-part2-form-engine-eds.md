@@ -2745,7 +2745,7 @@ measured with (0.5), at 480 by 640, on the main chip's 4 cores (`PoseCameraCores
 its own name): the pick the phone proof counts with (`phoneCounts.ts`, "cpu.t4"); the graphics chip is taken only once the
 proof passes on its own points (53a's round one). The screen shows each picture the
 model has read, across its view and mirrored as a selfie camera shows a person, and the phone itself draws the body's lines,
-joints, corners and "TRACKING YOU" on it in the same frame, by the app's own rules, words and colours handed over once
+joints, corners and a tag over them ("YOU" since 53q-i) on it in the same frame, by the app's own rules, words and colours handed over once
 (`BODY_RULES`, `BODY_DRAWING`): drawn by the app's script they reached the screen after the picture and fell further behind
 (Kd: "the lines lagging a lot again"). The model reads the picture as the
 camera took it, upright and **never mirrored**, as the proof videos were filmed, so its left is the person's own left (51b-ii
@@ -6320,7 +6320,7 @@ The camera in the workout (§11.8 steps 3 to 6):
   on from them.
 - **The screens** (`screens/workout/WorkoutCamera.tsx`): the camera screen of 53a and its box, unchanged, inside the
   workout's own window; the rest after a camera set, read from 3 m: the countdown in big green digits, "Camera off", "Set 1
-  complete", its reps and form score as lit numbers, Next up, "Camera tracking resumes when the rest ends.", Skip rest, and a
+  complete", its reps and form score as lit numbers, Next up, "The camera starts again when the rest ends.", Skip rest, and a
   box with the rest's −15 and +15, the set just done put right, Pause, Sound and End. The camera's set and its engine are kept
   while the workout is put away (`createCameraKeep`); the camera is off while it is. A set counted by hand offers Start with
   camera between Reset set and Skip exercise; after the camera stopped it says "The camera stopped. Count this set yourself."

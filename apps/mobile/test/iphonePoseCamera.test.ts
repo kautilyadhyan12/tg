@@ -330,7 +330,7 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(trial).toContain(`joints: [${BODY_RULES.joints.join(", ")}]`);
     expect(trial).toContain(`nose: ${String(BODY_RULES.nose)},\n    sure: ${String(BODY_RULES.sure)},\n    room: ${String(BODY_RULES.room)},`);
     const cameraSet = text(join(mobile, "src", "screens", "camera", "CameraSet.tsx"));
-    const words = /export const TRACKING_WORDS = "([^"]+)";/.exec(cameraSet)?.[1] ?? "";
+    const words = /export const BOX_WORDS = "([^"]+)";/.exec(cameraSet)?.[1] ?? "";
     expect(trial).toContain(`words: "${words.toUpperCase()}",`);
     expect(cameraSet).toContain("font: fonts.bold,");
     const look = text(join(mobile, "src", "look", "Txt.tsx"));

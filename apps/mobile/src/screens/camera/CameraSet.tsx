@@ -46,8 +46,9 @@ export const FOLLOW_WORDS = "Follow along";
 /** Said before every camera set, whatever the room, as an instruction beside the way to it (RULINGS 2026-08-17: the app
  *  cannot know a room is crowded, so it never says it only then). */
 export const FOLLOW_LINE = "In a busy room? Tap the clip to follow along.";
-/** Over the corners round the person the camera follows. */
-export const TRACKING_WORDS = "Tracking you";
+/** Over the corners round the person the camera follows: whose box it is, among everybody in the room. Never "Tracking you", which it
+ *  said until 53q-i (Kd, 2026-12-30: "tracking you sound like privacy violation"). */
+export const BOX_WORDS = "You";
 /** Where the line at the foot goes, while the set is paused with its box shut: the by-hand screen's own word. */
 export const PAUSED_WORDS = "Paused";
 
@@ -57,11 +58,11 @@ const argb = (colour: string): number => {
 };
 
 /** The person the camera follows, as the phone draws them on their own picture (Kd's drawings): white lines with a gold
- *  glow, a dark ring with a gold dot on each joint, green corners round them on a dark line, "Tracking you" on a green tag
+ *  glow, a dark ring with a gold dot on each joint, green corners round them on a dark line, "You" on a green tag
  *  over the corners. */
 export const BODY_DRAWING: BodyDrawing = {
   ...BODY_RULES,
-  words: TRACKING_WORDS.toUpperCase(),
+  words: BOX_WORDS.toUpperCase(),
   font: fonts.bold,
   wordsSize: TAG_WORDS.size,
   wordsLine: TAG_WORDS.line,
