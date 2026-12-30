@@ -1533,7 +1533,7 @@ export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled
   if (sub.status === "past_due" || renewedSince) return await endAtPaddleNow(deps, paddle, sub, input, sub.status === "past_due" ? "past_due" : "renewed", settled);
   if (input.why === "closed") {
     // A bill that had failed before the closing and was paid after it, Paddle not told in time: that month is not the business's.
-    const listed = await paddle.api.listSubscriptionTransactions(sub.id);
+    const listed = await paddle.api.listSubscriptionTransactions(sub.id, "newest");
     if (listed.kind !== "ok") return false;
     if (takenAfter(listed.value, input.since.getTime() + STOP_SLACK_MS).length > 0) return await endAtPaddleNow(deps, paddle, sub, input, "paid_late", settled);
   }
@@ -1588,7 +1588,7 @@ async function endAtPaddleNow(
   found: "past_due" | "renewed" | "paid_late",
   settled: (over: boolean) => Promise<void>,
 ): Promise<boolean> {
-  const listed = await paddle.api.listSubscriptionTransactions(sub.id);
+  const listed = await paddle.api.listSubscriptionTransactions(sub.id, "newest");
   if (listed.kind !== "ok") return false;
   if (input.asks !== undefined && !(await input.asks.start(found === "past_due"))) return false;
   await repo.oweRefunds(deps.sql, {

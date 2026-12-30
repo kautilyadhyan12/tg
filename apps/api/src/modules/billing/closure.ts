@@ -10,9 +10,10 @@
 // as settled, whatever Paddle says: the worker looks again until none is.
 import { OrgsError } from "../orgs/service.js";
 import * as repo from "./closureRepo.js";
-import type { PayProvider } from "./repo.js";
+import { findProviderSubscription, type PayProvider } from "./repo.js";
 import {
   applyPaddleSubscription,
+  applyRazorpaySubscription,
   closeSuperseded,
   endGymStrandedSizes,
   endOverdueRazorpay,
@@ -70,7 +71,11 @@ async function stopPlan(deps: BillingDeps, plan: repo.ClosedPlan): Promise<boole
   const razorpay = deps.razorpay ?? null;
   if (razorpay === null) return false;
   if (!(await repo.stillClosed(deps.sql, gymId))) return false;
-  if (!plan.overdue) {
+  // Overdue by what is written here: Razorpay may have taken the payment since, its word of it still to come, so its own record is
+  // read first. Paid, the plan runs, and when it was paid decides.
+  if (plan.overdue && (await applyRazorpaySubscription(deps, subscriptionRef)) === "retry") return false;
+  const row = plan.overdue ? await findProviderSubscription(deps.sql, "razorpay", subscriptionRef) : null;
+  if (!plan.overdue || row?.status === "active" || row?.status === "trialing") {
     // The closing itself set to end the plan it saw running: this one runs again since, by a payment taken after the closing, which
     // goes back with the plan, or before it, Razorpay's word of it coming late.
     const paidSince = await razorpayPaidAfter(razorpay, subscriptionRef, closedAt);

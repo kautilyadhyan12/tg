@@ -43,8 +43,10 @@ import { liveTokens } from "../src/modules/push/repo.js";
 import { memberOfPayingBusiness } from "../src/modules/scanPacks/repo.js";
 import { businessesGiving } from "../src/modules/subscription/repo.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.js";
 import { FakePaddle } from "./fakePaddle.js";
 import { FakeRazorpay } from "./fakeRazorpay.js";
+import { blockedBy, connectionId } from "./heldLock.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -311,6 +313,11 @@ d("close a business and open it again (real Postgres)", () => {
     await sql`DELETE FROM users WHERE id IN (${mine})`;
   };
 
+  // A billing suite's worker stops the plan of every closed business there is: the suites take turns (billingSuiteLock.ts).
+  let releaseLock: (() => Promise<void>) | null = null;
+  beforeAll(async () => {
+    releaseLock = await holdBillingSuiteLock(sql);
+  }, BILLING_LOCK_WAIT_MS);
   beforeAll(async () => {
     await seed(url ?? "");
     await clean();
@@ -340,6 +347,7 @@ d("close a business and open it again (real Postgres)", () => {
     if (app !== undefined) await app.close();
     await clean();
     await sql`DELETE FROM plans WHERE code IN (${PADDLE_PLAN}, ${RAZORPAY_PLAN}, ${RAZORPAY_SMALL})`;
+    await releaseLock?.();
     await sql.end({ timeout: 5 });
   }, 180_000);
 
@@ -815,6 +823,29 @@ d("close a business and open it again (real Postgres)", () => {
     expect((await open(p.gym)).plan).toBe("carries_on");
     expect(paddle.renews(p.sub)).toBe(true);
 
+    // Through Razorpay, its word still to come as Kd presses Close: Razorpay's own record is read before the plan is ended.
+    const quick = await payingRazorpay({ failed: "past_due" });
+    razorpay.clock = Math.floor(Date.now() / 1000) - 90;
+    razorpay.retrySucceeds(quick.sub);
+    expect((await planRow(quick.gym)).status).toBe("past_due");
+    expect((await close(quick.gym)).plan).toBe("stopped");
+    expect(razorpay.cancelled).not.toContain(quick.sub);
+    expect(await planRow(quick.gym)).toMatchObject({ status: "active", cancel_at_period_end: true });
+    expect((await open(quick.gym)).plan).toBe("carries_on");
+    expect(await planRow(quick.gym)).toMatchObject({ status: "active", cancel_at_period_end: false });
+    expect(await refundsOwed(quick.gym)).toBe(0);
+
+    // The same, Razorpay silent at the press and the worker first to hear of it.
+    const later = await payingRazorpay({ failed: "past_due" });
+    razorpay.clock = Math.floor(Date.now() / 1000) - 90;
+    razorpay.retrySucceeds(later.sub);
+    razorpay.down = true;
+    expect((await close(later.gym)).plan).toBe("waiting");
+    razorpay.down = false;
+    expect((await worker(later.gym)).stopped).toBe(1);
+    expect(razorpay.cancelled).not.toContain(later.sub);
+    expect((await open(later.gym)).plan).toBe("carries_on");
+
     const r = await payingRazorpay({ failed: "past_due" });
     razorpay.clock = Math.floor((Date.now() - DAY) / 1000);
     razorpay.retrySucceeds(r.sub);
@@ -912,26 +943,20 @@ d("close a business and open it again (real Postgres)", () => {
     // Accept is past the gate and waits behind Close for the business's row.
     let release: () => void = () => undefined;
     const held = new Promise<void>((done) => (release = done));
-    let ready: () => void = () => undefined;
-    const locked = new Promise<void>((done) => (ready = done));
+    let ready: (pid: number) => void = () => undefined;
+    const locked = new Promise<number>((done) => (ready = done));
     const holder = sql.begin(async (tx) => {
       await lockOrgRow(tx, gym.id);
-      ready();
+      ready(await connectionId(tx));
       await held;
     });
-    await locked;
-    const waiters = async (n: number) => {
-      for (let i = 0; i < 200; i += 1) {
-        const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND pid <> pg_backend_pid()`;
-        if ((row?.n ?? 0) >= n) return;
-        await new Promise((done) => setTimeout(done, 25));
-      }
-      throw new Error("nobody waits");
-    };
+    const pid = await locked;
     const shut = pressClose(gym);
-    await waiters(1);
+    await blockedBy(sql, pid);
+    const [closing] = await sql<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE ${pid}::int = ANY (pg_blocking_pids(pid))`;
+    if (closing === undefined) throw new Error("Close does not wait");
     const accept = call({ method: "POST", url: `/v1/orgs/${gym.id}/owner-request/${request}/accept`, access: next.access, body: {} });
-    await waiters(2);
+    await blockedBy(sql, closing.pid);
     release();
     await holder;
     expect((await shut).statusCode).toBe(200);
@@ -972,21 +997,16 @@ d("close a business and open it again (real Postgres)", () => {
     const newer = await onTrial({ name: "Steel Yard Fitness", city });
     let release: () => void = () => undefined;
     const held = new Promise<void>((done) => (release = done));
-    let ready: () => void = () => undefined;
-    const locked = new Promise<void>((done) => (ready = done));
+    let ready: (pid: number) => void = () => undefined;
+    const locked = new Promise<number>((done) => (ready = done));
     const holder = sql.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtextextended('trial_looks', 0))`;
-      ready();
+      ready(await connectionId(tx));
       await held;
     });
-    await locked;
+    const pid = await locked;
     const run = keepTrialLooks(sql, new Date());
-    // It waits: an advisory lock asked for and not given.
-    for (let i = 0; i < 200; i += 1) {
-      const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`;
-      if ((row?.n ?? 0) > 0) break;
-      await new Promise((done) => setTimeout(done, 25));
-    }
+    await blockedBy(sql, pid);
     await close(newer.gym);
     release();
     await holder;
