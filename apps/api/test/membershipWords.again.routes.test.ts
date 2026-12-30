@@ -162,6 +162,15 @@ d("a later date on the gym's list gives the next term: who is offered it again (
     return (JSON.parse(res.body) as MembershipLinkResponse).given;
   };
 
+  /** The last day the person's one membership has, as their page says it. Moving a start back `n` days does not move a last day
+   *  counted in months back `n` days on every date of the year, so a list that "shows no later date" is given this one. */
+  const lastDayOf = async (gymId: string, entryId: string, cookies: Cookies): Promise<string> => {
+    const { memberships } = await pageOf(gymId, entryId, cookies);
+    const day = memberships[0]?.view.endsOn;
+    if (memberships.length !== 1 || day == null) throw new Error("not one membership with a last day");
+    return day;
+  };
+
   /** Days pass for one person's memberships: each start moves back, as the clock would have it. */
   const daysPass = (gymId: string, entryId: string, days: number) => sql`
     UPDATE gym_held_memberships SET starts_on = starts_on - ${days}::int WHERE gym_id = ${gymId} AND entry_id = ${entryId}`;
@@ -236,8 +245,7 @@ d("a later date on the gym's list gives the next term: who is offered it again (
       expect(await link(gymId, owner.cookies, "Pack", pack)).toBe(3);
       expect(await link(gymId, owner.cookies, "Gold", gold)).toBe(2);
 
-      // Forty days pass for everybody but Ruth: each of those memberships ended 30 days ago.
-      const lastDay = addDays(today, -30);
+      // Forty days pass for everybody but Ruth: each of those memberships ended about 30 days ago.
       for (const id of [renewed, unchanged, cancelled, twice, passed, gone, packOver, repeating, lifetime, stopped, full]) await daysPass(gymId, id, 40);
       await listNowSays(gymId, full, later);
       for (let i = 0; i < HELD_LIVE_MAX; i += 1) {
@@ -257,7 +265,7 @@ d("a later date on the gym's list gives the next term: who is offered it again (
       // What the gym's newer list says of each.
       await listNowSays(gymId, renewed, later);
       await listNowSays(gymId, early, later);
-      await listNowSays(gymId, unchanged, lastDay);
+      await listNowSays(gymId, unchanged, await lastDayOf(gymId, unchanged, owner.cookies));
       await listNowSays(gymId, cancelled, later);
       await sql`UPDATE gym_held_memberships SET status = 'cancelled', cancelled_on = ${addDays(today, -35)}::date WHERE gym_id = ${gymId} AND entry_id = ${cancelled}`;
       await listNowSays(gymId, twice, later);
@@ -405,15 +413,17 @@ d("a later date on the gym's list gives the next term: who is offered it again (
       const ben = await idOf("ben.cole@members.example");
       expect(asha.ends_on).toBe(addDays(today, 10));
 
-      // Forty days pass. Both memberships ended 30 days ago, and nothing offers them one.
+      // Forty days pass. Both memberships ended about 30 days ago, and nothing offers them one.
       await daysPass(gymId, asha.id, 40);
       await daysPass(gymId, ben.id, 40);
-      await listNowSays(gymId, asha.id, addDays(today, -30));
-      await listNowSays(gymId, ben.id, addDays(today, -30));
+      const over = await lastDayOf(gymId, ben.id, owner.cookies);
+      expect(await lastDayOf(gymId, asha.id, owner.cookies)).toBe(over);
+      await listNowSays(gymId, asha.id, over);
+      await listNowSays(gymId, ben.id, over);
       expect((await wordOf(gymId, owner.cookies, "3 Month Plan")).link).toMatchObject({ waiting: 0, again: 0 });
 
       // Month two: the gym's other software renewed Asha, and Ben's date did not move.
-      await importFile(file(addDays(today, 60), addDays(today, -30)));
+      await importFile(file(addDays(today, 60), over));
       expect((await idOf("asha.rao@members.example")).ends_on).toBe(addDays(today, 60));
       expect((await wordOf(gymId, owner.cookies, "3 Month Plan")).link).toMatchObject({ waiting: 0, again: 1 });
       const box = await previewOf(gymId, owner.cookies, "3 Month Plan", term);
