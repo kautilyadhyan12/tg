@@ -91,13 +91,13 @@ describe('what the gym’s own check-ins allow the list to say', () => {
   it('check-in has stopped: said in days against the gym’s own usual, above a list that has somebody on it', () => {
     const note = checkinNote(list({ checkin: 'stopped', lastCheckinOn: '2026-10-11', checkinDaysLately: 2, total: 1, people: [person()] }), 'Iron House');
     expect(note).toMatchObject({ kind: 'stopped', showList: true });
-    expect(note.line).toBe('People came in on only 2 of the last 14 days, far fewer than is usual at Iron House. The last day anybody came in was 11 Oct. Anybody who stopped coming in that time is not listed, because the list cannot tell them from everybody else.');
+    expect(note.line).toBe('People came in on only 2 of the last 14 days, far fewer than is usual at Iron House. The last day anybody came in was 11 Oct. With so few check-ins, this list can\'t show who stopped coming in that time.');
   });
 
   it('check-in has stopped and nobody is listed: the note is the whole answer, and no list is drawn', () => {
     const note = checkinNote(list({ checkin: 'stopped', lastCheckinOn: '2026-09-22', checkinDaysLately: 0 }), 'Iron House');
     expect(note).toMatchObject({ kind: 'stopped', showList: false });
-    expect(note.line).toBe('Nobody came in over the last 14 days. The last day anybody came in was 22 Sep. Anybody who stopped coming in that time is not listed, because the list cannot tell them from everybody else.');
+    expect(note.line).toBe('Nobody came in over the last 14 days. The last day anybody came in was 22 Sep. With so few check-ins, this list can\'t show who stopped coming in that time.');
   });
 });
 
@@ -181,7 +181,7 @@ describe('one row', () => {
     });
     expect(rowAction(person({ app: 'shared', userId: null }), opts)).toEqual({
       kind: 'shared',
-      line: 'More than one person uses this record in the app, so a message cannot go to one of them. Their phone and email are on their page.',
+      line: "More than one person in the app shares these details, so a message can't go to just one of them. Their phone and email are on their page.",
     });
     expect(rowAction(person({ app: 'one', userId: null }), opts).kind).toBe('shared');
   });
@@ -196,7 +196,8 @@ describe('days and messages', () => {
   it('a moment is a day on the gym’s own calendar', () => {
     expect(dayAt('2026-10-16T20:00:00Z', 'Asia/Kolkata')).toBe('17 Oct');
     expect(dayAt('2026-10-16T20:00:00Z', 'Europe/London')).toBe('16 Oct');
-    expect(dayAt('2026-10-16T20:00:00Z', 'Not/AZone')).toBe('16 Oct');
+    // A zone this browser does not know: the reader's own, as on every page.
+    expect(dayAt('2026-10-16T20:00:00Z', 'Not/AZone')).toBe('17 Oct');
     expect(dayAt('never', 'Europe/London')).toBeNull();
   });
 

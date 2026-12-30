@@ -10,6 +10,8 @@ import {
   MEMBER_CURRENCY,
   SUPPORTED_COUNTRIES,
   currencyDecimals,
+  currencySymbol,
+  currencyWords,
   formatMinor,
   isDayPass,
   isVisibleText,
@@ -321,5 +323,18 @@ describe("what a gym may save as a membership type", () => {
     expect(isDayPass({ kind: "pack", packClasses: 1, packDays: 2 })).toBe(false);
     expect(isDayPass({ kind: "pack", packClasses: 10, packDays: 1 })).toBe(false);
     expect(isDayPass({ kind: "trial", packClasses: null, packDays: null })).toBe(false);
+  });
+});
+
+// 33f-i, round one L4: a box read "Price ($)" beside a price list reading "CA$45.00".
+describe("the sign beside an amount's box", () => {
+  it("is the one its prices are written with, in every country's money", () => {
+    for (const currency of new Set(Object.values(MEMBER_CURRENCY))) {
+      expect(formatMinor(4500, currency).startsWith(currencySymbol(currency)), currency).toBe(true);
+    }
+    expect(currencySymbol("CAD")).toBe("CA$");
+    expect(currencySymbol("USD")).toBe("$");
+    // In a sentence the name says whose dollars.
+    expect(currencyWords("CAD")).toBe("Canadian dollars ($)");
   });
 });

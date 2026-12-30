@@ -7,6 +7,7 @@ import {
   dayProblem,
   dayRequest,
   filterWeek,
+  keepTimesWhole,
   peopleLine,
   sessionName,
   sessionTag,
@@ -68,9 +69,9 @@ describe('the week s title and days', () => {
 
 describe('one date, in words', () => {
   it('says the time range, the places and the coach', () => {
-    expect(sessionTimeLine(s({}), '24h')).toBe('18:00–18:45');
-    expect(sessionTimeLine(s({}), '12h')).toBe('6:00 PM–6:45 PM');
-    expect(sessionWhenLine(s({}), '24h')).toBe('Tue 22 Sep · 18:00–18:45');
+    expect(sessionTimeLine(s({}), '24h')).toBe('18:00 – 18:45');
+    expect(sessionTimeLine(s({}), '12h')).toBe('6:00 PM – 6:45 PM');
+    expect(sessionWhenLine(s({}), '24h')).toBe('Tue 22 Sep · 18:00 – 18:45');
     expect(peopleLine(s({}))).toBe('12 places · Dana Okafor');
     expect(peopleLine(s({ places: null, coachUserId: null, coachName: null }))).toBe('No limit');
     expect(peopleLine(s({ coachName: null }))).toBe("12 places · Coach no longer available");
@@ -167,5 +168,12 @@ describe('editing one date', () => {
     expect(dayProblem({ ...ok, minutes: '4' })).toBe('Length must be 5 to 600 minutes.');
     expect(dayProblem({ ...ok, places: '0' })).toBe('Class size must be 1 to 500, or tick No limit.');
     expect(dayRequest({ ...ok, time: '' })).toBeNull();
+  });
+});
+
+describe('the week card', () => {
+  it('breaks the line between two times, never inside one', () => {
+    expect(keepTimesWhole('6:00 PM – 7:00 PM')).toBe('6:00\u00a0PM – 7:00\u00a0PM');
+    expect(keepTimesWhole('18:00 – 19:00')).toBe('18:00 – 19:00');
   });
 });

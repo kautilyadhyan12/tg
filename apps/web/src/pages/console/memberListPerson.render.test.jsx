@@ -222,7 +222,7 @@ describe('the worst thing: one person tapped, another shown or changed', () => {
     fireEvent.click(await dialog().findByRole('button', { name: 'Edit' }));
     fireEvent.change(dialog().getByLabelText('Email'), { target: { value: 'bea@members.example' } });
     fireEvent.click(dialog().getByRole('button', { name: 'Save' }));
-    fireEvent.click(await dialog().findByRole('button', { name: 'Open that record' }));
+    fireEvent.click(await dialog().findByRole('button', { name: 'Open that profile' }));
     // What was typed is asked about first, as at every way out of the panel.
     fireEvent.click(dialog().getByRole('button', { name: 'Close without saving' }));
 
@@ -233,7 +233,7 @@ describe('the worst thing: one person tapped, another shown or changed', () => {
     expect(orgService.getMemberListEntry).toHaveBeenLastCalledWith(GYM, BEA);
   });
 
-  it("5b-v-c: after Open that record, the App word, the Invite question and its press are all the second person's", async () => {
+  it("5b-v-c: after Open that profile, the App word, the Invite question and its press are all the second person's", async () => {
     const adaInApp = { ...ada, inApp: true, app: { word: 'in_app', tone: 'green', at: null, line: null, lineTone: 'plain' } };
     const beaRead = later();
     orgService.getMemberListEntry.mockImplementation((_gym, id) => (id === ADA ? Promise.resolve(entryAnswer(adaInApp)) : beaRead.promise));
@@ -246,7 +246,7 @@ describe('the worst thing: one person tapped, another shown or changed', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Edit' }));
     fireEvent.change(dialog().getByLabelText('Email'), { target: { value: 'bea@members.example' } });
     fireEvent.click(dialog().getByRole('button', { name: 'Save' }));
-    fireEvent.click(await dialog().findByRole('button', { name: 'Open that record' }));
+    fireEvent.click(await dialog().findByRole('button', { name: 'Open that profile' }));
     // What was typed is asked about first, as at every way out of the panel.
     fireEvent.click(dialog().getByRole('button', { name: 'Close without saving' }));
     // While Bea is read, nothing of Ada's stays: not her name, not her App word.
@@ -270,7 +270,7 @@ describe('the worst thing: one person tapped, another shown or changed', () => {
     orgService.mergeMemberListEntries.mockResolvedValue(written('merged', { ...adaOld, formerAt: null }));
     openBox(ADA);
     await pickMore('Merge duplicate');
-    fireEvent.change(dialog().getByLabelText('Find the other record'), { target: { value: 'ada' } });
+    fireEvent.change(dialog().getByLabelText('Find the other profile'), { target: { value: 'ada' } });
     // The record the page is open on is never offered as its own other half.
     const pick = await dialog().findByRole('button', { name: /ada\.old@members\.example/ });
     expect(dialog().queryByRole('button', { name: /^Ada Lovelace ada@members\.example/ })).toBeNull();
@@ -298,7 +298,7 @@ describe('the worst thing: one person tapped, another shown or changed', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Merge' }));
     await waitFor(() => expect(orgService.mergeMemberListEntries).toHaveBeenCalledTimes(1));
     expect(orgService.mergeMemberListEntries).toHaveBeenCalledWith(GYM, ADA_OLD, ADA, false);
-    expect(await dialog().findByText(/Records merged\. This is the record you kept/)).toBeTruthy();
+    expect(await dialog().findByText(/Profiles merged\. This is the one you kept/)).toBeTruthy();
     expect(onChanged).toHaveBeenCalled();
   });
 
@@ -312,12 +312,12 @@ describe('the worst thing: one person tapped, another shown or changed', () => {
     });
     openBox(ADA);
     await pickMore('Merge duplicate');
-    fireEvent.change(dialog().getByLabelText('Find the other record'), { target: { value: 'ada' } });
+    fireEvent.change(dialog().getByLabelText('Find the other profile'), { target: { value: 'ada' } });
     fireEvent.click(await dialog().findByRole('button', { name: /ada\.old@members\.example/ }));
     fireEvent.click(await dialog().findByTestId('keep-second'));
     fireEvent.click(dialog().getByRole('button', { name: 'Merge' }));
     await waitFor(() => expect(orgService.mergeMemberListEntries).toHaveBeenCalledWith(GYM, ADA, ADA_OLD, false));
-    expect(await dialog().findByText(/Records merged\. This is the record you kept/)).toBeTruthy();
+    expect(await dialog().findByText(/Profiles merged\. This is the one you kept/)).toBeTruthy();
     expect(dialog().getByText('ada.old@members.example')).toBeTruthy();
     // A later change goes to the kept record, never to the one removed.
     orgService.changeMemberListEntry.mockResolvedValue(written('changed', adaOld));
@@ -397,7 +397,7 @@ describe('round one: a confirm only ever sends what was refused', () => {
     expect(await dialog().findByText(/Their details are kept/)).toBeTruthy();
     fireEvent.click(await dialog().findByRole('button', { name: 'Delete permanently' }));
     // Before it goes, the box says what stays: the money, with no name (18m).
-    expect(within(screen.getByTestId('confirm-delete')).getByText(/Payments they made stay in your takings and reports, as “A deleted member”./)).toBeTruthy();
+    expect(within(screen.getByTestId('confirm-delete')).getByText(/Payments they made stay in your sales and reports, as “A deleted member”./)).toBeTruthy();
     expect(within(screen.getByTestId('confirm-delete')).getByText(/Waivers signed at the front desk and membership agreements are kept for six years, for the owner, in Settings./)).toBeTruthy();
     fireEvent.click(within(screen.getByTestId('confirm-delete')).getByRole('button', { name: 'Delete permanently' }));
     await screen.findByTestId('deleted-note');
@@ -407,7 +407,7 @@ describe('round one: a confirm only ever sends what was refused', () => {
   it('L1: the Merge search takes no more than the server reads', async () => {
     openBox(ADA);
     await pickMore('Merge duplicate');
-    expect(dialog().getByLabelText('Find the other record').getAttribute('maxLength')).toBe(String(MEMBER_LIST_QUERY_MAX_CHARS));
+    expect(dialog().getByLabelText('Find the other profile').getAttribute('maxLength')).toBe(String(MEMBER_LIST_QUERY_MAX_CHARS));
   });
 });
 describe("5b-v-c: the one main button, and Invite asks first (spec Part 3 §18.6, §18.7)", () => {
@@ -478,8 +478,8 @@ describe('a person on the list', () => {
     const compare = await screen.findByTestId('merge-compare');
     const cell = (side, key) => within(compare).getByTestId(`join-${side}-${key}`).textContent;
     // This record first, the one picked second.
-    expect([cell('first', 'dateOfBirth'), cell('second', 'dateOfBirth')]).toEqual(['12 March 1990', '1 July 2008']);
-    expect([cell('first', 'joinedOn'), cell('second', 'joinedOn')]).toEqual(['3 March 2025', '1 September 2026']);
+    expect([cell('first', 'dateOfBirth'), cell('second', 'dateOfBirth')]).toEqual(['12 Mar 1990', '1 Jul 2008']);
+    expect([cell('first', 'joinedOn'), cell('second', 'joinedOn')]).toEqual(['3 Mar 2025', '1 Sep 2026']);
     expect([cell('first', 'phone'), cell('second', 'phone')]).toEqual(['+447700900302', '—']);
     expect([cell('first', 'app'), cell('second', 'app')]).toEqual(['Yes', 'No']);
     expect([cell('first', 'list'), cell('second', 'list')]).toEqual(['On the list', 'Past member']);
@@ -525,7 +525,7 @@ describe('a person on the list', () => {
     // The App word, and the App section of who uses the app.
     expect(dialog().getByText('In the app')).toBeTruthy();
     expect(dialog().getByRole('heading', { name: 'App' })).toBeTruthy();
-    expect(dialog().getByText(/4 visits · last 20 September 2026/)).toBeTruthy();
+    expect(dialog().getByText(/4 visits · last 20 Sep 2026/)).toBeTruthy();
     expect(dialog().getByText(/Changed by hand: Phone/)).toBeTruthy();
   });
 
@@ -618,7 +618,7 @@ describe('a person on the list', () => {
     fireEvent.click(await dialog().findByRole('button', { name: 'Put back on your list' }));
     expect(
       await dialog().findByText(
-        "Put back on your list. Their app access wasn't given back because your plan has no free place: invite them again when one is free.",
+        "Put back on your list. Their app access wasn't given back because your plan is full. Invite them again when it has room.",
       ),
     ).toBeTruthy();
   });
@@ -645,7 +645,7 @@ describe('a person on the list', () => {
     expect(dialog().queryByRole('button', { name: 'Send again' })).toBeNull();
     const box = within(screen.getByTestId('confirm-invite-again'));
     expect(box.getByText('Invite Ada Lovelace again?')).toBeTruthy();
-    expect(box.getByText(/You removed Ada Lovelace from the app on 26 September 2026\. They'll get one invitation email at/)).toBeTruthy();
+    expect(box.getByText(/You removed Ada Lovelace from the app on 26 Sep 2026\. They'll get one invitation email at/)).toBeTruthy();
     expect(orgService.resendMemberListInvite).not.toHaveBeenCalled();
     // Pressed in the box: one email, through the same door Send again uses.
     orgService.resendMemberListInvite.mockResolvedValue({
@@ -681,7 +681,7 @@ describe('a person on the list', () => {
       const who = within(await screen.findByTestId('in-app-person'));
       expect(who.getByText('du')).toBeTruthy();
       // Round one of 5b-v-c, L3: §18.3's words, never "joined".
-      expect(who.getByText(/· In the app since 7 September 2026/)).toBeTruthy();
+      expect(who.getByText(/· In the app since 7 Sep 2026/)).toBeTruthy();
       expect(who.queryByText(/joined/)).toBeNull();
       expect(dialog().queryByText(/Check this is them/)).toBeNull();
       expect(who.getByRole('button', { name: 'Not Daniel Wu?' })).toBeTruthy();
@@ -775,7 +775,7 @@ describe('a person on the list', () => {
     orgService.getMemberListEntries.mockResolvedValue(pageOf([ada, adaOld]));
     openBox(ADA);
     await pickMore('Merge duplicate');
-    expect(dialog().getByLabelText('Find the other record').value).toBe('Ada Lovelace');
+    expect(dialog().getByLabelText('Find the other profile').value).toBe('Ada Lovelace');
     expect(await dialog().findByRole('button', { name: /ada\.old@members\.example/ })).toBeTruthy();
     expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, 'records=all&query=Ada+Lovelace');
   });
@@ -967,7 +967,7 @@ describe("the gym's waiver on a person's page (3e-i)", () => {
     orgService.getMemberListEntry.mockResolvedValue(inApp({ waiverSigned: { name: 'Ada Lovelace', at: '2026-10-13T09:00:00.000Z' } }));
     openBox(ADA);
     const who = within(await screen.findByTestId('in-app-person'));
-    expect(who.getByTestId('waiver-line').textContent).toBe('Waiver signed on 13 October 2026 as Ada Lovelace');
+    expect(who.getByTestId('waiver-line').textContent).toBe('Waiver signed on 13 Oct 2026 as Ada Lovelace');
     // The state is a coloured label, so it is seen at a glance.
     expect(who.getByText('Waiver signed').className).toContain('c-tag-good');
   });
@@ -991,7 +991,7 @@ describe("the gym's waiver on a person's page (3e-i)", () => {
     const who = within(await screen.findByTestId('in-app-person'));
     expect(who.getByTestId('waiver-line').textContent).toBe('Signed at the desk · not signed in the app yet');
     expect(who.queryByText('Waiver not signed')).toBeNull();
-    expect(within(screen.getByTestId('desk-waiver')).getByTestId('waiver-line').textContent).toBe('Waiver signedat the desk on 14 October 2026 as Ada Lovelace');
+    expect(within(screen.getByTestId('desk-waiver')).getByTestId('waiver-line').textContent).toBe('Waiver signedat the desk on 14 Oct 2026 as Ada Lovelace');
   });
 
   it("a relative on a shared email never reads as signed by the record's desk signature (re-check, High-A)", async () => {
@@ -1023,7 +1023,7 @@ describe("the gym's waiver on a person's page (3e-i)", () => {
     orgService.getMemberListEntry.mockResolvedValue(inApp({ displayName: 'Mum', sharedEmail: true, waiverSigned: { name: 'Leo Lovelace', at: '2026-10-13T09:00:00.000Z' } }));
     openBox(ADA);
     const line = within(await screen.findByTestId('in-app-person')).getByTestId('waiver-line');
-    expect(line.textContent).toBe("Signed as Leo Lovelace on 13 October 2026. This email address is shared, so we can't tell which of them signed.");
+    expect(line.textContent).toBe("Signed as Leo Lovelace on 13 Oct 2026. This email address is shared, so we can't tell which of them signed.");
     expect(within(line).queryByText('Waiver signed')).toBeNull();
     expect(line.querySelector('.c-tag-good')).toBeNull();
     expect(within(line).getByText('Signed as Leo Lovelace').className).toContain('c-tag-plain');
@@ -1034,7 +1034,7 @@ describe("the gym's waiver on a person's page (3e-i)", () => {
     // 23:30 on 13 October in Los Angeles is already 14 October in London and Kolkata.
     orgService.getMemberListEntry.mockResolvedValue(inApp({ waiverSigned: { name: 'Ada Lovelace', at: '2026-10-14T06:30:00.000Z' } }));
     openBox(ADA, { gym: { timezone: 'America/Los_Angeles' } });
-    expect(within(await screen.findByTestId('in-app-person')).getByTestId('waiver-line').textContent).toBe('Waiver signed on 13 October 2026 as Ada Lovelace');
+    expect(within(await screen.findByTestId('in-app-person')).getByTestId('waiver-line').textContent).toBe('Waiver signed on 13 Oct 2026 as Ada Lovelace');
   });
 
   it('says why somebody with no app has not signed', async () => {
@@ -1078,8 +1078,8 @@ describe('signed at the desk (3e-ii)', () => {
     expect(sign.disabled).toBe(false);
     fireEvent.click(sign);
     await waitFor(() => expect(orgService.signAtDesk).toHaveBeenCalledWith(GYM, ADA, { waiverId: WAIVER.id, signer: 'person', name: 'Ada Lovelace' }));
-    expect((await desk().findByRole('status')).textContent).toBe("Signed. Ada Lovelace's waiver is kept with their record.");
-    expect(desk().getByTestId('waiver-line').textContent).toBe('Waiver signedat the desk on 14 October 2026 as Ada Lovelace');
+    expect((await desk().findByRole('status')).textContent).toBe("Signed. Ada Lovelace's waiver is kept on their page.");
+    expect(desk().getByTestId('waiver-line').textContent).toBe('Waiver signedat the desk on 14 Oct 2026 as Ada Lovelace');
     expect(desk().queryByRole('button', { name: 'Sign waiver' })).toBeNull();
   });
 
@@ -1094,7 +1094,7 @@ describe('signed at the desk (3e-ii)', () => {
     fireEvent.click(group.getByRole('checkbox', { name: "I am Ada Lovelace's parent or guardian. I have read this waiver and I agree to it for them." }));
     fireEvent.click(group.getByRole('button', { name: 'Sign' }));
     await waitFor(() => expect(orgService.signAtDesk).toHaveBeenCalledWith(GYM, ADA, { waiverId: WAIVER.id, signer: 'guardian', name: 'Mum Lovelace' }));
-    expect((await desk().findByTestId('waiver-line')).textContent).toBe('Waiver signedat the desk on 14 October 2026 by Mum Lovelace, parent or guardian');
+    expect((await desk().findByTestId('waiver-line')).textContent).toBe('Waiver signedat the desk on 14 Oct 2026 by Mum Lovelace, parent or guardian');
   });
 
   it('asks who is signing where the record holds no date of birth, and shows nothing to sign until it is answered', async () => {
@@ -1349,7 +1349,7 @@ describe('Add member', () => {
     await waitFor(() => expect(orgService.addMemberListEntry).toHaveBeenCalledWith(GYM, { email: 'bea@members.example', memberNumber: 'M0100' }));
   });
 
-  it('a number somebody holds is refused with their name, and Open that record opens them', async () => {
+  it('a number somebody holds is refused with their name, and Open that profile opens them', async () => {
     const message = 'Member number 7 belongs to Ada Lovelace. Use another number, or open their record.';
     orgService.addMemberListEntry.mockRejectedValueOnce(refusal(409, { error: 'member_number_taken', message, entryId: ADA }));
     openBox(null);
@@ -1358,7 +1358,7 @@ describe('Add member', () => {
     fireEvent.change(dialog().getByLabelText('Email'), { target: { value: 'bea@members.example' } });
     fireEvent.click(dialog().getByRole('button', { name: 'Add member' }));
     expect(await dialog().findByText(message)).toBeTruthy();
-    fireEvent.click(dialog().getByRole('button', { name: 'Open that record' }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Open that profile' }));
     // What was typed is asked about first, as at every way out of the panel.
     fireEvent.click(dialog().getByRole('button', { name: 'Close without saving' }));
     await waitFor(() => expect(orgService.getMemberListEntry).toHaveBeenCalledWith(GYM, ADA));
@@ -1736,5 +1736,22 @@ describe('Remove names the personal training sessions it cancels', () => {
     fireEvent.click(box.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(orgService.takeOffMemberListEntry).toHaveBeenCalledTimes(2));
     expect(orgService.takeOffMemberListEntry).toHaveBeenLastCalledWith(GYM, ADA);
+  });
+});
+
+// 33f-i: the day on a person’s page is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it('says one day for one thing: joining the app, and being removed from it', async () => {
+    const at = '2026-12-20T03:30:00.000Z';
+    orgService.getMemberListEntry.mockResolvedValue(
+      entryAnswer(person(ADA, 'Ada Lovelace', { inApp: true, app: { word: 'in_app', tone: 'green', at: null, line: null, lineTone: 'plain' }, members: [{ userId: BEA, displayName: 'Ada L', joinedAt: at, visits: 0, lastVisitOn: null }] })),
+    );
+    openBox(ADA, { gym: { timezone: 'America/New_York' } });
+    expect((await screen.findByTestId('in-app-person')).textContent).toContain('In the app since 19 Dec 2026');
+    cleanup();
+    orgService.getMemberListEntry.mockResolvedValue(entryAnswer(person(ADA, 'Ada Lovelace', { app: { word: 'not_in_app', tone: 'grey', at, line: 'Removed from app', lineTone: 'plain' } })));
+    openBox(ADA, { gym: { timezone: 'America/New_York' } });
+    expect((await screen.findAllByText(/Removed from app · 19 Dec/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/20 Dec/)).toBeNull();
   });
 });

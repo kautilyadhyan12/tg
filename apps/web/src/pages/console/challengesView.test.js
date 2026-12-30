@@ -347,7 +347,7 @@ describe("the gym's own count", () => {
     expect(NUMBER_NOTES.badFor('Bilal Khan')).toBe("Bilal Khan's box isn't a number. Type a whole number up to 1,000,000, or leave it empty.");
     expect(NUMBER_NOTES.badFor(badBox(named, { n: 'x' })?.name ?? null)).toBe("One person's box isn't a number. Type a whole number up to 1,000,000, or leave it empty.");
     expect([NUMBER_NOTES.saved(1), NUMBER_NOTES.saved(120)]).toEqual(['Saved. 1 number changed.', 'Saved. 120 numbers changed.']);
-    expect(NUMBER_NOTES.help(challenge({ counts: 'own', unit: 'push-ups' }), WORDS)).toBe("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.");
+    expect(NUMBER_NOTES.help(challenge({ counts: 'own', unit: 'push-ups' }), WORDS)).toBe("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number right away.");
   });
 
   it('numbers typed on any page are all saved, 200 a save, and the page says some are waiting', () => {
@@ -411,7 +411,7 @@ describe('a challenge on the page', () => {
     expect(cancelBox(challenge({ who: 'joined', joinedCount: 24 }), WORDS)).toEqual({
       title: 'Cancel October Challenge?',
       lines: [
-        'Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing straight away.',
+        'Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing right away.',
         "24 people have joined. The app doesn't tell them yet, so let them know yourself. They are still in it if you un-cancel.",
         "Nobody is emailed, and nobody's visits or workouts are touched. You can un-cancel it until Sun 11 Oct.",
       ],
@@ -567,10 +567,10 @@ describe('every number with its word, and every choice in plain words', () => {
   });
 
   it('who counts it: two choices where the app can count it, The app switched off with its reason where it cannot, one line where only the staff can', () => {
-    const app = { id: 'app', title: 'The app', sub: "It counts visits by itself. Your staff don't enter any numbers." };
+    const app = { id: 'app', title: 'The app', sub: "It counts visits automatically. Your staff don't enter any numbers." };
     const staff = { id: 'staff', title: 'Your staff', sub: "Your staff enter each member's number." };
     expect(countedByChoices(draft(), OFFERED, WORDS)).toEqual({ line: null, choices: [app, staff] });
-    expect(countedByChoices(draft({ counts: 'workout_days' }), OFFERED, WORDS).choices[0].sub).toBe("It counts workout days by itself. Your staff don't enter any numbers.");
+    expect(countedByChoices(draft({ counts: 'workout_days' }), OFFERED, WORDS).choices[0].sub).toBe("It counts workout days automatically. Your staff don't enter any numbers.");
     const squats = withExercise(withSubject(draft(), 'exercise', OFFERED), 'squat', OFFERED);
     expect(countedByChoices(squats, OFFERED, WORDS)).toEqual({ line: null, choices: [{ id: 'app', title: 'The app', sub: "The camera can't count Squats yet, so your staff count it.", off: true }, staff] });
     expect(countedByChoices(withSubject(draft(), 'exercise', OFFERED), OFFERED, WORDS).choices[0]).toEqual({ id: 'app', title: 'The app', sub: "The camera can't count exercises for challenges yet, so your staff count them.", off: true });
@@ -583,7 +583,7 @@ describe('every number with its word, and every choice in plain words', () => {
     const ex = withSubject(draft(), 'exercise', counted);
     expect(countedByChoices(ex, counted, WORDS).choices[0].sub).toBe('Pick an exercise first.');
     const camera = withExercise(ex, 'squat', counted);
-    expect(countedByChoices(camera, counted, WORDS).choices[0]).toEqual({ id: 'app', title: 'The app', sub: "It counts reps by itself. Your staff don't enter any numbers." });
+    expect(countedByChoices(camera, counted, WORDS).choices[0]).toEqual({ id: 'app', title: 'The app', sub: "It counts reps automatically. Your staff don't enter any numbers." });
     expect(withCountedBy(camera, 'app', counted)).toMatchObject({ countedBy: 'app', measure: 'reps', unit: '' });
     expect(countedByChoices(withExercise(ex, 'push_up', counted), counted, WORDS).choices[0].off).toBe(true);
     expect(countedByChoices(draft({ counts: 'own' }), OFFERED, WORDS)).toEqual({ line: 'Counted by your staff.', choices: [] });

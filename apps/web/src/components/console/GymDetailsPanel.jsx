@@ -255,7 +255,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   };
 
   return (
-    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, and the postal address your invitations and receipts show.`}>
+    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, city, country and time zone, and the postal address shown on your invitations and receipts.`}>
       <form onSubmit={save} className="c-stack" style={{ gap: 20 }}>
         {/* ABOVE THE BOXES, so it is read before somebody types rather than after they have
             found Save dead. The boxes stay live (the shared `Select` has no disabled state);
@@ -280,7 +280,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
               /* TRUE, AND NOT A DEFECT: gyms created before the country column existed have
                  none, and the fix is one save away. */
               <p className="c-s14 c-t1">
-                We don&apos;t have your country on record — this {words.it} was set up before we started keeping it. Choose it here and we&apos;ll remember it.
+                Your {words.it} has no country yet. Choose it here, then save.
               </p>
             )}
           </div>

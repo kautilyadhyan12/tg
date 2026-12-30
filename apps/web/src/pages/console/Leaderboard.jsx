@@ -252,7 +252,7 @@ export default function Leaderboard() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -267,9 +267,9 @@ export default function Leaderboard() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -334,7 +334,7 @@ export default function Leaderboard() {
             <div className="c-lb-grid">
               <div className="c-lb-main">
               <p className="c-s14 c-t2" data-testid="board-dates">
-                {datesLine(board)} · {updatedText(board.asOf, board.timezone)}
+                {datesLine(board)} · {updatedText(board.asOf, board.timezone, org.clockFormat === '12h' ? '12h' : '24h')}
                 {count !== null ? ` · ${count}` : ''}
                 {flames !== null ? ` · ${flames}` : ''}
               </p>

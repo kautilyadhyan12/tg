@@ -88,8 +88,8 @@ describe("a person's notes and tags", () => {
     draw();
     const notes = await screen.findAllByTestId('member-note');
     expect(notes.map((li) => li.querySelector('p').textContent)).toEqual(['Second note\nwith a second line', 'First note']);
-    expect(within(notes[0]).getByText('Nora Manager · 8 October 2026')).toBeTruthy();
-    expect(within(notes[1]).getByText(`${MEMBER_NOTE_NO_AUTHOR_WORDS} · 1 September 2026`)).toBeTruthy();
+    expect(within(notes[0]).getByText('Nora Manager · 8 Oct 2026')).toBeTruthy();
+    expect(within(notes[1]).getByText(`${MEMBER_NOTE_NO_AUTHOR_WORDS} · 1 Sep 2026`)).toBeTruthy();
     expect(within(notesBox()).getByText(MEMBER_NOTES_STAFF_ONLY_WORDS)).toBeTruthy();
     expect(screen.getAllByTestId('member-tag').map((li) => li.textContent)).toEqual(['VIP']);
     expect(orgService.getMemberNotes).toHaveBeenCalledWith(GYM, ADA);
@@ -149,14 +149,14 @@ describe("a person's notes and tags", () => {
 
   it("a note's day is the gym's day, whatever the computer's", async () => {
     // 03:30 in London on the 8th is still the 7th in Chicago, and already the 8th in Kolkata.
-    expect(noteDay('2026-10-08T02:30:00.000Z', 'America/Chicago')).toBe('7 October 2026');
-    expect(noteDay('2026-10-08T02:30:00.000Z', 'Asia/Kolkata')).toBe('8 October 2026');
-    expect(noteDay('2026-10-07T20:30:00.000Z', 'Asia/Kolkata')).toBe('8 October 2026');
+    expect(noteDay('2026-10-08T02:30:00.000Z', 'America/Chicago')).toBe('7 Oct 2026');
+    expect(noteDay('2026-10-08T02:30:00.000Z', 'Asia/Kolkata')).toBe('8 Oct 2026');
+    expect(noteDay('2026-10-07T20:30:00.000Z', 'Asia/Kolkata')).toBe('8 Oct 2026');
     expect(noteDay('2026-10-08T02:30:00.000Z', 'Not/AZone')).not.toBe('');
     expect(noteDay('not a date', 'Asia/Kolkata')).toBe('');
     orgService.getMemberNotes.mockResolvedValue(answer({ notes: [noteOf(1, 'Late note', { createdAt: '2026-10-08T02:30:00.000Z' })] }));
     draw({ timeZone: 'America/Chicago' });
-    expect(await screen.findByText('Nora Manager · 7 October 2026')).toBeTruthy();
+    expect(await screen.findByText('Nora Manager · 7 Oct 2026')).toBeTruthy();
   });
 
   it('Delete asks first: Keep it sends nothing, Delete note deletes that note only', async () => {
@@ -214,13 +214,13 @@ describe("a person's notes and tags", () => {
     ]);
 
     // Taking one off asks first: Keep it sends nothing.
-    fireEvent.click(screen.getByRole('button', { name: 'Take the tag VIP off Ada Lovelace' }));
-    expect(within(screen.getByTestId('member-tag-off')).getByText('Take the tag VIP off Ada Lovelace? It stays one of your tags.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the tag VIP from Ada Lovelace' }));
+    expect(within(screen.getByTestId('member-tag-off')).getByText('Remove the tag VIP from Ada Lovelace? It stays one of your tags.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
     expect(screen.queryByTestId('member-tag-off')).toBeNull();
     expect(orgService.removeMemberTag).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Take the tag VIP off Ada Lovelace' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Take it off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the tag VIP from Ada Lovelace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.getAllByTestId('member-tag').map((li) => li.textContent)).toEqual(['Beginner', 'Early bird']));
     expect(screen.queryByTestId('member-tag-off')).toBeNull();
     expect(orgService.removeMemberTag.mock.calls).toEqual([[GYM, ADA, id(3)]]);
@@ -276,9 +276,9 @@ describe("a person's notes and tags", () => {
     expect(more().queryByRole('button', { name: 'Show older notes' })).toBeNull();
 
     // Closed again: the newest only, and the older ones can be asked for once more (33e).
-    fireEvent.click(more().getByRole('button', { name: 'Show fewer notes' }));
+    fireEvent.click(more().getByRole('button', { name: 'View fewer notes' }));
     expect(screen.getAllByTestId('member-note').map((li) => li.querySelector('p').textContent)).toEqual(['Newest', 'Second']);
-    expect(more().queryByRole('button', { name: 'Show fewer notes' })).toBeNull();
+    expect(more().queryByRole('button', { name: 'View fewer notes' })).toBeNull();
     expect(more().getByRole('button', { name: 'Show older notes' })).toBeTruthy();
   });
 

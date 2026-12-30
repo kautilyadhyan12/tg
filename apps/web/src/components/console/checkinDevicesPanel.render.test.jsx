@@ -167,7 +167,7 @@ describe('a device in use', () => {
     orgService.switchOffCheckinDevice.mockResolvedValue({ data: { device: { ...on, state: 'off' } } });
     open([on]);
     fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
-    expect(screen.getByText('Switch off Front desk? It stops checking people in at once. You can turn it back on with a new link.')).toBeTruthy();
+    expect(screen.getByText('Switch off Front desk? It stops checking people in right away. You can turn it back on with a new link.')).toBeTruthy();
     expect(orgService.switchOffCheckinDevice).not.toHaveBeenCalled();
 
     fireEvent.click(within(screen.getByRole('dialog', { name: /^Switch off Front desk\?/ })).getByRole('button', { name: 'Switch off' }));
@@ -251,7 +251,7 @@ describe('a gym with no live plan', () => {
   it('a device that is on says it is paused, never that it is checking people in', async () => {
     open([device({ lastSeenAt: '2026-10-01T09:30:00.000Z', keyTagsPausedUntil: '2099-01-01T00:00:00.000Z' })], { readOnly: true });
     expect(await screen.findByText('Paused')).toBeTruthy();
-    expect(screen.getByText('Not checking anybody in while this gym has no plan. It starts again by itself once the gym has one.')).toBeTruthy();
+    expect(screen.getByText('Not checking anybody in while this gym has no plan. It starts again automatically once the gym has one.')).toBeTruthy();
     expect(screen.getByText('1 device · paused')).toBeTruthy();
     expect(screen.queryByText(/Checking people in/)).toBeNull();
     expect(screen.queryByText(/Not taking key tags/)).toBeNull();

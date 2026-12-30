@@ -60,7 +60,7 @@ const answer = (over = {}) => ({ data: { hours: hours(over) } });
 /** The section, drawn. Since V11-a Settings shows one section at a time, always open, so
  *  this waits for its heading rather than pressing it. */
 const openSection = async () => {
-  await screen.findByRole('heading', { name: "When we're open" });
+  await screen.findByRole('heading', { name: "Opening hours" });
 };
 
 /** UNFOLD ONE DAY. Since Kd's 2026-09-01 ruling every weekday starts folded
@@ -99,7 +99,7 @@ describe('the three modes are three different screens', () => {
 
     // The SUMMARY is under the heading, which is where an owner reads it first. Nothing
     // about the week says Closed; only Closed on a date, below it, uses the word.
-    expect(await screen.findByText(/haven't said when your gym is open/i)).toBeTruthy();
+    expect(await screen.findByText(/opening hours aren't set/i)).toBeTruthy();
     expect(screen.queryAllByText(/closed/i).filter((el) => el.closest('.c-set-part') === null)).toEqual([]);
 
     await openSection();
@@ -118,7 +118,7 @@ describe('the three modes are three different screens', () => {
   });
 
   // ── KD'S RULING OF 2026-09-03, AT THE SCREEN WHERE HE LOST HIS WEEK ───────
-  // He chose "Open 24 hours", saved, came back, pressed "Set opening times" —
+  // He chose "Open 24 hours", saved, came back, pressed "Set opening hours" —
   // and every day was empty. *"no my timetable was not restored"*.
   //
   // **THIS IS THE LAYER THAT MATTERS AND `hoursView.test.js` IS NOT IT**
@@ -144,7 +144,7 @@ describe('the three modes are three different screens', () => {
     // still decides what is DRAWN, which is the half that must not change.
     expect(screen.queryByText('Wednesday')).toBeNull();
 
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
 
     // And there it is, without a save, a reload, or a minute retyped.
     openDay('Wednesday');
@@ -161,7 +161,7 @@ describe('the three modes are three different screens', () => {
     );
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
 
-    await screen.findByText(/opening times are set for 1 day a week/i);
+    await screen.findByText(/opening hours are set for 1 day a week/i);
     await openSection();
     openDay('Wednesday');
     expect(screen.getByLabelText('Wednesday session 1 opens').value).toBe('06:00');
@@ -173,7 +173,7 @@ describe('the three modes are three different screens', () => {
     );
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
 
-    expect(await screen.findByText(/opening times are set for 1 day a week/i)).toBeTruthy();
+    expect(await screen.findByText(/opening hours are set for 1 day a week/i)).toBeTruthy();
     await openSection();
     for (const day of ['Monday', 'Wednesday', 'Sunday']) {
       expect(screen.getByText(day)).toBeTruthy();
@@ -208,7 +208,7 @@ describe('a read that fails', () => {
     expect(screen.getByText(/couldn't reach the server/i)).toBeTruthy();
     // The empty-state words must NOT be here. This is :8267's class, and on this
     // screen it would also be :26736's falsehood.
-    expect(screen.queryByText(/haven't said when your gym is open/i)).toBeNull();
+    expect(screen.queryByText(/opening hours aren't set/i)).toBeNull();
     expect(screen.queryByText('Monday')).toBeNull();
   });
 
@@ -235,12 +235,12 @@ describe('saving the week', () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
     openDay('Monday');
     fireEvent.click(screen.getByRole('button', { name: /add a time/i }));
     pickTime('Monday session 1 opens', { hour: '06', minute: '00' });
     pickTime('Monday session 1 closes', { hour: '07', minute: '00' });
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
 
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalledWith(ORG.id, {
@@ -264,7 +264,7 @@ describe('saving the week', () => {
     orgService.getHours.mockResolvedValue(answer({ mode: 'unset' }));
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
     openDay('Monday');
     fireEvent.click(screen.getByRole('button', { name: /add a time/i }));
 
@@ -277,7 +277,7 @@ describe('saving the week', () => {
 
     // And a row that is still half-finished cannot be saved — the missing half
     // is refused rather than invented.
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     expect(screen.getByText(/isn't finished/i)).toBeTruthy();
   });
 
@@ -288,13 +288,13 @@ describe('saving the week', () => {
     orgService.setHours.mockResolvedValue(answer({ clockFormat: '12h' }));
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
     openDay('Monday');
     fireEvent.click(screen.getByRole('button', { name: /add a time/i }));
 
     pickTime('Monday session 1 opens', { hour: '6', minute: '00', meridiem: 'AM' });
     pickTime('Monday session 1 closes', { hour: '4', minute: '30', meridiem: 'PM' });
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
 
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalledWith(ORG.id, {
@@ -327,7 +327,7 @@ describe('saving the week', () => {
     pickTime('Monday session 1 closes', { hour: '14' });
 
     expect(await screen.findByText(/two sessions that overlap/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
     // Nothing left the screen. The server would refuse it too — this is the
     // courtesy, that is the enforcement (R3.3).
     expect(orgService.setHours).not.toHaveBeenCalled();
@@ -340,10 +340,10 @@ describe('saving the week', () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     openDay('Monday');
     pickTime('Monday session 1 closes', { hour: '08' });
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(false);
   });
 });
 
@@ -438,7 +438,7 @@ describe("Kd's five changes at the screen (2026-09-01)", () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    fireEvent.click(screen.getByLabelText(/12-hour/));
+    fireEvent.click(screen.getByLabelText('12-hour'));
 
     await waitFor(() => {
       expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { clockFormat: '12h' });
@@ -470,7 +470,7 @@ describe("Kd's five changes at the screen (2026-09-01)", () => {
     expect(screen.getAllByText('06:00 – 07:00').length).toBe(7);
     expect(screen.queryByText('No times set')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalled();
     });
@@ -526,7 +526,7 @@ describe('a lapsed gym', () => {
     expect(screen.getByText('Monday')).toBeTruthy();
     openDay('Monday');
     expect(screen.getByLabelText('Monday session 1 opens').disabled).toBe(true);
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     expect(screen.getByRole('button', { name: /mark closed/i }).disabled).toBe(true);
   });
 
@@ -555,11 +555,11 @@ describe('a lapsed gym', () => {
     pickTime('Monday session 1 closes', { hour: '08' });
     // The positive control: with a plan, this edit is saveable. Without it the
     // assertion below would be satisfied by a Save that was never live.
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(false);
 
     rerender(<OpeningHoursPanel org={ORG} privileges={OWNER} readOnly />);
 
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     expect(screen.getByText(/needs a plan before anything here can be changed/i)).toBeTruthy();
     // AND THE TYPING SURVIVES. A lapsed gym is read-only, not wiped — taking an
     // owner's half-finished timetable away would be a second, worse surprise.
@@ -651,7 +651,7 @@ describe('removing a time row', () => {
 
     pickTime('Wednesday session 1 opens', { minute: '00' });
     pickTime('Wednesday session 1 closes', { hour: '22', minute: '00' });
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
 
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalled();

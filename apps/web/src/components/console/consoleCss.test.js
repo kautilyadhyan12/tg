@@ -875,7 +875,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/ReportCharts.jsx',
     '../../pages/console/ReportAttendanceCharts.jsx',
     '../../pages/console/PaymentsDownload.jsx',
-    // V11-a: Settings, its side list, Gym details, When we're open and How members reach you.
+    // V11-a: Settings, its side list, Gym details, Opening hours and How members reach you.
     '../../pages/console/Settings.jsx',
     './SettingsSection.jsx',
     './settingsSectionState.js',

@@ -608,7 +608,7 @@ describe('the sentences', () => {
     const open = hoursSummary({ mode: 'open_24h', week: [] });
     const shut = hoursSummary({ mode: 'scheduled', week: [] });
 
-    expect(unset).toContain("haven't said");
+    expect(unset).toContain("aren't set");
     expect(unset).not.toContain('closed');
     expect(unset).not.toContain('Closed');
     expect(open).toContain('24 hours');
@@ -625,7 +625,7 @@ describe('the sentences', () => {
       'Your studio is closed every day of the week.',
     );
     expect(hoursSummary({ mode: 'unset', week: [] }, 'studio')).toBe(
-      "You haven't said when your studio is open. Clients aren't shown anything about opening times until you do.",
+      "Your opening hours aren't set. Clients don't see any in the app until you set them.",
     );
   });
 

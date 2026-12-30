@@ -1,4 +1,5 @@
 import { MEAL_MOST_FOODS, MOST_PLAN_MEALS, planItemChoice } from '@app/shared';
+import { dayOf } from '../../utils/dayAndTime';
 
 // THE MEAL PLANS A GYM GIVES ITS MEMBERS, the console's words and rules (ROADMAP Stage 2 24a-i;
 // spec Part 6 §16.6). A plan is written as the phone's own meal plan is: a week, Monday first,
@@ -39,21 +40,13 @@ export function mealsLine(n) {
   return n === 1 ? '1 meal a week' : `${String(n)} meals a week`;
 }
 
-function dayOf(iso, timeZone) {
-  try {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(new Date(iso));
-  } catch {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso));
-  }
-}
-
 /** Who wrote it and when it was made or last changed, on the gym's own calendar. */
 export function byLine(plan, timeZone) {
-  const when = dayOf(plan.updatedAt, timeZone);
+  const when = dayOf(plan.updatedAt, timeZone, false);
   const by = plan.writtenBy === null ? null : `By ${plan.writtenBy}`;
   const neverChanged = Date.parse(plan.updatedAt) <= Date.parse(plan.createdAt);
   const changed = neverChanged
-    ? `Made ${dayOf(plan.createdAt, timeZone)}`
+    ? `Made ${dayOf(plan.createdAt, timeZone, false)}`
     : plan.changedBy !== null && plan.changedBy !== plan.writtenBy ? `Changed ${when} by ${plan.changedBy}` : `Changed ${when}`;
   return by === null ? changed : `${by} · ${changed}`;
 }

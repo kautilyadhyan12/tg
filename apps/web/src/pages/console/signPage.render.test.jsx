@@ -175,7 +175,7 @@ describe('the waiver, on a screen handed to the member', () => {
     expect(staffOnly()).toEqual(NOTHING);
     fireEvent.click(done);
     expect(staffOnly()).toEqual(PAGE);
-    expect(canRead("Signed. Ada Lovelace's waiver is kept with their record.")).toBe(true);
+    expect(canRead("Signed. Ada Lovelace's waiver is kept on their page.")).toBe(true);
   });
 
   it("Escape and the browser's Back leave the paper open, with what was typed", async () => {
@@ -268,7 +268,7 @@ describe('the membership agreement, on a screen handed to the member', () => {
     signed: null,
     hasEmail: true,
   };
-  const props = { gymId: GYM, entryId: ADA, inUse: true, signable: true, readOnly: false, when: () => '15 October 2026', onOpen: () => undefined, hasEmail: true };
+  const props = { gymId: GYM, entryId: ADA, inUse: true, signable: true, readOnly: false, when: () => '15 Oct 2026', onOpen: () => undefined, hasEmail: true };
   /** The page round it: what staff wrote, and the membership whose agreement it is. */
   function Page({ startOpen = false, justGiven = false }) {
     const [open, setOpen] = useState(startOpen);

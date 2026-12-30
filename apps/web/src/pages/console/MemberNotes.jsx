@@ -177,7 +177,7 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
                   <button
                     type="button"
                     className="c-chip"
-                    aria-label={`Take the tag ${tag.name} off ${who}`}
+                    aria-label={`Remove the tag ${tag.name} from ${who}`}
                     disabled={busy}
                     onClick={() => {
                       setRefusal(null);
@@ -197,11 +197,11 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
         {takingOff !== null && held.has(takingOff.id) && !readOnly ? (
           <div className="c-inbox flex flex-col gap-2" data-testid="member-tag-off" ref={(el) => el?.scrollIntoView?.({ block: 'nearest' })}>
             <p className="c-s14 c-w6 c-t1 m-0">
-              Take the tag {takingOff.name} off {who}? It stays one of your tags.
+              Remove the tag {takingOff.name} from {who}? It stays one of your tags.
             </p>
             <div className="c-inbox-a">
               <button type="button" className="c-btn c-btn-p" disabled={busy} onClick={() => void takeTagOff(takingOff.id)}>
-                Take it off
+                Remove
               </button>
               <button type="button" className="c-btn c-btn-s" disabled={busy} onClick={() => setTakingOff(null)}>
                 Keep it
@@ -382,7 +382,7 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
                   if (list !== null) requestAnimationFrame(() => bringInSight(list));
                 }}
               >
-                Show fewer notes
+                View fewer notes
               </button>
             ) : null}
           </div>

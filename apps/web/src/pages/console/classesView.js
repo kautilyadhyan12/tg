@@ -92,14 +92,17 @@ export function weekdayLine(weekdays) {
   return `${shorts.slice(0, -1).join(', ')} & ${shorts[shorts.length - 1]}`;
 }
 
-/** When a class runs, as a calendar prints it — `18:00–18:45`, on the gym's
+/** A narrow card breaks the line between two times, never inside one ("7:00 PM"). */
+export const keepTimesWhole = (line) => line.replace(/ (?=[AP]M\b)/g, '\u00a0');
+
+/** When a class runs, as a calendar prints it — `18:00 – 18:45`, on the gym's
  *  clock. A class that runs past midnight ends on the next day's clock
- *  (`23:30–00:30`). Just the start when the length is missing. */
+ *  (`23:30 – 00:30`). Just the start when the length is missing. */
 export function timeRange(startMinute, minutes, clockFormat) {
   const start = clockLabel(startMinute, clockFormat);
   if (start === '' || startMinute === 1440) return '';
   if (!Number.isInteger(minutes) || minutes < 1) return start;
-  return `${start}–${clockLabel((startMinute + minutes) % 1440, clockFormat)}`;
+  return `${start} – ${clockLabel((startMinute + minutes) % 1440, clockFormat)}`;
 }
 
 /** Keeps a date on one line: a phone wraps between dates, never inside one. */
@@ -770,7 +773,7 @@ export function weekColumns(weekStart, today, sessions) {
   });
 }
 
-/** `18:00–18:45`. */
+/** `18:00 – 18:45`. */
 export function sessionTimeLine(session, clockFormat) {
   return timeRange(session?.startMinute, session?.minutes, clockFormat);
 }

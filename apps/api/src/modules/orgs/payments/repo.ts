@@ -2,7 +2,7 @@
 // waiting for Square, and the tokens Square is still to be told to stop. Every read and
 // write of a gym's row names the gym in the WHERE; the worker's reads across gyms name the
 // environment and hand each row back with its gym.
-import { squareLocationChoiceSchema } from "@app/shared";
+import { gymClockFormatSchema, squareLocationChoiceSchema, type GymClockFormat } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
 import type { SquareEnvironment } from "./square.js";
@@ -15,13 +15,14 @@ export interface GymForPayments {
   name: string;
   country: string | null;
   timezone: string;
+  clockFormat: GymClockFormat;
 }
 
 export async function readGym(sql: SqlOrTx, gymId: string): Promise<GymForPayments | null> {
-  const rows = await sql<{ owner_user_id: string; slug: string; name: string; country: string | null; timezone: string }[]>`
-    SELECT owner_user_id, slug, name, country, timezone FROM gyms WHERE id = ${gymId}`;
+  const rows = await sql<{ owner_user_id: string; slug: string; name: string; country: string | null; timezone: string; clock_format: string }[]>`
+    SELECT owner_user_id, slug, name, country, timezone, clock_format FROM gyms WHERE id = ${gymId}`;
   const row = rows[0];
-  return row === undefined ? null : { ownerUserId: row.owner_user_id, slug: row.slug, name: row.name, country: row.country, timezone: row.timezone };
+  return row === undefined ? null : { ownerUserId: row.owner_user_id, slug: row.slug, name: row.name, country: row.country, timezone: row.timezone, clockFormat: gymClockFormatSchema.parse(row.clock_format) };
 }
 
 const locationChoicesSchema = z.array(squareLocationChoiceSchema).max(300);

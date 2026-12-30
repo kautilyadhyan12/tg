@@ -108,7 +108,7 @@ function openYou() {
 function menus() {
   const rail = hrefs(within(screen.getByTestId('console-rail')).getByRole('navigation', { name: 'Console' }));
   const tabs = hrefs(screen.getByTestId('console-tabbar')).filter((h) => h !== `${BASE}/more`);
-  // Your organisations and Your account are the person's own, not the gym's pages (checked below).
+  // Your businesses and Your account are the person's own, not the gym's pages (checked below).
   const more = hrefs(screen.getByTestId('console-more')).filter((h) => h !== '/console' && h !== `${BASE}/account`);
   return { rail, tabs, more };
 }
@@ -164,7 +164,7 @@ describe('nobody loses a page they can open today', () => {
 describe('the gym box at the top of the menu', () => {
   // Another gym's address, or a made-up one: there is no gym to name, and the box still
   // says whose console this is, as it did before R1.
-  it('says "Gym console" when the address is not one of the person’s gyms', async () => {
+  it('says "Business console" when the address is not one of the person’s gyms', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [gym('owner', [...ROLE_PRIVILEGES.owner])] } });
     render(
       <MemoryRouter initialEntries={['/console/somebody-elses-gym']}>
@@ -174,9 +174,9 @@ describe('the gym box at the top of the menu', () => {
       </MemoryRouter>,
     );
     // The page's own answer comes only once the person's gyms have been read.
-    expect(await screen.findByText(/couldn't find an organisation you run/i)).toBeTruthy();
-    expect(within(screen.getByTestId('menu-top')).getByText('Gym console')).toBeTruthy();
-    expect(within(screen.getByTestId('console-topbar')).getByText('Gym console')).toBeTruthy();
+    expect(await screen.findByText(/couldn't find a business you own or work for/i)).toBeTruthy();
+    expect(within(screen.getByTestId('menu-top')).getByText('Business console')).toBeTruthy();
+    expect(within(screen.getByTestId('console-topbar')).getByText('Business console')).toBeTruthy();
     expect(screen.queryByText('Iron House')).toBeNull();
   });
 });
@@ -227,9 +227,9 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
     expect(within(screen.getByTestId('console-rail')).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(`${BASE}/settings`);
   });
 
-  it('on a phone the business’s name points on to Your organisations, never up and down as a list does', async () => {
+  it('on a phone the business’s name points on to Your businesses, never up and down as a list does', async () => {
     await openMore('owner', [...ROLE_PRIVILEGES.owner]);
-    const name = within(screen.getByTestId('console-topbar')).getByRole('link', { name: /Switch to another organisation/ });
+    const name = within(screen.getByTestId('console-topbar')).getByRole('link', { name: /Switch to another business/ });
     expect(name.getAttribute('href')).toBe('/console');
     expect(name.querySelector('.lucide-chevron-right')).not.toBeNull();
     expect(name.querySelector('.lucide-chevrons-up-down')).toBeNull();
@@ -243,7 +243,7 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
     ]);
     expect(moreGroups()).toEqual(['Today', 'People', 'Manage']);
     const manage = within(screen.getByTestId('console-more')).getByRole('region', { name: 'Manage' });
-    expect(within(manage).getAllByRole('link').map((a) => a.textContent)).toEqual(['Your organisations', 'Your account']);
+    expect(within(manage).getAllByRole('link').map((a) => a.textContent)).toEqual(['Your businesses', 'Your account']);
   });
 
   it('you are named at the foot of the menu and at the top of More, with your initials', async () => {
@@ -261,12 +261,12 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
 });
 
 describe('the way out is always there', () => {
-  it('on a computer: Sign out and Your organisations under your name in the menu', async () => {
+  it('on a computer: Sign out and Your businesses under your name in the menu', async () => {
     await openMore('trainer', [...ROLE_PRIVILEGES.trainer]);
     const you = openYou();
     expect(within(you).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Your account', `${BASE}/account`],
-      ['Your organisations', '/console'],
+      ['Your businesses', '/console'],
     ]);
     expect(within(you).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     // Escape closes it, and your name has the keys back.
@@ -274,10 +274,10 @@ describe('the way out is always there', () => {
     expect(screen.queryByRole('dialog', { name: 'Jordan Hayes' })).toBeNull();
   });
 
-  it('on a phone: More holds Sign out and Your organisations, and the gym name goes to your organisations', async () => {
+  it('on a phone: More holds Sign out and Your businesses, and the gym name goes to your businesses', async () => {
     await openMore('trainer', [...ROLE_PRIVILEGES.trainer]);
     const more = screen.getByTestId('console-more');
-    expect(within(more).getByRole('link', { name: 'Your organisations' }).getAttribute('href')).toBe('/console');
+    expect(within(more).getByRole('link', { name: 'Your businesses' }).getAttribute('href')).toBe('/console');
     expect(within(screen.getByTestId('console-more-you')).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(within(screen.getByTestId('console-tabbar')).getByRole('link', { name: 'More' }).getAttribute('href')).toBe(
       `${BASE}/more`,
@@ -313,16 +313,16 @@ describe('Switch person', () => {
     expect(within(openYou()).getByRole('button', { name: 'Switch person' })).toBeTruthy();
   });
 
-  it('on Your organisations, before a business is chosen: the name and Switch person at the top too', async () => {
+  it('on Your businesses, before a business is chosen: the name and Switch person at the top too', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [gym('trainer', [...ROLE_PRIVILEGES.trainer])] } });
     render(
       <MemoryRouter initialEntries={['/console']}>
         <Routes>
-          <Route path="/console" element={<ConsoleLayout><p>YOUR ORGANISATIONS</p></ConsoleLayout>} />
+          <Route path="/console" element={<ConsoleLayout><p>YOUR BUSINESSES</p></ConsoleLayout>} />
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByText('YOUR ORGANISATIONS');
+    await screen.findByText('YOUR BUSINESSES');
     const bar = screen.getByTestId('console-bar');
     expect(within(bar).getByTestId('signed-in-as').textContent).toBe('Signed in as JHJordan Hayes');
     expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Switch person']);
@@ -422,7 +422,7 @@ describe('pressing the business’s name at the top of the menu collapses it, an
     expect([slim(), top().getAttribute('aria-label'), top().getAttribute('aria-expanded')]).toEqual([true, 'Iron House. Expand menu', 'false']);
     expect(pages()).toEqual(all);
     expect(screen.getByTestId('console-more')).toBeTruthy();
-    expect(within(openYou()).getByRole('link', { name: 'Your organisations' }).getAttribute('href')).toBe('/console');
+    expect(within(openYou()).getByRole('link', { name: 'Your businesses' }).getAttribute('href')).toBe('/console');
     await again();
     expect(slim()).toBe(true);
     fireEvent.click(top());
@@ -442,6 +442,15 @@ describe('pressing the business’s name at the top of the menu collapses it, an
     expect(sell()).toBeNull();
   });
 
+  it('every page says what it is for when it is pointed at, in the words search uses', async () => {
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    const rail = within(screen.getByTestId('console-rail'));
+    const said = (name) => rail.getByRole('link', { name }).getAttribute('title');
+    expect([said('Overview'), said('Sell'), said('Settings')]).toEqual(['Today at a glance', 'Point of sale', 'Opening hours, payments, messages and more']);
+    // Every line has one, but the ways out of this business's console.
+    for (const el of rail.getAllByRole('link').filter((one) => one.getAttribute('href').startsWith('/console/iron-house'))) expect(el.getAttribute('title'), el.textContent).toBeTruthy();
+  });
+
   it('collapsed on a computer, what the pointer is on is named beside it, and nothing once it leaves', async () => {
     await openMore('owner', [...ROLE_PRIVILEGES.owner]);
     const rail = screen.getByTestId('console-rail');
@@ -452,7 +461,8 @@ describe('pressing the business’s name at the top of the menu collapses it, an
     // Every line, the way back, Settings and you: whatever is only a picture has its name.
     for (const el of within(rail).getAllByRole('link')) {
       over(el.querySelector('svg'));
-      expect(screen.getByTestId('rail-tip').textContent, el.textContent).toBe(el.querySelector('.c-ell').textContent);
+      const about = el.getAttribute('aria-description');
+      expect(screen.getByTestId('rail-tip').textContent, el.textContent).toBe(`${el.querySelector('.c-ell').textContent}${about === null ? '' : ` · ${about}`}`);
     }
     over(top());
     expect(screen.getByTestId('rail-tip').textContent).toBe('Iron House · Expand menu');
@@ -485,13 +495,13 @@ describe('pressing the business’s name at the top of the menu collapses it, an
       focus('Classes', false);
       expect(tip()).toBeNull();
       focus('Sell', true);
-      expect(tip()).toBe('Sell');
+      expect(tip()).toBe('Sell · Point of sale');
       there = line('Sell').querySelector('svg');
       scroll();
-      expect(tip()).toBe('Sell');
+      expect(tip()).toBe('Sell · Point of sale');
       // A pointer resting on the menu hears of the line that came under it; the keys keep their name.
       fireEvent(line('Leads'), new MouseEvent('pointerover', { bubbles: true }));
-      expect(tip()).toBe('Sell');
+      expect(tip()).toBe('Sell · Point of sale');
       // The wheel takes that line out of sight: no name beside another page's picture.
       there = line('Leads');
       scroll();
@@ -501,7 +511,7 @@ describe('pressing the business’s name at the top of the menu collapses it, an
       fireEvent(line('Leads'), new MouseEvent('pointerover', { bubbles: true, clientX: 30, clientY: 200 }));
       there = line('Classes');
       scroll();
-      expect(tip()).toBe('Classes');
+      expect(tip()).toBe('Classes · Timetable and bookings');
       // After a press nothing comes back by itself.
       fireEvent(line('Classes'), new Event('pointerdown', { bubbles: true }));
       scroll();

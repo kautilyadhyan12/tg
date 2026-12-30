@@ -418,7 +418,7 @@ function AutopayAsk({ ask, busy, refusal, onYes, onBack }) {
           <p className="c-s14 c-t2 m-0">{`and ${String(more)} more`}</p>
         ) : (
           <button type="button" className="c-s14 c-w6 c-t1 self-start" style={{ textDecoration: 'underline' }} onClick={() => setAll(true)}>
-            {`and ${String(more)} more. See all`}
+            {`and ${String(more)} more. View all`}
           </button>
         )
       ) : null}

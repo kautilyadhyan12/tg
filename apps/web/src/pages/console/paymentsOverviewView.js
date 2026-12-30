@@ -113,7 +113,7 @@ export function overviewTiles({ orgSlug, register, attention, payments, privileg
       tone: 'good',
       title: 'Revenue today',
       figure: formatMinor(register.totals.totalMinor, register.currency ?? 'USD'),
-      note: count === 0 ? 'Nothing taken yet today' : plural(count, 'payment', 'payments'),
+      note: count === 0 ? 'No payments yet today' : plural(count, 'payment', 'payments'),
       to: null,
     });
   }

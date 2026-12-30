@@ -130,11 +130,11 @@ export const refundVoidKeptSchema = z.enum(REFUND_VOID_REASONS_KEPT);
 export type RefundVoidKept = z.infer<typeof refundVoidKeptSchema>;
 
 export const REFUND_VOID_REASON_WORDS: Readonly<Record<RefundVoidKept, string>> = {
-  mistake: "Noted by mistake",
+  mistake: "Recorded by mistake",
   wrong_amount: "Wrong amount",
   other: "Something else",
   square_failed: "Square could not refund it",
-  in_square: "Replaced by Square's own record. If more went back than Square shows, note it again",
+  in_square: "Replaced by Square's own record. If more went back than Square shows, record it again",
 };
 
 /** How money went back: by hand, or to the card that paid, through Square (18d-iv-a), which reads as that payment's own

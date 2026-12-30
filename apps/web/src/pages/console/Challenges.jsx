@@ -332,7 +332,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
             emptyText="Pick a date"
           />
         </div>
-        <span className="c-hint">{`Both days count. It runs on ${list.gymName}'s own clock, to midnight on the last day.`}</span>
+        <span className="c-hint">{`Both days count. It ends at midnight on the last day, in ${list.gymName}'s time zone.`}</span>
         {started !== null ? <span className="c-hint">{started}</span> : null}
       </div>
 
@@ -452,7 +452,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
 
       </Part>
 
-      <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed. When it ends, its result is posted to Updates. Staff, under-18s and anyone who chose Hide me are never shown on its board.`}</p>
+      <p className="c-hint">{`Every one of your ${words.people} in the app sees it right away. Nobody is emailed. When it ends, its result is posted to Updates. Staff, under-18s and anyone who chose Hide me are never shown on its board.`}</p>
 
       {/* Save and Close stay at the foot of the window wherever on the page staff are (CLAUDE.md §4), at the end of the
           page (`barSlot`), with what is wrong and the question before closing said beside them. */}
@@ -516,7 +516,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
 }
 
 /** A challenge's board for staff: everybody's full name, and why members do not see some. */
-function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, barSlot, onTeamsSaved }) {
+function ChallengeBoard({ gymId, challenge, timezone, clockFormat, words, canType, canTeam, barSlot, onTeamsSaved }) {
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ loading: true, error: null, board: null });
   /** What is typed in each person's box and not yet saved, by person, on every page. */
@@ -804,7 +804,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
         paging
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <span className="c-s14 c-t2">{updatedText(board.asOf, timezone)}</span>
+        <span className="c-s14 c-t2">{updatedText(board.asOf, timezone, clockFormat)}</span>
         {state.error !== null ? (
           <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
             {state.error}
@@ -859,7 +859,7 @@ function ChallengeRow({ challenge, list, words, onOpen }) {
 
 /** One challenge on a page of its own: what it is at the top with what can be done to it,
  *  then who is leading, then its board. */
-function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking, said, barSlot, updatesLink, onBack, onEdit, onAsk, onCancel, onUncancel, onTeamsSaved }) {
+function ChallengeDetail({ gymId, challenge, list, clockFormat, words, readOnly, busy, asking, said, barSlot, updatesLink, onBack, onEdit, onAsk, onCancel, onUncancel, onTeamsSaved }) {
   /** The board that is open: 'see' to read it, 'type' with a box a person, 'teams' with a
    *  team to pick beside each person; null for none. */
   const [board, setBoard] = useState(null);
@@ -1096,7 +1096,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
             </div>
           </div>
           {showBoard ? (
-            <ChallengeBoard gymId={gymId} challenge={challenge} timezone={list.timezone} words={words} canType={canType && board === 'type'} canTeam={canTeam && board === 'teams'} barSlot={barSlot} onTeamsSaved={onTeamsSaved} />
+            <ChallengeBoard gymId={gymId} challenge={challenge} timezone={list.timezone} clockFormat={clockFormat} words={words} canType={canType && board === 'type'} canTeam={canTeam && board === 'teams'} barSlot={barSlot} onTeamsSaved={onTeamsSaved} />
           ) : null}
         </section>
       ) : null}
@@ -1183,7 +1183,7 @@ export default function Challenges() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -1198,9 +1198,9 @@ export default function Challenges() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -1288,6 +1288,7 @@ export default function Challenges() {
               gymId={gymId}
               challenge={opened}
               list={list}
+              clockFormat={org.clockFormat === '12h' ? '12h' : '24h'}
               words={words}
               readOnly={readOnly}
               updatesLink={viewerPrivileges(org).includes('posts.manage') ? `/console/${orgSlug}/updates` : null}

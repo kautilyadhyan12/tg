@@ -413,7 +413,7 @@ describe('Pause autopay (18d-iv-f)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(orgService.pauseAutopay).toHaveBeenCalledWith(GYM, TARA));
     expect((await screen.findByRole('status')).textContent).toBe('Autopay paused. Visa ending 1111 stays saved.');
-    expect(screen.getByTestId('autopay-paused').textContent).toBe('Autopay paused on 2 November 2026.');
+    expect(screen.getByTestId('autopay-paused').textContent).toBe('Autopay paused on 2 Nov 2026.');
     expect(screen.getByText('Card on file: Visa ending 1111 · expires 12/2028')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Resume autopay' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pause autopay' })).toBeNull();
@@ -437,7 +437,7 @@ describe('Pause autopay (18d-iv-f)', () => {
   it('paused, with the card since removed and Square no longer connected: Resume is still there', async () => {
     orgService.getMemberCard.mockReturnValue(answer({ state: 'connect', card: null, form: null, autopayPausedOn: '2026-11-02' }));
     show();
-    expect((await screen.findByTestId('autopay-paused')).textContent).toBe('Autopay paused on 2 November 2026.');
+    expect((await screen.findByTestId('autopay-paused')).textContent).toBe('Autopay paused on 2 Nov 2026.');
     expect(screen.getByRole('button', { name: 'Resume autopay' })).toBeTruthy();
   });
 

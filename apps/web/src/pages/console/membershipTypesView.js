@@ -560,7 +560,7 @@ export function draftProblems(draft, currency, rates = []) {
     } else if (priceMinor === 0) {
       problems.noticeDays = 'A free membership has no notice to cancel. Leave it empty.';
     } else if (draftHasContract(draft) && draft.contractThen === 'ends') {
-      problems.noticeDays = 'A minimum term that ends by itself has no notice to cancel. Leave it empty.';
+      problems.noticeDays = 'A minimum term that ends automatically has no notice to cancel. Leave it empty.';
     }
   }
   if (draftHasCoolingOff(draft)) {

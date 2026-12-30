@@ -160,7 +160,7 @@ describe('reading a post’s comments', () => {
     svc.reactors.mockResolvedValue({ reaction: 'like', total: 2, people: [{ name: 'Lily Liker', initials: 'LL' }, { name: null, initials: '' }] });
     await open();
     const panel = await openComments();
-    fireEvent.click(await panel.findByRole('button', { name: /See who/ }));
+    fireEvent.click(await panel.findByRole('button', { name: /View who/ }));
     expect(await panel.findByText('Lily Liker')).toBeTruthy();
     expect(panel.getByText('No name yet')).toBeTruthy();
     expect(svc.reactors).toHaveBeenCalledWith('g1', 'c9', 'like');

@@ -535,11 +535,11 @@ describe("the gym console", () => {
     render(
       <MemoryRouter initialEntries={['/console']}>
         <Routes>
-          <Route path="/console" element={<ConsoleLayout><p>Your organisations</p></ConsoleLayout>} />
+          <Route path="/console" element={<ConsoleLayout><p>Your businesses</p></ConsoleLayout>} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Your organisations')).toBeTruthy();
+    expect(await screen.findByText('Your businesses')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByText('Admin')).toBeNull();
     expect(adminService.door).not.toHaveBeenCalled();

@@ -56,7 +56,7 @@ describe('deviceState', () => {
     expect(deviceState(device({ state: 'on', lastSeenAt: '2026-10-02T12:31:00.000Z' }), LONDON, NOW, 'gym')).toEqual({
       tag: 'Paused',
       tone: 'plain',
-      line: 'Not checking anybody in while this gym has no plan. It starts again by itself once the gym has one.',
+      line: 'Not checking anybody in while this gym has no plan. It starts again automatically once the gym has one.',
     });
     expect(deviceState(device({ state: 'off' }), LONDON, NOW, 'gym')).toMatchObject({ tag: 'Off' });
     expect(deviceState(device({ state: 'waiting', linkExpiresAt: null }), LONDON, NOW, 'gym')).toMatchObject({ tag: 'Waiting' });
@@ -118,7 +118,7 @@ describe('canAddDevice', () => {
 describe('confirmQuestion names the device and what stops', () => {
   it('switch off', () => {
     expect(confirmQuestion('off', device({}))).toBe(
-      'Switch off Front desk? It stops checking people in at once. You can turn it back on with a new link.',
+      'Switch off Front desk? It stops checking people in right away. You can turn it back on with a new link.',
     );
   });
   it('a new link for a device in use', () => {

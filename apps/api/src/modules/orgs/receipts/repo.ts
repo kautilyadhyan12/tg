@@ -38,7 +38,7 @@ export function nextReceipt(tx: TransactionSql, gymId: string): PendingQuery<{ n
 }
 
 /** A record with no name typed is still somebody: the receipt says so. */
-const NO_NAME = "No name on their record";
+const NO_NAME = "No name";
 const personName = (name: string | null): string => (name === null || name.trim() === "" ? NO_NAME : name);
 
 export type { ReceiptRow };

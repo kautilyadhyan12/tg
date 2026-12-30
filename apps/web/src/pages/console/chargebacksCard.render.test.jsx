@@ -30,7 +30,7 @@ describe('ChargebacksCard', () => {
     expect(screen.getByTestId('chargebacks-headline').textContent).toBe('1 chargeback needs a response');
     expect(row.textContent).toContain('Priya Kapoor');
     expect(row.textContent).toContain('$88.04');
-    expect(row.textContent).toContain('Respond in Square by 14 November 2026.');
+    expect(row.textContent).toContain('Respond in Square by 14 Nov 2026.');
     expect(within(row).getByRole('link', { name: 'Respond in Square' }).getAttribute('href')).toBe('https://squareup.com/dashboard/sales/disputes');
     fireEvent.click(within(row).getByRole('button', { name: 'Open their page' }));
     // On the bill this chargeback is about: it may be on an older month (33e-ii).
@@ -61,7 +61,7 @@ describe('ChargebacksCard', () => {
     show(BOTH);
     const row = await screen.findByTestId('chargeback-row');
     expect(row.textContent).toContain('Check it in Square.');
-    expect(row.textContent).not.toContain('by 14 November');
+    expect(row.textContent).not.toContain('by 14 Nov');
   });
 
   it('the owner is told to reconnect; others who can', async () => {
@@ -84,7 +84,7 @@ describe('ChargebacksCard', () => {
 describe('the lines', () => {
   it('a payment draws its chargeback', () => {
     render(<ChargebackLines lines={chargebackLines([seen], true)} />);
-    expect(screen.getByTestId('chargeback').textContent).toContain("The app won't charge this card by itself.");
+    expect(screen.getByTestId('chargeback').textContent).toContain("The app won't charge this card automatically.");
   });
   const lost = { ...seen, state: 'LOST', chargesStartedOn: null };
 
@@ -123,7 +123,7 @@ describe('the lines', () => {
   it('no button once started, on a sale, or on one still open', () => {
     const { rerender } = render(<ChargebackLines lines={chargebackLines([{ ...lost, stops: false, chargesStartedOn: '2026-11-02' }], true)} gymId={org.id} onStarted={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Resume autopay' })).toBeNull();
-    expect(screen.getByTestId('chargeback').textContent).toContain('Autopay resumed on 2 November 2026.');
+    expect(screen.getByTestId('chargeback').textContent).toContain('Autopay resumed on 2 Nov 2026.');
     rerender(<ChargebackLines lines={chargebackLines([lost])} gymId={org.id} onStarted={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Resume autopay' })).toBeNull();
     rerender(<ChargebackLines lines={chargebackLines([seen], true)} gymId={org.id} onStarted={vi.fn()} />);
@@ -139,7 +139,7 @@ describe('the lines', () => {
     expect(chargeStopLine({ kind: 'behind', heldBy: null })).toContain('the bill before it was paid late');
     expect(chargeStopLine({ kind: 'stopped', heldBy: null })).toBe('Not charged automatically because of a chargeback. You can still charge the card here.');
     expect(chargeStopLine({ kind: 'stopped', heldBy: { entryId: ENTRY, name: 'Pat' } })).toContain("a chargeback on Pat's payment");
-    expect(chargeStopLine({ kind: 'missed', heldBy: null })).toBe('Not charged automatically while a chargeback was open. Charge the card here, oldest first. Automatic charges carry on once the missed bills are paid.');
+    expect(chargeStopLine({ kind: 'missed', heldBy: null })).toBe('Not charged automatically while a chargeback was open. Charge the card here, oldest first. Automatic charges continue once the missed bills are paid.');
   });
   it('Settings says why to reconnect', () => {
     expect(reconnectWords(['chargebacks']).line).toContain('chargebacks show here');

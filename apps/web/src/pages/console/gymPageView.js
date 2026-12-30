@@ -620,6 +620,7 @@ export function previewPage(draft, page, gym, hours) {
   return {
     name: gym?.name ?? '',
     city: gym?.city ?? null,
+    country: gym?.country ?? null,
     orgType: gym?.orgType ?? 'gym',
     headline: tidyHeadline(draft.headline),
     about: draft.about.trim(),

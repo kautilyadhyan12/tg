@@ -38,7 +38,7 @@ export const LEAD_FILE_FIELD_WORDS: Readonly<Record<LeadFileField, string>> = {
   lastName: "Last name",
   email: "Email",
   phone: "Phone",
-  source: "Heard of you from",
+  source: "Source",
   notes: "Notes",
 };
 

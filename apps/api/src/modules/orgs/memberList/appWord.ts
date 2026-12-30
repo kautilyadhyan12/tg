@@ -86,10 +86,10 @@ function fullPlanLine(first: string, since: string, input: AppWordInput): string
   const when = `${first} tried to join on ${shortDay(dayInTz(new Date(since), input.timeZone), input.today)}, when your plan was full.`;
   const { live, cap, used } = input.places;
   if (!live) return `${when} You have no active plan now, so nobody can join until you choose one.`;
-  if (cap === null) return `${when} Your plan has free places now, so ask ${first} to try again.`;
+  if (cap === null) return `${when} Your plan has room now, so ask ${first} to try again.`;
   if (used < cap) {
     const free = cap - used;
-    return `${when} ${String(free)} ${free === 1 ? "place is" : "places are"} free now, so ask ${first} to try again.`;
+    return `${when} Your plan has room for ${String(free)} more now, so ask ${first} to try again.`;
   }
   return `${when} It's still full: upgrade your plan or remove a member who has left, then ask ${first} to try again.`;
 }

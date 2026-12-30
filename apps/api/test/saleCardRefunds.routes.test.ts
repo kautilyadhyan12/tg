@@ -569,7 +569,7 @@ d("Refund to card at Sell (real Postgres)", { timeout: T }, () => {
       expect((await line(lost, lost.water)).cardRefund).toBeNull();
     });
 
-    it("Note a refund on all of it: a row and a receipt for each product, once, and a stale box notes nothing", async () => {
+    it("Record a refund on all of it: a row and a receipt for each product, once, and a stale box notes nothing", async () => {
       const basket = await sold(gym);
       expect(errorOf(await noteAll(basket, 1800))).toBe("sale_refund_changed");
       const key = randomUUID();
@@ -831,7 +831,7 @@ d("Refund to card at Sell (real Postgres)", { timeout: T }, () => {
   });
 
   describe("with everything else on the page", () => {
-    it("Note a refund stands beside it: it counts, and only a refund noted by hand can be voided", async () => {
+    it("Record a refund stands beside it: it counts, and only a refund noted by hand can be voided", async () => {
       const basket = await sold(gym);
       const noted = await note(basket, basket.towel, 500);
       expect(noted.statusCode, noted.body).toBe(201);

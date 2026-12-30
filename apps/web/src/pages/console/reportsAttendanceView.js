@@ -34,7 +34,7 @@ const hourSpan = (cell, clockFormat) =>
 // Each box says in its own words why it has no figure yet.
 const have = (report) => (report.fullWeeks === 0 ? 'none yet' : `${String(report.fullWeeks)} so far`);
 const memberNotYet = (report, words) =>
-  `Not enough data yet. Visits a ${words.person} are shared over ${String(REPORT_FULL_WEEKS_NEEDED)} full weeks of check-ins or more, Monday to Sunday; you have ${have(report)}.`;
+  `Not enough data yet. Visits per ${words.person} are shared over ${String(REPORT_FULL_WEEKS_NEEDED)} full weeks of check-ins or more, Monday to Sunday; you have ${have(report)}.`;
 const busiestNotYet = (report) =>
   `Not enough data yet. The busiest time is picked once every weekday has been counted twice: ${String(REPORT_FULL_WEEKS_NEEDED)} full weeks of check-ins; you have ${have(report)}.`;
 
@@ -75,7 +75,7 @@ export function visitTiles(report, words, clockFormat) {
   const hours = report.hours;
   if (hours.state === 'ok') {
     const left = hours.noTime > 0 ? ` ${visitsWord(hours.noTime)} staff added on a later day ${hours.noTime === 1 ? 'has' : 'have'} no time and ${hours.noTime === 1 ? 'is' : 'are'} left out.` : '';
-    const how = `Check-ins from ${dayText(hours.from)} to today, counted by weekday and hour on your clock.${left}`;
+    const how = `Check-ins from ${dayText(hours.from)} to today, counted by weekday and hour in your ${words.it}'s time zone.${left}`;
     const names = hours.busiest.map((c) => `${weekdayShort(c.weekday)} ${hourLabel(c.hour, clockFormat)}`);
     if (hours.tied > hours.busiest.length) {
       busiest = { value: null, line: `No one hour stands out: ${String(hours.tied)} hours had ${visitsWord(hours.top)} each.`, note: null, how };
@@ -97,7 +97,7 @@ export function visitTiles(report, words, clockFormat) {
             : `Nobody checked in from ${span(hours.from, hours.to)}.`
           : busiestNotYet(report),
       note: null,
-      how: `Check-ins in ${periodWords(report.period)}, counted by weekday and hour on your clock.`,
+      how: `Check-ins in ${periodWords(report.period)}, counted by weekday and hour in your ${words.it}'s time zone.`,
     };
   }
 
@@ -110,7 +110,7 @@ export function visitTiles(report, words, clockFormat) {
       note: `${count(report.inPeriod.people)} ${report.inPeriod.people === 1 ? 'person' : 'people'} · ${span(shownFrom, report.period.to)}${week === null ? '' : ` · this week, so far: ${count(week.visits)}`}`,
       how: `Every check-in from ${dayText(shownFrom)} to today${shownFrom === report.period.from ? '' : ', the day of your first check-in'}. Someone who comes on three days is three visits and one person.`,
     },
-    { key: 'per-member', label: `Visits a ${words.person} a week`, ...member },
+    { key: 'per-member', label: `Visits per ${words.person} per week`, ...member },
     { key: 'busiest', label: 'Busiest time', ...busiest },
   ];
 }

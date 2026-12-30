@@ -1086,7 +1086,7 @@ export async function holdsPrivilege(
  *  stranger "that STUDIO was not found" would answer a question they were
  *  refused. "Organisation" is the word `ConsoleHome` already puts above the list
  *  of everything somebody runs, so it is not a new one to learn. */
-export const ORG_NOT_FOUND_MESSAGE = "Organisation not found.";
+export const ORG_NOT_FOUND_MESSAGE = "Business not found.";
 
 /** THE SENTENCE A REFUSED WRITE CARRIES, and it is written once because twelve
  *  routes say it.
@@ -1175,8 +1175,8 @@ export async function requireWritableGym(deps: Pick<OrgsDeps, "sql">, org: repo.
 /** What is said where a payment is overdue and paying it carries on (4c): the same from Subscribe and from the trial. */
 export const paymentOverdueMessage = (provider: string): string =>
   provider === "razorpay"
-    ? "A payment is overdue. Press Pay now on your plan to pay it and carry on."
-    : "A payment is overdue. Update your payment method to pay it and carry on.";
+    ? "A payment is overdue. Press Pay now on your plan to pay it and continue."
+    : "A payment is overdue. Update your payment method to pay it and continue.";
 
 /** START THE GYM'S OWN FREE TRIAL.
  *
@@ -2706,8 +2706,8 @@ function flattenWeek(week: GymWeekSchedule): repo.GymSessionRow[] {
           400,
           "overlapping_sessions",
           `${weekdayName(day.weekday)} has two sessions that overlap: ` +
-            `${clockFace(previous.opensMinute)}–${clockFace(previous.closesMinute)} and ` +
-            `${clockFace(current.opensMinute)}–${clockFace(current.closesMinute)}.`,
+            `${clockFace(previous.opensMinute)} – ${clockFace(previous.closesMinute)} and ` +
+            `${clockFace(current.opensMinute)} – ${clockFace(current.closesMinute)}.`,
         );
       }
     }

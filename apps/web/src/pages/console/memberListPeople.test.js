@@ -183,7 +183,7 @@ describe('the members whose membership is over (21c-iii)', () => {
       button: null,
       detail: 'For each member, renew their membership, remove them from your list, or keep them on it. To do the same for several at once, tick them first.',
     });
-    expect(overSignWords(3, WORDS, { readOnly: true }).button).toBe('See who');
+    expect(overSignWords(3, WORDS, { readOnly: true }).button).toBe('View list');
     // Shown who, and told nothing it cannot do.
     expect(overSignWords(3, WORDS, { inView: true, readOnly: true })).toMatchObject({
       title: '3 memberships have ended or been cancelled',
@@ -574,7 +574,7 @@ describe("Merge duplicate's side-by-side view", () => {
       'Name', 'Email', 'Phone', 'Member number', 'Date of birth', 'Join date', 'Status', 'Membership', 'End or renewal date', 'On the list', 'In the app', 'Locker',
     ]);
     expect(row('fullName')).toMatchObject({ first: 'Ada Lovelace', second: 'Ada Lovelace', differs: false });
-    expect(row('dateOfBirth')).toMatchObject({ first: '12 March 1990', second: '12 March 1990', differs: false });
+    expect(row('dateOfBirth')).toMatchObject({ first: '12 Mar 1990', second: '12 Mar 1990', differs: false });
     expect(row('email')).toMatchObject({ second: 'ada.old@members.example', differs: true });
     expect(row('phone')).toMatchObject({ first: '+447700900123', second: '—', differs: true });
     expect(row('memberNumber')).toMatchObject({ first: 'M-1', second: '—', differs: true });
@@ -627,24 +627,24 @@ describe("Merge duplicate's preview of the one record it leaves (the server's ru
     // The kept record has no phone or member number: they stay empty, and the other's are named as lost.
     expect(after.phone).toBeUndefined();
     expect(after.memberNumber).toBeUndefined();
-    expect(why.fullName).toBe("Lovelace, Ada | The kept record keeps its own name.");
-    expect(why.email).toBe('ada.old@members.example | The kept record keeps its own email.');
-    expect(why.phone).toBe("+447700900999 | The kept record's name, email, phone and member number are never changed by a merge.");
-    expect(why.memberNumber).toBe("M-7 | The kept record's name, email, phone and member number are never changed by a merge.");
+    expect(why.fullName).toBe("Lovelace, Ada | The kept profile keeps its own name.");
+    expect(why.email).toBe('ada.old@members.example | The kept profile keeps its own email.');
+    expect(why.phone).toBe("+447700900999 | The kept profile's name, email, phone and member number are never changed by a merge.");
+    expect(why.memberNumber).toBe("M-7 | The kept profile's name, email, phone and member number are never changed by a merge.");
   });
 
   it('fills every other detail and custom field only where the kept record has none, and is on the list if either was', () => {
     expect(after.status).toEqual(['Frozen', false]);
     expect(after.membershipType).toEqual(['Gold', true]);
-    expect(after.joinedOn).toEqual(['4 January 2025', false]);
+    expect(after.joinedOn).toEqual(['4 Jan 2025', false]);
     expect(after.endsOn[1]).toBe(true);
     expect(after.endsOn[0]).toMatch(/^Renews /);
     expect(after.paymentStatus).toEqual(['Paid', true]);
-    expect(after.dateOfBirth).toEqual(['12 March 1990', false]);
+    expect(after.dateOfBirth).toEqual(['12 Mar 1990', false]);
     expect(after['extra:locker']).toEqual(['9', true]);
     expect(after.list).toEqual(['On the list', false]);
-    expect(why.status).toBe('Active | The kept record keeps its own status.');
-    expect(why.joinedOn).toBe('1 June 2024 | The kept record keeps its own join date.');
+    expect(why.status).toBe('Active | The kept profile keeps its own status.');
+    expect(why.joinedOn).toBe('1 Jun 2024 | The kept profile keeps its own join date.');
     // The same value on both is not lost; a value taken across is not lost.
     expect(why.dateOfBirth).toBeUndefined();
     expect(why.membershipType).toBeUndefined();
@@ -779,11 +779,11 @@ describe("the age a business invites from, as the console reads it (14e-ii)", ()
   });
   it('Invite says why a 15-year-old is left out, in the business\'s own age', () => {
     const app = { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 16', lineTone: 'plain' };
-    expect(inviteWhyNot({ reason: 'underAge', invitableFrom: '2027-03-14', app }, '2026-09-25', 16)).toEqual({
+    expect(inviteWhyNot({ reason: 'underAge', invitableFrom: '2027-03-14', app }, '2026-09-25', 16, 'Europe/London')).toEqual({
       text: 'Under 16 (can be invited from 14 Mar 2027)',
       hint: 'If the date of birth is incorrect, update it on their page.',
     });
-    expect(underAgeWhen('2011-03-14', 16)).toBe('They can be invited from 14 March 2027, when they turn 16. If the date of birth is incorrect, select Edit to update it.');
+    expect(underAgeWhen('2011-03-14', 16)).toBe('They can be invited from 14 Mar 2027, when they turn 16. If the date of birth is incorrect, select Edit to update it.');
   });
 });
 describe("the gym's own day for a birthday", () => {

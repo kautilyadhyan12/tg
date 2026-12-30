@@ -86,7 +86,7 @@ export type Limit = () => Promise<boolean>;
 /** A challenge ranks the gym's people: the staff who run its leaderboard make them. */
 const TICK = "leaderboard.manage";
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const challengeNotFound = (): OrgsError => new OrgsError(404, "challenge_not_found", GYM_CHALLENGE_WORDS.not_found);
 
 const exerciseNotOffered = (): OrgsError => new OrgsError(400, "challenge_exercise_not_offered", GYM_CHALLENGE_WORDS.exercise_not_offered);

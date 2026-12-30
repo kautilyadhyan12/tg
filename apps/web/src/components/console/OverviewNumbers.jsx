@@ -53,7 +53,7 @@ export function CheckinsBox({ day, attendanceTo, anybodyCame }) {
           {attendanceTo !== null ? (
             <div className="c-ov-line">
               <Link to={attendanceTo} className="c-s14 c-w6 c-lk inline-flex items-center gap-1">
-                {hidden > 0 ? `${String(hidden)} more — see everyone` : 'View all check-ins'}
+                {hidden > 0 ? `View all (${String(hidden)} more)` : 'View all check-ins'}
                 <ChevronRight size={16} aria-hidden="true" />
               </Link>
             </div>
@@ -100,7 +100,7 @@ export function AttendanceBox({ overview, attendanceTo, orgType }) {
     <div className="c-ov-box-head">
       <div className="flex flex-col gap-1 min-w-0">
         <h2 className="c-h2">Attendance</h2>
-        <span className="c-s14 c-t3">Visits and different people · last 8 weeks</span>
+        <span className="c-s14 c-t3">Visits and unique visitors · last 8 weeks</span>
       </div>
       {attendanceTo !== null ? (
         <Link to={attendanceTo} className="c-s14 c-w6 c-lk">
@@ -133,7 +133,7 @@ export function AttendanceBox({ overview, attendanceTo, orgType }) {
             </span>
             <span className="c-ov-key">
               <span className="c-ov-key-line" />
-              Different people
+              Unique visitors
             </span>
             {best !== null ? (
               <span className="c-ov-key">
@@ -159,7 +159,7 @@ export function AttendanceBox({ overview, attendanceTo, orgType }) {
                 viewBox={`0 0 ${String(geometry.width)} ${String(CHART_HEIGHT)}`}
                 preserveAspectRatio="none"
                 role="img"
-                aria-label="Visits a week for the last 8 weeks, with how many different people came"
+                aria-label="Visits a week for the last 8 weeks, with how many unique visitors came"
                 style={{ height: CHART_HEIGHT }}
               >
                 {geometry.bars.map((bar) => (

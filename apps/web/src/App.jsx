@@ -137,7 +137,7 @@ export function AppRoutes() {
                 <ConsoleLayout><ConsoleMembers /></ConsoleLayout>
               </ProtectedRoute>
             } />
-            {/* Who an import found a problem with (5b-v-d-iv): the sign's See who opens it. */}
+            {/* Who an import found a problem with (5b-v-d-iv): the sign's View list opens it. */}
             <Route path="/console/:orgSlug/members/review" element={
               <ProtectedRoute>
                 <ConsoleLayout><ConsoleMembersReview /></ConsoleLayout>

@@ -45,7 +45,7 @@ export const registerService = {
   /** Refund sale, any day: `body` is `{ requestKey, amountMinor, method, reason, restock }`. */
   refundSale: async (gymId, saleId, body) =>
     read(refundSaleResponseSchema, 'that refund', await authApi.post(`${gymPath(gymId)}/register/sales/${encodeURIComponent(saleId)}/refunds`, body)),
-  /** Note a refund on all of a sale: `body` is `{ requestKey, totalMinor, method, reason, shelf }`. */
+  /** Record a refund on all of a sale: `body` is `{ requestKey, totalMinor, method, reason, shelf }`. */
   refundWholeSale: async (gymId, saleId, body) =>
     read(refundWholeSaleResponseSchema, 'that refund', await authApi.post(`${gymPath(gymId)}/register/sales/${encodeURIComponent(saleId)}/refunds-all`, body)),
   /** Which product a refund made in Square was for: `body` is `{ parts: [{ saleId, amountMinor, restock }] }`. */

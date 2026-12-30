@@ -114,7 +114,7 @@ describe('the list', () => {
       expect(within(row(name)).getByRole('button', { name: 'Open their page' })).toBeTruthy();
     }
     expect(row('Pat Paper').textContent).toContain("Not in the app, so Pat can't be messaged here.");
-    expect(row('Hal Household').textContent).toContain('More than one person uses this record in the app');
+    expect(row('Hal Household').textContent).toContain("More than one person in the app shares these details, so a message can't go to just one of them.");
 
     fireEvent.click(within(row('Pat Paper')).getByRole('button', { name: 'Open their page' }));
     expect(screen.getByRole('dialog', { name: 'person e-pat' })).toBeTruthy();
@@ -258,7 +258,7 @@ describe('the gym’s two numbers', () => {
     await screen.findByTestId('at-risk-headline');
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save.disabled).toBe(true);
-    pickLine('Not come in for', '21 days');
+    pickLine('No visit in the last', '21 days');
     expect(save.disabled).toBe(false);
     expect(screen.getByText('Not saved yet.')).toBeTruthy();
     expect(svc.saveSettings).not.toHaveBeenCalled();
@@ -275,17 +275,17 @@ describe('the gym’s two numbers', () => {
     svc.saveSettings.mockRejectedValue({ response: { status: 500, data: {} } });
     open();
     await screen.findByTestId('at-risk-headline');
-    pickLine('After coming in at least', '3 of their last 4 weeks');
+    pickLine('Before that, came in at least', '3 of their last 4 weeks');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe("We couldn't save that. Try again.");
-    expect(pickedLine('After coming in at least')).toBe('3 of their last 4 weeks');
+    expect(pickedLine('Before that, came in at least')).toBe('3 of their last 4 weeks');
   });
 
   it('staff who cannot change them have no pickers and are told who can', async () => {
     open(TRAINER);
     await screen.findByTestId('at-risk-headline');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.queryByLabelText('Not come in for')).toBeNull();
+    expect(screen.queryByLabelText('No visit in the last')).toBeNull();
     expect(screen.getByText('The owner can change how many days and weeks this list uses.')).toBeTruthy();
   });
 });

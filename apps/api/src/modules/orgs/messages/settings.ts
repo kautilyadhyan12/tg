@@ -30,7 +30,7 @@ import * as settingsRepo from "./settingsRepo.js";
 /** Said when Ask for a review is switched on with no link to send. */
 export const REVIEW_LINK_MISSING = "Add your review link before you switch on Ask for a review.";
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 
 /** The number of days a kind keeps in its row, from the numbers named; null for a kind
  *  with none. */

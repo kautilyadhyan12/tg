@@ -193,7 +193,7 @@ describe("the console's Challenges page", () => {
     // It opens on the commonest challenge.
     expect(picked(ABOUT)).toBe('VisitsDays a member is checked in, at your front desk or by your staff.');
     expect(within(form().getByRole('radiogroup', { name: ABOUT })).getAllByRole('radio').map((r) => r.textContent.split('Days')[0].split('One')[0].split('Anything')[0])).toEqual(['Visits', 'Workouts in the app', 'An exercise', 'Something else']);
-    expect(picked('Who counts it')).toBe("The appIt counts visits by itself. Your staff don't enter any numbers.");
+    expect(picked('Who counts it')).toBe("The appIt counts visits automatically. Your staff don't enter any numbers.");
     expect(svc.subjects).toHaveBeenCalledWith('g1');
     expect(picked('How it is won')).toBe('Most visits winsThe member with the most visits when it ends comes 1st.');
     expect(picked('Who is in it')).toContain('Everyone in the app');
@@ -313,7 +313,7 @@ describe("the console's Challenges page", () => {
     await waitFor(() => expect(cards()).toHaveLength(2));
     fireEvent.click(within(cardOf('Joiners')).getByRole('button', { name: 'Cancel Joiners' }));
     const box = within(within(cardOf('Joiners')).getByRole('group', { name: 'Cancel Joiners?' }));
-    expect(box.getByText('Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing straight away.')).toBeTruthy();
+    expect(box.getByText('Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing right away.')).toBeTruthy();
     expect(box.getByText(/^24 people have joined\. The app doesn't tell them yet/)).toBeTruthy();
     expect(box.getByText(/You can un-cancel it until Sun 11 Oct\.$/)).toBeTruthy();
     // The other challenge has no box and still has its own buttons.
@@ -371,7 +371,7 @@ describe("the console's Challenges page", () => {
       '—No name yetHidden until they add a name2 visits',
       '—Zed ZeroNothing counted yet0 visits',
     ]);
-    expect(board.getByText('Updated 12:00 pm')).toBeTruthy();
+    expect(board.getByText('Updated 12:00')).toBeTruthy();
     fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'Hide the board: October Week' }));
     expect(screen.queryByTestId('challenge-board')).toBeNull();
   });
@@ -481,7 +481,7 @@ describe("the console's Challenges page", () => {
     expect(reading.queryByRole('textbox')).toBeNull();
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
     const board = await openedBoard();
-    expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.")).toBeTruthy();
+    expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number right away.")).toBeTruthy();
     const box = (name) => board.getByLabelText(`${name}: number`);
     expect([box('Asha Rao').value, box('Bilal Khan').value, box('Chen Wu').value, box('Hema Hidden').value]).toEqual(['60', '40', '', '']);
 

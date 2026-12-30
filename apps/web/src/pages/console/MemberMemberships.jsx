@@ -4,7 +4,7 @@ import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
 import { growsInView, intoView } from '../../components/console/intoView';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, CreditCard, IdCard, Loader2, Plus } from 'lucide-react';
-import { MEMBER_FEE_WORDS, UNDO_CANCEL_BUTTON, UNDO_CANCEL_WORDS, appCancelLine, billMonth, billedOnceAYear, formatMinor, memberGiftDaysLine, paidThroughSquare, undoCancelDoneLine } from '@app/shared';
+import { MEMBER_FEE_WORDS, UNDO_CANCEL_BUTTON, UNDO_CANCEL_WORDS, appCancelLine, billMonth, billedOnceAYear, formatMinor, memberGiftDaysLine, paidThroughSquare, undoCancelDoneLine, currencySymbol } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText } from '../../api/orgsApi';
 import ChoiceCards from '../../components/console/ChoiceCards';
 import PayWays from '../../components/console/PayWays';
@@ -152,7 +152,7 @@ import {
 // in columns under them, a refund indented under its payment, and Record payment inside
 // the bill it is for (ROADMAP 18a-ii). Each line keeps one everyday button (View receipt,
 // Record payment) and puts what fixes a mistake or gives money back in a More list of its own,
-// each item saying what it does: Note a refund and Void payment on a payment, Void refund
+// each item saying what it does: Record a refund and Void payment on a payment, Void refund
 // on a refund, Void bill on a bill (Kd's click-through of 18o). A payment, refund or bill
 // voided stays where it was, marked, with who voided it, when and why, each picked from a
 // list (ROADMAP 18o). A button named "Cancel …" is only ever a membership ending; "Cancel" alone shuts the box it is in.
@@ -320,7 +320,7 @@ export default function MemberMemberships({
   }, [open, paySlot]);
   /** The Void bill box: { reason, tried }, for the membership in `open`. */
   const [billForm, setBillForm] = useState(null);
-  /** The Note a refund form: { paymentId, requestKey, amount, method, reason, tried }. */
+  /** The Record a refund form: { paymentId, requestKey, amount, method, reason, tried }. */
   const [refundForm, setRefundForm] = useState(null);
   /** The Void payment and Void refund boxes: { reason, tried }, for the membership in `open`. */
   const [voidForm, setVoidForm] = useState(null);
@@ -673,7 +673,7 @@ export default function MemberMemberships({
       setVoidForm({ reason: '', tried: false });
       setOpen({ what: 'voidFeePayment', id: m.id });
     } else if (m?.billing && refundNow.voidFeeId === null && paymentOf(m, refundNow.paymentId) !== null && !paidThroughSquare(paymentOf(m, refundNow.paymentId).method)) {
-      // Paid by hand, on a membership cancelled in its cooling-off period (18v-iii): Note a refund, its reason picked.
+      // Paid by hand, on a membership cancelled in its cooling-off period (18v-iii): Record a refund, its reason picked.
       lookAtPayment(m, refundNow.paymentId);
       setRefundForm({ ...refundDraft(m, paymentOf(m, refundNow.paymentId), newRequestKey), reason: 'leaving', tried: false });
       setOpen({ what: 'refund', id: m.id });
@@ -1039,7 +1039,7 @@ export default function MemberMemberships({
   };
 
   /** Refund on a membership cancelled in its cooling-off period (18v-iii): the box of the payment the server named,
-   *  Refund to card where Square took it, else Note a refund with its reason picked. */
+   *  Refund to card where Square took it, else Record a refund with its reason picked. */
   const startCoolingOffRefund = (m) => {
     const paymentId = m.billing?.coolingOffRefund?.paymentId ?? null;
     const payment = paymentId === null ? null : paymentOf(m, paymentId);
@@ -1385,7 +1385,7 @@ export default function MemberMemberships({
     );
   };
 
-  /** Note a refund and Refund to card, drawn under the payment they are about. */
+  /** Record a refund and Refund to card, drawn under the payment they are about. */
   const refundBoxUnder = (m, paymentId) => {
     const here = open !== null && open.id === m.id ? open : null;
     if (here === null) return null;
@@ -1484,7 +1484,7 @@ export default function MemberMemberships({
 
   /** A membership's late cancel and no-show fees (18h-i), each a box of its own under its
    *  bills: what it was for, Record payment and Waive fee while it is owed, and its payment
-   *  with its receipt, Refund to card and Note a refund where Square took it (18d-iv-b-i), or
+   *  with its receipt, Refund to card and Record a refund where Square took it (18d-iv-b-i), or
    *  Void payment where it was taken by hand. */
   const renderFees = (m) => {
     const fees = m.billing?.fees ?? [];
@@ -1692,7 +1692,7 @@ export default function MemberMemberships({
     );
   };
 
-  /** Note a refund: the amount, starting at what can be refunded, how and why. */
+  /** Record a refund: the amount, starting at what can be refunded, how and why. */
   const renderRefund = (m) => {
     const payment = paymentOf(m, refundForm.paymentId);
     if (payment === null) return null;
@@ -1722,7 +1722,7 @@ export default function MemberMemberships({
         <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{words.title}</p>
         <p className="c-s14 c-t2 m-0">{words.detail}</p>
         <label className="c-field">
-          <span className="c-label">{`Amount given back (${m.currency})`}</span>
+          <span className="c-label">{`Amount given back (${currencySymbol(m.currency)})`}</span>
           <input
             className="c-input"
             type="text"
@@ -1747,7 +1747,7 @@ export default function MemberMemberships({
         <div className="c-inbox-a">
           <button type="submit" className={MAIN} disabled={busy}>
             {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Check aria-hidden="true" className="w-4 h-4" />}
-            Note refund
+            Record refund
           </button>
           <button type="button" className={PLAIN} disabled={busy} onClick={close} data-autofocus>
             Cancel
@@ -2038,7 +2038,7 @@ export default function MemberMemberships({
         <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{onTerminal || onCard ? words.takeTitle : words.title}</p>
         <p className="c-s14 c-t2 m-0">{onTerminal ? terminalPayDetail(name, words.left) : onCard ? words.left : words.detail}</p>
         <label className="c-field">
-          <span className="c-label">{`Amount paid (${m.currency})`}</span>
+          <span className="c-label">{`Amount paid (${currencySymbol(m.currency)})`}</span>
           <input
             className="c-input"
             type="text"
@@ -2097,7 +2097,7 @@ export default function MemberMemberships({
    *  it that ended with money Square may have taken that is not on it. */
   const renderFeeAppPaying = (m, fee) => {
     const said = appClose !== null && appClose.membershipId === m.id && appClose.feeId === fee.id ? appClose.said : null;
-    const open = said !== null && appClose.ended === true ? null : feeAppPayingNotice(fee, gym?.timezone ?? null);
+    const open = said !== null && appClose.ended === true ? null : feeAppPayingNotice(fee, gym?.timezone ?? null, clockFormat);
     const check = feeAppCheckNotice(fee, m.currency);
     if (open === null && said === null && check === null) return null;
     return (
@@ -2131,7 +2131,7 @@ export default function MemberMemberships({
   const renderAppPaying = (m) => {
     const said = appClose !== null && appClose.membershipId === m.id && (appClose.feeId ?? null) === null ? appClose.said : null;
     // Once Square has said how it ended, the line goes at once, before the page reads again.
-    const open = said !== null && appClose.ended === true ? null : appPayingNotice(m, gym?.timezone ?? null);
+    const open = said !== null && appClose.ended === true ? null : appPayingNotice(m, gym?.timezone ?? null, clockFormat);
     const check = appCheckNotice(m);
     // The period being paid has no bill yet: what its bill would say of Square is said here (M5).
     const pay = m.billing?.pay ?? null;
@@ -2410,7 +2410,7 @@ export default function MemberMemberships({
               <p className="c-s14 c-t2 m-0">
                 {`and ${(hidden + words.unlisted).toLocaleString('en')} more · `}
                 <button type="button" className="c-btn-link c-w6" onClick={() => setEnding({ ...ending, all: true })}>
-                  See all
+                  View all
                 </button>
               </p>
             ) : words.unlisted > 0 ? (
@@ -2479,7 +2479,7 @@ export default function MemberMemberships({
               <p className="c-s14 c-t2 m-0">
                 {`and ${(hidden + words.unlisted).toLocaleString('en')} more · `}
                 <button type="button" className="c-btn-link c-w6" onClick={() => setEnding({ ...ending, all: true })}>
-                  See all
+                  View all
                 </button>
               </p>
             ) : null}
@@ -3286,6 +3286,7 @@ export default function MemberMemberships({
           entryId={entryId}
           shown={shown}
           timezone={gym?.timezone ?? null}
+          clockFormat={clockFormat}
           canAct={!readOnly}
           onChanged={() => {
             readQuietly.current();

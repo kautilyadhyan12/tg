@@ -14,9 +14,9 @@ const ROWS = 100;
 
 const count = (n) => n.toLocaleString('en');
 
-export default function MemberListMissing({ people, ticked, onTicked, tickLabel, disabled, testId = 'missing-rows', rowTestId = 'missing-row' }) {
+export default function MemberListMissing({ people, timeZone = undefined, ticked, onTicked, tickLabel, disabled, testId = 'missing-rows', rowTestId = 'missing-row' }) {
   const [shown, setShown] = useState(ROWS);
-  const today = gymToday();
+  const today = gymToday(timeZone);
 
   const tick = (entryId, on) => {
     const next = new Set(ticked);
@@ -29,7 +29,7 @@ export default function MemberListMissing({ people, ticked, onTicked, tickLabel,
     <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--raise)' }} data-testid={testId}>
       <ul className="py-1 max-h-[360px] overflow-y-auto">
         {people.slice(0, shown).map((p) => {
-          const gone = p.onList === null ? null : goneWords(p, today);
+          const gone = p.onList === null ? null : goneWords(p, today, timeZone);
           const checked = ticked.has(p.entryId);
           return (
             <li key={p.entryId} className={`flex items-center gap-1 pl-1 pr-4 py-1 ${checked ? 'c-picked' : ''}`} data-testid={rowTestId}>

@@ -12,7 +12,7 @@ const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const id = (n) => `eeeeeeee-eeee-4eee-8eee-${String(n).padStart(12, '0')}`;
-const DRAWN = { at: '2026-12-22T10:00:00.000Z', locale: 'en-US', embedded: false };
+const DRAWN = { at: '2026-12-22T10:00:00.000Z', embedded: false };
 
 /** A page with something in every box a business types in, all of it `words`. */
 const everyBox = (words) => ({
@@ -191,11 +191,12 @@ describe('the page as it arrives', () => {
     expect([...form.elements].filter((el) => el.name !== '').map((el) => el.name)).toEqual(['enq_hp']);
   });
 
-  it('writes a day as the visitor asked for it to be written', () => {
-    const ends = (locale) => opened(drawWebsite({ slug: 'iron-house', page, drawn: { ...DRAWN, locale } })).document.querySelector('.pg-offer-ends').textContent;
-    expect(ends('en-US')).toBe('Ends January 31, 2027');
-    expect(ends('en-GB')).toBe('Ends 31 January 2027');
-    expect(ends('de')).toBe('Ends 31. Januar 2027');
+  it('writes a day as the business’s country writes it', () => {
+    const ends = (country) => opened(drawWebsite({ slug: 'iron-house', page: { ...page, country }, drawn: DRAWN })).document.querySelector('.pg-offer-ends').textContent;
+    expect(ends('US')).toBe('Ends January 31, 2027');
+    expect(ends('GB')).toBe('Ends 31 January 2027');
+    expect(ends('IN')).toBe('Ends 31 January 2027');
+    expect(ends(null)).toBe('Ends 31 January 2027');
   });
 
   it('a website nobody sees says so, and the form alone is only the form', () => {

@@ -535,6 +535,30 @@ export function minorToPriceText(minor: number, currency: string): string {
   return `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`;
 }
 
+/** A currency as people say it: "US dollars", "Indian rupees", "euros"; its code where this device has no name for it. */
+export function currencyName(currency: string): string {
+  return currencyPart(currency, "name", 2);
+}
+
+/** "$", "CA$", "₹", "€": the sign `formatMinor` writes before a price in it, so an amount's box and the prices beside it agree. */
+export function currencySymbol(currency: string): string {
+  return currencyPart(currency, "symbol", 0);
+}
+
+/** "Indian rupees (₹)", "Canadian dollars ($)": the name says whose dollars. */
+export function currencyWords(currency: string): string {
+  return `${currencyName(currency)} (${currencyPart(currency, "narrowSymbol", 0)})`;
+}
+
+function currencyPart(currency: string, currencyDisplay: "name" | "symbol" | "narrowSymbol", count: number): string {
+  try {
+    const parts = new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay }).formatToParts(count);
+    return parts.find((part) => part.type === "currency")?.value ?? currency;
+  } catch {
+    return currency;
+  }
+}
+
 /** Minor units as a printed price: 4999 USD → "$49.99", 5000 JPY → "¥5,000". */
 export function formatMinor(minor: number, currency: string): string {
   const text = minorToPriceText(minor, currency);

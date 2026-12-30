@@ -142,7 +142,7 @@ describe('the page for whoever runs the timetable', () => {
   it('lists the trainers who are set up, says what the page is for, and shows the first one’s week: never the reader as a trainer', async () => {
     open();
     expect(await screen.findByText('One-to-one sessions with a trainer. Set when each trainer is available, then book members into their available times.')).toBeTruthy();
-    expect(screen.getByText('These hours repeat every week. A class a trainer coaches is taken off their available times by itself.')).toBeTruthy();
+    expect(screen.getByText('These hours repeat every week. A class a trainer coaches is taken off their available times automatically.')).toBeTruthy();
     const rows = screen.getAllByTestId('pt-trainer');
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain('Sam Reed · 60-minute sessions');
@@ -162,7 +162,7 @@ describe('the page for whoever runs the timetable', () => {
     expect(day.getByTestId('pt-session').textContent).toContain('10:00 – 11:00 · Maya Lopez');
     expect(day.getByTestId('pt-session').textContent).toContain('PT 10 · 1 session used');
     // The week before today is not offered; the next one is one press away, and the page says how far it goes.
-    expect(screen.getByText('Sessions can be booked up to Tue 1 Dec.')).toBeTruthy();
+    expect(screen.getByText('Staff can book sessions up to Tue 1 Dec.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Previous week/ }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
     await waitFor(() => expect(api.getPtWeek).toHaveBeenLastCalledWith('g1', SAM, '2026-10-14'));
@@ -211,7 +211,7 @@ describe('the page for whoever runs the timetable', () => {
     await screen.findByTestId('pt-setup');
     expect(screen.getByTestId('pt-setup-count').textContent).toBe('0 of 3 done');
     expect(stepRows().map(([key]) => key)).toEqual(['trainer', 'people', 'book']);
-    expect(stepText('people')).toContain('2. Put your members on your list · Not done yet');
+    expect(stepText('people')).toContain('2. Add your members to your list · Not done yet');
     expect(screen.getByTestId('pt-setup').textContent).not.toContain('Includes personal training');
     expect(setupBox().queryByRole('link', { name: 'Open Memberships' })).toBeNull();
   });
@@ -583,7 +583,7 @@ describe('a trainer on the usual permissions', () => {
     open();
     expect(await screen.findByRole('heading', { name: 'Your hours' })).toBeTruthy();
     expect(screen.getByText('One-to-one sessions. Set when you are available; the sessions booked with you appear below.')).toBeTruthy();
-    expect(screen.getByText('These hours repeat every week. A class you coach is taken off your available times by itself.')).toBeTruthy();
+    expect(screen.getByText('These hours repeat every week. A class you coach is taken off your available times automatically.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Trainers' })).toBeNull();
     expect(screen.queryByLabelText('Add a trainer')).toBeNull();
     const day = await friday();
@@ -1150,7 +1150,7 @@ describe('came or no-show', () => {
     expect(previous.disabled).toBe(false);
     fireEvent.click(previous);
     // How far ahead sessions can be booked stays said beside it (33d-ii).
-    expect(await screen.findByText(/^Sessions can be booked up to .+\. Days that have passed are shown so you can mark who came\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Staff can book sessions up to .+\. Days that have passed are shown so you can mark who came\.$/)).toBeTruthy();
     expect(within(screen.getByTestId('pt-mark')).getByRole('button', { name: 'Mark that Maya Lopez came' })).toBeTruthy();
   });
 });

@@ -921,7 +921,7 @@ export function OfferControls({ g, off }) {
           onChange={(ends) => g.edit(editOffer(draft, 'ends', ends))}
           disabled={off}
         />
-        <span className="c-hint">Visitors see it until the end of this day, then it comes off your website by itself.</span>
+        <span className="c-hint">Visitors see it until the end of this day, then it comes off your website automatically.</span>
         <Problem id="offer-ends-problem" text={problems['offer-ends']} />
         {ended && problems['offer-ends'] === undefined ? (
           <span className="c-err" role="status">
@@ -1229,7 +1229,7 @@ export function CoachControls({ g, gym, off, mayChange, id, index, count }) {
         <span className="c-hint">
           {c.staffUserId === null
             ? `Pick them if they are on your staff, so they come off your website when they leave.`
-            : 'They come off your website by themselves if they leave your staff.'}
+            : 'They come off your website automatically if they leave your staff.'}
         </span>
       </div>
       <label className="c-field">
@@ -1348,7 +1348,7 @@ export function ClassesControls({ g, gym, off, guard, asked = false }) {
       <p className="c-s15 c-t2">
         {count === 0
           ? 'You have no classes in the next 7 days. Visitors don’t see this part until there are some.'
-          : 'Your website shows your classes for the next 7 days, as Classes has them, and moves on by itself each day.'}
+          : 'Your website shows your classes for the next 7 days, as Classes has them, and moves on automatically each day.'}
       </p>
       <p className="c-s14 c-t2">{`A class’s ${words.one} is named only if they are shown under ${words.title}. Video links of online classes are never shown.`}</p>
       {place === null ? (

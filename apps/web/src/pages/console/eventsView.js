@@ -63,11 +63,11 @@ export function eventProblem(draft) {
   const days = dayNumber(draft.endsOn) - dayNumber(draft.startsOn);
   if (days < 0 || (days === 0 && end <= start)) return { field: 'endTime', text: 'The end must be after the start.' };
   if (days > EVENT_LIMITS.days) return { field: 'endsOn', text: `An event can run for ${EVENT_LIMITS.days} days at most.` };
-  if (postLength(draft.place.trim()) > EVENT_LIMITS.place) return { field: 'place', text: `Keep the place to ${EVENT_LIMITS.place} characters.` };
+  if (postLength(draft.place.trim()) > EVENT_LIMITS.place) return { field: 'place', text: `Keep the location to ${EVENT_LIMITS.place} characters.` };
   if (!draft.unlimited) {
     const places = wholePlaces(draft.places);
     if (places === null || places < 1 || places > EVENT_LIMITS.places) {
-      return { field: 'places', text: `Type how many places there are, from 1 to ${EVENT_LIMITS.places.toLocaleString('en-GB')}, or tick No limit.` };
+      return { field: 'places', text: `Type a capacity from 1 to ${EVENT_LIMITS.places.toLocaleString('en-GB')}, or tick No limit.` };
     }
   }
   if (postLength(draft.details.trim()) > EVENT_LIMITS.details) return { field: 'details', text: `Keep the details to ${EVENT_LIMITS.details.toLocaleString('en-GB')} characters.` };

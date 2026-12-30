@@ -327,7 +327,7 @@ export function understandLeadGrid(grid: MemberFileGrid, job: LeadFileJob): Lead
     const sourceWord = word === "" || ours ? null : word;
     const raw = cell(person.row, mapping.notes);
     const written = keptText(raw, cards);
-    const joined = [written, sourceWord === null ? "" : `Heard of you from: ${sourceWord}`].filter((part) => part !== "").join("\n");
+    const joined = [written, sourceWord === null ? "" : `Source: ${sourceWord}`].filter((part) => part !== "").join("\n");
     // A cell at the reader's own limit was cut there already (`cutCell`), silently.
     if (raw.length >= MEMBER_FILE_MAX_CELL_CHARS || joined.length > LEAD_MAX_NOTES_CHARS) notesCut++;
     leads.push({

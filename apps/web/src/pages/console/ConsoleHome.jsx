@@ -7,7 +7,7 @@ import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleS
 import StaffInvitations from '../../components/console/StaffInvitations';
 import { errorText, orgService } from '../../api/orgsApi';
 
-// "Your organisations" — the console's front door, in the third look (V5-d, board `Orgs`): the
+// "Your businesses" — the console's front door, in the third look (V5-d, board `Orgs`): the
 // invitations waiting first, then each organisation as a box that opens it.
 //
 // Only organisations the caller is STAFF of are listed (`manageableOrgs`). One
@@ -70,13 +70,13 @@ export default function ConsoleHome() {
     <div className="c-page">
       <div className="c-page-headrow">
         <div className="c-stack-xs">
-          <h1 className="c-h1">Your organisations</h1>
-          <p className="c-sub">The gyms and studios you run or help run.</p>
+          <h1 className="c-h1">Your businesses</h1>
+          <p className="c-sub">The businesses you own or work for.</p>
         </div>
         <div className="c-page-headrow-a">
           <Link to="/console/new" className="c-btn c-btn-lg c-btn-p">
             <Plus size={18} aria-hidden="true" />
-            {runsNothing ? 'Create an organisation' : 'Create another'}
+            {runsNothing ? 'Create a business' : 'Create another'}
           </Link>
         </div>
       </div>
@@ -89,12 +89,12 @@ export default function ConsoleHome() {
 
       <StaffInvitations invitations={invitations.list} onAnswered={invitations.reload} />
 
-      {state.loading || (runsNothing && invitations.loading) ? <ConsoleLoading newLook label="Loading your organisations…" /> : null}
+      {state.loading || (runsNothing && invitations.loading) ? <ConsoleLoading newLook label="Loading your businesses…" /> : null}
 
       {!state.loading && state.error !== null ? <ConsoleFailed newLook message={state.error} onRetry={retry} /> : null}
 
       {!state.loading && state.error === null && state.orgs.length > 0 ? (
-        <ul className="c-orgs" aria-label="Your organisations">
+        <ul className="c-orgs" aria-label="Your businesses">
           {state.orgs.map((org) => (
             <li key={org.id}>
               {/* The type is shown so a list of three reads "gym · studio · personal trainer"
@@ -115,7 +115,7 @@ export default function ConsoleHome() {
                 <span className="c-org-foot">
                   <span className="c-s14 c-t2">{roleLabel(org.staffRole, org.orgType, org.coOwner)}</span>
                   <span className="c-s14 c-w6 c-lk c-org-open">
-                    {org.status === 'archived' ? 'See why' : 'Open'}
+                    {org.status === 'archived' ? 'View reason' : 'Open'}
                     <ChevronRight size={16} aria-hidden="true" />
                   </span>
                 </span>

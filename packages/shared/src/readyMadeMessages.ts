@@ -117,7 +117,7 @@ export const READY_MADE_MESSAGES: readonly ReadyMadeMessage[] = [
     "payments",
     "Save your card",
     "news",
-    "You can save a card in the app so your membership renews by itself. Open My membership in the app to add it.",
+    "You can save a card in the app so your membership renews automatically. Open My membership in the app to add it.",
     { cardsOnly: true },
   ),
   one("check-in", "payments", "Check in with the app", "news", "Please check in with the app when you arrive. Open your pass in the app and show it at the front desk."),

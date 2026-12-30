@@ -350,8 +350,8 @@ d("the two extra passes over the price lists (real Postgres, stand-in Razorpay a
   };
 
   it.each([
-    { through: "razorpay" as const, words: "A payment is overdue. Press Pay now on your plan to pay it and carry on." },
-    { through: "paddle" as const, words: "A payment is overdue. Update your payment method to pay it and carry on." },
+    { through: "razorpay" as const, words: "A payment is overdue. Press Pay now on your plan to pay it and continue." },
+    { through: "paddle" as const, words: "A payment is overdue. Update your payment method to pay it and continue." },
   ])(
     "4c: a business with an unpaid plan ($through) starts no free trial beside it: it is told to pay, and nothing is written",
     async ({ through, words }) => {

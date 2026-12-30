@@ -92,7 +92,7 @@ export async function serveWebsite(dist, { port = 0 } = {}) {
     // The website reads its name from the whole address, so the page with long prices has one of a single part.
     const [first, orgType] = path.split('/').filter(Boolean);
     const [look, long] = first.split('-');
-    const written = { slug: path.split('/').filter(Boolean).at(-1), page: websitePage(look, orgType, long === 'long'), drawn: { at: new Date().toISOString(), locale: 'en-US', embedded: false } };
+    const written = { slug: path.split('/').filter(Boolean).at(-1), page: websitePage(look, orgType, long === 'long'), drawn: { at: new Date().toISOString(), embedded: false } };
     const data = JSON.stringify(written).replace(/[<>&]/g, (ch) => `\\u00${ch.charCodeAt(0).toString(16)}`);
     return built.replace(`<!--website-drawn:${drawing}-->`, () => drawWebsite(written)).replace('<!--website-page-->', () => `<script type="application/json" id="website-page">${data}</script>`);
   };

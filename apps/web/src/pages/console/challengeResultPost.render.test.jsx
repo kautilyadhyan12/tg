@@ -138,7 +138,7 @@ describe('the result post on the console’s Updates', () => {
     expect(within(box).getByText('Winner: Asha R., with 5 visits.')).toBeTruthy();
     expect(within(box).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))).toEqual(['1st: Asha R., 5 visits', '2nd: Vera V., 4 visits', '3rd: Bilal K., 2 visits']);
     expect(within(box).getByText('Prize: A month free')).toBeTruthy();
-    expect(within(box).getByText('This is what your members see. It changes by itself if a number changes, or if someone is hidden from boards or leaves.')).toBeTruthy();
+    expect(within(box).getByText('This is what your members see. It changes automatically if a number changes, or if someone is hidden from boards or leaves.')).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'View challenge' }).getAttribute('href')).toBe('/console/iron-house/challenges?challenge=c1');
     // From the gym: its name, and no worker's.
     expect(within(screen.getByTestId('post')).getByText('Iron House')).toBeTruthy();

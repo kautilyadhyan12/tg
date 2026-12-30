@@ -69,7 +69,7 @@ export default function SearchField({ orgSlug, catalogue, placeholder, people = 
   const peopleLines =
     answer === null || answer.people === null
       ? null
-      : peopleGroup(answer.people, { orgSlug, orgType: people.orgType, privileges: people.privileges, typed: asked, membersName: people.membersName, today: gymToday(people.timezone) });
+      : peopleGroup(answer.people, { orgSlug, orgType: people.orgType, privileges: people.privileges, typed: asked, membersName: people.membersName, today: gymToday(people.timezone), timeZone: people.timezone });
 
   const placeGroups = !open ? [] : typed.trim() === '' ? searchStart(catalogue, readRecent(deviceStore(), orgSlug)) : searchResults(catalogue, typed);
   // People first, as the board draws them: a name typed is most often somebody to open.

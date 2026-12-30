@@ -93,10 +93,10 @@ describe("the words", () => {
   it("the lead's line, in every state", () => {
     const words = "£10.00 off";
     expect(memberGiftLine({ state: "used", words, on: { kind: "bill", what: "Gold Monthly", dueOn: "2026-11-01" } }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (£10.00 off) came off their Gold Monthly bill due 1 November 2026.",
+      "Maya Rao's gift for inviting Tara (£10.00 off) came off their Gold Monthly bill due 1 Nov 2026.",
     );
     expect(memberGiftLine({ state: "used", words, on: { kind: "sale", what: "Protein tub", day: "2026-10-20" } }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (£10.00 off) came off their Protein tub at Sell on 20 October 2026.",
+      "Maya Rao's gift for inviting Tara (£10.00 off) came off their Protein tub at Sell on 20 Oct 2026.",
     );
     expect(memberGiftLine({ state: "waiting", words }, "Maya Rao", "Tara")).toBe(
       "Maya Rao's gift for inviting Tara (£10.00 off) comes off their next bill, or is filled in when they next add a membership.",
@@ -105,16 +105,16 @@ describe("the words", () => {
       "Maya Rao's gift for inviting Tara (£10.00 off) is filled in when they next buy at Sell.",
     );
     expect(memberGiftLine({ state: "days_added", words: "14 free days", what: "Gold Monthly", day: "2026-11-03" }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (14 free days) was added to their Gold Monthly on 3 November 2026.",
+      "Maya Rao's gift for inviting Tara (14 free days) was added to their Gold Monthly on 3 Nov 2026.",
     );
     expect(memberGiftLine({ state: "taken_back", words: "14 free days", why: "voided", day: "2026-11-03" }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (14 free days) was taken back: Tara's payment of 3 November 2026 was voided.",
+      "Maya Rao's gift for inviting Tara (14 free days) was taken back: Tara's payment of 3 Nov 2026 was voided.",
     );
     expect(memberGiftLine({ state: "waiting_past", words }, "Maya Rao", "Tara", "products")).toBe(
       "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is a past member. It is filled in at Sell if they come back.",
     );
     expect(memberGiftLine({ state: "waiting_no_record", words }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is in the app but not on your Members list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
+      "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is in the app but not on your list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
     );
     expect(memberGiftLine({ state: "waiting_past", words }, "Maya Rao", "Tara")).toBe(
       "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is a past member, so there is no bill to take it off. It comes off their next bill if they come back.",
@@ -126,10 +126,10 @@ describe("the words", () => {
       "The inviting member's gift for inviting Tara (£10.00 off) will not be used: they have deleted their account.",
     );
     expect(memberGiftLine({ state: "taken_back", words, why: "voided", day: "2026-10-15" }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (£10.00 off) was taken back: Tara's payment of 15 October 2026 was voided.",
+      "Maya Rao's gift for inviting Tara (£10.00 off) was taken back: Tara's payment of 15 Oct 2026 was voided.",
     );
     expect(memberGiftLine({ state: "taken_back", words, why: "refunded", day: "2026-10-15" }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (£10.00 off) was taken back: Tara's payment of 15 October 2026 was refunded in full.",
+      "Maya Rao's gift for inviting Tara (£10.00 off) was taken back: Tara's payment of 15 Oct 2026 was refunded in full.",
     );
   });
 
@@ -138,7 +138,7 @@ describe("the words", () => {
     expect(memberGiftNote(gift)).toBe("Refer a friend: for inviting Tara Shah, who joined.");
     expect(memberGiftNote({ ...gift, friendName: null })).toBe("Refer a friend: for inviting a friend who joined.");
     expect(memberGiftWaitingLine(gift)).toBe(
-      "Refer a friend gift, £10.00 off a membership, for inviting Tara Shah. It comes off their next bill by itself, or is filled in when you add a membership.",
+      "Refer a friend gift, £10.00 off a membership, for inviting Tara Shah. It comes off their next bill automatically, or is filled in when you add a membership.",
     );
     expect(memberGiftWaitingLine({ ...gift, on: "products" })).toBe(
       "Refer a friend gift, £10.00 off products, for inviting Tara Shah. It is filled in when you sell to them at Sell.",

@@ -347,7 +347,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
             {fees !== null && fees.currency === null ? (
               <Missing
                 testId="fees-need-country"
-                note="Late cancel and no-show fees are in your country's own money, so they start once your country is set."
+                note="Late cancel and no-show fees are in your country's currency, so they start once your country is set."
                 to={countryTo}
                 ask="The owner can set it in Gym details."
                 button="Set your country"

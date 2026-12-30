@@ -52,7 +52,7 @@ export type Limit = () => Promise<boolean>;
 /** Events are the gym's announcements: the staff who post its Updates make them. */
 const TICK = "posts.manage";
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const eventNotFound = (): OrgsError => new OrgsError(404, "event_not_found", GYM_EVENT_WORDS.not_found);
 const posterNotFound = (): OrgsError => new OrgsError(404, "poster_not_found", GYM_EVENT_WORDS.poster_not_found);
 

@@ -46,12 +46,12 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       [{ chargebacks: { count: 2, lostCount: 2, needsReconnect: false, canReconnect: true } }, { title: '2 lost chargebacks have autopay paused', note: 'The money went back to the cardholder', button: 'View' }],
       [{ failedPayments: { count: 1, totals: [{ currency: 'USD', minor: 2000 }] } }, { key: 'failed-payments', tone: 'bad', title: '1 failed card payment', note: 'Declined, still outstanding', money: '$20.00', to: '/console/iron-house/failed-payments' }],
       [{ failedPayments: { count: 3, totals: [{ currency: 'USD', minor: 6000 }, { currency: 'CAD', minor: 1500 }] } }, { title: '3 failed card payments', count: 3 }],
-      [{ paymentDue: { count: 6, past: 1 } }, { key: 'payment-due', tone: 'warn', count: 7, title: '6 members with a payment due', note: 'Plus 1 past member', to: '/console/iron-house/members?show=payment-due' }],
-      [{ paymentDue: { count: 1, past: 0 } }, { title: '1 member with a payment due', note: null }],
+      [{ paymentDue: { count: 6, past: 1 } }, { key: 'payment-due', tone: 'warn', count: 7, title: '6 members with a payment due', note: 'On your member list, plus 1 past member', to: '/console/iron-house/members?show=payment-due' }],
+      [{ paymentDue: { count: 1, past: 0 } }, { title: '1 member with a payment due', note: 'On your member list' }],
       [{ paymentDue: { count: 0, past: 2 } }, { title: '2 past members with a payment due', note: null, to: '/console/iron-house/members?show=past-payment-due' }],
       [{ refunds: { count: 2 } }, { key: 'refunds', tone: 'warn', title: '2 refunds to review', button: 'Review', to: '/console/iron-house#refunds-to-review' }],
-      [{ appPayments: { count: 1, more: false } }, { key: 'app-payments', tone: 'warn', to: '/console/iron-house#app-payment-checks', note: 'Charged in the app, not applied here' }],
-      [{ appPayments: { count: 10, more: true } }, { count: 10, note: 'Charged in the app, not applied here. More appear as you resolve these' }],
+      [{ appPayments: { count: 1, more: false } }, { key: 'app-payments', tone: 'warn', to: '/console/iron-house#app-payment-checks', note: 'Paid in the app, but not added to a membership yet' }],
+      [{ appPayments: { count: 10, more: true } }, { count: 10, note: 'Paid in the app, but not added to a membership yet. More appear as you review these' }],
       [{ atRisk: { count: 2 } }, { key: 'at-risk', tone: 'warn', title: '2 members at risk', note: 'Stopped coming', to: '/console/iron-house/at-risk' }],
       [{ askedPhotos: { count: 1 } }, { key: 'asked-photos', title: '1 photo to check', count: 1, to: '/console/iron-house/updates#photos-to-check' }],
       [{ askedPhotos: { count: 3 } }, { title: '3 photos to check', count: 3 }],
@@ -73,7 +73,7 @@ describe('the bell: a line only for what the server sent and what waits', () => 
   });
 
   it("a studio's words: clients, never members", () => {
-    expect(only({ paymentDue: { count: 2, past: 1 } }, 'studio')).toMatchObject({ title: '2 clients with a payment due', note: 'Plus 1 past client' });
+    expect(only({ paymentDue: { count: 2, past: 1 } }, 'studio')).toMatchObject({ title: '2 clients with a payment due', note: 'On your client list, plus 1 past client' });
     expect(only({ atRisk: { count: 1 } }, 'studio').title).toBe('1 client at risk');
   });
 

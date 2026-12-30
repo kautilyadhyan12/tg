@@ -260,7 +260,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const hand = within(screen.getByTestId('hero-hand'));
     expect(hand.getByText('1')).toBeTruthy();
     expect(hand.getByText('added in this app, not in this file')).toBeTruthy();
-    fireEvent.click(hand.getByRole('button', { name: 'See who' }));
+    fireEvent.click(hand.getByRole('button', { name: 'View list' }));
     const group = within(screen.getByTestId('hand'));
     expect(within(group.getByTestId('hand-row')).getByTestId('gone-added').textContent).toMatch(/^Joined from your page · 21 Sep( 2026)?$/);
     expect(group.getByLabelText('Vera Ortiz stays on your list').checked).toBe(true);
@@ -291,7 +291,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const hand = within(screen.getByTestId('hero-hand'));
     expect(hand.getByText('2')).toBeTruthy();
     expect(hand.getByText('added in this app, not in this file')).toBeTruthy();
-    fireEvent.click(hand.getByRole('button', { name: 'See who' }));
+    fireEvent.click(hand.getByRole('button', { name: 'View list' }));
     const group = within(screen.getByTestId('hand'));
     expect(group.getByTestId('hand-help').textContent).toBe(
       'Added in this app, not from a file, so your file may not have them yet. They stay on your list. Untick anyone who has left.',
@@ -390,7 +390,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const priya = missingOne(4, 'Priya Nair', { inApp: true }, { source: 'typed', addedAt: '2026-09-20T09:00:00.000Z' });
     orgService.getMemberListMissing.mockResolvedValueOnce(missingRead([olivia, priya]));
     await reviewWith(preview({ list: list({ unchanged: 7, gone: 2 }), guard: { ...calm, entriesGoing: 2, listSize: 9 } }));
-    fireEvent.click(within(await screen.findByTestId('hero-hand')).getByRole('button', { name: 'See who' }));
+    fireEvent.click(within(await screen.findByTestId('hero-hand')).getByRole('button', { name: 'View list' }));
     fireEvent.click(screen.getByLabelText('Priya Nair stays on your list'));
     fireEvent.click(choice(/They're still members/));
     tickPermission();
@@ -587,7 +587,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const card = within(await screen.findByTestId('missing'));
     fireEvent.click(await card.findByLabelText('Olivia Walker has left'));
     fireEvent.click(choice(/They've left/));
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
     pickLine('Status imports as', 'Membership');
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: oneMissing() } });
     orgService.getMemberListMissing.mockResolvedValueOnce(missingRead([olivia]));
@@ -878,13 +878,13 @@ describe('every part of the box, in its order', () => {
       screen.getByRole('radio', { name: /They've left/ }),
       screen.getByRole('radio', { name: /They're still members/ }),
       at('4 of 5 columns matched'),
-      screen.getByRole('button', { name: 'See columns' }),
-      at('03/04/2026 is read as 3 April 2026'),
-      screen.getByRole('button', { name: 'Change to 4 March 2026' }),
+      screen.getByRole('button', { name: 'View columns' }),
+      at('03/04/2026 is read as 3 Apr 2026'),
+      screen.getByRole('button', { name: 'Change to 4 Mar 2026' }),
       at('Card numbers not imported'),
       at('4 phone numbers look unusual'),
       at("2 rows weren't imported"),
-      screen.getByRole('button', { name: 'See which' }),
+      screen.getByRole('button', { name: 'View list' }),
       at('Your staff changed the phone number of 2 members in this app. This file has different ones:'),
       at('Ada Lovelace, Bo Chen'),
       screen.getByLabelText('Use the phone number from this file for all 2'),
@@ -898,18 +898,18 @@ describe('every part of the box, in its order', () => {
     expect(within(rows[0]).getByText('olivia@members.example')).toBeTruthy();
     expect(within(rows[0]).getByTestId('gone-facts').textContent).toBe('Status: Active · Membership: Gold · Payment: Paid');
     expect(within(rows[1]).getByTestId('gone-facts').textContent).toBe('Status: Cancelled · Membership: Gold · Payment: Paid');
-    // Why? opens the warning's words, and See which names each row left out and why.
+    // Why? opens the warning's words, and View list names each row left out and why.
     fireEvent.click(screen.getByRole('button', { name: 'Why?' }));
     expect(screen.getByText(/look like a normal number for their country/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'See which' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View list' }));
     expect(at("Row 7, Walk-in Guest: no email or phone number, so they can't be matched or invited. Add one to your file to import them.")).toBeTruthy();
     expect(at("Row 9, Ada Lovelace: the same person as row 2, so they're imported once.")).toBeTruthy();
     // The columns open with every column, its example, what it imports as, and Never stored.
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
     expect(screen.getByTestId('columns-note')).toBeTruthy();
     expect(within(screen.getByTestId('column-0')).getByText('Ada Lovelace')).toBeTruthy();
     expect(screen.getByLabelText('Name imports as').value).toBe('fullName');
-    expect(within(screen.getByTestId('column-3')).getByRole('button', { name: 'Change to 4 March 2026' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-3')).getByRole('button', { name: 'Change to 4 Mar 2026' })).toBeTruthy();
     expect(within(screen.getByTestId('column-4')).getByText('Never stored')).toBeTruthy();
     pickLine('Status imports as', "Don't import");
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
@@ -1001,7 +1001,7 @@ describe('app members leaving with nobody else missing (the question as before)'
       preview({ dateColumns: [{ column: 3, field: 'joinedOn', order: 'dayFirst', from: 'country', example: { raw: '03/04/2026', read: '2026-04-03' }, notRead: 0 }] }),
     );
     orgService.uploadMemberList.mockReturnValueOnce(new Promise(() => {}));
-    const swap = screen.getByRole('button', { name: 'Change to 4 March 2026' });
+    const swap = screen.getByRole('button', { name: 'Change to 4 Mar 2026' });
     fireEvent.click(swap);
     await waitFor(() => expect(swap.disabled).toBe(true));
     fireEvent.click(swap);
@@ -1023,16 +1023,16 @@ describe('a first import', () => {
     expect(importButton().disabled).toBe(false);
   });
 
-  it('"See who" opens the names', async () => {
+  it('"View list" opens the names', async () => {
     await reviewWith(preview());
     orgService.getMemberListRows.mockResolvedValueOnce(page('new', [person('Ada Lovelace', { status: null })], 30, 1));
-    fireEvent.click(screen.getByRole('button', { name: 'See who' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View list' }));
     expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
     expect(orgService.getMemberListRows).toHaveBeenCalledWith(GYM, UPLOAD, 'new', 0);
     expect(screen.getByRole('button', { name: 'Show more (29)' })).toBeTruthy();
   });
 
-  it('beside the new members, everyone already on your list, and See who opens them (Kd, 2026-09-29)', async () => {
+  it('beside the new members, everyone already on your list, and View list opens them (Kd, 2026-09-29)', async () => {
     await reviewWith(preview({ list: list({ new: 3, unchanged: 35, canBeInvited: 3 }) }));
     const hero = within(screen.getByTestId('hero'));
     expect(within(hero.getByTestId('hero-new')).getByText('3')).toBeTruthy();
@@ -1041,7 +1041,7 @@ describe('a first import', () => {
     expect(already.getByText('35')).toBeTruthy();
     expect(already.getByText('already on your list')).toBeTruthy();
     orgService.getMemberListRows.mockResolvedValueOnce(page('unchanged', [person('Ada Lovelace')], 35, 1));
-    fireEvent.click(already.getByRole('button', { name: 'See who' }));
+    fireEvent.click(already.getByRole('button', { name: 'View list' }));
     expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
     expect(orgService.getMemberListRows).toHaveBeenCalledWith(GYM, UPLOAD, 'unchanged', 0);
     expect(already.getByRole('button', { name: 'Hide' })).toBeTruthy();
@@ -1119,7 +1119,7 @@ describe('the checks', () => {
   it('names a column that is never imported, and it cannot be switched on', async () => {
     await reviewWith(preview());
     expect(screen.getByText('Card numbers not imported')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
     const card = within(screen.getByTestId('column-4'));
     expect(card.getByText('Never stored')).toBeTruthy();
     expect(card.queryByRole('combobox')).toBeNull();
@@ -1127,7 +1127,7 @@ describe('the checks', () => {
 
   it("a changed column is sent back as staff's mapping, and Import waits until it is applied", async () => {
     await reviewWith(preview());
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
     pickLine('Status imports as', 'Membership');
     tickPermission();
     expect(importButton().disabled).toBe(true);
@@ -1141,15 +1141,15 @@ describe('the checks', () => {
   it('a date nothing in the file settled says how it was read, and the other reading is one press away, and back', async () => {
     const joined = (order, read) => [{ column: 3, field: 'joinedOn', order, from: order === 'dayFirst' ? 'country' : 'chosen', example: { raw: '03/04/2026', read }, notRead: 0 }];
     await reviewWith(preview({ dateColumns: joined('dayFirst', '2026-04-03') }));
-    expect(screen.getByText('03/04/2026 is read as 3 April 2026')).toBeTruthy();
+    expect(screen.getByText('03/04/2026 is read as 3 Apr 2026')).toBeTruthy();
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: preview({ dateColumns: joined('monthFirst', '2026-03-04') }) } });
-    fireEvent.click(screen.getByRole('button', { name: 'Change to 4 March 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change to 4 Mar 2026' }));
     await waitFor(() => expect(orgService.uploadMemberList).toHaveBeenCalledTimes(2));
     expect(orgService.uploadMemberList.mock.calls[1][1].mapping.dateOrder).toEqual([{ column: 3, order: 'monthFirst' }]);
     // Read the other way, the line says so, and the same place puts it back.
-    expect(await screen.findByText('03/04/2026 is read as 4 March 2026')).toBeTruthy();
+    expect(await screen.findByText('03/04/2026 is read as 4 Mar 2026')).toBeTruthy();
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: preview({ dateColumns: joined('dayFirst', '2026-04-03') }) } });
-    fireEvent.click(screen.getByRole('button', { name: 'Change to 3 April 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change to 3 Apr 2026' }));
     await waitFor(() => expect(orgService.uploadMemberList).toHaveBeenCalledTimes(3));
     expect(orgService.uploadMemberList.mock.calls[2][1].mapping.dateOrder).toEqual([{ column: 3, order: 'dayFirst' }]);
   });
@@ -1157,7 +1157,7 @@ describe('the checks', () => {
   it('says how many of the columns it understood, and where the examples come from', async () => {
     await reviewWith(preview());
     expect(screen.getByTestId('columns-line').textContent).toContain('4 of 5 columns matched');
-    fireEvent.click(within(screen.getByTestId('columns-line')).getByRole('button', { name: 'See columns' }));
+    fireEvent.click(within(screen.getByTestId('columns-line')).getByRole('button', { name: 'View columns' }));
     expect(screen.getByTestId('columns-note').textContent).toBe('Examples are from the first row of your file.');
     // They open right under their own line, not at the bottom (Kd, 2026-09-29).
     expect(within(screen.getByTestId('columns-line')).getByTestId('columns')).toBeTruthy();
@@ -1169,7 +1169,7 @@ describe('the checks', () => {
         dateColumns: [{ column: 3, field: 'joinedOn', order: 'dayFirst', from: 'file', example: { raw: '25/12/2025', read: '2025-12-25' }, notRead: 0 }],
       }),
     );
-    expect(screen.queryByText('25/12/2025 is read as 25 December 2025')).toBeNull();
+    expect(screen.queryByText('25/12/2025 is read as 25 Dec 2025')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Change to/ })).toBeNull();
   });
 
@@ -1181,12 +1181,12 @@ describe('the checks', () => {
     expect(screen.getByText(/look like a normal number for their country/)).toBeTruthy();
   });
 
-  it('a warning with its rows opens on "See which": what to do, then each row as the file has it', async () => {
+  it('a warning with its rows opens on "View list": what to do, then each row as the file has it', async () => {
     const where = Array.from({ length: 30 }, (_, i) => ({ row: i + 2, name: `Person ${String(i)}`, column: 'Mobile', cell: `0000000${String(1000 + i)}`, sameAsRow: null }));
     await reviewWith(preview({ warnings: [{ code: 'phones_unusual', rows: 45, where }] }));
     const warning = screen.getByTestId('warning-phones_unusual');
     expect(within(warning).queryByText(/look like a normal number/)).toBeNull();
-    fireEvent.click(within(warning).getByRole('button', { name: 'See which' }));
+    fireEvent.click(within(warning).getByRole('button', { name: 'View list' }));
     expect(within(warning).getByText(/Correct any that are wrong in your file and upload it again, or in the app after you import\./)).toBeTruthy();
     const listed = () => within(within(warning).getByTestId('warning-rows')).getAllByRole('listitem').map((li) => li.textContent);
     expect(listed()).toHaveLength(20);
@@ -1211,12 +1211,12 @@ describe('the checks', () => {
       }),
     );
     const phones = screen.getByTestId('warning-phones_unusual');
-    fireEvent.click(within(phones).getByRole('button', { name: 'See which' }));
+    fireEvent.click(within(phones).getByRole('button', { name: 'View list' }));
     expect(within(phones).getByText('150 in all; the list shows the first 100.')).toBeTruthy();
     fireEvent.click(within(phones).getByRole('button', { name: 'Show the first 100' }));
     expect(within(within(phones).getByTestId('warning-rows')).getAllByRole('listitem')).toHaveLength(100);
     const dates = screen.getByTestId('warning-dates_not_read');
-    fireEvent.click(within(dates).getByRole('button', { name: 'See which' }));
+    fireEvent.click(within(dates).getByRole('button', { name: 'View list' }));
     expect(within(dates).queryByText(/in all/)).toBeNull();
     fireEvent.click(within(dates).getByRole('button', { name: 'Show all 25' }));
     expect(within(within(dates).getByTestId('warning-rows')).getAllByRole('listitem')).toHaveLength(25);
@@ -1372,14 +1372,14 @@ describe('Import and its refusals', () => {
     expect(orgService.confirmMemberList.mock.calls[1][2]).toEqual({ permissionConfirmed: true, acknowledgeLargeChange: false, acknowledgeHandEdits: true });
   });
 
-  it("several people's details staff typed: the first three by name, and N more, and See all names everyone", async () => {
+  it("several people's details staff typed: the first three by name, and N more, and View all names everyone", async () => {
     await reviewWith(
       preview({ handEdits: { entries: 5, fields: ['phone number', 'membership type'], names: ['Ada Lee', 'Bo Chen', 'Cy Diaz', 'Di Evans', 'Ed Fox'] } }),
     );
     const box = within(screen.getByTestId('hand-edits'));
     expect(box.getByText('Your staff changed the phone number and membership type of 5 members in this app. This file has different ones:')).toBeTruthy();
-    expect(box.getByTestId('hand-edit-names').textContent).toBe('Ada Lee, Bo Chen, Cy Diaz and 2 more · See all');
-    fireEvent.click(box.getByRole('button', { name: 'See all' }));
+    expect(box.getByTestId('hand-edit-names').textContent).toBe('Ada Lee, Bo Chen, Cy Diaz and 2 more · View all');
+    fireEvent.click(box.getByRole('button', { name: 'View all' }));
     expect(box.getByTestId('hand-edit-names').textContent).toBe('Ada Lee, Bo Chen, Cy Diaz, Di Evans, Ed Fox');
     expect(box.getByLabelText('Use the phone number and membership type from this file for all 5')).toBeTruthy();
   });
@@ -1435,7 +1435,7 @@ describe('phone numbers left out because the gym has no country', () => {
 
   it.each([
     ['Why?', { code: 'phones_need_country', rows: 3 }],
-    ['See which', { code: 'phones_need_country', rows: 1, where }],
+    ['View list', { code: 'phones_need_country', rows: 1, where }],
   ])('behind "%s": the owner gets Set your country, which asks before leaving the review', async (opens, warning) => {
     const box = await reviewAs(OWNER_GYM, warning);
     expect(box.queryByRole('button', { name: 'Set your country' })).toBeNull();

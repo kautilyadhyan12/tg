@@ -176,7 +176,7 @@ describe('a payment due', () => {
     const h = answer(ADA, [FEE_ON_PAID()]);
     const s = step(h);
     expect(s.title).toBe('£5.00 due');
-    expect(s.detail).toBe('Due 13 Oct 2026 · Late cancel fee · Yoga on 12 October 2026');
+    expect(s.detail).toBe('Due 13 Oct 2026 · Late cancel fee · Yoga on 12 Oct 2026');
     expect(s.button.ask).toEqual({ what: 'pay', membershipId: h.memberships[0].id, feeBillId: '77777777-7777-4777-8777-000000000001' });
   });
 
@@ -201,7 +201,7 @@ describe('a payment due', () => {
     ['2026-11-01', 'Due 1 Nov 2026 · Gold Monthly'],
     ['2026-10-20', 'Since 20 Oct 2026 · Gold Monthly'],
     ['2026-10-19', 'Since 19 Oct 2026 · Gold Monthly'],
-  ])('one that starts on %s, not paid, read on 20 October, says %s', (startsOn, detail) => {
+  ])('one that starts on %s, not paid, read on 20 Oct, says %s', (startsOn, detail) => {
     const s = step(withoutBills(ADA, [held(6, GOLD, startsOn, false)]), person(), { canBill: false });
     expect(s.title).toBe('Payment due');
     expect(s.detail).toBe(detail);

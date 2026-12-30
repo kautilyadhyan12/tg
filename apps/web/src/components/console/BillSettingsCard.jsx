@@ -32,7 +32,7 @@ function ToBills({ ready }) {
 }
 
 
-/** One group of the reminder's list: a few names, then See all. */
+/** One group of the reminder's list: a few names, then View all. */
 function ExpiryGroup({ group }) {
   const [all, setAll] = useState(false);
   const shown = all ? group.people : group.people.slice(0, EXPIRY_FEW);
@@ -47,7 +47,7 @@ function ExpiryGroup({ group }) {
       </ul>
       {more > 0 ? (
         <button type="button" className="c-btn c-btn-link c-s14 self-start" onClick={() => setAll(true)}>
-          {`and ${String(more)} more · See all`}
+          {`and ${String(more)} more · View all`}
         </button>
       ) : null}
     </div>
@@ -134,7 +134,7 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
       {routed ? <ToBills ready={saved !== null} /> : null}
       <h2 className="c-h2">Billing rules</h2>
       <p className="c-s14 c-t2 m-0">
-        A membership with a price gets a bill for each period, by itself. You record what a person paid on their page, under Memberships.
+        A membership with a price gets a bill for each period automatically. You record what a person paid on their page, under Memberships.
       </p>
       <PickField
         label="Grace period before an unpaid bill reads Overdue"

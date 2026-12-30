@@ -169,7 +169,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
    *  Two lines do it. Focus moves INTO the dialog when it appears, and Tab
    *  cycles inside it. Nothing here can close the prompt — the trap has no
    *  escape of its own, which is the point: `Escape` still does nothing, and the
-   *  only ways out remain "Your organisations" and Sign out, both inside the trap.
+   *  only ways out remain "Your businesses" and Sign out, both inside the trap.
    *
    *  **`inert` on the shell was the other route and was NOT taken:** this
    *  component is mounted in two places (the console shell and the gym-created
@@ -260,7 +260,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
    *  prompt closes by itself once Paddle's payment reaches the gym (the webhook, then
    *  the worker's next run, about a minute). */
   const watchForPayment = () => {
-    setOverdueNote('When the payment goes through, this page opens again by itself. It can take a minute.');
+    setOverdueNote('When the payment goes through, this page opens again automatically. It can take a minute.');
     if (watching.current) return;
     watching.current = true;
     void (async () => {
@@ -285,7 +285,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
       //
       // THE ANSWER GOES INTO THE SHARED STORE RATHER THAN INTO THIS COMPONENT,
       // and that is what closes the prompt honestly: held here, it would die
-      // with the component the moment the owner walked out through "Your organisations",
+      // with the component the moment the owner walked out through "Your businesses",
       // and a background re-read that failed would then put an unclosable
       // prompt back over a gym that IS trialling. The store keeps the fact for
       // every reader — this prompt and the Overview's plan card — until the
@@ -480,7 +480,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
               // Paid through Razorpay (1d-ii): Pay now opens Razorpay's page for the bill owed.
               <>
                 <p className="c-s14 c-t2 m-0" data-testid="overdue-razorpay">
-                  Pay the bill that&apos;s owed and everything opens again by itself. To have your next
+                  Pay the bill that&apos;s owed and everything opens again automatically. To have your next
                   payments go through, update your payment method too.
                 </p>
                 <div className="mt-2">
@@ -491,7 +491,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
               <>
                 <p className="c-s14 c-t2 m-0">
                   Updating your payment method pays what&apos;s owed and opens everything again. Paddle
-                  also tries your card again by itself; if that works, everything opens again on its own.
+                  also tries your card again automatically; if that works, everything opens again.
                 </p>
                 <div className="mt-2">
                   <ManagePaymentButton main gymId={gymId} label="Update payment method" onOpened={watchForPayment} />
@@ -566,7 +566,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
         {showing === 'trial' && !needsCode && !waitsForOwner ? (
           <div className="c-plan-gate-part c-stack-s" data-testid="trial-plans">
             <p className="c-eyebrow m-0">Or choose a plan</p>
-            {plans.payOnline === 'available' ? <p className="c-s14 c-t2 m-0">You pay today, and your plan starts at once.</p> : null}
+            {plans.payOnline === 'available' ? <p className="c-s14 c-t2 m-0">You pay today, and your plan starts right away.</p> : null}
             {priceList}
             <p className="c-s14 c-t2 m-0">
               {paying?.phase === 'confirming'
@@ -617,7 +617,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
         <div className="c-ask-foot c-plan-gate-foot">
           <PlansBelow boxRef={dialogRef} sizes={plans.list?.length ?? 0} />
           <Link to="/console" className="c-btn c-btn-quiet">
-            Your organisations
+            Your businesses
           </Link>
           <button type="button" onClick={onSignOut} disabled={signingOut} className="c-btn c-btn-quiet">
             {signingOut ? 'Signing out…' : 'Sign out'}

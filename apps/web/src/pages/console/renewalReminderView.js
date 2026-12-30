@@ -39,7 +39,7 @@ const GROUPS = [
   ['will_send', 'Will be emailed'],
   ['sending', 'Being sent'],
   ['sent', 'Already emailed'],
-  ['no_email', 'Not emailed: no email address on the record of whoever pays'],
+  ['no_email', 'Not emailed: whoever pays has no email address'],
   ['address_blocked', 'Not emailed: their email address could not be delivered to'],
   ['not_sent', 'Not emailed: the email could not be delivered'],
   ['frozen', 'Not emailed while frozen'],
@@ -75,7 +75,7 @@ export function renewalReminderBox(preview, when) {
   };
 }
 
-/** The names shown before See all. */
+/** The names shown before View all. */
 export const REMINDER_FEW = 3;
 
 /** A person's page, under a membership: what happens to one of its reminders; null where there is nothing to say. */
@@ -91,7 +91,7 @@ export function reminderStatusLine(status, when = 'every_renewal') {
     case 'will_send':
       return status.on === null ? null : `${noun} will be emailed on ${shortDay(status.on, false)}.`;
     case 'no_email':
-      return `No ${lower} can be emailed: whoever pays for it has no email address on their record.`;
+      return `No ${lower} can be emailed: whoever pays for it has no email address.`;
     case 'address_blocked':
       return `The ${lower} could not be emailed: their email address could not be delivered to.`;
     case 'not_sent':

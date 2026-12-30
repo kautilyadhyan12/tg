@@ -116,11 +116,11 @@ export function typeTies(type, words, canGive = true) {
 export function tieButton(type, tie) {
   const who = tie.own ? 'on your member list' : `with ${tie.word.word} on your member list`;
   // Nobody can be given it today: the box names who, and why.
-  if (tie.none === true) return { label: 'See why', aria: `See why nobody ${who} can be given ${type.name} now`, main: false };
+  if (tie.none === true) return { label: 'View reason', aria: `View reason: nobody ${who} can be given ${type.name} now`, main: false };
   if (tie.first) return { label: 'Give it to them', aria: `Give ${type.name} to the people ${who}`, main: true };
   // Only renewals wait: the button says so.
   if (tie.renew === true) return { label: 'Renew memberships', aria: `Renew ${type.name} for the people ${who}`, main: false };
-  return { label: 'See who can get it', aria: `See who ${who} can get ${type.name}`, main: false };
+  return { label: 'View who can get it', aria: `View who ${who} can get ${type.name}`, main: false };
 }
 
 /** The closed section's line, with how many of the list's names wait to be set up. */
@@ -188,7 +188,7 @@ export function personNote(person) {
   }
 }
 
-/** How many people a group names before "See all", and how many more each press shows:
+/** How many people a group names before "View all", and how many more each press shows:
  *  the Remove box's own pattern (`MemberListRemove.jsx`). */
 export const NAMES_SHOWN = 3;
 export const NAMES_PAGE = 100;
@@ -428,7 +428,7 @@ export function renewalsWaiting(words, peopleWords) {
         // For a gym that can only read: the fact, and nothing it cannot do.
         titleOff: one ? '1 membership has ended' : `${t.again.toLocaleString('en')} memberships have ended`,
         detail: t.waiting === 0 ? ended : `${ended} The same box also lists ${who(t.waiting)} who ${t.waiting === 1 ? 'has' : 'have'} never had ${t.typeName}.`,
-        button: t.waiting > 0 ? 'See who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
+        button: t.waiting > 0 ? 'View who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
         ask: `The owner can renew ${one ? 'it' : 'them'} on the Memberships page.`,
       };
     });
@@ -504,7 +504,7 @@ export function toGiveLines(words, types, peopleWords) {
             word: null,
             all: true,
             text: `${whoOf(rest.reduce((sum, t) => sum + t.toGive, 0), peopleWords)} on your ${peopleWords.person} list have ${String(rest.length)} other memberships that are not on their pages yet.`,
-            button: 'See them all',
+            button: 'View all',
             ask: 'The owner can give them on the Memberships page.',
           },
         ]
@@ -532,7 +532,7 @@ export function afterImportSteps(words, peopleWords, types = []) {
       typeId: t.typeId,
       word: t.w.word,
       text: t.toGive === 0 ? ended : `${ended} ${neverHad(t, peopleWords)}`,
-      button: t.toGive > 0 ? 'See who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
+      button: t.toGive > 0 ? 'View who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
       ask: t.toGive > 0 ? 'The owner can do both on the Memberships page.' : `The owner can renew ${one ? 'it' : 'them'} on the Memberships page.`,
     });
   }

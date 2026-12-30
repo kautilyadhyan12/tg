@@ -30,7 +30,7 @@ describe('the lit page is on screen in the menu', () => {
     expect(box.scrollTop).toBe(344 - (390 - 117) + 8);
   });
 
-  it('no lit line (Your organisations): nothing moves', () => {
+  it('no lit line (Your businesses): nothing moves', () => {
     const box = { ...rect(90, 593), scrollTop: 10 };
     scrollToShow(box, null);
     expect(box.scrollTop).toBe(10);

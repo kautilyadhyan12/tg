@@ -279,7 +279,7 @@ export function crowdNote(tiles, orgType) {
   if (count(tiles?.month?.visitors) > 0) return null;
   const cameRecently = count(tiles?.today?.visitors) > 0 || count(tiles?.week?.visitors) > 0;
   if (!cameRecently) return null;
-  return `People who came but have since left the ${orgWords(orgType).it}, or hold a free place, are counted above but not in this share.`;
+  return `People who came but have since left the ${orgWords(orgType).it}, or whose app access is complimentary, are counted above but not in this share.`;
 }
 
 /** IS THERE A TREND TO DRAW YET?

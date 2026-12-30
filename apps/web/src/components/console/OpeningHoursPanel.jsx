@@ -122,7 +122,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
           // the very sentence :26736 forbids in front of an owner. The section
           // forces itself open so the failure is seen rather than hidden behind
           // a heading.
-          setLoadError(errorText(err, "We couldn't load your opening times."));
+          setLoadError(errorText(err, "We couldn't load your opening hours."));
           setLoading(false);
         }),
     // `useCallback` rather than an eslint exemption: the only thing this closes
@@ -248,7 +248,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
    *  at all (`unset` is not a sendable mode), and that gym is precisely the one
    *  sitting on this screen about to type its first timetable — it must be able
    *  to pick its clock first. It also means flipping the display never touches
-   *  the week, so it cannot fail for a reason about opening times.
+   *  the week, so it cannot fail for a reason about opening hours.
    *
    *  **The console's kept org answer is refreshed quietly afterwards**, because
    *  the same row feeds this panel's fallback and every other screen. */
@@ -303,7 +303,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
       setDraft(fresh);
       setSaved(true);
     } catch (err) {
-      setSaveError(errorText(err, "We couldn't save your opening times. Please try again."));
+      setSaveError(errorText(err, "We couldn't save your opening hours. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -355,14 +355,14 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
   const closureCount = (hours?.closures ?? []).length;
 
   return (
-    <SettingsCard title="When we're open" sub={loading || loadError !== null ? 'Your opening times.' : hoursSummary(hours, org?.orgType)}>
+    <SettingsCard title="Opening hours" sub={loading || loadError !== null ? 'Your opening hours.' : hoursSummary(hours, org?.orgType)}>
       <div className="c-stack" style={{ gap: 28 }}>
         {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org?.orgType)}</p> : null}
 
         {loading ? (
           <p className="c-s14 c-t2 flex items-center gap-2">
             <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-            Loading your opening times…
+            Loading your opening hours…
           </p>
         ) : loadError !== null ? (
           <ConsoleFailed message={loadError} onRetry={retry} newLook />
@@ -396,14 +396,14 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                 <legend className="c-label">When is your {words.it} open?</legend>
                 {draft?.mode === 'unset' ? (
                   <span className="c-hint">
-                    You haven&apos;t said yet. Until you do, your {words.people} aren&apos;t shown anything about your opening times.
+                    Not set yet. Your {words.people} don&apos;t see any opening hours in the app until you set them.
                   </span>
                 ) : null}
                 <ChoiceCards
                   label={`When is your ${words.it} open?`}
                   choices={[
                     { value: 'open_24h', title: 'Open 24 hours' },
-                    { value: 'scheduled', title: 'Set opening times' },
+                    { value: 'scheduled', title: 'Set opening hours' },
                   ]}
                   value={draft?.mode}
                   onChange={setMode}
@@ -514,7 +514,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
               <div className="c-box-foot c-set-foot">
                 <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
                   {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-                  Save opening times
+                  Save opening hours
                 </button>
                 {saved ? (
                   <span className="c-s14 c-t2" role="status">
@@ -533,7 +533,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
             <div className="c-stack c-set-part" style={{ gap: 16 }}>
               <div className="c-stack-xs">
                 <h3 className="c-h3">Closed on a date</h3>
-                <p className="c-s14 c-t2">For a holiday or a one-off. It clears itself once the date has passed.</p>
+                <p className="c-s14 c-t2">For a holiday or a one-off closure. The date is removed automatically once it has passed.</p>
               </div>
 
               <form onSubmit={closeDay} className="c-set-close">

@@ -216,7 +216,7 @@ describe('the worst thing: a card charged for a month the box did not show', () 
     // Open again: a fresh box on what is owed now, November, and its press is for November.
     fireEvent.click(box.getByRole('button', { name: 'Open again' }));
     const again = within(await screen.findByTestId('held-pay'));
-    expect(again.getByText(/It is not due until 20 November 2026\./)).toBeTruthy();
+    expect(again.getByText(/It is not due until 20 Nov 2026\./)).toBeTruthy();
     orgService.chargeCardOnFile.mockResolvedValue({ data: { charge: { id: '66666666-6666-4666-8666-000000000001', membershipId: OCTOBER_OWED().id, feeBillId: null, amountMinor: 4999, currency: 'USD', card: { brand: 'VISA', last4: '1111' }, step: 'done', outcome: 'paid', reason: null, receiptNumber: 12 } } });
     await waitFor(() => expect(wayValues(howPaid(again))).toContain('card_on_file'));
     pickWay(howPaid(again), 'card_on_file');
@@ -275,12 +275,12 @@ describe('Record payment keeps the bill it was opened for', () => {
     const partPaid = { ...before, billing: { ...before.billing, pay: { ...before.billing.pay, leftMinor: 2000 }, cancel: null, bills: before.billing.bills.map((b) => ({ ...b, paidMinor: 2999 })) } };
     draw();
     const form = await openPay();
-    expect(form.getByLabelText('Amount paid (USD)').value).toBe('49.99');
+    expect(form.getByLabelText('Amount paid ($)').value).toBe('49.99');
     await readAgain([partPaid]);
     const box = await changedBox();
     expect(box.getByRole('alert').textContent).toBe('This bill changed since you opened it. Nothing was recorded.');
     fireEvent.click(box.getByRole('button', { name: 'Open again' }));
-    expect(within(await screen.findByTestId('held-pay')).getByLabelText('Amount paid (USD)').value).toBe('20.00');
+    expect(within(await screen.findByTestId('held-pay')).getByLabelText('Amount paid ($)').value).toBe('20.00');
   });
 
   it('nothing owed any more: no white screen, the line, and only Close', async () => {

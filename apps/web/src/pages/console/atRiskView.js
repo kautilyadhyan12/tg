@@ -13,6 +13,7 @@ import {
   daysBetween,
   orgWords,
 } from '@app/shared';
+import { dayOf } from '../../utils/dayAndTime';
 
 // THE AT RISK PAGE'S WORDS (spec Part 3 §16.4; ROADMAP 20d-i). Every sentence the page
 // says is made here, from what the server sent; the page only draws them.
@@ -90,7 +91,7 @@ export function checkinNote(list, gymName) {
       kind: 'stopped',
       // With nobody to list, this note is the whole answer: no "Nobody has stopped coming".
       showList: list.total > 0,
-      line: `${how}${last} Anybody who stopped coming in that time is not listed, because the list cannot tell them from everybody else.`,
+      line: `${how}${last} With so few check-ins, this list can't show who stopped coming in that time.`,
     };
   }
   return null;
@@ -163,13 +164,7 @@ export function quoted(words) {
 
 /** A moment as a day on the gym's own calendar: "19 Oct". Null when it cannot be read. */
 export function dayAt(instant, timezone) {
-  const at = new Date(typeof instant === 'string' ? instant : '');
-  if (Number.isNaN(at.getTime())) return null;
-  try {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: timezone }).format(at);
-  } catch {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(at);
-  }
+  return dayOf(typeof instant === 'string' ? instant : '', timezone, false) || null;
 }
 
 /** What a row offers: a button to message them, a message already sent, or why nobody
@@ -182,7 +177,7 @@ export function rowAction(person, { orgType, timezone, readOnly = false, now = D
     return { kind: 'no_app', line: `Not in the app, so ${first} can't be messaged here. Their phone and email are on their page.` };
   }
   if (person.app === 'shared' || person.userId === null) {
-    return { kind: 'shared', line: 'More than one person uses this record in the app, so a message cannot go to one of them. Their phone and email are on their page.' };
+    return { kind: 'shared', line: "More than one person in the app shares these details, so a message can't go to just one of them. Their phone and email are on their page." };
   }
   const own = typeof person.lastMessage?.body === 'string' && person.lastMessage.body !== '' ? quoted(person.lastMessage.body) : null;
   const words = own ?? messageLine(person.lastMessage?.preset);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { REFERRAL_WORDS } from '@app/shared';
+import { REFERRAL_WORDS, currencySymbol } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
 import { viewerPrivileges } from '../../pages/console/consoleView';
@@ -43,7 +43,7 @@ function GiveSelect({ title, gift, currency, days = false, disabled, onPick }) {
       options={[
         { value: 'none', label: 'No gift' },
         { value: 'percent', label: 'A percentage off' },
-        { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currency})` },
+        { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currencySymbol(currency)})` },
         ...(days ? [{ value: 'days', label: 'Free days on their membership' }] : []),
       ]}
       value={gift.give}
@@ -118,7 +118,7 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
       <div className="c-field">
         <span className="c-label">{title}</span>
         <GiveSelect title={title} gift={gift} currency={currency} days disabled={disabled} onPick={(give) => set({ give })} />
-        <span className="c-hint">Given by itself once their friend joins and makes their first payment.</span>
+        <span className="c-hint">Given automatically once their friend joins and makes their first payment.</span>
       </div>
       {gift.give === 'none' ? null : gift.give === 'days' ? (
         <>
@@ -135,7 +135,7 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
                 label={`${title}: with no membership, what they get`}
                 options={[
                   { value: 'percent', label: 'A percentage off' },
-                  { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currency})` },
+                  { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currencySymbol(currency)})` },
                 ]}
                 value={gift.backupGive}
                 onChange={(backupGive) => set({ backupGive })}

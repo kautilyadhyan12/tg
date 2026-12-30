@@ -404,7 +404,7 @@ describe('Settings → Booking rules: the class fees (18h-i)', () => {
     expect(screen.queryByLabelText('Late cancel fee')).toBeNull();
     expect(screen.queryByLabelText('No-show fee')).toBeNull();
     expect(screen.getByTestId('fees-need-country').textContent).toBe(
-      "Late cancel and no-show fees are in your country's own money, so they start once your country is set.The owner can set it in Gym details.",
+      "Late cancel and no-show fees are in your country's currency, so they start once your country is set.The owner can set it in Gym details.",
     );
     fireEvent.change(screen.getByLabelText('How many people a waitlist holds'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));

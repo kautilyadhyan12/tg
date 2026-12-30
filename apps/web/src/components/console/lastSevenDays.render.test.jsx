@@ -41,12 +41,12 @@ describe("Overview's Last 7 days box", () => {
     expect(line('members').getByText('2 new · 1 left')).toBeTruthy();
     expect(line('members').getByRole('link', { name: 'Open Reports' }).getAttribute('href')).toBe('/console/iron-house/reports');
     expect(line('at-risk').getByText('3 members have stopped coming')).toBeTruthy();
-    expect(line('at-risk').getByRole('link', { name: 'See who' }).getAttribute('href')).toBe('/console/iron-house/at-risk');
+    expect(line('at-risk').getByRole('link', { name: 'View list' }).getAttribute('href')).toBe('/console/iron-house/at-risk');
     expect(line('visits').getByText('212 visits')).toBeTruthy();
     expect(line('visits').getByText('187 in the 7 days before')).toBeTruthy();
     expect(line('visits').getByRole('link', { name: 'Open Attendance' }).getAttribute('href')).toBe('/console/iron-house/attendance');
     expect(line('payment-due').getByText('2 members have a payment due')).toBeTruthy();
-    expect(line('payment-due').getByRole('link', { name: 'See who' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
+    expect(line('payment-due').getByRole('link', { name: 'View list' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
   });
 
   it('draws only the parts the server sent', async () => {
@@ -78,9 +78,9 @@ describe("Overview's Last 7 days box", () => {
     svc.get.mockResolvedValue({ ...WEEK, paymentDue: { count: 2, past: 1 } });
     const first = draw();
     const line = within(await screen.findByTestId('last-7-days-payment-due'));
-    expect(line.getByText('Today. 1 past member has a payment due too.')).toBeTruthy();
-    expect(line.getByRole('link', { name: 'See who' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
-    expect(line.getByRole('link', { name: 'See past members' }).getAttribute('href')).toBe('/console/iron-house/members?show=past-payment-due');
+    expect(line.getByText('On your member list today. 1 past member has a payment due too.')).toBeTruthy();
+    expect(line.getByRole('link', { name: 'View list' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
+    expect(line.getByRole('link', { name: 'View past members' }).getAttribute('href')).toBe('/console/iron-house/members?show=past-payment-due');
     first.unmount();
     svc.get.mockResolvedValue({ ...WEEK, paymentDue: { count: 0, past: 0 } });
     draw();

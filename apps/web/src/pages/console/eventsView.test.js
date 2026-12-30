@@ -110,12 +110,12 @@ describe('the form', () => {
       [good({ endTime: '09:55' }), 'endTime', 'The end must be after the start.'],
       [good({ endsOn: '2026-10-16' }), 'endTime', 'The end must be after the start.'],
       [good({ endsOn: '2026-11-18' }), 'endsOn', 'An event can run for 31 days at most.'],
-      [good({ place: 'x'.repeat(121) }), 'place', 'Keep the place to 120 characters.'],
-      [good({ unlimited: false, places: '' }), 'places', 'Type how many places there are, from 1 to 10,000, or tick No limit.'],
-      [good({ unlimited: false, places: '0' }), 'places', 'Type how many places there are, from 1 to 10,000, or tick No limit.'],
-      [good({ unlimited: false, places: '10001' }), 'places', 'Type how many places there are, from 1 to 10,000, or tick No limit.'],
-      [good({ unlimited: false, places: '2.5' }), 'places', 'Type how many places there are, from 1 to 10,000, or tick No limit.'],
-      [good({ unlimited: false, places: 'forty' }), 'places', 'Type how many places there are, from 1 to 10,000, or tick No limit.'],
+      [good({ place: 'x'.repeat(121) }), 'place', 'Keep the location to 120 characters.'],
+      [good({ unlimited: false, places: '' }), 'places', 'Type a capacity from 1 to 10,000, or tick No limit.'],
+      [good({ unlimited: false, places: '0' }), 'places', 'Type a capacity from 1 to 10,000, or tick No limit.'],
+      [good({ unlimited: false, places: '10001' }), 'places', 'Type a capacity from 1 to 10,000, or tick No limit.'],
+      [good({ unlimited: false, places: '2.5' }), 'places', 'Type a capacity from 1 to 10,000, or tick No limit.'],
+      [good({ unlimited: false, places: 'forty' }), 'places', 'Type a capacity from 1 to 10,000, or tick No limit.'],
       [good({ details: 'x'.repeat(1001) }), 'details', 'Keep the details to 1,000 characters.'],
     ];
     for (const [draft, field, text] of cases) expect(eventProblem(draft), text).toEqual({ field, text });

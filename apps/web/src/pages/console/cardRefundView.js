@@ -11,7 +11,7 @@ export const refundReasonsFor = (fee, reasons = CARD_REFUND_REASONS) => (fee ===
 /** What stops a refund, said in the box. */
 export const cardRefundBlockLine = (block) => CARD_REFUND_WORDS[block] ?? CARD_REFUND_WORDS.differs;
 
-/** Where the money has to be given back another way, so the box offers Note a refund. */
+/** Where the money has to be given back another way, so the box offers Record a refund. */
 export const blockNotes = (block) => block === 'too_old' || block === 'other_account';
 
 /** The box's first state: all that can go back, and no reason picked. */
@@ -31,7 +31,7 @@ export function inSquareLine(m, check, thing = 'payment') {
   if (!(check.refundedInSquareMinor > 0)) return null;
   const shown = `Square shows ${formatMinor(check.refundedInSquareMinor, m.currency)} of this ${thing} was already refunded there.`;
   // All of a sale with less left in Square: its own line already says it comes by itself.
-  return check.block === 'less_in_square' ? shown : `${shown} It will appear here by itself within the hour.`;
+  return check.block === 'less_in_square' ? shown : `${shown} It will appear here automatically within the hour.`;
 }
 
 /** The box's words. `live`: the membership is in use. `fee`: the fee it paid (`feeRefundWords`), or null for a period. */
@@ -43,7 +43,7 @@ export function cardRefundBoxWords(m, name, payment, check, live, fee = null) {
     title: `Refund ${name}'s ${fee === null ? m.typeName : fee.name} to ${payment.method === 'cash_app' ? 'Cash App' : 'the card'}`,
     detail: `This is for the ${formatMinor(payment.amountMinor, m.currency)} paid on ${dayWords(payment.paidOn)}${forWhat}.${some} ${CARD_REFUND_WORDS.fee} ${CARD_REFUND_WORDS.days}${keeps}`,
     // What Square gave back comes in by itself, a member's payment (18d-iv-d-i) and a sale (18d-iv-d-ii) alike.
-    inSquare: check.refundedInSquareMinor > 0 ? `Square shows ${formatMinor(check.refundedInSquareMinor, m.currency)} more of this payment was refunded there. It will appear here by itself within the hour.` : null,
+    inSquare: check.refundedInSquareMinor > 0 ? `Square shows ${formatMinor(check.refundedInSquareMinor, m.currency)} more of this payment was refunded there. It will appear here automatically within the hour.` : null,
   };
 }
 
@@ -79,7 +79,7 @@ export function cardRefundOpenLine(open, currency) {
   if (open.failedInSquare === true) return `Square could not make the ${money} refund of ${dayWords(open.on)}. No money went back.`;
   if (open.noRecord === true) return `Square has no record of the ${money} refund of ${dayWords(open.on)}. No money went back.`;
   return open.lost
-    ? `We don't know whether Square took the ${money} refund of ${dayWords(open.on)}. Check your Square Dashboard. If it went through, note the refund here.`
+    ? `We don't know whether Square took the ${money} refund of ${dayWords(open.on)}. Check your Square Dashboard. If it went through, record the refund here.`
     : open.onTerminal === true
       ? `A refund of ${money} is waiting on the Terminal.`
       : `A refund of ${money} is waiting for Square's answer.`;

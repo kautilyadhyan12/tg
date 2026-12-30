@@ -89,7 +89,7 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
           refreshConsoleOrgsAfterChange();
           if (mounted.current) {
             setPaying(null);
-            setPayError('This plan didn’t start and nothing was charged: your free trial had ended, or its first payment was declined. Choose a plan to carry on.');
+            setPayError('This plan didn’t start and nothing was charged: your free trial had ended, or its first payment was declined. Choose a plan to continue.');
           }
           return;
         }
@@ -121,7 +121,7 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
     }
     if (!mounted.current) return;
     setPaying(null);
-    setPayNote('Your payment went through. It can take a minute to show here, and this page will update by itself.');
+    setPayNote('Your payment went through. It can take a minute to show here, and this page will update automatically.');
     refreshConsoleOrgsAfterChange();
   };
 
@@ -152,7 +152,7 @@ export function usePaddleSubscribe(gymId, gymName = '', orgType = null) {
         await openRazorpayCheckout({
           keyId: res.data.keyId,
           subscriptionId: res.data.subscriptionId,
-          name: gymName || 'AI Home Gym',
+          name: gymName || 'KWAZO',
           description: res.data.description,
           // The gym owner's, from the server, whoever of the billing staff opens it.
           email: res.data.email ?? '',

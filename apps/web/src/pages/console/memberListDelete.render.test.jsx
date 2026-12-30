@@ -48,7 +48,7 @@ describe('the Delete permanently box', () => {
     expect(await screen.findByText('Bina Das')).toBeTruthy();
     expect(screen.getByText('Chitra Menon')).toBeTruthy();
     expect(screen.getByTestId('delete-kept').textContent).toBe("1 member you ticked is on your list, so they aren't deleted. Remove them first.");
-    expect(screen.getByText(/Payments they made stay in your takings and reports, as “A deleted member”\./)).toBeTruthy();
+    expect(screen.getByText(/Payments they made stay in your sales and reports, as “A deleted member”\./)).toBeTruthy();
     expect(screen.getByText(/Waivers signed at the front desk and membership agreements are kept for six years, for the owner, in Settings./)).toBeTruthy();
   });
 
@@ -86,7 +86,7 @@ describe('the Delete permanently box', () => {
     const list = within(await screen.findByTestId('delete-square-deletes'));
     expect(list.getByText('Also deleted from your Square customer list (30)')).toBeTruthy();
     expect(list.getByText(/^and \d+ more/)).toBeTruthy();
-    expect(list.getByRole('button', { name: 'See all' })).toBeTruthy();
+    expect(list.getByRole('button', { name: 'View all' })).toBeTruthy();
   });
 
   it('says nothing about Square for a gym with nobody in it, or where nothing can be deleted', async () => {

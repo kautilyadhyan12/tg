@@ -39,6 +39,7 @@ import { askDraft, builderPage, coachesToAsk, coachesWaiting, hiddenParts, hideP
 import { CardBox, CardPanel, CardPreview, VisitsBox } from './WebsiteCardBox';
 import { useCardSketch, useWebsiteCard } from './useWebsiteCard';
 import { copiedLink, ownLink } from './websiteCard';
+import { dayOf } from '../../utils/dayAndTime';
 
 // YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
 // question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
@@ -96,7 +97,7 @@ const QUESTIONS = [
   {
     key: 'reach',
     part: 'contact',
-    title: 'How people reach you',
+    title: 'Contact details',
     line: 'Tick what your website shows. Nothing here is shown until you tick it. Add your links too.',
     fields: ['reach', 'links', 'contact'],
   },
@@ -130,9 +131,9 @@ export default function ConsoleGymPage() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -529,7 +530,7 @@ function Website({ org }) {
           disabled={g.preparing || g.preparingLogo || questionBlocked(question)}
           className="c-btn c-btn-p c-btn-lg ml-auto"
         >
-          {step === QUESTIONS.length - 1 ? 'See my website' : 'Next'}
+          {step === QUESTIONS.length - 1 ? 'View my website' : 'Next'}
         </button>
       </div>
     );
@@ -604,7 +605,7 @@ function Website({ org }) {
         </div>
         {page.takenDownAt ? (
           <div className="c-callout flex-col items-start" role="status" data-testid="website-taken-down">
-            <p className="c-s15 m-0">{WEBSITE_TAKEN_DOWN_WORDS.banner(takenDownDay(page.takenDownAt, org.timezone))}</p>
+            <p className="c-s15 m-0">{WEBSITE_TAKEN_DOWN_WORDS.banner(dayOf(page.takenDownAt, org.timezone))}</p>
             <p className="c-s14 c-t2 m-0">{WEBSITE_TAKEN_DOWN_WORDS.ask}</p>
           </div>
         ) : null}
@@ -805,16 +806,6 @@ const namesOf = (people) => {
   const names = people.map((c) => c.name.trim());
   return names.length <= 2 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 };
-
-/** The day KWAZO took the website down, as the business reads dates, in its own time zone. */
-function takenDownDay(at, timezone) {
-  const when = new Date(at);
-  try {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone ?? undefined }).format(when);
-  } catch {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(when);
-  }
-}
 
 /** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands, and who is
  *  not shown on it though they are in Your website (`onTeam` opens the box of the first; `teamTitle` is null where the list is open already). */

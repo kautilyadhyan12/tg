@@ -746,9 +746,9 @@ const UNTITLED_SECTION = 'Your section';
 
 
 /** Your website's place for the offer while visitors see none: no offer, one with no title yet, or one that has ended. */
-function EmptyOffer({ unseen }) {
+function EmptyOffer({ unseen, country }) {
   let words = 'No special offer. Visitors don’t see this until you add one.';
-  if (unseen?.ended) words = `Your offer ended on ${dayWords(unseen.ends)}. Visitors no longer see it.`;
+  if (unseen?.ended) words = `Your offer ended on ${dayWords(unseen.ends, undefined, { country })}. Visitors no longer see it.`;
   else if (unseen) words = 'Your offer shows here once it has a title.';
   return (
     <section id="pg-offer" className="pg-offer pg-offer-none">
@@ -905,7 +905,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const live = useLive();
   /** The clock the page's days are read against: the server's until the page's code has taken over its drawing (Q14-a), then
    *  the visitor's own. */
-  const reader = readerOf(serverDrew, live);
+  const reader = readerOf(serverDrew, live, page.country ?? null);
   const hours = hoursView(page.hours, reader.now);
   const facilities = facilityLines(page);
   // A part the business hid is drawn nowhere: not its section, not the menu, not the top's buttons (Q3).
@@ -1323,7 +1323,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   // With no membership the menu's own button is Get in touch, just under the band: the band's says what it is for.
   const offerGo = offer !== null ? { to: 'pg-memberships', words: offer } : { to: 'pg-contact', words: 'Ask about this offer' };
   let offerBand = page.offer ? <OfferBand offer={page.offer} go={offerGo} reader={reader} /> : null;
-  if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
+  if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} country={page.country ?? null} />);
 
   const inside = (
     <>

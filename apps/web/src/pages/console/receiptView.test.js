@@ -289,7 +289,7 @@ describe('who paid, where somebody else pays for the person (18i)', () => {
   it('a payment says Paid by, a refund Given back to, a sale and a person paying for themselves say neither', () => {
     expect(receiptPayer(payment({ paidBy: 'Priya Sharma' }))).toEqual({ label: 'Paid by', name: 'Priya Sharma' });
     expect(receiptPayer(refund({ paidBy: 'Priya Sharma' }))).toEqual({ label: 'Given back to', name: 'Priya Sharma' });
-    expect(receiptPayer(payment({ paidBy: '  ' }))).toEqual({ label: 'Paid by', name: 'No name on their record' });
+    expect(receiptPayer(payment({ paidBy: '  ' }))).toEqual({ label: 'Paid by', name: 'No name' });
     expect(receiptPayer(payment({ paidBy: null, paidByDeleted: true }))).toEqual({ label: 'Paid by', name: 'A deleted member' });
     expect(receiptPayer(refund({ paidBy: null, paidByDeleted: true }))).toEqual({ label: 'Given back to', name: 'A deleted member' });
     expect(receiptPayer(payment({ paidBy: null }))).toBeNull();

@@ -12,7 +12,7 @@ afterEach(cleanup);
 function Failing() {
   const [error, setError] = useState('We couldn’t load this.');
   return (
-    <ConsoleSection title="Opening times" summary="Your opening times." forceOpen={error !== null}>
+    <ConsoleSection title="Opening times" summary="Your opening hours." forceOpen={error !== null}>
       {error !== null ? (
         <button type="button" onClick={() => setError(null)}>
           Try again
@@ -27,7 +27,7 @@ function Failing() {
 describe('a section that folds', () => {
   it('starts closed, its heading still saying what it is, and says so to a screen reader', () => {
     render(
-      <ConsoleSection title="Opening times" summary="Your opening times.">
+      <ConsoleSection title="Opening times" summary="Your opening hours.">
         <p>Inside</p>
       </ConsoleSection>,
     );
@@ -67,7 +67,7 @@ describe('a section that folds', () => {
     const told = [];
     render(
       <SettingsSectionContext.Provider value={{ id: 'x', report: (id, part, state) => told.push([id, part, state]) }}>
-        <ConsoleSection title="Opening times" summary="Your opening times.">
+        <ConsoleSection title="Opening times" summary="Your opening hours.">
           <p>Inside</p>
         </ConsoleSection>
       </SettingsSectionContext.Provider>,
@@ -75,6 +75,6 @@ describe('a section that folds', () => {
     expect(screen.getByText('Inside')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Opening times/ })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Opening times' })).toBeTruthy();
-    expect(told.at(-1)).toEqual(['x', 'main', { line: 'Your opening times.', attention: false, unsaved: false }]);
+    expect(told.at(-1)).toEqual(['x', 'main', { line: 'Your opening hours.', attention: false, unsaved: false }]);
   });
 });

@@ -2368,7 +2368,7 @@ export const orgService = {
 
   /** GET …/class-bookings/ending — everybody whose booking a change to the timetable
    *  would end, a hundred at a time: `{ by: 'session' | 'slot' | 'class', id, from?, after? }`.
-   *  The box that asks shows the first few from the 409 itself; this is its "See all". */
+   *  The box that asks shows the first few from the 409 itself; this is its "View all". */
   getEndingBookings: (gymId, { by, id, from, after }) =>
     readThrough(
       classBookingsEndingResponseSchema,

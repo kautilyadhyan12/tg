@@ -23,7 +23,7 @@ export interface StartHereDeps {
   paymentsEnvironment: "sandbox" | "production";
 }
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 
 /** Hidden only when the column says so in as many words; anything else shows the list. */
 function isHidden(activation: unknown): boolean {

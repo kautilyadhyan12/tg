@@ -54,7 +54,7 @@ describe('the choices', () => {
 
 describe('who is sent to staff today', () => {
   it('nobody on the list', () => {
-    expect(previewWords(preview(0, []), true)).toEqual({ title: 'Nobody is on your Members list yet.', rest: null });
+    expect(previewWords(preview(0, []), true)).toEqual({ title: 'Nobody is on your list yet.', rest: null });
   });
 
   it('nobody stopped: before Save and after', () => {
@@ -88,7 +88,7 @@ describe('who is sent to staff today', () => {
     expect(previewWords(preview(2, two), false).rest).toBe('Nobody on your list is checked in at the front desk.');
   });
 
-  it('a few names, then "and N more", and See all shows every one sent', () => {
+  it('a few names, then "and N more", and View all shows every one sent', () => {
     const six = [1, 2, 3, 4, 5, 6].map((n) => person(n));
     const few = previewNames(preview(13, six), false);
     expect(few.shown).toHaveLength(PREVIEW_NAMES_SHOWN);
@@ -125,10 +125,10 @@ describe('people in the app who are on no record', () => {
   it('are said in a line of their own, before Save and after', () => {
     expect(notListedLine({ ...preview(13, []), notListed: 0 }, true)).toBeNull();
     expect(notListedLine(preview(13, []), true)).toBeNull();
-    expect(notListedLine({ ...preview(13, []), notListed: 1 }, true)).toBe('1 person in the app who is not on your Members list would also be sent to staff.');
-    expect(notListedLine({ ...preview(13, []), notListed: 1 }, false)).toBe('1 person in the app who is not on your Members list is also sent to staff.');
-    expect(notListedLine({ ...preview(13, []), notListed: 4 }, true)).toBe('4 people in the app who are not on your Members list would also be sent to staff.');
-    expect(notListedLine({ ...preview(13, []), notListed: 4 }, false)).toBe('4 people in the app who are not on your Members list are also sent to staff.');
+    expect(notListedLine({ ...preview(13, []), notListed: 1 }, true)).toBe('1 person in the app who is not on your list would also be sent to staff.');
+    expect(notListedLine({ ...preview(13, []), notListed: 1 }, false)).toBe('1 person in the app who is not on your list is also sent to staff.');
+    expect(notListedLine({ ...preview(13, []), notListed: 4 }, true)).toBe('4 people in the app who are not on your list would also be sent to staff.');
+    expect(notListedLine({ ...preview(13, []), notListed: 4 }, false)).toBe('4 people in the app who are not on your list are also sent to staff.');
   });
 });
 
@@ -169,7 +169,7 @@ describe('a big list', () => {
       title: 'Today 9,000 of the 10,000 people on your list would be sent to staff:',
       rest: 'The other 1,000 would be checked in as now.',
     });
-    expect(notListedLine({ notListed: 1250 }, false)).toBe('1,250 people in the app who are not on your Members list are also sent to staff.');
+    expect(notListedLine({ notListed: 1250 }, false)).toBe('1,250 people in the app who are not on your list are also sent to staff.');
     expect(rulesSavedLine({ who: 'current_membership', overdue: 'let_in', waiver: 'let_in' }, { stopped: 9000 })).toBe(
       'Saved. Your front desk follows this from the next scan. 9,000 people on your list would be sent to staff if they came today.',
     );

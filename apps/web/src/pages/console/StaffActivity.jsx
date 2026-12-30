@@ -10,7 +10,7 @@ import { WHEN_CHOICES, addDays, emptyWords, groupByDay, noStaffYet, whenRange, w
 
 // THE STAFF ACTIVITY TAB (ROADMAP 4d; Kd, RULINGS 2026-09-25): which worker did what and
 // when, newest first, for the owner. Who and when are kept in the address, so a staff
-// member's "See activity" opens it already on them, and a reload stays where it was.
+// member's "View activity" opens it already on them, and a reload stays where it was.
 
 /** `filters`: { worker, when, day } from the address; `onFilters` writes them back. */
 export default function StaffActivity({ gymId, timezone, clockFormat, filters, onFilters, onInviteStaff, onBack = null }) {

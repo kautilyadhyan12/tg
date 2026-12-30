@@ -123,7 +123,7 @@ const newSale = () => {
 };
 const today = () => {
   showTab('Register');
-  return screen.getByRole('region', { name: "Today's takings" });
+  return screen.getByRole('region', { name: "Today's sales" });
 };
 const discounts = () => {
   showTab('Discounts');
@@ -163,7 +163,7 @@ describe('a sale with a discount', () => {
     // No product picked yet: there is nothing to discount, so nothing is offered.
     expect(within(newSale()).queryByLabelText('Discount')).toBeNull();
     pick('Add a product', 'p-water');
-    pick('How many', '2');
+    pick('Quantity', '2');
     // Only what can be used on water today is offered: not the towels' one.
     expect(options('Discount')).toEqual(['No discount', 'Staff · $1.00 off', 'Summer sale · 20% off · code SUMMER20']);
     expect(within(newSale()).getByLabelText('Discount').value).toBe('');
@@ -297,7 +297,7 @@ describe('the Discounts list', () => {
 
     fireEvent.change(within(form).getByLabelText('Discount name'), { target: { value: ' Members week ' } });
     fireEvent.click(within(form).getByLabelText('Fixed amount off'));
-    fireEvent.change(within(form).getByLabelText('Amount off, in USD'), { target: { value: '1.50' } });
+    fireEvent.change(within(form).getByLabelText('Amount off ($)'), { target: { value: '1.50' } });
     fireEvent.change(within(form).getByLabelText('Promo code (optional)'), { target: { value: 'week5' } });
     fireEvent.click(within(form).getByLabelText('Selected products'));
     fireEvent.click(screen.getByRole('button', { name: 'Add discount' }));
@@ -514,14 +514,14 @@ describe('what the screen says stays true', () => {
     open();
     await screen.findByRole('tab', { name: /^Discounts/ });
     expect(within(discounts()).getByTestId('discount-row').textContent).toBe(
-      'StaffNeeds saving$1.00 off · No promo code · All products · Not used yetThis amount is in USD. Press Edit and save it again to use it in GBP.EditArchive',
+      'StaffNeeds saving$1.00 off · No promo code · All products · Not used yetThis amount is in US dollars. Press Edit and save it again to use it in British pounds.EditArchive',
     );
     pick('Add a product', 'p-water');
     expect(within(newSale()).getByText('No discount applies to this product today.')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Pick a product' })).getByText('Staff cannot be used until its amount is saved again in GBP. Open it under Discounts and press Change.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Pick a product' })).getByText('Staff cannot be used until its amount is saved again in British pounds. Open it under Discounts and press Edit.')).toBeTruthy();
     // Change opens it with the amount, to be saved in the gym's money as it is now.
     fireEvent.click(within(discounts()).getByRole('button', { name: 'Edit Staff' }));
-    expect(screen.getByLabelText('Amount off, in GBP').value).toBe('1.00');
+    expect(screen.getByLabelText('Amount off (£)').value).toBe('1.00');
   });
 });
 });

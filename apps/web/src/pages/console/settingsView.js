@@ -20,7 +20,7 @@ export function settingsGroups(orgType, may) {
         gym ? { id: SETTINGS_SECTION.details, title: `${words.itCap} details` } : null,
         gym || may.owner === true ? { id: SETTINGS_SECTION.payments, title: 'Payments' } : null,
         may.anyOwner === true ? { id: SETTINGS_SECTION.businessTerms, title: "KWAZO's Business Terms" } : null,
-        gym ? { id: SETTINGS_SECTION.hours, title: "When we're open" } : null,
+        gym ? { id: SETTINGS_SECTION.hours, title: "Opening hours" } : null,
         gym ? { id: SETTINGS_SECTION.memberContact, title: memberContactTitle(orgType) } : null,
       ],
     },
@@ -81,7 +81,7 @@ export function detailsLine(org, now) {
   return [city, zone === '' ? '' : zoneWords(zone, now)].filter((part) => part !== '').join(' · ');
 }
 
-/** When we're open's line in the side list, short: the section's own sentence says the rest. */
+/** Opening hours's line in the side list, short: the section's own sentence says the rest. */
 export function hoursLine(hours, loading) {
   if (loading) return 'Loading…';
   if (hours?.mode === 'open_24h') return 'Open 24 hours';

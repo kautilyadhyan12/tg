@@ -186,9 +186,9 @@ export function overdueAfter(billsOverdueDays) {
 export function messageWhen(kind, orgType, use = {}) {
   const words = orgWords(orgType);
   if (kind === 'trial_check_in') return `Sent once, in the morning, to a ${words.person} on a trial from your price list, on the day of the trial you pick here.`;
-  if (kind === 'trial_ending') return `Sent once, in the morning, shortly before a ${words.person}'s trial ends. A trial shorter than twice the notice you pick here is told halfway through instead. Nobody who already has a membership to carry on with gets it.`;
+  if (kind === 'trial_ending') return `Sent once, in the morning, shortly before a ${words.person}'s trial ends. For a trial shorter than twice this notice, it is sent halfway through instead. It isn't sent to anybody who already has their next membership.`;
   if (kind === 'membership_ending') {
-    return `Sent once, in the morning, before a membership's last day: one with an end date, a class pack, or a repeating one set to stop. One shorter than twice the notice you pick here is told halfway through instead: a month with 30 days picked is told 15 days before. A membership that renews by itself has no last day. Nobody who already has their next one gets it.`;
+    return `Sent once, in the morning, before a membership's last day: one with an end date, a class pack, or a recurring one set to stop. For a membership shorter than twice this notice, it is sent halfway through instead: with 30 days picked, a one-month membership gets it 15 days before. A membership that renews automatically has no last day. It isn't sent to anybody who already has their next membership.`;
   }
   if (kind === 'payment_overdue') {
     return `Sent in the morning, ${overdueAfter(use.billsOverdueDays)}: by then the bill reads Overdue on a ${words.person}'s page, and it never goes sooner than ${String(GYM_MESSAGE_OVERDUE_WAIT_DAYS)} days after. One message covers every bill of theirs that is overdue that morning. Never for a bill that is paid, cancelled or refunded, a membership that is frozen, cancelled or over, a membership taken from your own list with no payment recorded for it here, or a bill more than ${String(GYM_MESSAGE_OVERDUE_LATE_DAYS)} days past that day. No amount is shown. A ${words.person} cannot switch this one off.`;
@@ -199,17 +199,17 @@ export function messageWhen(kind, orgType, use = {}) {
     const late = GYM_MESSAGE_REMINDER_LATE_HOURS;
     const lateBooking =
       hours > late
-        ? `Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded ${String(late)} hours before instead; in the last ${String(late)} hours, they get none.`
-        : `Somebody who books, or gets a place from the waitlist, in the last ${hours === 1 ? 'hour' : `${String(hours)} hours`} before it starts gets none.`;
-    return `Sent before a class or a personal training session a ${words.person} has booked, as long before it starts as you pick here. It names the class and its time, like "Yoga today at ${at(18)}"; for personal training it names the ${words.coach}. None is sent at night, between ${at(GYM_MESSAGE_DAY_ENDS_HOUR)} and ${at(GYM_MESSAGE_DAY_STARTS_HOUR)}. One whose time falls late in the evening goes at ${at(GYM_MESSAGE_REMINDER_EVENING_HOUR)} that evening; one whose time falls after midnight goes at ${at(GYM_MESSAGE_DAY_STARTS_HOUR)} that morning, or at ${at(GYM_MESSAGE_REMINDER_EVENING_HOUR)} the evening before for a class before ${at(GYM_MESSAGE_DAY_STARTS_HOUR + 1)}. ${lateBooking} Nobody still waiting for a place gets it. It is sent as well as any other message that day.`;
+        ? `Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded ${String(late)} hours before instead. In the last ${String(late)} hours, no reminder is sent.`
+        : `It isn't sent to somebody who books, or gets a place from the waitlist, in the last ${hours === 1 ? 'hour' : `${String(hours)} hours`} before it starts.`;
+    return `Sent before a class or a personal training session a ${words.person} has booked, as long before it starts as you pick here. It names the class and its time, like "Yoga today at ${at(18)}"; for personal training it names the ${words.coach}. None is sent at night, between ${at(GYM_MESSAGE_DAY_ENDS_HOUR)} and ${at(GYM_MESSAGE_DAY_STARTS_HOUR)}. One whose time falls late in the evening goes at ${at(GYM_MESSAGE_REMINDER_EVENING_HOUR)} that evening; one whose time falls after midnight goes at ${at(GYM_MESSAGE_DAY_STARTS_HOUR)} that morning, or at ${at(GYM_MESSAGE_REMINDER_EVENING_HOUR)} the evening before for a class before ${at(GYM_MESSAGE_DAY_STARTS_HOUR + 1)}. ${lateBooking} It isn't sent to people on the waitlist. It is sent as well as any other message that day.`;
   }
-  if (kind === 'welcome') return `Sent when somebody joins your ${words.it} in the app: within a quarter of an hour by day, and the next morning if they join at night. Not sent to your own staff.`;
-  if (kind === 'birthday') return `Sent on a ${words.person}'s birthday, in the morning, when the date of birth is already on your Members list. Nobody gets one for 1 January or 31 December, or for a date that makes them under 18: lists often hold those when the real date is not known.`;
+  if (kind === 'welcome') return `Sent when somebody joins your ${words.it} in the app, within 15 minutes. If they join at night, it is sent the next morning. It isn't sent to your own staff.`;
+  if (kind === 'birthday') return `Sent on a ${words.person}'s birthday, in the morning, when their date of birth is on your ${words.person} list. It isn't sent for 1 Jan or 31 Dec, or for a date that makes them under 18: lists often hold those dates when the real one is not known.`;
   if (kind === 'review') {
     return `Sent once, in the morning, when a ${words.person} has made the number of visits you pick here. A visit is a day the front desk or staff checked them in. Only to people who came in during the last ${String(GYM_MESSAGE_MILESTONE_DAYS)} days, never to your staff, and never twice. Under the words, a Leave a review button opens your review link.`;
   }
   if (kind === 'milestone') return `Sent in the morning, once a ${words.person} has reached a number of visits you tick here. A visit is a day the front desk or staff checked them in.`;
-  return `Sent once, in the morning, when a ${words.person} hasn't checked in for the number of days you pick here. Somebody who stopped coming more than ${String(GYM_MESSAGE_MISS_YOU_LATE_DAYS)} days before that gets none.`;
+  return `Sent once, in the morning, when a ${words.person} hasn't checked in for the number of days you pick here. It isn't sent to somebody who stopped coming more than ${String(GYM_MESSAGE_MISS_YOU_LATE_DAYS)} days before that.`;
 }
 
 /** Where the days before a bill reads Overdue are changed, said under Payment overdue. */
@@ -268,11 +268,11 @@ export function messageSettingsSummary(kept) {
 /** Said above the messages: what these are, where they go, and what a member controls. */
 export function messageSettingsNote(orgType) {
   const words = orgWords(orgType);
-  return `The app sends these to your ${words.people} by itself. Each lands in their Inbox in the app. Nobody gets more than one a day, apart from a class reminder, and none is sent at night. A ${words.person} can switch them off for themselves, except Welcome and Payment overdue. Where you see ${NAME_PLACE} below, each ${words.person} reads their own first name: "Happy birthday, Priya!"`;
+  return `The app sends these to your ${words.people} automatically. Each lands in their Inbox in the app. Nobody gets more than one a day, apart from a class reminder, and none is sent at night. A ${words.person} can switch them off for themselves, except Welcome and Payment overdue. Where you see ${NAME_PLACE} below, each ${words.person} reads their own first name: "Happy birthday, Priya!"`;
 }
 
 /** Said on the Sent messages page, which lists only what staff typed: the app sends these
  *  too, and where they are changed. */
-export const SENT_AUTOMATIC_NOTE = `The app also sends ${String(MESSAGE_KINDS.length)} messages by itself, like ${messageName('welcome')}, ${messageName('membership_ending')} and ${messageName('birthday')}. Those are not listed here.`;
+export const SENT_AUTOMATIC_NOTE = `The app also sends ${String(MESSAGE_KINDS.length)} messages automatically, like ${messageName('welcome')}, ${messageName('membership_ending')} and ${messageName('birthday')}. Those are not listed here.`;
 /** Who can, for somebody who cannot open the box. */
 export const SENT_AUTOMATIC_ASK = 'The owner can switch them on or off.';

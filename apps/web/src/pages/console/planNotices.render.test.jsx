@@ -68,7 +68,7 @@ describe('a full app in a free trial’s last days', () => {
   it.each(STAFF)('for %s: the plan’s deadline for whoever manages it, and for everybody else that nobody can join', (_who, who, managesPlan) => {
     const shown = bannerFor(org(full, who));
     expect(shown?.key).toBe(managesPlan ? 'trial_urgent' : 'seat_pressure');
-    if (!managesPlan) expect(shown.text).toBe('100 of 100 members — your gym is full, so nobody else can join yet.');
+    if (!managesPlan) expect(shown.text).toBe('100 of 100 members in the app — your gym is full, so nobody else can join.');
   });
 });
 
@@ -76,7 +76,7 @@ describe('the plan’s size under Members’ title', () => {
   it.each(STAFF)('for %s', (_who, who, managesPlan) => {
     expect(planSizeLine(org(trial(12), who))).toBe(managesPlan ? '35 of 100 members in the app' : null);
     // A full app stops whoever adds or invites people, so everybody reads that.
-    expect(planSizeLine(org({ ...trial(12), seatsUsed: 100 }, who))).toBe('100 of 100 members in the app — your gym is full, so nobody else can join yet.');
+    expect(planSizeLine(org({ ...trial(12), seatsUsed: 100 }, who))).toBe('100 of 100 members in the app — your gym is full, so nobody else can join.');
     expect(planSizeLine(org({ subscription: null }, who))).toBeNull();
   });
 });

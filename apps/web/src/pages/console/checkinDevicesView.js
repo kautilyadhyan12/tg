@@ -2,6 +2,7 @@
 // tests read every state without a browser.
 import { CHECKIN_DEVICE_NAME_MAX, CHECKIN_DEVICES_MAX } from '@app/shared';
 import { visitTimeLabel } from '../../components/gym/attendanceView';
+import { writtenDay } from '../../utils/dayAndTime';
 
 /** The gym's calendar day of an instant, `YYYY-MM-DD`, or null when it cannot be read. */
 function gymDay(at, timezone) {
@@ -24,13 +25,7 @@ export function momentLabel(iso, { timezone, clockFormat }, now = new Date()) {
   const today = gymDay(now, timezone);
   if (day === today) return time;
   const sameYear = today !== null && today.slice(0, 4) === day.slice(0, 4);
-  const date = new Intl.DateTimeFormat('en-GB', {
-    timeZone: timezone,
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  }).format(at);
-  return `${date}, ${time}`;
+  return `${writtenDay(day, !sameYear)}, ${time}`;
 }
 
 /** The closed box's line: how many devices, and how many can check people in. `paused`:
@@ -50,7 +45,7 @@ export function deviceState(device, clock, now = new Date(), pausedFor = null) {
     return {
       tag: 'Paused',
       tone: 'plain',
-      line: `Not checking anybody in while this ${pausedFor} has no plan. It starts again by itself once the ${pausedFor} has one.`,
+      line: `Not checking anybody in while this ${pausedFor} has no plan. It starts again automatically once the ${pausedFor} has one.`,
     };
   }
   if (device.state === 'waiting') {
@@ -91,7 +86,7 @@ export function canAddDevice(devices) {
 /** The question before a press that stops a device checking people in. */
 export function confirmQuestion(kind, device) {
   if (kind === 'off') {
-    return `Switch off ${device.name}? It stops checking people in at once. You can turn it back on with a new link.`;
+    return `Switch off ${device.name}? It stops checking people in right away. You can turn it back on with a new link.`;
   }
   return `Make a new link for ${device.name}? It stops checking people in until the new link is opened on it.`;
 }

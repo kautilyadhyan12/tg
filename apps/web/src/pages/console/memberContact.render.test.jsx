@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('How members reach you', () => {
+describe('Contact details', () => {
   it('says beside the phone and the email that the live website shows them, and says nothing of one it does not show', async () => {
     getGymPage.mockResolvedValue(website({ address: true, phone: true, whatsapp: true }));
     draw({ ...ORG, contactPhone: '(212) 555-0123', contactEmail: 'desk@ironhouse.com' });
@@ -98,7 +98,7 @@ describe('How members reach you', () => {
 
   it('opens empty for a gym that added neither, says who will see them, and shows no number the gym did not type here', () => {
     draw();
-    expect(screen.getByText('How members reach you')).toBeTruthy();
+    expect(screen.getByText('Contact details')).toBeTruthy();
     expect(sideLine()).toBe('Not added yet. Your members have no phone number or email for you in the app.');
     expect(screen.getByText(/Your members see these in the app: in their Inbox, under "Contact the gym"\./)).toBeTruthy();
     expect([phone().value, email().value]).toEqual(['', '']);
@@ -196,7 +196,7 @@ describe('How members reach you', () => {
 
   it('a studio reads its own words', () => {
     draw({ ...ORG, orgType: 'studio' });
-    expect(screen.getByText('How clients reach you')).toBeTruthy();
+    expect(screen.getByText('Contact details')).toBeTruthy();
     expect(screen.getByText(/under "Contact the studio"/)).toBeTruthy();
   });
 });

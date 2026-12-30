@@ -154,7 +154,7 @@ describe('the money figures', () => {
     expect(moneyPart().getByText('These figures come from the payments and sales your staff record in the app. The first was recorded on 10 Jun 2026.')).toBeTruthy();
 
     expect(within(tile('recurring')).getByText('£99.98')).toBeTruthy();
-    expect(within(tile('recurring')).getByText('2 repeating memberships')).toBeTruthy();
+    expect(within(tile('recurring')).getByText('2 recurring memberships')).toBeTruthy();
     expect(within(tile('collected')).getByText('£345.00')).toBeTruthy();
     expect(within(tile('collected')).getByText('since 10 Jun 2026, the first payment or sale recorded here: £380.00 paid, £35.00 refunded · October, so far: £45.00')).toBeTruthy();
     expect(within(tile('due')).getByText('£139.98')).toBeTruthy();
@@ -192,8 +192,8 @@ describe('the money figures', () => {
   it('the people who owe are one press away, on Members already showing them', async () => {
     open();
     const due = within(await screen.findByTestId('tile-due'));
-    expect(due.getByRole('link', { name: 'See who' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
-    expect(due.getByRole('link', { name: 'See past members' }).getAttribute('href')).toBe('/console/iron-house/members?show=past-payment-due');
+    expect(due.getByRole('link', { name: 'View list' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
+    expect(due.getByRole('link', { name: 'View past members' }).getAttribute('href')).toBe('/console/iron-house/members?show=past-payment-due');
   });
 
   it('nothing due is a sentence with no button; no repeating membership is a sentence, never £0.00', async () => {
@@ -204,7 +204,7 @@ describe('the money figures', () => {
     const due = within(await screen.findByTestId('tile-due'));
     expect(due.getByText('No bill in the app is due.')).toBeTruthy();
     expect(due.queryByRole('link')).toBeNull();
-    expect(within(tile('recurring')).getByText('No repeating membership is in use today.')).toBeTruthy();
+    expect(within(tile('recurring')).getByText('No recurring membership is in use today.')).toBeTruthy();
     expect(within(tile('recurring')).queryByText('£0.00')).toBeNull();
   });
 
@@ -238,15 +238,15 @@ describe('the money figures', () => {
     open();
     const due = within(await screen.findByTestId('tile-due'));
     expect(due.getByText('1 member · all of it overdue')).toBeTruthy();
-    expect(due.queryByRole('link', { name: 'See past members' })).toBeNull();
+    expect(due.queryByRole('link', { name: 'View past members' })).toBeNull();
   });
 
-  it('people the Members list marks Payment due with no bill here are said, and See who still opens them', async () => {
+  it('people the Members list marks Payment due with no bill here are said, and View list still opens them', async () => {
     svc.money.mockResolvedValue(money({ owed: { currentMinor: 7998, currentPeople: 2, listPeople: 5, pastMinor: 0, pastPeople: 0, overdueMinor: 0, overduePeople: 0 } }));
     open();
     const due = within(await screen.findByTestId('tile-due'));
     expect(due.getByText('2 members · none of it overdue · 3 more are marked Payment due on your member list, with no amount in the app.')).toBeTruthy();
-    expect(due.getByRole('link', { name: 'See who' })).toBeTruthy();
+    expect(due.getByRole('link', { name: 'View list' })).toBeTruthy();
     cleanup();
     resetConsoleOrgs();
     svc.money.mockResolvedValue(money({ owed: { currentMinor: 0, currentPeople: 0, listPeople: 1, pastMinor: 0, pastPeople: 0, overdueMinor: 0, overduePeople: 0 } }));
@@ -254,7 +254,7 @@ describe('the money figures', () => {
     const again = within(await screen.findByTestId('tile-due'));
     expect(again.getByText('No bill in the app is due.')).toBeTruthy();
     expect(again.getByText('1 member is marked Payment due on your member list, with no amount in the app.')).toBeTruthy();
-    expect(again.getByRole('link', { name: 'See who' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
+    expect(again.getByRole('link', { name: 'View list' }).getAttribute('href')).toBe('/console/iron-house/members?show=payment-due');
   });
 
   it('with money in another currency left out, the list-only sentence does not say the app holds no amount', async () => {
@@ -512,7 +512,7 @@ describe('the period', () => {
     await screen.findByTestId('tile-recurring');
     expect(tile('collected').textContent).toBe('Collected£95.0023 Sep 2026 to 20 Oct 2026: £110.00 paid, £15.00 refunded · October, so far: £45.00A year earlier: £0.00 · up £95.00');
     fireEvent.click(within(tile('collected')).getByRole('button', { name: 'How Collected is worked out' }));
-    expect(within(tile('collected')).getByText('Membership payments and product sales your staff recorded from 23 Sep 2026 to today, less refunds noted in those days. A payment, sale or refund that was voided is not counted. A year earlier counts the same weekdays 52 weeks before: 24 Sep 2025 to 21 Oct 2025.')).toBeTruthy();
+    expect(within(tile('collected')).getByText('Membership payments and product sales your staff recorded from 23 Sep 2026 to today, less refunds recorded in those days. A payment, sale or refund that was voided is not counted. A year earlier counts the same weekdays 52 weeks before: 24 Sep 2025 to 21 Oct 2025.')).toBeTruthy();
     // Whole months, each its own figure; and each membership's money in the four weeks.
     expect(tableRows('Money, month by month')).toEqual([
       ['Month', 'Paid', 'Refunded', 'Collected'],

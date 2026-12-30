@@ -118,31 +118,33 @@ export function embedCode(address, gymName) {
 
 // ── The special offer (Q9-b) ──
 
-/** The language days are written in where none is given: undefined, the browser's own. */
-let daysIn = undefined;
-/** Days on this page are written in `locale` from here on (Q14-a): the one the server drew it in, which the visitor's browser
- *  asked for, so no date turns round under the reader and the payment box writes them the same way. */
-export function writeDaysIn(locale) {
-  daysIn = locale;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** The countries a business can be in that write the month before the day, as their own dates in English do (33f-i). */
+const MONTH_FIRST = new Set(['US', 'CA', 'JP']);
+
+function dayParts(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  const month = m === null ? undefined : MONTHS[Number(m[2]) - 1];
+  return month === undefined ? null : { year: m[1], month, date: String(Number(m[3])) };
 }
 
-/** A day as the visitor reads dates ("31 January"), with its year when it is not this year's. `as`: the `year` and `locale`
- *  a page drawn by the server was written with (Q14-a); the visitor's own without. */
+/** A day as the business's country writes it ("31 January", or "January 31" in the US), with its year when it is not this
+ *  year's. Never the visitor's browser's way, so the page, its timetable and the payment box always read alike. `as`: the
+ *  page's `country`, and the `year` it was drawn in (Q14-a). */
 export function dayWords(day, now = new Date(), as = {}) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
-  if (m === null) return '';
-  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  const sameYear = Number(m[1]) === (as.year ?? now.getFullYear());
-  return new Intl.DateTimeFormat(as.locale ?? daysIn, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
+  const one = dayParts(day);
+  if (one === null) return '';
+  const sameYear = Number(one.year) === (as.year ?? now.getFullYear());
+  if (MONTH_FIRST.has(as.country)) return `${one.month} ${one.date}${sameYear ? '' : `, ${one.year}`}`;
+  return `${one.date} ${one.month}${sameYear ? '' : ` ${one.year}`}`;
 }
 
-/** A day short, as the visitor reads dates ("31 Jan", or "Jan 31" where the month comes first): the order `dayWords` uses,
- *  so a day's button and its heading never read the other way round from each other. */
+/** A day short, in the same order as `dayWords`: "31 Jan", or "Jan 31" in the US. */
 export function shortDayWords(day, as = {}) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
-  if (m === null) return '';
-  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return new Intl.DateTimeFormat(as.locale ?? daysIn, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+  const one = dayParts(day);
+  if (one === null) return '';
+  const month = one.month.slice(0, 3);
+  return MONTH_FIRST.has(as.country) ? `${month} ${one.date}` : `${one.date} ${month}`;
 }
 
 /** The offer's last day, as its band says it ("Ends 31 January"). */
@@ -162,12 +164,12 @@ export function lengthWords(minutes) {
   return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
 }
 
-/** When a class runs on the business's own clock: "18:00–18:45", or "6:00 PM–6:45 PM". One past midnight ends on the next
+/** When a class runs on the business's own clock: "18:00 – 18:45", or "6:00 PM – 6:45 PM". One past midnight ends on the next
  *  day's clock. */
 export function classTime(startMinute, minutes, clockFormat) {
   const start = clockLabel(startMinute, clockFormat);
   if (start === '' || !Number.isInteger(minutes) || minutes < 1) return start;
-  return `${start}–${clockLabel((startMinute + minutes) % 1440, clockFormat)}`;
+  return `${start} – ${clockLabel((startMinute + minutes) % 1440, clockFormat)}`;
 }
 
 /** The next seven days of a timetable as the page draws them, from the business's own today: each day's button ("Today",

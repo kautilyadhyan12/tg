@@ -162,14 +162,14 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
         <TimeField label="End time" value={draft.endTime} clockFormat={clockFormat} onChange={(endTime) => set({ endTime })} disabled={busy} />
       </div>
 
-      <Field label="Place (optional)">
+      <Field label="Location (optional)">
         <input value={draft.place} onChange={(e) => set({ place: e.target.value })} disabled={busy} maxLength={EVENT_LIMITS.place * 2} className="c-input" placeholder="Main hall" />
       </Field>
 
       <div className="c-field">
-        <span className="c-label">Places</span>
+        <span className="c-label">Capacity</span>
         <div className="flex flex-wrap items-center gap-4">
-          <CountInput label="Places" min={1} max={EVENT_LIMITS.places} value={draft.places} onChange={(places) => set({ places })} disabled={busy || draft.unlimited} />
+          <CountInput label="Capacity" min={1} max={EVENT_LIMITS.places} value={draft.places} onChange={(places) => set({ places })} disabled={busy || draft.unlimited} />
           <TickLine checked={draft.unlimited} onChange={(on) => set({ unlimited: on })} disabled={busy}>
             No limit
           </TickLine>
@@ -217,7 +217,7 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
       </div>
 
       <div className="flex flex-col gap-2">
-        <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed.`}</p>
+        <p className="c-hint">{`Every one of your ${words.people} in the app sees it right away. Nobody is emailed.`}</p>
         {changeNote !== null ? <p className="c-hint">{changeNote}</p> : null}
       </div>
     </SidePanel>
@@ -479,7 +479,7 @@ export default function Events() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -494,9 +494,9 @@ export default function Events() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>

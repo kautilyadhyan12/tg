@@ -108,7 +108,7 @@ describe('a gym made today', () => {
     draw();
     const card = await box();
     expect(orgService.getStartHere).toHaveBeenCalledWith(ORG.id);
-    expect(within(card).getByRole('heading', { name: 'Next: What you sell' })).toBeTruthy();
+    expect(within(card).getByRole('heading', { name: 'Next: Set up your price list' })).toBeTruthy();
     expect(within(card).getByTestId('start-here-count').textContent).toBe('0 of 7 done');
     const rows = [...card.querySelectorAll('[data-step]')];
     expect(rows.map((r) => r.getAttribute('data-step'))).toEqual(ALL);
@@ -139,11 +139,11 @@ describe('a gym made today', () => {
     expect(title.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('"Bring your members in" is in the list, and not drawn a second time under it', async () => {
+  it('"Add your members" is in the list, and not drawn a second time under it', async () => {
     draw();
     const card = await box();
-    expect(within(rowOf(card, 'members')).getByText('Bring your members in')).toBeTruthy();
-    expect(screen.getAllByText('Bring your members in')).toHaveLength(1);
+    expect(within(rowOf(card, 'members')).getByText('Add your members')).toBeTruthy();
+    expect(screen.getAllByText('Add your members')).toHaveLength(1);
     expect(screen.queryByTestId('bring-members-in')).toBeNull();
     expect(screen.getAllByRole('link', { name: 'Import members' })).toHaveLength(1);
   });
@@ -156,7 +156,7 @@ describe('ticks', () => {
     const card = await box();
     expect(within(card).getByTestId('start-here-count').textContent).toBe('2 of 7 done');
     expect(ALL.map((step) => rowOf(card, step).getAttribute('data-done'))).toEqual(['true', 'false', 'false', 'false', 'true', 'false', 'false']);
-    expect(rowOf(card, 'memberships').textContent).toMatch(/What you sell · Done/);
+    expect(rowOf(card, 'memberships').textContent).toMatch(/Set up your price list · Done/);
     expect(rowOf(card, 'members').textContent).toMatch(/Not done yet/);
     expect(within(rowOf(card, 'memberships')).getByRole('link', { name: 'Set up memberships' }).getAttribute('href')).toBe(
       '/console/iron-house/memberships',
@@ -220,7 +220,7 @@ describe('who sees what', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, staffRole: 'trainer' }] } });
     orgService.getStartHere.mockResolvedValue(answer({ steps: [], canHide: false }));
     draw();
-    expect(await screen.findByText('1 member (you)')).toBeTruthy();
+    expect(await screen.findByText('1 member in the app (you)')).toBeTruthy();
     expect(screen.queryByTestId('start-here')).toBeNull();
     expect(screen.queryByTestId('start-here-hidden')).toBeNull();
     expect(screen.queryByTestId('bring-members-in')).toBeNull();
@@ -237,7 +237,7 @@ describe('who sees what', () => {
 });
 
 describe('Hide this list, and showing it again', () => {
-  it('Hide asks the server, then the list goes, "Bring your members in" is back, and one line offers to show it', async () => {
+  it('Hide asks the server, then the list goes, "Add your members" is back, and one line offers to show it', async () => {
     orgService.setStartHereHidden.mockResolvedValue(answer({ hidden: true }));
     draw();
     const card = await box();
@@ -347,8 +347,8 @@ describe("another kind of organisation's own words", () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, orgType: 'studio' }] } });
     draw();
     const card = await box();
-    expect(within(card).getByRole('heading', { name: 'Next: What you sell' })).toBeTruthy();
-    expect(within(rowOf(card, 'members')).getByText('Bring your clients in')).toBeTruthy();
+    expect(within(card).getByRole('heading', { name: 'Next: Set up your price list' })).toBeTruthy();
+    expect(within(rowOf(card, 'members')).getByText('Add your clients')).toBeTruthy();
     expect(within(card).getByRole('link', { name: 'Add client' }).getAttribute('href')).toBe('/console/iron-house/members?open=add');
     expect(within(card).getByText(/Leave out anything your studio doesn't use\./)).toBeTruthy();
   });

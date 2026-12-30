@@ -170,7 +170,7 @@ function load({ background }) {
       publish({
         status: 'failed',
         orgs: null,
-        error: errorText(err, "We couldn't load your organisations."),
+        error: errorText(err, "We couldn't load your businesses."),
         forUserId,
       });
     })

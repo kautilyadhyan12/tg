@@ -53,7 +53,7 @@ export type Limit = () => Promise<boolean>;
 
 const TICK = "posts.manage";
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const eventNotFound = (): OrgsError => new OrgsError(404, "event_not_found", GYM_EVENT_WORDS.not_found);
 const refusal = (reason: GymEventComingRefusal): OrgsError => new OrgsError(409, reason, GYM_EVENT_COMING_WORDS[reason]);
 

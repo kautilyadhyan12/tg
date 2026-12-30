@@ -74,7 +74,7 @@ describe('the visit tiles', () => {
     // time counts every day of the four weeks.
     expect(old['per-member'].note).toBe('1 of the 1 member on your list since 14 Sep came · 14 Sep to 4 Oct 2026');
     expect(old.busiest.note).toBe('40 visits · 13 Sep to 10 Oct 2026');
-    expect(old.busiest.how).toBe('Check-ins from 13 Sep 2026 to today, counted by weekday and hour on your clock.');
+    expect(old.busiest.how).toBe('Check-ins from 13 Sep 2026 to today, counted by weekday and hour in your gym\'s time zone.');
     // Twelve months begin in the year before: every first day says its year.
     const year = tiles({ period: '12m', firstVisitOn: '2025-01-06' });
     expect(year.visits.note).toBe('1 person · 1 Nov 2025 to 10 Oct 2026 · this week, so far: 15');
