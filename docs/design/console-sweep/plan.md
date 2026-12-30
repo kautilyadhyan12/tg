@@ -46,6 +46,7 @@ one job, one after another, which is why the order below is kept. Nothing was dr
 | 3. Every page uses the new controls | 33c | the rest of S4 | the pieces exist; this puts them on every page |
 | 4. Pages that fit the window | 33d | S1, S2, and S7's calendar, week and plan-notice parts | the same files (the frame, Members, Classes), the same measuring walk |
 | 5. A person's page | 33e | S3 | alone: two very long files |
+| 5b. A person's bills as a year of months | 33e-ii | Kd, 2026-12-30 | alone: money, and a new read |
 | 6. The words, and the missing next steps | 33f | S5, and the rest of S7 | both add or change the sentence or button a page is missing |
 | 7. Getting in and out | 33g | S6 | alone: signing in and out, one core rule |
 | 8. "Other fitness business" | 33h | S9 | alone: it adds a migration |
@@ -290,6 +291,31 @@ button in sight.
 
 **Size and model:** it shows people's details and moves a money form (what it records is untouched): Ordinary, one
 review; the plan says Risky if anything in how a payment is recorded has to change. One job. Opus high.
+
+## 5b · 33e-ii. A person's bills as a year of months (Kd, 2026-12-30: *"in the bills is there a better design that will be easier to navigate like a calender ? do show me before making"*, then *"go"* on the drawing)
+
+**The drawing Kd approved:** `bills-calendar.html` (open it and press it; its bills are made up), `bills-calendar.png`, `bills-calendar-phone.png`.
+
+**What the person sees after:**
+- Under Bills, one year of twelve month boxes, six across (four on a phone), each with its month and its word: Paid (green), Due (yellow),
+  Overdue (red), Refunded (orange). A month with no bill is an empty outline. A bill stands in the month its days start.
+- Pressing a month opens its bill under the year, with everything a bill has now: its lines, View receipt, More, Record payment.
+- Arrows change the year; a dot on an arrow says a bill that way still needs paying. It opens on the bill to be paid, or the newest.
+- A month with several bills (paid by the week) says "4 paid", or what is not paid first ("1 due"), and lists them a line each; a line opens.
+- A membership billed once a year or once only keeps a short list: twelve boxes would be nearly empty.
+- Every year can be reached. Today the page has the newest 12 bills and any still owed (`BILLS_SHOWN`), and only counts the rest.
+- "Show all bills" and "Show fewer bills" (33e) go, replaced by this. Nothing else on the page goes, and how a payment is recorded is unchanged.
+
+**The server:** a year of one membership's bills, for staff who may record payments, with the owner in every query and a stranger refused; and
+which years have bills, and which have one owed. Say what the biggest year costs (a daily or weekly membership).
+
+**Decide in its plan:** the word on a month for every state a bill can have (part paid, part refunded, voided, refund on its way, chargeback
+lost: `billRow`), and where a link straight to a bill lands (the strip, Failed payments, Refunds to review, a payment on a Terminal): each
+opens its year and its month.
+
+**Tests:** the worst thing first: a month reads Paid while a bill in it is not, or a bill owed cannot be found. A table over every bill state,
+several in one month, a year's end, the year of a part month and the business's own day. **Size and model:** Risky (it is money, and other
+people's bills); Opus xhigh.
 
 ## 6 · 33f. The words, and the missing next steps (was S5 and the rest of S7; findings A7, D1 to D6, D9, D10, E2, E3, E6, E7, E10, E11, E12, E13, the first of E14, F2, F5, F6's words, H2, the words of H4, I4)
 
