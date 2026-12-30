@@ -52,6 +52,7 @@ import { ShareInvite } from './ShareInvite';
 import { FIELD_LABELS, dayWords } from './memberListView';
 import { signedInApp, waiverLineParts } from './waiverView';
 import DeskWaiver from './DeskWaiver';
+import { EmailText, PhoneText } from './ContactText';
 import {
   DAY_FIELDS,
   HELD_ANSWERS,
@@ -89,6 +90,7 @@ import {
 } from './memberListPeople';
 import { personNextStep } from './personNextStepView';
 import { usePageOver } from '../../components/console/pageOver';
+import { isSigning } from '../../components/console/signing';
 import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
 import { avatarClass } from './personTone';
 
@@ -137,9 +139,10 @@ export function Tag({ view }) {
   return <span className={`c-tag ${TAG_TONES[view.tone]} whitespace-nowrap`}>{view.tag}</span>;
 }
 
-function Fact({ label, value, edited }) {
+/** `under`: the value under its label, with the box's whole width (an email address). */
+function Fact({ label, value, edited, under = false }) {
   return (
-    <div className="grid gap-x-4 gap-y-0.5 py-2 grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)]">
+    <div className={`grid gap-x-4 gap-y-0.5 py-2 grid-cols-1${under ? '' : ' sm:grid-cols-[150px_minmax(0,1fr)]'}`}>
       <dt className="c-s14 c-t2">{label}</dt>
       <dd className="c-s14 c-w5 c-t1 m-0 break-words min-w-0">
         {value}
@@ -230,6 +233,8 @@ function ReviewBox({ lines, busy, readOnly, onCorrect }) {
     </section>
   );
 }
+
+const ADD_THEIR_MEMBERSHIP = 'Add their membership now.';
 
 /** What last opened a person's page in the console: it has the focus again when the page closes. */
 let keptOpener = null;
@@ -484,9 +489,15 @@ export default function MemberListPerson({
   const [cardReads, setCardReads] = useState(0);
   /** Their memberships as the Memberships box last read them, for the strip under the name. */
   const [heldNow, setHeldNow] = useState(null);
+  /** Counts what is saved on this page that their memberships' answer reads (a payer, their details): Memberships reads again. */
+  const [heldReads, setHeldReads] = useState(0);
   /** A press of the strip's button, for the box it opens: Memberships' or the waiver's. */
   const [stripAsk, setStripAsk] = useState(null);
+  /** The place under the strip where its Record payment opens. */
+  const [paySlot, setPaySlot] = useState(null);
   const [waiverAsk, setWaiverAsk] = useState(0);
+  /** The page to sign the waiver is up: the member may have the screen in their hands. */
+  const [waiverOnScreen, setWaiverOnScreen] = useState(false);
   const [mode, setMode] = useState(entryId === null ? 'edit' : pair !== null ? 'join' : 'view');
   /** The person in the app a "Not this person" box is about. */
   const [notThem, setNotThem] = useState(null);
@@ -497,6 +508,8 @@ export default function MemberListPerson({
   const [offered, setOffered] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(startNote);
+  /** "Member added. Add their membership now.": whom it is about, and its sentences, which go once they hold one. */
+  const [addTheirs, setAddTheirs] = useState(null);
   /** A refusal: its sentence, and what can be done about it. */
   const [refusal, setRefusal] = useState(null);
   // The personal training sessions a Remove would cancel, once the server has named them
@@ -671,9 +684,11 @@ export default function MemberListPerson({
         // Something typed in Add member or Edit is not lost to Back: the step is put back and
         // the panel asks, as its X does.
         const panel = panelClose.current;
-        if (panel !== null && panel.unsaved) {
+        const typing = panel !== null && panel.unsaved;
+        // A member signing on this screen: the page stays under what they sign.
+        if (typing || isSigning()) {
           window.history.pushState({ ...(window.history.state ?? {}), personPage: mark, personScroll: leftAt }, '');
-          panel.close();
+          if (typing) panel.close();
           return;
         }
         backed = true;
@@ -851,6 +866,7 @@ export default function MemberListPerson({
     const joined = res.data.lead === undefined ? null : `${res.data.lead.fullName} was in Leads and is now marked Joined.`;
     setNotice([outcomeWords(res.data.outcome, words, res.data.app), joined, invited].filter((line) => line !== null).join(' '));
     setRefusal(null);
+    setHeldReads((n) => n + 1);
     onChanged();
   };
 
@@ -915,7 +931,8 @@ export default function MemberListPerson({
       // At a gym that sells, the membership is given on their page, its form open already (Kd, 2026-11-04).
       if (res.data.outcome === 'added' && sells) {
         setAddNowFor(res.data.entry.entryId);
-        setNotice((said) => `${said} Add their membership now.`);
+        setNotice((said) => `${said} ${ADD_THEIR_MEMBERSHIP}`);
+        setAddTheirs({ entryId: res.data.entry.entryId, lines: [outcomeWords(res.data.outcome, words, res.data.app), ADD_THEIR_MEMBERSHIP] });
       }
       // The number shown was given to somebody else a moment before (5e-i): said where the
       // person added is, so a desk that wrote it down knows.
@@ -1508,8 +1525,8 @@ export default function MemberListPerson({
     const action = personInviteAction(p, today, inviteAge);
     const edited = new Set(p.handEdited);
     const contact = [
-      ['email', p.email],
-      ['phone', p.phone],
+      ['email', p.email === null ? null : <EmailText email={p.email} />],
+      ['phone', p.phone === null ? null : <PhoneText phone={p.phone} />],
       ['memberNumber', p.memberNumber],
     ].filter(([, v]) => v !== null);
     // Where the app answers for them, the Memberships box says their status, membership,
@@ -1563,7 +1580,7 @@ export default function MemberListPerson({
         <Section title="Contact details">
           {contact.length === 0 ? <Fact label="Email or phone" value="None" /> : null}
           {contact.map(([k, v]) => (
-            <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} />
+            <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} under />
           ))}
         </Section>
         <MemberNotes key={`notes-${p.entryId}`} gymId={gymId} entryId={p.entryId} name={p.fullName} readOnly={readOnly} timeZone={gym?.timezone ?? null} />
@@ -1622,9 +1639,9 @@ export default function MemberListPerson({
             ))}
           </section>
         ) : null}
-        {p.waiverInUse && p.formerAt === null && !signedInApp(p) ? (
+        {waiverOnScreen || (p.waiverInUse && p.formerAt === null && !signedInApp(p)) ? (
           // Nobody whose record this is has signed in the app: signed at the desk, or the
-          // button to sign there now (3e-ii).
+          // button to sign there now (3e-ii). Kept while the page to sign is up, whatever is read meanwhile.
           <DeskWaiver
             key={`desk-waiver-${p.entryId}`}
             gymId={gymId}
@@ -1636,6 +1653,7 @@ export default function MemberListPerson({
               onChanged();
             }}
             ask={waiverAsk}
+            onScreen={setWaiverOnScreen}
           />
         ) : null}
         {byHand.length > 0 ? (
@@ -1667,12 +1685,25 @@ export default function MemberListPerson({
           onCardAsked={() => setCardReads((n) => n + 1)}
           onHeld={setHeldNow}
           stripAsk={stripAsk}
+          paySlot={paySlot}
+          readAgain={heldReads}
         />
         <MemberPurchases key={`purchases-${p.entryId}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} past={p.formerAt !== null} />
         </div>
         {/* Who pays, and their card. */}
         <div className="c-person-col c-person-pays" data-testid="person-pays">
-        <MemberPayer key={`payer-${p.entryId}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} readOnly={readOnly} onChanged={onChanged} />
+        <MemberPayer
+          key={`payer-${p.entryId}`}
+          gymId={gymId}
+          gym={gym}
+          entryId={p.entryId}
+          name={p.fullName}
+          readOnly={readOnly}
+          onChanged={() => {
+            setHeldReads((n) => n + 1);
+            onChanged();
+          }}
+        />
         {/* The card on file is for staff holding the payments tick alone (18d-ii). */}
         {canRecordPayments(viewerPrivileges(gym)) ? (
           <MemberCard key={`card-${p.entryId}-${cardReads}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} readOnly={readOnly} />
@@ -2108,11 +2139,13 @@ export default function MemberListPerson({
   // Under the name: past member, the App word and its line (§18.4), whatever step is open.
   const inv = shown !== null && deleted === null ? invitationView(shown, gymToday(gym?.timezone)) : null;
   // What was just done: on the page, or in the box still open (the postal address saved, the person still to invite).
+  const theyHoldOne = addTheirs !== null && heldNow !== null && heldNow.entryId === addTheirs.entryId && heldNow.memberships.length > 0;
+  const said = notice === null || !theyHoldOne ? notice : addTheirs.lines.reduce((text, line) => text.replace(line, ''), notice).trim();
   const noticeLine =
-    notice !== null ? (
+    said !== null && said !== '' ? (
       <p className="c-s14 c-w5 m-0 flex items-center gap-2" style={{ color: 'var(--good)' }} role="status">
         <Check aria-hidden="true" className="w-4 h-4" />
-        {notice}
+        {said}
       </p>
     ) : null;
   // A question (Invite, Remove, Delete permanently) or Merge duplicate opens in the middle, over their page (V2b-iii).
@@ -2199,6 +2232,7 @@ export default function MemberListPerson({
             )}
           </div>
           {step !== null ? <NextStep step={step} onPress={pressStep} disabled={busy || readOnly} setUpTo={placeFor(gym?.slug, viewerPrivileges(gym), 'memberships')} /> : null}
+          {viewing ? <div ref={setPaySlot} className="c-strip-box" data-testid="strip-box" /> : null}
         </header>
         <div className={wide ? 'flex flex-col gap-4' : 'flex flex-col gap-4 c-person-narrow'}>
           {draft !== null && id !== null ? (

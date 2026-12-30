@@ -12,6 +12,7 @@ import postgres from "postgres";
 import {
   AGREEMENT_WORDS,
   MY_AGREEMENT_WORDS,
+  heldMembershipsResponseSchema,
   membershipAgreementResponseSchema,
   myAgreementResponseSchema,
   myMembershipResponseSchema,
@@ -497,6 +498,55 @@ d("a member signs their own membership agreement in the app (real Postgres)", { 
     expect(signMyAgreementResponseSchema.parse(JSON.parse(second.body)).emailed).toBe("sent");
     expect(copies.length).toBe(before + 1);
     expect((await signatures(gym.id)).length).toBe(1);
+  });
+
+  it("33e: a person's page says where else they may sign it, and never says the app to somebody the app sends to the front desk", async () => {
+    const gym = await makeGym("Where Mine Gym", true);
+    const staffRead = async (entryId: string, by: Person = gym.owner) => await inject("GET", `/v1/orgs/${gym.id}/member-list/entries/${entryId}/memberships`, by.cookies);
+    const where = async (entryId: string) => {
+      const res = await staffRead(entryId);
+      expect(res.statusCode, res.body).toBe(200);
+      return heldMembershipsResponseSchema.parse(JSON.parse(res.body)).agreementInApp;
+    };
+    const given = async (entryId: string) => {
+      await give(gym, entryId);
+      return await where(entryId);
+    };
+
+    // In the app, and still to join: an adult's record, or one with no date of birth.
+    const amy = await member(gym, "Amy Cole");
+    expect(await where(amy.entryId)).toBe("no");
+    expect(await given(amy.entryId)).toBe("now");
+    expect(await given((await record(gym, "Bo Cole")).entryId)).toBe("after_joining");
+    // Under 18 by the record, or by the date they gave in the app: a parent or guardian signs at the front desk.
+    expect(await given((await record(gym, "Cy Cole", "2011-05-01")).entryId)).toBe("no");
+    expect(await given((await member(gym, "Di Cole", "2011-05-01")).entryId)).toBe("no");
+    const eve = await member(gym, "Eve Cole");
+    await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${eve.userId}`;
+    expect(await given(eve.entryId)).toBe("no");
+    // Paid for by somebody else, in the app or not.
+    for (const paid of [await member(gym, "Flo Cole"), await record(gym, "Gus Cole")]) {
+      expect((await inject("PUT", `/v1/orgs/${gym.id}/member-list/entries/${paid.entryId}/payer`, gym.owner.cookies, { payerEntryId: amy.entryId })).statusCode).toBe(200);
+      expect(await given(paid.entryId)).toBe("no");
+    }
+    // Two accounts on one record: nobody's to sign in the app.
+    const shared = await record(gym, "Hal Cole");
+    await holds(gym, shared.entryId, await signedIn("Ian Cole"));
+    await holds(gym, shared.entryId, await signedIn("Joy Cole"));
+    expect(await given(shared.entryId)).toBe("no");
+
+    // Signed: nothing is left to say. A business that asks for none says nothing, and a stranger reads nothing.
+    const [gold] = await sql<{ id: string }[]>`SELECT id FROM gym_held_memberships WHERE gym_id = ${gym.id} AND entry_id = ${amy.entryId}`;
+    if (gold === undefined) throw new Error("no membership");
+    const p = await page(gym.id, gold.id, amy);
+    expect((await sign(gym.id, gold.id, amy, bodyOf(p, "Amy Cole"))).statusCode).toBe(200);
+    expect(await where(amy.entryId)).toBe("no");
+    const quiet = await makeGym("Quiet Mine Gym", false);
+    const kim = await member(quiet, "Kim Cole");
+    await give(quiet, kim.entryId);
+    const kims = await inject("GET", `/v1/orgs/${quiet.id}/member-list/entries/${kim.entryId}/memberships`, quiet.owner.cookies);
+    expect(heldMembershipsResponseSchema.parse(JSON.parse(kims.body)).agreementInApp).toBe("no");
+    expect([403, 404]).toContain((await staffRead(amy.entryId, quiet.owner)).statusCode);
   });
 
   it("only a membership running or still to start is asked for: an upcoming one is, a cancelled one is not", async () => {

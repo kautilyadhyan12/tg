@@ -6,6 +6,7 @@ import {
   agreementSignable,
   heldMembershipView,
   type AtDeskWhy,
+  type HeldMembershipsResponse,
   type MyAgreementToSign,
   type MyMembershipAgreement,
 } from "@app/shared";
@@ -82,6 +83,15 @@ export async function myMembershipAgreements(
     }
   }
   return states;
+}
+
+/** Where a record's person may sign besides the front desk, for staff on their page (33e), by `ownRecord`'s rule: in the
+ *  app, once they join it, or nowhere else. It never says which rule stopped them. */
+export async function signsInApp(sql: Sql, s: { gymId: string; entryId: string; today: string; now: Date }): Promise<HeldMembershipsResponse["agreementInApp"]> {
+  const [holders, payer, dateOfBirth] = await Promise.all([repo.appHoldersOf(sql, s.gymId, s.entryId), payerOf(sql, s.gymId, s.entryId), repo.dateOfBirthOf(sql, s.gymId, s.entryId)]);
+  if (dateOfBirth === undefined || payer !== null || holders.length > 1) return "no";
+  if ((await signsUnder18(sql, holders[0] ?? null, dateOfBirth, s.today, s.now)) === true) return "no";
+  return holders.length === 1 ? "now" : "after_joining";
 }
 
 /** Why the reader's own record signs at the front desk (My membership), worked out as `ownRecord` does. */

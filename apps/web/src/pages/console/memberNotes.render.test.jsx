@@ -273,7 +273,13 @@ describe("a person's notes and tags", () => {
     fireEvent.click(more().getByRole('button', { name: 'Show older notes' }));
     await screen.findByText('Oldest');
     expect(orgService.getOlderMemberNotes.mock.calls[1]).toEqual([GYM, ADA, id(4)]);
-    expect(screen.queryByTestId('member-notes-older')).toBeNull();
+    expect(more().queryByRole('button', { name: 'Show older notes' })).toBeNull();
+
+    // Closed again: the newest only, and the older ones can be asked for once more (33e).
+    fireEvent.click(more().getByRole('button', { name: 'Show fewer notes' }));
+    expect(screen.getAllByTestId('member-note').map((li) => li.querySelector('p').textContent)).toEqual(['Newest', 'Second']);
+    expect(more().queryByRole('button', { name: 'Show fewer notes' })).toBeNull();
+    expect(more().getByRole('button', { name: 'Show older notes' })).toBeTruthy();
   });
 
   it('a person whose notes all fit one page has no Show older notes', async () => {

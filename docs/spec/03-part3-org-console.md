@@ -8718,6 +8718,42 @@ Where this differs from §13.3, §13.5, §17.5 and §18, this stands. Nothing a 
   (`toGive`, by `linkHeldMembership`, the box's own rule), so neither ever names somebody who has it.
 - **A side panel's** "You have changes that aren't saved." wraps beside its buttons, never under them.
 
+### 17.15 A person's page (33e, 2026-12-30)
+
+Where this differs from §17.11 ("A member's page") and §14.2, this stands. Nothing is gone from the page, and what a payment records
+or a signature keeps is unchanged.
+
+- **Two columns, not three**, where the page is 700 px wide or more: contact details, tags, notes, payer, card on file and fitness plans
+  on the left (360 px from 960 px); memberships, bills and purchases on the right. One column on a phone. Every button is 44 px or more,
+  and Cancel membership stands beside the others.
+- **Contact details**: each value under its label. An email address goes on to the next line only at its @ or a dot. A phone number is on
+  one line, a space drawn between its groups, never typed: copied, it is the number as it is kept, so a search finds it
+  (`contactParts.js`).
+- **Record payment opens where it was pressed**: under the strip below their name (whose own button waits while it is open), or inside the
+  bill or fee it is for. Its Record payment and Cancel are held in sight, with what stops it ("Choose a payment method.", a card
+  declined) right over them; a line the form adds (which Terminal, the card that is charged) is brought clear of them. What it did, or why it was refused, is said in that place until
+  something else is done; Cancel gives the keys back to the button pressed.
+- **Bills**: the newest three, then "Show all 7 bills", which becomes "Show fewer bills". A bill still to be paid always shows, however
+  old, and so does one whose box is open. "Show older notes" has "Show fewer notes" beside it. What opens closes again.
+- **Where else they can sign** is said beside Sign waiver and Sign agreement, in the strip, on the membership's own line and on the page that
+  opens after Add membership: "They can sign it here, or in the app.", or "… in the app when they join." for somebody not in it yet.
+  For the agreement it is the server's answer (`agreementInApp`, by `ownRecord`'s rule): under 18, paid for by somebody else, or two
+  accounts on one record sign only at the front desk, and the page then says nothing about the app, nor why. It is read again when
+  their payer or details are saved, on this screen or another, and when they join or leave the app.
+- **The notices over the Members list** ("1 membership can be renewed", "Review them") are one box: the first, and "Show all 5 notices" at its
+  end, which opens the rest inside the box, scrolling past 45 % of the window's height, and closes them again. The one about the list as it
+  is filtered now stays drawn. Every notice keeps its words and its button.
+- **A page handed to the member to sign** (`SignPage`, a waiver or a membership agreement): the whole window, with only the paper, who
+  signs, their name, the tick and the buttons. The console behind it is hidden whole (`data-signing`), not only covered: no menu, notes,
+  bills or names, by eye, by the keys, by the browser's Find or by a screen reader. Escape does nothing. The
+  browser's first Back leaves it open; a second in a row, or a reload, would leave the app, and there the browser asks first (a page
+  cannot hold those itself; a sign-in that has ended leaves without asking). It stays up whatever changes meanwhile: a membership
+  cancelled on another screen while its agreement is being signed. "Still there?" on a shared computer is the one box over it. Signed, it says "Thank you. The waiver is signed. Please hand this screen back.", and **Done**, at the other end from where Sign
+  was, brings the console back. An agreement opened by itself after Add membership says "Membership added." first.
+- **"Member added. Add their membership now."** goes once they have a membership.
+- **Attendance**: the box is "Check someone in"; its day's line runs under both fields, so the people found stand higher, each with a
+  full-size Check in.
+
 ## 18. Members, redesigned (5b-v)
 
 Planned 2026-09-27 (RULINGS 2026-09-26, "Members is redesigned before anything more is built

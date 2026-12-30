@@ -245,6 +245,66 @@ describe('Take payment on Terminal: how it ends', () => {
     expect(screen.queryByText(/That bill is paid/)).toBeNull();
   });
 
+  // 33e: the form's buttons are pinned over its foot, so a line it adds landed behind them, "charged … as soon as you
+  // press Charge" with them.
+  it('a line the form adds while it is open is brought clear of its buttons: which Terminal, and what the card is charged', async () => {
+    const card = { brand: 'VISA', last4: '1111', expired: false, payerName: null, ref: 'c'.repeat(64) };
+    orgService.getTerminalPayments.mockReturnValue(Promise.resolve({ data: { terminals: [DESK, BACK], waiting: [], cardOnFile: card, keepsCard: true } }));
+    const seen = [];
+    let grown = () => undefined;
+    const was = { into: Element.prototype.scrollIntoView, at: Element.prototype.getBoundingClientRect, tall: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight') };
+    let tall = 300;
+    // The buttons are pinned at 534 in a window 609 tall; `ends`: where the form's last line ends.
+    let ends = 600;
+    Element.prototype.getBoundingClientRect = function at() {
+      const foot = this.classList.contains('c-inbox-a');
+      return { top: foot ? 534 : 500, bottom: foot ? 609 : ends, left: 0, right: 0, width: 0, height: 0 };
+    };
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => tall });
+    Element.prototype.scrollIntoView = function scrolled() {
+      seen.push(this.textContent);
+    };
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn) {
+          grown = fn;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      draw();
+      const form = await openPay();
+      await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on file · Visa ending 1111'));
+      seen.length = 0;
+      pickWay(howPaid(form), 'card_on_file');
+      tall = 340;
+      grown();
+      expect(form.getByText(/^\$49\.99 is charged to/).style.scrollMarginBottom).toBe(`${String(window.innerHeight - 534 + 8)}px`);
+      expect(seen).toEqual([expect.stringMatching(/^\$49\.99 is charged to .*Visa ending 1111 as soon as you press Charge/)]);
+      pickWay(howPaid(form), 'terminal');
+      tall = 420;
+      grown();
+      expect(seen).toHaveLength(2);
+      expect(seen[1]).toMatch(/autopay|card/i);
+      // Shorter again, the same, or grown with its last line clear of the buttons: the page is left where it is.
+      tall = 380;
+      grown();
+      grown();
+      ends = 530;
+      tall = 400;
+      grown();
+      expect(seen).toHaveLength(2);
+    } finally {
+      Element.prototype.scrollIntoView = was.into;
+      Element.prototype.getBoundingClientRect = was.at;
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', was.tall);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('Cancel stops it; a payment already waiting when the page opens is shown in its box', async () => {
     orgService.getTerminalPayments.mockReturnValue(terminals([DESK], [payment({ pickedUp: true })]));
     orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: payment({ pickedUp: true }) } });
@@ -293,6 +353,23 @@ describe('Take payment on Terminal for a fee', () => {
     fireEvent.click(item.getByRole('button', { name: 'Record payment · $10.00' }));
     return { item, form: within(item.getByTestId('held-fee-pay')) };
   };
+
+  it("a fee's payment waiting on a Terminal opens under the fee, never inside the bill whose payment was just refused as changed", async () => {
+    const m = held(1, false);
+    orgService.getHeldMemberships.mockResolvedValue(page([{ ...m, billing: { ...m.billing, fees: [fee()] } }]));
+    orgService.getTerminalPayments.mockReturnValue(terminals([DESK]));
+    orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: feePayment({ pickedUp: true }) } });
+    orgService.changeHeldMembership.mockRejectedValue(Object.assign(new Error('refused'), { response: { status: 409, data: { error: 'held_membership_changed', message: 'It changed.' } } }));
+    draw();
+    const form = await openPay();
+    pickWay(howPaid(form), 'cash');
+    // Somebody sent the fee to the Terminal from another screen meanwhile.
+    orgService.getTerminalPayments.mockReturnValue(terminals([DESK], [feePayment({ pickedUp: true })]));
+    fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
+    const wait = await screen.findByTestId('terminal-pay-wait');
+    expect(wait.closest('[data-testid="held-fee"]')).not.toBeNull();
+    expect(wait.closest('[data-testid="held-bill"]')).toBeNull();
+  });
 
   it('the worst thing first: sends exactly the fee, membership, amount and Terminal on screen, records nothing by hand, and reads paid only on the server\'s "paid"', async () => {
     orgService.getHeldMemberships.mockResolvedValue(page([owingFee()]));

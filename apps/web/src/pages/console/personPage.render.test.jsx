@@ -24,7 +24,16 @@ vi.mock('./MemberMemberships', () => ({
   },
 }));
 vi.mock('./MemberNotes', () => ({ default: () => <section data-testid="member-notes">Notes</section> }));
-vi.mock('./MemberPayer', () => ({ default: () => <section data-testid="who-pays">Payer</section> }));
+vi.mock('./MemberPayer', () => ({
+  default: ({ onChanged }) => (
+    <section data-testid="who-pays">
+      Payer
+      <button type="button" onClick={onChanged}>
+        Payer saved
+      </button>
+    </section>
+  ),
+}));
 vi.mock('./MemberCard', () => ({ default: () => <section data-testid="card-on-file">Card on file</section> }));
 vi.mock('./MemberPurchases', () => ({ default: () => <section data-testid="purchases">Purchases</section> }));
 
@@ -35,6 +44,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
     orgService: {
       getMemberListEntry: vi.fn(),
       inviteMemberListEntry: vi.fn(),
+      changeMemberListEntry: vi.fn(),
       getDeskWaiver: vi.fn(() => new Promise(() => undefined)),
     },
   };
@@ -201,7 +211,7 @@ describe('the strip under the name', () => {
 });
 
 describe('the page', () => {
-  it('three columns, each holding its own boxes: who they are, what they have, who pays', async () => {
+  it('who they are, what they have and who pays each hold their own boxes', async () => {
     drawn.answer = answer([held(1, '2026-10-04', true)]);
     draw();
     await strip();
@@ -211,6 +221,42 @@ describe('the page', () => {
     expect(within(screen.getByTestId('person-have')).getByTestId('purchases')).toBeTruthy();
     expect(within(screen.getByTestId('person-pays')).getByTestId('who-pays')).toBeTruthy();
     expect(within(screen.getByTestId('person-pays')).getByTestId('card-on-file')).toBeTruthy();
+  });
+
+  it('a phone number and an email address are drawn to be read, and are still the text that is kept', async () => {
+    orgService.getMemberListEntry.mockResolvedValue({ data: { entry: person(ADA, 'Ada Lovelace', { phone: '+919812345678' }) } });
+    drawn.answer = answer([]);
+    draw();
+    await strip();
+    const details = screen.getByRole('heading', { name: 'Contact details' }).closest('section');
+    // The text is the number as it is kept; that it stays on one line when copied is the style's (consoleCss.test.js).
+    expect([...details.querySelectorAll('dd')].map((dd) => dd.textContent)).toEqual(['ada@members.example', '+919812345678']);
+    expect([...details.querySelectorAll('.c-phone > span')].map((s) => s.textContent)).toEqual(['+91', '98123', '45678']);
+    expect(details.querySelectorAll('wbr')).toHaveLength(2);
+  });
+
+  it('Memberships reads again after a payer or the person’s details are saved: both change where they may sign', async () => {
+    drawn.answer = answer([]);
+    draw();
+    await strip();
+    const first = drawn.props.readAgain;
+    fireEvent.click(screen.getByRole('button', { name: 'Payer saved' }));
+    expect(drawn.props.readAgain).not.toBe(first);
+    const second = drawn.props.readAgain;
+    orgService.changeMemberListEntry.mockResolvedValue({ data: { outcome: 'changed', entry: person(ADA, 'Ada Byron') } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Ada Byron' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('heading', { name: 'Ada Byron', level: 1 });
+    expect(drawn.props.readAgain).not.toBe(second);
+  });
+
+  it('gives Memberships the place under the strip, where its Record payment opens', async () => {
+    drawn.answer = answer([held(1, '2026-10-04', false)]);
+    draw();
+    const s = await strip();
+    expect(drawn.props.paySlot).toBe(screen.getByTestId('strip-box'));
+    expect(s.nextElementSibling).toBe(drawn.props.paySlot);
   });
 
 });

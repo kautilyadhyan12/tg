@@ -36,7 +36,8 @@ const MemberMemberships = (await import('./MemberMemberships')).default;
 const BillSettingsCard = (await import('../../components/console/BillSettingsCard')).default;
 
 /** What each button in a part says: its words, or a ⋯ its name. */
-const buttonsIn = (el) => within(el).getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'));
+/** Each button by its full name: a small More ▾ says which payment or bill it is for only in its label. */
+const buttonsIn = (el) => within(el).getAllByRole('button').map((b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label')));
 /** Opens a ⋯ by its name and presses the item that starts with these words. */
 const fromMenu = (el, menu, item) => {
   fireEvent.click(within(el).getByRole('button', { name: menu }));
@@ -141,9 +142,9 @@ describe('each bill reads the word the server sent, under its own membership', (
     const rows = await rowsSoon();
     const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
     const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    expect(billsOf(goldRow)).toEqual(['4 Oct – 3 Nov 2026£49.99Paid£49.99Cash · 4 Oct 2026 · by Sam OwnerView receipt']);
+    expect(billsOf(goldRow)).toEqual(['4 Oct – 3 Nov 2026£49.99Paid£49.99Cash · 4 Oct 2026 · by Sam OwnerView receiptMore']);
     // The pack's bill holds its Record payment and its ⋯ (Void bill): they act on that bill.
-    expect(billsOf(packRow)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026Record payment']);
+    expect(billsOf(packRow)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026Record paymentMore']);
     expect(within(goldRow).queryByText('Overdue')).toBeNull();
     expect(within(goldRow).queryByText('Due')).toBeNull();
     expect(within(packRow).queryByText('Paid')).toBeNull();
@@ -211,13 +212,13 @@ describe('what the bills show', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([part]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(billsOf(row)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026£40.00 paid · £50.00 due£40.00Bank transfer · 12 Oct 2026View receiptRecord payment']);
+    expect(billsOf(row)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026£40.00 paid · £50.00 due£40.00Bank transfer · 12 Oct 2026View receiptMoreRecord payment']);
     fireEvent.click(within(row).getByRole('button', { name: 'Record payment' }));
     expect(within(row).getByLabelText('Amount paid (GBP)').value).toBe('50.00');
     expect(within(row).getByText('£50.00 is due. This only writes it in your records: no money is taken.')).toBeTruthy();
   });
 
-  it('shows the two newest bills, and the rest behind one line', async () => {
+  it('shows the three newest bills, and the rest behind one line that closes them again', async () => {
     // Given on 4 July and paid each month since: four bills.
     const gold = held(1, GOLD, '2026-07-04', true, [
       [{ type: 'paid', paidPeriods: 2 }, '2026-08-04'],
@@ -227,11 +228,16 @@ describe('what the bills show', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([{ ...gold, billing: { ...gold.billing, billsNotShown: 3 } }]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(billsOf(row)).toHaveLength(2);
+    expect(billsOf(row)).toHaveLength(3);
     expect(billsOf(row)[0]).toContain('4 Oct – 3 Nov 2026');
+    expect(billsOf(row).some((bill) => bill.includes('4 Jul'))).toBe(false);
     fireEvent.click(within(row).getByRole('button', { name: 'Show all 4 bills' }));
     expect(billsOf(row)).toHaveLength(4);
     expect(within(row).getByText('3 older bills are not shown.')).toBeTruthy();
+    fireEvent.click(within(row).getByRole('button', { name: 'Show fewer bills' }));
+    expect(billsOf(row)).toHaveLength(3);
+    expect(within(row).queryByText('3 older bills are not shown.')).toBeNull();
+    expect(within(row).getByRole('button', { name: 'Show all 4 bills' }).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('a membership that is over and still owes a bill is not folded away, and its bill can be paid', async () => {
@@ -242,7 +248,7 @@ describe('what the bills show', () => {
     const rows = await rowsSoon();
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByText('Cancelled')).toBeTruthy();
-    expect(billsOf(rows[0])).toEqual(['4 Oct – 3 Nov 2026£49.99OverdueDue 4 October 2026Record payment']);
+    expect(billsOf(rows[0])).toEqual(['4 Oct – 3 Nov 2026£49.99OverdueDue 4 October 2026Record paymentMore']);
     // Its bill is paid or voided: nothing else can be done to a membership that is over.
     expect(buttonsIn(rows[0])).toEqual(['Record payment', 'More for the bill 4 Oct – 3 Nov 2026']);
     expect(menuOf(rows[0], BILL_MENU)).toEqual(['Void billNothing is outstanding for these days.']);
@@ -534,7 +540,7 @@ describe('Note a refund', () => {
     // The bill says part went back, with the refund on its own line; the membership's dates and "Paid" line stay.
     const [now] = await rowsSoon();
     expect(billsOf(now)).toEqual([
-      '4 Oct – 3 Nov 2026£49.99Part refunded£49.99Cash · 4 Oct 2026 · by Sam OwnerView receipt£20.00 noted as refunded.£20.00 refundedCash · 4 Oct 2026 · Charged too much · by Sam OwnerView receipt',
+      '4 Oct – 3 Nov 2026£49.99Part refunded£49.99Cash · 4 Oct 2026 · by Sam OwnerView receiptMore£20.00 noted as refunded.£20.00 refundedCash · 4 Oct 2026 · Charged too much · by Sam OwnerView receiptMore',
     ]);
     expect(within(now).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 November 2026');
     // A payment with a refund on it is not offered to be voided: its ⋯ offers the rest of the refund only.
@@ -610,7 +616,7 @@ describe('Note a refund', () => {
         '£49.99Cash · 4 Oct 2026 · by Sam OwnerVoided 4 October 2026View receipt' +
         '£49.99Cash · 4 Oct 2026 · by Sam OwnerVoided 6 October 2026 by Priya Desk · Wrong personView receipt' +
         '£20.00 refundedCash · 4 Oct 2026 · Charged too much · by Sam OwnerVoided 5 October 2026 by Priya Desk · Noted by mistakeView receipt' +
-        'Record payment',
+        'Record paymentMore',
     ]);
     const [, struck] = within(row).getAllByTestId('held-voided-payment');
     expect(within(struck).getByText('£49.99').style.textDecoration).toBe('line-through');
@@ -1066,6 +1072,121 @@ describe('the strip under the name (V2a) and this box', () => {
     expect(within(screen.getByTestId('held-fee')).getByTestId('held-fee-pay')).toBeTruthy();
   });
 
+  // 33e: a person's page gives this box a place under the strip.
+  describe('Record payment opens where it was pressed', () => {
+    let slot;
+    beforeEach(() => {
+      slot = document.createElement('div');
+      document.body.append(slot);
+    });
+    afterEach(() => slot.remove());
+    const gold = held(1, GOLD, '2026-10-04', false);
+    const goldPaid = held(1, GOLD, '2026-10-04', true);
+    const pack = held(2, PACK, '2026-10-01', false);
+    const DONE = '£49.99 recorded. That bill is paid.';
+    const payCash = (box) => {
+      fireEvent.click(within(box).getByRole('radio', { name: 'Cash' }));
+      fireEvent.click(within(within(box).getByTestId('held-pay')).getByRole('button', { name: 'Record payment' }));
+    };
+    const billOf = (row) => within(row).getAllByTestId('held-bill')[0];
+
+    it('in the strip: under the strip and nowhere else, its buttons with it, and what it did is said there', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      const rows = await rowsSoon();
+      expect(slot.textContent).toBe('');
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      expect(screen.getAllByTestId('held-pay')).toHaveLength(1);
+      const form = within(within(slot).getByTestId('held-pay'));
+      expect(form.getAllByRole('button').map((b) => b.textContent)).toEqual(['Record payment', 'Cancel']);
+      for (const row of rows) expect(within(row).queryByTestId('held-pay')).toBeNull();
+      orgService.changeHeldMembership.mockResolvedValue(answer([goldPaid, pack]));
+      payCash(slot);
+      await waitFor(() => expect(within(slot).queryByTestId('held-pay')).toBeNull());
+      expect(orgService.changeHeldMembership.mock.calls[0].slice(2, 4)).toEqual([gold.id, 'payments']);
+      expect(within(slot).getByRole('status').textContent).toBe(DONE);
+      expect(screen.getAllByText(DONE)).toHaveLength(1);
+    });
+
+    it('in the strip, refused: said there, over the form that is still open', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
+      orgService.changeHeldMembership.mockRejectedValue({ response: { status: 409, data: { error: 'payment_too_much', message: 'That is more than is left on this bill.' } } });
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      payCash(slot);
+      expect((await within(slot).findByRole('alert')).textContent).toBe('That is more than is left on this bill.');
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+    });
+
+    it('on a bill: inside that bill, and what it did stays there', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      render(draw({ paySlot: slot }));
+      const [first, second] = await rowsSoon();
+      fireEvent.click(within(billOf(first)).getByRole('button', { name: 'Record payment' }));
+      expect(within(billOf(first)).getByTestId('held-pay')).toBeTruthy();
+      expect(slot.textContent).toBe('');
+      expect(within(second).queryByTestId('held-pay')).toBeNull();
+      orgService.changeHeldMembership.mockResolvedValue(answer([goldPaid, pack]));
+      payCash(billOf(first));
+      expect((await within(billOf(first)).findByRole('status')).textContent).toBe(DONE);
+      expect(screen.getAllByText(DONE)).toHaveLength(1);
+    });
+
+    it('on a bill while the strip has its form open: the form moves to that bill, for that membership', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      const [, second] = await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      fireEvent.click(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      expect(slot.textContent).toBe('');
+      expect(within(billOf(second)).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
+    });
+
+    it('Cancel gives the keys back to the button it was opened with', async () => {
+      const strip = document.createElement('div');
+      strip.append(document.createElement('button'));
+      slot.before(strip);
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      const [, second] = await rowsSoon();
+      const cancel = (el) => fireEvent.click(within(within(el).getByTestId('held-pay')).getByRole('button', { name: 'Cancel' }));
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      cancel(slot);
+      expect(document.activeElement).toBe(strip.firstChild);
+      fireEvent.click(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      cancel(billOf(second));
+      expect(document.activeElement).toBe(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      strip.remove();
+    });
+
+    it('for a fee named in the strip: that fee, under the strip', async () => {
+      const withFee = { ...goldPaid, billing: { ...goldPaid.billing, fees: [owedFee] } };
+      orgService.getHeldMemberships.mockResolvedValue(answer([withFee]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: withFee.id, feeBillId: FEE }) }));
+      expect(within(slot).getByTestId('held-fee-pay')).toBeTruthy();
+      expect(within(screen.getByTestId('held-fee')).queryByTestId('held-fee-pay')).toBeNull();
+    });
+
+    it('something else done after it: its line is said where that is, never under the strip', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      orgService.changeHeldMembership.mockResolvedValue(answer([goldPaid]));
+      payCash(slot);
+      await within(slot).findByRole('status');
+      fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));
+      expect(slot.textContent).toBe('');
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Freeze/ }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(slot.textContent).toBe('');
+      expect(within(screen.getByTestId('held-memberships')).getByRole('status')).toBeTruthy();
+    });
+  });
+
   it('Add membership opens the Add form', async () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([]));
     const { rerender } = render(draw({ stripAsk: null }));
@@ -1079,10 +1200,10 @@ describe('the strip under the name (V2a) and this box', () => {
     const gold = { ...held(1, GOLD, '2026-10-04', true), agreementAsked: true };
     orgService.getHeldMemberships.mockResolvedValue(answer([gold], { agreementInUse: true }));
     const { rerender } = render(draw({ stripAsk: null }));
-    const [row] = await rowsSoon();
-    expect(within(row).queryByRole('group', { name: 'Sign the agreement' })).toBeNull();
+    await rowsSoon();
+    expect(screen.queryByRole('dialog', { name: 'Sign the agreement' })).toBeNull();
     rerender(draw({ stripAsk: ask(1, { what: 'agreement', membershipId: gold.id }) }));
-    expect(within(row).getByRole('group', { name: 'Sign the agreement' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Sign the agreement' })).toBeTruthy();
   });
 
   it('a press for a membership that is not theirs opens nothing', async () => {

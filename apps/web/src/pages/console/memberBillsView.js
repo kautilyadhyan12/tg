@@ -69,7 +69,7 @@ const STATE_TAGS = {
 };
 
 /** How many of a membership's bills are drawn before "Show all". */
-export const BILLS_FOLDED = 2;
+export const BILLS_FOLDED = 3;
 
 const methodWords = (method) => MEMBER_PAYMENT_METHOD_WORDS[method] ?? 'Paid';
 
@@ -207,18 +207,21 @@ export function billDays(covers) {
   return `${shortDay(covers.from, !sameYear)} – ${shortDay(covers.to)}`;
 }
 
-/** The bills a membership's box draws: the newest `BILLS_FOLDED`, or all of them; and
- *  always the one a payment can be taken for, so what is owed is never folded away, and
- *  the one holding the payment that can be voided, whose ⋯ offers it. `open`: the bill a box
- *  is open on, which stays drawn whatever the page reads meanwhile (M2). */
+/** The bills a membership's box draws, in the order sent: the newest `BILLS_FOLDED`, or all of them; and always every
+ *  one still to be paid (33e), the one a payment can be taken for, and the one holding the payment that can be voided,
+ *  whose More offers it. `open`: the bill a box is open on, which stays drawn whatever the page reads meanwhile (M2). */
 export function billsToDraw(billing, all, open = null) {
-  const newest = all ? billing.bills : billing.bills.slice(0, BILLS_FOLDED);
-  const owed = billing.pay === null ? undefined : billing.bills.find((b) => b.periodIndex === billing.pay.periodIndex);
   const undo = billing.undo?.kind === 'payment' ? billing.undo.paymentId : null;
-  const voidable = undo === null ? undefined : billing.bills.find((b) => b.payments.some((p) => p.id === undo));
-  const boxOn = open === null ? undefined : billing.bills.find((b) => b.id === open);
-  const bills = [...newest];
-  for (const extra of [owed, voidable, boxOn]) if (extra !== undefined && !bills.includes(extra)) bills.push(extra);
+  const bills = billing.bills.filter(
+    (b, i) =>
+      all ||
+      i < BILLS_FOLDED ||
+      b.state === 'due' ||
+      b.state === 'overdue' ||
+      b.periodIndex === billing.pay?.periodIndex ||
+      b.id === open ||
+      (undo !== null && b.payments.some((p) => p.id === undo)),
+  );
   return { bills, hidden: billing.bills.length - bills.length };
 }
 

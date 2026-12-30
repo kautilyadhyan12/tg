@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { authService } from '../api/authApi';
 import { resetTimezoneSync, syncTimezone, userService } from '../api/userApi';
+import { leaveAtOnce } from '../components/console/signing';
 import { forgetJoinCode, noteSignedOut } from '../pages/landingRoute';
 import { setCurrentUserId } from '../utils/storage';
 import SharedComputerLock from './SharedComputerLock';
@@ -52,6 +53,7 @@ export function AuthProvider({ children }) {
       if (heard === null) return;
       if (heard.unused) noteSignedOutUnused();
       // A new page: nothing of the last person's stays in this tab, and it opens as the browser now is.
+      leaveAtOnce();
       if (heard.signedOut) window.location.replace('/login');
       else window.location.reload();
     };

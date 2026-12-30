@@ -15,6 +15,7 @@ import { loadConfig } from "../src/config.js";
 import { sendDueMessages } from "../src/modules/orgs/messages/send.js";
 import { linesPage } from "../src/modules/orgs/paymentsDownload/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -63,6 +64,7 @@ const THIRTY_DAYS = {
 d("family plans: one person pays for others (real Postgres)", { timeout: T }, () => {
   const sql = postgres(url ?? "", { prepare: false, max: 8 });
   const redis = createMemoryRedis();
+  const hub = recordingHub();
   let app: App | undefined;
   const api = (): App => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
@@ -240,7 +242,7 @@ d("family plans: one person pays for others (real Postgres)", { timeout: T }, ()
       VALUES (${LIVE_PLAN}, 'org', ${"plan." + LIVE_PLAN}, 0, 'INR', 'month', 100000, 0, 10, '{}'::jsonb, '{}'::jsonb)
       ON CONFLICT (code) DO UPDATE SET active = true`;
     today = (await sql<{ d: string }[]>`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)[0]?.d ?? "";
-    app = await buildApp(loadConfig(baseEnv), { redis, orgs: { now: () => clock } });
+    app = await buildApp(loadConfig(baseEnv), { redis, live: { hub }, orgs: { now: () => clock } });
     await api().ready();
   }, T);
 
@@ -404,6 +406,11 @@ d("family plans: one person pays for others (real Postgres)", { timeout: T }, ()
     expect((await setPayer(gym, gym.owner, randomUUID(), mum)).statusCode).toBe(404);
     expect((await inject("PUT", payerUrl(gym, kid), gym.owner.cookies, { payerEntryId: "mum" })).statusCode).toBe(400);
     expect((await inject("PUT", payerUrl(gym, kid), gym.owner.cookies, { payerEntryId: mum, extra: 1 })).statusCode).toBe(400);
+
+    // Who pays decides where their agreement may be signed: open pages of theirs are told, by a change alone (33e).
+    await hub.toldAbout(gym.id, kid, 1);
+    const told = hub.told.filter((t) => t.gymId === gym.id && t.news.what === "memberships").map((t) => t.news);
+    expect(told).toEqual([{ what: "memberships", entryId: kid }]);
 
     // The same again writes no second note; a new payer replaces the old.
     await linked(gym, kid, mum);

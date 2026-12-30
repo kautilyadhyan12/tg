@@ -12,6 +12,7 @@ import type { z } from "zod";
 import { setMemberPayerRequestSchema } from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
+import { tellMembershipsAfter, type LiveNewsSender } from "../../live/news.js";
 import { memberListEntryParamsSchema } from "../schemas.js";
 import { staffOnly } from "../staffLimit.js";
 import * as service from "./service.js";
@@ -36,7 +37,7 @@ function requireUserId(req: FastifyRequest): string {
   return userId;
 }
 
-export function registerPayerRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; now: () => Date }): void {
+export function registerPayerRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; news: LiveNewsSender; now: () => Date }): void {
   const payersDeps: service.PayersDeps = { sql: deps.sql, now: deps.now };
   const limitOf = (name: string, max: number, ipMax: number) =>
     createDualRateLimit({ name, max, ipMax, windowMs: 60 * 60 * 1000, identifier: (req) => req.authUser?.id ?? null, redis: deps.redis });
@@ -45,6 +46,8 @@ export function registerPayerRoutes(app: FastifyInstance, deps: { sql: Sql; redi
   const readLimit = limitOf("org_member_payer_read", 1200, 6000);
   const writeLimit = limitOf("org_member_payer_write", 300, 900);
   const url = "/v1/orgs/:gymId/member-list/entries/:entryId/payer";
+  /** Who pays decides where the person may sign their agreement: open pages of theirs read again. */
+  const change = { preHandler: [app.authenticate, staffOnly(deps.sql, writeLimit)], onSend: tellMembershipsAfter(deps.news) };
 
   app.get(url, { preHandler: [app.authenticate, staffOnly(deps.sql, readLimit)] }, async (req, reply) => {
     const params = parseOr400(memberListEntryParamsSchema, req.params, req, reply);
@@ -53,7 +56,7 @@ export function registerPayerRoutes(app: FastifyInstance, deps: { sql: Sql; redi
     return reply.status(200).header("cache-control", "no-store").send(answer);
   });
 
-  app.put(url, { preHandler: [app.authenticate, staffOnly(deps.sql, writeLimit)] }, async (req, reply) => {
+  app.put(url, change, async (req, reply) => {
     const params = parseOr400(memberListEntryParamsSchema, req.params, req, reply);
     if (params === null) return;
     const body = parseOr400(setMemberPayerRequestSchema, req.body, req, reply);
@@ -62,7 +65,7 @@ export function registerPayerRoutes(app: FastifyInstance, deps: { sql: Sql; redi
     return reply.status(200).send(answer);
   });
 
-  app.delete(url, { preHandler: [app.authenticate, staffOnly(deps.sql, writeLimit)] }, async (req, reply) => {
+  app.delete(url, change, async (req, reply) => {
     const params = parseOr400(memberListEntryParamsSchema, req.params, req, reply);
     if (params === null) return;
     const answer = await service.removePayer(payersDeps, requireUserId(req), params.gymId, params.entryId);

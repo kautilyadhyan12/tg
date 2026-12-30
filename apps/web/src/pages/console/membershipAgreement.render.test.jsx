@@ -70,6 +70,25 @@ describe('the line under a membership', () => {
   });
 });
 
+describe('where else they can sign it (33e)', () => {
+  it('is said on the line and on the page that opens after Add membership, and never where the server says no', async () => {
+    for (const [inApp, line, added] of [
+      ['now', 'They can sign it here, or in the app.', 'Membership added. Maya Patel can sign the agreement now, or later in the app.'],
+      ['after_joining', 'They can sign it here, or in the app when they join.', 'Membership added. Maya Patel can sign the agreement now, or in the app when they join.'],
+      ['no', null, 'Membership added. Maya Patel can sign the agreement now.'],
+    ]) {
+      orgService.getMembershipAgreement.mockResolvedValue({ data: BOX });
+      draw({ inApp });
+      if (line === null) expect(screen.getByTestId('held-agreement-line').textContent).not.toContain('app');
+      else expect(screen.getByText(line)).toBeTruthy();
+      cleanup();
+      draw({ inApp, open: true, justGiven: true });
+      expect(await screen.findByText(added)).toBeTruthy();
+      cleanup();
+    }
+  });
+});
+
 describe('signing at the desk', () => {
   it('shows the details and the terms, waits for the name and the tick, and sends back the wording and the key of the details it showed', async () => {
     orgService.getMembershipAgreement.mockResolvedValue({ data: BOX });
@@ -78,6 +97,9 @@ describe('signing at the desk', () => {
     expect(await screen.findByText('Hand this screen to Maya Patel. They read the agreement and sign it themselves.')).toBeTruthy();
     expect(screen.getByText('$50.00 every month')).toBeTruthy();
     expect(screen.getByRole('region', { name: "Iron House's terms" }).textContent).toBe(AGREEMENT.text);
+    // The page says what it is and what the press before it did (33e).
+    expect(screen.getByRole('heading', { name: 'Membership agreement' })).toBeTruthy();
+    expect(screen.getByText('Membership added. Maya Patel can sign the agreement now.')).toBeTruthy();
     // Sign later, never Cancel, for one just given.
     expect(screen.getByRole('button', { name: 'Sign later' })).toBeTruthy();
     const signButton = screen.getByRole('button', { name: 'Sign' });
