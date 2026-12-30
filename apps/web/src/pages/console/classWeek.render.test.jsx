@@ -406,16 +406,34 @@ describe('the Calendar tab', () => {
     api.getClassWeek.mockResolvedValueOnce(
       week({ weekStart: '2026-09-14', sessions: [] }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Week before' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByText('14 – 20 Sep 2026');
     expect(api.getClassWeek).toHaveBeenLastCalledWith('g1', '2026-09-14');
     expect(screen.getByText('No classes this week.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Today' })).toBeTruthy();
 
     api.getClassWeek.mockResolvedValueOnce(week({ weekStart: '2026-11-09', sessions: [] }));
-    fireEvent.click(screen.getByRole('button', { name: 'Week after' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
     await screen.findByText('9 – 15 Nov 2026');
-    expect(screen.getByRole('button', { name: 'Week after' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Next week' }).disabled).toBe(true);
+  });
+
+  it('on a Sunday with nothing left this week, says the next class and its button opens that week (33d-ii)', async () => {
+    api.getClassWeek.mockResolvedValue(week({ today: '2026-12-27', weekStart: '2026-12-21', sessions: [], nextClassDay: '2027-01-04' }));
+    draw();
+    expect(await screen.findByText('No classes this week.')).toBeTruthy();
+    api.getClassWeek.mockResolvedValueOnce(week({ today: '2026-12-27', weekStart: '2027-01-04' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next class: Mon 4 Jan' }));
+    await screen.findByText('4 – 10 Jan 2027');
+    expect(api.getClassWeek).toHaveBeenLastCalledWith('g1', '2027-01-04');
+    expect(screen.queryByRole('button', { name: /^Next class/ })).toBeNull();
+  });
+
+  it('with no class to come, only says the week is empty', async () => {
+    api.getClassWeek.mockResolvedValue(week({ sessions: [], nextClassDay: null }));
+    draw();
+    expect(await screen.findByText('No classes this week.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Next class/ })).toBeNull();
   });
 
   it('filters by class and by coach, including classes with nobody named', async () => {
@@ -668,7 +686,7 @@ describe('one class on one date', () => {
     const before = api.getClasses.mock.calls.length;
     fireEvent.click(screen.getByRole('tab', { name: 'Classes' }));
     await waitFor(() => expect(api.getClasses.mock.calls.length).toBe(before + 1));
-    expect(lastSearch).toBe('');
+    expect(lastSearch).toBe('?view=list');
   });
 });
 

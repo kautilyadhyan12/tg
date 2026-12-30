@@ -7,7 +7,7 @@ import {
   isVisibleLines,
   isVisibleText,
 } from '@app/shared';
-import { onlineProblem, onlineRequest } from './classOnlineView';
+import { onlineNeedsLink, onlineProblem, onlineRequest } from './classOnlineView';
 import {
   MONTH_SHORT,
   WEEKDAYS,
@@ -640,6 +640,7 @@ export function weekLists(week) {
     weekStart: typeof week?.weekStart === 'string' ? week.weekStart : '',
     lastWeekStart: typeof week?.lastWeekStart === 'string' ? week.lastWeekStart : '',
     today: typeof week?.today === 'string' ? week.today : '',
+    nextClassDay: typeof week?.nextClassDay === 'string' ? week.nextClassDay : null,
     timezone: typeof week?.timezone === 'string' ? week.timezone : '',
     clockFormat: week?.clockFormat === '12h' ? '12h' : '24h',
   };
@@ -649,6 +650,42 @@ function shortDate(day) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (m === null) return '';
   return `${String(Number(m[3]))} ${MONTH_SHORT[Number(m[2]) - 1] ?? ''}`;
+}
+
+/** A class's days written on the calendar, soonest first; an ended time slot has none. */
+const daysAhead = (schedules) => schedules.flatMap((s) => (s.finished !== true && Array.isArray(s.nextDates) ? s.nextDates : [])).sort();
+
+/** The last day the Calendar can show: the last Sunday inside the days written, as the server's
+ *  `lastWeekStart` has it. '' with no day to count from. */
+function lastDayShown(today, horizonDays) {
+  if (!isDay(today)) return '';
+  const edge = addDays(today, horizonDays - 1);
+  return addDays(edge, -(isoWeekdayOfDay(edge) % 7));
+}
+
+/** WHICH TAB CLASSES OPENS ON with none asked for in the address (33d-ii): the Calendar once a class
+ *  has a day it can show, else Classes, where a class that starts later says when. `today` is the
+ *  business's own day. */
+export function openingView(lists, today) {
+  const last = lastDayShown(today, lists.horizonDays);
+  return lists.entries.some((entry) => daysAhead(entry.schedules).some((day) => last === '' || day <= last)) ? 'week' : 'list';
+}
+
+/** What a class's line says before it is opened: `3 time slots · Next: Mon 4 Jan`, or `1 time slot ·
+ *  Starts 8 Apr 2027` while none has started. `today` is the business's own day. `tone` is 'warn'
+ *  while the class is not on the calendar. The day alone, never a time: one day's class can have been
+ *  moved to another time. `link`: said when an online time slot still needs its link. */
+export function classLineWords(entry, today) {
+  const live = entry.schedules.filter((s) => s.finished !== true);
+  const link = live.some((s) => onlineNeedsLink(s)) ? 'Online class · no link yet' : null;
+  if (entry.schedules.length === 0) return { text: 'No time slots yet', tone: 'warn', link };
+  if (live.length === 0) return { text: 'Its time slots have ended', tone: 'warn', link };
+  const slots = live.length === 1 ? '1 time slot' : `${String(live.length)} time slots`;
+  const day = dayHeading(daysAhead(live).at(0));
+  if (day !== '') return { text: `${slots} · Next: ${whole(day)}`, tone: null, link };
+  const first = live.map((s) => s.startsOn).filter(isDay).sort().at(0);
+  const later = isDay(today) && first !== undefined && first > today;
+  return { text: later ? `${slots} · Starts ${whole(longDate(first))}` : slots, tone: null, link };
 }
 
 /** `21 – 27 Sep 2026`, `28 Sep – 4 Oct 2026`, or with both years when the week

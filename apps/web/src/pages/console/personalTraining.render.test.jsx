@@ -1145,11 +1145,12 @@ describe('came or no-show', () => {
     api.getPtWeek.mockImplementation((gymId, trainer, from) => Promise.resolve({ data: from === '2026-09-30' ? past : week([mayaSession()], { firstDay: '2026-09-09' }) }));
     open();
     await friday();
-    expect(screen.queryByText('Days that have passed are shown so you can mark who came.')).toBeNull();
+    expect(screen.queryByText(/Days that have passed are shown/)).toBeNull();
     const previous = screen.getByRole('button', { name: /Previous week/ });
     expect(previous.disabled).toBe(false);
     fireEvent.click(previous);
-    expect(await screen.findByText('Days that have passed are shown so you can mark who came.')).toBeTruthy();
+    // How far ahead sessions can be booked stays said beside it (33d-ii).
+    expect(await screen.findByText(/^Sessions can be booked up to .+\. Days that have passed are shown so you can mark who came\.$/)).toBeTruthy();
     expect(within(screen.getByTestId('pt-mark')).getByRole('button', { name: 'Mark that Maya Lopez came' })).toBeTruthy();
   });
 });
@@ -1224,7 +1225,7 @@ describe('Go to a date', () => {
     expect(api.getPtWeek.mock.calls.length).toBe(reads);
   });
 
-  it('a day outside it reads the week that starts on that day and opens it; days the page cannot show cannot be picked', async () => {
+  it('a day outside it reads the week that day is in and opens it; days the page cannot show cannot be picked', async () => {
     api.getPtWeek.mockImplementation((gymId, trainer, from) =>
       Promise.resolve({ data: from === '2026-10-20' ? laterWeek() : week([mayaSession()], { firstDay: '2026-09-09' }) }),
     );

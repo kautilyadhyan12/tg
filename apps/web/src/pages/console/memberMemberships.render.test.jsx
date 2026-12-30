@@ -378,7 +378,7 @@ describe('what the box draws', () => {
     expect(row.getByText('Gold Plus')).toBeTruthy();
     expect(row.getByText('Not set up')).toBeTruthy();
     expect(row.getByText('From your member list · Renews 13 October 2026')).toBeTruthy();
-    expect(row.getByText('This membership has no price here yet. Set it up in Memberships, and Leo Grant gets it.')).toBeTruthy();
+    expect(row.getByText('This membership is not on your price list. Set it up in Memberships, and Leo Grant gets it.')).toBeTruthy();
     expect(b.queryByText('No membership yet.')).toBeNull();
     // It is not a membership held here: nothing to mark paid, freeze or cancel.
     expect(row.queryByRole('button')).toBeNull();
@@ -419,7 +419,7 @@ describe('what the box draws', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([], false, { listed }));
     render(draw(ADA, 'Leo Grant', { managesTypes: false, membershipsTo: null }));
     const row = within((await boxSoon()).getByTestId('held-listed'));
-    expect(row.getByText('This membership has no price here yet. Once the owner sets it up, Leo Grant gets it.')).toBeTruthy();
+    expect(row.getByText('This membership is not on your price list. Once the owner sets it up, Leo Grant gets it.')).toBeTruthy();
     expect(row.queryByRole('link')).toBeNull();
     fireEvent(window, new Event('focus'));
     expect(orgService.getHeldMemberships).toHaveBeenCalledTimes(1);

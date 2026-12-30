@@ -82,7 +82,7 @@ import { saveFile } from './saveFile';
 import PlaceLink from '../../components/console/PlaceLink';
 import { afterImportSteps } from './membershipWordsView';
 import { ASK_CARDS_WORDS, billingElsewhereLine } from './paymentsView';
-import { canOpenPlace, membershipBoxTo } from './consolePlaces';
+import { canOpenPlace, membershipStepTo } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
 import MemberListImportLeavers from './MemberListImportLeavers';
 import MemberListMissing from './MemberListMissing';
@@ -606,7 +606,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
   const [done, setDone] = useState(null);
   // The list's membership names as they stand once the import is in: what is still to
   // do about them is said on the last screen, each with its button.
-  const [after, setAfter] = useState([]);
+  const [after, setAfter] = useState({ words: [], types: [] });
 
   // The page behind stays still, and the box takes the keyboard's focus.
   useEffect(() => {
@@ -772,7 +772,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     setWhy(null);
     setError(null);
     setDone(null);
-    setAfter([]);
+    setAfter({ words: [], types: [] });
     if (clearPaste) setPaste('');
   };
 
@@ -811,8 +811,8 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     // Somebody who may not open a member's page is refused the names, and reads no steps.
     Promise.resolve()
       .then(() => orgService.getMembershipWords(gymId))
-      .then((res) => setAfter(res.data.words))
-      .catch(() => setAfter([]));
+      .then((res) => setAfter({ words: res.data.words, types: res.data.types }))
+      .catch(() => setAfter({ words: [], types: [] }));
   };
 
   /** A refused Import: the numbers it carries go on screen, with its sentence. */
@@ -1452,7 +1452,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     );
   } else {
     const said = doneWords(done, words);
-    const steps = typeof gym?.slug === 'string' ? afterImportSteps(after, words) : [];
+    const steps = typeof gym?.slug === 'string' ? afterImportSteps(after.words, words, after.types) : [];
     const mayOpen = canOpenPlace(viewerPrivileges(gym), 'memberships');
     body = (
       <div className="text-center pt-6 pb-2" data-testid="member-import-done">
@@ -1479,7 +1479,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
               <div key={step.key} className="c-callout flex-col items-start">
                 <p className="c-s15 m-0">{step.text}</p>
                 {mayOpen ? (
-                  <PlaceLink to={membershipBoxTo(gym.slug, step.typeId, step.word)} className="c-btn c-btn-p">
+                  <PlaceLink to={membershipStepTo(gym.slug, step)} className="c-btn c-btn-p">
                     {step.button}
                   </PlaceLink>
                 ) : (

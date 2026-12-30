@@ -143,7 +143,7 @@ const BOOKED = {
 
 const drawScreen = () =>
   render(
-    <MemoryRouter initialEntries={['/console/iron-house/classes']}>
+    <MemoryRouter initialEntries={['/console/iron-house/classes?view=list']}>
       <Routes>
         <Route path="/console/:orgSlug/classes" element={<Classes />} />
       </Routes>
@@ -1427,7 +1427,7 @@ describe('opened from New (`?open=add`)', () => {
     drawAt('/console/iron-house/classes?open=add');
     expect(await screen.findByRole('heading', { name: 'Add class' })).toBeTruthy();
     expect(screen.getByPlaceholderText('Sunrise Yoga')).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?view=list'));
   });
 
   it('pressed again while the form is being filled in, keeps what was typed', async () => {
@@ -1435,7 +1435,7 @@ describe('opened from New (`?open=add`)', () => {
     await screen.findByRole('heading', { name: 'Add class' });
     fireEvent.change(screen.getByPlaceholderText('Sunrise Yoga'), { target: { value: 'Spin' } });
     fireEvent.click(screen.getByRole('link', { name: 'New, Add class again' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?view=list'));
     expect(screen.getByPlaceholderText('Sunrise Yoga').value).toBe('Spin');
   });
 
@@ -1455,7 +1455,7 @@ describe('opened from New (`?open=add`)', () => {
       data: { orgs: [{ ...ORG, staffRole: 'manager', privileges: ['members.read', 'attendance.read'] }], formerOrgs: [] },
     });
     drawAt('/console/iron-house/classes?open=add');
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?view=list'));
     expect(screen.queryByRole('heading', { name: 'Add class' })).toBeNull();
     expect(screen.queryByPlaceholderText('Sunrise Yoga')).toBeNull();
   });

@@ -631,7 +631,7 @@ d("personal training (real Postgres, two api instances)", { timeout: T }, () => 
     const tom = await listed(open, "Tom Week");
     made(await book(open, sam, tom, { minute: 660 }));
     const w = await week(open, open.owner, sam);
-    expect([w.today, w.from, w.to, w.lastDay, w.timezone, w.sessionMinutes]).toEqual([TODAY, TODAY, "2026-10-13", "2026-12-01", "Europe/London", 60]);
+    expect([w.today, w.from, w.to, w.lastDay, w.timezone, w.sessionMinutes]).toEqual([TODAY, "2026-10-05", "2026-10-11", "2026-12-01", "Europe/London", 60]);
     // It is 07:30: all four of today's are still to come.
     expect(dayOf(w, TODAY).free).toEqual([540, 600, 660, 720]);
     const friday = dayOf(w, FRIDAY);
@@ -654,10 +654,16 @@ d("personal training (real Postgres, two api instances)", { timeout: T }, () => 
     // gone by are read, to mark who came) and none of its times is free; one past the last
     // day ends on it.
     const firstWeek = await week(open, open.owner, sam, "2026-09-01");
-    expect([firstWeek.from, firstWeek.firstDay, firstWeek.days.flatMap((x) => x.free)]).toEqual(["2026-09-09", "2026-09-09", []]);
+    // Each is the Monday of the week that holds the day asked for (33d-ii).
+    expect([firstWeek.from, firstWeek.firstDay, firstWeek.days.flatMap((x) => x.free)]).toEqual(["2026-09-07", "2026-09-09", []]);
     const lastWeek = await week(open, open.owner, sam, "2027-01-01");
-    expect(lastWeek.from).toBe("2026-12-01");
-    expect(lastWeek.days.slice(1).flatMap((x) => x.free)).toEqual([]);
+    expect(lastWeek.from).toBe("2026-11-30");
+    expect(lastWeek.lastDay).toBe("2026-12-01");
+    expect(lastWeek.days.filter((x) => x.localDate > lastWeek.lastDay).flatMap((x) => x.free)).toEqual([]);
+    // Today's own week starts on its Monday, and nothing on a day gone by is free.
+    const thisWeek = await week(open, open.owner, sam);
+    expect([thisWeek.from, thisWeek.to, thisWeek.today]).toEqual(["2026-10-05", "2026-10-11", "2026-10-07"]);
+    expect(thisWeek.days.filter((x) => x.localDate < thisWeek.today).flatMap((x) => x.free)).toEqual([]);
   });
 
   it("the hour the clocks skip is never offered", async () => {

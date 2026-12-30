@@ -10,6 +10,10 @@ import {
 } from '../../components/console/ConsoleStates';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { intoView } from '../../components/console/intoView';
+import LineSearch from '../../components/console/LineSearch';
+import OpenLine from '../../components/console/OpenLine';
+import { SEARCH_PAST, lineMatches } from '../../components/console/lineMatches';
+import { useOpenLines } from '../../components/console/useOpenLines';
 import BookingRulesLine from '../../components/console/BookingRulesLine';
 import BookingsEndBox from '../../components/console/BookingsEndBox';
 import TrainerSessionsBox from '../../components/console/TrainerSessionsBox';
@@ -41,10 +45,12 @@ import {
   CLASS_COLOUR_CHOICES,
   canManageSchedule,
   classDraft,
+  classLineWords,
   classProblem,
   classRequest,
   classSwatch,
   emptyClassDraft,
+  openingView,
   peopleLine,
   repeatDatesLine,
   repeatDraft,
@@ -376,6 +382,11 @@ export default function Classes() {
   // Classes whose every time slot is listed, and whether every archived class is (one under the other).
   const [slotsAll, setSlotsAll] = useState([]);
   const [archivedAll, setArchivedAll] = useState(false);
+  // The classes whose line is open, what is typed in the search over them, and the class just added
+  // or restored: its line opens and says what is left to do.
+  const lines = useOpenLines();
+  const [query, setQuery] = useState('');
+  const [justIn, setJustIn] = useState(null);
 
   const adding = panel?.kind === 'add';
   const editingRepeat = panel?.kind === 'repeatEdit' ? panel.id : null;
@@ -384,7 +395,12 @@ export default function Classes() {
   const [reloadKey, setReloadKey] = useState(0);
   // Which tab, in the address so a reload or a shared link keeps it.
   const [searchParams, setSearchParams] = useSearchParams();
-  const view = searchParams.get('view') === 'week' ? 'week' : 'list';
+  const inAddress = searchParams.get('view');
+  const askedView = inAddress === 'week' || inAddress === 'list' ? inAddress : searchParams.get('open') === 'add' ? 'list' : null;
+  // With none asked for, decided once, by the first read of the timetable (`openingView`): a time slot
+  // added on the Classes tab never turns the page over.
+  const [firstView, setFirstView] = useState(null);
+  const view = askedView ?? firstView ?? (failed === null ? null : 'list');
   // A button on another page opens the Calendar on the week of one day (`&week=`).
   const startDay = dayOrNull(searchParams.get('week'));
 
@@ -404,6 +420,8 @@ export default function Classes() {
       .then((res) => {
         if (!live) return;
         setTimetable(res.data);
+        const read = timetableLists(res.data);
+        setFirstView((was) => was ?? openingView(read, gymToday(read.timezone)));
         setFailed(null);
         setLoading(false);
       })
@@ -415,10 +433,10 @@ export default function Classes() {
     return () => {
       live = false;
     };
-    // `view` is here so the list is read again every time it is shown — by the
+    // `askedView` is here so the list is read again every time it is shown — by the
     // tab or by the browser's Back — since a date changed on the calendar moves
     // what its time slot shows next.
-  }, [gymId, reloadKey, view]);
+  }, [gymId, reloadKey, askedView]);
 
   // The coach list is a separate, optional read: somebody who may set the
   // timetable need not hold `staff.manage`, and its 403 is not this screen's
@@ -475,6 +493,8 @@ export default function Classes() {
       (was) => {
         const params = new URLSearchParams(was);
         params.delete('open');
+        // The new class is on the Classes tab, where its time slots are added.
+        if (opening === 'add') params.set('view', 'list');
         return params;
       },
       { replace: true },
@@ -531,6 +551,24 @@ export default function Classes() {
     }
   };
 
+  // Add a class or bring one back: its line opens, with what is left to do said on it, whatever was typed
+  // in the search. True when saved.
+  const runIn = async (key, call, text) => {
+    const before = new Set(lists.entries.map((entry) => entry.type.id));
+    let made = null;
+    const saved = await run(key, async () => {
+      const res = await call();
+      made = timetableLists(res.data).entries.find((entry) => !before.has(entry.type.id)) ?? null;
+      return res;
+    });
+    if (saved && made !== null) {
+      setQuery('');
+      lines.setOpen(made.type.id, true);
+      setJustIn({ id: made.type.id, text });
+    }
+    return saved;
+  };
+
   // Archive a class or cancel a time slot. People booked on what would go are a
   // question, in the middle, and `confirmBookings` is its answer.
   const endOrAsk = async (key, call) => {
@@ -556,7 +594,7 @@ export default function Classes() {
   const saveNew = async () => {
     const body = classRequest(addDraft);
     if (body === null) return;
-    if (await run('add', () => orgService.createClass(gymId, body))) {
+    if (await runIn('add', () => orgService.createClass(gymId, body), 'Added. Now add its time slots: the days and times it runs.')) {
       setPanel(null);
       setAddDraft(emptyClassDraft());
     }
@@ -695,11 +733,15 @@ export default function Classes() {
 
   const showView = (next) => {
     if (next === view) return;
-    setSearchParams(next === 'week' ? { view: 'week' } : {});
+    setSearchParams({ view: next });
   };
   const weekShown = view === 'week' && allowed;
 
   const listReady = !loading && failed === null;
+  const searchable = lists.entries.length > SEARCH_PAST;
+  const shownEntries = searchable
+    ? lists.entries.filter(({ type, schedules }) => lineMatches([type.name, type.description, type.coachName, ...schedules.map((s) => s.coachName)], query))
+    : lists.entries;
   // The page's one main button, top right (spec Part 3 §17.2 rule 1); from the Calendar it
   // opens the panel on the Classes tab.
   const showAdd = !locked && !adding && (weekShown || listReady);
@@ -999,344 +1041,385 @@ export default function Classes() {
             </section>
           ) : null}
 
-          {/* Two columns on a wide screen, as drawn; one below 1280 px, where two would
-              leave a class too narrow for its three buttons. */}
-          {lists.entries.length === 0 && lists.archived.length === 0 ? null : (
-            <div className="grid gap-5 md:gap-6 xl:grid-cols-2 items-start">
-              {lists.entries.map((entry) => {
-                const type = entry.type;
-                const swatch = classSwatch(type.colour);
-                const archiveKey = `archive:${type.id}`;
-                const archiveEnds = endAsk?.key === archiveKey ? endAsk.ending : null;
-                const asking = confirming === archiveKey || archiveEnds !== null;
-                const bulkSlots = bulkEditSlots(entry.schedules, today, lists.horizonDays);
-                const allSlots = slotsAll.includes(type.id);
-                return (
-                  <section
-                    key={type.id}
-                    className="c-card relative overflow-hidden flex flex-col gap-4 py-5 pr-5 pl-[25px] md:py-6 md:pr-6 md:pl-[29px] min-w-0"
-                    aria-label={type.name}
-                  >
-                    {/* The class's own colour down its edge, as its classes carry
-                        it on the Calendar (Kd, RULINGS 2026-09-23). */}
-                    {swatch === null ? null : (
-                      <span
-                        aria-hidden="true"
-                        data-testid="class-colour"
-                        className="absolute left-0 top-0 bottom-0 w-[5px]"
-                        style={{ background: swatch }}
-                      />
-                    )}
-                    {/* The class's buttons sit beside its name where both fit, and under it otherwise, never squeezing
-                        its description into a narrow column. */}
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex flex-col gap-1 min-w-0" style={{ flex: '1 1 220px' }}>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="c-h2">{type.name}</h2>
-                          {type.openGym ? <span className="c-tag c-tag-plain">{openSessionName(org?.orgType)}</span> : null}
-                        </div>
-                        {type.description === null || type.description === '' ? null : (
-                          <p className="c-s14 c-t2">{type.description}</p>
-                        )}
-                      </div>
-                      {/* Buttons for the class, words for its time slots, so the
-                          two levels never look alike. */}
-                      {locked || asking ? null : (
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const start = classDraft(type);
-                              setEditDraft(start);
-                              openPanel('edit', type.id, start);
-                            }}
-                            aria-label={`Edit ${type.name}`}
-                            className="c-btn c-btn-sm c-btn-s"
-                          >
-                            <Pencil aria-hidden="true" className="w-4 h-4" />
-                            Edit class
-                          </button>
-                          {bulkSlots.length >= 2 ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const start = bulkEditDraft(bulkSlots, today);
-                                setBulkState(start);
-                                openPanel('bulk', type.id, start);
-                              }}
-                              aria-label={`Bulk edit the time slots of ${type.name}`}
-                              className="c-btn c-btn-sm c-btn-s"
-                            >
-                              Bulk edit
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOnlineFor(null);
-                              setConfirming(`archive:${type.id}`);
-                            }}
-                            disabled={busy !== null}
-                            aria-label={`Archive ${type.name}`}
-                            className="c-btn c-btn-sm c-btn-s"
-                          >
-                            {busy === `archive:${type.id}` ? (
-                              <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <Archive aria-hidden="true" className="w-4 h-4" />
-                            )}
-                            Archive
-                          </button>
-                        </div>
+          {/* A line for each class, opening in place for everything it has (33d-ii). */}
+          {lists.entries.length === 0 ? null : (
+            <section className="c-card p-4 md:p-6 flex flex-col gap-4 min-w-0" aria-label="Your classes">
+              {searchable ? <LineSearch label="Search your classes" value={query} onChange={setQuery} /> : null}
+              {shownEntries.length === 0 ? (
+                <p className="c-s15 c-t2 m-0" role="status">
+                  No classes match.
+                </p>
+              ) : null}
+              <div className="flex flex-col gap-2 min-w-0">
+                {shownEntries.map((entry) => {
+                  const type = entry.type;
+                  const words = classLineWords(entry, today);
+                  const isOpen = lines.isOpen(type.id, lists.entries.length);
+                  const inside = `class-${type.id}`;
+                  const swatch = classSwatch(type.colour);
+                  const archiveKey = `archive:${type.id}`;
+                  const archiveEnds = endAsk?.key === archiveKey ? endAsk.ending : null;
+                  const asking = confirming === archiveKey || archiveEnds !== null;
+                  // A time slot's own question is inside: the closed line says it waits.
+                  const slotAsks = entry.schedules.some((s) => confirming === `stop:${s.id}` || endAsk?.key === `stop:${s.id}`);
+                  const bulkSlots = bulkEditSlots(entry.schedules, today, lists.horizonDays);
+                  const allSlots = slotsAll.includes(type.id);
+                  return (
+                    <section
+                      key={type.id}
+                      className="c-item c-item-line relative overflow-hidden"
+                      style={{ paddingLeft: 17 }}
+                      aria-label={type.name}
+                      data-class-row={type.id}
+                    >
+                      {/* The class's own colour down its edge, as its classes carry
+                          it on the Calendar (Kd, RULINGS 2026-09-23). */}
+                      {swatch === null ? null : (
+                        <span
+                          aria-hidden="true"
+                          data-testid="class-colour"
+                          className="absolute left-0 top-0 bottom-0 w-[5px]"
+                          style={{ background: swatch }}
+                        />
                       )}
-                    </div>
-
-                    {archiveEnds !== null ? (
-                      <BookingsEndBox
-                        gymId={gymId}
-                        ending={archiveEnds}
-                        scope={{ by: 'class', id: type.id }}
-                        kind="class"
-                        sub={type.name}
-                        clockFormat={lists.clockFormat}
-                        busy={busy !== null}
-                        onCancel={() => setEndAsk(null)}
-                        onConfirm={() =>
-                          void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id, endingMark(archiveEnds)))
+                      <OpenLine
+                        open={isOpen}
+                        onToggle={() => lines.setOpen(type.id, !isOpen)}
+                        panelId={inside}
+                        name={type.name}
+                        level="h2"
+                        beside
+                        tags={type.openGym ? <span className="c-tag c-tag-plain">{openSessionName(org?.orgType)}</span> : null}
+                        sub={
+                          // Open, a class with no time slots says so under Time slots.
+                          isOpen && entry.schedules.length === 0 ? null : (
+                            <>
+                              <span style={{ color: words.tone === 'warn' ? 'var(--warn)' : undefined }}>{words.text}</span>
+                              {words.link === null || isOpen ? null : <span style={{ color: 'var(--warn)' }}>{` · ${words.link}`}</span>}
+                              {!slotAsks || isOpen ? null : <span style={{ color: 'var(--warn)' }}> · Cancel a time slot? Open to answer</span>}
+                            </>
+                          )
                         }
                       />
-                    ) : null}
-                    {asking && archiveEnds === null ? (
-                      <div className="c-callout c-cls-ask" ref={intoView}>
-                        <ConfirmInline
-                          question={`Archive ${type.name}? Its time slots are cancelled and its upcoming classes come off the calendar. You can restore the class later and add its time slots again.`}
-                          confirmLabel="Archive"
-                          cancelLabel="Keep it"
-                          busy={busy !== null}
-                          newLook
-                          onCancel={() => setConfirming(null)}
-                          onConfirm={() => {
-                            setConfirming(null);
-                            void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id));
-                          }}
-                        />
-                      </div>
-                    ) : null}
-
-                    <div className="flex flex-col gap-2 min-w-0">
-                      <span className="c-s14 c-w6 c-t2">Time slots</span>
-                      {entry.schedules.length === 0 ? <p className="c-s14 c-t2">No time slots yet.</p> : null}
-                      <div className={entry.schedules.length > SLOTS_FIRST ? 'c-cls-many flex flex-col gap-2' : 'flex flex-col gap-2'}>
-                        {entry.schedules.map((schedule, index) => {
-                          const days = weekdayLine(schedule.weekdays);
-                          const startsAt = clockLabel(schedule.startMinute, lists.clockFormat);
-                          const stopKey = `stop:${schedule.id}`;
-                          const stopEnds = endAsk?.key === stopKey ? endAsk.ending : null;
-                          const askingThis = confirming === stopKey || stopEnds !== null;
-                          const onlineThis = onlineFor === schedule.id;
-                          const online = onlineLine(schedule);
-                          const later = index >= SLOTS_FIRST && !allSlots;
-                          return (
-                            <div key={schedule.id} className={later ? 'c-cls-slot c-cls-later' : 'c-cls-slot'} data-testid="class-slot">
-                              <div className="flex flex-col gap-3">
-                                <div className="min-w-0 flex items-start gap-2.5 md:gap-3">
-                                  <Clock
-                                    aria-hidden="true"
-                                    className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                                    style={{ color: swatch ?? 'var(--t3)' }}
-                                  />
-                                  <div className="min-w-0 flex flex-col gap-0.5">
-                                    <div className="c-s15 c-w6 c-t1">
-                                      {days} ·{' '}
-                                      {/* The time range never breaks across lines. */}
-                                      <span className="whitespace-nowrap">
-                                        {timeRange(schedule.startMinute, schedule.minutes, lists.clockFormat)}
-                                      </span>
-                                    </div>
-                                    <div className="c-s14 c-t2">{peopleLine(schedule)}</div>
-                                    {online === '' ? null : (
-                                      <div className="c-s14 c-w5" style={{ color: onlineNeedsLink(schedule) ? 'var(--warn)' : 'var(--t2)' }}>
-                                        {online}
-                                      </div>
-                                    )}
-                                    {editingRepeat === schedule.id ? null : (
-                                      <div className="c-s14 c-t2">{repeatDatesLine(schedule)}</div>
-                                    )}
-                                  </div>
-                                </div>
-                                {locked || askingThis || onlineThis ? null : (
-                                  <div className="flex flex-wrap items-center gap-2 pl-7">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setConfirming(null);
-                                        setOnlineFor(schedule.id);
-                                      }}
-                                      disabled={busy !== null}
-                                      aria-label={`${onlineButton(schedule)}: the ${days} ${startsAt} time slot of ${type.name}`}
-                                      className="c-btn c-btn-s c-btn-sm"
-                                    >
-                                      {onlineButton(schedule)}
-                                    </button>
-                                    {/* No date is left to change an ended time slot from. */}
-                                    {slotEditable(schedule, editBounds(schedule)) ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const start = repeatEditDraft(schedule, editBounds(schedule));
-                                          setRepeatEditState(start);
-                                          openPanel('repeatEdit', schedule.id, start);
-                                        }}
-                                        aria-label={`Edit the ${days} ${startsAt} time slot of ${type.name}`}
-                                        className="c-btn c-btn-s c-btn-sm"
-                                      >
-                                        Edit
-                                      </button>
-                                    ) : null}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setOnlineFor(null);
-                                        setConfirming(`stop:${schedule.id}`);
-                                      }}
-                                      disabled={busy !== null}
-                                      aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
-                                      className="c-btn c-btn-d c-btn-sm"
-                                    >
-                                      {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel time slot'}
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-
-                              {onlineThis ? (
-                                <OnlineBox
-                                  key={`online:${schedule.id}`}
-                                  holder={schedule}
-                                  kind="slot"
-                                  country={org.country ?? null}
-                                  busy={busy === `online:${schedule.id}`}
-                                  onSave={(body) => run(`online:${schedule.id}`, () => orgService.setClassRepeatOnline(gymId, schedule.id, body))}
-                                  onClose={() => setOnlineFor(null)}
-                                  readAffected={() => orgService.getClassRepeatOnline(gymId, schedule.id)}
-                                />
-                              ) : null}
-
-                              {stopEnds !== null ? (
-                                <BookingsEndBox
-                                  gymId={gymId}
-                                  ending={stopEnds}
-                                  scope={{ by: 'slot', id: schedule.id }}
-                                  kind="slot"
-                                  sub={`${type.name} · ${days} ${startsAt}`}
-                                  clockFormat={lists.clockFormat}
-                                  busy={busy !== null}
-                                  onCancel={() => setEndAsk(null)}
-                                  onConfirm={() =>
-                                    void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id, endingMark(stopEnds)))
-                                  }
-                                />
-                              ) : askingThis ? (
-                                <div className="c-callout c-cls-ask" ref={intoView}>
-                                  <ConfirmInline
-                                    question={`Cancel the ${days} ${startsAt} time slot? Its upcoming classes come off the calendar.`}
-                                    confirmLabel="Cancel time slot"
-                                    cancelLabel="Keep it"
-                                    busy={busy !== null}
-                                    newLook
-                                    onCancel={() => setConfirming(null)}
-                                    onConfirm={() => {
-                                      setConfirming(null);
-                                      void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id));
-                                    }}
-                                  />
-                                </div>
-                              ) : null}
+                      {/* Asked about the class itself, so it stays while the line is closed. */}
+                      {asking ? (
+                        <div className="pt-1 pb-2 md:pl-7">
+                          {archiveEnds !== null ? (
+                            <BookingsEndBox
+                              gymId={gymId}
+                              ending={archiveEnds}
+                              scope={{ by: 'class', id: type.id }}
+                              kind="class"
+                              sub={type.name}
+                              clockFormat={lists.clockFormat}
+                              busy={busy !== null}
+                              onCancel={() => setEndAsk(null)}
+                              onConfirm={() =>
+                                void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id, endingMark(archiveEnds)))
+                              }
+                            />
+                          ) : (
+                            <div className="c-callout c-cls-ask" ref={intoView}>
+                              <ConfirmInline
+                                question={`Archive ${type.name}? Its time slots are cancelled and its upcoming classes come off the calendar. You can restore the class later and add its time slots again.`}
+                                confirmLabel="Archive"
+                                cancelLabel="Keep it"
+                                busy={busy !== null}
+                                newLook
+                                onCancel={() => setConfirming(null)}
+                                onConfirm={() => {
+                                  setConfirming(null);
+                                  void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id));
+                                }}
+                              />
                             </div>
-                          );
-                        })}
-                      </div>
-                      {entry.schedules.length > SLOTS_FIRST && !allSlots ? (
-                        <button
-                          type="button"
-                          onClick={() => setSlotsAll([...slotsAll, type.id])}
-                          className="c-btn c-btn-link c-cls-all self-start"
-                        >
-                          View all {entry.schedules.length} time slots
-                        </button>
+                          )}
+                        </div>
                       ) : null}
-
-                      {locked || repeatFor === type.id ? null : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            // Filled in from the class's defaults, here and nowhere
-                            // else (Kd, RULINGS 2026-09-22).
-                            const start = repeatDraft(type, today);
-                            setRepeatDraftState(start);
-                            openPanel('repeat', type.id, start);
-                          }}
-                          className="c-btn c-btn-s c-btn-sm self-start mt-1"
-                        >
-                          <Plus aria-hidden="true" className="w-4 h-4" />
-                          Add time slot
-                        </button>
-                      )}
-                    </div>
-                  </section>
-                );
-              })}
-
-              {lists.archived.length === 0 ? null : (
-                <section className="c-card flex flex-col min-w-0" aria-label="Archived classes" data-testid="archived-classes">
-                  <div className="flex items-center justify-between gap-3 px-5 pt-5 md:px-6 md:pt-6">
-                    <h2 className="c-h2">Archived classes</h2>
-                    {/* The gym's real total, not the length of the page. */}
-                    <span className="c-count">{lists.archivedTotal}</span>
-                  </div>
-                  {archivedNote === null ? null : (
-                    <p className="c-s14 c-t2 px-5 md:px-6 pt-1" data-testid="archived-page">
-                      {archivedNote} Older ones can&apos;t be shown here yet.
-                    </p>
-                  )}
-                  <div className={lists.archived.length > ARCHIVED_FIRST ? 'c-cls-many mt-3' : 'mt-3'}>
-                    {lists.archived.map((type, index) => (
-                      <div
-                        key={type.id}
-                        className={`${index >= ARCHIVED_FIRST && !archivedAll ? 'c-cls-later ' : ''}flex items-center justify-between gap-3 min-h-11 py-1 px-5 md:px-6`}
-                        style={{ borderTop: '1px solid var(--line)' }}
-                      >
-                        <span className="c-s15 c-t2 min-w-0" style={{ overflowWrap: 'anywhere' }}>{type.name}</span>
-                        {/* Restore takes nothing away, so it asks nothing (Kd,
-                            2026-09-22, Mindbody's behaviour). */}
-                        {locked ? null : (
-                          <button
-                            type="button"
-                            onClick={() => void run(`restore:${type.id}`, () => orgService.restoreClass(gymId, type.id))}
-                            disabled={busy !== null}
-                            aria-label={`Restore ${type.name}`}
-                            className="c-btn c-btn-s c-btn-sm flex-shrink-0"
-                          >
-                            {busy === `restore:${type.id}` ? (
-                              <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <RotateCcw aria-hidden="true" className="w-4 h-4" />
+                      <div id={inside} hidden={!isOpen}>
+                        <div className="flex flex-col gap-4 min-w-0 pt-1 pb-2 md:pl-7">
+                          {justIn?.id === type.id && entry.schedules.length === 0 ? (
+                            <p role="status" className="c-s15 m-0" style={{ color: 'var(--good)' }} ref={intoView}>
+                              {justIn.text}
+                            </p>
+                          ) : null}
+                          {/* The class's buttons sit beside its description where both fit, and under it otherwise, never
+                              squeezing it into a narrow column. */}
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            {type.description === null || type.description === '' ? null : (
+                              <p className="c-s14 c-t2 m-0 min-w-0" style={{ flex: '1 1 220px', overflowWrap: 'anywhere' }}>{type.description}</p>
                             )}
-                            Restore
-                          </button>
-                        )}
+                            {/* Buttons for the class, words for its time slots, so the
+                                two levels never look alike. */}
+                            {locked || asking ? null : (
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const start = classDraft(type);
+                                    setEditDraft(start);
+                                    openPanel('edit', type.id, start);
+                                  }}
+                                  aria-label={`Edit ${type.name}`}
+                                  className="c-btn c-btn-sm c-btn-s"
+                                >
+                                  <Pencil aria-hidden="true" className="w-4 h-4" />
+                                  Edit class
+                                </button>
+                                {bulkSlots.length >= 2 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const start = bulkEditDraft(bulkSlots, today);
+                                      setBulkState(start);
+                                      openPanel('bulk', type.id, start);
+                                    }}
+                                    aria-label={`Bulk edit the time slots of ${type.name}`}
+                                    className="c-btn c-btn-sm c-btn-s"
+                                  >
+                                    Bulk edit
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOnlineFor(null);
+                                    setConfirming(`archive:${type.id}`);
+                                  }}
+                                  disabled={busy !== null}
+                                  aria-label={`Archive ${type.name}`}
+                                  className="c-btn c-btn-sm c-btn-s"
+                                >
+                                  {busy === `archive:${type.id}` ? (
+                                    <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Archive aria-hidden="true" className="w-4 h-4" />
+                                  )}
+                                  Archive
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-col gap-2 min-w-0">
+                            <span className="c-s14 c-w6 c-t2">Time slots</span>
+                            {entry.schedules.length === 0 ? <p className="c-s14 c-t2">No time slots yet.</p> : null}
+                            <div className={entry.schedules.length > SLOTS_FIRST ? 'c-cls-many c-cls-slots' : 'c-cls-slots'}>
+                              {entry.schedules.map((schedule, index) => {
+                                const days = weekdayLine(schedule.weekdays);
+                                const startsAt = clockLabel(schedule.startMinute, lists.clockFormat);
+                                const stopKey = `stop:${schedule.id}`;
+                                const stopEnds = endAsk?.key === stopKey ? endAsk.ending : null;
+                                const askingThis = confirming === stopKey || stopEnds !== null;
+                                const onlineThis = onlineFor === schedule.id;
+                                const online = onlineLine(schedule);
+                                const later = index >= SLOTS_FIRST && !allSlots;
+                                return (
+                                  <div key={schedule.id} className={later ? 'c-cls-slot c-cls-later' : 'c-cls-slot'} data-testid="class-slot">
+                                    <div className="flex flex-col gap-3">
+                                      <div className="min-w-0 flex items-start gap-2.5 md:gap-3">
+                                        <Clock
+                                          aria-hidden="true"
+                                          className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
+                                          style={{ color: swatch ?? 'var(--t3)' }}
+                                        />
+                                        <div className="min-w-0 flex flex-col gap-0.5">
+                                          <div className="c-s15 c-w6 c-t1">
+                                            {days} ·{' '}
+                                            {/* The time range never breaks across lines. */}
+                                            <span className="whitespace-nowrap">
+                                              {timeRange(schedule.startMinute, schedule.minutes, lists.clockFormat)}
+                                            </span>
+                                          </div>
+                                          <div className="c-s14 c-t2">{peopleLine(schedule)}</div>
+                                          {online === '' ? null : (
+                                            <div className="c-s14 c-w5" style={{ color: onlineNeedsLink(schedule) ? 'var(--warn)' : 'var(--t2)' }}>
+                                              {online}
+                                            </div>
+                                          )}
+                                          {editingRepeat === schedule.id ? null : (
+                                            <div className="c-s14 c-t2">{repeatDatesLine(schedule)}</div>
+                                          )}
+                                        </div>
+                                      </div>
+                                      {locked || askingThis || onlineThis ? null : (
+                                        <div className="flex flex-wrap items-center gap-2 pl-7">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setConfirming(null);
+                                              setOnlineFor(schedule.id);
+                                            }}
+                                            disabled={busy !== null}
+                                            aria-label={`${onlineButton(schedule)}: the ${days} ${startsAt} time slot of ${type.name}`}
+                                            className="c-btn c-btn-s c-btn-sm"
+                                          >
+                                            {onlineButton(schedule)}
+                                          </button>
+                                          {/* No date is left to change an ended time slot from. */}
+                                          {slotEditable(schedule, editBounds(schedule)) ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const start = repeatEditDraft(schedule, editBounds(schedule));
+                                                setRepeatEditState(start);
+                                                openPanel('repeatEdit', schedule.id, start);
+                                              }}
+                                              aria-label={`Edit the ${days} ${startsAt} time slot of ${type.name}`}
+                                              className="c-btn c-btn-s c-btn-sm"
+                                            >
+                                              Edit
+                                            </button>
+                                          ) : null}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setOnlineFor(null);
+                                              setConfirming(`stop:${schedule.id}`);
+                                            }}
+                                            disabled={busy !== null}
+                                            aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
+                                            className="c-btn c-btn-d c-btn-sm"
+                                          >
+                                            {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel time slot'}
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {onlineThis ? (
+                                      <OnlineBox
+                                        key={`online:${schedule.id}`}
+                                        holder={schedule}
+                                        kind="slot"
+                                        country={org.country ?? null}
+                                        busy={busy === `online:${schedule.id}`}
+                                        onSave={(body) => run(`online:${schedule.id}`, () => orgService.setClassRepeatOnline(gymId, schedule.id, body))}
+                                        onClose={() => setOnlineFor(null)}
+                                        readAffected={() => orgService.getClassRepeatOnline(gymId, schedule.id)}
+                                      />
+                                    ) : null}
+
+                                    {stopEnds !== null ? (
+                                      <BookingsEndBox
+                                        gymId={gymId}
+                                        ending={stopEnds}
+                                        scope={{ by: 'slot', id: schedule.id }}
+                                        kind="slot"
+                                        sub={`${type.name} · ${days} ${startsAt}`}
+                                        clockFormat={lists.clockFormat}
+                                        busy={busy !== null}
+                                        onCancel={() => setEndAsk(null)}
+                                        onConfirm={() =>
+                                          void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id, endingMark(stopEnds)))
+                                        }
+                                      />
+                                    ) : askingThis ? (
+                                      <div className="c-callout c-cls-ask" ref={intoView}>
+                                        <ConfirmInline
+                                          question={`Cancel the ${days} ${startsAt} time slot? Its upcoming classes come off the calendar.`}
+                                          confirmLabel="Cancel time slot"
+                                          cancelLabel="Keep it"
+                                          busy={busy !== null}
+                                          newLook
+                                          onCancel={() => setConfirming(null)}
+                                          onConfirm={() => {
+                                            setConfirming(null);
+                                            void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id));
+                                          }}
+                                        />
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            {entry.schedules.length > SLOTS_FIRST && !allSlots ? (
+                              <button
+                                type="button"
+                                onClick={() => setSlotsAll([...slotsAll, type.id])}
+                                className="c-btn c-btn-link c-cls-all self-start"
+                              >
+                                View all {entry.schedules.length} time slots
+                              </button>
+                            ) : null}
+
+                            {locked || repeatFor === type.id ? null : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  // Filled in from the class's defaults, here and nowhere
+                                  // else (Kd, RULINGS 2026-09-22).
+                                  const start = repeatDraft(type, today);
+                                  setRepeatDraftState(start);
+                                  openPanel('repeat', type.id, start);
+                                }}
+                                className="c-btn c-btn-s c-btn-sm self-start mt-1"
+                              >
+                                <Plus aria-hidden="true" className="w-4 h-4" />
+                                Add time slot
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                  {lists.archived.length > ARCHIVED_FIRST && !archivedAll ? (
-                    <button type="button" onClick={() => setArchivedAll(true)} className="c-btn c-btn-link c-cls-all self-start mx-5 md:mx-6 mt-1">
-                      View all {lists.archived.length} archived classes
-                    </button>
-                  ) : null}
-                  <div className="pb-3" />
-                </section>
+                    </section>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {lists.archived.length === 0 ? null : (
+            <section className="c-card flex flex-col min-w-0" aria-label="Archived classes" data-testid="archived-classes">
+              <div className="flex items-center justify-between gap-3 px-5 pt-5 md:px-6 md:pt-6">
+                <h2 className="c-h2">Archived classes</h2>
+                {/* The gym's real total, not the length of the page. */}
+                <span className="c-count">{lists.archivedTotal}</span>
+              </div>
+              {archivedNote === null ? null : (
+                <p className="c-s14 c-t2 px-5 md:px-6 pt-1" data-testid="archived-page">
+                  {archivedNote} Older ones can&apos;t be shown here yet.
+                </p>
               )}
-            </div>
+              <div className={lists.archived.length > ARCHIVED_FIRST ? 'c-cls-many mt-3' : 'mt-3'}>
+                {lists.archived.map((type, index) => (
+                  <div
+                    key={type.id}
+                    className={`${index >= ARCHIVED_FIRST && !archivedAll ? 'c-cls-later ' : ''}flex items-center justify-between gap-3 min-h-11 py-1 px-5 md:px-6`}
+                    style={{ borderTop: '1px solid var(--line)' }}
+                  >
+                    <span className="c-s15 c-t2 min-w-0" style={{ overflowWrap: 'anywhere' }}>{type.name}</span>
+                    {/* Restore takes nothing away, so it asks nothing (Kd,
+                        2026-09-22, Mindbody's behaviour). */}
+                    {locked ? null : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runIn(`restore:${type.id}`, () => orgService.restoreClass(gymId, type.id), 'Restored. Add its time slots again to put it back on the calendar.')
+                        }
+                        disabled={busy !== null}
+                        aria-label={`Restore ${type.name}`}
+                        className="c-btn c-btn-s c-btn-sm flex-shrink-0"
+                      >
+                        {busy === `restore:${type.id}` ? (
+                          <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <RotateCcw aria-hidden="true" className="w-4 h-4" />
+                        )}
+                        Restore
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {lists.archived.length > ARCHIVED_FIRST && !archivedAll ? (
+                <button type="button" onClick={() => setArchivedAll(true)} className="c-btn c-btn-link c-cls-all self-start mx-5 md:mx-6 mt-1">
+                  View all {lists.archived.length} archived classes
+                </button>
+              ) : null}
+              <div className="pb-3" />
+            </section>
           )}
         </>
       ) : null}

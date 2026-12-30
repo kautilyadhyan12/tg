@@ -100,8 +100,8 @@ export function listedRow(listed, name, managesTypes = true) {
       tag: 'Not set up',
       from: withDay('From your member list'),
       note: managesTypes
-        ? `This membership has no price here yet. Set it up in Memberships, and ${name} gets it.`
-        : `This membership has no price here yet. Once the owner sets it up, ${name} gets it.`,
+        ? `This membership is not on your price list. Set it up in Memberships, and ${name} gets it.`
+        : `This membership is not on your price list. Once the owner sets it up, ${name} gets it.`,
       // The note names the Memberships page: the screen puts a button to it underneath.
       toMemberships: managesTypes,
     };

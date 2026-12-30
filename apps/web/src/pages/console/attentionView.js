@@ -114,6 +114,19 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       to: `${base}#${OVERVIEW_BOX.appPayments}`,
     });
   }
+  // On the member list, not on their pages: Members says which, each with its button (33d-ii).
+  if ((a.membershipsToGive?.count ?? 0) > 0) {
+    lines.push({
+      key: 'memberships-to-give',
+      count: a.membershipsToGive.count,
+      tone: 'warn',
+      title: plural(a.membershipsToGive.count, 'membership to give', 'memberships to give'),
+      note: a.membershipsToGive.count === 1 ? `On your ${words.person} list, not on their page yet` : `On your ${words.person} list, not on their pages yet`,
+      money: null,
+      button: 'View',
+      to: `${base}/members`,
+    });
+  }
   if (a.atRisk !== null && a.atRisk.count > 0) {
     lines.push({
       key: 'at-risk',

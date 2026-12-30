@@ -554,6 +554,9 @@ export const gymClassWeekResponseSchema = z
     weekStart: classDaySchema,
     lastWeekStart: classDaySchema,
     sessions: z.array(gymClassSessionSchema),
+    /** For a week with nothing on it: the first day after it with a class still to come, inside the
+     *  weeks the screen can show. Null for none, and for a week that has any. */
+    nextClassDay: classDaySchema.nullable().default(null),
   })
   .strict();
 export type GymClassWeekResponse = z.infer<typeof gymClassWeekResponseSchema>;

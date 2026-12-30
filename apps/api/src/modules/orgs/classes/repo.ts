@@ -1733,6 +1733,8 @@ export interface ClassWeekRow {
   weekStart: string;
   lastWeekStart: string;
   sessions: ClassSessionRow[];
+  /** Asked only of a week with nothing on it. */
+  nextClassDay: string | null;
 }
 
 /** The week holding `week` (the gym's today when null), Monday to Sunday in the
@@ -1819,7 +1821,19 @@ export async function readWeek(
       AND x.local_date BETWEEN ${gym.week_start}::date AND ${gym.week_start}::date + 6
     ORDER BY x.local_date, x.local_start_minute, lower(t.name), x.id`;
 
+  const [next] =
+    rows.length > 0
+      ? []
+      : await sql<{ day: string | null }[]>`
+          SELECT min(x.local_date)::text AS day
+          FROM gym_class_sessions x
+          WHERE x.gym_id = ${gymId}
+            AND x.status = 'scheduled'
+            AND x.starts_at > ${opts.now}
+            AND x.local_date BETWEEN ${gym.week_start}::date + 7 AND ${gym.last_week_start}::date + 6`;
+
   return {
+    nextClassDay: next?.day ?? null,
     timezone: gym.timezone,
     clockFormat: gym.clock_format,
     today: gym.today,

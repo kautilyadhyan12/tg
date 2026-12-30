@@ -8670,6 +8670,34 @@ stands.
 - **A panel is titled with its button's words, and its second button is "Cancel"**; one that only shows or lists keeps
   "Close". Taking away a time slot or a session is named whole, "Cancel time slot", so the two are never confused.
 
+### 17.14 Lists as lines, and the weeks (33d-ii, 2026-12-29)
+
+Where this differs from §13.3, §13.5, §17.5 and §18, this stands. Nothing a card had is gone: it is on its line, or inside it.
+
+- **A line that opens** (`OpenLine`, `useOpenLines`): a class, a membership. Pressing anywhere on it opens it in place; its name is the
+  button the keys use, and a button on the line keeps its own press. What needs somebody (a class with no time slots, an online class with
+  no link, a membership's people to give it to, a question just asked) shows while it is closed. A list of one starts open.
+- **A search box** over a list of lines past ten (`LineSearch`, `lineMatches.js`): every word typed is somewhere on the line, in its
+  description or its coach. It asks the server nothing.
+- **Classes.** A class's line has its colour, name, how many time slots it has and its next day; opened, everything its card had. One just
+  added or restored is open and says to add its time slots. With no tab in the address the page opens on **Calendar** once a class has a
+  day it can show, else on Classes, decided once a visit (`openingView`); `?view=list` and `?view=week` are the two tabs. A class whose time
+  slots all start later than the Calendar shows says "Starts 8 Apr 2027" on its line. "Archive this class?" stays in sight while the line
+  is closed; a time slot's own question is inside, and the closed line says it waits.
+- **The Calendar.** Its two steps are "Previous week" and "Next week" in words. A week with nothing on it has "Next class: Mon 4 Jan", which
+  opens that week: the first day after it with a class still to come, inside the weeks the page can show (`nextClassDay`).
+- **Every week starts on Monday**, Personal training's too: the server moves the day asked for back to its Monday. Nothing on a day gone by,
+  or past the last bookable day, is free.
+- **Memberships.** A membership's line has its name, kind, where it is sold, price, Edit and Archive; opened, the rest.
+- **Members.** Each person's line is shorter, their membership's words side by side; the quick filters are one line that slides on a phone;
+  Load more is a full-size button in the middle beside "Showing 100 of 183".
+- **Memberships the list says people have, not on their pages yet** (`toGiveLines`): a line above Members' list for each, with "Give them
+  Monthly", until everybody who can be given it has it; past three, the rest in one line. Names on the list that are not set up have one line, at a business
+  that has set some up; a name that is an archived membership's own (`archivedName`) is left out, and Memberships says "You archived
+  Founders". Names that could not be read are said as that on Memberships, with Try again, never as nothing to set up. The bell counts the same people (`membershipsToGive`). Both count only whom the box would give it to today
+  (`toGive`, by `linkHeldMembership`, the box's own rule), so neither ever names somebody who has it.
+- **A side panel's** "You have changes that aren't saved." wraps beside its buttons, never under them.
+
 ## 18. Members, redesigned (5b-v)
 
 Planned 2026-09-27 (RULINGS 2026-09-26, "Members is redesigned before anything more is built

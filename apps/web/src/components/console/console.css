@@ -1774,7 +1774,9 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   .c-member-grid {
     /* The third look's four columns (board `Members`, V3a-i): Name, Membership with when it
        renews or ends under it, Status with the payment, App. */
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 20px;
+    /* Status is wide enough for its two pills side by side ("Active", "Overdue"), so a person is
+       two lines high, not three (33d-ii). */
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 1.25fr) minmax(0, 0.9fr) 20px;
     grid-template-areas: "who type status app go";
     column-gap: 16px;
     row-gap: 4px;
@@ -1789,6 +1791,48 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   .c-member-table > * {
     min-width: 700px;
   }
+}
+
+/* The App word at the end of a phone row's own line, a step from the words before it. */
+.c-member-app { display: inline-flex; vertical-align: middle; margin-left: 6px; max-width: 100%; }
+
+/* The quick filters: on a phone one line that slides sideways to the edges of the screen, in
+   place of three lines of chips; from 768 px they wrap as they did (33d-ii). */
+.c-quick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.c-quick > * { flex: none; }
+@media (min-width: 768px) {
+  .c-quick { flex-wrap: wrap; }
+}
+@media (max-width: 767px) {
+  .c-quick {
+    flex: 1 0 calc(100% + 32px);
+    max-width: calc(100% + 32px);
+    margin: 0 -16px;
+    padding: 3px 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .c-quick::-webkit-scrollbar { display: none; }
+}
+
+/* "Showing 100 of 183" and Load more, in the middle under a long list. */
+.c-loadmore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 20px;
+}
+.c-loadmore .c-btn { min-width: 220px; }
+@media (max-width: 767px) {
+  .c-loadmore { flex-direction: column; }
+  .c-loadmore .c-btn { width: 100%; }
 }
 
 /* Selecting people (§18.5): a tick box's cell, 44 px square so a thumb finds it, on each
@@ -1967,9 +2011,12 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 .c-sign { align-items: baseline; padding: 9px 16px; }
 .c-sign-words { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
 .c-sign-words .c-btn-link { min-height: 0; }
+.c-sign-lines { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.c-sign-lines > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-sign-words .c-btn-link,
-  .c-sign-words .c-lk { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-sign-words .c-lk,
+  .c-sign-lines .c-lk { display: inline-flex; align-items: center; min-height: 44px; }
 }
 /* On a phone what it is takes the line, with its button at the end of it. */
 @media (max-width: 767px) {
@@ -2436,6 +2483,8 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 }
 /* A panel with nothing to save and no buttons at its foot (a person opened from In the app). */
 .c-panel-f:empty { display: none; }
+/* Wraps beside the buttons, never under them, where it would lift them away from the finger (33d-ii). */
+.c-panel-note { flex: 1 1 130px; min-width: 0; }
 @media (min-width: 768px) {
   .c-panel { width: min(600px, 100%); border-left: 1px solid var(--raise-line); }
   .c-panel-h { padding: 28px 28px 4px; }
@@ -3976,6 +4025,39 @@ button.c-ov-money-who {
    is two boxes, the picked one lit; a box's Save stays on screen while its list is longer. */
 .c-item { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; border: 1px solid var(--inner-line); border-radius: 16px; min-width: 0; background: var(--inner); }
 .c-items { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* The same list inside a box with no padding of its own, in line with the box's title. */
+.c-items-in { padding: 0 16px 16px; }
+@media (min-width: 768px) { .c-items-in { padding: 0 24px 24px; } }
+/* A line that opens in place (33d-ii): the press is the whole line, its name the button under it; what sits at the
+   side keeps its own presses. */
+.c-item-line { padding: 8px 16px 8px 12px; gap: 10px; }
+.c-oline { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.c-oline-mark { width: 18px; height: 18px; flex: none; color: var(--t2); transition: transform 0.12s ease; }
+.c-oline-mark-on { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .c-oline-mark { transition: none; } }
+.c-oline-words { display: flex; flex-direction: column; flex: 1 1 240px; min-width: 0; }
+.c-oline-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.c-oline-h { margin: 0; min-width: 0; font: inherit; letter-spacing: 0; }
+.c-oline-btn { display: block; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.c-oline-btn::after { content: ''; position: absolute; inset: -8px -16px -8px -12px; border-radius: 16px; }
+.c-oline-btn:focus-visible { outline: none; }
+.c-oline-btn:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.c-oline-side { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 16px; min-width: 0; pointer-events: none; }
+.c-oline-side :is(button, a) { pointer-events: auto; }
+.c-oline-in { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-left: 28px; }
+@media (hover: hover) and (pointer: fine) {
+  .c-item-line:has(.c-oline-btn:hover) { background: var(--raise); }
+}
+@media (min-width: 1024px) {
+  .c-oline-beside { flex-direction: row; align-items: center; gap: 24px; min-height: 28px; }
+  .c-oline-beside > .c-oline-top { flex: 0 1 44%; }
+  .c-oline-beside > :last-child:not(.c-oline-top) { flex: 1 1 0; min-width: 0; }
+}
+@media (max-width: 767px) {
+  .c-oline-side { flex: 1 1 100%; justify-content: space-between; column-gap: 12px; padding-left: 28px; }
+  .c-oline-side > :first-child { flex: 1 1 120px; min-width: 0; }
+  .c-oline-in { padding-left: 0; }
+}
 .c-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; }
 .c-choice { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 2px solid var(--choice-line); border-radius: 16px; color: var(--t1); cursor: pointer; min-width: 0; overflow-wrap: anywhere; background: var(--inner); }
 .c-choice-on { border-color: var(--choice-on); background: var(--soft); }
@@ -4218,12 +4300,25 @@ button.c-ov-money-who {
 .c-cls-slot { border: 1px solid var(--inner-line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--inner); }
 /* A question opened under what was pressed comes fully into the window: clear of the bar at the top, and of a
    phone's tabs. */
+/* An open class's time slots, two across where there is room; one's own question grows it alone. */
+.c-cls-slots { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
+@media (min-width: 1024px) {
+  .c-cls-slots:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .c-cls-ask { scroll-margin-top: 96px; scroll-margin-bottom: 16px; }
 @media (max-width: 767px) {
   .c-cls-ask { scroll-margin-top: 72px; scroll-margin-bottom: 84px; }
 }
 /* The Calendar: a week in one box, each class a card. */
 .c-week-bar { display: flex; flex-direction: column; gap: 12px; }
+/* The two steps carry their names; on a phone the week's own name sits over them. */
+.c-week-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.c-btn.c-week-step { flex: 1 1 0; gap: 6px; padding: 0 12px; white-space: nowrap; }
+.c-week-name { order: -1; flex: 1 1 100%; text-align: center; }
+@media (min-width: 640px) {
+  .c-btn.c-week-step { flex: none; padding: 0 14px; }
+  .c-week-name { order: 0; flex: none; min-width: 10rem; }
+}
 .c-week-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .c-week-day { padding: 0 2px 6px; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t2); }
 .c-week-day-on { border-bottom: 2px solid var(--accent); color: var(--link); }
@@ -4267,6 +4362,11 @@ button.c-ov-money-who {
 }
 .c-pt-day-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1 1 0; min-width: 0; min-height: 76px; padding: 8px 2px; border-radius: 16px; border: 1px solid transparent; background: var(--card); color: var(--t1); cursor: pointer; }
 .c-pt-day-tab[aria-pressed='true'] { background: var(--soft); box-shadow: inset 0 0 0 2px var(--choice-on); }
+/* "Today" is the longest word of the seven: on a phone its day is a little wider than the others. */
+@media (max-width: 639px) {
+  .c-pt-day-tab { padding: 8px 0; }
+  .c-pt-day-tab.c-pt-today { flex-grow: 1.4; }
+}
 /* On a touch screen every button on these pages is 44 px to touch, as on Attendance. */
 @media (pointer: coarse) {
   .c-classes .c-btn, .c-pt .c-btn { height: auto; min-height: 44px; }
