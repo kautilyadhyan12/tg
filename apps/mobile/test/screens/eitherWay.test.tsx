@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { Dimensions, StyleSheet, Text, type ViewStyle } from "react-native";
 import type { RunExercise, WorkoutRun } from "@app/shared";
 import { followPress, startFollow, type Follow } from "../../src/camera/followAlong";
+import { exercisePicture } from "../../src/library/pictures";
 import { press, startRun, type Press } from "../../src/library/workoutRun";
 import { BESIDE_CLIP, besideClip } from "../../src/look/sizing";
 import { FollowAlong, FollowBox, FollowDone } from "../../src/screens/camera/FollowAlong";
@@ -14,7 +15,8 @@ import { CameraRest } from "../../src/screens/workout/WorkoutCamera";
 // THE WORST THING HERE: a member two metres from a phone on its side who cannot read the time, or has lost a button the upright screen has.
 
 // The clip itself, whole both ways, is played in workoutCamera.test.tsx, where the Library and a signed-in person are.
-jest.mock("../../src/screens/camera/Reference", () => ({ useReference: () => () => null }));
+jest.mock("../../src/screens/camera/Reference", () => ({ useReference: jest.fn(() => () => null) }));
+const playing = jest.requireMock<{ useReference: jest.Mock }>("../../src/screens/camera/Reference").useReference;
 const screenTurn = jest.requireMock<{ screenTurn: { missing: boolean; asked: string[]; heard: number; tilt: (gravity: unknown) => void; reset: () => void } }>("../../src/camera/screenTurnNative").screenTurn;
 const UP = [0, 9.7, 1.5];
 const LEFT = [9.7, 0, 1.5];
@@ -177,6 +179,15 @@ describe("the rest with the phone on its side", () => {
     expect(wide.buttons).toEqual(upright.buttons);
     expect([...wide.words].sort()).toEqual([...upright.words].sort());
     expect(wide.words).toEqual(expect.arrayContaining(["REST", "Set 1 complete", "Camera off", "Set 2 of 3 · 10 reps", "Skip rest"]));
+  });
+
+  it("before an exercise the camera does not count, that one is shown all the same: its Library clip, or the workout's own picture of it", async () => {
+    const plank: RunExercise = { exercise: "plank", name: "Plank", kind: "strength", measuredIn: "time", barbell: false, sets: [{ target: 30, weightGrams: null, restSeconds: 60 }] };
+    const run = resting(...FOLLOWED);
+    const last: WorkoutRun = { ...run, exercises: [squat(1), plank], ex: 1, set: 0, way: "hand", follow: undefined };
+    await render(rest(last));
+    expect(screen.getByText(/^Plank · /)).toBeTruthy();
+    expect(playing).toHaveBeenLastCalledWith({ key: "plank", libraryId: "plank", picture: exercisePicture("plank", "strength") });
   });
 
   it("paused, it says so and offers Resume, both ways", async () => {

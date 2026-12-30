@@ -13,6 +13,7 @@ import type { HowTos } from "../../camera/howTos";
 import { cameraEndOf, sayHowTo } from "../../camera/workoutCamera";
 import { WorkoutCoach } from "../../camera/workoutCoach";
 import { keptMedia } from "../../library/media";
+import { exercisePicture } from "../../library/pictures";
 import { holdWords, type Units } from "../../library/records";
 import { cameraWithProWords } from "../../library/words";
 import { cameraReached, cameraSetOf, canPlan, following, leftOf, setOf, tracking, type Press } from "../../library/workoutRun";
@@ -651,7 +652,10 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
   useTurnsWithPhone();
   const [box, setBox] = useState(false);
   const words = restWords(run, last, units);
-  const reference = useReference(cameraFor(last.exercise, last.measuredIn));
+  // The clip is the exercise that comes next (Kd, 2026-12-30): the one just done while sets of it are left, the next one once they are
+  // done; one the camera does not count, by its Library page's clip or the workout's own picture of it.
+  const { exercise: comes } = setOf(run);
+  const reference = useReference(cameraFor(comes.exercise, comes.measuredIn) ?? { key: comes.exercise, libraryId: comes.exercise, picture: exercisePicture(comes.exercise, comes.kind) });
   const left = countdown(leftOf(run)?.leftMs ?? 0);
   const label = run.paused ? "PAUSED" : "REST";
   const reps = last.measuredIn === "reps";

@@ -1531,6 +1531,29 @@ describe("the phone on its side, from the first set to the last", () => {
     expect(screenTurn.asked).toEqual(["left"]);
   });
 
+  it("the rest plays the exercise that comes next: the same one while sets of it are left, the next one once they are done, both ways", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }, { id: "squat_jump", sets: 1, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await play(SQUATS);
+    const clip = () => within(screen.getByTestId("camera-rest-clip", { includeHiddenElements: true }));
+    const plays = (key: string) => clip().queryByTestId(`follow-picture-${key}`, { includeHiddenElements: true }) !== null;
+    await screen.findByTestId("camera-rest");
+    expect(screen.getByText("Set 2 of 2 · 3 reps")).toBeTruthy();
+    expect([plays("squat"), plays("squat-jump")]).toEqual([true, false]);
+    await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
+    await screen.findByTestId("pose-camera");
+    await play(SQUATS);
+    await screen.findByTestId("camera-rest");
+    expect(screen.getByText("Squat Jump · Set 1 of 1 · 3 reps")).toBeTruthy();
+    expect([plays("squat"), plays("squat-jump")]).toEqual([false, true]);
+    await shown(SIDE);
+    expect([plays("squat"), plays("squat-jump")]).toEqual([false, true]);
+    // The set just done is still the squat's.
+    expect(screen.getByText("Set 2 complete")).toBeTruthy();
+  });
+
   it("a set counted by hand, and its rest before another by hand, never turn the screen", async () => {
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
     await start(server().ask);
