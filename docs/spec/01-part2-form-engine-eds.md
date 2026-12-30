@@ -5091,8 +5091,9 @@ stand it, on no page, in no rest and by no voice, but in the one line below.
   side is put past it, and feet under the picture under it. Over every exercise's sets, seen from 75 places each, wherever the rule says turned
   the turned picture holds every part (`turnedHolds.test.ts`). And over the whole set, counted as the app counts it: told from 281 places,
   the turned phone counted more reps than the upright one in 135, as many in 146 and fewer in none (`setUpGuide.test.ts`). With the phone off
-  to one side or the other too, 2,444 places in all (2026-12-30): more in 1,309, as many in 1,130, fewer in 5 (a hip extension and a floor
-  press very near), which more room in the turned picture does not mend.
+  to one side or the other too, 2,444 places in all (2026-12-30): more in 1,309, as many in 1,130, fewer in 5: three of a floor press, where
+  the second re-check found the like to come of the test's own jump from the end of a set to its start (without it the turned phone counted 4 of
+  4), and two of a hip extension, not found again in 294 tellings.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
