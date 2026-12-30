@@ -32,14 +32,15 @@ export async function ownLivePlan(sql: Sql, userId: string): Promise<OwnPlanRow 
 }
 
 /** The businesses whose live plan gives this person the app: the same two joins the entitlements read
- *  (`entitlements/repo.ts` `getCandidates`), so what Settings says is what the person gets. */
-export async function businessesGiving(sql: Sql, userId: string): Promise<{ id: string; name: string }[]> {
-  return await sql<{ id: string; name: string }[]>`
-    SELECT DISTINCT g.id, g.name
+ *  (`entitlements/repo.ts` `getCandidates`), so what Settings says is what the person gets. `on_trial`: on no plan it pays for. */
+export async function businessesGiving(sql: Sql, userId: string): Promise<{ id: string; name: string; on_trial: boolean }[]> {
+  return await sql<{ id: string; name: string; on_trial: boolean }[]>`
+    SELECT g.id, g.name, bool_and(s.status = 'trialing') AS on_trial
     FROM gym_members m
     JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
     WHERE m.user_id = ${userId} AND m.removed_at IS NULL
+    GROUP BY g.id, g.name
     ORDER BY g.name, g.id
     LIMIT 50`;
 }

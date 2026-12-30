@@ -27,5 +27,8 @@ export function ownSubscriptionOf(row: repo.OwnPlanRow): OwnSubscription | null 
 
 export async function subscriptionView(sql: Sql, userId: string): Promise<SubscriptionView> {
   const [own, businesses] = await Promise.all([repo.ownLivePlan(sql, userId), repo.businessesGiving(sql, userId)]);
-  return { own: own === null ? null : ownSubscriptionOf(own), businesses };
+  return {
+    own: own === null ? null : ownSubscriptionOf(own),
+    businesses: businesses.map(({ id, name, on_trial }) => (own !== null && on_trial ? { id, name, onTrial: true as const } : { id, name })),
+  };
 }

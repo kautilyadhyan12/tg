@@ -398,7 +398,7 @@ never writes entitlements (Part 5 §10).
 
 **As built (ROADMAP Stage 5 21e-ii, 2026-12-13; `apps/mobile/src/purchases`, `src/screens/pro`, `apps/api/src/modules/subscription`).**
 Settings' **Subscription** part (under the person's name) reads `GET /v1/subscription`: Free with See KWAZO Pro; KWAZO Pro
-Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); a member of a business only "Included with {business}", never set against KWAZO Pro. The KWAZO Pro page lists
+Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); a member of a business only "Included with {business}", never set against KWAZO Pro; somebody with a renewing plan of their own at a business that pays also reads "{business} includes KWAZO for its members. Your own plan renews until you cancel it." (41n). The KWAZO Pro page lists
 Kd's seven lines, Monthly and Yearly (the store's own prices; nothing picked until one is tapped), Continue through Google
 Play's box and Restore purchases, on one screen. RevenueCat's package (react-native-purchases 11.1.0) is started only for
 a person who opened the page on that phone, by their store id (21e-v: a random one the server makes for RevenueCat alone,
