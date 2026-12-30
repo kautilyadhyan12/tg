@@ -439,7 +439,7 @@ describe('who runs this gym', () => {
   it('says how many people run the gym, and that a staff login is free while the app takes a place (§10.4)', async () => {
     drawStaff();
     expect(await screen.findByText('2 people run your gym')).toBeTruthy();
-    expect(screen.getByText(/Staff use the console free\. Using the member app here takes one of your places/)).toBeTruthy();
+    expect(screen.getByText(/Staff use the console free\. Anyone who also uses the member app here counts towards your plan's member limit/)).toBeTruthy();
   });
 
   it('never draws a failed read as a gym with no staff: it says what went wrong, with a way out, and offers no Invite', async () => {

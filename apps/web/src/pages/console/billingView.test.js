@@ -607,7 +607,7 @@ describe('bannerFor', () => {
     // nothing more.
     const b = bannerFor(trialing(-2), NOW);
     expect(b?.key).toBe('trial_urgent');
-    expect(b?.text).toContain('past its end date');
+    expect(b?.text).toBe('Your free trial is about to end. Your members keep your gym\'s features until it does.');
     expect(b?.text).not.toMatch(/ended|expired/i);
   });
 
@@ -958,7 +958,7 @@ describe('the banner for a trial the gym has paid for', () => {
 
   it('tells a free trial’s billing staff, near the end, that choosing a plan is paying today', () => {
     const text = bannerFor(trialing(2), NOW)?.text;
-    expect(text).toContain("Choose a plan so your members keep your gym's features. You pay today, and it starts at once.");
+    expect(text).toContain("Choose a plan so your members keep your gym's features. You pay today, and it starts right away.");
     expect(text).not.toContain('when the trial ends');
     // Staff who cannot choose a plan are not told to (33d-i): `planNotices.render.test.jsx` has every role.
     expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)).toBeNull();

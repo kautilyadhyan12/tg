@@ -3,7 +3,7 @@
 // click-through: the person's page's whole sentence on every row read strangely); the facts are the
 // ones the person's page says of that bill, and Try again's box uses Record payment's own words
 // (`cardOnFileDetail`).
-import { MEMBER_FEE_WORDS, cardName, formatMinor } from '@app/shared';
+import { MEMBER_FEE_WORDS, cardName, formatMinor, orgWords } from '@app/shared';
 import { billDays, feeForWords, shortDay } from './memberBillsView';
 import { cardOnFileDetail } from './cardChargeView';
 import { dayOf, timeOf } from '../../utils/dayAndTime';
@@ -12,7 +12,7 @@ export { canSeeFailedPayments } from './failedPaymentsAccess';
 
 export const FAILED_INTRO = "Card payments that were declined or couldn't be processed, and are still owed, the newest first.";
 export const FAILED_NONE = 'No failed payments. When a payment to a card on file fails, it is listed here.';
-export const FAILED_NO_SQUARE = "Cards on file are charged through Square. Connect Square to charge members' saved cards.";
+export const failedNoSquare = (orgType) => `Cards on file are charged through Square. Connect Square to charge your ${orgWords(orgType).people}' saved cards.`;
 export const FAILED_NO_SQUARE_STAFF = 'Cards on file are charged through Square. The owner can connect Square in Settings.';
 
 /** "$75.00", or "$75.00 + £20.00" where a gym's bills are in more than one currency. */

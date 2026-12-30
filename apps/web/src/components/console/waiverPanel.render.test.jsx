@@ -129,7 +129,7 @@ describe('a gym whose waiver is in use', () => {
     const signed = screen.getByRole('group', { name: 'Who has signed' });
     expect(within(signed).getByText('Signed by 3 of 12 people in the app.')).toBeTruthy();
     // The button is named as this person's menu names the page.
-    expect(within(signed).getByText('To see whether a member has signed, open the member on Members & staff and go to App.')).toBeTruthy();
+    expect(within(signed).getByText('To check whether a member has signed, open their page from Members & staff and look under App.')).toBeTruthy();
     expect(within(signed).getByRole('link', { name: 'Open Members & staff' }).getAttribute('href')).toBe('/console/iron-house/members');
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });

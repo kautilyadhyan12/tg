@@ -986,7 +986,7 @@ export default function MemberListPanel({
 
   const totalWords = !current
     ? `${count(page.total)} past ${page.total === 1 ? words.person : words.people}`
-    : `${count(page.total)} ${page.total === 1 ? words.person : words.people}${empty ? '' : ' match'}`;
+    : `${count(page.total)} ${page.total === 1 ? words.person : words.people}${empty ? ' on your list' : ' match'}`;
 
   /** "12 members", "1 past member". */
   const peopleWords = (k) => `${count(k)} ${current ? '' : 'past '}${k === 1 ? words.person : words.people}`;

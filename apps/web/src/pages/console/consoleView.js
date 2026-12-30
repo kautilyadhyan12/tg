@@ -338,7 +338,7 @@ export function trainsHereChoices(orgType) {
       {
         value: true,
         label: 'Yes, I train here too',
-        hint: `You get the member app on your phone. It takes one of your ${words.people}' places, like any ${words.person}.`,
+        hint: `You get the member app on your phone. You count towards your plan's ${words.person} limit.`,
       },
       {
         value: false,

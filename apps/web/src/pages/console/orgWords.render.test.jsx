@@ -224,7 +224,7 @@ afterEach(() => {
 
 describe('the console shell', () => {
   // The menu names the organisation by its own name and type ("Austin · Studio") and its
-  // people in its own word; "Gym console" is left for the pages with no organisation yet.
+  // people in its own word; "Business console" is left for the pages with no business yet.
   const rail = () => screen.getByTestId('console-rail');
 
   it('names the tabs and the organisation after its type', async () => {
@@ -232,7 +232,7 @@ describe('the console shell', () => {
     expect(await within(rail()).findByText('Austin · Boutique studio')).toBeTruthy();
     expect(screen.getAllByText('Clients').length).toBeGreaterThan(0);
     expect(screen.queryByText('Members')).toBeNull();
-    expect(screen.queryByText(/Gym console/)).toBeNull();
+    expect(screen.queryByText(/(Gym|Business) console/)).toBeNull();
   });
 
   it('names a Pilates studio and its clients', async () => {
@@ -332,7 +332,7 @@ describe('Settings', () => {
     staffTabAs('studio');
     expect(
       await screen.findByText(
-        'The people who run your studio. Staff use the console free. Using the member app here takes one of your places. Those who also train here are on In the app too.',
+        "The people who run your studio. Staff use the console free. Anyone who also uses the member app here counts towards your plan's client limit. Those who also train here are listed under In the app too.",
       ),
     ).toBeTruthy();
     expect(await screen.findByText('2 people run your studio')).toBeTruthy();

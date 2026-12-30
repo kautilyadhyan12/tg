@@ -68,7 +68,7 @@ describe('an owner types their name in Create your business', () => {
     type(screen.getByLabelText('City'), 'Toronto');
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByRole('option', { name: 'Canada' }));
-    pickZone('Timezone', 'Toronto, Canada');
+    pickZone('Time zone', 'Toronto, Canada');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('checkbox'));
   };

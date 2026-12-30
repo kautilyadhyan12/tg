@@ -91,7 +91,7 @@ export function checkinNote(list, gymName) {
       kind: 'stopped',
       // With nobody to list, this note is the whole answer: no "Nobody has stopped coming".
       showList: list.total > 0,
-      line: `${how}${last} Anybody who stopped coming in that time is not listed, because the list cannot tell them from everybody else.`,
+      line: `${how}${last} With so few check-ins, this list can't show who stopped coming in that time.`,
     };
   }
   return null;

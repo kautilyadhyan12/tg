@@ -17,8 +17,8 @@ import { Refusal } from './MemberListTags';
 import {
   FAILED_INTRO,
   FAILED_NONE,
-  FAILED_NO_SQUARE,
   FAILED_NO_SQUARE_STAFF,
+  failedNoSquare,
   canAddCard,
   canSeeFailedPayments,
   chargeButton,
@@ -329,7 +329,7 @@ export default function FailedPayments() {
 
           {!list.square ? (
             <section className="c-card p-5 md:p-6 flex flex-col gap-3" data-testid="failed-payments-square">
-              <p className="c-s15 c-t2">{paymentsTo !== null ? FAILED_NO_SQUARE : FAILED_NO_SQUARE_STAFF}</p>
+              <p className="c-s15 c-t2">{paymentsTo !== null ? failedNoSquare(org.orgType) : FAILED_NO_SQUARE_STAFF}</p>
               {paymentsTo !== null ? <PlaceLink to={paymentsTo}>Connect Square</PlaceLink> : null}
             </section>
           ) : null}

@@ -164,7 +164,7 @@ describe('nobody loses a page they can open today', () => {
 describe('the gym box at the top of the menu', () => {
   // Another gym's address, or a made-up one: there is no gym to name, and the box still
   // says whose console this is, as it did before R1.
-  it('says "Gym console" when the address is not one of the person’s gyms', async () => {
+  it('says "Business console" when the address is not one of the person’s gyms', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [gym('owner', [...ROLE_PRIVILEGES.owner])] } });
     render(
       <MemoryRouter initialEntries={['/console/somebody-elses-gym']}>
@@ -175,8 +175,8 @@ describe('the gym box at the top of the menu', () => {
     );
     // The page's own answer comes only once the person's gyms have been read.
     expect(await screen.findByText(/couldn't find a business you own or work for/i)).toBeTruthy();
-    expect(within(screen.getByTestId('menu-top')).getByText('Gym console')).toBeTruthy();
-    expect(within(screen.getByTestId('console-topbar')).getByText('Gym console')).toBeTruthy();
+    expect(within(screen.getByTestId('menu-top')).getByText('Business console')).toBeTruthy();
+    expect(within(screen.getByTestId('console-topbar')).getByText('Business console')).toBeTruthy();
     expect(screen.queryByText('Iron House')).toBeNull();
   });
 });

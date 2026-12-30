@@ -252,7 +252,7 @@ describe('closing and backing out never change the timetable', () => {
     expect(bare()).toEqual([]);
 
     nothingSent();
-    expect(slotHeading('Mon & Wed · 18:30–19:15')).toBeTruthy();
+    expect(slotHeading('Mon & Wed · 18:30 – 19:15')).toBeTruthy();
   });
 
   it('Archive and a time slot s Cancel ask first, and Keep it sends nothing', async () => {
@@ -332,9 +332,9 @@ describe('reading the timetable', () => {
   it('draws each time slot with its own time range, places and coach', async () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
-    expect(slotHeading('Mon & Wed · 18:30–19:15')).toBeTruthy();
+    expect(slotHeading('Mon & Wed · 18:30 – 19:15')).toBeTruthy();
     // On a phone the heading may wrap before the time, never inside it.
-    expect(screen.getByText('18:30–19:15').className).toContain('whitespace-nowrap');
+    expect(screen.getByText('18:30 – 19:15').className).toContain('whitespace-nowrap');
     expect(screen.getByText('12 places · Dana Okafor')).toBeTruthy();
   });
 
@@ -631,7 +631,7 @@ describe('adding a time slot', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
     expect(api.stopClassRepeat).not.toHaveBeenCalled();
-    expect(slotHeading('Mon & Wed · 18:30–19:15')).toBeTruthy();
+    expect(slotHeading('Mon & Wed · 18:30 – 19:15')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', slotCancel));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel time slot' }));
@@ -1173,7 +1173,7 @@ describe("a class saved over its coach's personal training sessions", () => {
 
     expect(await screen.findByText(TITLE)).toBeTruthy();
     expect(screen.getByText('Maya Lopez')).toBeTruthy();
-    expect(screen.getByText('Fri 9 Oct · 10:00–11:00')).toBeTruthy();
+    expect(screen.getByText('Fri 9 Oct · 10:00 – 11:00')).toBeTruthy();
     expect(screen.getByText(/this session stays booked, so Priya Sharma would be in two places at once\. To move the session, cancel it/)).toBeTruthy();
     expect(screen.getByText("Saving doesn't cancel anybody's session or take anything off a pack.")).toBeTruthy();
     // The box stands where the form's own button was.
@@ -1281,7 +1281,7 @@ describe("a class saved over its coach's personal training sessions", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     // Two coaches, so the title names nobody and each line says whose session it is.
     expect(await screen.findByText('2 personal training sessions are booked at these times')).toBeTruthy();
-    expect(screen.getByText('Fri 9 Oct · 10:00–11:00 · with Dana Okafor')).toBeTruthy();
+    expect(screen.getByText('Fri 9 Oct · 10:00 – 11:00 · with Dana Okafor')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
     await waitFor(() => expect(api.bulkEditClass).toHaveBeenCalledTimes(2));
     expect(api.bulkEditClass.mock.calls[1][2]).toEqual({ ...api.bulkEditClass.mock.calls[0][2], confirmTrainerSessions: OVER_MARK });

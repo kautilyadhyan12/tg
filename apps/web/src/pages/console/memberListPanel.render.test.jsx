@@ -418,7 +418,7 @@ describe("the worst thing on a person's page: two people opened one after the ot
 describe("the gym's own list", () => {
   it('shows Search, Filter and the count over the list, and no chips until Filter is pressed', async () => {
     draw();
-    expect((await screen.findByTestId('list-total')).textContent).toBe('312 members');
+    expect((await screen.findByTestId('list-total')).textContent).toBe('312 members on your list');
     expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: 'Search your members by name, email, phone or member number' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Active 300' })).toBeNull();

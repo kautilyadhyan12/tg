@@ -138,11 +138,11 @@ describe('paying during the free trial', () => {
     });
     renderOverview();
     expect(
-      await screen.findByText('Your free trial continues until it ends. To have more members now, choose a plan: you pay today and get its full size at once.'),
+      await screen.findByText('Your free trial continues until it ends. To have more members now, choose a plan. You pay today, and its full limit applies right away.'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Choose a plan' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('You pay today and get the size you choose at once. Your free trial ends then.')).toBeTruthy();
+    expect(within(dialog).getByText('You pay today and get the size you choose right away. Your free trial ends then.')).toBeTruthy();
     expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(within(dialog).queryAllByRole('button', { name: 'Subscribe' })).toHaveLength(0);
     const rows = await within(dialog).findAllByRole('button', { name: 'Subscribe and pay today' });

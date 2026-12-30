@@ -211,7 +211,7 @@ describe('the page for whoever runs the timetable', () => {
     await screen.findByTestId('pt-setup');
     expect(screen.getByTestId('pt-setup-count').textContent).toBe('0 of 3 done');
     expect(stepRows().map(([key]) => key)).toEqual(['trainer', 'people', 'book']);
-    expect(stepText('people')).toContain('2. Put your members on your list · Not done yet');
+    expect(stepText('people')).toContain('2. Add your members to your list · Not done yet');
     expect(screen.getByTestId('pt-setup').textContent).not.toContain('Includes personal training');
     expect(setupBox().queryByRole('link', { name: 'Open Memberships' })).toBeNull();
   });

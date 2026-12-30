@@ -103,7 +103,7 @@ describe('what the card says: only what the website shows, as the business picke
     const choices = cardChoices(PAGE, NOW);
     expect(choices.lines.map((line) => line.key)).toEqual(['offer', 'trial', 'join', 'headline', 'none']);
     expect(choices.lines[0].title).toBe('First month half price');
-    expect(choices.lines[0].sub).toMatch(/January 31/);
+    expect(choices.lines[0].sub).toMatch(/31 January/);
     expect(choices.lines[1].title).toBe('Book a free trial');
     expect(choices.lines[3].title).toBe('Train hard, feel strong');
     expect(choices.photos.map((photo) => photo.id)).toEqual(['p-main', 'p-about', 'p-section']);

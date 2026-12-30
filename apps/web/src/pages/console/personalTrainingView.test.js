@@ -725,7 +725,7 @@ describe('the steps to a first session, with a tick on each one done', () => {
     expect(lines(OWNER)).toEqual({
       trainer: 'Pick somebody on your staff under Add a trainer, and set the hours they are available. Invite anybody who is not on your staff yet.',
       type: 'On Memberships, tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.',
-      held: 'Open the person on Members and press Add membership. They can then be booked.',
+      held: "Open the member's page and press Add membership. They can then be booked.",
       book: "Press one of a trainer's available times below, and pick the person.",
     });
     expect(lines(SCHEDULER)).toMatchObject({
@@ -739,12 +739,12 @@ describe('the steps to a first session, with a tick on each one done', () => {
     const studio = steps(list(), OWNER, 'studio').rows;
     expect(studio.find((r) => r.key === 'held')).toMatchObject({
       title: 'Give it to a client',
-      line: 'Open the person on Clients and press Add membership. They can then be booked.',
+      line: "Open the client's page and press Add membership. They can then be booked.",
       action: { label: 'Open Clients', to: '/console/iron-house/members' },
     });
     const noTypes = steps(list({ gymHasTypes: false }), OWNER, 'studio').rows;
     expect(noTypes.find((r) => r.key === 'people')).toMatchObject({
-      title: 'Put your clients on your list',
+      title: 'Add your clients to your list',
       line: 'Anybody on your client list can be booked. Import your list, or add people one at a time.',
     });
   });

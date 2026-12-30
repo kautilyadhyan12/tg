@@ -85,7 +85,7 @@ export function setupSteps(list, { orgSlug, privileges, orgType } = {}) {
             key: 'held',
             done: setup.somebodyHoldsIt === true,
             title: `Give it to a ${words.person}`,
-            line: `Open the person on ${words.peopleCap} and press Add membership. They can then be booked.`,
+            line: `Open the ${words.person}'s page and press Add membership. They can then be booked.`,
             action: openMembers,
           },
         ]
@@ -93,7 +93,7 @@ export function setupSteps(list, { orgSlug, privileges, orgType } = {}) {
           {
             key: 'people',
             done: setup.listHasPeople === true,
-            title: `Put your ${words.people} on your list`,
+            title: `Add your ${words.people} to your list`,
             line: `Anybody on your ${words.person} list can be booked. Import your list, or add people one at a time.`,
             action: openMembers,
           },

@@ -118,7 +118,7 @@ describe('canAddDevice', () => {
 describe('confirmQuestion names the device and what stops', () => {
   it('switch off', () => {
     expect(confirmQuestion('off', device({}))).toBe(
-      'Switch off Front desk? It stops checking people in at once. You can turn it back on with a new link.',
+      'Switch off Front desk? It stops checking people in right away. You can turn it back on with a new link.',
     );
   });
   it('a new link for a device in use', () => {

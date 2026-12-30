@@ -919,7 +919,7 @@ export function outcomeWords(outcome, words = { person: 'member', personCap: 'Me
     case 'restored':
       // Put back undoes both (RULINGS 2026-09-27), when the plan has a place for it.
       if (app === 'back') return 'Put back on your list, with their app access.';
-      if (app === 'no_place') return "Put back on your list. Their app access wasn't given back because your plan has no free place: invite them again when one is free.";
+      if (app === 'no_place') return "Put back on your list. Their app access wasn't given back because your plan is full. Invite them again when it has room.";
       return 'Put back on your list.';
     case 'merged':
       return 'Profiles merged. This is the one you kept.';

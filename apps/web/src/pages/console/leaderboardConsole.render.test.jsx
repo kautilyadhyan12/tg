@@ -58,6 +58,7 @@ const ORG = {
   staffRole: 'owner',
   privileges: ['members.read', 'leaderboard.manage'],
   timezone: 'Asia/Kolkata',
+  clockFormat: '12h',
   orgType: 'gym',
   subscription: { status: 'trialing', trialEndsAt: '2099-01-01T00:00:00.000Z' },
 };
@@ -161,7 +162,7 @@ describe('the board for staff', () => {
       '—No name yet1No name yet',
     ]);
     expect(screen.getByTestId('board-dates').textContent).toBe(
-      "Mon 5 Oct – Sun 11 Oct · Iron House's time · Updated 10:42 am · 6 people have a visit · 2 are hidden from members",
+      "Mon 5 Oct – Sun 11 Oct · Iron House's time · Updated 10:42 AM · 6 people have a visit · 2 are hidden from members",
     );
     expect(screen.getByTestId('not-in-app').textContent).toBe("12 members on your list don't have the app yet, so they aren't on any board.");
     expect(svc.board).toHaveBeenCalledWith('g1', 'gym_days', 'this_week', 1);
@@ -698,10 +699,10 @@ describe('fixing a visit from a person’s panel', () => {
   it('Remove: a box names the person, the visit and the new number; the press is for THAT visit; what counted is read again', async () => {
     orgApi.removeVisit.mockResolvedValue({ data: { removed: true, day: '2026-10-06' } });
     const box = await openCounted(FIXER);
-    fireEvent.click(box.getByRole('button', { name: 'Remove the visit on Tue 6 Oct: 12:00 pm · scanned at Front desk' }));
+    fireEvent.click(box.getByRole('button', { name: 'Remove the visit on Tue 6 Oct: 12:00 PM · scanned at Front desk' }));
     const asked = await box.findByTestId('visit-box');
     expect(screen.getByRole('dialog', { name: 'Remove this visit of Chen Wu?' })).toBeTruthy();
-    expect(asked.textContent).toContain('Chen Wu — the 12:00 pm visit on Tue 6 Oct is removed.');
+    expect(asked.textContent).toContain('Chen Wu — the 12:00 PM visit on Tue 6 Oct is removed.');
     expect(asked.textContent).toContain('Their visits, this week, go from 2 to 1.');
     expect(orgApi.removeVisit).not.toHaveBeenCalled();
 

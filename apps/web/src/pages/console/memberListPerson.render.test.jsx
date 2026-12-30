@@ -618,7 +618,7 @@ describe('a person on the list', () => {
     fireEvent.click(await dialog().findByRole('button', { name: 'Put back on your list' }));
     expect(
       await dialog().findByText(
-        "Put back on your list. Their app access wasn't given back because your plan has no free place: invite them again when one is free.",
+        "Put back on your list. Their app access wasn't given back because your plan is full. Invite them again when it has room.",
       ),
     ).toBeTruthy();
   });

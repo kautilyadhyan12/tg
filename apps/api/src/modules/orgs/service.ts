@@ -2706,8 +2706,8 @@ function flattenWeek(week: GymWeekSchedule): repo.GymSessionRow[] {
           400,
           "overlapping_sessions",
           `${weekdayName(day.weekday)} has two sessions that overlap: ` +
-            `${clockFace(previous.opensMinute)}–${clockFace(previous.closesMinute)} and ` +
-            `${clockFace(current.opensMinute)}–${clockFace(current.closesMinute)}.`,
+            `${clockFace(previous.opensMinute)} – ${clockFace(previous.closesMinute)} and ` +
+            `${clockFace(current.opensMinute)} – ${clockFace(current.closesMinute)}.`,
         );
       }
     }

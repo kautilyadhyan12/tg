@@ -395,7 +395,8 @@ function ConsoleShell({ look, children }) {
   const { signingOut, signOut, switchPerson } = useConsoleSignOut();
 
   const words = orgWords(org?.orgType);
-  const consoleName = `${words.itCap} console`;
+  // Before a business is chosen, or while it is being read, its kind is not known.
+  const consoleName = org?.orgType == null ? 'Business console' : `${words.itCap} console`;
   const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType) : null;
   // Members glows while an import left anybody to review (5b-v-d-iv; Kd: "if gym dont see
   // them they will forget"). The server counts it only for staff who may see the list.

@@ -252,7 +252,7 @@ describe('adding and keeping a lead', () => {
     unmount();
     orgService.getLead.mockResolvedValue({ data: { lead: { ...invited, friendGift: { state: 'member_before' } } } });
     render(sheet(TOM));
-    expect((await screen.findByTestId('friend-gift-line')).textContent).toBe("No friend's gift: Tom was already on your Members list before they were invited.");
+    expect((await screen.findByTestId('friend-gift-line')).textContent).toBe("No friend's gift: Tom was already on your list before they were invited.");
   });
 
   it("a joined friend's lead says what became of the inviting member's own gift (20e-ii-b-ii-a)", async () => {
@@ -276,7 +276,7 @@ describe('adding and keeping a lead', () => {
     orgService.getLead.mockResolvedValue({ data: { lead: { ...invited, friendGift: null, memberGift } } });
     render(sheet(TOM));
     expect((await screen.findByTestId('member-gift-line')).textContent).toBe(
-      "Ned Fox's gift for inviting Tom (£10.00 off) is waiting: Ned Fox is in the app but not on your Members list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
+      "Ned Fox's gift for inviting Tom (£10.00 off) is waiting: Ned Fox is in the app but not on your list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
     );
     const find = screen.getByTestId('member-gift-find');
     expect(find.textContent).toBe('Find Ned Fox in the app');

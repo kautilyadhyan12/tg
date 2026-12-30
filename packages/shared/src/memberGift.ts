@@ -142,8 +142,8 @@ export function memberGiftLine(g: LeadMemberGift, member: string, friend: string
         : `${gift} comes off their next bill, or is filled in when they next add a membership.`;
     case "waiting_no_record":
       return products
-        ? `${gift} is waiting: ${member} is in the app but not on your Members list, so Sell cannot find them. Add them to your list and it is filled in when they next buy at Sell.`
-        : `${gift} is waiting: ${member} is in the app but not on your Members list, so there is no bill to take it off. Add them to your list and it comes off their next bill.`;
+        ? `${gift} is waiting: ${member} is in the app but not on your list, so Sell cannot find them. Add them to your list and it is filled in when they next buy at Sell.`
+        : `${gift} is waiting: ${member} is in the app but not on your list, so there is no bill to take it off. Add them to your list and it comes off their next bill.`;
     case "waiting_past":
       return products
         ? `${gift} is waiting: ${member} is a past member. It is filled in at Sell if they come back.`

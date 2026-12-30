@@ -164,12 +164,12 @@ export function lengthWords(minutes) {
   return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
 }
 
-/** When a class runs on the business's own clock: "18:00–18:45", or "6:00 PM–6:45 PM". One past midnight ends on the next
+/** When a class runs on the business's own clock: "18:00 – 18:45", or "6:00 PM – 6:45 PM". One past midnight ends on the next
  *  day's clock. */
 export function classTime(startMinute, minutes, clockFormat) {
   const start = clockLabel(startMinute, clockFormat);
   if (start === '' || !Number.isInteger(minutes) || minutes < 1) return start;
-  return `${start}–${clockLabel((startMinute + minutes) % 1440, clockFormat)}`;
+  return `${start} – ${clockLabel((startMinute + minutes) % 1440, clockFormat)}`;
 }
 
 /** The next seven days of a timetable as the page draws them, from the business's own today: each day's button ("Today",

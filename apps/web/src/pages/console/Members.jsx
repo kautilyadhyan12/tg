@@ -138,8 +138,8 @@ function RosterSheet({ member, words, timeZone, seesList, canRemove, managesStaf
             <>
               <p className="c-s14 c-t2">
                 <span className="c-tag c-tag-soft mr-2">{staffTag(member, words)}</span>
-                {member.staff.role === 'owner' ? `Runs this ${words.it}.` : 'Also works here.'} Their place in the app counts in
-                your plan, like any {words.person}&apos;s.
+                {member.staff.role === 'owner' ? `Runs this ${words.it}.` : 'Also works here.'} They count towards
+                your plan&apos;s {words.person} limit.
                 {managesStaff ? ' Their role and what they can do are on the Staff tab.' : ''}
               </p>
               {/* The Staff tab is the owner's: nobody else is sent to it. */}
@@ -152,7 +152,7 @@ function RosterSheet({ member, words, timeZone, seesList, canRemove, managesStaf
           ) : free ? (
             <p className="c-s14 c-t2">
               <span className="c-tag c-tag-soft mr-2">Complimentary</span>
-              This place in the app is free and isn&apos;t counted in your plan.
+              Their app access is free and doesn&apos;t count towards your plan&apos;s {words.person} limit.
             </p>
           ) : null}
           {/* The name on the gym's own list, beside the name they gave the app. The email on

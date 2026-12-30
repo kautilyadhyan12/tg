@@ -480,7 +480,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
     <div className="c-staff flex flex-col gap-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
         <p className="c-s14 c-t2 m-0" style={{ maxWidth: 640 }}>
-          The people who run your {words.it}. {staffSeatsNote()} Those who also train here are on In the app too.
+          The people who run your {words.it}. {staffSeatsNote(orgType)} Those who also train here are listed under In the app too.
         </p>
         <div className="flex flex-col gap-2 w-full md:w-auto md:flex-row flex-shrink-0">
         {/* Which worker did what and when (4d): a list of its own, opened from here. */}

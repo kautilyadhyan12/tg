@@ -689,7 +689,7 @@ async function sharedPayerMessage(deps: BillingDeps, gymId: string, otherGyms: r
 const SIZE_REFUSALS: Record<string, { status: number; message: string }> = {
   no_paid_plan_trial: {
     status: 409,
-    message: "Your free trial isn't paid for yet. Choose a plan to pay today and get its full size at once.",
+    message: "Your free trial isn't paid for yet. Choose a plan and pay today, and its full limit applies right away.",
   },
   no_paid_plan: { status: 409, message: "This plan isn't paid through us, so its size can't be changed here." },
   paid_through_razorpay: { status: 409, message: "This plan is paid through Razorpay, so its new size is paid in Razorpay's window." },

@@ -533,7 +533,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
             <div className="c-stack c-set-part" style={{ gap: 16 }}>
               <div className="c-stack-xs">
                 <h3 className="c-h3">Closed on a date</h3>
-                <p className="c-s14 c-t2">For a holiday or a one-off. It clears itself once the date has passed.</p>
+                <p className="c-s14 c-t2">For a holiday or a one-off closure. The date is removed automatically once it has passed.</p>
               </div>
 
               <form onSubmit={closeDay} className="c-set-close">

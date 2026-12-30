@@ -260,8 +260,8 @@ export function staffCountLabel(staff, orgType) {
 /** WHAT BECOMING STAFF COSTS A GYM, in one sentence the screen can print (spec Part 3
  *  §10.4): a staff login is free; using the member app takes a place, whoever uses it.
  *  An appointment changes no join-code number either, so the sentence names none. */
-export function staffSeatsNote() {
-  return 'Staff use the console free. Using the member app here takes one of your places.';
+export function staffSeatsNote(orgType) {
+  return `Staff use the console free. Anyone who also uses the member app here counts towards your plan's ${orgWords(orgType).person} limit.`;
 }
 
 // ── THE TICK BOXES (Kd ruling :11429, settled :15381) ───────────────────────

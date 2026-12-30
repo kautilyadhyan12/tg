@@ -167,7 +167,7 @@ describe('a device in use', () => {
     orgService.switchOffCheckinDevice.mockResolvedValue({ data: { device: { ...on, state: 'off' } } });
     open([on]);
     fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
-    expect(screen.getByText('Switch off Front desk? It stops checking people in at once. You can turn it back on with a new link.')).toBeTruthy();
+    expect(screen.getByText('Switch off Front desk? It stops checking people in right away. You can turn it back on with a new link.')).toBeTruthy();
     expect(orgService.switchOffCheckinDevice).not.toHaveBeenCalled();
 
     fireEvent.click(within(screen.getByRole('dialog', { name: /^Switch off Front desk\?/ })).getByRole('button', { name: 'Switch off' }));

@@ -6,7 +6,7 @@ export const WHO_CHOICES = [
   {
     value: 'everyone',
     label: 'Everyone on your list',
-    hint: 'Anyone on your Members list is checked in, whatever their membership status.',
+    hint: 'Anyone on your list is checked in, whatever their membership status.',
   },
   {
     value: 'current_membership',
@@ -85,7 +85,7 @@ export function previewWords(preview, changed) {
   const { listed, stopped } = preview;
   const would = changed ? 'would be' : 'are';
   if (listed === 0) {
-    return { title: 'Nobody is on your Members list yet.', rest: null };
+    return { title: 'Nobody is on your list yet.', rest: null };
   }
   if (stopped === 0) {
     const all = listed === 1 ? 'the 1 person' : `all ${people(listed)}`;
@@ -112,7 +112,7 @@ export function previewWords(preview, changed) {
 export function notListedLine(preview, changed) {
   const n = typeof preview?.notListed === 'number' ? preview.notListed : 0;
   if (n <= 0) return null;
-  const who = n === 1 ? '1 person in the app who is not on your Members list' : `${n.toLocaleString('en')} people in the app who are not on your Members list`;
+  const who = n === 1 ? '1 person in the app who is not on your list' : `${n.toLocaleString('en')} people in the app who are not on your list`;
   return `${who} ${changed ? 'would also be' : n === 1 ? 'is also' : 'are also'} sent to staff.`;
 }
 

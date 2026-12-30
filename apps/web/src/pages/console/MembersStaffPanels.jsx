@@ -742,7 +742,7 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         </span>
         <p className="c-s14 c-t2 m-0" data-testid="staff-place-line">
           {person.isMember
-            ? `Uses the member app here, which takes one of your places, like any ${words.person}.`
+            ? `Also uses the member app here, so they count towards your plan's ${words.person} limit.`
             : 'Uses the console only, which is free. Not in the member app here.'}
         </p>
         <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since, timeZone)}</p>

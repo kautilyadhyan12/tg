@@ -86,7 +86,7 @@ export function canAddDevice(devices) {
 /** The question before a press that stops a device checking people in. */
 export function confirmQuestion(kind, device) {
   if (kind === 'off') {
-    return `Switch off ${device.name}? It stops checking people in at once. You can turn it back on with a new link.`;
+    return `Switch off ${device.name}? It stops checking people in right away. You can turn it back on with a new link.`;
   }
   return `Make a new link for ${device.name}? It stops checking people in until the new link is opened on it.`;
 }

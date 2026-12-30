@@ -387,7 +387,7 @@ describe('the Calendar tab', () => {
     expect(screen.getByText('Tue 22 Sep · Today')).toBeTruthy();
     expect(screen.getByText('Sun 27 Sep')).toBeTruthy();
     const tuesday = screen.getByRole('button', { name: 'Spin on Tue 22 Sep 2026 at 18:00' });
-    expect(within(tuesday).getByText('18:00–18:45')).toBeTruthy();
+    expect(within(tuesday).getByText('18:00 – 18:45')).toBeTruthy();
     expect(within(tuesday).getByText('12 places · Dana Okafor')).toBeTruthy();
     const wednesday = screen.getByRole('button', { name: 'Yoga on Wed 23 Sep 2026 at 07:00, cancelled' });
     expect(within(wednesday).getByText('Cancelled')).toBeTruthy();
@@ -1036,11 +1036,11 @@ describe('a class opened from the right acts on that class only (V8)', () => {
   it('Cancel class, after another class was opened and closed, cancels only the class pressed', async () => {
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
-    expect(within(screen.getByTestId('class-day')).getByText('Tue 22 Sep · 18:00–18:45')).toBeTruthy();
+    expect(within(screen.getByTestId('class-day')).getByText('Tue 22 Sep · 18:00 – 18:45')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close this class' }));
     await openDay('Spin on Fri 25 Sep 2026 at 19:30, changed');
     const panel = within(screen.getByTestId('class-day'));
-    expect(panel.getByText('Fri 25 Sep · 19:30–21:00')).toBeTruthy();
+    expect(panel.getByText('Fri 25 Sep · 19:30 – 21:00')).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: 'Cancel class' }));
     expect(panel.getByText('Cancel Spin on Fri 25 Sep 2026 at 19:30?')).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: 'Cancel class' }));
@@ -1059,7 +1059,7 @@ describe('a class opened from the right acts on that class only (V8)', () => {
     fireEvent.click(within(screen.getByTestId('class-day')).getByRole('button', { name: 'Cancel class' }));
     const box = within(await screen.findByTestId('bookings-end'));
     expect(box.getByRole('heading', { name: 'Cancel this class?' })).toBeTruthy();
-    expect(box.getByText('Spin · Fri 25 Sep · 19:30–21:00')).toBeTruthy();
+    expect(box.getByText('Spin · Fri 25 Sep · 19:30 – 21:00')).toBeTruthy();
     expect(box.getByText('Asha Rao')).toBeTruthy();
     expect(box.getByText('Cy Diaz')).toBeTruthy();
     fireEvent.click(box.getByRole('button', { name: 'Cancel class and end 3 bookings' }));

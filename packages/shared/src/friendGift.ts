@@ -57,7 +57,7 @@ export function friendGiftLine(g: LeadFriendGift, name: string): string {
     case "given":
       return `Friend's gift given on ${g.on}, ${dayWords(g.day)}.`;
     case "member_before":
-      return `No friend's gift: ${name} was already on your Members list before they were invited.`;
+      return `No friend's gift: ${name} was already on your list before they were invited.`;
     case "no_gift":
       return "No friend's gift: Refer a friend has no friend's gift that can be used today.";
     case "to_give": {

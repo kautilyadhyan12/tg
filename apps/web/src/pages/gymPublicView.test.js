@@ -196,12 +196,12 @@ describe('the next seven days of classes (Q11)', () => {
   it('each day’s classes, each with its time on the business’s clock, its length, its coach where shown, cancelled and online', () => {
     const [today, , tuesday] = weekView(TABLE, READ_AT);
     expect(today.classes.map((c) => [c.time, c.name, c.length, c.coach])).toEqual([
-      ['07:00–07:45', 'Spin', '45 min', null],
+      ['07:00 – 07:45', 'Spin', '45 min', null],
       // One past midnight ends on the next day's clock.
-      ['23:30–00:30', 'Late spin', '1 hr', 'Sam O.'],
+      ['23:30 – 00:30', 'Late spin', '1 hr', 'Sam O.'],
     ]);
     expect(tuesday.classes).toMatchObject([{ name: 'Yoga', cancelled: true, online: true }]);
-    expect(weekView({ ...TABLE, clockFormat: '12h' }, READ_AT)[0].classes.map((c) => c.time)).toEqual(['7:00 AM–7:45 AM', '11:30 PM–12:30 AM']);
+    expect(weekView({ ...TABLE, clockFormat: '12h' }, READ_AT)[0].classes.map((c) => c.time)).toEqual(['7:00 AM – 7:45 AM', '11:30 PM – 12:30 AM']);
     expect(weekView(null)).toBeNull();
   });
 

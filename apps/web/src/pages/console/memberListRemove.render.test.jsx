@@ -400,9 +400,9 @@ describe('Remove names the personal training sessions it cancels', () => {
     const part = within(await dialog.findByTestId('pt-sessions-ending'));
     expect(part.getByRole('heading', { name: '4 personal training sessions will be cancelled' })).toBeTruthy();
     expect(part.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Ben CarterFri 9 Oct · 10:00 AM–11:00 AM · with Sam Trainer',
-      'Ben CarterMon 12 Oct · 9:00 AM–10:00 AM · with Sam Trainer',
-      'Cara DiazTue 13 Oct · 5:00 PM–6:00 PM · with Sam Trainer',
+      'Ben CarterFri 9 Oct · 10:00 AM – 11:00 AM · with Sam Trainer',
+      'Ben CarterMon 12 Oct · 9:00 AM – 10:00 AM · with Sam Trainer',
+      'Cara DiazTue 13 Oct · 5:00 PM – 6:00 PM · with Sam Trainer',
     ]);
     expect(part.getByText(/and 1 more/)).toBeTruthy();
     fireEvent.click(part.getByRole('button', { name: 'View all' }));

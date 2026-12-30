@@ -566,7 +566,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
         {showing === 'trial' && !needsCode && !waitsForOwner ? (
           <div className="c-plan-gate-part c-stack-s" data-testid="trial-plans">
             <p className="c-eyebrow m-0">Or choose a plan</p>
-            {plans.payOnline === 'available' ? <p className="c-s14 c-t2 m-0">You pay today, and your plan starts at once.</p> : null}
+            {plans.payOnline === 'available' ? <p className="c-s14 c-t2 m-0">You pay today, and your plan starts right away.</p> : null}
             {priceList}
             <p className="c-s14 c-t2 m-0">
               {paying?.phase === 'confirming'

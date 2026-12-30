@@ -73,8 +73,8 @@ function Numbers({ gymId, settings, locked, lockedNote, onSaved }) {
     <section className="c-card p-5 flex flex-col gap-4" aria-label="Who is listed">
       <h2 className="c-h3">Who is listed</h2>
       <div className="flex flex-col gap-4">
-        <PickField label="Not come in for" options={QUIET_CHOICES} value={draft.quietDays} disabled={locked || state.saving} onChange={pick('quietDays')} />
-        <PickField label="After coming in at least" options={WEEKS_CHOICES} value={draft.weeksCame} disabled={locked || state.saving} onChange={pick('weeksCame')} />
+        <PickField label="No visit in the last" options={QUIET_CHOICES} value={draft.quietDays} disabled={locked || state.saving} onChange={pick('quietDays')} />
+        <PickField label="Before that, came in at least" options={WEEKS_CHOICES} value={draft.weeksCame} disabled={locked || state.saving} onChange={pick('weeksCame')} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="c-btn c-btn-p" disabled={locked || !changed || state.saving} onClick={() => void save()}>

@@ -1049,9 +1049,9 @@ export function bannerFor(org, now = Date.now()) {
       // the direction that costs a gym its members' trust.
       const text =
         days < 0
-          ? `Your trial is past its end date. Your ${words.people} keep your ${words.it}'s features while it is still running.`
+          ? `Your free trial is about to end. Your ${words.people} keep your ${words.it}'s features until it does.`
           : canPayDuringTrial(org)
-            ? `Trial ends ${date ?? 'soon'}. Choose a plan so your ${words.people} keep your ${words.it}'s features. You pay today, and it starts at once.`
+            ? `Trial ends ${date ?? 'soon'}. Choose a plan so your ${words.people} keep your ${words.it}'s features. You pay today, and it starts right away.`
             : `Trial ends ${date ?? 'soon'}. Your ${words.people} keep your ${words.it}'s features only while a plan is active.`;
       return { key: 'trial_urgent', tone: 'warn', text, dismissible: false, ...(days >= 0 && canPayDuringTrial(org) ? { place: 'plan' } : {}) };
     }

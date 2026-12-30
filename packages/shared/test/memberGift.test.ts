@@ -114,7 +114,7 @@ describe("the words", () => {
       "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is a past member. It is filled in at Sell if they come back.",
     );
     expect(memberGiftLine({ state: "waiting_no_record", words }, "Maya Rao", "Tara")).toBe(
-      "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is in the app but not on your Members list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
+      "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is in the app but not on your list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
     );
     expect(memberGiftLine({ state: "waiting_past", words }, "Maya Rao", "Tara")).toBe(
       "Maya Rao's gift for inviting Tara (£10.00 off) is waiting: Maya Rao is a past member, so there is no bill to take it off. It comes off their next bill if they come back.",

@@ -228,7 +228,7 @@ const chooseCountry = async (name) => {
 /** The United States, and its zone: a computer in India says none of its several, so the owner picks one. */
 const chooseUnitedStates = async () => {
   await chooseCountry('United States');
-  if (screen.getByLabelText('Timezone').value === '') pickZone('Timezone', 'New York, United States');
+  if (screen.getByLabelText('Time zone').value === '') pickZone('Time zone', 'New York, United States');
 };
 
 /** The device's own time zone, as the browser says it: the suite's is India's. Put back after each test. */
@@ -490,7 +490,7 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
     await chooseCountry('India');
     await chooseCountry('Canada');
     expect(screen.queryByLabelText('Mobile number')).toBeNull();
-    pickZone('Timezone', 'Toronto, Canada');
+    pickZone('Time zone', 'Toronto, Canada');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     fireEvent.click(screen.getByRole('radio', { name: /^No, I only manage it/ }));
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG, name: 'Core Pilates', orgType: 'pilates_studio' }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
@@ -665,7 +665,7 @@ describe('Create a gym', () => {
     // T3 rule-4: this asserted only `/^Asia\//`, which `timezoneOptions` puts at
     // index 0 anyway — so a prefill that took `zones[0]` instead of the detected
     // zone would have passed. Pinned to the detected value EXACTLY.
-    expect(screen.getByLabelText('Timezone').value).toBe(detectTimezone());
+    expect(screen.getByLabelText('Time zone').value).toBe(detectTimezone());
   });
 
   it("starts on the country of the device's time zone, and sends what the owner sees", async () => {
@@ -715,7 +715,7 @@ describe('Create a gym', () => {
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry(name);
-    expect(screen.getByLabelText('Timezone').value).toBe(zone);
+    expect(screen.getByLabelText('Time zone').value).toBe(zone);
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     pressCreate();
@@ -728,21 +728,21 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Perth' } });
     await chooseCountry(name);
-    expect(screen.getByLabelText('Timezone').value).toBe('');
+    expect(screen.getByLabelText('Time zone').value).toBe('');
     expect(screen.getByText('Choose your time zone.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create' }).disabled).toBe(true);
   });
 
   it('a zone the owner picked stays when they change the country after it', async () => {
     drawNew();
-    pickZone('Timezone', 'Chicago, United States');
+    pickZone('Time zone', 'Chicago, United States');
     await chooseCountry('Japan');
-    expect(screen.getByLabelText('Timezone').value).toBe('America/Chicago');
+    expect(screen.getByLabelText('Time zone').value).toBe('America/Chicago');
   });
 
   it('changing the Timezone box leaves the filled-in country as it is', async () => {
     drawNew();
-    pickZone('Timezone', 'Chicago, United States');
+    pickZone('Time zone', 'Chicago, United States');
     expect(screen.getByLabelText('Country').textContent).toBe('India');
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Pune Fitness' } });
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98765 43210' } });
@@ -797,7 +797,7 @@ describe('Create a gym', () => {
     onDeviceZone(undefined);
     try {
       drawNew();
-      expect(screen.getByLabelText('Timezone').getAttribute('placeholder')).toBeNull();
+      expect(screen.getByLabelText('Time zone').getAttribute('placeholder')).toBeNull();
       fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
       fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
       fireEvent.click(screen.getByLabelText('Country'));
@@ -816,7 +816,7 @@ describe('Create a gym', () => {
     await chooseCountry('United States');
     expect(screen.getByLabelText('Country').textContent).toBe('United States');
     // What they chose stays when the time zone is changed after it.
-    pickZone('Timezone', 'Japan');
+    pickZone('Time zone', 'Japan');
     expect(screen.getByLabelText('Country').textContent).toBe('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
@@ -846,8 +846,8 @@ describe('Create a gym', () => {
     expect(screen.getByLabelText('Country').textContent).toBe('Choose a country');
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     if (zone === undefined) {
-      expect(screen.getByLabelText('Timezone').textContent).toBe('Choose a timezone');
-      pickZone('Timezone', 'New York, United States');
+      expect(screen.getByLabelText('Time zone').textContent).toBe('Choose a time zone');
+      pickZone('Time zone', 'New York, United States');
     }
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
@@ -1017,7 +1017,7 @@ describe('Create a gym', () => {
     const no = within(group).getByRole('radio', { name: /^No, I only manage it/ });
     expect(yes.getAttribute('aria-checked')).toBe('false');
     expect(no.getAttribute('aria-checked')).toBe('false');
-    expect(yes.textContent).toContain("You get the member app on your phone. It takes one of your members' places, like any member.");
+    expect(yes.textContent).toContain("You get the member app on your phone. You count towards your plan's member limit.");
     expect(no.textContent).toContain('You get the console only. You can add yourself later from Members.');
 
     // Unanswered, Create sends nothing, by the button or by Enter.
@@ -1037,7 +1037,7 @@ describe('Create a gym', () => {
     drawNew();
     fireEvent.click(screen.getByText('CrossFit'));
     const group = screen.getByRole('radiogroup', { name: 'Do you train here too?' });
-    expect(within(group).getByRole('radio', { name: /^Yes, I train here too/ }).textContent).toContain("one of your members' places, like any member");
+    expect(within(group).getByRole('radio', { name: /^Yes, I train here too/ }).textContent).toContain("You count towards your plan's member limit.");
     expect(within(group).getByRole('radio', { name: /^No, I only manage it/ }).textContent).toContain('add yourself later from Members');
     fireEvent.click(screen.getByText('Gym'));
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
@@ -2448,7 +2448,7 @@ describe('Removing a member', () => {
     expect(screen.queryByText('Complimentary')).toBeNull();
     // Their place counts like anyone's, and the panel says so (no "free" any more).
     await openInApp('Bhaskar Das');
-    expect(screen.getByText(/Also works here\. Their place in the app counts in your plan, like any member's\. Their role and what they can do are on the Staff tab\./)).toBeTruthy();
+    expect(screen.getByText(/Also works here\. They count towards your plan's member limit\. Their role and what they can do are on the Staff tab\./)).toBeTruthy();
     // Nobody is sent to Settings for staff (23c-ii).
     expect(document.body.textContent).not.toMatch(/in Settings/);
     expect(screen.getByRole('button', { name: 'Open the Staff tab' })).toBeTruthy();
@@ -2475,7 +2475,7 @@ describe('Removing a member', () => {
     });
     drawMembers();
     await openInApp('Bhaskar Das');
-    expect(screen.getByText(/Also works here. Their place in the app counts in your plan, like any member's.$/)).toBeTruthy();
+    expect(screen.getByText(/Also works here\. They count towards your plan's member limit\.$/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open the Staff tab' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/Staff tab|in Settings/);
   });
@@ -2560,7 +2560,7 @@ describe('Removing a member', () => {
     orgService.getStaff.mockResolvedValue(STAFF_LIST);
     drawMembers();
     let panel = await openStaff('u4', 'Bhaskar Das');
-    expect(panel.getByTestId('staff-place-line').textContent).toBe('Uses the member app here, which takes one of your places, like any member.');
+    expect(panel.getByTestId('staff-place-line').textContent).toBe("Also uses the member app here, so they count towards your plan's member limit.");
     fireEvent.click(panel.getByRole('button', { name: 'Close' }));
     panel = await openStaff('u9', 'Ana Ruiz');
     expect(panel.getByTestId('staff-place-line').textContent).toBe('Uses the console only, which is free. Not in the member app here.');
@@ -3033,7 +3033,7 @@ describe("the gym's numbers", () => {
     // The visitor is still on screen — one person, singular — which is what
     // makes the pair read as a contradiction without the sentence below it.
     expect(screen.getAllByText('person').length).toBeGreaterThan(0);
-    expect(screen.getByText(/have since left the gym, or hold a free place/)).toBeTruthy();
+    expect(screen.getByText(/have since left the gym, or whose app access is complimentary/)).toBeTruthy();
   });
 
   it('does not explain a gap that is not there', async () => {
@@ -3049,7 +3049,7 @@ describe("the gym's numbers", () => {
     drawOverview();
 
     expect(await screen.findByText('50%')).toBeTruthy();
-    expect(screen.queryByText(/have since left the gym, or hold a free place/)).toBeNull();
+    expect(screen.queryByText(/have since left the gym, or whose app access is complimentary/)).toBeNull();
   });
 
   it('says what the up arrow is comparing, because the two weeks are not the same length', async () => {

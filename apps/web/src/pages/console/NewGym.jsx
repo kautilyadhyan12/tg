@@ -262,10 +262,10 @@ export default function NewGym() {
         </Field>
       ) : null}
 
-      <Field label="Timezone">
+      <Field label="Time zone">
         {zones.length > 0 ? (
           // Where nothing says which zone it is, the box asks: never the first zone as if it were picked.
-          <ZonePick label="Timezone" value={timezone} onChange={pickZone} zones={zones} held={heldZones} country={country} />
+          <ZonePick label="Time zone" value={timezone} onChange={pickZone} zones={zones} held={heldZones} country={country} />
         ) : (
           // This browser cannot enumerate zones. Typing one is better than being handed
           // a default — the server proves it names a real zone and refuses it otherwise.
@@ -273,7 +273,7 @@ export default function NewGym() {
             type="text"
             value={timezone}
             onChange={(e) => pickZone(e.target.value)}
-            aria-label="Timezone"
+            aria-label="Time zone"
             className="c-input"
           />
         )}
