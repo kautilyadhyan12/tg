@@ -162,6 +162,9 @@ describe("Me → Achievements", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Challenges" }));
     expect(await screen.findByText("2 – 8 Nov · new ones on Monday")).toBeTruthy();
     expect(screen.getByText("of 600 XP")).toBeTruthy();
+    // Found on 45a's walk: "Any workout counts" stood over a rule that leaves out one under five minutes.
+    expect(screen.getAllByText("Workouts of 5 minutes or longer.").length).toBe(2);
+    expect(screen.queryByText(/Any workout counts/)).toBeNull();
     expect(screen.getByLabelText("1 of 3 done")).toBeTruthy();
     expect(screen.getByLabelText("3 of 3, done")).toBeTruthy();
     expect(screen.getByText("Done")).toBeTruthy();

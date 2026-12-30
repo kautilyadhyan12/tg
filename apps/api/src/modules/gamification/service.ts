@@ -189,6 +189,12 @@ export async function onHealthAnswered(deps: GamificationDeps, userId: string): 
   await settle(deps, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
 }
 
+/** The person's training days from one day to another: the one list the streak and the perfect week read. */
+export async function trainingDaysBetween(deps: GamificationDeps, userId: string, timezone: string | null, from: string, to: string): Promise<string[]> {
+  const items = await repo.trainingItems(deps.sql, userId, await zoneFor(deps.sql, timezone), from, to);
+  return [...new Set(items.map((i) => i.day))];
+}
+
 /** The person's streak now, in weeks. */
 export async function currentStreak(deps: GamificationDeps, userId: string, timezone: string | null): Promise<{ current: number; longest: number }> {
   return (await settle(deps, userId, timezone)).streak.state;

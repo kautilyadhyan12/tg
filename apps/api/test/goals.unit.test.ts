@@ -20,6 +20,7 @@ const FREE: GoalRules = { safeMode: false, weightGoal: "lose", noCutReasons: [] 
 const facts = (over: Partial<GoalFacts> = {}): GoalFacts => ({
   today: "2026-03-11",
   rules: FREE,
+  trainingDays: [],
   workoutDays: [],
   mealDays: [],
   visitDays: [],
@@ -188,10 +189,12 @@ describe("how each kind is measured", () => {
     { day: "2026-03-11", kcal: 1200, proteinG: 90.4 },
   ];
   const visitDays = ["2025-12-31", "2026-03-01", "2026-03-09", "2026-03-10"];
-  const f = facts({ workoutDays, mealDays, visitDays, bestReps: new Map([[EXERCISE, 18]]), streak: 6 });
+  // The days trained are their own list (45a): a run on the 10th, and nothing for a workout under five minutes on the 8th.
+  const trainingDays = ["2026-01-20", "2026-03-02", "2026-03-09", "2026-03-10", "2026-03-11"];
+  const f = facts({ trainingDays, workoutDays, mealDays, visitDays, bestReps: new Map([[EXERCISE, 18]]), streak: 6 });
 
   const cases: [GoalKind, GoalPeriod | null, number | null, number, boolean][] = [
-    ["training_days", "week", 2, 2, true],
+    ["training_days", "week", 3, 3, true],
     ["training_days", "month", 5, 4, false],
     ["training_days", "year", 5, 5, true],
     ["gym_visits", "week", 3, 2, false],
