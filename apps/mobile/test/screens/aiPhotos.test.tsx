@@ -369,6 +369,28 @@ describe("the answer the phone does not have, or no longer has", () => {
     });
   });
 
+  it("turned off as a photo rode a free try: the new free try the server gives back is the one sent after Agree (the re-check, N1)", async () => {
+    let scans = 0;
+    const server = serverOf(true, {
+      [SCAN]: () => {
+        scans += 1;
+        if (scans === 1) return refusal(422, "retake_required", "Please retake the photo.", { retakeToken: "first" });
+        if (scans === 2) return refusal(403, AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS.updateApp, { retakeToken: "second" });
+        return refusal(422, "retake_required", "Please retake the photo.");
+      },
+    });
+    await openScanner(server);
+    await press("Take photo");
+    await screen.findByText(/Couldn’t read that photo/);
+    await press("Take photo");
+    await asked();
+    await press("Agree & Analyse");
+    await waitFor(() => {
+      expect(server.photos()).toHaveLength(3);
+    });
+    expect(server.photos().map((a) => (a.body as { retakeToken?: string }).retakeToken)).toEqual([undefined, "first", "second"]);
+  });
+
   it("agreed on another phone since this one last heard: nothing is asked again (round one, L4)", async () => {
     const server = serverOf(false);
     await openScanner(server);

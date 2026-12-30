@@ -169,7 +169,7 @@ export function scanTrouble(answer: Refusal | { kind: "no_answer" }, now: Date, 
   if (answer.status === 429) return say("Too many tries. Wait a few minutes, then try again.", "keep");
   if (answer.error === "invalid_retake") return say("That free try ran out. Take the photo again.", "clear");
   if (answer.error === "invalid_image" || answer.error === "validation_error") return say("That photo couldn’t be read. Try another one.", "keep");
-  return say("Photo scanning didn’t work. Try again.", "keep");
+  return say("Photo scanning didn’t work. Try again.", given);
 }
 
 /** A photo's meal while it is reviewed, as it is kept on the phone (`PhotoSheetFile`). */

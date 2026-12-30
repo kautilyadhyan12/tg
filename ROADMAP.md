@@ -1055,7 +1055,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
       - 41l-ii. [x] **Online classes and Apple's rule** — merged 2026-12-17 (PR #844).
-    - 41n. [ ] **Asked before a photo goes to OpenAI, and online classes kept out of the iPhone app in every country** (Kd, 2026-12-30, `rulings/2026-12-30-41n.md`; before 41m). Risky.
+    - 41n. [x] **Asked before a photo goes to OpenAI, and online classes kept out of the iPhone app in every country** — merged 2026-12-31 (PR #960).
     - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. It waits for 44e (Apple's rule 1.2 asks for a filter before posting; Kd, 2026-12-24). Ordinary.
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.
