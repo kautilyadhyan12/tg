@@ -182,7 +182,6 @@ describe('businesses and codes (14d)', () => {
       [{ kind: 'ended', on: '2026-11-19', paid: 'before' }, 'Ended 19 Nov 2026, paid before'],
       [{ kind: 'ended', on: null, paid: 'owes' }, 'Ended, a payment is overdue'],
       [{ kind: 'none' }, 'Free trial not started'],
-      [{ kind: 'closed' }, 'Closed'],
     ];
     for (const [plan, words] of cases) expect(at(plan)).toBe(words);
   });

@@ -1,10 +1,12 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { ADMIN_CODE_NOTE_MOST, ADMIN_TRIAL_DAYS_MOST, GYM_TRIAL_DAYS, GYM_TRIAL_SCANS } from '@app/shared';
+import { ADMIN_CODE_NOTE_MOST, ADMIN_TRIAL_DAYS_MOST, CLOSE_REASON_LABELS, GYM_TRIAL_DAYS, GYM_TRIAL_SCANS } from '@app/shared';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/apiErrors';
 import DatePick from '../../components/console/DatePick';
 import { ADMIN_TABLE, BUSINESS_FILTERS, addDays, businessPlanWords, calendarWords, dateWords, newDayWords, secondCodeWords } from './adminView';
+import AdminLooks from './AdminLooks';
+import BusinessClose from './AdminClose';
 import TrialCodes, { MadeCodes } from './TrialCodes';
 import { useBackToWindow, usePages, usePress, useRead } from './useRead';
 
@@ -12,10 +14,13 @@ import { useBackToWindow, usePages, usePress, useRead } from './useRead';
 // on its free trial Kd moves the last day; on one whose trial ended and that never paid, the same box starts it again. The box
 // opens under the business, says what the day picked will do before it is saved, and what happened after; for an ended trial it
 // also makes a code for that owner. The free trial codes are at the top of the page (`TrialCodes.jsx`). Nobody is emailed.
+// Close and Open again (14b, `AdminClose.jsx`) open under the business too, and the "have a look" warnings are above the codes
+// (`AdminLooks.jsx`).
 
 /** The businesses one read answers with: past it, Show more was pressed. */
 const FIRST_PAGE = 50;
 const countThem = () => adminService.businessesSummary();
+const readLooks = () => adminService.looks();
 /** The usual gifts, in days: on top of a running trial's last day, or from today for one that is over. */
 const GIFTS = [7, 15, 30];
 
@@ -149,7 +154,8 @@ export default function AdminBusinesses({ onShut }) {
     codes.reload();
     summary.reload();
   };
-  // The business whose box is open, and what the last press did, said under it.
+  const looks = useRead(readLooks, onShut, "We couldn't load what to have a look at.");
+  // The business whose box is open, its free trial's or the one that closes or opens it, and what the last press did, said under it.
   const [opened, setOpened] = useState(null);
   const [said, setSaid] = useState(null);
 
@@ -164,6 +170,18 @@ export default function AdminBusinesses({ onShut }) {
     return () => clearTimeout(t);
   }, [typed]);
 
+  const open = (id, what) => {
+    setSaid(null);
+    setOpened(opened?.id === id && opened.what === what ? null : { id, what });
+  };
+  /** Closed or opened again: the row as it now stands, the counts, and the warnings, where a closed one is no longer. */
+  const closeDone = (business, text) => {
+    list.change(business);
+    summary.reload();
+    looks.reload();
+    setOpened(null);
+    setSaid({ id: business.id, text });
+  };
   const changed = (business, again) => {
     list.change(business);
     summary.reload();
@@ -178,9 +196,18 @@ export default function AdminBusinesses({ onShut }) {
           Businesses
         </h2>
         <p className="c-hint" style={{ margin: '4px 0 0' }}>
-          Newest first. Give a business a longer free trial, or start one again after it ended.
+          Newest first. Give a business a longer free trial, start one again after it ended, or close a business that breaks the rules.
         </p>
       </div>
+
+      <AdminLooks
+        looks={looks}
+        onShut={onShut}
+        onClosed={(business) => {
+          list.change(business);
+          summary.reload();
+        }}
+      />
 
       <TrialCodes unused={summary.data?.codesUnused ?? null} list={codes} onMade={codeMade} onShut={onShut} />
 
@@ -228,7 +255,7 @@ export default function AdminBusinesses({ onShut }) {
               <th style={{ padding: '12px 8px' }}>Members</th>
               <th style={{ padding: '12px 8px' }}>Plan</th>
               <th style={{ padding: '12px 16px 12px 8px' }}>
-                <span className="sr-only">Change its free trial</span>
+                <span className="sr-only">Change its free trial, or close it</span>
               </th>
             </tr>
           </thead>
@@ -246,29 +273,49 @@ export default function AdminBusinesses({ onShut }) {
                   </td>
                   <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>{dateWords(b.signedUpAt)}</td>
                   <td style={{ padding: '10px 8px' }}>{b.members.toLocaleString('en')}</td>
-                  <td style={{ padding: '10px 8px' }}>{businessPlanWords(b)}</td>
-                  <td style={{ padding: '6px 16px 6px 8px', textAlign: 'right' }}>
+                  <td style={{ padding: '10px 8px' }}>
+                    {b.closure === null ? (
+                      businessPlanWords(b)
+                    ) : (
+                      <>
+                        <span className="c-w6">Closed {dateWords(b.closure.at)}</span>
+                        {b.closure.reason === null ? null : <span className="c-t2" style={{ display: 'block' }}>{CLOSE_REASON_LABELS[b.closure.reason]}</span>}
+                      </>
+                    )}
+                  </td>
+                  <td style={{ padding: '6px 16px 6px 8px' }}>
+                    <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                     {b.give === null ? null : (
                       <button
                         type="button"
                         className="c-btn c-btn-s c-btn-sm"
                         style={{ whiteSpace: 'nowrap' }}
-                        aria-expanded={opened === b.id}
+                        aria-expanded={opened?.id === b.id && opened.what === 'trial'}
                         aria-label={b.give === 'again' ? `Start ${b.name}'s free trial again` : `Add days to ${b.name}'s free trial`}
-                        onClick={() => {
-                          setSaid(null);
-                          setOpened(opened === b.id ? null : b.id);
-                        }}
+                        onClick={() => open(b.id, 'trial')}
                       >
                         {b.give === 'again' ? 'Start trial again' : 'Add days'}
                       </button>
                     )}
+                      <button
+                        type="button"
+                        className="c-btn c-btn-s c-btn-sm"
+                        style={{ whiteSpace: 'nowrap' }}
+                        aria-expanded={opened?.id === b.id && opened.what === 'close'}
+                        aria-label={b.closure === null ? `Close ${b.name}` : `Open ${b.name} again`}
+                        onClick={() => open(b.id, 'close')}
+                      >
+                        {b.closure === null ? 'Close' : 'Open again'}
+                      </button>
+                    </span>
                   </td>
                 </tr>
-                {opened === b.id || said?.id === b.id ? (
+                {opened?.id === b.id || said?.id === b.id ? (
                   <tr>
                     <td colSpan={6} style={{ background: 'var(--raise)' }}>
-                      {opened === b.id ? (
+                      {opened?.id === b.id && opened.what === 'close' ? (
+                        <BusinessClose business={b} onDone={closeDone} onClose={() => setOpened(null)} onShut={onShut} />
+                      ) : opened?.id === b.id ? (
                         <TrialBox business={b} onChanged={changed} onCodeMade={codeMade} onClose={() => setOpened(null)} onShut={onShut} />
                       ) : (
                         <p className="c-s14 c-w6 m-0" role="status" style={{ padding: '12px 16px' }}>

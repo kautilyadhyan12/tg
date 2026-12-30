@@ -1,0 +1,95 @@
+// What the admin page says before and after a business is closed or opened again, and of a "have a look" warning (ROADMAP Stage 2
+// item 14b): each plan it can have, so nothing said about its money is false.
+import { describe, expect, it } from 'vitest';
+import { clueWords, closeLines, closedWords, openLines, openedWords, changeWords } from './adminView';
+
+const TODAY = '2026-12-30';
+const business = (over = {}) => ({ name: 'Iron Temple', members: 42, owners: ['Maya Rao'], ownersEmailed: 1, plan: { kind: 'trial', lastDay: '2027-01-12' }, closure: null, today: TODAY, ...over });
+const paid = (state, on = '2027-01-14', kind = 'paying') => ({ kind, state, on });
+
+describe('before Close', () => {
+  const planLine = (plan) => closeLines(business({ plan })).filter((l) => /plan|payment|trial keeps/i.test(l) && !l.includes('saved cards'));
+  it('says what happens to its plan, whatever it is, and nothing where there is none', () => {
+    const cases = [
+      [paid('renews'), 'Its plan takes no more payments. It ends on 14 Jan 2027, with the month it has already paid for, and nothing is refunded.'],
+      [paid('renews', '2027-01-14', 'test'), 'Its plan takes no more payments. It ends on 14 Jan 2027, with the month it has already paid for, and nothing is refunded.'],
+      [paid('ends'), 'Its plan was already set to end on 14 Jan 2027, and still does.'],
+      [paid('starts'), "Its first payment, due 14 Jan 2027, isn't taken."],
+      [paid('failed'), "Its last payment failed, so its plan ends now and that payment isn't asked for again."],
+      [{ kind: 'trial', lastDay: '2027-01-12' }, 'Its free trial keeps counting down to 12 Jan 2027.'],
+      [{ kind: 'ended', on: '2026-12-01', paid: 'owes' }, "The payment it still owes isn't asked for any more."],
+    ];
+    for (const [plan, words] of cases) expect({ plan, said: planLine(plan) }).toEqual({ plan, said: [words] });
+    for (const plan of [{ kind: 'trial', lastDay: null }, { kind: 'trial', lastDay: '2026-12-29' }, { kind: 'ended', on: '2026-12-01', paid: 'never' }, { kind: 'ended', on: null, paid: 'before' }, { kind: 'none' }]) {
+      expect({ plan, said: planLine(plan) }).toEqual({ plan, said: [] });
+    }
+  });
+
+  it('names who is emailed, and who cannot be', () => {
+    const line = (owners, ownersEmailed) => closeLines(business({ owners, ownersEmailed })).find((l) => /email/i.test(l));
+    expect(line(['Maya Rao'], 1)).toBe('We email the reason once to its owner, Maya Rao.');
+    expect(line(['Maya Rao', 'Leo Singh'], 2)).toBe('We email the reason once to its owners, Maya Rao and Leo Singh.');
+    expect(line(['Maya Rao', 'Leo Singh'], 1)).toBe("We email the reason once to 1 of its 2 owners, Maya Rao and Leo Singh. The rest haven't confirmed an email address.");
+    expect(line(['Maya Rao'], 0)).toBe("Nobody is emailed: its owner, Maya Rao, hasn't confirmed an email address. They read the reason in the console.");
+    expect(line([], 0)).toBe('It has no owner to email.');
+  });
+
+  it('says how many people it is, and that what is theirs stays', () => {
+    const line = (members) => closeLines(business({ members }))[1];
+    expect(line(0)).toBe('It has nobody in its app.');
+    expect(line(1)).toBe('The one person in its app, staff included, no longer sees it in Places. They keep their account, their workouts and any KWAZO Pro they bought themselves. What they had through Iron Temple stops.');
+    expect(line(1180)).toContain('The 1,180 people in its app, staff included, no longer see it in Places.');
+  });
+});
+
+describe('after Close', () => {
+  const done = (over) => closedWords({ business: business(), took: true, owners: 1, emailed: 1, plan: 'none', ...over });
+  it('says who was emailed, what did not go, and a plan its company has not stopped yet', () => {
+    expect(done()).toBe('Done. Iron Temple is closed. We emailed the reason to its owner.');
+    expect(done({ owners: 3, emailed: 3 })).toBe('Done. Iron Temple is closed. We emailed the reason to all 3 of its owners.');
+    expect(done({ owners: 3, emailed: 1 })).toBe("Done. Iron Temple is closed. The email with the reason didn't reach 2 of its 3 owners. Press Open again to send it again.");
+    expect(done({ emailed: 0 })).toBe("Done. Iron Temple is closed. The email with the reason didn't reach its owner. Press Open again to send it again.");
+    expect(done({ owners: 0, emailed: 0 })).toBe('Done. Iron Temple is closed. Nobody was emailed.');
+    expect(done({ plan: 'waiting' })).toContain('Its plan is being stopped. Paddle or Razorpay has not confirmed it yet, so KWAZO asks again every minute.');
+    expect(done({ took: false })).toBe('Iron Temple was closed already. Nothing was changed.');
+  });
+});
+
+describe('Open again', () => {
+  const closure = (planCarriesOn = false) => ({ at: '2026-12-30T05:00:00.000Z', reason: 'fraud', note: '', told: true, canOpen: true, planCarriesOn });
+  const line = (plan, carries) => openLines(business({ plan, closure: closure(carries) }))[1];
+  it('says what its plan does then', () => {
+    expect(line(paid('ends'), true)).toBe('Its plan carries on, and the next payment is on 14 Jan 2027.');
+    expect(line(paid('ends'), false)).toBe('Its plan still ends on 14 Jan 2027. After that it chooses a plan again.');
+    expect(line({ kind: 'trial', lastDay: '2027-01-12' })).toBe('Its free trial goes on until 12 Jan 2027.');
+    expect(line({ kind: 'trial', lastDay: '2026-12-29' })).toBe('Its free trial is over. You can add days once it is open.');
+    expect(line({ kind: 'ended', on: null, paid: 'never' })).toBe('Its free trial is over. You can start it again once it is open.');
+    expect(line({ kind: 'ended', on: null, paid: 'before' })).toBe('It has no plan now, so it chooses one.');
+    expect(line({ kind: 'none' })).toBe('Nobody is emailed, so tell the owner yourself.');
+  });
+  it('says what it did', () => {
+    const done = (over) => openedWords({ business: business({ plan: paid('renews') }), took: true, plan: 'none', ...over });
+    expect(done({ plan: 'carries_on' })).toBe('Done. Iron Temple is open again. Its plan carries on. Tell the owner yourself.');
+    expect(done({ plan: 'ends', business: business({ plan: paid('ends') }) })).toBe('Done. Iron Temple is open again. Its plan still ends on 14 Jan 2027. Tell the owner yourself.');
+    expect(done({ plan: 'ends', business: business({ plan: { kind: 'ended', on: '2026-12-29', paid: 'before' } }) })).toBe('Done. Iron Temple is open again. Its plan has ended, so it chooses one again. Tell the owner yourself.');
+    expect(done({ plan: 'waiting' })).toContain('Its plan is being started again.');
+    expect(done({ took: false })).toBe('Iron Temple was open already. Nothing was changed.');
+  });
+});
+
+describe('a warning, and What you did', () => {
+  it('names the other business and where it stands', () => {
+    const say = (kind, plan, name = 'Iron House') => clueWords({ kind, plan, name, gymId: 'x' });
+    expect(say('address', 'trial_ended')).toBe('Same address as Iron House, whose free trial ended and which never paid.');
+    expect(say('name_city', 'paid')).toBe('Same city and a similar name as Iron House, which has paid.');
+    expect(say('first_people', 'trial')).toBe('Most of its first members came from Iron House, on a free trial now.');
+    expect(say('address', 'none')).toBe('Same address as Iron House, which never started a plan.');
+    expect(say('address', 'none', null)).toBe('Same address as a business that is no longer here.');
+  });
+  it('lists each press', () => {
+    const base = { id: '1', at: '2026-12-30T05:00:00.000Z', business: 'Iron Temple' };
+    expect(changeWords({ ...base, kind: 'business_closed', reason: 'fraud', note: 'Rang twice' })).toBe('Closed Iron Temple. Reason: Suspected fraud (Rang twice)');
+    expect(changeWords({ ...base, kind: 'business_opened' })).toBe('Opened Iron Temple again');
+    expect(changeWords({ ...base, kind: 'look_cleared' })).toBe('Cleared the warning about Iron Temple');
+  });
+});

@@ -13,6 +13,7 @@ vi.mock('../../api/adminApi', () => ({
     makeTrialCodes: vi.fn(),
     makeSecondTrialCode: vi.fn(),
     cancelTrialCode: vi.fn(),
+    looks: vi.fn(),
   },
   isDoorShut: (err) => err?.response?.status === 403 && err?.response?.data?.error === 'admin_locked',
 }));
@@ -31,6 +32,9 @@ const business = (name, over = {}) => ({
   signedUpAt: '2026-12-28T09:00:00.000Z',
   members: 42,
   plan: { kind: 'trial', lastDay: '2027-01-12' },
+  owners: ['Maya Rao'],
+  ownersEmailed: 1,
+  closure: null,
   give: 'days',
   today: TODAY,
   ...over,
@@ -46,6 +50,7 @@ beforeEach(() => {
   vi.mocked(adminService.businesses).mockResolvedValue({ businesses: [asana, iron, fit], next: null });
   vi.mocked(adminService.businessesSummary).mockResolvedValue({ everyone: 3, trial: 1, paying: 1, test: 0, ended: 1, none: 0, closed: 0, codesUnused: 3 });
   vi.mocked(adminService.trialCodes).mockResolvedValue({ codes: [], next: null });
+  vi.mocked(adminService.looks).mockResolvedValue({ looks: [], total: 0 });
 });
 afterEach(() => {
   cleanup();
@@ -53,14 +58,14 @@ afterEach(() => {
 });
 
 describe('Businesses', () => {
-  it('each business with its owner, members and plan; only one on a free trial, or whose trial ended unpaid, has a button', async () => {
+  it('each business with its owner, members and plan; only one on a free trial, or whose trial ended unpaid, has a button for it, and each can be closed', async () => {
     render(<AdminBusinesses onShut={onShut} />);
     await screen.findByText('Asana Studio', {}, SLOW);
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
     expect(rows).toEqual([
-      ['Asana StudioAustin', 'Maya Raomaya@example.com', '28 Dec 2026', '42', 'Free trial, ends 12 Jan 2027', 'Add days'],
-      ['Iron TempleAustin', 'Maya Raomaya@example.com', '28 Dec 2026', '1,180', 'Paying, next payment 1 Feb 2027', ''],
-      ['Fit HubAustin', 'Account deleted', '28 Dec 2026', '42', 'Ended 19 Nov 2026, never paid', 'Start trial again'],
+      ['Asana StudioAustin', 'Maya Raomaya@example.com', '28 Dec 2026', '42', 'Free trial, ends 12 Jan 2027', 'Add daysClose'],
+      ['Iron TempleAustin', 'Maya Raomaya@example.com', '28 Dec 2026', '1,180', 'Paying, next payment 1 Feb 2027', 'Close'],
+      ['Fit HubAustin', 'Account deleted', '28 Dec 2026', '42', 'Ended 19 Nov 2026, never paid', 'Start trial againClose'],
     ]);
     const filters = within(screen.getByRole('group', { name: 'Show businesses by plan' })).getAllByRole('button').map((b) => b.textContent);
     // Test mode and Closed are offered once there is one.

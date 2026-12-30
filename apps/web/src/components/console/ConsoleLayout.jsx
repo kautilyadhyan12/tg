@@ -14,6 +14,7 @@ import { railScroller, scrollToShow } from './railScroll';
 import { useSlimMenu } from './slimMenu';
 import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from '../../pages/console/useConsoleOrg';
+import ClosedBusiness from './ClosedBusiness';
 import { useConsoleSignOut } from '../../pages/console/consoleSignOut';
 import { needsName } from '../../pages/console/useOwnName';
 import { consoleMenu, menuGroups, moreIsCurrent, partClass, readFolded, writeFolded } from '../../pages/console/consoleMenu';
@@ -379,12 +380,16 @@ export default function ConsoleLayout({ children }) {
 }
 
 function ConsoleShell({ look, children }) {
-  const { orgSlug } = useParams();
+  const { orgSlug: asked } = useParams();
   const { pathname, key: visit } = useLocation();
   const { user } = useAuth();
   // Nothing is asked on `/console` and `/console/new`, which have no gym. A failed read is
   // the screen's to show; here it only means no role yet.
-  const { org } = useConsoleOrg(orgSlug);
+  const { org: found } = useConsoleOrg(asked);
+  // A business KWAZO has closed (14b) has no menu, no bell and no plan box: one page says so, on every address of its console.
+  const closed = found?.status === 'archived' ? found : null;
+  const org = closed === null ? found : null;
+  const orgSlug = closed === null ? asked : undefined;
   const { signingOut, signOut, switchPerson } = useConsoleSignOut();
 
   const words = orgWords(org?.orgType);
@@ -506,7 +511,7 @@ function ConsoleShell({ look, children }) {
       role={role}
       accountTo={menu ? `/console/${orgSlug}/account` : null}
       onAccount={menu !== null && pathname === `/console/${orgSlug}/account`}
-      withOrganisations={menu !== null}
+      withOrganisations={menu !== null || closed !== null}
       signOut={signOut}
       switchPerson={switchPerson}
       signingOut={signingOut}
@@ -621,8 +626,8 @@ function ConsoleShell({ look, children }) {
           <AttentionContext.Provider value={{ attention, counts, reload: reloadAttention, paymentSetup }}>
             <div ref={setOverSlot} data-testid="console-page-over" />
             <div style={{ display: overHides ? 'none' : 'contents' }} data-testid="console-page">
-              <Fragment key={`screen:${orgSlug ?? 'no-gym'}`}>
-                <ConsolePageGuard resetKey={pathname}>{children}</ConsolePageGuard>
+              <Fragment key={`screen:${asked ?? 'no-gym'}`}>
+                <ConsolePageGuard resetKey={pathname}>{closed === null ? children : <ClosedBusiness org={closed} />}</ConsolePageGuard>
               </Fragment>
             </div>
           </AttentionContext.Provider>
