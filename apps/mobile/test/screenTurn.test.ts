@@ -216,6 +216,11 @@ describe("the camera screen asks for the phone on its side, and the app is uprig
     // A page over the app that allowed upright alone would close the app while it is on its side.
     expect(text(join(mobile, "src", "look", "Modal.tsx"))).toMatch(/<PhoneModal \{\.\.\.props\} onDismiss=\{gone\} supportedOrientations=\{BOTH_WAYS\}>/);
     expect(text(join(mobile, "src", "look", "Modal.tsx"))).toContain('= ["portrait", "landscape"];');
+    // Two readers of the motion: this one asks as often as the camera does, or the camera's own could come too seldom (round one, L1).
+    const every = /private let motionEvery = ([\d.]+)/.exec(text(join(mobile, "modules", "pose-camera", "ios", "PoseOpening.swift")))?.[1];
+    expect(every).toBeDefined();
+    expect(swift).toContain(`private static let everySeconds = ${every ?? ""}\n`);
+    expect(swift).toContain("abs(reading.timestamp - self.sentAt) >= ScreenTurnModule.leastSeconds");
     // The simulator's stand-in is in no app for a real iPhone.
     expect(swift.match(/SimulatedTilt/g)).toHaveLength(2);
     expect(swift.match(/#if targetEnvironment\(simulator\)/g)).toHaveLength(4);

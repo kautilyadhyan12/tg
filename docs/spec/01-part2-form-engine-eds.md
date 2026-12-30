@@ -5038,7 +5038,9 @@ other screen of a phone stays upright, the rest timer among them (53q-ii). **Whi
 the rule is `phoneWay.ts`: within 30 degrees of a way, held 300 ms, and none (the way stays) for a phone within 37 degrees of flat, between
 two ways or upside down. Android's own rule says a phone tipped 30 degrees sideways while lying in the hand is on its side; ours does not.
 **When:** freely while the person sets up and while the set is paused; once the set counts, only while the phone itself moves
-(`LiveSet.mayTurn`, 53c's gyroscope; a phone with none turns by its tilt alone), so one standing in a set never turns. The camera starts once
+or for a second after an answer that could not say whether it had (`LiveSet.mayTurn`, 53c's gyroscope: the camera's first answer after a
+Resume or a turn, since the phone may have been laid down while the camera was starting; a phone with no gyroscope turns by its tilt alone), so
+one standing in a set never turns. The camera starts once
 the phone has said how it is held and the screen is shown so, and after 0.9 s whichever way it is (`useCameraWay`). A big screen turns by
 itself, as before. **What the camera reads:** the picture is set up again for each turn, 480 by 640 upright as ever and 640 by 480 on its side,
 upright for the person both ways. **The count:** eight exercises on real people's sets count the same reps at the same moments with the same

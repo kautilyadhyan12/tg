@@ -48,8 +48,13 @@ public final class ScreenTurnModule: Module {
     }
   }
 
-  /// 120 ms between two readings, as Android's.
-  private static let everySeconds = 0.12
+  /// Asked for as often as the camera asks for its own (pose-camera's PoseOpening.swift, `motionEvery`), never less: Apple says that
+  /// two readers of the motion can change how often each is told, and the camera needs its own about every 20 ms to know whether the
+  /// iPhone moved (round one, L1).
+  private static let everySeconds = 0.02
+  /// Handed to the app no more often than this, as Android's.
+  private static let leastSeconds = 0.12
+  private var sentAt = 0.0
 
   private func start() {
     #if targetEnvironment(simulator)
@@ -58,7 +63,9 @@ public final class ScreenTurnModule: Module {
     guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
     motion.deviceMotionUpdateInterval = ScreenTurnModule.everySeconds
     motion.startDeviceMotionUpdates(to: .main) { [weak self] reading, _ in
-      guard let self, let g = reading?.gravity else { return }
+      guard let self, let reading, abs(reading.timestamp - self.sentAt) >= ScreenTurnModule.leastSeconds else { return }
+      self.sentAt = reading.timestamp
+      let g = reading.gravity
       // Apple's points the way Earth pulls, in g; Android's the way the phone is held against it, in m/s²: turned over and scaled,
       // as the camera's own reading is (pose-camera's PhoneAxes.swift), so the app reads both phones alike.
       let scale = -9.80665

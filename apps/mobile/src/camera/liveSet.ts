@@ -45,6 +45,11 @@ const REFUSED_MS = 1_000;
  *  while" (`PHONE_LIMITS.stopped`). After it the 2 s before "The camera can't see you." start again: the clock ran on
  *  while nothing was looked at, and the first answer after a Resume is not the person lost (the engine hunt's A1). */
 const GAP_MS = PHONE_LIMITS.stopped;
+/** For this long, ms, after an answer that could not say how the phone turned since the one before (the first after the camera starts
+ *  again, after a Resume or a turn; a gap), the screen may turn by the phone's tilt alone (53q-i, round one's H1): a phone laid on its
+ *  side while the camera was starting had already come to rest by its first answer, and nothing asked again. Long enough for a way to
+ *  be held `WAY_HELD_MS` by readings that come every 120 ms. */
+export const TURN_LATE_MS = 1000;
 /** Somebody the camera does not take, seen this long in a row, is not the member walking back to their place: 2 to 3 m at
  *  an easy walk and a turn take about 3 s, and their place then holds them 3 s more before it takes them. Until then the
  *  screen says nothing of a person lost. */
@@ -213,8 +218,8 @@ export class LiveSet {
   private movingSince: number | null = null;
   /** Whether the phone has moved and stood again in this set. */
   private moved = false;
-  /** Whether the phone can say that it moves (it has a gyroscope), by its last answer. */
-  private feels = false;
+  /** Until when the phone may have turned unsaid (`TURN_LATE_MS`). */
+  private unsaidUntil = Number.NEGATIVE_INFINITY;
   /** When the camera last saw somebody it did not take for the set's person. */
   private refusedAt: number | null = null;
   /** Since when it has seen such a body in a row (gaps under `REFUSED_MS`); null once it has the person, or after a gap. */
@@ -267,9 +272,10 @@ export class LiveSet {
   }
 
   /** Whether the screen may turn with the phone now (53q-i): while the person sets up; once the set counts, only while the phone
-   *  itself moves, so that one standing in a set never turns its screen. A phone that cannot say it moves turns by its tilt alone. */
+   *  itself moves, or may have moved unsaid (`TURN_LATE_MS`), so that one standing in a set never turns its screen. A phone that can
+   *  never say it moves (no gyroscope) turns by its tilt alone. */
   get mayTurn(): boolean {
-    return this.view.stage === "setUp" || this.movingSince !== null || !this.feels;
+    return this.view.stage === "setUp" || this.movingSince !== null || this.lastT < this.unsaidUntil;
   }
 
   /** The screen after one answer. An answer that is broken, or whose clock went back, changes nothing and says nothing:
@@ -286,9 +292,9 @@ export class LiveSet {
     if (t < this.lastT) return same;
     const frame = frameOf(e, t);
     if (frame === null) return same;
-    this.feels = frame.spin !== null && frame.spin !== undefined;
     // The camera had stopped (a Pause, the app away) while the clock ran on: what it last saw is not what is there now.
     const gap = this.lastT >= 0 && t - this.lastT > GAP_MS;
+    if (gap || frame.spin === null || frame.spin === undefined) this.unsaidUntil = t + TURN_LATE_MS;
     if (gap) {
       if (this.seenAt !== null) this.seenAt = t;
       this.refusedSince = null;
