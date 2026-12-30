@@ -2651,6 +2651,54 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 /* A search field with its magnifier inside, at its left (Merge duplicate's search). */
 .c-input.c-input-icon { padding-left: 36px; }
 
+/* 5. The whole window, handed to a member to sign (33e): only the paper and its buttons. The console behind it is
+   hidden whole, so nothing staff wrote can be read, found or reached on the screen in their hands. */
+[data-signing] > :not(.c-handed) { visibility: hidden !important; }
+.c-handed {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--page);
+  color: var(--t1);
+}
+.c-handed-b,
+.c-handed-f {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: max(16px, calc((100% - 760px) / 2));
+}
+.c-handed-b { flex: 1 0 auto; display: flex; flex-direction: column; gap: 16px; padding-block: 24px; }
+.c-handed-t { outline: none; overflow-wrap: anywhere; }
+.c-handed-paper {
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--card);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.c-handed-f {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--page);
+}
+/* What has the keys is never under the pinned buttons. */
+.c-handed-b :is(input, button) { scroll-margin-bottom: 160px; }
+@media (min-width: 768px) {
+  .c-handed-b { padding-block: 40px 32px; gap: 20px; }
+  .c-handed-paper { padding: 28px 32px; }
+}
+
 /* 4. A page of its own: a big setup in numbered parts, and a summary that fills in beside
    them on a wide screen, under them otherwise. */
 .c-steps {
@@ -3566,9 +3614,9 @@ button.c-ov-money-who {
 
 /* ── A member's page (V2a; spec Part 3 §17.11, the Person board) ──
    A page of its own beside the menu: the way back, the head with the name, its buttons and the
-   next step, then three columns (who they are · what they have · who pays and their card) where
-   the page is wide enough, two below that, one on a phone. Measured on the page's own width, so a
-   folding phone opened, a tablet and a laptop zoomed in each get what fits. */
+   next step, then two columns (33e): who they are and who pays, beside what they have, which is the
+   long one and takes the room; one on a phone. Measured on the page's own width, so a folding phone
+   opened, a tablet and a laptop zoomed in each get what fits. */
 .c-person {
   padding: 16px 16px 32px;
 }
@@ -3652,18 +3700,13 @@ button.c-ov-money-who {
 .c-person-pays { grid-area: pays; }
 @container (min-width: 700px) {
   .c-person-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-rows: auto 1fr;
     grid-template-areas: 'who have' 'pays have';
   }
 }
-/* The board's columns: who they are and who pays at 300 px, what they have in the rest. */
 @container (min-width: 960px) {
-  .c-person-cols {
-    grid-template-columns: 300px minmax(0, 1fr) 300px;
-    grid-template-rows: auto;
-    grid-template-areas: 'who have pays';
-  }
+  .c-person-cols { grid-template-columns: 360px minmax(0, 1fr); }
 }
 /* A box drawn inside a column has the column's width, never more. */
 .c-person-col > * { min-width: 0; }
@@ -3694,6 +3737,17 @@ button.c-ov-money-who {
 .c-strip-good .c-strip-detail { color: var(--good); }
 .c-strip-plain .c-strip-detail { color: var(--t2); }
 .c-strip-good .c-strip-title { color: var(--good); }
+/* Record payment pressed in the strip opens under it (33e), and the strip's own button waits while it is open. */
+.c-strip-box:empty { display: none; }
+.c-strip:has(+ .c-strip-box > [data-open]) > .c-btn { display: none; }
+.c-paying { display: flex; flex-direction: column; gap: 10px; }
+/* Its buttons stay in sight, over a phone's tabs too, however tall the form is. */
+.c-paying .c-inbox-a { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px -16px; padding: 12px 16px 16px; border-radius: 0 0 18px 18px; background: var(--raise); }
+@media (max-width: 767px) {
+  .c-paying .c-inbox-a { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+}
+/* A phone number on one line, a space drawn between its groups: copied, it is the number as it is kept. */
+.c-phone { display: inline-flex; gap: 0.3em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* A membership's price, dates and payment (V2a-ii): side by side where they fit, each at least
    160 px, one under another in a narrow column or on a phone. */
 .c-held-facts {
@@ -3758,7 +3812,6 @@ button.c-ov-money-who {
 }
 .c-person .c-btn { min-height: 44px; }
 .c-person .c-btn-lg { min-height: 48px; }
-.c-person .c-btn-sm { min-height: 40px; }
 .c-person .c-btn-xs { min-height: 36px; }
 .c-person .c-chip { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
 @media (pointer: coarse) {

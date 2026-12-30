@@ -374,19 +374,24 @@ describe('which bills are drawn', () => {
   const b = (periodIndex, state) => bill({ id: `bill-${String(periodIndex)}`, periodIndex, state });
   const pay = (periodIndex) => ({ periodIndex, covers: null, leftMinor: 4999, dueOn: '2026-07-04', state: 'overdue' });
 
-  it('the two newest, and the rest behind Show all', () => {
-    const bills = [b(3, 'paid'), b(2, 'paid'), b(1, 'paid'), b(0, 'paid')];
-    expect(billsToDraw({ bills, pay: null }, false)).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
+  it('the three newest, and the rest behind Show all', () => {
+    const bills = [b(4, 'paid'), b(3, 'refunded'), b(2, 'void'), b(1, 'paid'), b(0, 'void')];
+    expect(billsToDraw({ bills, pay: null }, false)).toEqual({ bills: bills.slice(0, 3), hidden: 2 });
     expect(billsToDraw({ bills, pay: null }, true)).toEqual({ bills, hidden: 0 });
   });
 
-  it('the bill a payment can be taken for is never folded away, however old it is', () => {
-    const bills = [b(3, 'overdue'), b(2, 'overdue'), b(1, 'overdue'), b(0, 'overdue')];
-    expect(billsToDraw({ bills, pay: pay(0) }, false)).toEqual({ bills: [bills[0], bills[1], bills[3]], hidden: 1 });
-    // Already among the newest: drawn once.
-    expect(billsToDraw({ bills, pay: pay(3) }, false)).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
+  it('a bill still to be paid is never folded away, however old, and there may be several', () => {
+    const paid = [b(5, 'paid'), b(4, 'paid'), b(3, 'paid')];
+    const old = [b(2, 'overdue'), b(1, 'paid'), b(0, 'due')];
+    // The server names one bill to pay; the other unpaid one is drawn too.
+    for (const named of [pay(0), pay(2), null]) {
+      expect(billsToDraw({ bills: [...paid, ...old], pay: named }, false)).toEqual({ bills: [...paid, old[0], old[2]], hidden: 1 });
+    }
+    // Among the newest: drawn once, in its place.
+    const newest = [b(3, 'overdue'), b(2, 'paid'), b(1, 'paid'), b(0, 'paid')];
+    expect(billsToDraw({ bills: newest, pay: pay(3) }, false)).toEqual({ bills: newest.slice(0, 3), hidden: 1 });
     // A payment for a period with no bill yet adds nothing.
-    expect(billsToDraw({ bills, pay: pay(4) }, false).bills).toHaveLength(2);
+    expect(billsToDraw({ bills: newest, pay: pay(4) }, false).bills).toHaveLength(3);
   });
 });
 
@@ -689,10 +694,10 @@ describe('M2: a box acts only on what it showed when it opened', () => {
 
   it('the bill a box is open on is always drawn, however old', () => {
     const b = (periodIndex) => bill({ id: `bill-${String(periodIndex)}`, periodIndex, state: 'paid' });
-    const bills = [b(3), b(2), b(1), b(0)];
-    expect(billsToDraw({ bills, pay: null }, false, 'bill-0')).toEqual({ bills: [bills[0], bills[1], bills[3]], hidden: 1 });
-    expect(billsToDraw({ bills, pay: null }, false, 'bill-3')).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
-    expect(billsToDraw({ bills, pay: null }, false, 'not-here')).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
+    const bills = [b(4), b(3), b(2), b(1), b(0)];
+    expect(billsToDraw({ bills, pay: null }, false, 'bill-0')).toEqual({ bills: [...bills.slice(0, 3), bills[4]], hidden: 1 });
+    expect(billsToDraw({ bills, pay: null }, false, 'bill-4')).toEqual({ bills: bills.slice(0, 3), hidden: 2 });
+    expect(billsToDraw({ bills, pay: null }, false, 'not-here')).toEqual({ bills: bills.slice(0, 3), hidden: 2 });
   });
 });
 

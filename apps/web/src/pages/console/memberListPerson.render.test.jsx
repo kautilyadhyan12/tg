@@ -516,7 +516,8 @@ describe('a person on the list', () => {
       ),
     );
     openBox(ADA);
-    expect(await dialog().findByText('+447700900123')).toBeTruthy();
+    // The number in its groups (33e): its text is the number as it is kept.
+    expect((await dialog().findByText('+44')).closest('.c-phone').textContent).toBe('+447700900123');
     expect(dialog().getByText('Gold')).toBeTruthy();
     expect(dialog().getByText('Renews 3 Oct 2026')).toBeTruthy();
     expect(dialog().getByText('Locker')).toBeTruthy();
@@ -1059,7 +1060,7 @@ describe('signed at the desk (3e-ii)', () => {
   const openDesk = async (extra = {}) => {
     openBox(ADA, extra);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign waiver' }));
-    return await screen.findByRole('group', { name: 'Sign the waiver' });
+    return await screen.findByRole('dialog', { name: 'Sign the waiver' });
   };
 
   it('hands the screen over, shows the words, and signs only with a name and the tick', async () => {
@@ -1154,7 +1155,7 @@ describe('signed at the desk (3e-ii)', () => {
     orgService.getDeskWaiver.mockResolvedValue(box());
     const group = within(await openDesk());
     fireEvent.click(await group.findByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('group', { name: 'Sign the waiver' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Sign the waiver' })).toBeNull();
     expect(orgService.signAtDesk).not.toHaveBeenCalled();
   });
 

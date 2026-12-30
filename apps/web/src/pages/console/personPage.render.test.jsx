@@ -201,7 +201,7 @@ describe('the strip under the name', () => {
 });
 
 describe('the page', () => {
-  it('three columns, each holding its own boxes: who they are, what they have, who pays', async () => {
+  it('who they are, what they have and who pays each hold their own boxes', async () => {
     drawn.answer = answer([held(1, '2026-10-04', true)]);
     draw();
     await strip();
@@ -211,6 +211,26 @@ describe('the page', () => {
     expect(within(screen.getByTestId('person-have')).getByTestId('purchases')).toBeTruthy();
     expect(within(screen.getByTestId('person-pays')).getByTestId('who-pays')).toBeTruthy();
     expect(within(screen.getByTestId('person-pays')).getByTestId('card-on-file')).toBeTruthy();
+  });
+
+  it('a phone number and an email address are drawn to be read, and are still the text that is kept', async () => {
+    orgService.getMemberListEntry.mockResolvedValue({ data: { entry: person(ADA, 'Ada Lovelace', { phone: '+919812345678' }) } });
+    drawn.answer = answer([]);
+    draw();
+    await strip();
+    const details = screen.getByRole('heading', { name: 'Contact details' }).closest('section');
+    // Copied from the page, each is what every search looks for.
+    expect([...details.querySelectorAll('dd')].map((dd) => dd.textContent)).toEqual(['ada@members.example', '+919812345678']);
+    expect([...details.querySelectorAll('.c-phone > span')].map((s) => s.textContent)).toEqual(['+91', '98123', '45678']);
+    expect(details.querySelectorAll('wbr')).toHaveLength(2);
+  });
+
+  it('gives Memberships the place under the strip, where its Record payment opens', async () => {
+    drawn.answer = answer([held(1, '2026-10-04', false)]);
+    draw();
+    const s = await strip();
+    expect(drawn.props.paySlot).toBe(screen.getByTestId('strip-box'));
+    expect(s.nextElementSibling).toBe(drawn.props.paySlot);
   });
 
 });

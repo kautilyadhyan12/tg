@@ -9,7 +9,8 @@ const EDGE_PX = 8;
 function pinnedEdge(field, x, y, side) {
   let el = document.elementFromPoint(x, y);
   for (; el !== null && el !== document.body && el !== document.documentElement; el = el.parentElement) {
-    if (el.contains(field)) return null;
+    // Its own foot, pinned inside it, covers nothing of it.
+    if (el.contains(field) || field.contains(el)) return null;
     if (!/sticky|fixed/.test(getComputedStyle(el).position)) continue;
     const at = el.getBoundingClientRect();
     return side === 'under' ? at.top : at.bottom;

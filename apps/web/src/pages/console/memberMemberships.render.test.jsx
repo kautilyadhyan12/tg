@@ -73,6 +73,8 @@ const GYM = '11111111-1111-4111-8111-111111111111';
 const ADA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BEA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TODAY = '2026-10-20';
+/** A button's full name: a small More ▾ says which payment or bill it is for only in its label. */
+const fullName = (b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label'));
 
 const typeOf = (n, over = {}) => ({
   id: `22222222-2222-4222-8222-00000000000${String(n)}`,
@@ -465,7 +467,7 @@ describe('what the box draws', () => {
     expect(within(row).getByText('Frozen')).toBeTruthy();
     expect(within(row).getByText('£49.99 every month')).toBeTruthy();
     expect(within(row).getByText('Started 4 October 2026 · Frozen since 10 October 2026')).toBeTruthy();
-    expect(within(row).getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
+    expect(within(row).getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
 
     // The cancelled one is behind one line: what was paid for it can be refunded, and nothing else.
     fireEvent.click(box().getByRole('button', { name: 'Show 5 earlier memberships' }));
@@ -473,7 +475,7 @@ describe('what the box draws', () => {
     const rows = screen.getAllByTestId('held-membership');
     expect(rows).toHaveLength(2);
     expect(within(rows[1]).getByText('Started 1 June 2026 · Cancelled 1 July 2026')).toBeTruthy();
-    expect(within(rows[1]).getAllByRole('button').map((x) => x.textContent || x.getAttribute('aria-label'))).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(within(rows[1]).getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99']);
   });
 
   // 23a-ii: the ones that are over are folded away, so with nothing in use the box says
@@ -504,7 +506,7 @@ describe('what the box draws', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([held(1, GOLD, '2026-10-04', true)], true));
     const view = render(draw(ADA, 'Ada Lovelace'));
     expect(await (await boxSoon()).findByTestId('held-past-note')).toBeTruthy();
-    expect(box().getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(box().getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99']);
     // Not in use, so not "Active".
     expect(box().getByText('Not in use')).toBeTruthy();
     expect(box().queryByText('Active')).toBeNull();
@@ -1165,6 +1167,9 @@ describe('Add member, then their membership on their page', () => {
     expect(orgService.giveHeldMembership.mock.calls[0][1]).toBe(BEA);
     expect(orgService.giveHeldMembership.mock.calls[0][2]).toMatchObject({ typeId: GOLD.id, paid: false });
     expect(await screen.findByText('Membership added. When they pay, press Record payment on its bill.')).toBeTruthy();
+    // Given: the line that asked for it is done with (33e).
+    await waitFor(() => expect(screen.queryByText(/Add their membership now/)).toBeNull());
+    expect(screen.queryByText(/Member added/)).toBeNull();
   });
 
   it('staff who cannot record payments are told who can, on the form that opens', async () => {
