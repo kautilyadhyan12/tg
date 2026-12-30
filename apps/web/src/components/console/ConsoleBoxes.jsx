@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { ConfirmInline } from './ConsoleStates';
 import { fitsUnder, placeUnder } from './consoleBoxesView';
 import { isFloating } from './floating';
+import { useSigning } from './signing';
 import { avatarClass } from '../../pages/console/personTone';
 
 /* The four ways a box opens in the second look (spec Part 3 §17.10; the Main board): under
@@ -63,6 +64,8 @@ function useBoxKeys(boxRef, onEscape, ready, opener = null) {
     const onKey = (event) => {
       const el = boxRef.current;
       if (el === null || OPEN_BOXES[OPEN_BOXES.length - 1] !== me) return;
+      // "Still there?" on a shared computer is over every box, and its keys are its own.
+      if (event.target instanceof Element && event.target.closest('.c-lock') !== null) return;
       if (event.key === 'Escape') {
         // An open list or calendar in the box takes it, and closes alone.
         if (isFloating()) return;
@@ -299,6 +302,62 @@ export function SidePanel({
         </div>
       </div>
     </>
+  );
+}
+
+/** 5. The whole window, handed to a member to sign (§17.15): only the paper and its buttons. The console behind it is
+ *  hidden whole, not only covered (`data-signing` on its root, console.css), so the keys, the browser's Find and a
+ *  screen reader meet none of it. It is left by its own buttons alone: Escape does nothing, and a person's page keeps
+ *  the browser's Back while one is open (`isSigning`). `foot`: its buttons, always in sight. `thanks`: signed, what the
+ *  member reads until staff have the screen back and press Done (`onDone`); null before that. `backTo`: what has the
+ *  keys after it, where the button that opened it is gone (signed, there is nothing left to press). */
+export function SignPage({ label, title, foot, thanks = null, onDone, backTo, children }) {
+  const boxRef = useRef(null);
+  const titleRef = useRef(null);
+  const { ready, draw } = useLookHost();
+  const [opener] = useState(() => document.activeElement);
+  useBoxKeys(boxRef, null, ready, opener);
+  useStillPage();
+  useSigning();
+  useEffect(
+    () => () => {
+      requestAnimationFrame(() => {
+        if (document.activeElement === null || document.activeElement === document.body) backTo?.current?.focus({ preventScroll: true });
+      });
+    },
+    [backTo],
+  );
+  useLayoutEffect(() => {
+    const root = boxRef.current?.parentElement ?? null;
+    if (root === null) return undefined;
+    root.setAttribute('data-signing', '');
+    return () => root.removeAttribute('data-signing');
+  }, [ready]);
+  // What takes its place in the window (the paper once it is read, the thanks once it is signed) starts at its top.
+  const heading = thanks ?? title;
+  useLayoutEffect(() => {
+    if (boxRef.current === null) return;
+    boxRef.current.scrollTop = 0;
+    titleRef.current.focus({ preventScroll: true });
+  }, [heading]);
+  return draw(
+    <div ref={boxRef} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className="c-handed">
+      <div className="c-handed-b">
+        <h1 ref={titleRef} tabIndex={-1} data-autofocus className="c-h1 c-handed-t">
+          {heading}
+        </h1>
+        {thanks !== null ? <p className="c-s16 c-t1 m-0">Please hand this screen back.</p> : children}
+      </div>
+      <div className="c-handed-f">
+        {thanks !== null ? (
+          <button type="button" onClick={onDone} className="c-btn c-btn-p c-btn-lg c-handed-done">
+            Done
+          </button>
+        ) : (
+          foot
+        )}
+      </div>
+    </div>,
   );
 }
 

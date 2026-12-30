@@ -9,7 +9,8 @@ const EDGE_PX = 8;
 function pinnedEdge(field, x, y, side) {
   let el = document.elementFromPoint(x, y);
   for (; el !== null && el !== document.body && el !== document.documentElement; el = el.parentElement) {
-    if (el.contains(field)) return null;
+    // Its own foot, pinned inside it, covers nothing of it.
+    if (el.contains(field) || field.contains(el)) return null;
     if (!/sticky|fixed/.test(getComputedStyle(el).position)) continue;
     const at = el.getBoundingClientRect();
     return side === 'under' ? at.top : at.bottom;
@@ -80,6 +81,15 @@ export function bringInSight(el) {
   el.style.scrollMarginTop = `${String(Math.round(pinnedTop) + EDGE_PX)}px`;
   el.style.scrollMarginBottom = `${String(Math.round(pinnedBottom) + EDGE_PX)}px`;
   el.scrollIntoView({ block: 'nearest' });
+}
+
+/** Brings a form's last line out from behind its own buttons, pinned over its foot; left where it is while it is clear of them. */
+export function bringOverFoot(line, foot) {
+  if (typeof line.scrollIntoView !== 'function') return;
+  const { top } = foot.getBoundingClientRect();
+  if (line.getBoundingClientRect().bottom <= top) return;
+  line.style.scrollMarginBottom = `${String(Math.round(window.innerHeight - top) + EDGE_PX)}px`;
+  line.scrollIntoView({ block: 'nearest' });
 }
 
 const OPEN = new Set();

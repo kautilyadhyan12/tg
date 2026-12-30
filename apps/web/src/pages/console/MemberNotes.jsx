@@ -9,6 +9,7 @@ import {
   tidyMemberTagName,
 } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
+import { bringInSight } from '../../components/console/floating';
 import { newRequestKey } from './heldMembershipsView';
 import { noteDay } from './memberListPeople';
 
@@ -157,6 +158,7 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
   const newest = new Set(shown.notes.map((note) => note.id));
   const olderMine = older !== null && older.entryId === entryId ? older : null;
   const notes = [...shown.notes, ...(olderMine === null ? [] : olderMine.notes.filter((note) => !newest.has(note.id)))];
+  const showsOlder = olderMine !== null && olderMine.notes.length > 0;
   const moreNotes = olderMine === null ? shown.notesTotal > shown.notes.length : olderMine.more;
   const oldestShown = notes[notes.length - 1];
 
@@ -356,14 +358,33 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
             ))}
           </ul>
         )}
-        {moreNotes && oldestShown !== undefined ? (
+        {(moreNotes && oldestShown !== undefined) || showsOlder ? (
           <div className="flex items-center gap-3 flex-wrap" data-testid="member-notes-older">
-            <span className="c-s14 c-t2">
-              Showing the newest {notes.length.toLocaleString('en')} of {Math.max(shown.notesTotal, notes.length + 1).toLocaleString('en')} notes.
-            </span>
-            <button type="button" className={SMALL} disabled={busy} onClick={() => void showOlder(oldestShown.id)}>
-              Show older notes
-            </button>
+            {moreNotes && oldestShown !== undefined ? (
+              <>
+                <span className="c-s14 c-t2">
+                  Showing the newest {notes.length.toLocaleString('en')} of {Math.max(shown.notesTotal, notes.length + 1).toLocaleString('en')} notes.
+                </span>
+                <button type="button" className={SMALL} disabled={busy} onClick={() => void showOlder(oldestShown.id)}>
+                  Show older notes
+                </button>
+              </>
+            ) : null}
+            {showsOlder ? (
+              <button
+                type="button"
+                className={SMALL}
+                disabled={busy}
+                onClick={(event) => {
+                  const list = event.currentTarget.parentElement.previousElementSibling;
+                  setOlder(null);
+                  setDeleting(null);
+                  if (list !== null) requestAnimationFrame(() => bringInSight(list));
+                }}
+              >
+                Show fewer notes
+              </button>
+            ) : null}
           </div>
         ) : null}
       </section>

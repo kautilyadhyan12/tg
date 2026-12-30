@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { LEGAL_PATHS, googleRefusedResponseSchema } from '@app/shared';
+import { leaveAtOnce } from '../components/console/signing';
 import { noteIfBlocked } from '../context/blockedNotice';
 
 // P2.8 web repoint (Card 1) — auth on the NEW /v1 API with httpOnly-cookie
@@ -49,7 +50,9 @@ export function isSignedOutPage(p) {
 
 function redirectToLogin() {
   if (typeof window === 'undefined') return; // SSR / node tests: no-op
-  if (!isSignedOutPage(window.location.pathname)) window.location.href = '/login';
+  if (isSignedOutPage(window.location.pathname)) return;
+  leaveAtOnce();
+  window.location.href = '/login';
 }
 
 // Reactive refresh: the access cookie lives ~15 min (v1 §6.1) and is httpOnly,

@@ -129,6 +129,13 @@ export function unsignedNames(stopped) {
 /** Said beside "Agreement not signed" while the business stops new bookings until it is (18u-iv). */
 export const UNSIGNED_STOPS_LINE = "Can't book until signed.";
 
+/** Over the paper that opens by itself after Add membership, whose own line is behind the page. `inApp`: where else
+ *  they may sign it (`agreementInApp`). */
+export function membershipAddedLine(personName, inApp) {
+  const later = inApp === 'now' ? ', or later in the app' : inApp === 'after_joining' ? ', or in the app when they join' : '';
+  return `Membership added. ${personName === '' ? 'They' : personName} can sign the agreement now${later}.`;
+}
+
 /** What Email a link to sign did, said under the membership. */
 export function agreementLinkSentLine(emailed, days) {
   if (emailed === 'sent') return `A link to sign was emailed to them. It works for ${String(days)} days.`;

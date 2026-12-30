@@ -621,7 +621,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 33c-ii. [x] **The money forms use the new controls** — merged 2026-12-29 (PR #935).
    - 33d-i. [x] **Pages that fit the window: the menu, the notices and the top of every page** — merged 2026-12-29 (PR #941).
    - 33d-ii. [x] **Pages that fit the window: the lists and the calendar** — merged 2026-12-30 (PR #947).
-   - 33e. [ ] **A person's page**: two columns, the payment form under its button, a waiver signed over the whole window with no staff notes in sight. Waits for nothing. Ordinary; Opus high.
+   - 33e. [x] **A person's page** — merged 2026-12-30 (PR #951).
+   - 33e-ii. [ ] **A person's bills as a year of months**: press a month for its bill, arrows for the year, every year reachable (plan §5b, the drawing Kd approved 2026-12-30). After 33e. Risky; Opus xhigh.
    - 33f. [ ] **The words, and the missing next steps**: standard words, one name for one thing, one way to write a date; the website builder keeps answers, Automatic messages as a list. After 33c to 33e. Ordinary; Opus high.
    - 33g. [ ] **Getting in and out**: one business opens straight after signing in; Switch person asks first. Risky; Opus xhigh.
    - 33h. [ ] **"Other fitness business" at sign-up**, the sixth kind, with a migration. Ordinary; Opus high.

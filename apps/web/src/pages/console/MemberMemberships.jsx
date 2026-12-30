@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
+import { bringInSight } from '../../components/console/floating';
+import { growsInView, intoView } from '../../components/console/intoView';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, CreditCard, Loader2, Plus } from 'lucide-react';
 import { MEMBER_FEE_WORDS, UNDO_CANCEL_BUTTON, UNDO_CANCEL_WORDS, appCancelLine, formatMinor, memberGiftDaysLine, paidThroughSquare, undoCancelDoneLine } from '@app/shared';
@@ -144,7 +147,7 @@ import {
 // Each bill is a box of its own: its days, amount and tag across the top, its payments
 // in columns under them, a refund indented under its payment, and Record payment inside
 // the bill it is for (ROADMAP 18a-ii). Each line keeps one everyday button (View receipt,
-// Record payment) and puts what fixes a mistake or gives money back in a ⋯ list of its own,
+// Record payment) and puts what fixes a mistake or gives money back in a More list of its own,
 // each item saying what it does: Note a refund and Void payment on a payment, Void refund
 // on a refund, Void bill on a bill (Kd's click-through of 18o). A payment, refund or bill
 // voided stays where it was, marked, with who voided it, when and why, each picked from a
@@ -182,7 +185,9 @@ const STOP = 'c-btn c-btn-danger c-btn-sm';
 /** The questions asked in the middle, before money or a membership changes (V2b-ii; spec Part 3
  *  §17.11, "Where a box opens"). Record a payment and Take payment stay under their button. */
 const IN_MIDDLE = new Set(['freeze', 'unfreeze', 'cancel', 'undo', 'undoCancel', 'cancelBill', 'refund', 'cardRefund', 'voidRefund', 'waiveFee', 'voidFeePayment']);
-/** Of those, the ones a bill, a payment or a fee draws, never the membership's own bar. */
+/** Record payment at each of its steps, drawn where it was pressed. */
+const PAY_BOXES = new Set(['pay', 'payFee', 'terminalPay']);
+/** Of the ones in the middle, those a bill, a payment or a fee draws, never the membership's own bar. */
 const IN_MIDDLE_FROM_A_BILL = new Set(['cancelBill', 'refund', 'cardRefund', 'voidRefund', 'waiveFee', 'voidFeePayment']);
 /** A payment or refund staff voided: crossed out, in the page's quiet colour. */
 const VOIDED = { color: 'var(--t3)', textDecoration: 'line-through' };
@@ -243,6 +248,10 @@ export default function MemberMemberships({
   /** A press of the strip's button (V2a): { n, what: 'pay' | 'add' | 'agreement', membershipId, feeBillId },
    *  `n` new each press. It opens the box this box's own button opens, and brings it into view. */
   stripAsk = null,
+  /** A number the person's page changes when it has saved what this answer reads (their payer, their details): it is read again. */
+  readAgain = 0,
+  /** The place under that strip (33e): Record payment pressed there opens there, not down in the bills. Null: it opens in the bill. */
+  paySlot = null,
 }) {
   const payMethods = paymentMethodsFor(gym?.country);
   /** The answer on screen, and the record it is about: never shown under another. */
@@ -274,6 +283,8 @@ export default function MemberMemberships({
   const [showPast, setShowPast] = useState(false);
   /** The membership whose agreement box is open (18u-i): { id, justGiven }, or null. */
   const [agreementFor, setAgreementFor] = useState(null);
+  /** The membership whose agreement a member is signing on this screen, as it was drawn, or null. */
+  const [signingOn, setSigningOn] = useState(null);
   /** The receipt open under its payment or refund, by its number. */
   const [receiptFor, setReceiptFor] = useState(null);
   const toggleReceipt = (number) => setReceiptFor((was) => (was === number ? null : number));
@@ -286,6 +297,22 @@ export default function MemberMemberships({
   const [release, setRelease] = useState({ reason: '', tried: false });
   /** The Record payment form: { requestKey, amount, method, tried }, for the membership in `open`. */
   const [payForm, setPayForm] = useState(null);
+  /** Where Record payment was pressed (33e): its box opens there, through the Terminal's wait, and what it said stays
+   *  there: { strip, id, periodIndex, feeBillId }. `strip`: under the strip below their name; otherwise inside the bill
+   *  or fee it is for. Null once anything else has been done. */
+  const [payAt, setPayAt] = useState(null);
+  /** Where Record payment was, once its Cancel is pressed: the button it was opened with has the keys again. */
+  const payLeft = useRef(null);
+  useEffect(() => {
+    const at = payLeft.current;
+    if (open !== null || at === null) return;
+    payLeft.current = null;
+    const from =
+      at.strip && paySlot !== null
+        ? paySlot.previousElementSibling?.querySelector('button')
+        : document.querySelector(`[data-held-id="${at.id}"] [data-pays="${String(at.feeBillId ?? at.periodIndex)}"]`);
+    from?.focus({ preventScroll: true });
+  }, [open, paySlot]);
   /** The Void bill box: { reason, tried }, for the membership in `open`. */
   const [billForm, setBillForm] = useState(null);
   /** The Note a refund form: { paymentId, requestKey, amount, method, reason, tried }. */
@@ -395,9 +422,16 @@ export default function MemberMemberships({
     }
     if (message.what === 'ready') setLiveRefused(null);
     const readAll = message.what === 'ready' || message.what === 'cameBack';
-    if (!readAll && !(message.what === 'memberships' && message.entryId === entryId)) return;
+    // `people`: their age, or joining or leaving the app, decides where they may sign.
+    if (!readAll && message.what !== 'people' && !(message.what === 'memberships' && message.entryId === entryId)) return;
     readQuietly.current();
   });
+  const readAgainSeen = useRef(readAgain);
+  useEffect(() => {
+    if (readAgainSeen.current === readAgain) return;
+    readAgainSeen.current = readAgain;
+    readQuietly.current();
+  }, [readAgain]);
   useEffect(() => {
     readQuietly.current = () => {
       const asked = ++readSeq.current;
@@ -438,6 +472,9 @@ export default function MemberMemberships({
           const periodIndex = waiting.feeBillId === null ? (shownNow.current?.memberships.find((x) => x.id === waiting.membershipId)?.billing?.pay?.periodIndex ?? null) : null;
           setTerminalPay((was) => was ?? { membershipId: waiting.membershipId, feeBillId: waiting.feeBillId, payment: waiting, periodIndex });
           setOpen((was) => was ?? { what: 'terminalPay', id: waiting.membershipId });
+          // Where it was pressed, only if that is the bill or the fee it is for.
+          const isFor = (at) => at.id === waiting.membershipId && at.feeBillId === waiting.feeBillId && (waiting.feeBillId !== null || at.periodIndex === periodIndex);
+          setPayAt((was) => (was !== null && isFor(was) ? was : { strip: false, id: waiting.membershipId, periodIndex, feeBillId: waiting.feeBillId }));
         }
       },
       // Without them the form offers only the ways recorded by hand.
@@ -515,10 +552,12 @@ export default function MemberMemberships({
       setFeeForm({ what: 'payFee', ...feePayDraft(fee, newRequestKey), tried: false });
       setVoidForm(null);
       setOpen({ what: 'payFee', id: m.id });
+      setPayAt({ strip: false, id: m.id, periodIndex: null, feeBillId: fee.id });
     } else if (m?.billing && payNow.feeBillId === null && m.billing.pay !== null) {
       setPayOpened((n) => n + 1);
       setPayForm({ ...paymentDraft(m, newRequestKey), tried: false });
       setOpen({ what: 'pay', id: m.id });
+      setPayAt({ strip: false, id: m.id, periodIndex: m.billing.pay.periodIndex, feeBillId: null });
     }
   }
   // Opened by Refund on Overview's Refunds to review: the box of that payment, as its own button opens it, or Void payment for a
@@ -574,10 +613,11 @@ export default function MemberMemberships({
   const [askSeen, setAskSeen] = useState(stripAsk);
   const [askOpened, setAskOpened] = useState(null);
   useEffect(() => {
-    if (askOpened === null) return;
+    // Record payment brings its own box into view, under the strip.
+    if (askOpened === null || (askOpened.what === 'pay' && paySlot !== null)) return;
     const row = askOpened.membershipId === undefined ? null : document.querySelector(`[data-held-id="${askOpened.membershipId}"]`);
     (row ?? document.querySelector('[data-testid="held-add"]'))?.scrollIntoView?.({ block: 'center' });
-  }, [askOpened]);
+  }, [askOpened, paySlot]);
 
   if (loadError !== null && shown === null) {
     return (
@@ -615,9 +655,26 @@ export default function MemberMemberships({
   const owes = (m) => m.billing !== null && (m.billing.pay !== null || feesOwed(m).length > 0 || m.billing.coolingOffRefund !== null);
   // One with a box open stays where it is, so a box whose bill was paid elsewhere says so instead of vanishing (M2).
   const boxOn = (m) => open !== null && open.id === m.id;
-  const live = shown.memberships.filter((m) => isLive(m) || owes(m) || boxOn(m));
-  const over = shown.memberships.filter((m) => !isLive(m) && !owes(m) && !boxOn(m));
+  // One being signed stays too, over or gone from the answer altogether: the page in the member's hands is drawn by its row.
+  const staysPut = (m) => isLive(m) || owes(m) || boxOn(m) || signingOn?.id === m.id;
+  const signingGone = signingOn !== null && !shown.memberships.some((m) => m.id === signingOn.id);
+  const live = [...shown.memberships, ...(signingGone ? [signingOn] : [])].filter(staysPut);
+  const over = shown.memberships.filter((m) => !staysPut(m));
   const canAct = !readOnly && !shown.past;
+
+  // Where Record payment's box stands, and what it said (33e). A membership folded away once it is paid says it at the top.
+  const payOn = payAt === null ? undefined : (payAt.strip && paySlot !== null) || showPast ? shown.memberships.find((x) => x.id === payAt.id) : live.find((x) => x.id === payAt.id);
+  const payBill = payOn === undefined || payAt.feeBillId !== null ? undefined : (payOn.billing?.bills ?? []).find((b) => b.periodIndex === payAt.periodIndex);
+  const payPlace =
+    payOn === undefined
+      ? null
+      : payAt.strip && paySlot !== null
+        ? 'strip'
+        : payAt.feeBillId !== null
+          ? ((payOn.billing?.fees ?? []).some((f) => f.id === payAt.feeBillId) ? 'fee' : 'under')
+          : payBill !== undefined
+            ? 'bill'
+            : 'under';
 
   /** A box's own press whose outcome is not known (`pressOutcomeUnknown`): the box keeps that, so a change the page reads
    *  next is never said to be somebody else's, with nothing done (M2). */
@@ -643,6 +700,7 @@ export default function MemberMemberships({
     setBusy(true);
     setNotice(null);
     setRefusal(null);
+    if (what !== 'pay' && what !== 'payFee') setPayAt(null);
     try {
       const res = await work();
       setHeld({ entryId: asked, ...res.data });
@@ -744,8 +802,10 @@ export default function MemberMemberships({
   };
 
 
-  const startPay = (m) => {
+  /** `strip`: pressed in the strip under their name. */
+  const startPay = (m, strip = false) => {
     setPayOpened((n) => n + 1);
+    setPayAt({ strip, id: m.id, periodIndex: m.billing?.pay?.periodIndex ?? null, feeBillId: null });
     setNotice(null);
     setRefusal(null);
     setEnding(null);
@@ -881,6 +941,7 @@ export default function MemberMemberships({
   };
 
   const close = () => {
+    payLeft.current = open !== null && PAY_BOXES.has(open.what) ? payAt : null;
     setRefusal(null);
     setUndoAsk(null);
     setChargeSaid(null);
@@ -908,7 +969,7 @@ export default function MemberMemberships({
   /** Drawn in place of a box whose bill, fee or payment changed while it was open (M2): nothing is
    *  sent, and Open again opens a fresh box on what stands now, where there is one. */
   const renderChanged = (line, again) => (
-    <div className="c-inbox flex flex-col gap-3" data-testid="held-box-changed">
+    <div ref={intoView} className="c-inbox flex flex-col gap-3" data-testid="held-box-changed">
       <p className="c-inbox-t c-s15 c-w6 c-t1 m-0" role="alert">
         {line}
       </p>
@@ -962,8 +1023,9 @@ export default function MemberMemberships({
   const feeGone = (m) => open !== null && open.id === m.id && FEE_BOXES.includes(open.what) && feeForm !== null && !(m.billing?.fees ?? []).some((f) => f.id === feeForm.billId);
 
   /** A fee's own box, opened by its button: pay it, waive it, or void its payment. */
-  const startFee = (m, what, fee) => {
+  const startFee = (m, what, fee, strip = false) => {
     if (what === 'payFee') setPayOpened((n) => n + 1);
+    setPayAt(what === 'payFee' ? { strip, id: m.id, periodIndex: null, feeBillId: fee.id } : null);
     setNotice(null);
     setRefusal(null);
     setEnding(null);
@@ -984,10 +1046,26 @@ export default function MemberMemberships({
       setAgreementFor({ id: m.id, justGiven: false });
     } else if (stripAsk.what === 'pay' && m !== undefined && !readOnly && m.billing !== null && !appPageOpenOn(m)) {
       const fee = stripAsk.feeBillId === null ? undefined : (m.billing.fees ?? []).find((x) => x.id === stripAsk.feeBillId && x.can.pay);
-      if (fee !== undefined) startFee(m, 'payFee', fee);
-      else if (stripAsk.feeBillId === null && m.billing.pay !== null) startPay(m);
+      if (fee !== undefined) startFee(m, 'payFee', fee, true);
+      else if (stripAsk.feeBillId === null && m.billing.pay !== null) startPay(m, true);
     }
   }
+
+  /** What stops a payment form, or why a card was refused: over its buttons, inside the bar that keeps them in sight. */
+  const payFormSays = (stops, refused) => (
+    <>
+      {stops !== null ? (
+        <span className="c-s14 w-full" style={{ color: 'var(--bad)' }} role="alert">
+          {stops}
+        </span>
+      ) : null}
+      {refused !== null ? (
+        <span className="c-s14 w-full" style={{ color: 'var(--bad)' }} role="alert" data-testid="card-charge-said">
+          {refused}
+        </span>
+      ) : null}
+    </>
+  );
 
   /** The box a fee's button opened, drawn inside that fee. */
   const renderFeeBox = (m, fee) => {
@@ -996,7 +1074,7 @@ export default function MemberMemberships({
     if (!busy && !feeStill(fee, feeForm)) {
       const again =
         feeForm.unconfirmed === true ? null
-        : feeForm.what === 'payFee' ? (fee.can.pay && !readOnly ? () => startFee(m, 'payFee', fee) : null)
+        : feeForm.what === 'payFee' ? (fee.can.pay && !readOnly ? () => startFee(m, 'payFee', fee, payAt?.strip) : null)
         : feeForm.what === 'waiveFee' ? (fee.can.waive && !readOnly ? () => startFee(m, 'waiveFee', fee) : null)
         : fee.can.voidPaymentId !== null && !readOnly ? () => startFee(m, 'voidFeePayment', fee) : null;
       const box = renderChanged(feeChangedLine(), again);
@@ -1039,17 +1117,8 @@ export default function MemberMemberships({
           <PayWays value={feeForm.method} onChange={(method) => setFeeForm((f) => ({ ...f, ...wayChosen(method) }))} choices={payMethodsWithSquare} />
           {cardOnFileStoppedLine(cardOnFile) !== null ? <p className="c-s14 c-t2 m-0">{cardOnFileStoppedLine(cardOnFile)}</p> : null}
           {onTerminal && asksTerminal(terminalList, feeForm.terminalId) ? renderTerminalPick(feeForm, setFeeForm) : null}
-          {feeForm.tried && (problem ?? terminalProblem) !== null ? (
-            <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
-              {problem ?? terminalProblem}
-            </span>
-          ) : null}
-          {said !== null ? (
-            <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert" data-testid="card-charge-said">
-              {said}
-            </span>
-          ) : null}
           <div className="c-inbox-a">
+            {payFormSays(feeForm.tried ? (problem ?? terminalProblem) : null, said)}
             <button type="submit" className={MAIN} disabled={busy}>
               {busy ? (
                 <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
@@ -1105,11 +1174,11 @@ export default function MemberMemberships({
   };
 
   /** A payment's button: a payment taken through Square says Refund, in the word Square's own dashboard uses, so nobody has
-   *  to guess it is there; a payment by hand keeps the ⋯. */
+   *  to guess it is there; a payment by hand says More. */
   const paymentMenu = (p, items) =>
     items.length === 0 ? null : (
       <MoreMenu
-        label={p.toCard ? 'Refund' : null}
+        label={p.toCard ? 'Refund' : 'More'}
         compact
         alignRight
         ariaLabel={p.toCard ? `Refund the payment of ${p.amount}` : `More for the payment of ${p.amount}`}
@@ -1166,6 +1235,7 @@ export default function MemberMemberships({
           onSending={setCardSending}
           onDone={(words, sent) => {
             setOpen(null);
+            setPayAt(null);
             setSaidAt({ paymentId, line: words, sent, read: shown });
             setNotice(words);
             setAttempt((n) => n + 1);
@@ -1210,7 +1280,8 @@ export default function MemberMemberships({
               </button>
               {acts && r.voided === null && p.voided === null && !r.toCard ? (
                 <MoreMenu
-                  label={null}
+                  label="More"
+                  compact
                   alignRight
                   ariaLabel={`More for the refund of ${r.money}, receipt #${String(r.receiptNumber)}`}
                   items={[{ ...MENU_WORDS.voidRefund, danger: true, onPick: () => askVoidRefund(m, p.id, r.id) }]}
@@ -1235,6 +1306,7 @@ export default function MemberMemberships({
     if (fees.length === 0) return null;
     const acts = !readOnly && !(open !== null && open.id === m.id);
     const here = open !== null && open.id === m.id && feeForm !== null ? feeForm : null;
+    const boxInFee = payBoxAt(m, 'fee');
     const SPLIT = { borderTop: '1px solid var(--line)' };
     return (
       <div className="flex flex-col gap-2 pt-2" data-testid="held-fees">
@@ -1320,7 +1392,7 @@ export default function MemberMemberships({
                 {acts && (row.canPay || row.canWaive) ? (
                   <div className="flex flex-wrap gap-2 px-3 py-2.5" style={SPLIT}>
                     {row.canPay ? (
-                      <button type="button" className={PAY} disabled={busy} onClick={() => startFee(m, 'payFee', fee)}>
+                      <button type="button" className={PAY} disabled={busy} data-pays={fee.id} onClick={() => startFee(m, 'payFee', fee)}>
                         {`Record payment · ${row.amount}`}
                       </button>
                     ) : null}
@@ -1331,14 +1403,14 @@ export default function MemberMemberships({
                     ) : null}
                   </div>
                 ) : null}
-                {here !== null && here.billId === fee.id ? (
+                {here !== null && here.what !== 'payFee' && here.billId === fee.id ? (
                   <div className="px-3 py-2.5" style={SPLIT}>
                     {renderFeeBox(m, fee)}
                   </div>
                 ) : null}
-                {open?.what === 'terminalPay' && open.id === m.id && terminalPay?.feeBillId === fee.id ? (
+                {payAt?.feeBillId === fee.id && boxInFee !== null ? (
                   <div className="px-3 py-2.5" style={SPLIT}>
-                    {renderTerminalWait(m)}
+                    {boxInFee}
                   </div>
                 ) : null}
               </li>
@@ -1705,8 +1777,8 @@ export default function MemberMemberships({
               disabled={busy}
               onClick={() => {
                 setTerminalPay(null);
-                if (feeOwed) startFee(m, 'payFee', fee);
-                else startPay(m);
+                if (feeOwed) startFee(m, 'payFee', fee, payAt?.strip);
+                else startPay(m, payAt?.strip);
               }}
             >
               Record another way
@@ -1738,7 +1810,7 @@ export default function MemberMemberships({
       // Its own press may have made the change: never "Nothing was …", and nothing to open again.
       if (payForm.unconfirmed === true) return renderChanged(BOX_UNCONFIRMED.payment, null);
       const line = payForm.method === TERMINAL_METHOD ? BOX_CHANGED.terminal : payForm.method === CARD_ON_FILE_METHOD ? BOX_CHANGED.charge : BOX_CHANGED.record;
-      return renderChanged(line, payOpens(m) ? () => startPay(m) : null);
+      return renderChanged(line, payOpens(m) ? () => startPay(m, payAt?.strip) : null);
     }
     const words = paymentWords(m, name, today, target);
     const onTerminal = payForm.method === TERMINAL_METHOD;
@@ -1795,17 +1867,8 @@ export default function MemberMemberships({
           </Tick>
         ) : null}
         {onCard ? <p className="c-s14 c-t2 m-0">{cardOnFileDetail(cardOnFile, body?.amountMinor ?? null, m.currency, name)}</p> : null}
-        {payForm.tried && (problem ?? terminalProblem) !== null ? (
-          <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
-            {problem ?? terminalProblem}
-          </span>
-        ) : null}
-        {said !== null ? (
-          <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert" data-testid="card-charge-said">
-            {said}
-          </span>
-        ) : null}
         <div className="c-inbox-a">
+          {payFormSays(payForm.tried ? (problem ?? terminalProblem) : null, said)}
           <button type="submit" className={MAIN} disabled={busy}>
             {busy ? (
               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
@@ -1916,7 +1979,7 @@ export default function MemberMemberships({
   };
 
   /** A membership's bills, each a box of its own, the newest first; the older ones
-   *  behind "Show all". `payHere`: Record payment is drawn inside the bill it is for. */
+   *  behind "Show all", which closes again. `payHere`: Record payment is drawn inside the bill it is for. */
   const renderBills = (m, payHere) => {
     const billing = m.billing;
     if (billing === null || billing.bills.length === 0) return null;
@@ -1924,9 +1987,11 @@ export default function MemberMemberships({
     // A box a ⋯ opened is drawn inside the line it is about, never under the whole membership: that
     // bill stays drawn while the box is open, whatever the page reads meanwhile (M2).
     const here = open !== null && open.id === m.id ? open : null;
-    const drawn = billsToDraw(billing, all, boxBillOf(here));
+    const payBillId = payPlace === 'bill' && payAt.id === m.id ? payBill.id : null;
+    const boxInBill = payBoxAt(m, 'bill');
+    const drawn = billsToDraw(billing, all, boxBillOf(here) ?? payBillId);
     const rows = drawn.bills.map((bill) => ({ ...billRow(bill, m.currency, today), credit: changeCreditLine(bill, m) }));
-    const hidden = drawn.hidden;
+    const folds = billsToDraw(billing, false, boxBillOf(here) ?? payBillId).hidden > 0;
     // Staff who can change things here act on a bill, and not while another box is open
     // under this membership.
     const acts = !readOnly && !(open !== null && open.id === m.id);
@@ -2028,17 +2093,23 @@ export default function MemberMemberships({
                 ))}
                 {pays ? (
                   <div className="flex flex-wrap gap-2 px-3 py-2.5" style={SPLIT}>
-                    <button type="button" className={PAY} disabled={busy} onClick={() => startPay(m)}>
+                    <button type="button" className={PAY} disabled={busy} data-pays={row.periodIndex} onClick={() => startPay(m)}>
                       {payLabel(m, today)}
                     </button>
                     {cancelId === row.id ? (
                       <MoreMenu
-                        label={null}
+                        label="More"
+                        compact
                         ariaLabel={`More for the bill ${row.days}`}
                         items={[{ ...MENU_WORDS.voidBill, danger: true, onPick: () => startCancelBill(m) }]}
                         disabled={busy}
                       />
                     ) : null}
+                  </div>
+                ) : null}
+                {payBillId === row.id && boxInBill !== null ? (
+                  <div className="px-3 py-2.5" style={SPLIT}>
+                    {boxInBill}
                   </div>
                 ) : null}
                 {here !== null && here.what === 'cancelBill' && billForm !== null && billForm.billId === row.id ? (
@@ -2050,9 +2121,19 @@ export default function MemberMemberships({
             );
           })}
         </ul>
-        {hidden > 0 ? (
-          <button type="button" className="c-btn c-btn-link c-btn-sm self-start" onClick={() => setAllBills(m.id)}>
-            {`Show all ${String(billing.bills.length)} bills`}
+        {folds ? (
+          <button
+            type="button"
+            className="c-btn c-btn-link c-btn-sm self-start"
+            aria-expanded={all}
+            onClick={(event) => {
+              const list = event.currentTarget.parentElement;
+              setAllBills(all ? null : m.id);
+              // The bills that go were over the window: the newest come back into it.
+              if (all) requestAnimationFrame(() => bringInSight(list));
+            }}
+          >
+            {all ? 'Show fewer bills' : `Show all ${String(billing.bills.length)} bills`}
           </button>
         ) : null}
         {all && billing.billsNotShown > 0 ? (
@@ -2307,6 +2388,63 @@ export default function MemberMemberships({
       {refusal}
     </p>
   );
+  /** What the last press did, or why it was refused, each brought into view as it is said; null where there is nothing to
+   *  say. A refusal is said inside a box drawn over the page. */
+  const saidLines = () => {
+    const done = notice !== null && saidAt?.line !== notice;
+    const refused = refusal !== null && !panelOpen && !(open !== null && IN_MIDDLE.has(open.what));
+    if (!done && !refused && !(notice !== null && cardNotKept === notice)) return null;
+    return (
+      <>
+        {done ? (
+          <p key={notice} ref={intoView} className="c-s14 c-w5 m-0 flex items-center gap-2" style={{ color: 'var(--good)' }} role="status">
+            <Check aria-hidden="true" className="w-4 h-4" />
+            {notice}
+          </p>
+        ) : null}
+        {notice !== null && cardNotKept === notice ? (
+          <div>
+            <button type="button" className={SMALL} onClick={() => document.querySelector('[data-testid="card-on-file"]')?.scrollIntoView({ block: 'center' })}>
+              View Card on file
+            </button>
+          </div>
+        ) : null}
+        {refused ? (
+          <div key={refusal} ref={intoView}>
+            {refusalLine()}
+          </div>
+        ) : null}
+      </>
+    );
+  };
+
+  /** Record payment's box at whichever step it is: its form, the Terminal's wait, or what changed meanwhile. */
+  const payBox = (m) => {
+    if (open === null || open.id !== m.id) return null;
+    if (open.what === 'pay') return payForm === null ? null : renderPay(m);
+    if (open.what === 'terminalPay') return terminalPay === null ? null : renderTerminalWait(m);
+    if (open.what !== 'payFee' || feeForm === null) return null;
+    const fee = (m.billing?.fees ?? []).find((f) => f.id === feeForm.billId);
+    return fee === undefined ? renderChanged(feeChangedLine(), null) : renderFeeBox(m, fee);
+  };
+  /** The box and what it said, drawn where it was pressed (`payPlace`); null anywhere else. */
+  const payBoxAt = (m, place) => {
+    if (payPlace !== place || payAt.id !== m.id) return null;
+    const box = payBox(m);
+    const said = saidLines();
+    if (box === null && said === null) return null;
+    return (
+      <div className="c-paying" data-testid="pay-box" data-open={box === null ? undefined : 'yes'}>
+        {said}
+        {box === null ? null : (
+          <div key={open.what} ref={growsInView}>
+            {box}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   /** In a panel, a refusal is said at its top, where the form is: the page behind it is covered. */
   const panelRefusal = () => (refusal !== null ? refusalLine() : null);
 
@@ -2531,7 +2669,7 @@ export default function MemberMemberships({
     const payInBill = payPeriod && m.billing.bills.some((b) => b.periodIndex === m.billing.pay.periodIndex);
     const payButton =
       payPeriod && !payInBill ? (
-        <button type="button" className={PAY} disabled={busy} onClick={() => startPay(m)}>
+        <button type="button" className={PAY} disabled={busy} data-pays={m.billing.pay.periodIndex} onClick={() => startPay(m)}>
           {payLabel(m, today)}
         </button>
       ) : null;
@@ -2667,6 +2805,8 @@ export default function MemberMemberships({
           inUse={m.agreementAsked === true}
           signable={!shown.past && (m.view.status === 'active' || m.view.status === 'upcoming')}
           stopsBookings={shown.unsignedStopsBookings === true}
+          inApp={shown.agreementInApp}
+          onSigning={setSigningOn}
           readOnly={readOnly}
           open={agreementFor?.id === m.id}
           justGiven={agreementFor?.id === m.id && agreementFor.justGiven}
@@ -2695,16 +2835,10 @@ export default function MemberMemberships({
         {/* A box whose bill or fee is no longer listed at all says so here, under the membership (M2). */}
         {asking && open.what === 'cancelBill' && billForm !== null && boxBillGone(m) ? renderCancelBill(m) : null}
         {asking && open.what !== 'payFee' && feeGone(m) ? middle(renderChanged(feeChangedLine(), null)) : null}
+        {/* A period with no bill yet; a bill or fee no longer listed (marked Came meanwhile): its box, and what it said. */}
+        {payBoxAt(m, 'under')}
         {asking && !IN_MIDDLE.has(open.what) ? (
-          open.what === 'payFee' ? (
-            feeGone(m) ? renderChanged(feeChangedLine(), null) : null
-          ) : open.what === 'terminalPay' && terminalPay !== null ? (
-            // A fee's box is under that fee; one taken off meanwhile (marked Came) is no longer
-            // listed, so its box is drawn here, with Cancel and how it ended.
-            terminalPay.feeBillId === null || !(m.billing?.fees ?? []).some((f) => f.id === terminalPay.feeBillId) ? renderTerminalWait(m) : null
-          ) : open.what === 'pay' && payForm !== null ? (
-            renderPay(m)
-          ) : open.what === 'change' && changeDraft !== null ? (
+          PAY_BOXES.has(open.what) ? null : open.what === 'change' && changeDraft !== null ? (
             ending !== null && ending.id === m.id && renderEnding(m) !== null ? changePanel(m, renderEnding(m), null, true) : renderChange(m)
           ) : (
             renderAsk(m)
@@ -2739,7 +2873,7 @@ export default function MemberMemberships({
               </button>
             ) : null}
             {can.cancel ? (
-              <button type="button" className={`${STOP} ml-auto`} disabled={busy} onClick={() => ask('cancel', m)}>
+              <button type="button" className={STOP} disabled={busy} onClick={() => ask('cancel', m)}>
                 Cancel membership
               </button>
             ) : null}
@@ -2937,21 +3071,8 @@ export default function MemberMemberships({
           {`${name.charAt(0).toUpperCase()}${name.slice(1)} is a past member, so these are not in use. Put them back on your list to use them again.`}
         </p>
       ) : null}
-      {notice !== null && saidAt?.line !== notice ? (
-        <p className="c-s14 c-w5 m-0 flex items-center gap-2" style={{ color: 'var(--good)' }} role="status">
-          <Check aria-hidden="true" className="w-4 h-4" />
-          {notice}
-        </p>
-      ) : null}
-      {notice !== null && cardNotKept === notice ? (
-        <div>
-          <button type="button" className={SMALL} onClick={() => document.querySelector('[data-testid="card-on-file"]')?.scrollIntoView({ block: 'center' })}>
-            View Card on file
-          </button>
-        </div>
-      ) : null}
-      {/* A refusal is said inside a box drawn over the page. */}
-      {refusal !== null && !panelOpen && !(open !== null && IN_MIDDLE.has(open.what)) ? refusalLine() : null}
+      {payPlace === null ? saidLines() : null}
+      {payPlace === 'strip' ? createPortal(payBoxAt(payOn, 'strip'), paySlot) : null}
       {open !== null && open.what === 'add' && form !== null ? renderAdd() : null}
       {listed !== null ? (
         <div className="py-3 flex flex-col gap-1.5" style={{ borderTop: '1px solid var(--line)' }} data-testid="held-listed">

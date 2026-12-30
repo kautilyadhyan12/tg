@@ -319,6 +319,75 @@ describe('Sell: the payment method is met before Take payment (33a)', () => {
   });
 });
 
+// 33e: every rule written for a selector, in the file's order, with the width it is for.
+describe("a person's page (33e)", () => {
+  const found = (match) => {
+    const list = [];
+    root.walkRules((rule) => {
+      if (!match(rule.selector)) return;
+      const at = rule.parent.type === 'atrule' ? `${rule.parent.name} ${rule.parent.params}` : '';
+      const says = {};
+      rule.walkDecls((d) => {
+        says[d.prop] = d.important ? `${d.value} !important` : d.value;
+      });
+      list.push({ at, says });
+    });
+    return list;
+  };
+  const only = (selector) => found((s) => s === selector);
+
+  it('while a member signs, everything but the paper is hidden, whatever its own style says, and the paper fills the window', () => {
+    expect(only('[data-signing] > :not(.c-handed)')).toEqual([{ at: '', says: { visibility: 'hidden !important' } }]);
+    expect(only('.c-handed')[0].says).toMatchObject({ position: 'fixed', inset: '0', background: 'var(--page)', 'overflow-y': 'auto' });
+    // Sign and Cancel stay in sight under a long paper.
+    expect(only('.c-handed-f')[0].says).toMatchObject({ position: 'sticky', bottom: '0', background: 'var(--page)' });
+    expect(only('.c-handed .c-chip')[0].says).toMatchObject({ 'max-width': '100%', 'white-space': 'normal', height: 'auto', 'min-height': '44px' });
+    // Done is at the other end from Sign, so a double press on Sign never opens the console to the member.
+    expect(only('.c-handed-done')).toEqual([{ at: '', says: { 'margin-left': 'auto' } }]);
+    // Read like paper: one page that scrolls, never a small box that scrolls inside it.
+    for (const { says } of only('.c-handed-paper')) {
+      expect(says).not.toHaveProperty('max-height');
+      expect(says).not.toHaveProperty('overflow-y');
+    }
+  });
+
+  it('stands in two columns at the most, and what they have is the wide one', () => {
+    const cols = only('.c-person-cols').filter((r) => r.says['grid-template-columns'] !== undefined);
+    expect(cols.map((r) => [r.at, r.says['grid-template-columns']])).toEqual([
+      ['', 'minmax(0, 1fr)'],
+      ['container (min-width: 700px)', 'minmax(0, 2fr) minmax(0, 3fr)'],
+      ['container (min-width: 960px)', '360px minmax(0, 1fr)'],
+    ]);
+  });
+
+  it('every button is 44 px or more, but the small More and icon ones', () => {
+    expect(only('.c-person .c-btn')[0].says['min-height']).toBe('44px');
+    expect(only('.c-person .c-btn-sm')).toEqual([]);
+  });
+
+  it("Record payment's own buttons stay in sight, over a phone's tabs, and the strip's waits while its form is open", () => {
+    const foot = only('.c-paying .c-inbox-a');
+    expect(foot[0].says).toMatchObject({ position: 'sticky', bottom: '0', background: 'var(--raise)' });
+    expect(foot[1]).toEqual({ at: 'media (max-width: 767px)', says: { bottom: 'calc(64px + env(safe-area-inset-bottom, 0px))' } });
+    expect(only('.c-strip:has(+ .c-strip-box > [data-open]) > .c-btn')[0].says).toEqual({ display: 'none' });
+    expect(only('.c-strip-box:empty')[0].says).toEqual({ display: 'none' });
+  });
+
+  it('a phone number is never broken over two lines, on the page or when it is copied', () => {
+    expect(only('.c-phone')[0].says['white-space']).toBe('nowrap');
+    // Plain words on a line: a flex or a grid makes each group a line of its own to the clipboard.
+    expect(only('.c-phone')[0].says).not.toHaveProperty('display');
+    expect(only('.c-phone > span + span')).toEqual([{ at: '', says: { 'margin-left': '0.3em' } }]);
+  });
+
+  it('"Still there?" on a shared computer is over everything, the page to sign included', () => {
+    const signing = Number(only('.c-handed')[0].says['z-index']);
+    const over = found((s) => s.includes('.c-lock .c-scrim') && s.includes('.c-lock .c-ask'));
+    expect(over).toHaveLength(1);
+    expect(Number(over[0].says['z-index'])).toBeGreaterThan(signing);
+  });
+});
+
 describe('the Review needed dot (5b-v-d-iv)', () => {
   it("is drawn in the looks' named amber, the menu's own on the menu, and keeps still", () => {
     expect(declarations('.c-glow-dot').color).toBe('var(--warn)');
@@ -655,6 +724,8 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     // V2a-ii: Memberships and bills, and the boxes drawn inside them.
     '../../pages/console/MemberMemberships.jsx',
     '../../pages/console/MembershipAgreement.jsx',
+    '../../pages/console/SignParts.jsx',
+    '../../pages/console/ContactText.jsx',
     '../../pages/console/MembershipChoice.jsx',
     '../../pages/console/MembershipDiscount.jsx',
     '../../pages/console/AppBuying.jsx',

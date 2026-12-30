@@ -216,10 +216,10 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
 
   return (
     <FoldBox
-      title="Check in"
+      title="Check someone in"
       note={<span className="c-s14 c-t2">For a {words.person} without the app or without their pass. Find them, then press Check in.</span>}
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
         <div className="c-field min-w-0">
           <label className="c-label" htmlFor={findId}>
             Find someone to check in
@@ -267,12 +267,13 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
               setAnswer(null);
             }}
           />
-          <span className="c-s14 c-t2">
-            {earlier
-              ? `${dayLabel(day)}: a missed visit is added for that day.`
-              : `Today. Pick an earlier day, up to ${VISIT_ADD_DAYS_BACK} days back, to add a visit they missed.`}
-          </span>
         </div>
+        {/* Across both, so the people found stand higher. */}
+        <span className="c-s14 c-t2 md:col-span-2">
+          {earlier
+            ? `${dayLabel(day)}: a missed visit is added for that day.`
+            : `Today. Pick an earlier day, up to ${VISIT_ADD_DAYS_BACK} days back, to add a visit they missed.`}
+        </span>
       </div>
 
       {answer !== null ? (
@@ -324,7 +325,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
                     }}
                     disabled={busy !== null || asking}
                     aria-label={earlier ? `Add a visit for ${person.name}` : `Check in ${person.name}`}
-                    className="c-btn c-btn-p c-btn-sm flex-shrink-0"
+                    className="c-btn c-btn-p flex-shrink-0"
                   >
                     {busy === key ? (
                       <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />

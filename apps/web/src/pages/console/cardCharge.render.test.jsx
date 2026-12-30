@@ -222,6 +222,8 @@ describe('Charge card on file: the form', () => {
     expect(said.textContent).toBe(
       "Visa ending 1111 was declined. The card did not have enough funds. Nothing was charged: ask Tara Singh for another card or another way to pay.",
     );
+    // With the buttons, which stay in sight, so nobody charges again for want of seeing it.
+    expect(said.parentElement).toBe(form.getByRole('button', { name: 'Cancel' }).parentElement);
     expect(screen.queryByText(/^Charged/)).toBeNull();
     // Ready for another way; a second charge is a new press, not the first one again.
     expect(pickedWay(howPaid(form))).toBe('');
