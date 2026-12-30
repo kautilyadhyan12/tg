@@ -475,8 +475,9 @@ export default function MemberMemberships({
     shownNow.current = answered;
   });
   // A refund to the card still with Square: the worker's answer tells no page, so this one reads again every 30 seconds, for
-  // at most 15 minutes, and again whenever staff come back to it (CLAUDE.md §4, Pages stay current by themselves).
-  const waitingOnSquare = waitsOnSquare(standing?.memberships);
+  // at most 15 minutes, and again whenever staff come back to it (CLAUDE.md §4, Pages stay current by themselves). The year on
+  // view counts while it is read again: without it the wait would stop and start afresh at every answer, and never end.
+  const waitingOnSquare = waitsOnSquare(withYears(answered, readSince(answered, years, monthsToRead.split(' ')))?.memberships);
   const readQuietly = useRef(() => undefined);
   useEffect(() => {
     if (!waitingOnSquare) return undefined;
@@ -646,7 +647,11 @@ export default function MemberMemberships({
   const refundOn = refundNow === null || readOnly || shown === null || refundedNow || refundNow.voidFeeId !== null ? undefined : shown.memberships.find((x) => x.id === refundNow.membershipId);
   const refundNotHere = refundOn !== undefined && refundOn.billing !== null && refundOn.billing.billsNotShown > 0 && paymentOf(refundOn, refundNow.paymentId) === null;
   const refundLooks = refundNotHere && refundLooked?.for !== refundNow;
-  const refundFailed = refundNotHere && refundLooked?.for === refundNow && refundLooked.failed;
+  // Once that has failed its box opens only from Try again, or from the payment itself: never by itself over what staff do next.
+  const refundFailed = refundNow !== null && !refundedNow && refundLooked?.for === refundNow && refundLooked.failed;
+  const refundAskedFor = (paymentId) => {
+    if (paymentId === refundNow?.paymentId) setRefundedNow(true);
+  };
   const looksFor = useRef(null);
   useEffect(() => {
     if (!refundLooks || looksFor.current === refundNow) return;
@@ -1027,6 +1032,7 @@ export default function MemberMemberships({
     setNotice(null);
     setRefusal(null);
     setEnding(null);
+    refundAskedFor(paymentId);
     lookAtPayment(m, paymentId);
     setRefundForm({ ...refundDraft(m, payment, newRequestKey), tried: false });
     setOpen({ what: 'refund', id: m.id });
@@ -1051,6 +1057,7 @@ export default function MemberMemberships({
     setNotice(null);
     setRefusal(null);
     setEnding(null);
+    refundAskedFor(paymentId);
     lookAtPayment(m, paymentId);
     setOpen({ what: 'cardRefund', id: m.id, paymentId });
   };
@@ -3308,7 +3315,7 @@ export default function MemberMemberships({
       {payPlace === null ? saidLines() : null}
       {refundFailed ? (
         <div ref={intoView} className="flex flex-wrap items-center gap-2" role="alert" data-testid="held-refund-failed">
-          <span className="c-s14 c-t1">We couldn&apos;t load this payment.</span>
+          <span className="c-s14 c-t1">We couldn&apos;t open this refund.</span>
           <button type="button" className={SMALL} onClick={lookAgainForRefund}>
             Try again
           </button>

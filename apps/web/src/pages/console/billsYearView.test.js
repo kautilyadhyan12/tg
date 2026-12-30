@@ -131,6 +131,8 @@ describe('the years read since, put into the answer', () => {
     expect(idsOf(withYears(now, readSince(now, years)).memberships[0])).toEqual([6, 5]);
     expect(idsOf(withYears(now, years).memberships[0])).toEqual([6, 5, 4, 3, 2, 1, 0]);
     expect(readSince(null, years)).toEqual({ [M]: {}, 'm-3': {} });
+    // A year being read again is kept till it has come; no other is, nor another membership's of the same year.
+    expect(readSince(now, years, [`${M}:2025`])).toEqual({ [M]: years[M], 'm-3': {} });
   });
 
   it('a month not all sent is read; until then nothing says its bills are all here', () => {

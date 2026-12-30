@@ -83,10 +83,11 @@ export function withYears(answer, years) {
 }
 
 /** The years read after this answer: with `withYears`, how every bill in them stands now. One read before it is drawn while it
- *  is read again, and never asked what is still to do: what it says may be over. */
-export function readSince(answer, years) {
-  const since = (read) => Object.fromEntries(Object.entries(read).filter(([, one]) => one.of === answer));
-  return Object.fromEntries(Object.entries(years).map(([id, read]) => [id, since(read)]));
+ *  is read again, and never asked what is still to do: what it says may be over. `reading`: years being read again
+ *  ("<membership>:<year>"), kept till they have come. */
+export function readSince(answer, years, reading = []) {
+  const since = (id, read) => Object.fromEntries(Object.entries(read).filter(([year, one]) => one.of === answer || reading.includes(`${id}:${year}`)));
+  return Object.fromEntries(Object.entries(years).map(([id, read]) => [id, since(id, read)]));
 }
 
 /** Whether the bills held for a month say what its line does: one word, and of how many. */

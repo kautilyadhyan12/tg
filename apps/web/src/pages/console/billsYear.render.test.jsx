@@ -513,6 +513,53 @@ describe('an older month, whose bills the page is not sent', () => {
     expect(asked()).toBeLessThanOrEqual(done + 1);
   });
 
+  // The re-check, N1: each new answer let go of the year on view until it had come again, and the 15 minutes began afresh.
+  it.each([
+    ['is read again after each answer', false],
+    ['cannot be read again', true],
+  ])('a refund still with Square is waited for 15 minutes and no longer, where its year is on view and %s', async (_what, lost) => {
+    const m = weekly(55);
+    const old = m.billing.bills.find((b) => b.covers.from === '2025-11-10');
+    const on = withBill(m, old.id, (b) => ({ payments: [{ ...b.payments[0], cardRefund: { amountMinor: 1200, on: TODAY, lost: false } }] }));
+    serveYears(on);
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(on)]));
+    draw({ squareEveryMs: 20 });
+    await rowSoon();
+    fireEvent.click(screen.getByRole('button', { name: 'Bills in 2025' }));
+    const asked = () => orgService.getHeldMemberships.mock.calls.length;
+    await waitFor(() => expect(asked()).toBeGreaterThan(2));
+    if (lost) orgService.getMembershipBillsOfYear.mockRejectedValue(new Error('offline'));
+    const before = asked();
+    await waitFor(() => expect(asked()).toBeGreaterThan(before + 2));
+    const later = Date.now() + 16 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
+    try {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+      const done = asked();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 200)));
+      expect(asked()).toBe(done);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('and no longer than Square takes: answered with its year on view, the page stops asking', async () => {
+    const m = weekly(55);
+    const old = m.billing.bills.find((b) => b.covers.from === '2025-11-10');
+    serveYears(withBill(m, old.id, (b) => ({ payments: [{ ...b.payments[0], cardRefund: { amountMinor: 1200, on: TODAY, lost: false } }] })));
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
+    draw({ squareEveryMs: 20 });
+    await rowSoon();
+    fireEvent.click(screen.getByRole('button', { name: 'Bills in 2025' }));
+    const asked = () => orgService.getHeldMemberships.mock.calls.length;
+    await waitFor(() => expect(asked()).toBeGreaterThan(2));
+    serveYears(m);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+    const done = asked();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(asked()).toBe(done);
+  });
+
   // Round one, L1.
   it('says it is loading while a month and the bills held for it disagree', async () => {
     const m = weekly(55);
@@ -596,13 +643,57 @@ describe('a link from another page opens the right month', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
     draw({ refundNow: { membershipId: m.id, paymentId: old.payments[0].id, voidFeeId: null } });
     const failed = await screen.findByTestId('held-refund-failed');
-    expect(failed.textContent).toBe("We couldn't load this payment.Try again");
+    expect(failed.textContent).toBe("We couldn't open this refund.Try again");
     expect(screen.queryByText(/^This payment isn't on this page/)).toBeNull();
     expect(orgService.getMembershipBillsOfYear).toHaveBeenCalledTimes(1);
     serveYears(m);
     fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
     expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 November 2025');
     expect(screen.queryByTestId('held-refund-failed')).toBeNull();
+  });
+
+  // The re-check, N2: the year pressed later brought the payment, and its refund box opened over a payment being typed.
+  describe('and once that has failed, its box opens only when staff ask for it', () => {
+    const typing = async () => {
+      const m = weekly(53);
+      const old = m.billing.bills.find((b) => b.covers.from === '2025-11-10');
+      orgService.getMembershipBillsOfYear.mockRejectedValueOnce(new Error('offline'));
+      orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
+      draw({ refundNow: { membershipId: m.id, paymentId: old.payments[0].id, voidFeeId: null } });
+      await screen.findByTestId('held-refund-failed');
+      serveYears(m);
+      fireEvent.click(within(await rowSoon()).getAllByRole('button', { name: 'Record payment' })[0]);
+      pickWay(screen.getByLabelText('Payment method'), 'cash');
+      fireEvent.click(screen.getByRole('button', { name: 'Bills in 2025' }));
+      fireEvent.click(month('November 2025'));
+      await waitFor(() => expect(screen.getAllByTestId('held-bill').some((b) => b.textContent.startsWith('10 Nov'))).toBe(true));
+    };
+    const way = () => screen.getByLabelText('Payment method').textContent;
+
+    it('a payment being typed stays as it was while its year is opened, and Try again is still there', async () => {
+      await typing();
+      expect(screen.getByTestId('held-pay')).toBeTruthy();
+      expect(way()).toContain('Cash');
+      expect(screen.queryByTestId('held-refund-form')).toBeNull();
+      expect(pressed()).toEqual(['2025-11']);
+      fireEvent.click(within(screen.getByTestId('held-refund-failed')).getByRole('button', { name: 'Try again' }));
+      expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 November 2025');
+      expect(screen.queryByTestId('held-refund-failed')).toBeNull();
+    });
+
+    it('opened from the payment itself, nothing goes on saying it could not be', async () => {
+      await typing();
+      fireEvent.click(within(screen.getByTestId('held-pay')).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByTestId('held-refund-form')).toBeNull();
+      expect(screen.getByTestId('held-refund-failed')).toBeTruthy();
+      fireEvent.click(month('November 2025'));
+      const paid = () => bills().find((b) => b.textContent.startsWith('10 Nov'));
+      fireEvent.click(within(paid()).getByRole('button', { name: '10 Nov – 16 Nov 2025' }));
+      fireEvent.click(within(paid()).getByRole('button', { name: /^More for the payment/ }));
+      fireEvent.click(within(paid()).getByRole('menuitem', { name: /^Note a refund/ }));
+      expect(screen.getByTestId('held-refund-form')).toBeTruthy();
+      expect(screen.queryByTestId('held-refund-failed')).toBeNull();
+    });
   });
 
   it('Chargebacks on a membership that is over: it is unfolded, on the bill', async () => {
