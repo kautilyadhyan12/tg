@@ -452,7 +452,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
 
       </Part>
 
-      <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed. When it ends, its result is posted to Updates. Staff, under-18s and anyone who chose Hide me are never shown on its board.`}</p>
+      <p className="c-hint">{`Every one of your ${words.people} in the app sees it right away. Nobody is emailed. When it ends, its result is posted to Updates. Staff, under-18s and anyone who chose Hide me are never shown on its board.`}</p>
 
       {/* Save and Close stay at the foot of the window wherever on the page staff are (CLAUDE.md §4), at the end of the
           page (`barSlot`), with what is wrong and the question before closing said beside them. */}

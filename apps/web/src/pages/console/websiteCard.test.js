@@ -104,6 +104,9 @@ describe('what the card says: only what the website shows, as the business picke
     expect(choices.lines.map((line) => line.key)).toEqual(['offer', 'trial', 'join', 'headline', 'none']);
     expect(choices.lines[0].title).toBe('First month half price');
     expect(choices.lines[0].sub).toMatch(/31 January/);
+    // The day as the website itself writes it, in the business's own country's way.
+    expect(cardChoices({ ...PAGE, country: 'GB' }, NOW).lines[0].sub).toMatch(/31 January/);
+    expect(cardChoices({ ...PAGE, country: 'US' }, NOW).lines[0].sub).toMatch(/January 31/);
     expect(choices.lines[1].title).toBe('Book a free trial');
     expect(choices.lines[3].title).toBe('Train hard, feel strong');
     expect(choices.photos.map((photo) => photo.id)).toEqual(['p-main', 'p-about', 'p-section']);

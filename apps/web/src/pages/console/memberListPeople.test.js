@@ -779,7 +779,7 @@ describe("the age a business invites from, as the console reads it (14e-ii)", ()
   });
   it('Invite says why a 15-year-old is left out, in the business\'s own age', () => {
     const app = { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 16', lineTone: 'plain' };
-    expect(inviteWhyNot({ reason: 'underAge', invitableFrom: '2027-03-14', app }, '2026-09-25', 16)).toEqual({
+    expect(inviteWhyNot({ reason: 'underAge', invitableFrom: '2027-03-14', app }, '2026-09-25', 16, 'Europe/London')).toEqual({
       text: 'Under 16 (can be invited from 14 Mar 2027)',
       hint: 'If the date of birth is incorrect, update it on their page.',
     });

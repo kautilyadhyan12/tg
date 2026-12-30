@@ -206,3 +206,15 @@ describe('Waiting to join: each button acts on its own row', () => {
     expect(within(box).getByText('Needs a decision').className).toContain('c-tag-warn');
   });
 });
+
+// 33f-i: the day somebody joined the app is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says the day somebody joined on the business's calendar, on their row and on their page", async () => {
+    orgService.getMembers.mockResolvedValue(page([owner, { ...rita, joinedAt: '2026-12-20T03:30:00.000Z' }]));
+    drawInApp();
+    const said = await openRow('Rita Sen');
+    expect(within(said).getByText(/^In the app since 19 Dec 2026/)).toBeTruthy();
+    for (const row of screen.getAllByTestId('roster-row')) expect(row.textContent).not.toContain('20 Dec');
+    expect(screen.getAllByTestId('roster-row').find((r) => r.textContent.includes('Rita Sen')).textContent).toContain('19 Dec 2026');
+  });
+});

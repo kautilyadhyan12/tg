@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
-import { orgWords } from '@app/shared';
 import { isExceptionStatus, peopleLabel, personTimes } from '../../pages/console/attendanceView';
 import {
   CHART_HEIGHT,
@@ -101,7 +100,7 @@ export function AttendanceBox({ overview, attendanceTo, orgType }) {
     <div className="c-ov-box-head">
       <div className="flex flex-col gap-1 min-w-0">
         <h2 className="c-h2">Attendance</h2>
-        <span className="c-s14 c-t3">{`Visits and unique ${orgWords(orgType).people} · last 8 weeks`}</span>
+        <span className="c-s14 c-t3">Visits and unique visitors · last 8 weeks</span>
       </div>
       {attendanceTo !== null ? (
         <Link to={attendanceTo} className="c-s14 c-w6 c-lk">
@@ -134,7 +133,7 @@ export function AttendanceBox({ overview, attendanceTo, orgType }) {
             </span>
             <span className="c-ov-key">
               <span className="c-ov-key-line" />
-              {`Unique ${orgWords(orgType).people}`}
+              Unique visitors
             </span>
             {best !== null ? (
               <span className="c-ov-key">
@@ -160,7 +159,7 @@ export function AttendanceBox({ overview, attendanceTo, orgType }) {
                 viewBox={`0 0 ${String(geometry.width)} ${String(CHART_HEIGHT)}`}
                 preserveAspectRatio="none"
                 role="img"
-                aria-label={`Visits a week for the last 8 weeks, with how many unique ${orgWords(orgType).people} came`}
+                aria-label="Visits a week for the last 8 weeks, with how many unique visitors came"
                 style={{ height: CHART_HEIGHT }}
               >
                 {geometry.bars.map((bar) => (

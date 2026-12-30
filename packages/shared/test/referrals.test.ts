@@ -53,7 +53,7 @@ describe("a gift in words, for every shape a discount can have", () => {
     ["some products only", { forMemberships: false, membershipPayments: null, forProducts: true, allProducts: false }, "10% off some products"],
     ["both", { forProducts: true }, "10% off memberships and products"],
     ["both, some of each", { forProducts: true, allProducts: false, allMembershipTypes: false }, "10% off some memberships and some products"],
-    ["with an end day", { endsOn: "2026-12-31" }, "10% off their first membership payment, until 31 Dec 2026"],
+    ["with an end day", { endsOn: "2026-12-31" }, "10% off their first membership payment, until 31 December 2026"],
   ];
   it.each(cases)("%s", (_name, over, words) => {
     expect(referralGiftWords({ ...base, ...over })).toBe(words);

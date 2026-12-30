@@ -484,7 +484,7 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
     fireEvent.click(screen.getByText('Pilates studio'));
     fireEvent.click(screen.getByText('Gym'));
     fireEvent.click(screen.getByText('Pilates studio'));
-    const pressed = [...screen.getByRole('group', { name: 'What is it?' }).querySelectorAll('button[aria-pressed="true"]')];
+    const pressed = [...screen.getByRole('group', { name: 'Type of business' }).querySelectorAll('button[aria-pressed="true"]')];
     expect(pressed.map((b) => b.textContent)).toEqual([expect.stringContaining('Pilates studio')]);
     fireEvent.change(screen.getByLabelText('Studio name'), { target: { value: 'Core Pilates' } });
     await chooseCountry('India');

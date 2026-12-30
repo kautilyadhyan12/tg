@@ -180,7 +180,7 @@ export function saleRefundTooMuchWords(left: string, nothingLeft: boolean): stri
 /** More back on the shelf than were sold and not put back already. */
 export function saleRestockTooManyWords(leftCount: number): string {
   return leftCount === 0
-    ? "Everything sold has already gone back on the shelf. Choose none, then note the refund."
+    ? "Everything sold has already gone back on the shelf. Choose none, then record the refund."
     : `Only ${String(leftCount)} can go back on the shelf for this sale. Nothing was recorded.`;
 }
 

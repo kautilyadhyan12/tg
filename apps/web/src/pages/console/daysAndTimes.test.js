@@ -141,8 +141,10 @@ describe('a day on the console', () => {
       expect(postedText(iso, new Date(iso), zone, '24h').split(', ')[0], iso).toBe(noYear(day));
       expect(momentLabel(iso, { timezone: zone, clockFormat: '24h' }, later(iso)).split(', ')[0].replace(/ \d{4}$/, ''), iso).toBe(noYear(day));
     }
-    // A lead's day is the reader's own, this test's: Asia/Kolkata.
-    expect(addedDay('2026-09-02T18:30:00.000Z', new Date('2026-12-27T00:00:00.000Z'))).toBe('3 Sep');
+    // A lead's day is the business's own too: added at 21:49 on 18 November in Chicago, already the 19th here.
+    expect(addedDay('2026-11-19T03:49:00.000Z', 'America/Chicago', new Date('2026-12-27T00:00:00.000Z'))).toBe('18 Nov');
+    expect(addedDay('2026-11-19T03:49:00.000Z', 'America/Chicago', new Date('2026-11-19T04:00:00.000Z'))).toBe('Today');
+    expect(addedDay('2026-11-19T03:49:00.000Z', 'America/Chicago', new Date('2026-11-19T07:00:00.000Z'))).toBe('Yesterday');
   });
 
   it('is the same for a calendar day the server sends', () => {
@@ -160,8 +162,90 @@ describe('no console file writes a day or a time of its own', () => {
     const found = files.filter((f) => /toLocale(Date|Time)?String\(\s*undefined|DateTimeFormat\(\s*(undefined|\[\]|\))/.test(readFileSync(f, 'utf8').replace(/DateTimeFormat\(\)\.resolvedOptions/g, '')));
     expect(found).toEqual([]);
   });
+  // Any other way round `dayAndTime.js` starts with one of these, so a new file that uses one says here what for.
+  const OWN_USE = {
+    'businessTermsView.js': "the business's day, as a date to compare",
+    'checkinDevicesView.js': "the business's day, as a date to compare",
+    'consoleView.js': "the computer's time zone, offered when a business is created",
+    'hoursView.js': "the business's day and minute, to compare",
+    'liveNews.js': "seconds until the business's midnight",
+    'memberListPeople.js': "the business's day, as a date to compare",
+    'overviewView.js': "Overview's heading, with its weekday",
+    'datePickView.js': "a calendar's month and year",
+    'timeZoneWords.js': "a time zone's name",
+  };
+  it('or by a formatter of its own, but in the files that use one for something else', () => {
+    const found = files.filter((f) => /\bDateTimeFormat\b|\.toLocale(Date|Time)String\(/.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')));
+    expect(found.map((f) => f.split(/[\\/]/).at(-1)).sort()).toEqual(Object.keys(OWN_USE).sort());
+  });
   it('or on a clock of its own', () => {
     const found = files.filter((f) => /hour12: true|DateTimeFormat\(`en-|DateTimeFormat\('en-US', \{[^}]*hour/.test(readFileSync(f, 'utf8')));
     expect(found).toEqual([]);
+  });
+});
+
+describe('every console page says whose clock a day or a time is on', () => {
+  // A helper given no time zone reads the computer's own. Five of them once took the zone and most of their callers left it out:
+  // two pages then gave two days for the same joining (round one, H3). Each helper is named with the place its zone is given.
+  const ZONE_AT = {
+    dayOf: 1, timeOf: 1, wallClock: 1, formatJoinedAt: 1, noteDay: 1, whenWords: 1, sentWhen: 1, sentTime: 1, paymentsDay: 1, dayAt: 1, byLine: 1,
+    visitTimeLabel: 1, visitText: 1, updatedText: 1, nextStep: 1, appPayingNotice: 1, feeAppPayingNotice: 1, appBuyingNotice: 1, sentAgainNotice: 1,
+    addedDay: 1, addedWords: 1, followUpState: 1, enquiryLines: 1, pastSince: 1, trialEndDateLabel: 1,
+    shortWhen: 2, goneWords: 2, appView: 2, invitationView: 2, pastWords: 2, staffInviteView: 2, postedText: 2,
+    rowWords: 3, inviteWhyNot: 3, leadLine: 3, memberLine: 4,
+  };
+  /** Read on the reader's own clock, and why. */
+  const READERS_OWN = [
+    [/(billingView\.js|PlanChoiceDialog\.jsx)$/, /^(dayOf|timeOf|trialEndDateLabel)$/, 'the plan the business pays KWAZO for: its dates and deadlines, for whoever pays'],
+    [/staffView\.js$/, /^formatJoinedAt$/, 'when that plan stops'],
+    [/StaffInvitations\.jsx$/, /^formatJoinedAt$/, 'an invitation as the invited person reads it, before the business is open to them'],
+  ];
+  const HERE = ['src/pages/console', 'src/components/console'];
+  const files = HERE.flatMap((dir) => readdirSync(dir).filter((f) => /\.jsx?$/.test(f) && !/\.test\./.test(f)).map((f) => join(dir, f)));
+
+  /** What each call of a helper is given: [name, its arguments, the line]. A definition is not a call. */
+  function calls(source) {
+    const text = source.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
+    const found = [];
+    for (const m of text.matchAll(new RegExp(`(?<![.\\w$])(${Object.keys(ZONE_AT).join('|')})\\(`, 'g'))) {
+      if (/function\s+$/.test(text.slice(0, m.index))) continue;
+      const args = [''];
+      let deep = 1;
+      let quote = null;
+      for (let i = m.index + m[0].length; i < text.length && deep > 0; i += 1) {
+        const c = text[i];
+        if (quote !== null) {
+          if (c === quote && text[i - 1] !== '\\') quote = null;
+        } else if (/['"`]/.test(c)) quote = c;
+        else if (/[([{]/.test(c)) deep += 1;
+        else if (/[)\]}]/.test(c)) deep -= 1;
+        if (deep === 0) break;
+        if (c === ',' && deep === 1 && quote === null) args.push('');
+        else args[args.length - 1] += c;
+      }
+      found.push([m[1], args.map((a) => a.trim()), text.slice(0, m.index).split('\n').length]);
+    }
+    return found;
+  }
+  const zoneless = (source, name) => {
+    // A card inside Updates or a person's page gets its `postedText` with the business already in it.
+    const bound = /const postedText = usePostedText\(\)/.test(source);
+    return calls(source).filter(([helper, args]) => !(helper === 'postedText' && bound) && /^(undefined|null|)$/.test(args[ZONE_AT[helper]] ?? '') && !READERS_OWN.some(([file, one]) => file.test(name) && one.test(helper)));
+  };
+
+  it('finds a call with no zone, however it is written', () => {
+    const at = (source) => zoneless(source, 'x.jsx').map(([helper]) => helper);
+    expect(at("a(formatJoinedAt(m.joinedAt)); b(formatJoinedAt(m.joinedAt, gym?.timezone));")).toEqual(['formatJoinedAt']);
+    expect(at("rowWords(entry, today(), words.person)")).toEqual(['rowWords']);
+    expect(at("rowWords(entry, f(1, 2), 'a, b', gym?.timezone)")).toEqual([]);
+    expect(at('noteDay(iso, undefined)')).toEqual(['noteDay']);
+    expect(at("// noteDay(iso)\nfunction noteDay(iso) {}\n/* noteDay(iso) */")).toEqual([]);
+    expect(at('const postedText = usePostedText(); postedText(p.at)')).toEqual([]);
+  });
+
+  it('on every page and in every box', () => {
+    const all = files.flatMap((f) => calls(readFileSync(f, 'utf8')));
+    expect(all.length).toBeGreaterThan(80);
+    expect(files.flatMap((f) => zoneless(readFileSync(f, 'utf8'), f).map(([helper, args, line]) => `${f}:${line} ${helper}(${args.join(', ')})`))).toEqual([]);
   });
 });

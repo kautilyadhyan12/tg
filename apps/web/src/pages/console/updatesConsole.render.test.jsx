@@ -172,7 +172,7 @@ describe('the page', () => {
     open({ ...ORG, orgType: 'studio' });
     await screen.findByTestId('composer');
     expect(composer().getByRole('button', { name: 'Post to your clients' })).toBeTruthy();
-    expect(screen.getByText('Every one of your clients in the app sees it straight away. Nobody is emailed.')).toBeTruthy();
+    expect(screen.getByText('Every one of your clients in the app sees it right away. Nobody is emailed.')).toBeTruthy();
   });
 });
 
@@ -1160,5 +1160,15 @@ describe('photos to check (44e)', () => {
     expect(part().queryByRole('button', { name: /Allow|Remove|Stop/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'View all 50 photos to check' }));
     expect(screen.getAllByTestId('asked-photo')).toHaveLength(50);
+  });
+});
+
+// 33f-i: the day and the time a post was written is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says when a post was written on the business's own clock", async () => {
+    svc.list.mockResolvedValue(feed({ posts: [post('p1', 'Open late tonight', { createdAt: '2026-12-20T03:30:00.000Z' })] }));
+    open({ ...ORG, timezone: 'America/New_York', clockFormat: '12h' });
+    await screen.findByText('Open late tonight');
+    expect(cards()[0].textContent).toMatch(/19 Dec( 2026)?, 10:30 PM/);
   });
 });

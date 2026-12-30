@@ -528,7 +528,8 @@ function paidSeatCap(sub) {
   return Number.isFinite(sub?.planSeatCap) ? sub.planSeatCap : (sub?.seatCap ?? null);
 }
 
-/** "25 Oct, 22:07": an instant in the viewer's own time zone, on the clock the business chose; null for one that can't be read. */
+/** "25 Oct, 22:07": an instant in the viewer's own time zone, as every date of the plan they pay KWAZO for is
+ *  (`freeTrialZone`; spec Part 3 §17.16), written 12-hour or 24-hour as the business chose; null for one that can't be read. */
 function momentLabel(iso, org) {
   const day = dayOf(iso, undefined, false);
   return day === '' ? null : `${day}, ${timeOf(iso, undefined, org?.clockFormat)}`;
@@ -1049,7 +1050,7 @@ export function bannerFor(org, now = Date.now()) {
       // the direction that costs a gym its members' trust.
       const text =
         days < 0
-          ? `Your free trial is about to end. Your ${words.people} keep your ${words.it}'s features until it does.`
+          ? `Your free trial's last day has passed. Your ${words.people} keep your ${words.it}'s features until it is switched off.`
           : canPayDuringTrial(org)
             ? `Trial ends ${date ?? 'soon'}. Choose a plan so your ${words.people} keep your ${words.it}'s features. You pay today, and it starts right away.`
             : `Trial ends ${date ?? 'soon'}. Your ${words.people} keep your ${words.it}'s features only while a plan is active.`;

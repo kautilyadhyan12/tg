@@ -481,6 +481,6 @@ export function receiptHead(receipt: Receipt): { label: string; value: string }[
   ];
   const payerLabel = receipt.kind === "refund" ? "Given back to" : "Paid by";
   if (receipt.paidByDeleted) rows.push({ label: payerLabel, value: "A deleted member" });
-  else if (receipt.paidBy !== null) rows.push({ label: payerLabel, value: receipt.paidBy.trim() === "" ? "No name on their record" : receipt.paidBy });
+  else if (receipt.paidBy !== null) rows.push({ label: payerLabel, value: receipt.paidBy.trim() === "" ? "No name" : receipt.paidBy });
   return rows;
 }

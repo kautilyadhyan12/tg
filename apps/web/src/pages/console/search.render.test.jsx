@@ -433,3 +433,16 @@ describe('people (V1-e-ii)', () => {
     expect(barInput().getAttribute('placeholder')).toBe('Search clients, pages or actions');
   });
 });
+
+// 33f-i: the day a lead was added is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says the day a lead was added on the business's own calendar", async () => {
+    await open();
+    orgService.searchPeople.mockResolvedValue({
+      data: { ...NOBODY, leads: { people: [{ id: '33333333-3333-4333-8333-333333333333', fullName: 'Samir Khan', email: 'samir@example.com', phone: null, status: 'new', createdAt: '2026-11-19T03:49:00.000Z' }], more: false } },
+    });
+    startSearch();
+    typeIn('samir');
+    expect((await findPeople()).textContent).toMatch(/Lead · added 18 Nov/);
+  });
+});

@@ -1565,7 +1565,7 @@ export default function MemberListPerson({
           // Remove from app, as from "In the app" (Kd, 2026-09-27: one card in both places).
           <div className="c-callout items-center flex-wrap" data-testid="past-in-app">
             <AlertTriangle aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--warn)' }} />
-            <span className="c-s14 flex-1 min-w-[180px]">{invitationView(p, gymToday(gym?.timezone)).detail ?? `${p.fullName || 'They'} is still in the app through your ${words.it ?? 'gym'}.`}</span>
+            <span className="c-s14 flex-1 min-w-[180px]">{invitationView(p, gymToday(gym?.timezone), gym?.timezone).detail ?? `${p.fullName || 'They'} is still in the app through your ${words.it ?? 'gym'}.`}</span>
             {canRemove ? (
               <button type="button" onClick={() => ask('takeOff')} disabled={busy || readOnly} className="c-btn c-btn-d c-btn-sm">
                 Remove from app
@@ -2137,7 +2137,7 @@ export default function MemberListPerson({
   }
 
   // Under the name: past member, the App word and its line (§18.4), whatever step is open.
-  const inv = shown !== null && deleted === null ? invitationView(shown, gymToday(gym?.timezone)) : null;
+  const inv = shown !== null && deleted === null ? invitationView(shown, gymToday(gym?.timezone), gym?.timezone) : null;
   // What was just done: on the page, or in the box still open (the postal address saved, the person still to invite).
   const theyHoldOne = addTheirs !== null && heldNow !== null && heldNow.entryId === addTheirs.entryId && heldNow.memberships.length > 0;
   const said = notice === null || !theyHoldOne ? notice : addTheirs.lines.reduce((text, line) => text.replace(line, ''), notice).trim();

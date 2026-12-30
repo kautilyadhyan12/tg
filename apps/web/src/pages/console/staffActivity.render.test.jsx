@@ -53,7 +53,7 @@ describe('Staff activity tab', () => {
   });
 
   it('offers everybody in Who, with former staff under their own heading, and asks again for one of them', async () => {
-    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid Start here')] }));
+    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid the Getting started list')] }));
     render(<Harness />);
     await screen.findByLabelText('Who');
     await waitFor(() => expect(linesOf('Who')).toEqual(['Everyone', 'Kiran Owner', 'Ravi Desk', 'Anita Former']));
@@ -64,7 +64,7 @@ describe('Staff activity tab', () => {
   });
 
   it('asks for the gym’s own days for each time choice, and waits for a picked day before asking', async () => {
-    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid Start here')] }));
+    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid the Getting started list')] }));
     render(<Harness />);
     await screen.findByLabelText('When');
     pickLine('When', 'Last 7 days');
@@ -79,8 +79,8 @@ describe('Staff activity tab', () => {
 
   it('Show more adds the next page under the first, and goes when there is no more', async () => {
     svc.list
-      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid Start here')], next: 'cursor-1' }))
-      .mockResolvedValueOnce(answer({ lines: [line('1', today, 540, RAVI, 'Showed Start here again')], next: null }));
+      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid the Getting started list')], next: 'cursor-1' }))
+      .mockResolvedValueOnce(answer({ lines: [line('1', today, 540, RAVI, 'Showed the Getting started list again')], next: null }));
     render(<Harness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
     await waitFor(() => expect(screen.getAllByTestId('activity-line')).toHaveLength(2));
@@ -102,19 +102,19 @@ describe('Staff activity tab', () => {
 
   it('a Show more that failed says so under the list, and a new Who or When starts clean', async () => {
     svc.list
-      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid Start here')], next: 'cursor-1' }))
+      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid the Getting started list')], next: 'cursor-1' }))
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue(answer({ lines: [line('3', today, 610, RAVI, 'Showed Start here again')], next: 'cursor-2' }));
+      .mockResolvedValue(answer({ lines: [line('3', today, 610, RAVI, 'Showed the Getting started list again')], next: 'cursor-2' }));
     render(<Harness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     pickLine('Who', 'Ravi Desk');
-    await screen.findByText('Showed Start here again', { exact: false });
+    await screen.findByText('Showed the Getting started list again', { exact: false });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('a failed read says why and tries again', async () => {
-    svc.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid Start here')] }));
+    svc.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid the Getting started list')] }));
     render(<Harness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('activity-line')).toBeTruthy();

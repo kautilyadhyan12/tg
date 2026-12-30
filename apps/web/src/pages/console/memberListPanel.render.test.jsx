@@ -254,7 +254,7 @@ describe('the line while a membership on the list is not on somebody’s page', 
   it('says each membership, not only the first, and each button opens its own box; given, it goes', async () => {
     reads([own(MONTHLY, 'Monthly', 2), own(ANNUAL, 'Annual', 1), { word: 'Quarterly', people: 1, link: null, sameName: null }]);
     const { rerender } = drawFor(OWNER);
-    fireEvent.click(await screen.findByRole('button', { name: 'Show all 3 notices' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'View all 3 notices' }));
     const sign = within(screen.getByTestId('list-notices'));
     expect(screen.getAllByTestId('give-sign').map((li) => li.textContent)).toEqual([
       '2 members have Monthly on your member list, but it is not on their pages yet.Give them Monthly',
@@ -307,7 +307,7 @@ describe('the notices over the list', () => {
 
   it('however many there are, one shows with a button that opens the rest and closes them again', async () => {
     drawWith(40);
-    const open = await screen.findByRole('button', { name: 'Show all 40 notices' });
+    const open = await screen.findByRole('button', { name: 'View all 40 notices' });
     expect(screen.getAllByTestId('renewals-sign')).toHaveLength(1);
     expect(open.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(open);
@@ -317,7 +317,7 @@ describe('the notices over the list', () => {
     expect(screen.getByTestId('list-notices').querySelector('ul').className).toContain('c-signs-all');
     fireEvent.click(screen.getByRole('button', { name: 'View fewer notices' }));
     expect(screen.getAllByTestId('renewals-sign')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Show all 40 notices' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View all 40 notices' })).toBeTruthy();
   });
 
   it('one alone has no button to open, and with none there is no box', async () => {
@@ -944,5 +944,24 @@ describe('opened from Overview on who has a payment due', () => {
     draw();
     await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, ''));
     expect(screen.queryByTestId('showing')).toBeNull();
+  });
+});
+
+// 33f-i: the day on a person’s row is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  const NEW_YORK = { timezone: 'America/New_York' };
+  it('says the day somebody was invited or removed from the app, and the day a past member left, on its own calendar', async () => {
+    const app = (line, tone) => ({ word: 'not_in_app', tone, at: '2026-12-20T03:30:00.000Z', line, lineTone: 'amber' });
+    orgService.getMemberListEntries.mockResolvedValue(
+      pageOf([entry('Ria Removed', { app: app('Removed from app', 'amber') }), entry('Lee Left', { formerAt: '2026-12-20T03:30:00.000Z' })]),
+    );
+    draw({ gym: NEW_YORK });
+    const rows = await screen.findAllByTestId('list-row');
+    const row = (name) => rows.find((r) => r.textContent.includes(name)).closest('li').textContent;
+    // The App word's own note: what staff read on pointing at it, and a screen reader says.
+    expect(screen.getByTitle(/^Removed from app/).title).toMatch(/^Removed from app · 19 Dec/);
+    // Twice: in the line a phone shows, and in the column from 768 px.
+    expect(row('Lee Left').match(/19 Dec 2026/g)).toHaveLength(2);
+    for (const r of rows) expect(r.closest('li').innerHTML).not.toContain('20 Dec');
   });
 });

@@ -312,7 +312,7 @@ function ListNotices({ notices }) {
       </ul>
       {folds ? (
         <button type="button" className="c-btn c-btn-link c-s14 c-w6 c-signs-fold" aria-expanded={open} onClick={() => setAll(!open)}>
-          {open ? 'View fewer notices' : `Show all ${count(notices.length)} notices`}
+          {open ? 'View fewer notices' : `View all ${count(notices.length)} notices`}
         </button>
       ) : null}
     </section>
@@ -320,7 +320,7 @@ function ListNotices({ notices }) {
 }
 
 /** THE SIGN ATOP MEMBERS WHILE AN IMPORT LEFT ANYBODY TO REVIEW (5b-v-d-iv; RULINGS
- *  2026-09-29): it glows until nobody is left. View who reacted opens the review page (Kd at the
+ *  2026-09-29): it glows until nobody is left. View list opens the review page (Kd at the
  *  click-through: names in the sign would pile up), and the list tags every one. */
 function ReviewSign({ review, words }) {
   const { orgSlug } = useParams();
@@ -1453,7 +1453,7 @@ export default function MemberListPanel({
           ) : null}
           <ul>
             {page.entries.map((e, i) => {
-              const app = appView(e.app, today);
+              const app = appView(e.app, today, gym?.timezone);
               const past = e.formerAt !== null;
               // What the membership they hold says, or the gym's own words (23a-i).
               const cells = rowCells(e, today);

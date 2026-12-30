@@ -1738,3 +1738,20 @@ describe('Remove names the personal training sessions it cancels', () => {
     expect(orgService.takeOffMemberListEntry).toHaveBeenLastCalledWith(GYM, ADA);
   });
 });
+
+// 33f-i: the day on a person’s page is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it('says one day for one thing: joining the app, and being removed from it', async () => {
+    const at = '2026-12-20T03:30:00.000Z';
+    orgService.getMemberListEntry.mockResolvedValue(
+      entryAnswer(person(ADA, 'Ada Lovelace', { inApp: true, app: { word: 'in_app', tone: 'green', at: null, line: null, lineTone: 'plain' }, members: [{ userId: BEA, displayName: 'Ada L', joinedAt: at, visits: 0, lastVisitOn: null }] })),
+    );
+    openBox(ADA, { gym: { timezone: 'America/New_York' } });
+    expect((await screen.findByTestId('in-app-person')).textContent).toContain('In the app since 19 Dec 2026');
+    cleanup();
+    orgService.getMemberListEntry.mockResolvedValue(entryAnswer(person(ADA, 'Ada Lovelace', { app: { word: 'not_in_app', tone: 'grey', at, line: 'Removed from app', lineTone: 'plain' } })));
+    openBox(ADA, { gym: { timezone: 'America/New_York' } });
+    expect((await screen.findAllByText(/Removed from app · 19 Dec/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/20 Dec/)).toBeNull();
+  });
+});

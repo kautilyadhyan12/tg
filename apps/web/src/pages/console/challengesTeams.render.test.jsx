@@ -335,7 +335,7 @@ describe('putting people in teams', () => {
     expect(box.getByText('Chen Wu: Blue Team → No team')).toBeTruthy();
     expect(box.queryByText(/Dev Shah/)).toBeNull();
     expect(box.getByText('Nobody else is moved.')).toBeTruthy();
-    expect(box.getByText("The challenge is running, so each of these people's numbers moves with them: the teams' numbers change straight away. Your members see their new team in the app. Nobody is emailed.")).toBeTruthy();
+    expect(box.getByText("The challenge is running, so each of these people's numbers moves with them: the teams' numbers change right away. Your members see their new team in the app. Nobody is emailed.")).toBeTruthy();
     expect(svc.setTeamPeople).not.toHaveBeenCalled();
 
     // Keep editing closes the box and sends nothing; the picks are still there.

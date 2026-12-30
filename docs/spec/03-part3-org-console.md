@@ -8583,7 +8583,7 @@ one stands; anything it does not mention stays as §17 says.
   | Needs you | Needs attention |
   | Taken today | Revenue today |
   | Who came today | Today's check-ins |
-  | Who's turning up · different people | Attendance · unique members |
+  | Who's turning up · different people | Attendance · unique visitors |
   | On a roll | Streaks |
   | left to pay · was due | due · due date |
   | owed | outstanding |
@@ -8614,6 +8614,7 @@ one stands; anything it does not mention stays as §17 says.
   | at once (straight away) | right away |
   | your Members list | your list |
   | INR, USD (a sentence) | Indian rupees (₹), US dollars ($) |
+  | repeating membership | recurring membership |
   | seat, place (a plan's limit) | counts towards your plan's member limit |
 
   Kept as they are: Payment due, Overdue, Active, Paid, Frozen, Ended, Your list, In the app,
@@ -8799,15 +8800,19 @@ or a signature keeps is unchanged.
 
 ### 17.16 The words, and one way to write a day and a time (33f-i, 2026-12-30)
 
-The words are the table in §17.11, which gains this job's lines. `standardWords.test.js` fails when an old one comes back, or when
-"organisation" is in anything a person reads. The legal documents keep their own words. No feature, button, field or permission changed.
+The words are the table in §17.11, which gains this job's lines. `standardWords.test.js` holds the table's old words that have no
+other use and fails when one comes back, or when "organisation" is in anything a person reads. The legal documents keep their own words. No feature, button, field or permission changed.
 
 - **A day** is written "3 Jan 2027" on every console page, and "3 Jan" where the year is this one. **A time** follows the business's own
   choice in Settings, Opening hours: "18:00" or "6:00 PM", never "6:00 pm"; a start and an end have a space each side of the dash. Both come
   from `apps/web/src/utils/dayAndTime.js`, never from the browser's language. A page under a business reads its time zone and clock from
   `businessClock.js`, so an instant is read on the business's clock and not on the computer's. `daysAndTimes.test.js` holds midnight,
-  noon and late evening in both clocks and several time zones. Overview's heading keeps its weekday, and a message or an email to a member
-  keeps its long date.
+  noon and late evening in both clocks and several time zones, and fails when a page writes a day or a time without naming the time
+  zone. Read on the reader's own clock instead: the plan the business pays KWAZO for (its trial's end, its dates and deadlines, for
+  whoever pays, in the 12 or 24 hours the business chose); a join code's end date, picked on that computer and saved as the end of
+  that day there; and a staff invitation as the invited person reads it, before the business is open to them. Overview's heading
+  keeps its weekday, and a message or an email to a member
+  keeps its long date, as does a Refer a friend gift ("until 31 December 2026"), whose sentence the member and the friend read too.
 - **Money in a sentence** is named by the business's own country: "New prices are in US dollars ($)."
 - **A count says who it counts**: "183 members on your list", "35 of 100 members in the app".
 - **A menu line** shows its page's one-line description when it is pointed at, the words search already shows, and screen readers read it.

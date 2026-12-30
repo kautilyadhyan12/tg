@@ -82,7 +82,7 @@ export function cardChoices(page, now = new Date()) {
   const offer = said(page?.offer?.title);
   const headline = said(page?.headline);
   const lines = [
-    offer === null ? null : { key: 'offer', title: offer, sub: offerEndsWords(page.offer.ends, now) || null },
+    offer === null ? null : { key: 'offer', title: offer, sub: offerEndsWords(page.offer.ends, now, { country: page.country }) || null },
     trial === null ? null : { key: 'trial', title: trial.free ? 'Book a free trial' : 'Book a trial', sub: null },
     joins ? { key: 'join', title: 'Join today', sub: null } : null,
     headline === null ? null : { key: 'headline', title: headline, sub: null },

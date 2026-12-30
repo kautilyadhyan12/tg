@@ -189,7 +189,8 @@ export function ownerView(person, viewerIsOwner, staff, paidPlan) {
 }
 
 /** The line in Make owner's box about the owner's own Paddle plan (4b-iii-a): it stops renewing
- *  on Accept. `planStops` is the server's `{ until, trial }`, or null when there is nothing to say. */
+ *  on Accept. `planStops` is the server's `{ until, trial }`, or null when there is nothing to say. Its day is on the reader's
+ *  own clock, as every date of a paid plan is (`freeTrialZone`). */
 export function planStopsLine(planStops, name) {
   if (!planStops) return null;
   const until = planStops.until ? formatJoinedAt(planStops.until) : null;
@@ -610,22 +611,22 @@ const BLOCKED_REASONS = ['bounced', 'refused', 'complained', 'unsubscribed'];
 
 /** One invitation's line on Members → Staff: who, as what, and where it stands, and
  *  whether Send again is offered (4a-ii) or, when it is not, why. */
-export function staffInviteView(invite, orgType, now = Date.now()) {
+export function staffInviteView(invite, orgType, timeZone, now = Date.now()) {
   // An invitation for `owner` is a co-owner's (4b-i): the gym's own owner is never invited.
   const role = invite.roleName || roleLabel(invite.role, orgType, invite.role === 'owner');
   const status =
     invite.state === 'declined'
-      ? `Said no thanks${invite.declinedAt ? ` · ${formatJoinedAt(invite.declinedAt)}` : ''}`
+      ? `Said no thanks${invite.declinedAt ? ` · ${formatJoinedAt(invite.declinedAt, timeZone)}` : ''}`
       : invite.state === 'ended'
-        ? `Ended ${formatJoinedAt(invite.expiresAt)} · not accepted`
-        : `Waiting for them to accept · until ${formatJoinedAt(invite.expiresAt)}`;
+        ? `Ended ${formatJoinedAt(invite.expiresAt, timeZone)} · not accepted`
+        : `Waiting for them to accept · until ${formatJoinedAt(invite.expiresAt, timeZone)}`;
   const sentAgain = invite.lastSentAt !== undefined && invite.lastSentAt !== invite.invitedAt;
   const email =
     invite.state !== 'waiting'
       ? null
       : invite.emailStatus === 'sent'
         ? sentAgain
-          ? `Email sent again · ${formatJoinedAt(invite.lastSentAt)}`
+          ? `Email sent again · ${formatJoinedAt(invite.lastSentAt, timeZone)}`
           : 'Email sent'
         : invite.emailStatus === 'sending'
           ? 'Sending the email…'
@@ -648,12 +649,12 @@ export function staffInviteView(invite, orgType, now = Date.now()) {
       left === 0 && !blocked
         ? `Sent ${STAFF_INVITE_RESENDS_MAX + 1} times, so it can't be sent again. Remove it and invite them again if they still need it.`
         : waitWeek && !blocked
-          ? `3 emails went to this address this week. You can send it again on ${formatJoinedAt(invite.sendAgainFrom)}.`
+          ? `3 emails went to this address this week. You can send it again on ${formatJoinedAt(invite.sendAgainFrom, timeZone)}.`
           : null,
   };
 }
 
 /** What the owner is told once Send again has worked. */
-export function sentAgainNotice(invite) {
-  return `Sent again to ${invite.email}. The invitation now works until ${formatJoinedAt(invite.expiresAt)}.`;
+export function sentAgainNotice(invite, timeZone) {
+  return `Sent again to ${invite.email}. The invitation now works until ${formatJoinedAt(invite.expiresAt, timeZone)}.`;
 }

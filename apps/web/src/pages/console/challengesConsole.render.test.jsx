@@ -313,7 +313,7 @@ describe("the console's Challenges page", () => {
     await waitFor(() => expect(cards()).toHaveLength(2));
     fireEvent.click(within(cardOf('Joiners')).getByRole('button', { name: 'Cancel Joiners' }));
     const box = within(within(cardOf('Joiners')).getByRole('group', { name: 'Cancel Joiners?' }));
-    expect(box.getByText('Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing straight away.')).toBeTruthy();
+    expect(box.getByText('Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing right away.')).toBeTruthy();
     expect(box.getByText(/^24 people have joined\. The app doesn't tell them yet/)).toBeTruthy();
     expect(box.getByText(/You can un-cancel it until Sun 11 Oct\.$/)).toBeTruthy();
     // The other challenge has no box and still has its own buttons.
@@ -481,7 +481,7 @@ describe("the console's Challenges page", () => {
     expect(reading.queryByRole('textbox')).toBeNull();
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
     const board = await openedBoard();
-    expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.")).toBeTruthy();
+    expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number right away.")).toBeTruthy();
     const box = (name) => board.getByLabelText(`${name}: number`);
     expect([box('Asha Rao').value, box('Bilal Khan').value, box('Chen Wu').value, box('Hema Hidden').value]).toEqual(['60', '40', '', '']);
 

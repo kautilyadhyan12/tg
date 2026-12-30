@@ -352,7 +352,7 @@ export default function SellProducts({ gymId, country = null, page, locked, lock
       {draft !== null ? (
         <SidePanel
           title={draft.id === null ? 'Add a product' : 'Change product'}
-          sub={draft.id === null ? 'It shows on the Register straight away.' : null}
+          sub={draft.id === null ? 'It shows on the Register right away.' : null}
           onClose={close}
           unsaved={draftKey(draft) !== startedAs || (addingRate && rateTyped)}
           formId={formId}

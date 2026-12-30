@@ -551,10 +551,10 @@ export default function Leads() {
                         {leadSourceLine(lead)}
                       </span>
                       <span className="hidden md:block c-s14 c-t2 c-ell" style={{ gridArea: 'added' }}>
-                        {addedDay(lead.createdAt)}
+                        {addedDay(lead.createdAt, org.timezone)}
                       </span>
                       <span className="md:hidden c-s14 c-t2 c-ell" style={{ gridArea: 'meta' }}>
-                        {leadSourceLine(lead)} · {addedWords(lead.createdAt)}
+                        {leadSourceLine(lead)} · {addedWords(lead.createdAt, org.timezone)}
                       </span>
                       <span
                         className="self-start md:self-center justify-self-end md:justify-self-start flex flex-wrap justify-end md:justify-start gap-1.5"

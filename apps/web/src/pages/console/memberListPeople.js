@@ -393,9 +393,9 @@ const APP_TAGS = { green: 'c-tag-good', amber: 'c-tag-warn', red: 'c-tag-bad', g
  *  a red or amber line that asks staff to check something, shown on the list under the
  *  whole row; and `plain`, the line that only explains ("Invitation sent · 22 Sep"),
  *  shown on the person's own page and never on the list (Kd, 2026-09-27: the list
- *  showed too much). */
-export function appView(app, today = null) {
-  const line = app.line === null ? null : app.at === null ? app.line : `${app.line} · ${shortWhen(app.at, today)}`;
+ *  showed too much). Its day is the business's own. */
+export function appView(app, today = null, timeZone = undefined) {
+  const line = app.line === null ? null : app.at === null ? app.line : `${app.line} · ${shortWhen(app.at, today, timeZone)}`;
   return {
     text: MEMBER_APP_WORDS[app.word],
     tag: APP_TAGS[app.tone],
@@ -406,8 +406,8 @@ export function appView(app, today = null) {
 }
 
 /** The same word for a person's page, in the shape its tag reads. */
-export function invitationView(entry, today = null) {
-  const view = appView(entry.app, today);
+export function invitationView(entry, today = null, timeZone = undefined) {
+  const view = appView(entry.app, today, timeZone);
   const tone = { green: 'green', amber: 'orange', red: 'red', grey: 'plain' }[entry.app.tone];
   // The one reason that needs something done in another place (`sentencePlace`): the
   // invitation is waiting and its newest email did not go because of the gym's name.
@@ -583,7 +583,7 @@ export function inviteSummary(preview, filters, words) {
 /** Why Invite leaves one person out, in the words their own row and page use (§18.4,
  *  §18.6), and what staff can do about it, when there is something. `age` is the
  *  business's (`inviteAgeOf`). */
-export function inviteWhyNot(person, today, age) {
+export function inviteWhyNot(person, today, age, timeZone = undefined) {
   switch (person.reason) {
     case 'noEmail':
       return { text: 'No email address', hint: 'Add an email address to invite them.' };
@@ -604,7 +604,7 @@ export function inviteWhyNot(person, today, age) {
       if (person.sameAddressAs !== null) {
         return { text: `Shares an email address with ${person.sameAddressAs}, who is being invited`, hint: 'Add a separate email address to invite them.' };
       }
-      const view = appView(person.app, today);
+      const view = appView(person.app, today, timeZone);
       return { text: view.note ?? view.plain ?? 'Already invited', hint: person.app.word === 'invited' ? 'To resend, open their page.' : null };
     }
     case 'unsubscribed':

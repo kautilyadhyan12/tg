@@ -66,7 +66,7 @@ function InvitedList({ invites, gym, orgType, viewerIsOwner, busyId, readOnly, n
       <h2 className="c-s14 c-t2 px-5 pt-4 pb-3">Invited</h2>
       <ul className="flex flex-col m-0 p-0 list-none">
         {invites.list.map((invite) => {
-          const view = staffInviteView(invite, orgType);
+          const view = staffInviteView(invite, orgType, gym?.timezone);
           const off = busyId !== null || readOnly;
           return (
             <li
@@ -442,7 +442,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
     setNotice(null);
     try {
       const res = await orgService.resendStaffInvite(gymId, invitation.id);
-      setRowNote({ id: invitation.id, good: true, message: sentAgainNotice(res.data.invite), retryable: false });
+      setRowNote({ id: invitation.id, good: true, message: sentAgainNotice(res.data.invite, gym?.timezone), retryable: false });
       await read();
     } catch (err) {
       // The server's sentence says why and what to do (a bounced address, the week's

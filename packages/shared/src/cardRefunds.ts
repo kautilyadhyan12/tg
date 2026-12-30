@@ -22,8 +22,8 @@ export const CARD_REFUND_WORDS = {
   waiting: "A refund here is waiting for Square's answer. Try again once it has finished.",
   waiting_membership: "A refund on this membership is waiting for Square's answer. Try again once it has finished.",
   not_card: "This payment wasn't taken through Square. Use Record a refund instead.",
-  other_account: "This payment was taken in a Square account you are no longer connected to. Refund it in that account, then note the refund here.",
-  too_old: "Square refunds a payment for up to a year after it was taken. Give the money back another way, then note the refund here.",
+  other_account: "This payment was taken in a Square account you are no longer connected to. Refund it in that account, then record the refund here.",
+  too_old: "Square refunds a payment for up to a year after it was taken. Give the money back another way, then record the refund here.",
   not_finished: "Square hasn't finished this payment yet, so it can't be refunded. Try again later.",
   differs: "This payment doesn't match Square's record of it. Check it in your Square Dashboard before refunding it.",
   key_reused: "That refund has already been sent. Open the payment again to see where it stands.",
@@ -48,7 +48,7 @@ export function cardRefundRefusedLine(code: string | null): string {
     case "PAYMENT_NOT_REFUNDABLE_DUE_TO_DISPUTE":
       return "This payment has a chargeback, so Square won't refund it. No money went back. Open the chargeback in your Square Dashboard.";
     case "PAYMENT_NOT_REFUNDABLE":
-      return "Square says this payment can't be refunded. No money went back. Give the money back another way, then note the refund here.";
+      return "Square says this payment can't be refunded. No money went back. Give the money back another way, then record the refund here.";
     case "INSUFFICIENT_PERMISSIONS_FOR_REFUND":
       return "Your Square account isn't allowed to make this refund. No money went back. Check it in your Square Dashboard.";
     default:
@@ -151,7 +151,7 @@ export function cardRefundEndedLine(ended: CardRefundTerminalEnd): string {
 /** What Refund to card says when it is done, in the place it was pressed. `cardWords`: "Visa ending 1111". */
 export function cardRefundSentLine(r: CardRefundResponse, cardWords: string): string {
   const money = formatMinor(r.amountMinor, r.currency);
-  if (r.step === "lost") return `We don't know whether Square took this ${money} refund. Check your Square Dashboard. If it went through, note the refund here.`;
+  if (r.step === "lost") return `We don't know whether Square took this ${money} refund. Check your Square Dashboard. If it went through, record the refund here.`;
   if (r.step === "checking") return `Square hasn't answered yet, so ${money} is not refunded yet. Don't refund it again: this page will say when Square answers.`;
   if (r.step === "completed") return `${money} was refunded to ${cardWords}. ${CARD_REFUND_WORDS.days_left}`;
   return `Square is processing this ${money} refund to ${cardWords}. ${CARD_REFUND_WORDS.days}`;

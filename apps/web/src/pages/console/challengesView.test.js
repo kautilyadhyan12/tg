@@ -347,7 +347,7 @@ describe("the gym's own count", () => {
     expect(NUMBER_NOTES.badFor('Bilal Khan')).toBe("Bilal Khan's box isn't a number. Type a whole number up to 1,000,000, or leave it empty.");
     expect(NUMBER_NOTES.badFor(badBox(named, { n: 'x' })?.name ?? null)).toBe("One person's box isn't a number. Type a whole number up to 1,000,000, or leave it empty.");
     expect([NUMBER_NOTES.saved(1), NUMBER_NOTES.saved(120)]).toEqual(['Saved. 1 number changed.', 'Saved. 120 numbers changed.']);
-    expect(NUMBER_NOTES.help(challenge({ counts: 'own', unit: 'push-ups' }), WORDS)).toBe("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.");
+    expect(NUMBER_NOTES.help(challenge({ counts: 'own', unit: 'push-ups' }), WORDS)).toBe("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number right away.");
   });
 
   it('numbers typed on any page are all saved, 200 a save, and the page says some are waiting', () => {
@@ -411,7 +411,7 @@ describe('a challenge on the page', () => {
     expect(cancelBox(challenge({ who: 'joined', joinedCount: 24 }), WORDS)).toEqual({
       title: 'Cancel October Challenge?',
       lines: [
-        'Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing straight away.',
+        'Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing right away.',
         "24 people have joined. The app doesn't tell them yet, so let them know yourself. They are still in it if you un-cancel.",
         "Nobody is emailed, and nobody's visits or workouts are touched. You can un-cancel it until Sun 11 Oct.",
       ],

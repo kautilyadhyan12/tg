@@ -352,3 +352,15 @@ describe('back from Square', () => {
     expect(api.joinStatus).not.toHaveBeenCalled();
   });
 });
+
+// 33f-i: the first renewal's day, the way the business's country writes it, as the rest of its website does.
+describe('the day of the next payment', () => {
+  it.each([
+    ['US', 'from February 1, 2027,'],
+    ['GB', 'from 1 February 2027,'],
+  ])('is written as people do in %s', async (country, day) => {
+    api.getPage.mockResolvedValue({ data: { page: { ...PAGE, country } } });
+    const box = await openGold();
+    expect(box.textContent).toContain(day);
+  });
+});

@@ -193,7 +193,7 @@ export default function NewGym() {
 
   // ── The page: numbered parts, Create always in sight (V5-d, board `CreateGym`) ──
   const typePart = (
-    <div className="c-choices" role="group" aria-label="What is it?">
+    <div className="c-choices" role="group" aria-label="Type of business">
       {/* THE TYPE COMES FIRST because every label below it follows the answer — a
           trainer is not asked for a "gym name". */}
       {ORG_TYPE_CHOICES.map((choice) => {

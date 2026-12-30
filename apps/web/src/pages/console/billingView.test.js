@@ -607,8 +607,8 @@ describe('bannerFor', () => {
     // nothing more.
     const b = bannerFor(trialing(-2), NOW);
     expect(b?.key).toBe('trial_urgent');
-    expect(b?.text).toBe('Your free trial is about to end. Your members keep your gym\'s features until it does.');
-    expect(b?.text).not.toMatch(/ended|expired/i);
+    expect(b?.text).toBe("Your free trial's last day has passed. Your members keep your gym's features until it is switched off.");
+    expect(b?.text).not.toMatch(/ended|expired|about to/i);
   });
 
   it('carries one button only, to Plan on the Overview, and only where the reader has something to do there', () => {

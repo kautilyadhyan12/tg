@@ -473,8 +473,8 @@ export default function Overview() {
       {/* The owner asked this person to be a co-owner (4b-i), or to take the business over
           (4b-ii): their answer, first. Accepting changes what they may do, so the console's
           own read of the business is taken again. */}
-      <CoOwnerRequest gymId={org.id} gymName={org.name} onAccepted={refreshConsoleOrgsAfterChange} />
-      <CoOwnerRequest kind="owner" gymId={org.id} gymName={org.name} onAccepted={refreshConsoleOrgsAfterChange} />
+      <CoOwnerRequest gymId={org.id} gymName={org.name} timeZone={org.timezone} onAccepted={refreshConsoleOrgsAfterChange} />
+      <CoOwnerRequest kind="owner" gymId={org.id} gymName={org.name} timeZone={org.timezone} onAccepted={refreshConsoleOrgsAfterChange} />
 
       {list.show === 'list' ? (
         <StartHereCard

@@ -540,17 +540,17 @@ export function currencyName(currency: string): string {
   return currencyPart(currency, "name", 2);
 }
 
-/** "$", "₹", "€": the sign written before a price in it. */
+/** "$", "CA$", "₹", "€": the sign `formatMinor` writes before a price in it, so an amount's box and the prices beside it agree. */
 export function currencySymbol(currency: string): string {
-  return currencyPart(currency, "narrowSymbol", 0);
+  return currencyPart(currency, "symbol", 0);
 }
 
-/** "Indian rupees (₹)". */
+/** "Indian rupees (₹)", "Canadian dollars ($)": the name says whose dollars. */
 export function currencyWords(currency: string): string {
-  return `${currencyName(currency)} (${currencySymbol(currency)})`;
+  return `${currencyName(currency)} (${currencyPart(currency, "narrowSymbol", 0)})`;
 }
 
-function currencyPart(currency: string, currencyDisplay: "name" | "narrowSymbol", count: number): string {
+function currencyPart(currency: string, currencyDisplay: "name" | "symbol" | "narrowSymbol", count: number): string {
   try {
     const parts = new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay }).formatToParts(count);
     return parts.find((part) => part.type === "currency")?.value ?? currency;

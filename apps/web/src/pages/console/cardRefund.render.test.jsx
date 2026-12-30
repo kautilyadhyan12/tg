@@ -664,6 +664,6 @@ describe('What the box and the page say', () => {
     cleanup();
     orgService.getHeldMemberships.mockResolvedValue(page({ cardRefund: { amountMinor: 1500, on: TODAY, lost: true } }));
     draw();
-    expect((await screen.findByTestId('held-card-refund-open')).textContent).toMatch(/^We don't know whether Square took the \$15\.00 refund of .*Check your Square Dashboard\. If it went through, note the refund here\.$/);
+    expect((await screen.findByTestId('held-card-refund-open')).textContent).toMatch(/^We don't know whether Square took the \$15\.00 refund of .*Check your Square Dashboard\. If it went through, record the refund here\.$/);
   });
 });

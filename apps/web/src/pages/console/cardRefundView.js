@@ -79,7 +79,7 @@ export function cardRefundOpenLine(open, currency) {
   if (open.failedInSquare === true) return `Square could not make the ${money} refund of ${dayWords(open.on)}. No money went back.`;
   if (open.noRecord === true) return `Square has no record of the ${money} refund of ${dayWords(open.on)}. No money went back.`;
   return open.lost
-    ? `We don't know whether Square took the ${money} refund of ${dayWords(open.on)}. Check your Square Dashboard. If it went through, note the refund here.`
+    ? `We don't know whether Square took the ${money} refund of ${dayWords(open.on)}. Check your Square Dashboard. If it went through, record the refund here.`
     : open.onTerminal === true
       ? `A refund of ${money} is waiting on the Terminal.`
       : `A refund of ${money} is waiting for Square's answer.`;

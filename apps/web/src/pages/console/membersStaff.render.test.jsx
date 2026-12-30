@@ -1571,3 +1571,12 @@ describe('staff activity', () => {
     expect(activity.list).not.toHaveBeenCalled();
   });
 });
+
+// 33f-i: the day an invitation ends is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says the day a staff invitation ends on the business's own calendar", async () => {
+    orgService.getStaffInvites.mockResolvedValue({ data: { invites: [{ ...INVITE, expiresAt: '2026-12-20T03:30:00.000Z' }] } });
+    drawStaff();
+    expect((await screen.findByTestId(`staff-invite-${INVITE.id}`)).textContent).toContain('Waiting for them to accept · until 19 Dec 2026');
+  });
+});

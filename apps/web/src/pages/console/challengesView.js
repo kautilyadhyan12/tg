@@ -551,7 +551,7 @@ export const NUMBER_NOTES = {
   bad: `A number is a whole number up to ${count(CHALLENGE_LIMITS.score)}. Leave a box empty for no number.`,
   saved: (n) => `Saved. ${n === 1 ? '1 number' : `${count(n)} numbers`} changed.`,
   none: 'Nothing has changed yet.',
-  help: (challenge, words) => `Type each person's ${wordsOf(challenge)} and press Save numbers. An empty box is no number. Your ${words.people} see a saved number straight away.`,
+  help: (challenge, words) => `Type each person's ${wordsOf(challenge)} and press Save numbers. An empty box is no number. Your ${words.people} see a saved number right away.`,
 };
 
 /** The button that opens a challenge's board. */
@@ -562,7 +562,7 @@ export function boardButton(challenge, open) {
 
 /** The box before a challenge is cancelled: what happens, and to whom. */
 export function cancelBox(challenge, words) {
-  const lines = [`Your ${words.people} see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing straight away.`];
+  const lines = [`Your ${words.people} see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing right away.`];
   if (challenge.who === 'joined' && challenge.joinedCount > 0) {
     lines.push(`${peopleCount(challenge.joinedCount)} ${challenge.joinedCount === 1 ? 'has' : 'have'} joined. The app doesn't tell them yet, so let them know yourself. They are still in it if you un-cancel.`);
   }
@@ -722,7 +722,7 @@ export function teamsBox(changes, challenge, words, all = false) {
   lines.push('Nobody else is moved.');
   lines.push(
     challenge.state === 'running'
-      ? `The challenge is running, so each of these people's numbers moves with them: the teams' numbers change straight away. Your ${words.people} see their new team in the app. Nobody is emailed.`
+      ? `The challenge is running, so each of these people's numbers moves with them: the teams' numbers change right away. Your ${words.people} see their new team in the app. Nobody is emailed.`
       : `Your ${words.people} see their team in the app. Nobody is emailed.`,
   );
   return { title: n === 1 ? 'Move 1 person?' : `Move ${count(n)} people?`, lines, seeAll: !all && n > NAMED ? `View all ${count(n)}` : null, yes: n === 1 ? 'Move 1 person' : `Move ${count(n)} people`, no: 'Keep editing' };

@@ -66,9 +66,17 @@ function offWhat(d: ReferralGiftTerms, whose: GiftReader): string {
   return first ? `${whose} first payment on some memberships` : "every payment on some memberships";
 }
 
-/** A gift in one phrase: "10% off their first membership payment, until 31 Dec 2026"; "your" where the friend reads it. */
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2026-12-31" as "31 December 2026": the gift's own sentence is a member's and a friend's to read, on the phone and on the
+ *  invite page, so its day is long there and in the console alike (spec Part 3 §17.16). */
+function giftDay(day: string): string {
+  return `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
+}
+
+/** A gift in one phrase: "10% off their first membership payment, until 31 December 2026"; "your" where the friend reads it. */
 export function referralGiftWords(d: ReferralGiftTerms, whose: GiftReader = "their"): string {
-  const until = d.endsOn === null ? "" : `, until ${dayWords(d.endsOn)}`;
+  const until = d.endsOn === null ? "" : `, until ${giftDay(d.endsOn)}`;
   return `${amountOff(d)} ${offWhat(d, whose)}${until}`;
 }
 

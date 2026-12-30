@@ -202,7 +202,7 @@ function Composer({ gymId, gymName, words, said, onPosted }) {
           {sending ? 'Posting…' : `Post to your ${words.people}`}
         </button>
       </div>
-      <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed.`}</p>
+      <p className="c-hint">{`Every one of your ${words.people} in the app sees it right away. Nobody is emailed.`}</p>
       <SaidHere said={said} />
     </section>
   );

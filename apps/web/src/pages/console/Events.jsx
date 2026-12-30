@@ -217,7 +217,7 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
       </div>
 
       <div className="flex flex-col gap-2">
-        <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed.`}</p>
+        <p className="c-hint">{`Every one of your ${words.people} in the app sees it right away. Nobody is emailed.`}</p>
         {changeNote !== null ? <p className="c-hint">{changeNote}</p> : null}
       </div>
     </SidePanel>
