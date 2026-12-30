@@ -3,7 +3,8 @@
 --   freeze covered. Its rows, and `user_xp`'s, are worked out from the person's own history, so the old ones are emptied and
 --   made again at the person's next read or save: "longest 12 days" never reads as 12 weeks. No badge is touched.
 -- `user_xp.worked_out_xp`: the total as the person's own history gives it, beside the total they have, which never falls by
---   itself: a save adds what it earned, and a deletion takes what it had and nothing that was kept for them.
+--   itself: a save adds what it earned, and a deletion takes what it had and nothing that was kept for them. `worked_out_zone`: the
+--   time zone it was read in, so that a move to another is never taken for something earned.
 -- A streak goal is in weeks: its days become weeks, rounded up.
 -- `training_weeks`: the training days a week the person had planned in each week they trained, so that a number changed
 --   later never makes an old week perfect, or takes one away. Null: they had answered no number yet.
@@ -15,6 +16,7 @@ DELETE FROM "streaks";--> statement-breakpoint
 ALTER TABLE "streaks" ADD CONSTRAINT "streaks_last_week_check" CHECK ("last_week" IS NULL OR extract(isodow FROM "last_week") = 1);--> statement-breakpoint
 DELETE FROM "user_xp";--> statement-breakpoint
 ALTER TABLE "user_xp" ADD COLUMN "worked_out_xp" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "user_xp" ADD COLUMN "worked_out_zone" text;--> statement-breakpoint
 UPDATE "user_goals" SET "target" = ceil("target" / 7.0)::int WHERE "kind" = 'streak' AND "target" IS NOT NULL;--> statement-breakpoint
 CREATE TABLE "training_weeks" (
   "user_id" uuid NOT NULL,

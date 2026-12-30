@@ -206,7 +206,7 @@ async function countFor(deps: ChallengesDeps, read: Read, rows: readonly repo.Ch
     else kind.push(row);
   }
   const kinds = [...byCounter];
-  const input = { gymId: read.gymId, at: read.at, today: read.gym.today, daysOf };
+  const input = { gymId: read.gymId, at: read.at, today: read.gym.today, daysOf, leftSince };
   const staffKind = counting.filter((row) => row.countedBy === "staff");
   const inTeams = rows.filter((row) => row.teams !== "none").map((row) => row.id);
   const [facts, joinedIds, counted, typed, teams, teamOf] = await Promise.all([
@@ -222,7 +222,7 @@ async function countFor(deps: ChallengesDeps, read: Read, rows: readonly repo.Ch
   const numbers = new Map<string, { of: Numbers; at: number }>();
   for (const [i, [, kind]] of kinds.entries()) {
     const counts = counted[i] ?? { rows: [], days: [] };
-    // Only a live app member of the gym now is counted: anybody else's days are dropped here.
+    // Only a member of the board is counted: anybody else's days are dropped here.
     const of: Numbers = { rows: [], mine: null, days: counts.days };
     for (const row of counts.rows) {
       const member = members.get(row.userId);

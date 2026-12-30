@@ -59,24 +59,30 @@ export async function awardAchievements(tx: TransactionSql, userId: string, code
     ON CONFLICT (user_id, code) DO NOTHING`;
 }
 
+/** The time zone the person's total was last worked out in; null before it first was. */
+export async function workedOutZone(tx: TransactionSql, userId: string): Promise<string | null> {
+  const [row] = await tx<{ zone: string | null }[]>`SELECT worked_out_zone AS zone FROM user_xp WHERE user_id = ${userId}`;
+  return row?.zone ?? null;
+}
+
 /** What a settling follows: something deleted; the person's days read on another clock; or null, a save or a read. */
 export type Change = "deleted" | "moved" | null;
 
 /** Keeps the total. `now` is the total as the person's history gives it, and `worked_out_xp` the most it has given since the
- *  last deletion or move. What they have can be more than either, since it never falls by itself:
+ *  last deletion or move. What they have can differ from both, and never falls by itself:
  *  - a save or a read adds what the history gained, and leaves a drop alone: it may be a deletion whose own settling comes next;
- *  - a deletion takes what the history has lost since the last one, and nothing kept for them by a move before it;
- *  - a move to another time zone changes neither what they have nor what the next save adds. */
-export async function upsertXp(tx: TransactionSql, userId: string, now: number, change: Change): Promise<number> {
+ *  - a deletion takes what the history has lost since the last one, never past what the rest of it still gives;
+ *  - a move to another time zone, which puts the same history on other days, adds nothing and takes nothing. */
+export async function upsertXp(tx: TransactionSql, userId: string, now: number, timeZone: string, change: Change): Promise<number> {
   const rows = await tx<{ total_xp: number }[]>`
-    INSERT INTO user_xp (user_id, total_xp, worked_out_xp, updated_at) VALUES (${userId}, ${now}, ${now}, now())
+    INSERT INTO user_xp (user_id, total_xp, worked_out_xp, worked_out_zone, updated_at) VALUES (${userId}, ${now}, ${now}, ${timeZone}, now())
     ON CONFLICT (user_id) DO UPDATE SET
-      total_xp = greatest(EXCLUDED.worked_out_xp, user_xp.total_xp + CASE ${change ?? "none"}::text
-        WHEN 'deleted' THEN EXCLUDED.worked_out_xp - user_xp.worked_out_xp
-        WHEN 'moved' THEN 0
-        ELSE greatest(EXCLUDED.worked_out_xp - user_xp.worked_out_xp, 0) END),
+      total_xp = CASE ${change ?? "none"}::text
+        WHEN 'moved' THEN user_xp.total_xp
+        WHEN 'deleted' THEN greatest(user_xp.total_xp + EXCLUDED.worked_out_xp - user_xp.worked_out_xp, least(user_xp.total_xp, EXCLUDED.worked_out_xp))
+        ELSE user_xp.total_xp + greatest(EXCLUDED.worked_out_xp - user_xp.worked_out_xp, 0) END,
       worked_out_xp = CASE WHEN ${change === null} THEN greatest(user_xp.worked_out_xp, EXCLUDED.worked_out_xp) ELSE EXCLUDED.worked_out_xp END,
-      updated_at = now()
+      worked_out_zone = EXCLUDED.worked_out_zone, updated_at = now()
     RETURNING total_xp`;
   return rows[0]?.total_xp ?? now;
 }

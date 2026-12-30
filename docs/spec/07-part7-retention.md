@@ -123,6 +123,8 @@ and parked.
   it: never by a time zone changed, a gym left, other days planned, a meal's foods corrected or a day's new food target.
 - **What a workout is told is what the total gained when it was saved**: a week's points go to whatever was saved first, not to
   what was done first.
+- **A move to another time zone** puts the same training on other days. It adds nothing and takes nothing, in the total or the
+  streak; from then on days are read on the new clock.
 
 ### 3.2 The streak, in weeks
 

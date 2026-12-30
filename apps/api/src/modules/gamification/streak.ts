@@ -82,6 +82,13 @@ export const replayDays = (days: readonly string[]): StreakState => weeksOf(days
 const carriedOn = (stored: StreakState, weeks: readonly string[]): StreakState =>
   stored.lastWeek === null ? EMPTY_STREAK : weeks.filter((week) => week > (stored.lastWeek ?? "")).reduce(recordWeek, stored);
 
+/** The stored streak read on another clock, which can put the week it last counted a week later: the same training, so it
+ *  is never counted again. */
+export function onNewClock(stored: StreakState, days: readonly string[]): StreakState {
+  const newest = weeksOf(days).at(-1);
+  return stored.lastWeek === null || newest === undefined || newest <= stored.lastWeek ? stored : { ...stored, lastWeek: newest };
+}
+
 export interface StreakNow {
   state: StreakState;
   /** This week counts already. */

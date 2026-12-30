@@ -23,7 +23,8 @@ d("who finished a business's challenge (real Postgres)", () => {
   const theirs = sql`SELECT id FROM gyms WHERE owner_user_id IN (${mine})`;
   const clear = async () => {
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (${theirs})`;
-    for (const t of ["gym_posts", "gym_attendance", "gym_members", "gym_staff"]) await sql`DELETE FROM ${sql(t)} WHERE gym_id IN (${theirs})`;
+    await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
+    for (const t of ["gym_posts", "gym_attendance", "gym_members", "gym_member_list_entries", "gym_staff"]) await sql`DELETE FROM ${sql(t)} WHERE gym_id IN (${theirs})`;
     await sql`DELETE FROM gyms WHERE id IN (${theirs})`;
     await sql`DELETE FROM user_achievements WHERE user_id IN (${mine})`;
     await sql`DELETE FROM users WHERE email LIKE 'finish-%@example.com'`;
@@ -53,12 +54,12 @@ d("who finished a business's challenge (real Postgres)", () => {
   };
   const challenge = async (
     gymId: string,
-    over: { countedBy?: "app" | "staff"; target?: number | null; lowest?: boolean; teams?: "none" | "staff"; ends?: string } = {},
+    over: { countedBy?: "app" | "staff"; subject?: "gym_visits" | "workouts"; target?: number | null; lowest?: boolean; teams?: "none" | "staff"; ends?: string } = {},
   ): Promise<string> => {
     const staff = (over.countedBy ?? "staff") === "staff";
     const [row] = await sql<{ id: string }[]>`
       INSERT INTO gym_challenges (gym_id, challenge_key, name, subject, measure, counted_by, starts_on, ends_on, target, who, unit, lowest_wins, teams)
-      VALUES (${gymId}, ${randomUUID()}, 'November', ${staff ? "own" : "gym_visits"}, ${staff ? null : "days"}, ${staff ? "staff" : "app"}, '2026-11-02', ${over.ends ?? ENDS},
+      VALUES (${gymId}, ${randomUUID()}, 'November', ${staff ? "own" : (over.subject ?? "gym_visits")}, ${staff ? null : "days"}, ${staff ? "staff" : "app"}, '2026-11-02', ${over.ends ?? ENDS},
               ${over.target ?? null}, 'everyone', ${staff ? "reps" : ""}, ${over.lowest ?? false}, ${over.teams ?? "none"})
       RETURNING id`;
     return row?.id ?? "";
@@ -178,6 +179,33 @@ d("who finished a business's challenge (real Postgres)", () => {
     await sql`INSERT INTO gym_members (gym_id, user_id, joined_at) VALUES (${g}, ${back}, '2026-11-07T00:00:00Z')`;
     expect(await run(g, "2026-11-12")).toMatchObject({ challenges: 1, people: 2, failed: 0 });
     expect(await finished(c)).toEqual(["Ana After", "Bea Back"]);
+  }, T);
+
+  it.each(["workouts", "gym_visits"] as const)("somebody who left after the last day keeps what the app counted for them: %s, a visit under their record alone too (L6)", async (subject) => {
+    const g = await gym();
+    const c = await challenge(g, { countedBy: "app", subject, target: 2 });
+    const [ana, dan, stay] = [await member(g, "Ana After"), await member(g, "Dan During"), await member(g, "Sam Stays")];
+    for (const id of [ana, dan, stay]) {
+      const [entry] = await sql<{ id: string }[]>`
+        INSERT INTO gym_member_list_entries (gym_id, full_name, email, identity_key, source)
+        VALUES (${g}, 'Finish Fixture', ${`finish-r-${randomUUID()}@example.com`}, encode(sha256(${randomUUID()}::bytea), 'hex'), 'typed') RETURNING id`;
+      await sql`UPDATE gym_members SET entry_id = ${entry?.id ?? ""} WHERE gym_id = ${g} AND user_id = ${id}`;
+      for (const day of ["2026-11-03", "2026-11-04"]) {
+        const at = new Date(`${day}T10:00:00Z`);
+        if (subject === "workouts")
+          await sql`
+            INSERT INTO workouts (id, user_id, started_at, platform, engine_version, sets_count, total_reps, duration_ms, created_at)
+            VALUES (${randomUUID()}, ${id}, ${at}, 'android', 'test', 1, 10, 1800000, ${at})`;
+        else
+          await sql`
+            INSERT INTO gym_attendance (gym_id, entry_id, marked_by_user_id, day, marked_at, method, hours_status, slot_key)
+            SELECT id, ${entry?.id ?? ""}, owner_user_id, ${day}::date, ${at}, 'staff', 'hours_unset', 'hours_unset' FROM gyms WHERE id = ${g}`;
+      }
+    }
+    await sql`UPDATE gym_members SET removed_at = '2026-11-09T09:00:00Z' WHERE gym_id = ${g} AND user_id = ${ana}`;
+    await sql`UPDATE gym_members SET removed_at = '2026-11-05T09:00:00Z' WHERE gym_id = ${g} AND user_id = ${dan}`;
+    expect(await run(g, "2026-11-10")).toMatchObject({ challenges: 1, failed: 0 });
+    expect(await finished(c)).toEqual(["Ana After", "Sam Stays"]);
   }, T);
 
   it("the worker's results job is the one that posts the result and writes the finishers (T5)", async () => {

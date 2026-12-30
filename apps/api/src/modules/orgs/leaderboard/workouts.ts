@@ -2,6 +2,7 @@
 // by the person's own "what counted", so a number always equals its list.
 import type { Sql, TransactionSql } from "postgres";
 import { LEADERBOARD_WORKOUT_EARLY_MINUTES, LEADERBOARD_WORKOUT_SAVE_DAYS } from "@app/shared";
+import { memberThen } from "./visits.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -12,6 +13,8 @@ export interface WorkoutRange {
   /** The period in the gym's calendar; `from` null for all time. */
   from: string | null;
   to: string;
+  /** Whoever has left since then is read too (`memberThen`). */
+  leftSince?: Date | undefined;
 }
 
 /** Every app workout of the gym's live members whose gym day is in the period:
@@ -43,7 +46,7 @@ export function memberWorkouts(sql: SqlOrTx, input: WorkoutRange) {
       -- For the index only, a day wider than any zone's offset: the dates below decide.
       AND w.started_at < (${input.to}::date + 2)::timestamp AT TIME ZONE 'UTC'
       AND (${input.from}::date IS NULL OR w.started_at >= (${input.from}::date - 1)::timestamp AT TIME ZONE 'UTC')
-    WHERE m.gym_id = ${input.gymId} AND m.removed_at IS NULL
+    WHERE m.gym_id = ${input.gymId} AND ${memberThen(sql, input.leftSince)}
       AND (w.started_at AT TIME ZONE g.timezone)::date <= ${input.to}::date
       AND (${input.from}::date IS NULL OR (w.started_at AT TIME ZONE g.timezone)::date >= ${input.from}::date)`;
 }

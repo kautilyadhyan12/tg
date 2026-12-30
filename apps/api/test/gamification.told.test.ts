@@ -149,13 +149,50 @@ d("what a workout is told is what the total moved by (real Postgres)", () => {
     const told = await save(id, w(9, "10:00"), "UTC");
     const after = await standing(id, "UTC");
     expect(after.total - moved.total - (after.badges - moved.badges)).toBe(told);
-    // There and back, five times over, adds nothing.
+  }, 30_000);
+
+  it.each([true, false])("there and back five times over adds nothing (a page read before the change is settled: %s)", async (readFirst) => {
+    const id = await person(1);
+    // One Sunday night in UTC: two weeks in India, one here, so every trip changes what the history alone gives.
+    await save(id, w(6, "20:00"));
+    await save(id, w(6, "10:00"));
+    const { total } = await standing(id);
     for (let i = 0; i < 5; i++) {
       for (const zone of ["Asia/Kolkata", "UTC"]) {
         await sql`UPDATE users SET timezone = ${zone} WHERE id = ${id}`;
+        if (readFirst) await getMe(deps, id, zone);
         await onTimeZoneChanged(deps, id);
+        const [row] = await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${id}`;
+        expect(row?.total_xp, `trip ${String(i)}, ${zone}`).toBe(total);
       }
     }
-    expect((await standing(id, "UTC")).total).toBe(after.total);
+    // In India the same history gives more than they have. Deleted there, it leaves First Workout's 50, never less than nothing.
+    await getMe(deps, id, "Asia/Kolkata");
+    await sql`DELETE FROM workouts WHERE user_id = ${id}`;
+    await onWorkoutSynced(deps, id, "Asia/Kolkata", { removed: true });
+    const left = await standing(id, "Asia/Kolkata");
+    expect(left.total).toBe(left.badges);
+  }, 30_000);
+
+  it("a workout saved as the phone changes the time zone, before the change is settled, still moves the total by what it is told", async () => {
+    const id = await person(1);
+    await save(id, w(6, "20:00"), "Asia/Kolkata");
+    await save(id, w(8, "10:00"), "Asia/Kolkata");
+    const before = await standing(id, "Asia/Kolkata");
+    const told = await save(id, w(9, "10:00", { form: 100 }), "UTC");
+    const after = await standing(id, "UTC");
+    expect([told, after.total - before.total - (after.badges - before.badges)]).toEqual([100, 100]);
+  }, 30_000);
+
+  it("moving time zones never adds a week to the streak that was not trained", async () => {
+    const id = await person(null);
+    const zones = ["UTC", "Asia/Kolkata"] as const;
+    const read = async (week: number, zone: string) => (await getMe(deps, id, zone, at(7 * week + 6, "21:30"))).streak.current;
+    for (let week = 0; week < 6; week++) {
+      const [here, there] = week % 2 === 0 ? zones : ([zones[1], zones[0]] as const);
+      const startedAt = at(7 * week + 6, "20:00"); // late on Sunday in UTC, Monday in India
+      await sql`INSERT INTO workouts (id, user_id, started_at, platform, engine_version, duration_ms) VALUES (${randomUUID()}, ${id}, ${startedAt}, 'android', 'test', 1800000)`;
+      expect([await read(week, here), await read(week, there), await read(week, here)], `week ${String(week)}`).toEqual([week + 1, week + 1, week + 1]);
+    }
   }, 30_000);
 });

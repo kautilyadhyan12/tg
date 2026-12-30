@@ -12,6 +12,9 @@ import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { onMealLogged, onWorkoutSynced } from "../src/modules/gamification/service.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
+import { createPackagedSearch } from "../src/modules/nutrition/packagedSearch.js";
+import { patchMeal, type NutritionDeps } from "../src/modules/nutrition/service.js";
+import { createMemoryRedis } from "../src/redis.js";
 import { ageFirst } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
@@ -316,6 +319,26 @@ d("every badge (real Postgres)", () => {
     await zone("UTC");
     await meRead(mover.cookies);
     expect(await xpOf(mover.id)).toBe(had + 80);
+  });
+
+  it("a meal's change that was kept is never answered with an error because the badges failed (N3)", async () => {
+    const eater = await makeUser("kept");
+    await putMeal(eater.id, new Date(), 20);
+    const id = (await sql<{ id: string }[]>`SELECT id FROM meal_logs WHERE user_id = ${eater.id}`)[0]?.id ?? "";
+    // The database gives up on the person's zone, read once the meal is kept.
+    const failing = new Proxy(sql, {
+      apply(target, self, args: unknown[]): unknown {
+        const words = args[0];
+        if (Array.isArray(words) && words.join("").includes("SELECT timezone, display_name, units FROM users")) return Promise.reject(new Error("the database hiccups"));
+        return Reflect.apply(target, self, args);
+      },
+    });
+    const deps: NutritionDeps = {
+      sql: failing, redis: createMemoryRedis(), vision: null, matchChecker: null, labels: null, visionModel: loadConfig(baseEnv).MEAL_VISION_MODEL,
+      foods: createPackagedSearch(sql), log: api().log, reportError: () => undefined,
+    };
+    const takenAt = new Date(Date.now() - 60_000).toISOString();
+    expect((await patchMeal(deps, eater.id, id, { takenAt }, "req-n3"))?.takenAt).toBe(takenAt);
   });
 
   it("a workout's save never fails on Your week in food: the other badges still come, and the list says it could not load", async () => {

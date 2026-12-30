@@ -45,6 +45,8 @@ export const userXp = pgTable("user_xp", {
   totalXp: integer("total_xp").notNull().default(0),
   // The total as the person's own history gives it (0307): what they have above it was earned, and is kept.
   workedOutXp: integer("worked_out_xp").notNull().default(0),
+  // The time zone it was read in; null until it first is.
+  workedOutZone: text("worked_out_zone"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 });
