@@ -126,6 +126,7 @@ d("goals routes (real Postgres)", () => {
     await sql`DELETE FROM gyms WHERE owner_user_id IN (${mine})`;
     // Workouts and meals do not go with the users row; the rest of what these tests make does.
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM meal_logs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'goal-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'goal-%@example.com'`;
