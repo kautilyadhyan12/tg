@@ -272,6 +272,8 @@ describe("the wide screen has everything the upright one has", () => {
     expect(foot.left).toBeGreaterThanOrEqual(CAMERA_SIDE.beside);
     expect(style("camera-tile")).toMatchObject({ width: 166, height: 94 });
     expect(style("camera-count-row").flexDirection).toBe("column");
+    // The set's dots under its name, however short the name is.
+    expect(style("camera-title").flexDirection).toBe("column");
     expect(poseCamera.props?.drawing.tagLeft).toBe(foot.left);
     // 14 from the side and its own width: the clip ends before the foot begins.
     expect(166 + 14).toBeLessThanOrEqual(Number(foot.right));

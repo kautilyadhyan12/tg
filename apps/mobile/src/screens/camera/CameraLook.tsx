@@ -144,7 +144,7 @@ export const OutlinedWords = memo(function OutlinedWords({ words, style, kind = 
  *  a set alone has none. `narrow`: under the clip of a phone on its side (53q-i), smaller, the set and its dots each under the name. */
 export function SetTitle({ title, sets, narrow = false }: { title: string; sets: { at: number; of: number }; narrow?: boolean }) {
   return (
-    <View testID="camera-title" {...KEPT} style={styles.title}>
+    <View testID="camera-title" {...KEPT} style={[styles.title, narrow ? styles.titleUnder : null]}>
       <Txt kind="strong" style={[styles.titleWords, narrow ? styles.titleNarrow : null]}>
         {narrow ? title.replace(/ · (?=Set \d)/, "\n") : title}
       </Txt>
@@ -184,6 +184,7 @@ const styles = StyleSheet.create({
   edge: { color: colours.cameraWordEdge },
   title: { padding: 8, margin: -8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 10, rowGap: 4 },
   titleWords: { flexShrink: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  titleUnder: { flexDirection: "column", rowGap: 8 },
   titleNarrow: { fontSize: 14, lineHeight: 20 },
   dots: { flexDirection: "row", alignItems: "center", gap: 5 },
   dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: colours.setDotLine },

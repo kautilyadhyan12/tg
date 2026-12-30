@@ -5053,7 +5053,10 @@ the right; the line and the bar between them. The words are smaller than upright
 amber and red line 22 against 30, the set-up 19 and 14). The set's box has its rows beside its buttons (`CameraBox`). To fill the screen the
 picture is cut above and below, about 0.4 of it as upright cuts the sides; three quarters of the cut is above, since a body on the floor or a
 bench is low on the picture (on Kd's wide videos the floor press lies between 0.59 and 0.83 of its height, the dumbbell hip thrust 0.38 and
-0.85). The camera reads all of it.
+0.85). The camera reads all of it. **On Kd's phone** (Exercise 1, 2026-12-30, its own screen turning switched off): a recorded woman's
+hip thrusts in the camera's place were counted upright and on its side, and paused at 6, turned, went on to 7, 8 and 9; each picture cost the
+app 323 ms of chip time upright and 321 on its side (three turns each way in turn, the model 111 and 112 of them), so the wide
+screen does not slow the camera; the phone, short of memory, varied far more by itself.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

@@ -103,7 +103,7 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
       {beside ? (
         <View testID="camera-box-beside" style={styles.beside}>
           <View style={styles.half}>{rows}</View>
-          <ScrollView style={styles.half} contentContainerStyle={styles.acts} bounces={false}>
+          <ScrollView style={[styles.half, styles.actsHalf]} contentContainerStyle={styles.acts} bounces={false}>
             {acts}
           </ScrollView>
         </View>
@@ -289,10 +289,11 @@ function Round({ mark, say, disabled, onPress }: { mark: IconName; say: string; 
 }
 
 export function Pill({ icon, words, danger = false, onPress }: { icon?: IconName; words: string; danger?: boolean; onPress: () => void }) {
+  const beside = useWholeScreen().onSide;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={words} onPress={onPress} style={styles.pill}>
+    <Pressable accessibilityRole="button" accessibilityLabel={words} onPress={onPress} style={[styles.pill, beside ? styles.pillBeside : null]}>
       {icon === undefined ? null : <Icon name={icon} size={18} colour="text" filled={icon === "pause" || icon === "play"} />}
-      <Txt kind="strong" colour={danger ? "badText" : "text"} numberOfLines={1}>
+      <Txt kind="strong" colour={danger ? "badText" : "text"} numberOfLines={1} fit={beside} style={beside ? styles.pillWords : null}>
         {words}
       </Txt>
     </Pressable>
@@ -303,6 +304,7 @@ export function Pill({ icon, words, danger = false, onPress }: { icon?: IconName
 const ABOVE_LEAST = 64;
 /** The same with the phone on its side, where the whole screen is about 400 tall. */
 const ABOVE_LEAST_BESIDE = 44;
+const GLOW_ROOM = 12;
 
 const styles = StyleSheet.create({
   pills: { flexDirection: "row", gap: 8 },
@@ -317,11 +319,17 @@ const styles = StyleSheet.create({
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   above: { flex: 1 },
   // As wide as it needs, in the middle: the tap that closes the box reaches down both its sides.
-  boxBeside: { width: "88%", maxWidth: 790, alignSelf: "center" },
+  boxBeside: { width: "90%", maxWidth: 850, alignSelf: "center" },
   beside: { flexShrink: 1, flexDirection: "row", gap: 18 },
   half: { flex: 1, flexShrink: 1 },
-  acts: { gap: 10 },
+  // A little wider than the rows, so that its three words that act stand on one line at the phone's usual text sizes; and room round
+  // it for the main button's glow, which a list that scrolls cuts at its own edge.
+  actsHalf: { flex: 1.1, marginHorizontal: -GLOW_ROOM, marginTop: -GLOW_ROOM },
+  acts: { gap: 10, paddingHorizontal: GLOW_ROOM, paddingTop: GLOW_ROOM },
   rowBeside: { paddingVertical: 4 },
+  // Three in half a small phone's width: less room at their ends, and their words a little smaller before they would be cut.
+  pillBeside: { paddingHorizontal: 6, gap: 5 },
+  pillWords: { flexShrink: 1 },
   box: {
     flexShrink: 1,
     backgroundColor: colours.box,
