@@ -13,7 +13,6 @@ import {
   billDays,
   billRow,
   billToCancel,
-  billsToDraw,
   canRecordPayments,
   cancelBillBody,
   cancelBillWords,
@@ -370,28 +369,17 @@ describe("a member's Refer a friend gift on a bill (20e-ii-b-ii-a)", () => {
   });
 });
 
-describe('which bills are drawn', () => {
-  const b = (periodIndex, state) => bill({ id: `bill-${String(periodIndex)}`, periodIndex, state });
-  const pay = (periodIndex) => ({ periodIndex, covers: null, leftMinor: 4999, dueOn: '2026-07-04', state: 'overdue' });
-
-  it('the three newest, and the rest behind Show all', () => {
-    const bills = [b(4, 'paid'), b(3, 'refunded'), b(2, 'void'), b(1, 'paid'), b(0, 'void')];
-    expect(billsToDraw({ bills, pay: null }, false)).toEqual({ bills: bills.slice(0, 3), hidden: 2 });
-    expect(billsToDraw({ bills, pay: null }, true)).toEqual({ bills, hidden: 0 });
-  });
-
-  it('a bill still to be paid is never folded away, however old, and there may be several', () => {
-    const paid = [b(5, 'paid'), b(4, 'paid'), b(3, 'paid')];
-    const old = [b(2, 'overdue'), b(1, 'paid'), b(0, 'due')];
-    // The server names one bill to pay; the other unpaid one is drawn too.
-    for (const named of [pay(0), pay(2), null]) {
-      expect(billsToDraw({ bills: [...paid, ...old], pay: named }, false)).toEqual({ bills: [...paid, old[0], old[2]], hidden: 1 });
+describe('a bill still to be paid', () => {
+  it('says so, whatever became of the part that was paid: Square can give that back while the rest is owed', () => {
+    const back = (state) => payment({ amountMinor: 2000, refunds: [{ id: 'r-1', amountMinor: 2000, method: 'card_square', refundedOn: '2026-10-05', reason: 'other', by: null, receiptNumber: 5, square: { state, card: null, late: false, pressId: null } }] });
+    for (const [state, tag, tone] of [['due', 'Due', 'orange'], ['overdue', 'Overdue', 'red']]) {
+      for (const refund of ['pending', 'completed']) {
+        const row = billRow(bill({ state, paidMinor: 2000, refundedMinor: 2000, payments: [back(refund)] }), 'GBP', '2026-10-20');
+        expect([row.tag, row.tone]).toEqual([tag, tone]);
+      }
     }
-    // Among the newest: drawn once, in its place.
-    const newest = [b(3, 'overdue'), b(2, 'paid'), b(1, 'paid'), b(0, 'paid')];
-    expect(billsToDraw({ bills: newest, pay: pay(3) }, false)).toEqual({ bills: newest.slice(0, 3), hidden: 1 });
-    // A payment for a period with no bill yet adds nothing.
-    expect(billsToDraw({ bills: newest, pay: pay(4) }, false).bills).toHaveLength(3);
+    // Paid in full, the same refund is what the bill says.
+    expect(billRow(bill({ state: 'paid', paidMinor: 4999, refundedMinor: 2000, payments: [back('pending')] }), 'GBP', '2026-10-20').tag).toBe('Refund pending');
   });
 });
 
@@ -690,14 +678,6 @@ describe('M2: a box acts only on what it showed when it opened', () => {
     const opened = { id: 'fee-1', amountMinor: 500, can: { pay: true, waive: true, voidPaymentId: null } };
     const draft = { ...feePayDraft(opened, () => 'k'), method: 'cash' };
     expect(feePayBody(draft, { ...opened, amountMinor: 700 }).body).toEqual({ requestKey: 'k', amountMinor: 500, method: 'cash' });
-  });
-
-  it('the bill a box is open on is always drawn, however old', () => {
-    const b = (periodIndex) => bill({ id: `bill-${String(periodIndex)}`, periodIndex, state: 'paid' });
-    const bills = [b(4), b(3), b(2), b(1), b(0)];
-    expect(billsToDraw({ bills, pay: null }, false, 'bill-0')).toEqual({ bills: [...bills.slice(0, 3), bills[4]], hidden: 1 });
-    expect(billsToDraw({ bills, pay: null }, false, 'bill-4')).toEqual({ bills: bills.slice(0, 3), hidden: 2 });
-    expect(billsToDraw({ bills, pay: null }, false, 'not-here')).toEqual({ bills: bills.slice(0, 3), hidden: 2 });
   });
 });
 

@@ -8,7 +8,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { pickWay, pickedWay, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, memberPayersResponseSchema } from '@app/shared';
+import { giveHeldMembership, heldMembershipView, memberPayersResponseSchema } from '@app/shared';
+import { heldAnswer as readAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -82,7 +83,7 @@ function held(n, startsOn) {
   };
 }
 const heldAnswer = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({ today: TODAY, past: false, memberships, earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false }),
+  data: readAnswer({ today: TODAY, past: false, memberships, earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false }),
 });
 const person = (entryId, name, past = false, inApp = true) => ({ entryId, name, past, inApp });
 const payers = (over = {}) => ({ data: memberPayersResponseSchema.parse({ paidBy: null, paysFor: [], selfInApp: true, canChange: true, ...over }) });
