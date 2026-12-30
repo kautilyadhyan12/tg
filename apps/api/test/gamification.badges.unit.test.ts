@@ -1,8 +1,8 @@
 // The badges (ROADMAP 45a), case by case, against Kd's own table of 2026-12-23. The worst thing is a badge shown as
 // earned, or as reached, when it was not, or one taken away: every stage is tried just under, at and over its number.
 import { describe, expect, it } from "vitest";
-import { BADGES, BADGE_KEYS, BADGE_NAMES, badgeStage, type BadgeKey } from "@app/shared";
-import { ACHIEVEMENTS, STAGES, badgeList, badgeXpForCodes, medalOthersMaySee, reachedCodes, workoutCanEarn, type BadgeStats } from "../src/modules/gamification/badges.js";
+import { BADGES, BADGE_KEYS, TIER_NAMES, badgeStage, type BadgeKey } from "@app/shared";
+import { ACHIEVEMENTS, STAGES, badgeList, badgeXpForCodes, stagesOf, medalOthersMaySee, reachedCodes, workoutCanEarn, type BadgeStats } from "../src/modules/gamification/badges.js";
 
 const NONE = new Map<string, Date>();
 const ANYONE = { safeMode: false, atAGym: true };
@@ -52,8 +52,9 @@ describe("the badges are Kd's paper, stage for stage", () => {
     const codes = STAGES.map((s) => s.code);
     expect(new Set(codes).size).toBe(76);
     expect(ACHIEVEMENTS.map((a) => a.code)).toEqual(codes);
-    for (const code of codes) expect(BADGE_NAMES[code], code).toBeTruthy();
-    expect(new Set(codes.map((c) => BADGE_NAMES[c])).size).toBe(76);
+    const names = codes.map((code) => { const s = badgeStage(code); return s === null ? code : `${s.name}, ${TIER_NAMES[s.tier]}`; });
+    expect(names).not.toEqual(expect.arrayContaining([expect.stringContaining("_")]));
+    expect(new Set(names).size).toBe(76);
   });
 
   it("the codes people already hold still stand for a stage", () => {
@@ -127,6 +128,13 @@ describe("what a stage gives, and who may see it", () => {
     expect(badgeXpForCodes(["first_workout", "streak_3", "not_a_badge"])).toBe(100);
     expect(badgeXpForCodes([])).toBe(0);
     expect(badgeList(ZERO, NONE, ANYONE).every((b) => b.xp === badgeXpForCodes([b.code]))).toBe(true);
+  });
+
+  it("the stages a workout moved up are told with where each begins, a badge's lowest first; one the app does not know is left out", () => {
+    expect(stagesOf(["ten_workouts", "moon_landing", "early_bird", "first_workout"])).toEqual([
+      { code: "first_workout", target: 1 }, { code: "ten_workouts", target: 10 }, { code: "early_bird", target: 5 },
+    ]);
+    expect(stagesOf([])).toEqual([]);
   });
 
   it("another member sees only the seven training badges he ruled, never food, calories, steps, visits or one unknown", () => {

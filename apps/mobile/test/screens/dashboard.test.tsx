@@ -13,17 +13,19 @@ import { RAVI, fakeServer, isClockWords, kept, memoryStore, never, profile, refu
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
 const today = weekOf(new Date()).find((day) => day.today)?.key ?? "";
+const MONDAY = weekOf(new Date())[0]?.key ?? "";
 
 const ok = (body: unknown) => (): Reply => ({ status: 200, body });
 
 const gamification = (more: object = {}) => ({
   streak: { current: 12, longest: 20, freezesAvailable: 3, thisWeek: true, freezeLastWeek: false },
-  week: { trainingDays: 0, plannedDays: null, perfect: false },
+  week: { weekStart: MONDAY, trainingDays: 1, days: [today], plannedDays: null, perfect: false },
   xp: { total: 1240, level: 7, xpInLevel: 240, xpForNext: 300, progressPct: 80, nextLevelAt: 1300 },
   achievements: [
     { code: "first_workout", earnedAt: "2026-10-01T10:00:00.000Z" },
     { code: "streak_7", earnedAt: "2026-10-20T10:00:00.000Z" },
   ],
+  safeMode: false,
   ...more,
 });
 const challenge = (code: string, measure: string, target: number, current: number, more: object = {}) => ({
@@ -142,7 +144,7 @@ describe("the worst thing: a 30-week streak never reads 0 while it loads (31h)",
 
   it("somebody who has done nothing yet reads 0, never a dash or a soft bar", async () => {
     const none = {
-      "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false }, week: { trainingDays: 0, plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
+      "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false }, week: { weekStart: MONDAY, trainingDays: 0, days: [], plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [], safeMode: false }),
       "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
       "/v1/gamification/challenges": ok({ ...challenges, challenges: [challenge("train_days_3", "training_days", 3, 0)], xpThisWeek: 0 }),
       "/v1/workouts": ok(page([], false)),
@@ -548,8 +550,9 @@ describe("the Dashboard, with the person's own numbers", () => {
     expect(screen.getByText("Paused in Safe mode")).toBeTruthy();
     expect(screen.queryByText("30 of 120")).toBeNull();
     // Badges, newest first; the rank is not on the phone yet and says so.
-    expect(screen.getByText("7-Week Streak")).toBeTruthy();
-    expect(screen.getByText("First Workout")).toBeTruthy();
+    const badges = within(screen.getByLabelText("Latest Badges, View all"));
+    expect(badges.getAllByText(/^(Week Streak|Workouts|Silver|Bronze)$/).map((one) => String(one.props.children))).toEqual(["Week Streak", "Silver", "Workouts", "Bronze"]);
+    expect(screen.getByText("Week 12 of your streak. This week counts.")).toBeTruthy();
     // Somebody with no gym: no Your Rank box while the worldwide board waits.
     expect(screen.queryByText("Your Rank")).toBeNull();
     expect(screen.queryByText("Coming soon")).toBeNull();
@@ -647,6 +650,7 @@ describe("the Dashboard, with the person's own numbers", () => {
     const run = runRow("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", hoursAgo(1), "Evening run");
     await openApp({
       ...trained,
+      "/v1/gamification/me": ok(gamification({ week: { weekStart: MONDAY, trainingDays: 2, days: [today, otherDay].sort(), plannedDays: 3, perfect: false } })),
       "/v1/progress/trend": ok({
         points: [{ date: today, kcal: 348, workouts: 2, durationMs: 3_600_000 }],
         runDays: [
@@ -660,7 +664,7 @@ describe("the Dashboard, with the person's own numbers", () => {
     expect(await screen.findByLabelText("1h 31m trained")).toBeTruthy();
     expect(screen.getByLabelText("658 kcal burned")).toBeTruthy();
     expect(label("4 this week")).toHaveLength(1);
-    expect(screen.getByText("2 of 7 days active")).toBeTruthy();
+    expect(screen.getByText("2 of your 3 days")).toBeTruthy();
     expect(label("[A-Z][a-z]{2} \\d+, trained")).toHaveLength(2);
   });
 
@@ -705,7 +709,7 @@ describe("the Dashboard, with the person's own numbers", () => {
 
   it("a new person: true zeros, and words for what is not there yet", async () => {
     await openApp({
-      "/v1/gamification/me": ok(gamification({ achievements: [], streak: { current: 0, longest: 0, freezesAvailable: 1, thisWeek: false, freezeLastWeek: false }, week: { trainingDays: 0, plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 } })),
+      "/v1/gamification/me": ok(gamification({ achievements: [], streak: { current: 0, longest: 0, freezesAvailable: 1, thisWeek: false, freezeLastWeek: false }, week: { weekStart: MONDAY, trainingDays: 0, days: [], plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 } })),
       "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
       "/v1/gamification/challenges": ok(challenges),
       "/v1/workouts": ok(page([], false)),
@@ -804,14 +808,53 @@ describe("a read that fails or is slow never shows a number it does not know", (
     expect(screen.queryByText("Some of your numbers couldn’t load.")).toBeNull();
   });
 
+  // 45b: the ticks came from workouts and runs while the streak also counts a day at the gym and leaves a very short
+  // workout out, so the box could tick one day beside "2 of your 3 days".
+  it("This Week ticks the days that keep the streak, never every day with a workout", async () => {
+    const [mon, tue] = weekOf(new Date()).map((day) => day.key);
+    await openApp({
+      ...trained,
+      "/v1/gamification/me": ok(gamification({ week: { weekStart: MONDAY, trainingDays: 1, days: [tue], plannedDays: 2, perfect: false }, streak: { current: 3, longest: 3, freezesAvailable: 0, thisWeek: true, freezeLastWeek: false } })),
+      "/v1/progress/trend": ok({ points: [{ date: mon, kcal: 5, workouts: 1, durationMs: 39_000 }], runDays: [], limitedToDays: 90 }),
+    });
+    expect(await screen.findByText("1 of your 2 days")).toBeTruthy();
+    expect(label("Tue \\d+, trained")).toHaveLength(1);
+    expect(label("[A-Z][a-z]{2} \\d+, trained")).toHaveLength(1);
+    expect(screen.getByText("Week 3 of your streak. This week counts.")).toBeTruthy();
+    // The box beside it counts workouts, and says so.
+    expect(label("1 this week")).toHaveLength(1);
+  });
+
+  it("an answer from before Monday came ticks nothing and says nothing of this week until the next one", async () => {
+    await openApp({ ...trained, "/v1/gamification/me": ok(gamification({ week: { weekStart: "2020-01-06", trainingDays: 1, days: ["2020-01-06"], plannedDays: 3, perfect: false } })) });
+    expect(await screen.findByText("0 of your 3 days")).toBeTruthy();
+    expect(screen.queryByTestId("week-line")).toBeNull();
+  });
+
+  // Round one, H2: a last week with no training has no day to tell it by, and its person is the one the line is for.
+  it.each([
+    ["last week's answer, with no training in it, asks nobody to keep a streak that ended on Sunday", "2020-01-06", null],
+    ["this week's says how to keep it", MONDAY, "Train once this week to keep your 3-week streak."],
+  ])("%s", async (_name, weekStart, words) => {
+    await openApp({
+      ...trained,
+      "/v1/gamification/me": ok(gamification({ week: { weekStart, trainingDays: 0, days: [], plannedDays: 3, perfect: false }, streak: { current: 3, longest: 3, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false } })),
+    });
+    expect(await screen.findByText("0 of your 3 days")).toBeTruthy();
+    if (words === null) expect(screen.queryByTestId("week-line")).toBeNull();
+    else expect(screen.getByText(words)).toBeTruthy();
+  });
+
   it("one read that never answers leaves its own box unknown and the others drawn, with no failure line", async () => {
     await openApp({ ...trained, "/v1/gamification/me": never });
     expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
-    expect(screen.getByText("1 of 7 days active")).toBeTruthy();
+    // The week's ticks, its count and its line wait with the streak: they are its own days (45b).
+    expect(screen.queryByText(/days active|of your \d days/)).toBeNull();
+    expect(screen.queryByTestId("week-line")).toBeNull();
+    expect(label("[A-Z][a-z]{2} \\d+, trained")).toHaveLength(0);
     expect(screen.queryByText(/^Level \d/)).toBeNull();
     // The streak box shows no 12; a calendar date of the 12th, in a week that has one, is not the streak.
-    // Today is trained here, so its circle holds a tick, never its date: on the 12th no 12 is drawn.
-    const twelfths = weekOf(new Date()).filter((day) => String(day.date) === "12" && !day.today).length;
+    const twelfths = weekOf(new Date()).filter((day) => String(day.date) === "12").length;
     expect(screen.queryAllByText("12")).toHaveLength(twelfths);
     expect(screen.getAllByTestId("soft-bar").length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByText("–")).toBeNull();
@@ -1084,7 +1127,7 @@ describe("the Dashboard's picture", () => {
 // two side by side. Today (43h) is the plate with its rows beside it, or under it where a phone is too narrow for both.
 describe("the Dashboard on a phone and on a tablet", () => {
   const nothingYet = {
-    "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false }, week: { trainingDays: 0, plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
+    "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false }, week: { weekStart: MONDAY, trainingDays: 0, days: [], plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [], safeMode: false }),
     "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
     "/v1/gamification/challenges": ok({ ...challenges, challenges: [challenge("train_days_3", "training_days", 3, 0)], xpThisWeek: 0 }),
     "/v1/workouts": ok(page([], false)),

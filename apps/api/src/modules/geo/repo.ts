@@ -6,9 +6,8 @@
 // module; written here like the nutrition/coach tasks' disclosed crossings
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
-import { mostlyOverlaps, namedByHour, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
+import { RUN_COUNTS_FROM_M, mostlyOverlaps, namedByHour, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
-import { RUN_COUNTS_FROM_M } from "../gamification/xp.js";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
 const DAY_MS = 86_400_000;

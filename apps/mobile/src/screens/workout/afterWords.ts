@@ -1,5 +1,6 @@
-import { EFFORT_WORDS, type AfterIdea, type AfterRecord, type RunExercise, type SavedSet, type WorkoutAfter, type XpView } from "@app/shared";
+import { EFFORT_WORDS, WORKOUT_COUNTS_FROM_MS, badgeNews, badgeStage, nowAt, TIER_NAMES, type AfterIdea, type AfterRecord, type RunExercise, type SavedSet, type WorkoutAfter, type XpView } from "@app/shared";
 import { holdWords, weightWords, wholeWeight, type Units } from "../../library/records";
+import { BADGE_WORDS } from "../achievements/achievementsRules";
 import { count } from "../dashboard/words";
 import { exerciseFormScore, formSetOfSaved } from "./formWords";
 
@@ -22,6 +23,28 @@ export function kcalLine(kcal: number, weightKg: number | null, units: Units): s
   return weightKg === null ? `About ${count(kcal)} kcal, at ${at}` : `About ${count(kcal)} kcal for you, at ${at}`;
 }
 
+export interface BadgeRow {
+  code: string;
+  /** "Workouts is now Gold", or "New badge: Early Bird". */
+  title: string;
+  /** "You finished 50 workouts." */
+  line: string;
+}
+
+/** The badges a workout moved up, one line each at its highest stage, the upgrades first. A code this phone does not know
+ *  is left out. */
+export function badgeRows(after: Pick<WorkoutAfter, "badges" | "stages">): BadgeRow[] {
+  const { fresh, upgraded } = badgeNews(after.badges);
+  return [...upgraded, ...fresh].map((s) => {
+    const target = after.stages.find((one) => one.code === s.code)?.target;
+    const did = target === undefined ? `${TIER_NAMES[s.tier]}.` : BADGE_WORDS[s.badge].did(target);
+    return { code: s.code, title: upgraded.includes(s) ? nowAt(s) : `New badge: ${s.name}`, line: did };
+  });
+}
+
+/** How many badges those stages are of. */
+export const badgesOf = (codes: readonly string[]): number => new Set(codes.map((code) => badgeStage(code)?.badge ?? code)).size;
+
 /** Where the XP came from: "50 for the workout · 20 for form · 30 for the week · 50 for a badge". Empty where none came. */
 export function xpWhy(xp: WorkoutAfter["xp"], badges: number): string {
   const parts: [number, string][] = [
@@ -38,7 +61,7 @@ export function xpWhy(xp: WorkoutAfter["xp"], badges: number): string {
 /** Why the workout itself earned nothing. */
 export const UNPAID_WORDS: Readonly<Record<NonNullable<WorkoutAfter["xp"]["unpaid"]>, string>> = {
   two_today: "You’ve earned XP for two workouts that day. This one still counts for your badges and records.",
-  short: "Workouts earn XP from 5 minutes. This one is saved in your History.",
+  short: `Workouts earn XP from ${String(WORKOUT_COUNTS_FROM_MS / 60_000)} minutes. This one is saved in your History.`,
 };
 
 /** "184/374 XP → Level 4". */
@@ -50,8 +73,11 @@ export const xpShare = (xp: Pick<XpView, "progressPct">): number => Math.max(0, 
 
 export const streakWords = (weeks: number): string => `${count(weeks)}-week streak`;
 /** What keeps the streak going: next week where this one counts already; this week where it does not yet (a workout saved
- *  later, from an earlier week), so nobody waits for next week and loses it. */
-export const streakNext = (weeks: number, thisWeek: boolean): string => (thisWeek ? `This week counts. Train next week to make it ${count(weeks + 1)}.` : "Train this week to keep it.");
+ *  later, from an earlier week), so nobody waits for next week and loses it. In Safe mode nobody is asked to train. */
+export function streakNext(weeks: number, thisWeek: boolean, safeMode: boolean): string | null {
+  if (safeMode) return thisWeek ? "This week counts." : null;
+  return thisWeek ? `This week counts. Train next week to make it ${count(weeks + 1)}.` : "Train this week to keep it.";
+}
 
 const KIND_WORDS: Readonly<Record<AfterRecord["kind"], string>> = {
   heaviest: "Heaviest",

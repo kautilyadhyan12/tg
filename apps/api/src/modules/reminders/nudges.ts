@@ -12,6 +12,7 @@ import {
   NUDGE_FIRST_MINUTE,
   NUDGE_LAST_MINUTE,
   REMINDER_PAUSE_DAYS,
+  RUN_COUNTS_FROM_M,
   STREAK_REMINDER_LEAST,
   STREAK_REMINDER_MINUTE,
   STREAK_REMINDER_WEEKDAY,
@@ -28,7 +29,7 @@ import {
   type TrainingNudgePushData,
 } from "@app/shared";
 import type { Sql } from "postgres";
-import { RUN_COUNTS_FROM_M, mondayOf, reconcile, trainingDaysIn } from "../gamification/service.js";
+import { mondayOf, reconcile, trainingDaysIn } from "../gamification/service.js";
 import type { PhoneKind, PushSender } from "../push/sender.js";
 import * as push from "../push/repo.js";
 import { tellPhones, type PushSweepResult } from "../push/tell.js";

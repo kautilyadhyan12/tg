@@ -1,5 +1,5 @@
 // A person's profile, in words: the old website's rules (its PersonProfile.jsx, deleted 2026-12-07). Pure, so tested alone.
-import { BADGE_NAMES, PROFILE_MEDALS_SHOWN, type GymPost, type GymPostsResponse, type LeaderboardBoard, type LeaderboardPeriod, type LeaderboardProfileResponse, type PersonGymPostsResponse, type PersonTraining, type Units } from "@app/shared";
+import { PROFILE_MEDALS_SHOWN, TIER_NAMES, highestStages, type GymPost, type GymPostsResponse, type LeaderboardBoard, type LeaderboardPeriod, type LeaderboardProfileResponse, type PersonGymPostsResponse, type PersonTraining, type Units } from "@app/shared";
 import { PERIODS, ordinal } from "./leaderboardView";
 
 export const personPlacesPath = (gymId: string, userId: string, period: LeaderboardPeriod) =>
@@ -109,22 +109,19 @@ export function trainingSaid(t: PersonTraining, units: Units): string {
 }
 
 export interface ProfileBadge {
+  /** The stage held, by its code: the medal's picture. */
   code: string;
   name: string;
+  /** "Gold". */
+  stage: string;
 }
 
-/** The badges this phone can name and draw, the newest first: a code it has never heard of is left out, never shown raw. */
-export function profileBadges(codes: readonly string[], drawn: (code: string) => boolean): ProfileBadge[] {
-  const seen = new Set<string>();
-  const badges: ProfileBadge[] = [];
-  for (const code of codes) {
-    const name = Object.hasOwn(BADGE_NAMES, code) ? BADGE_NAMES[code] : undefined;
-    if (name === undefined || seen.has(code) || !drawn(code)) continue;
-    seen.add(code);
-    badges.push({ code, name });
-  }
-  return badges;
-}
+/** One medal a badge at the highest stage held, the newest reached first. One this phone cannot name or draw is left out,
+ *  never shown raw. */
+export const profileBadges = (codes: readonly string[], drawn: (code: string) => boolean): ProfileBadge[] =>
+  highestStages(codes)
+    .filter((s) => drawn(s.code))
+    .map((s) => ({ code: s.code, name: s.name, stage: TIER_NAMES[s.tier] }));
 
 /** The row: the newest few, and how many more the last circle stands for. */
 export function badgeRow(badges: readonly ProfileBadge[]): { shown: ProfileBadge[]; more: number } {

@@ -84,12 +84,16 @@ export const workoutAfterSchema = z.object({
   }),
   /** The badge stages this workout's save awarded, by code. */
   badges: z.array(z.string()),
+  /** The same stages with where each begins ("Workouts is now Gold", 50 workouts), in the badges' own order, lowest first. */
+  stages: z.array(z.object({ code: z.string(), target: z.number().int().positive() })),
   streak: z.object({
     /** Weeks in a row, now. */
     weeks: z.number().int(),
     /** Whether this week, in the person's zone, counts already: if not, training this week keeps the streak. */
     thisWeek: z.boolean(),
   }),
+  /** Safe mode is on: nothing asks for more training. */
+  safeMode: z.boolean(),
   records: z.array(afterRecordSchema),
   food: z.object({
     ideas: z.array(afterIdeaSchema),

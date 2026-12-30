@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BADGES, BADGE_KEYS, appWorkoutSchema, type Meal, type RunSummary, type WorkoutListItem } from "@app/shared";
+import { appWorkoutSchema, type Meal, type RunSummary, type WorkoutListItem } from "@app/shared";
 import {
-  BADGE_NAMES,
-  activeDaysWords,
   appWorkoutRow,
   barShare,
   clockDateWords,
@@ -23,7 +21,9 @@ import {
   todayTotals,
   waitingToday,
   weekOf,
-  weekTrained,
+  weekDaysWords,
+  weekLine,
+  weekSessions,
   windowWords,
   workoutRow,
   xpToNext,
@@ -143,7 +143,7 @@ describe("this week, Monday to Sunday on the phone's own calendar", () => {
     expect(week.filter((d) => d.future)).toHaveLength(6 - todayAt);
   });
 
-  it("days trained and workouts: two on a day are one day; days outside the week count nothing", () => {
+  it("workouts and runs this week; days outside the week count nothing", () => {
     const week = weekOf(new Date(2026, 9, 28, 12)); // Wednesday
     const points = [
       { date: "2026-10-25", workouts: 4 }, // last Sunday
@@ -152,13 +152,47 @@ describe("this week, Monday to Sunday on the phone's own calendar", () => {
       { date: "2026-10-28", workouts: 1 },
       { date: "2026-10-28", workouts: 1 }, // the same day sent twice still adds up
     ];
-    expect(weekTrained(points, week)).toEqual({
-      trained: [true, false, true, false, false, false, false],
-      days: 2,
-      workouts: 4,
+    expect(weekSessions(points, week)).toBe(4);
+    expect(weekSessions(points, week, [{ date: "2026-10-27", runs: 2 }, { date: "2026-10-25", runs: 1 }])).toBe(6);
+    expect(weekSessions([], week)).toBe(0);
+  });
+
+  it.each([[2, 3, "2 of your 3 days"], [0, 1, "0 of your 1 day"], [4, 3, "4 days, 3 planned"], [3, 3, "3 of your 3 days"], [2, null, "2 of 7 days active"]] as const)("%s days with %s planned: %s", (days, planned, words) => {
+    expect(weekDaysWords(days, planned)).toBe(words);
+  });
+});
+
+// Every kind of week. The worst thing here: a streak said to go on, or a week said to be perfect, when it is not; and
+// somebody in Safe mode asked for one more day.
+describe("where the week and the streak stand (45b)", () => {
+  const at = (over: { current?: number; freezes?: number; thisWeek?: boolean; covered?: boolean; days?: number; planned?: number | null; perfect?: boolean; safeMode?: boolean }) =>
+    weekLine({
+      streak: { current: over.current ?? 0, longest: 9, freezesAvailable: over.freezes ?? 0, thisWeek: over.thisWeek ?? false, freezeLastWeek: over.covered ?? false },
+      week: { weekStart: "2026-12-28", trainingDays: over.days ?? 0, days: [], plannedDays: over.planned === undefined ? 3 : over.planned, perfect: over.perfect ?? false },
+      safeMode: over.safeMode ?? false,
     });
-    expect(weekTrained([], week)).toEqual({ trained: Array(7).fill(false), days: 0, workouts: 0 });
-    expect(activeDaysWords(2)).toBe("2 of 7 days active");
+  it.each([
+    ["never trained", {}, "Train once this week to start your streak.", "orangeLight"],
+    ["nothing yet, a streak to keep", { current: 5 }, "Train once this week to keep your 5-week streak.", "orangeLight"],
+    ["nothing yet, a freeze would keep it", { current: 5, freezes: 1 }, "Train once this week to make your streak 6 weeks.", "orangeLight"],
+    ["nothing yet, after a covered week, no freeze left", { current: 4, covered: true }, "A freeze covered last week. Train once this week to keep your 4-week streak.", "orangeLight"],
+    ["nothing yet, after a covered week, one more freeze", { current: 8, covered: true, freezes: 1 }, "A freeze covered last week. Train once this week to make your streak 9 weeks.", "orangeLight"],
+    ["the first week", { current: 1, thisWeek: true, days: 1 }, "This week counts. Your streak has started.", "text"],
+    ["a week that counts", { current: 6, thisWeek: true, days: 2 }, "Week 6 of your streak. This week counts.", "text"],
+    ["back after a covered week", { current: 5, thisWeek: true, covered: true, days: 1 }, "A freeze covered last week. Your 5-week streak goes on.", "text"],
+    ["every planned day", { current: 6, thisWeek: true, days: 3, perfect: true }, "Perfect week: all 3 days you planned.", "gold"],
+    ["one planned", { current: 1, thisWeek: true, days: 1, planned: 1, perfect: true }, "Perfect week: the day you planned.", "gold"],
+    ["seven planned, six done", { current: 2, thisWeek: true, days: 6, planned: 7, perfect: true }, "Perfect week: 6 days trained.", "gold"],
+    ["Safe mode, a streak", { current: 5, safeMode: true }, "Your streak is 5 weeks.", "text"],
+    ["Safe mode, a streak of one after a covered week", { current: 1, covered: true, safeMode: true }, "A freeze covered last week. Your streak is 1 week.", "text"],
+    ["Safe mode, a week that counts", { current: 5, thisWeek: true, safeMode: true }, "Week 5 of your streak. This week counts.", "text"],
+  ] as const)("%s", (_, over, words, tone) => {
+    expect(at(over)).toEqual({ words, tone });
+  });
+  it("Safe mode with no streak says nothing, and never asks for training whatever the week", () => {
+    expect(at({ safeMode: true })).toBeNull();
+    for (const current of [0, 1, 5]) for (const freezes of [0, 1]) for (const covered of [true, false]) for (const thisWeek of [true, false])
+      expect(at({ current, freezes, covered, thisWeek, safeMode: true })?.words ?? "").not.toMatch(/Train/);
   });
 });
 
@@ -314,22 +348,18 @@ describe("weekly challenges in words", () => {
 });
 
 describe("the latest badges", () => {
-  it("newest first, two at most, by name; a code this phone does not know is never shown raw", () => {
+  it("newest first, two at most, one a badge at its highest stage; a code this phone does not know is never shown raw", () => {
     const earned = [
       { code: "first_workout", earnedAt: "2026-10-01T10:00:00.000Z" },
       { code: "a_badge_from_a_newer_server", earnedAt: "2026-10-26T10:00:00.000Z" },
       { code: "streak_3", earnedAt: "2026-10-20T10:00:00.000Z" },
       { code: "ten_workouts", earnedAt: "2026-10-10T10:00:00.000Z" },
     ];
-    expect(latestBadges(earned)).toEqual(["3-Week Streak", "10 Workouts"]);
+    expect(latestBadges(earned).map((b) => [b.name, b.tier])).toEqual([["Week Streak", "bronze"], ["Workouts", "silver"]]);
+    // Two stages of one badge at the same moment, the lower one first in the list: the higher is shown, once.
+    const both = [{ code: "form_perfect", earnedAt: "2026-10-27T10:00:00.000Z" }, { code: "form_perfect_5", earnedAt: "2026-10-27T10:00:00.000Z" }];
+    expect(latestBadges([...earned, ...both]).map((b) => b.code)).toEqual(["form_perfect_5", "streak_3"]);
     expect(latestBadges([])).toEqual([]);
-  });
-
-  it("every badge the server gives has a name", () => {
-    const server = BADGE_KEYS.flatMap((key) => BADGES[key].stages.map(([code]) => code));
-    expect(server).toHaveLength(76);
-    expect(Object.keys(BADGE_NAMES).sort()).toEqual([...server].sort());
-    expect([BADGE_NAMES["ten_workouts"], BADGE_NAMES["steps_1m"]]).toEqual(["10 Workouts", "Steps, Gold"]);
   });
 });
 

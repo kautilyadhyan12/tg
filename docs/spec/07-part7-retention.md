@@ -179,6 +179,25 @@ places as members see the board, ties included; in teams, by the people who did 
 came first. It is written once (`gym_challenge_finishes`), a day after the challenge ends where the app counts and three days
 after where staff type the numbers, for those who were members when its last day ended. Somebody hidden from the boards has the place they would have; staff have none.
 
+**On the phone (45b, Kd's drawings of 2026-12-23).** One medal a badge, at the highest stage the server says is earned, on
+dark shelves in six groups: Training, Running (its badge, then the running records on a shelf of their own), Food, Steps, "At"
+the place's name for a member's own three, and Every week and month. Under it the stage and what the next one takes; one not
+started is grey. A stage whose number is reached and not yet given is never drawn as earned. Pressed, it opens its box: the
+stages in a row with their days, how far the next one is and its XP; the Week Streak's freezes; the Month Badge's months. A
+badge reached since the person last looked is shown once over Achievements ("Badge upgraded" or "New badge"), the best metal
+large and the others beside it; a phone that has shown them nothing yet tells only the last day's, by the server's clock. It waits
+until every other box or page over the shelves has left the screen, and is kept as shown once it is up, so one the phone never
+put up is told next time. Every sentence says only what the server counts: a streak is "a 7-week streak", since a freeze may have
+covered a week of it, and a perfect week is never "every day you planned", since 6 days are always enough. The numbers in the
+sentences and where each stage begins are the ones the server counts by (`packages/shared/src/badges.ts`). The Month Badge says how
+many more days a month needs only while it has that many left. The medals are drawn by
+`docs/design/phone/medals/make.py`; platinum is ice blue with a cut gem.
+
+**This Week on the Dashboard** ticks the training days the server sends (§3.1), never the days with any workout, so its ticks, its
+"2 of your 3 days" and its line about the streak are one list. The days of the week are not asked, so no day is marked as
+planned (Kd, 2026-12-30). The line is drawn only where the answer's week (`weekStart`) is the phone's own: one read before Monday, and
+kept with no connection, says nothing of the new week. In Safe mode neither the line nor Results asks for more training.
+
 ### 3.5 Points (XP)
 
 A workout 50, for the first two saved in a day · a run of 200 m or more 50 · form 80 or more 20, form 100 50 instead · a week
