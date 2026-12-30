@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
-import { columnSide, sideKept } from "./sizing";
+import { columnSide, lyingOnSide, sideKept } from "./sizing";
 
 /** What a phone keeps clear at one side, in points: none unless it says a real amount. */
 const side = (points: number): number => (Number.isFinite(points) && points > 0 ? points : 0);
@@ -19,6 +19,16 @@ export function usePageSize(): { width: number; height: number; fontScale: numbe
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   return { width: pageWidth(window.width, insets), height: window.height, fontScale: window.fontScale };
+}
+
+/** The phone's whole screen, for the one page whose own picture fills it from edge to edge the wide way too, the camera's (53q-i):
+ *  its size, whether it is a phone's lying on its side (`lyingOnSide`), and how far that page reaches past its own sides (`kept`) to
+ *  run under the phone's hole, so no strip of the page's colour stands beside the picture. What it draws over the picture keeps clear
+ *  of the hole by itself. Any other page reads `usePageSize`. */
+export function useWholeScreen(): { width: number; height: number; onSide: boolean; kept: { left: number; right: number } } {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return { width, height, onSide: lyingOnSide({ width, height }), kept: { left: sideKept(width, side(insets.left)), right: sideKept(width, side(insets.right)) } };
 }
 
 /** How far a page's column stands from the page's sides (`columnSide`): a row that runs off the page's side, a row of boxes

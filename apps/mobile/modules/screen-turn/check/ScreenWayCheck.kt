@@ -59,6 +59,15 @@ fun main() {
   check("upright: a density that is not a number", keepsUpright(2560, 1600, Float.NaN))
   check("upright: an endless density", keepsUpright(2560, 1600, Float.POSITIVE_INFINITY))
   check("upright: a size below nothing", keepsUpright(-2560, -1600, 2f))
+  // The camera screen alone turns a phone (53q-i): on its side only while it asks for that, upright for anything else asked, and
+  // a big screen is never held a way by it.
+  for (s in UPRIGHT) {
+    val hold = { asked: String? -> holdFor(s.width, s.height, s.dpi / 160f, asked) }
+    check("no camera, upright: ${s.name}", hold(null) == Hold.UPRIGHT)
+    check("the camera asks for each way and gets it: ${s.name}", hold("upright") == Hold.UPRIGHT && hold("left") == Hold.LEFT && hold("right") == Hold.RIGHT)
+    check("a word nobody knows is upright: ${s.name}", hold("sideways") == Hold.UPRIGHT && hold("") == Hold.UPRIGHT)
+  }
+  for (s in TURNS) check("free whatever the camera asks: ${s.name}", listOf(null, "upright", "left", "right").all { holdFor(s.width, s.height, s.dpi / 160f, it) == Hold.FREE })
   println(if (failed == 0) "All passed." else "$failed failed.")
   if (failed > 0) exitProcess(1)
 }

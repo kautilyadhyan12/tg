@@ -98,6 +98,11 @@ export const poseCameraEventSchema = z.object({
 });
 export type PoseCameraEvent = z.infer<typeof poseCameraEventSchema>;
 
+/** One reading of how the phone is held (`apps/mobile/modules/screen-turn`, job 53q-i) as it crosses into the app: gravity in the
+ *  phone's own axes, as Android reads it, m/s². */
+export const phoneTiltSchema = z.object({ gravity: z.tuple([finite, finite, finite]) });
+export type PhoneTilt = z.infer<typeof phoneTiltSchema>;
+
 // A body-points file's header (`packages/movement/scripts/bodyPoints.ts`): what a
 // measurement was made from and how. Only plain characters, so the file can never
 // carry a path or a name typed by somebody else.

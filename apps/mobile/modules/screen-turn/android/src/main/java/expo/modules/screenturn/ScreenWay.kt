@@ -14,3 +14,17 @@ fun keepsUpright(widthPx: Int, heightPx: Int, density: Float): Boolean {
   if (widthPx <= 0 || heightPx <= 0 || !(density > 0f) || density.isInfinite()) return true
   return minOf(widthPx, heightPx) / density < BIG_SCREEN_SHORT_SIDE
 }
+
+/** How the app's screen is held: upright, on its side with the phone's top to the left or to the right, or any way the person
+ *  holds it (a big screen). */
+enum class Hold { UPRIGHT, LEFT, RIGHT, FREE }
+
+/** How the app is held on a whole screen this size while the camera screen asks for `asked` ("upright", "left", "right"; null while
+ *  no camera screen is on) (53q-i): a big screen is free as ever, whatever is asked; a phone is upright, but on its side while the
+ *  camera screen asks for that. Anything else asked is upright. */
+fun holdFor(widthPx: Int, heightPx: Int, density: Float, asked: String?): Hold = when {
+  !keepsUpright(widthPx, heightPx, density) -> Hold.FREE
+  asked == "left" -> Hold.LEFT
+  asked == "right" -> Hold.RIGHT
+  else -> Hold.UPRIGHT
+}

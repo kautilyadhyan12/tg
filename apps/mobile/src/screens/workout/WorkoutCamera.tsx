@@ -30,7 +30,7 @@ import { CameraPrivacy } from "../camera/CameraPrivacy";
 import { QuestionPicture, type Tracked } from "../camera/QuestionPicture";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
-import { useReference } from "../camera/Reference";
+import { useReference, useReferenceShape } from "../camera/Reference";
 import { useCameraReach } from "../library/useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
 import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askLine, lastSetNumber, restWords } from "./cameraWords";
@@ -463,6 +463,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     }
   };
   const reference = useReference(camera);
+  const shape = useReferenceShape(camera);
   const heldMs = run.cam?.heldMs ?? 0;
   const digits = timed ? holdWords(heldMs / 1000).replace(" s", "") : String(run.count).padStart(2, "0");
   return (
@@ -480,6 +481,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
       now={{ byHand: run.count - (run.cam?.seenReps ?? 0), target }}
       stopped={null}
       reference={reference("tile", !run.paused)}
+      shape={shape}
       onCamera={onCamera}
       onProblem={onProblem}
       onTap={() => {

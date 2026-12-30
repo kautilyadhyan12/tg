@@ -2745,7 +2745,7 @@ measured with (0.5), at 480 by 640, on the main chip's 4 cores (`PoseCameraCores
 its own name): the pick the phone proof counts with (`phoneCounts.ts`, "cpu.t4"); the graphics chip is taken only once the
 proof passes on its own points (53a's round one). The screen shows each picture the
 model has read, across its view and mirrored as a selfie camera shows a person, and the phone itself draws the body's lines,
-joints, corners and "TRACKING YOU" on it in the same frame, by the app's own rules, words and colours handed over once
+joints, corners and a tag over them ("YOU" since 53q-i) on it in the same frame, by the app's own rules, words and colours handed over once
 (`BODY_RULES`, `BODY_DRAWING`): drawn by the app's script they reached the screen after the picture and fell further behind
 (Kd: "the lines lagging a lot again"). The model reads the picture as the
 camera took it, upright and **never mirrored**, as the proof videos were filmed, so its left is the person's own left (51b-ii
@@ -5031,6 +5031,35 @@ again only when they change), and the box's corners are shapes the graphics chip
 the new look alone it fell from 20 pictures a second to 5 or 6 within 12 seconds, its fast cores held at 1.23 of 2.21 GHz by its
 heat and two other apps at work. The old look was not run beside that one, so it says nothing of either.
 
+**As built, the camera screen turned with the phone (53q-i, 2026-12-30; `rulings/2026-12-29-phone-on-its-side-plan.md`,
+`rulings/2026-12-30-53q-i.md`).** The camera screen is upright or on its side, whichever way the phone is laid, on Android and iPhone; every
+other screen of a phone stays upright, the rest timer among them (53q-ii). **Which way** is the phone's own gravity, read by
+`modules/screen-turn` about eight times a second while the camera screen is on, so it works with the phone's screen turning switched off;
+the rule is `phoneWay.ts`: within 30 degrees of a way, held 300 ms, and none (the way stays) for a phone within 37 degrees of flat, between
+two ways or upside down. Android's own rule says a phone tipped 30 degrees sideways while lying in the hand is on its side; ours does not.
+**When:** freely while the person sets up and while the set is paused; once the set counts, only while the phone itself moves
+or for a second after an answer that could not say whether it had (`LiveSet.mayTurn`, 53c's gyroscope: the camera's first answer after a
+Resume or a turn, since the phone may have been laid down while the camera was starting; a phone with no gyroscope turns by its tilt alone), so
+one standing in a set never turns. The camera starts once
+the phone has said how it is held and the screen is shown so, and after 0.9 s whichever way it is (`useCameraWay`). A big screen turns by
+itself, as before. **What the camera reads:** the picture is set up again for each turn, 480 by 640 upright as ever and 640 by 480 on its side,
+upright for the person both ways. **The count:** eight exercises on real people's sets count the same reps at the same moments with the same
+words both ways (`cameraTurned.test.ts`). A turn in the middle of a set lost every rep after it, as the engine stood: the person's place and
+size are kept in picture heights, and on the turned picture the same person is 1.33 times their size and up to 0.8 m from their place, past what
+the lock allows (1.35 times, 0.95 m). So a picture of another shape starts the body stages afresh as a moved phone does, and the lock's
+places and looks are carried over to it (`OnePerson.reshaped`; the same pixels, from the picture's middle); a stranger 1.3 m beside
+the member still never takes the set. A reference video's picture never changes shape, so no count of the proof can change by it.
+**The look** (`CameraSet.tsx`, Kd's drawing of 2026-12-30): the picture edge to edge, under the phone's hole too, the phone's clock hidden;
+the count, its target under it and the torch's lane at the left; the clip in its own shape, wide or tall, Follow along and the set's name at
+the right; the line and the bar between them. The words are smaller than upright, Kd's own ask (the coach 24 against 34, a long line 20, the
+amber and red line 22 against 30, the set-up 19 and 14). The set's box has its rows beside its buttons (`CameraBox`). To fill the screen the
+picture is cut above and below, about 0.4 of it as upright cuts the sides; three quarters of the cut is above, since a body on the floor or a
+bench is low on the picture (on Kd's wide videos the floor press lies between 0.59 and 0.83 of its height, the dumbbell hip thrust 0.38 and
+0.85). The camera reads all of it. **On Kd's phone** (Exercise 1, 2026-12-30, its own screen turning switched off): a recorded woman's
+hip thrusts in the camera's place were counted upright and on its side, and paused at 6, turned, went on to 7, 8 and 9; each picture cost the
+app 323 ms of chip time upright and 321 on its side (three turns each way in turn, the model 111 and 112 of them), so the wide
+screen does not slow the camera; the phone, short of memory, varied far more by itself.
+
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
   thing the engine detects and plays only when that has just happened; nothing plays on a
@@ -6293,7 +6322,7 @@ The camera in the workout (§11.8 steps 3 to 6):
   on from them.
 - **The screens** (`screens/workout/WorkoutCamera.tsx`): the camera screen of 53a and its box, unchanged, inside the
   workout's own window; the rest after a camera set, read from 3 m: the countdown in big green digits, "Camera off", "Set 1
-  complete", its reps and form score as lit numbers, Next up, "Camera tracking resumes when the rest ends.", Skip rest, and a
+  complete", its reps and form score as lit numbers, Next up, "The camera starts again when the rest ends.", Skip rest, and a
   box with the rest's −15 and +15, the set just done put right, Pause, Sound and End. The camera's set and its engine are kept
   while the workout is put away (`createCameraKeep`); the camera is off while it is. A set counted by hand offers Start with
   camera between Reset set and Skip exercise; after the camera stopped it says "The camera stopped. Count this set yourself."
