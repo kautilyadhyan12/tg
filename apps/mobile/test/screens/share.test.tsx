@@ -212,6 +212,8 @@ describe("Share and Save to phone: made on the phone, nothing sent to the server
 
   it("the camera not allowed: the camera page asks, in the words of the card", async () => {
     camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    // Android's first no to the phone's own question, asked as the camera opened (41n).
+    camera.afterAsk = { granted: false, canAskAgain: true, status: "denied", expires: "never" };
     const s = shareServer(makeRun(), []);
     await openShare(s);
     await fireEvent.press(screen.getByRole("button", { name: "Add a photo" }));

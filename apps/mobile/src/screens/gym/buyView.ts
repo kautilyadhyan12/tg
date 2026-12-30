@@ -106,7 +106,7 @@ export const buySay = (line: Pick<ForSaleLine, "name" | "priceMinor" | "currency
 export const payLabel = (line: Pick<ForSaleLine, "firstPayment" | "currency">): string => `Pay ${formatMinor(line.firstPayment.amountMinor, line.currency)}`;
 
 /** Where Buy and Pay were, on an iPhone, for a line Apple's rule keeps out of the app (41l-ii, `iphoneSales.ts`). Nothing
- *  more is said: outside the United States Apple lets the app name no other way to pay. */
+ *  more is said: Apple lets the app name no other way to pay. */
 export const NOT_FOR_SALE_IN_APP = "Not available for purchase in the app.";
 /** A line the app may sell here: on an iPhone the server marks the ones it may not; Android never asks, so never reads one. */
 export const sellsHere = (line: Pick<ForSaleLine, "notOnIphone">): boolean => line.notOnIphone !== true;

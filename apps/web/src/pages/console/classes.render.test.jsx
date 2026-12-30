@@ -1320,7 +1320,7 @@ describe('an online time slot', () => {
     expect(api.addClassRepeat.mock.calls[0][2]).toMatchObject({ weekdays: [2], online: true, onlineLink: LINK });
   });
 
-  it('ticked Online at a business in London, the form says members on an iPhone cannot buy what includes it in the app; in the United States it does not', async () => {
+  it('ticked Online at a business in London or the United States, the form says members on an iPhone cannot buy what includes it in the app; in India, where nothing is sold in the app, it does not (41n)', async () => {
     const IPHONE_LINE = /^While this class is online, Apple's App Store rules stop members using an iPhone from buying or paying in the app/;
     api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'GB' }], formerOrgs: [] } });
     const london = drawScreen();
@@ -1338,6 +1338,15 @@ describe('an online time slot', () => {
 
     resetConsoleOrgs();
     api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'US' }], formerOrgs: [] } });
+    const us = drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    await openSlotForm();
+    fireEvent.click(screen.getByLabelText('Online class'));
+    expect(screen.getByTestId('online-iphone').textContent).toMatch(IPHONE_LINE);
+    us.unmount();
+
+    resetConsoleOrgs();
+    api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'IN' }], formerOrgs: [] } });
     drawScreen();
     await screen.findByText('Sunrise Yoga');
     await openSlotForm();

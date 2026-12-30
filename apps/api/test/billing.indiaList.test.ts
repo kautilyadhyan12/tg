@@ -25,6 +25,7 @@ import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.j
 import { confirmOwnerOf } from "./confirmOwner.js";
 import { FakeRazorpay } from "./fakeRazorpay.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -103,6 +104,7 @@ d("India's own price list (real Postgres, real seeded rows, fake Razorpay)", () 
     const reg = await send("POST", "/v1/auth/register", {}, { email, password: PASSWORD, displayName: name });
     expect(reg.statusCode, reg.body).toBe(201);
     const login = await send("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
+    await allowAiPhotosByEmail(sql, email);
     expect(login.statusCode, login.body).toBe(200);
     return { id: reg.json<{ userId: string }>().userId, cookies: Object.fromEntries(login.cookies.map((c) => [c.name, c.value])) };
   };

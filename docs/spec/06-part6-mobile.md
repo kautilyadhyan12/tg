@@ -398,7 +398,7 @@ never writes entitlements (Part 5 §10).
 
 **As built (ROADMAP Stage 5 21e-ii, 2026-12-13; `apps/mobile/src/purchases`, `src/screens/pro`, `apps/api/src/modules/subscription`).**
 Settings' **Subscription** part (under the person's name) reads `GET /v1/subscription`: Free with See KWAZO Pro; KWAZO Pro
-Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); a member of a business only "Included with {business}", never set against KWAZO Pro. The KWAZO Pro page lists
+Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); a member of a business only "Included with {business}", never set against KWAZO Pro; somebody with a renewing plan of their own at a business whose own plan is not ending also reads "{business} includes KWAZO for its members. Your own plan renews until you cancel it." (41n). The KWAZO Pro page lists
 Kd's seven lines, Monthly and Yearly (the store's own prices; nothing picked until one is tapped), Continue through Google
 Play's box and Restore purchases, on one screen. RevenueCat's package (react-native-purchases 11.1.0) is started only for
 a person who opened the page on that phone, by their store id (21e-v: a random one the server makes for RevenueCat alone,
@@ -427,19 +427,29 @@ purchase physical goods or services that will be consumed outside of the app, yo
 in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry."* A live online class (17g),
 joined from the app with a pack or membership bought there, is not that: 3.1.3(d), *"One-to-few and one-to-many real-time
 services must use in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), narrowed by him the same evening
-(`rulings/2026-12-16-41l-ii.md`). **As built (41l-ii):** on an iPhone, at a business outside the US, a membership or pack
+(`rulings/2026-12-16-41l-ii.md`). **As built (41l-ii; in every country since 41n, 2026-12-30):** on an iPhone, a membership or pack
 that can book an online class on the timetable (a class not ended, or a time slot still running, of a class type it
 includes; a gym-floor membership books the open-gym ones) reads, and where Buy was it says "Not available for purchase in
 the app."; its bills say "Payment is not available in the app." where Pay now was; its cancel box says what is still owed
 without where to pay it. Where a card saved now would pay for it (the member's or a member's they pay for; it renews on
 the card, or has a bill still open, whatever became of the membership), no card is added or updated in the app ("Cards cannot be added in the app."; Buy's card step says "Payment is not available in the
 app."); Buy's "you owe" says "It must be paid before you buy this."; and an online class's refusal names no front desk.
-Nothing more is said. The business's website tells such a member to buy it in the app on Android, or at the front desk. Fees, which buy nothing, are paid as before; so is everything else, at a US
-business, and on Android. The iPhone asks with `iphone=true` and the server marks what is kept out (`notOnIphone`,
+Nothing more is said. The business's website tells such a member to buy it in the app on Android, or at the front desk. Fees, which buy nothing, are paid as before; so is everything else, and
+everything on Android. The iPhone asks with `iphone=true` and the server marks what is kept out (`notOnIphone`,
 `packages/shared/src/iphoneSales.ts`), so a phone built before reads as it did. The console says it under Online class at a
-business in a Square country outside the US.
+business in a Square country.
 A member's KWAZO Pro is bought by the business, not by the member; 41m's review notes say so, and that anybody may buy
 KWAZO Pro in the app through Apple. Read 2026-12-16 at developer.apple.com/app-store/review/guidelines.
+
+**As built (ROADMAP Stage 5 41n, 2026-12-30; Kd's design, `rulings/2026-12-30-41n.md`): AI Photo Analysis.** Apple's
+5.1.2(i): *"You must clearly disclose where personal data will be shared with third parties, including with third-party AI,
+and obtain explicit permission before doing so."* The first photo a person takes or picks that would go to OpenAI stays on
+the phone, and under it stand what it is shared for, the button that agrees and goes on, and Cancel, which sends nothing.
+Two uses, each with its own sentence and its own yes, asked once (Kd, 2026-12-31): a meal or a label, "Photos are shared with
+OpenAI for food recognition.", Agree & Analyse; their own photo or a post's, "Photos are shared with OpenAI for content
+moderation. Nudity and offensive content are not allowed.", Agree & Save or Agree & Post. Settings' AI Photo Analysis has a
+switch for each, which says while off what turning it on shares. The server keeps the answers (`users.ai_food_photos_allowed`, `users.ai_community_photos_allowed`, each
+change in `consent_log`) and refuses every photo without its own (403 `ai_photos_not_agreed`) before a scan is used, and asks again just before each photo goes. A camera that takes a photo asks with the phone's own box as it opens; our page is for after a no.
 
 **As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
 the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back

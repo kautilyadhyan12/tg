@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ImageManipulator } from "expo-image-manipulator";
-import { MY_PICTURE_PATH, PERSON_PICTURE_MAX_BYTES, PERSON_PICTURE_SEND_SIDE, PHOTOS_DAY_FULL, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF, PICTURE_CHANGED, myPictureResponseSchema, type MyPictureResponse } from "@app/shared";
+import { AI_PHOTOS_NOT_AGREED, MY_PICTURE_PATH, PERSON_PICTURE_MAX_BYTES, PERSON_PICTURE_SEND_SIDE, PHOTOS_DAY_FULL, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF, PICTURE_CHANGED, myPictureResponseSchema, type MyPictureResponse } from "@app/shared";
 import type { Session } from "../../session/session";
 import { useSession } from "../../session/SessionProvider";
 import { askPicturesAgain } from "./personPictures";
@@ -81,10 +81,10 @@ export async function drawnForCircle(uri: string): Promise<PostPhotoReading> {
 
 /** `waiting`: it is with the staff of a business of theirs, who have not allowed it yet (44e). `next`: what the person can do
  *  about one that did not go: send it again (`anew`: as a new photo, their own having been removed or changed since this one was
- *  first sent), ask the staff about one the check refused, or only choose another. */
+ *  first sent), ask the staff about one the check refused, agree to it being shared for that check (41n), or only choose another. */
 export type PictureSaved = { ok: true; waiting: boolean } | { ok: false; words: string; next: Next };
-type Next = "again" | "anew" | "ask" | "another";
-const NEXT: Partial<Record<string, Next>> = { [PHOTO_REFUSED]: "ask", [PHOTO_REFUSED_NO_STAFF]: "another", [PHOTOS_DAY_FULL]: "another", [PICTURE_CHANGED]: "anew" };
+type Next = "again" | "anew" | "ask" | "agree" | "another";
+const NEXT: Partial<Record<string, Next>> = { [AI_PHOTOS_NOT_AGREED]: "agree", [PHOTO_REFUSED]: "ask", [PHOTO_REFUSED_NO_STAFF]: "another", [PHOTOS_DAY_FULL]: "another", [PICTURE_CHANGED]: "anew" };
 /** The server checks a photo before it answers, twice where the check blinks. */
 const CHECK_WAIT_MS = 30_000;
 const NOT_SAVED = "Can't connect. Check your internet and try again.";

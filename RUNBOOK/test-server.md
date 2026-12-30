@@ -206,7 +206,11 @@ key, or one OpenAI refuses, no member can add a photo: they read "Try again in a
 
 **Once, on the first version with 44e** (owed until then): photos members added before it were never checked. After the
 switch: `$C exec api node --import tsx src/modules/orgs/photoCheck/checkOldPhotos.ts`. It changes nothing and prints ids only.
-"fine" and nothing else is done; for one it names, tell Kd, and it is removed on that business's Updates page.
+"fine" and nothing else is done; for one it names, tell Kd, and it is removed on that business's Updates page. Since 41n a
+photo whose person has not agreed to AI Photo Analysis is not sent, and is named "not agreed": look at it on that page.
+
+**On the first version with 41n** the server refuses every photo of somebody who has not agreed, and only an app of that
+version or later can ask them: put both apps out the same day. An older app says "Photo scanning didn't work. Try again."
 
 - **Make it with no expiry**: on platform.openai.com, API keys, Create new secret key, and leave its
   expiry at "Never". The first key had a 30-day life, expired on 27 Nov 2026, and every photo scan

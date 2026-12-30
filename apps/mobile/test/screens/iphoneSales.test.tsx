@@ -16,7 +16,7 @@ import { DAY_TYPE, GOLD_TYPE, PACK_ID, PACK_TYPE, lineOf } from "../forSaleLines
 // (`iphone=true`); the server marks them only then. A marked line reads, and where Buy and Pay were it says it is not
 // available in the app, and nothing more. Android never asks, and buys and pays as it always did.
 //
-// The worst thing: a member outside the United States buys, in the iPhone app through Square, a pack that books a live
+// The worst thing: a member buys, in the iPhone app through Square, a pack that books a live
 // online class, and Apple takes the app away from every member; or a line nothing keeps out is refused.
 
 // The app coming to the front, said by the test. Kept for the whole file: put back mid-file, a spy breaks every later render.

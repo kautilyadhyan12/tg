@@ -114,12 +114,31 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   must include links to your Terms of Use and Privacy Policy."* The KWAZO Pro page has both; the listing gets the Privacy
   Policy address in its own field and the Terms of Use address (`https://getkwazo.com/terms`) in the description or the
   EULA field.
-- The review notes say that a member of a business has KWAZO Pro through the business's own plan, which the business buys
-  on KWAZO's website, and that anybody may buy KWAZO Pro in the app through Apple.
+- **The notes give each part a reviewer could refuse with Apple's rule beside it, in Apple's words** (Kd, 2026-12-30,
+  `rulings/2026-12-30-41n.md`). Read again on the day; as read on 2026-12-30 (the guidelines of 16 October 2026):
+
+  | Part | Rule |
+  |---|---|
+  | KWAZO Pro and extra scans are sold to a person only through Apple (Settings → Subscription → See KWAZO Pro) | 3.1.1 |
+  | A business buys its plan on the website and its members use what it bought; a member is never asked to pay KWAZO and is sent nowhere to | 3.1.3(b) and 3.1.3(c), both quoted whole, (b) first: neither fits word for word ("they have acquired"; "only", "employees or students") |
+  | Members pay their business by card, for what is used there; the test card's number is given | 3.1.3(e) |
+  | What books a live online class is not sold in the iPhone app, in any country | 3.1.3(d) |
+  | A photo goes to OpenAI only after Agree, under the photo (41n) | 5.1.2(i) |
+  | Sign in with Apple; Delete account; Report, Block, the words filter and the photo check | 4.8; 5.1.1(v); 1.2 |
+  | Apple Health is read only, never for advertising; the locked screen is for a run alone | 5.1.3; 2.5.4 |
+
+- **Three sign-ins, each with its code in the notes** (Apple: *"include it in the Notes field in advance"*): a person with no
+  business and no plan, who can buy and restore; a member of the Demo Gym with everything filled; a former member, whose
+  access has ended. The server knows one such address today (`REVIEW_EMAIL`, `REVIEW_CODE`); the others are 41m's. The Demo Gym's free trial ends 28 February 2027 and
+  must outlast the review; its card payments are in Square's test mode.
+- No video is asked for up front: only *"apps with required hardware must provide a video"*, and the heart rate strap is
+  optional. The notes say so. They also list the outside services by name, OpenAI among them, and the iPhones tested.
+- The page names no other company and no price in its name, subtitle or pictures (2.3.7, 2.3.10). One look on an iPad first
+  (2.4.1): the iPhone walk has none.
 - Online classes (41l's round one, H1): a business's live online class is joined from the app with a pack or membership
   the member buys in the app through Square; Apple, 3.1.3(d): *"One-to-few and one-to-many real-time services must use
   in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`, narrowed in `rulings/2026-12-16-41l-ii.md`), built by
-  41l-ii: on an iPhone, at a business outside the US, a membership or pack that can book an online class on the timetable
+  41l-ii, in every country since 41n: on an iPhone, a membership or pack that can book an online class on the timetable
   says "Not available for purchase in the app." where Buy was, and its bills "Payment is not available in the app." where
   Pay now was; the review notes can say so. The server with 41l-ii goes on the online server before an iPhone build that
   carries it (41k-iv's update does): an older server refuses the iPhone's `iphone=true` on the price list.

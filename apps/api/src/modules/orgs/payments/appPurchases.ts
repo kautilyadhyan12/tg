@@ -22,7 +22,6 @@ import {
   appPurchaseResponseSchema,
   cardName,
   formatMinor,
-  iphoneKeepsOnlineOut,
   type AppPaymentCloseResponse,
   type AppPurchase,
   type AppPurchaseRequest,
@@ -203,7 +202,7 @@ async function refusalOn(
   if (outcome.kind === "owed" && iphone) {
     const gym = await repo.readGym(deps.sql, gymId);
     const now = deps.now();
-    if (gym !== null && iphoneKeepsOnlineOut(gym.country) && (await owesForOnline(deps.sql, gymId, outcome.entryId, now, dayInTz(now, gym.timezone)))) {
+    if (gym !== null && (await owesForOnline(deps.sql, gymId, outcome.entryId, now, dayInTz(now, gym.timezone)))) {
       throw new OrgsError(409, "app_purchase_owed", APP_PURCHASE_WORDS.owed_iphone(formatMinor(outcome.amountMinor, outcome.currency), gymName));
     }
   }

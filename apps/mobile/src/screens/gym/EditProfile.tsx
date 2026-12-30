@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Image, Keyboard, StyleSheet, View } from "react-native";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import { displayNameSchema, leaderboardVisibilitySchema, myOrgsResponseSchema, userProfileResponseSchema } from "@app/shared";
+import { AI_PHOTOS_NOT_AGREED, displayNameSchema, leaderboardVisibilitySchema, myOrgsResponseSchema, userProfileResponseSchema } from "@app/shared";
 import { Button } from "../../look/Button";
 import { colours } from "../../look/colours";
 import { Field } from "../../look/Field";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { AskAiPhotos, mayShareAiPhotos, turnedOffElsewhere } from "../aiPhotos";
 import { OptionRow } from "./ByLine";
 import { newRequestKey } from "./classesView";
 import { drawnForCircle, removeMyPicture, sendPicture, useMyPicture } from "./myPicture";
@@ -18,7 +19,8 @@ import { initialsOf } from "./ptView";
 
 // Edit profile (38b, Kd's drawing of 2026-12-26): the person's own photo (44d, 44e) and name in one box with one Save. A photo
 // taken or chosen is shown in the circle and kept here; nothing goes to the server before Save. What did not save is said
-// here, with the photo kept to be sent again, or sent to the staff where the check refused it.
+// here, with the photo kept to be sent again, or sent to the staff where the check refused it. Somebody who has not agreed to
+// share photos is asked here, under the photo, before anything of this Save goes (41n).
 
 /** Who sees what, for somebody who belongs to a place; nobody else has anyone to be seen by. Staff see more than members
  *  do (Settings, "What the place can see"), so each has its own true sentence. */
@@ -63,6 +65,10 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
   const [seen, setSeen] = useState<{ belongs: boolean; training: TrainingSeen } | null>(null);
   const [asked, setAsked] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  /** The photo waits for Agree (41n): the Save it goes on with, as it was pressed. */
+  const [agreeing, setAgreeing] = useState<{ askStaff: boolean } | null>(null);
+  /** Their yes is being saved: the box is held as it is, as while it is saved. */
+  const [agreeBusy, setAgreeBusy] = useState(false);
   const live = useRef(false);
   useEffect(() => {
     live.current = open;
@@ -77,6 +83,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     setSeen(null);
     setAsked(false);
     setLeaving(false);
+    setAgreeing(null);
     // Whether anybody sees them, and what: read as it opens, and until both answer nothing is claimed.
     void Promise.all([
       session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema),
@@ -138,6 +145,17 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     setPhotoFailed(null);
     setNameSaved(false);
     setLeaving(false);
+    setAgreeing(null);
+    if (picked.kind === "new" && (!canAsk || askStaff)) {
+      const may = await mayShareAiPhotos(session, me, "community");
+      if (!live.current) return;
+      if (may !== "yes") {
+        setBusy(false);
+        if (may === "no") setAgreeing({ askStaff });
+        else setPhotoFailed(NO_ANSWER);
+        return;
+      }
+    }
     if (nameChanged) {
       const answer = await session.signedIn({ method: "PATCH", path: "/v1/users/me", body: { displayName: typed.data } }, userProfileResponseSchema);
       if (!live.current) return;
@@ -173,6 +191,11 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     }
     // The name went before the photo: where the photo did not go, the name is still said to be saved.
     setNameSaved(nameChanged);
+    if (saved.next === "agree") {
+      turnedOffElsewhere(session, AI_PHOTOS_NOT_AGREED);
+      setAgreeing({ askStaff });
+      return;
+    }
     if (saved.next === "ask" && picked.kind === "new") {
       setPicked({ ...picked, refused: saved.words });
       return;
@@ -183,9 +206,10 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
   };
 
   const close = () => {
-    if (busy) return;
+    if (busy || agreeBusy) return;
     // The keyboard goes, so the three answers are not under it.
     Keyboard.dismiss();
+    setAgreeing(null);
     if (dirty && !leaving) setLeaving(true);
     else onClose();
   };
@@ -216,12 +240,12 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
               label={shows === null ? "Add a photo" : "Change photo"}
               kind="link"
               style={styles.centred}
-              disabled={busy}
+              disabled={busy || agreeBusy}
               onPress={() => {
                 setChoosing((was) => !was);
               }}
             />
-            {!choosing ? null : (
+            {!choosing || agreeBusy ? null : (
               <View testID="photo-options" style={styles.options}>
                 <OptionRow
                   first
@@ -259,7 +283,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
           }}
           name
           maxLength={100}
-          disabled={busy}
+          disabled={busy || agreeBusy}
         />
         {typed.success ? null : (
           <Txt kind="small" colour="badText">
@@ -296,7 +320,19 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
             <Txt kind="small">{ASKING}</Txt>
           </View>
         )}
-        {leaving ? (
+        {agreeing !== null && picked.kind === "new" ? (
+          <AskAiPhotos
+            use="community"
+            agree="Agree & Save"
+            onBusy={setAgreeBusy}
+            onAgreed={() => void save(agreeing.askStaff)}
+            onCancel={() => {
+              // Their photo is as it was; a name they typed is still here to save.
+              setAgreeing(null);
+              setPicked({ kind: "same" });
+            }}
+          />
+        ) : leaving ? (
           <View testID="edit-leaving" style={styles.failed}>
             <Txt kind="strong">Save your changes?</Txt>
             <Button label="Save" wide busy={busy} disabled={!canSave} onPress={() => void save(false)} />

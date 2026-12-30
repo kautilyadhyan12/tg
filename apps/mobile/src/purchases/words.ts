@@ -123,6 +123,14 @@ export interface SubscriptionLines {
   action: { kind: "see_pro" } | ({ kind: "manage" } & ManageAction) | null;
 }
 
+/** For somebody paying for themselves whose business pays for its members too (41n; Kd, 2026-12-31): said, so that nobody goes
+ *  on paying unaware. Not for a plan already cancelled, nor for a business whose own may end (`mayEnd`). */
+export function alsoIncludedLine(view: SubscriptionView): string | null {
+  const paying = view.businesses.filter((b) => b.mayEnd !== true).map((b) => b.name);
+  if (view.own?.renews !== true || paying.length === 0) return null;
+  return `${namesLine(paying)} ${paying.length === 1 ? "includes KWAZO for its" : "include KWAZO for their"} members. Your own plan renews until you cancel it.`;
+}
+
 /** Settings' Subscription part. A person who pays for themselves is told about their own plan; a member of a business
  *  without one, only that the business includes the app, never set against KWAZO Pro (Kd, 2026-12-13). */
 export function subscriptionLines(view: SubscriptionView): SubscriptionLines {
@@ -136,7 +144,8 @@ export function subscriptionLines(view: SubscriptionView): SubscriptionLines {
   const day = own.periodEnd === null ? null : dayText(own.periodEnd);
   const date = day === null ? null : { label: own.renews ? ("Renews" as const) : ("Ends" as const), value: day };
   const plan = planWords(own);
-  if (own.from === "elsewhere") return { plan, date, problem: null, note: "Managed where you bought it.", action: null };
+  const also = alsoIncludedLine(view);
+  if (own.from === "elsewhere") return { plan, date, problem: null, note: [also, "Managed where you bought it."].filter((line) => line !== null).join(" "), action: null };
   const store = STORE_NAME[own.from];
   const url = MANAGE_URL[own.from];
   if (own.status === "past_due") {
@@ -144,11 +153,11 @@ export function subscriptionLines(view: SubscriptionView): SubscriptionLines {
       plan,
       date: null,
       problem: `${capital(store)} couldn’t take your last payment. Update it to keep ${PRO}.`,
-      note: null,
+      note: also,
       action: { kind: "manage", label: `Fix in ${store}`, url },
     };
   }
-  return { plan, date, problem: null, note: null, action: { kind: "manage", label: `Manage in ${store}`, url } };
+  return { plan, date, problem: null, note: also, action: { kind: "manage", label: `Manage in ${store}`, url } };
 }
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);

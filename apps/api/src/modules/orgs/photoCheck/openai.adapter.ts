@@ -56,8 +56,9 @@ async function ask(apiKey: string, photo: { bytes: Uint8Array; contentType: stri
 
 export function createOpenAiPhotoCheck(apiKey: string, deps: PhotoCheckDeps, fetchImpl: typeof fetch = fetch): PhotoCheck {
   return {
-    async check(photo): Promise<PhotoAnswer> {
+    async check(photo, mayStill): Promise<PhotoAnswer> {
       for (let go = 1; ; go++) {
+        if (!(await mayStill())) return "not_agreed";
         const tried = await ask(apiKey, photo, fetchImpl);
         if ("answer" in tried) return tried.answer;
         if (tried.kind === "again" && go < TRIES) continue;
