@@ -63,6 +63,8 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   email_changes: (sql, u) =>
     sql<Row[]>`SELECT * FROM email_changes WHERE user_id = ${u} ORDER BY created_at, id`,
+  person_blocks: (sql, u) =>
+    sql<Row[]>`SELECT reason, blocked_at, ended_at FROM person_blocks WHERE user_id = ${u} ORDER BY blocked_at, id`,
 
   member_label_foods: (sql, u) =>
     sql<Row[]>`SELECT * FROM member_label_foods WHERE user_id = ${u} ORDER BY created_at, id`,

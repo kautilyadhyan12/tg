@@ -1128,8 +1128,11 @@ describe("a meal shows two of its foods (Kd, 2026-11-14)", () => {
 
 describe("See all only where a food is hidden (32c-i, the re-check's Low)", () => {
   it("a meal whose third food waits to send shows all three and no See all", async () => {
+    // Earlier today, at whatever hour this runs: a share of the day so far, never a minute still to come, which just after
+    // midnight put a saved food after the one added now.
     const now = new Date();
-    const at = (m: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, m).toISOString();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const at = (m: number) => new Date(midnight + ((now.getTime() - midnight) * m) / 60).toISOString();
     const meals = [
       savedMeal("11111111-1111-4111-8111-111111111121", { mealName: "Oats one", takenAt: at(10), mealType: "breakfast" }),
       savedMeal("11111111-1111-4111-8111-111111111122", { mealName: "Oats two", takenAt: at(20), mealType: "breakfast" }),

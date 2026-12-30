@@ -38,6 +38,8 @@ export const DIRECT_DELETE_TABLES = [
   // Each Change email, kept for the 14 days its Undo link works (migration 0218): the person's own
   // addresses, deleted and exported (the link's hash and the note's tries are left out of the export).
   "email_changes",
+  // Each time Kd blocked the person (migration 0305, 14e), with his own note: deleted; exported without the note, which is his.
+  "person_blocks",
   "user_dishware", // §5.2 "dishware"
   // Foods the person kept from a pack's label (ROADMAP Stage 5 33b-iii-c): their own record, deleted and exported.
   "member_label_foods",
@@ -766,6 +768,10 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // record of a purchase, linked to the tombstone; nothing in it names the person. It IS in the export (export.ts).
   "scan_packs",
   "exercise_definitions", // exercise_definitions.published_by
+  // blocked_sign_ins (0305, 14e): written BY the purge of somebody Kd had blocked, so that the same address, Google account or
+  // Apple Account starts no new account: a hash of each, with no user link, gone BLOCKED_SIGN_IN_KEEP_DAYS after the deletion
+  // (`repo.deleteExpiredBlockedSignIns`).
+  "blocked_sign_ins",
   // The consent log (migration 0025): KEPT past Day 14 on the audit_log
   // footing — it is the proof a disclaimer was tapped, and a row holds only the
   // link to the tombstone, a screen name, a wording version, the words shown

@@ -13,6 +13,9 @@ vi.mock('../../api/adminApi', () => ({
     lock: vi.fn(),
     people: vi.fn(),
     peopleSummary: vi.fn(),
+    blockPerson: vi.fn(),
+    unblockPerson: vi.fn(),
+    liftKeptBlock: vi.fn(),
     changes: vi.fn(),
     personDays: vi.fn(),
     day: vi.fn(),
@@ -48,6 +51,10 @@ const person = (name, over = {}) => ({
   gyms: [],
   mealScans: { window: 'month', limit: 3 },
   routePlans: { window: 'month', limit: 2 },
+  block: null,
+  owns: [],
+  emailProved: true,
+  you: false,
   ...over,
 });
 const asha = person('Asha', { id: 'a1' });
@@ -72,7 +79,7 @@ beforeEach(() => {
   vi.mocked(adminService.door).mockResolvedValue(OPEN);
   vi.mocked(adminService.reports).mockResolvedValue({ reports: [], more: false });
   vi.mocked(adminService.people).mockResolvedValue({ people: [asha, ben, chen], next: null });
-  vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, aiCostMicro: 4123456 });
+  vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, blocked: 0, aiCostMicro: 4123456 });
 });
 afterEach(() => {
   cleanup();
@@ -380,10 +387,10 @@ describe('the admin page', () => {
     await within(table).findByText('Asha');
     const rows = within(table).getAllByRole('row');
     expect(rows.map((r) => r.textContent)).toEqual([
-      'NameEmailSigned upLast seenPlanMeal scansRoute plansDays',
-      'Ashaasha@gmail.com8 Nov 2026Not recordedFree3 a month2 a monthDays',
-      'Benben@gmail.com8 Nov 2026Not recordedCovered by Iron Gym15 a day2 a monthDays',
-      'Chenchen@gmail.com8 Nov 2026Not recordedPro, paid monthly on Google Play, renews 14 Jan 202715 a day2 a monthDays',
+      'NameEmailSigned upLast seenPlanMeal scansRoute plansDays and Block',
+      'Ashaasha@gmail.com8 Nov 2026Not recordedFree3 a month2 a monthDaysBlock',
+      'Benben@gmail.com8 Nov 2026Not recordedCovered by Iron Gym15 a day2 a monthDaysBlock',
+      'Chenchen@gmail.com8 Nov 2026Not recordedPro, paid monthly on Google Play, renews 14 Jan 202715 a day2 a monthDaysBlock',
     ]);
   });
 
@@ -409,14 +416,14 @@ describe('the admin page', () => {
 describe('how each person has the app (14c)', () => {
   it('above the list: how many have the app each way, and the AI cost; pressing one shows only those people', async () => {
     draw();
-    const group = await screen.findByRole('group', { name: 'Show people by plan' }, SLOW);
+    const group = await screen.findByRole('group', { name: 'Show people' }, SLOW);
     await within(group).findByTestId('count-everyone');
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Everyone1,240', 'Paying12', 'Covered by a business800', 'Free425']);
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Everyone1,240', 'Paying12', 'Covered by a business800', 'Free425', 'Blocked0']);
     expect(screen.getByText('AI cost this month:').textContent).toBe('AI cost this month: $4.12');
     expect(adminService.peopleSummary).toHaveBeenCalledWith({ zone: myZone() });
     vi.mocked(adminService.people).mockResolvedValue({ people: [chen], next: null });
     fireEvent.click(within(group).getByRole('button', { name: /^Paying/ }));
-    await waitFor(() => expect(adminService.people).toHaveBeenLastCalledWith({ search: '', plan: 'paying' }));
+    await waitFor(() => expect(adminService.people).toHaveBeenLastCalledWith({ search: '', show: 'paying' }));
     await waitFor(() => expect(screen.queryByText('Asha')).toBeNull());
     expect(within(group).getByRole('button', { name: /^Paying/ }).getAttribute('aria-pressed')).toBe('true');
     // Nobody of a kind says so.
@@ -426,16 +433,16 @@ describe('how each person has the app (14c)', () => {
   });
 
   it('Test purchases is there once somebody has one, and lists them', async () => {
-    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 2, business: 800, free: 423, aiCostMicro: 0 });
+    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 2, business: 800, free: 423, blocked: 0, aiCostMicro: 0 });
     draw();
     const chip = await screen.findByRole('button', { name: /^Test purchases/ }, SLOW);
     expect(chip.textContent).toBe('Test purchases2');
     vi.mocked(adminService.people).mockResolvedValue({ people: [{ ...chen, own: { ...chen.own, test: true } }], next: null });
     // The last one goes while he is looking at them: the button he pressed stays.
-    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, aiCostMicro: 0 });
+    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, blocked: 0, aiCostMicro: 0 });
     fireEvent.click(chip);
     expect(await screen.findByText('Pro, a test purchase on Google Play')).toBeTruthy();
-    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', plan: 'test' });
+    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', show: 'test' });
     expect(screen.getByRole('button', { name: /^Test purchases/ }).getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -446,10 +453,10 @@ describe('how each person has the app (14c)', () => {
     const page = (names, next) => ({ people: names.map((name) => person(name, { id: name })), next });
     let late;
     let paying;
-    vi.mocked(adminService.people).mockImplementation(({ plan = null, after = null } = {}) => {
+    vi.mocked(adminService.people).mockImplementation(({ show = null, after = null } = {}) => {
       if (after === 'everyone-2') return new Promise((r) => (late = r));
       if (after === 'paying-2') return Promise.resolve(page(['PayerTwo'], null));
-      if (plan === 'paying') return new Promise((r) => (paying = r));
+      if (show === 'paying') return new Promise((r) => (paying = r));
       return Promise.resolve(page(['FreeNew'], 'everyone-2'));
     });
     draw();
@@ -470,7 +477,7 @@ describe('how each person has the app (14c)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     await screen.findByText('PayerTwo');
     expect(rowTexts(screen.getByRole('table')).map((r) => r[0])).toEqual(['PayerOne', 'PayerTwo']);
-    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', plan: 'paying', after: 'paying-2' });
+    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', show: 'paying', after: 'paying-2' });
   });
 
   it('nothing on the page gives a person anything: no tick, no number, no Pro (Kd, 2026-12-29)', async () => {
