@@ -837,6 +837,34 @@ export async function insertConsent(
   return rows[0] === undefined ? null : toConsent(rows[0]);
 }
 
+/** Whether the person agrees, now, to their photos going to OpenAI (41n). Every photo is asked this before it is sent. */
+export async function aiPhotosAllowed(sql: SqlOrTx, userId: string): Promise<boolean> {
+  const rows = await sql`SELECT 1 FROM users WHERE id = ${userId} AND status = 'active' AND ai_photos_allowed`;
+  return rows.length > 0;
+}
+
+/** AI Photo Analysis agreed to or turned off, and the row that says so, in one step with the users row held, so the same
+ *  press sent twice, or two at once, change and record it once. Null = not active. */
+export async function setAiPhotos(
+  sql: Sql,
+  userId: string,
+  allowed: boolean,
+  record: { purpose: "ai_photos" | "ai_photos_off"; wordingVersion: string; wording: string; appVersion: string },
+): Promise<boolean | null> {
+  return await sql.begin(async (tx) => {
+    const [row] = await tx<{ ai_photos_allowed: boolean }[]>`
+      SELECT ai_photos_allowed FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+    if (row === undefined) return null;
+    if (row.ai_photos_allowed === allowed) return allowed;
+    await tx`UPDATE users SET ai_photos_allowed = ${allowed} WHERE id = ${userId}`;
+    // The moment it was changed, not when a step that waited its turn began: the record reads in order.
+    await tx`
+      INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version, recorded_at)
+      VALUES (${userId}, ${record.purpose}, ${record.wordingVersion}, ${record.wording}, ${record.appVersion}, clock_timestamp())`;
+    return allowed;
+  });
+}
+
 /** The person's own consents, newest first, bounded (a tap is rare; the cap
  *  only keeps a runaway client from making this read unbounded) — with the
  *  count of ALL their rows, so the caller can say when the list is short. */

@@ -14,6 +14,7 @@ import { packagedSearchText } from "../src/modules/nutrition/packagedRows.js";
 import type { VisionEvidence } from "@app/shared";
 import type { VisionProvider, VisionResult } from "../src/modules/nutrition/vision.adapter.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -77,6 +78,7 @@ d("the food search reads our own copy", () => {
     await sql`DELETE FROM users WHERE email = ${email}`;
     await app.inject({ method: "POST", url: "/v1/auth/register", headers: { "content-type": "application/json" }, payload: JSON.stringify({ email, password: PASSWORD, displayName: "Search A" }) });
     const login = await app.inject({ method: "POST", url: "/v1/auth/login", headers: { "content-type": "application/json" }, payload: JSON.stringify({ email, password: PASSWORD }) });
+    await allowAiPhotosByEmail(sql, email);
     cookie = login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
   }, 60_000);
 

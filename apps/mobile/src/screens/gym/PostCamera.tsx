@@ -3,6 +3,7 @@ import { Image, Linking, Platform, Pressable, StyleSheet, View } from "react-nat
 import { Modal } from "../../look/Modal";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { CAMERA_OFF } from "../../look/cameraWords";
+import { usePhonesQuestion } from "../../look/phonesQuestion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../look/Button";
 import { colours, orangeGradient, shadows, sizes } from "../../look/colours";
@@ -26,6 +27,7 @@ export function PostCamera({ open, onPhoto, onClose, why = "Take a photo to shar
 function Lens({ onPhoto, onClose, why, forPost }: { onPhoto: (uri: string) => void; onClose: () => void; why: string; forPost: boolean }) {
   const insets = useSafeAreaInsets();
   const [permission, ask] = useCameraPermissions();
+  const prompting = usePhonesQuestion(permission, ask);
   const lens = useRef<CameraView | null>(null);
   const [ready, setReady] = useState(false);
   const [taking, setTaking] = useState(false);
@@ -70,7 +72,7 @@ function Lens({ onPhoto, onClose, why, forPost }: { onPhoto: (uri: string) => vo
             setFailed("The camera couldn't start. Choose a photo instead.");
           }}
         />
-      ) : (
+      ) : prompting ? null : (
         <View style={[styles.allow, forPost ? styles.allowMiddle : { paddingTop: insets.top + 80 }]}>
           {forPost ? <Image source={pictures.topupdates} resizeMode="contain" accessible={false} style={styles.sticker} /> : <Icon name="camera" size={34} colour="orange" />}
           <Txt kind="h2" style={styles.centre}>

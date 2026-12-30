@@ -241,9 +241,10 @@ export const recordConsentRequestSchema = z
 export type RecordConsentRequest = z.infer<typeof recordConsentRequestSchema>;
 
 /** Every purpose a consent row may carry: the three notes above, which a screen records on
- *  its own, and Before you start's agreement to each document and a parent's agreement, which
- *  only Before you start's one request writes (appAge.ts). */
-export const consentLogPurposeSchema = z.enum([...consentPurposeSchema.options, "terms", "privacy", "parent"]);
+ *  its own; Before you start's agreement to each document and a parent's agreement, which
+ *  only Before you start's one request writes (appAge.ts); and AI Photo Analysis agreed to and
+ *  turned off, which only its own request writes (aiPhotos.ts). */
+export const consentLogPurposeSchema = z.enum([...consentPurposeSchema.options, "terms", "privacy", "parent", "ai_photos", "ai_photos_off"]);
 export type ConsentLogPurpose = z.infer<typeof consentLogPurposeSchema>;
 
 export const consentRecordSchema = z

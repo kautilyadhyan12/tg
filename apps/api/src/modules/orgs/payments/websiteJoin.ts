@@ -19,7 +19,6 @@ import {
   MEMBER_LIST_MAX_NAME_CHARS,
   WEBSITE_JOIN_WORDS,
   formatMinor,
-  iphoneKeepsOnlineOut,
   websiteJoinPaymentResponseSchema,
   websiteJoinQuoteResponseSchema,
   type WebsiteJoinPayRequest,
@@ -219,9 +218,9 @@ function sameOr(row: pays.AppPayRow, body: WebsiteJoinPayRequest, email: string,
 /** "Buy this in the app", for a member the app already holds: on Android only, or at the front desk, for a line the iPhone
  *  app does not sell (41l-ii, `iphoneSales.ts`), and at the front desk for a line the app does not sell at all (Q4: the
  *  website's Online payment is its own), so nobody is sent to an app that will not sell it. */
-async function inAppWords(deps: Pick<WebsiteJoinDeps, "sql" | "now">, gym: { gymId: string; name: string; country: string | null }, typeId: string, today: string): Promise<string> {
+async function inAppWords(deps: Pick<WebsiteJoinDeps, "sql" | "now">, gym: { gymId: string; name: string }, typeId: string, today: string): Promise<string> {
   if ((await soldInAppLine(deps.sql, gym.gymId, typeId)) === null) return WEBSITE_JOIN_WORDS.in_app_desk(gym.name);
-  const notOnIphone = iphoneKeepsOnlineOut(gym.country) && (await typesBookingOnline(deps.sql, gym.gymId, [typeId], deps.now(), today)).has(typeId);
+  const notOnIphone = (await typesBookingOnline(deps.sql, gym.gymId, [typeId], deps.now(), today)).has(typeId);
   return notOnIphone ? WEBSITE_JOIN_WORDS.in_app_online(gym.name) : WEBSITE_JOIN_WORDS.in_app(gym.name);
 }
 

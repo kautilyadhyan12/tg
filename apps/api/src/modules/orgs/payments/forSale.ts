@@ -18,7 +18,7 @@
 // of the friend's gift. Codes that take nothing off are counted (`CodeTries`), so nobody tries a gym's codes one by one; once
 // too many were tried, a code is not looked at, and the list says so in words (round one, L2).
 //
-// An iPhone asks with `iphone` (41l-ii): at a business outside the United States, a line that can book an online class on
+// An iPhone asks with `iphone` (41l-ii): a line that can book an online class on
 // the timetable says Apple's rule keeps it out of the app (`notOnIphone`, `iphoneSales.ts`). It is listed all the same.
 import {
   PROMO_CODE_WORDS,
@@ -27,7 +27,6 @@ import {
   discountFits,
   forSaleResponseSchema,
   forSaleWorked,
-  iphoneKeepsOnlineOut,
   promoCodeFrom,
   promoFits,
   promoRefusalWords,
@@ -202,12 +201,12 @@ export async function readForSale(
   const applied = items.some((i) => i.firstPayment.promo !== null);
   if (typed !== null && applied) await typed.tries.giveBack();
   const worded = usable !== null && applied ? items.map((i) => (i.firstPayment.promo === null ? { ...i, promoWords: PROMO_CODE_WORDS.not_for(i.name) } : i)) : items;
-  // Apple's rule on an iPhone (41l-ii): asked only by an iPhone, and only outside the United States.
-  const keptOut = iphone && iphoneKeepsOnlineOut(gym.country) ? await typesBookingOnline(deps.sql, gymId, worded.map((i) => i.typeId), deps.now(), today) : new Set<string>();
+  // Apple's rule on an iPhone (41l-ii): asked only by an iPhone.
+  const keptOut = iphone ? await typesBookingOnline(deps.sql, gymId, worded.map((i) => i.typeId), deps.now(), today) : new Set<string>();
   const shown = worded.map((i): ForSaleLine => (keptOut.has(i.typeId) ? { ...i, notOnIphone: true } : i));
   // And a card saved now on their own record would pay for what books an online class: Buy offers no Add or Update card.
   const cardKeptOff =
-    iphone && record === "own" && reader.entryId !== null && shown.some((i) => i.repeats) && (await cardKeptOffIphone(deps.sql, gymId, reader.entryId, gym.country, deps.now(), today));
+    iphone && record === "own" && reader.entryId !== null && shown.some((i) => i.repeats) && (await cardKeptOffIphone(deps.sql, gymId, reader.entryId, deps.now(), today));
   const promo =
     typed === null
       ? null

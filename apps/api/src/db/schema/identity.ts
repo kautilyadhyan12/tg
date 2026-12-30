@@ -50,6 +50,8 @@ export const users = pgTable(
     timezone: text("timezone"), // recaps only; quotas stay UTC (v1)
     // 0266 (14e-i): given once on Before you start, never changed in the app; the age is worked out from it.
     dateOfBirth: date("date_of_birth"),
+    // 0309 (41n): AI Photo Analysis: the person agrees, now, to their photos going to OpenAI. `consent_log` keeps each change.
+    aiPhotosAllowed: boolean("ai_photos_allowed").notNull().default(false),
     // Body weight is NOT here: it lives only in body_measurements (RULINGS
     // 2026-09-10; the cache column was dropped by migration 0027).
     status: text("status").notNull().default("active"),
@@ -471,7 +473,7 @@ export const consentLog = pgTable(
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("consent_log_purpose_check", sql`${t.purpose} IN ('sign_up','health_step','plan_screen','terms','privacy','parent')`),
+    check("consent_log_purpose_check", sql`${t.purpose} IN ('sign_up','health_step','plan_screen','terms','privacy','parent','ai_photos','ai_photos_off')`),
     index("consent_log_user_recorded_idx").on(t.userId, t.recordedAt.desc()),
   ],
 );

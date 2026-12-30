@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  AI_PHOTOS_WORDS,
   BACKUP_MOST_DAYS,
   KEPT_AFTER_DELETION,
   KWAZO_IS,
@@ -627,6 +628,18 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(OUTSIDE_SERVICES.find((s) => s.id === "openai")?.gets).toContain("OpenAI does not retain these photographs");
   });
 
+  it("OpenAI gets a photo only with its person's permission: the policy, the list of services and Washington's page say so, and how to withdraw it", () => {
+    // What makes it true is run in `aiPhotos.routes.test.ts`: each route that sends a photo, with and without a yes.
+    const meals = clauseText(privacyPolicy(), "3.8");
+    expect(meals).toContain("KWAZO shares your photographs with OpenAI only with your permission. The Application asks you the first time, under the photograph, before it is sent.");
+    expect(meals).toContain(`You can withdraw it at any time under ${AI_PHOTOS_WORDS.title} in Settings.`);
+    expect(clauseText(privacyPolicy(), "3.14")).toContain("If you have not given the permission described in Section 3.8, the photo is not checked and is not added.");
+    expect(clauseText(privacyPolicy(), "3.16")).toContain("give or withdraw the permission described in Section 3.8");
+    expect(clauseText(privacyPolicy(), "4.2")).toContain(`turning off ${AI_PHOTOS_WORDS.title} in Settings`);
+    expect(OUTSIDE_SERVICES.find((s) => s.id === "openai")?.gets).toMatch(/^Photographs only with the person's permission/);
+    expect(JSON.stringify(washingtonHealthDataPolicy().sections.find((s) => s.id === "shared"))).toContain("A photograph is sent to it only with your permission");
+  });
+
   it("an inactive business: the Privacy Policy gives the sweep's own months and notices", () => {
     const said = clauseText(privacyPolicy(), "8.4");
     expect(said).toContain(`for ${String(GONE_AFTER_MONTHS)} consecutive months`);
@@ -673,7 +686,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
     // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
     // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
-    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-30", hash: "4f9fadeb32a595df" });
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-31", hash: "e0126c6366dd8bf5" });
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {

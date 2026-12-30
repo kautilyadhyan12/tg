@@ -12,6 +12,7 @@ import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { VisionProviderError, type LabelReader } from "../src/modules/nutrition/vision.adapter.js";
 import { clearOldRemovedLabels } from "../src/modules/nutrition/labelRepo.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const real = JSON.parse(readFileSync(new URL("./fixtures/label-replies.json", import.meta.url), "utf8")) as { code: string; evidence: unknown }[];
 const replyFor = (code: string): LabelEvidence => labelEvidenceSchema.parse(real.find((r) => r.code === code)?.evidence);
@@ -60,6 +61,7 @@ d("a pack's label (real Postgres)", () => {
     const from = `198.51.100.${String(signIns)}`;
     await inject("POST", "/v1/auth/register", "", { email, password: PASSWORD, displayName: "Label fixture" }, from);
     const login = await inject("POST", "/v1/auth/login", "", { email, password: PASSWORD }, from);
+    await allowAiPhotosByEmail(sql, email);
     return login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
   };
   const read = (access = alice, retakeToken?: string) => inject("POST", "/v1/nutrition/labels/read", access, { imageBase64: MEAL_PHOTO, mimeType: "image/jpeg", ...(retakeToken === undefined ? {} : { retakeToken }) });

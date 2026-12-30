@@ -16,6 +16,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import type { VisionProvider } from "../src/modules/nutrition/vision.adapter.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -59,6 +60,7 @@ d("a food no list has, added with the person's own numbers (real Postgres)", () 
   const session = async (email: string): Promise<string> => {
     await inject("POST", "/v1/auth/register", "", { email, password: PASSWORD, displayName: "Own food fixture" });
     const login = await inject("POST", "/v1/auth/login", "", { email, password: PASSWORD });
+    await allowAiPhotosByEmail(sql, email);
     return login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
   };
   const clean = async (): Promise<void> => {

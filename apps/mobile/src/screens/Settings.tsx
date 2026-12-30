@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type RefObject } 
 import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import {
   ACCOUNT_UNDO_DAYS,
+  AI_PHOTOS_WORDS,
   authEmailSchema,
   changeEmailResponseSchema,
   CURRENT_PARENT_VERSION,
@@ -66,6 +67,7 @@ import { UNIT_OPTIONS } from "./setup/SetupScreens";
 import { setupPath } from "./setup/useSetupAnswers";
 import { RobotCheck } from "./RobotCheck";
 import { NO_ANSWER } from "./SignIn";
+import { AiPhotosSwitch, useAiPhotosSetting } from "./aiPhotos";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { CopyContext } from "./ThisCopy";
 import { subscriptionCheckSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
@@ -80,6 +82,7 @@ import { useProState } from "./pro/ProState";
 // code emailed to the account's own address; the undo is the link in the email that follows.
 // A gym's own owner deletes their account on the website where they manage the gym (19b-ii; Kd,
 // 2026-11-04): their box says so and opens the console's Your account page in the browser.
+// AI Photo Analysis (41n): whether the person's photos may go to OpenAI, asked first under their first photo.
 // Notifications (19d): one switch for each kind the app sends, saved on the account at once; off, the
 // server sends that kind to none of the person's phones. Android's own switch for the app is read too.
 
@@ -218,6 +221,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       <NotificationsPart push={push} setPush={setPush} saves={saves} places={memberOf} onAgain={() => { setPush({ kind: "loading" }); setPushTries((n) => n + 1); }} />
       <BoardsPart boards={boards} places={memberOf} />
       <PlacesPart places={memberOf} onAgain={() => { setTries((n) => n + 1); }} />
+      <AiPhotosPart />
       <AccountPart
         onClose={onClose}
         saves={saves}
@@ -510,6 +514,17 @@ function BoardsPart({ places, boards }: { places: Places; boards: ReturnType<typ
     <Part title="Leaderboards" icon="trophy">
       <HideMe hide={hide} busy={busy} said={said} onChange={(hidden) => void save(hidden)} onAgain={() => void load()} />
       {hide.kind === "ok" && belongs ? <Txt kind="small">The same at every place you belong to.</Txt> : null}
+    </Part>
+  );
+}
+
+/** AI Photo Analysis (41n): for everybody, as anybody can take a photo of a meal. */
+function AiPhotosPart() {
+  const setting = useAiPhotosSetting();
+  if (setting.now.kind === "loading") return null;
+  return (
+    <Part title={AI_PHOTOS_WORDS.title} icon="camera">
+      <AiPhotosSwitch {...setting} />
     </Part>
   );
 }

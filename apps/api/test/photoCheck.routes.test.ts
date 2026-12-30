@@ -38,6 +38,7 @@ import { photosNotAsked } from "../src/modules/orgs/photoCheck/repo.js";
 import { removePhotosUnder18 } from "../src/modules/orgs/pictures/service.js";
 import { purgeDueUsers } from "../src/modules/privacy/purge.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -132,6 +133,7 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
     expect(reg.statusCode).toBe(201);
     const { userId } = JSON.parse(reg.body) as { userId: string };
     await proveAddress(sql, email);
+    await allowAiPhotosByEmail(sql, email);
     const login = await inject("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
     await sql`UPDATE users SET date_of_birth = '1990-05-05' WHERE id = ${userId}`;
     return { userId, email, name, cookies: cookieMap(login) };

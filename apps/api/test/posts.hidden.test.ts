@@ -17,6 +17,7 @@ import { loadConfig } from "../src/config.js";
 import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js";
 import { deleteUserOwnedRows } from "../src/modules/privacy/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 import { PHOTOS_FINE } from "./photosFine.js";
@@ -95,6 +96,7 @@ d("a post five people have reported is hidden until staff decide (real Postgres,
     expect(reg.statusCode).toBe(201);
     const { userId } = JSON.parse(reg.body) as { userId: string };
     await proveAddress(sql, email);
+    await allowAiPhotosByEmail(sql, email);
     const login = await inject("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
     expect(login.statusCode).toBe(200);
     // A member adds photos only once the app knows they are 18.

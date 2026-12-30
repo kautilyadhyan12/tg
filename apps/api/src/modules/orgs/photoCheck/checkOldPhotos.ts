@@ -1,6 +1,7 @@
 // The photos members added before 44e were never checked. Run once on a server when it first gets 44e, before anybody is told
 // photos are checked (RUNBOOK/test-server.md). It asks OpenAI's free check about every member's photo the staff were not asked
-// about, changes nothing, and names the ones it refuses so that they can be looked at and removed on Updates.
+// about, changes nothing, and names the ones it refuses so that they can be looked at and removed on Updates. A photo whose
+// person has not agreed to AI Photo Analysis (41n) is not sent: it is named as "not agreed", to be looked at by eye.
 //
 //   $C exec api node --import tsx src/modules/orgs/photoCheck/checkOldPhotos.ts      with the api's own settings
 //
@@ -30,7 +31,7 @@ try {
   for (const photo of await photosNotAsked(sql)) {
     const bytes = await store.get(photo.storageKey);
     const solid = bytes === null ? null : cleanPhoto(bytes, { solid: true });
-    const answer = solid === null ? "no file" : !solid.ok ? "see-through or damaged" : await check.check({ bytes: solid.bytes, contentType: solid.type });
+    const answer = !photo.agreed ? "not agreed" : solid === null ? "no file" : !solid.ok ? "see-through or damaged" : await check.check({ bytes: solid.bytes, contentType: solid.type });
     counts.set(answer, (counts.get(answer) ?? 0) + 1);
     if (answer !== "fine") console.log(`${answer}: ${photo.where}`);
   }

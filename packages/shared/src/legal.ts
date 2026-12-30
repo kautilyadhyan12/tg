@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-30";
+export const LEGAL_UPDATED_ON = "2026-12-31";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -141,7 +141,7 @@ export const OUTSIDE_SERVICES = [
     businessData: false,
     name: "OpenAI",
     forWhat: "Identifies food items from meal photographs and product packaging labels, and verifies food names. Checks for nudity in the photographs members add of themselves and to their posts, before they are shown.",
-    gets: `Submitted photographs with location and capture-time metadata removed, together with food names and quantities. Names and email addresses are not provided. OpenAI may retain this content for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use it to train its models. For the nudity check: the photograph only, with location and capture-time metadata removed, and never a name or an email address. OpenAI does not retain these photographs and does not use them to train its models.`,
+    gets: `Photographs only with the person's permission, which the Application asks for before the first one and which can be withdrawn in Settings. Submitted photographs with location and capture-time metadata removed, together with food names and quantities. Names and email addresses are not provided. OpenAI may retain this content for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use it to train its models. For the nudity check: the photograph only, with location and capture-time metadata removed, and never a name or an email address. OpenAI does not retain these photographs and does not use them to train its models.`,
   },
   {
     id: "resend",
@@ -434,7 +434,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Your meal plans.",
           ),
           h3("3.8. Meal and Food Label Images"),
-          p("When you use meal scanning or food-label recognition, the photographs you submit are transmitted to our server, which sends them to OpenAI for food identification with their location and capture-time metadata removed."),
+          p("KWAZO shares your photographs with OpenAI only with your permission. The Application asks you the first time, under the photograph, before it is sent. The permission covers photographs of meals and food labels, and the photographs described in Section 3.14. You can withdraw it at any time under AI Photo Analysis in Settings. Without it, no photograph of yours is sent to OpenAI, and you can still log food by barcode, by search, or with your own numbers."),
+          p("When you use meal scanning or food-label recognition with that permission, the photographs you submit are transmitted to our server, which sends them to OpenAI for food identification with their location and capture-time metadata removed."),
           p(`The photographs are discarded after processing and are not retained by KWAZO. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`),
           p("The food items identified from these photographs remain available for up to 24 hours so that you can review and save them."),
           h3("3.9. Body Measurements"),
@@ -483,7 +484,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           list("Your own photo, if you add one.", "Posts and photographs you publish.", "Comments and reactions.", "Reports you submit.", "Users you block."),
           p("You can add one photo of yourself. The Application cuts it to a small square on your device, without the place and time it was taken, before it is sent. It is shown beside your name to the members and staff of each participating business you belong to, and to nobody else. You can change or remove it at any time, and a business's staff can remove it. Members can report it, and a photo that several members have reported is hidden from that business's members, and stays hidden if you change it, until its staff decide. It stops being shown at a business when you leave that business, and it is deleted when you change it, when you or a business's staff remove it, if your date of birth or a business's member list comes to say you are under 18, or with your account. Of a photo that has been removed KWAZO keeps, until your account is deleted, only the random number it was sent with, so that it is not added again by mistake."),
           p("If your date of birth or a business's member list comes to say you are under 18, the photographs on the posts you published as a member are deleted too, and so is a post that was only photographs or was still waiting for the staff."),
-          p("A photo you add of yourself, or to a post you publish as a member, is checked for nudity before any other member can see it. Our server sends the photo to OpenAI without your name or email address, and without the place and time it was taken. OpenAI does not keep it and does not use it to train its models. The check is automatic and can be wrong. If it finds that a photo shows nudity, the photo is not shown and KWAZO does not keep it, unless you ask the staff to check it. KWAZO then keeps it, and the staff of the business where you posted it, or, for a photo of yourself, the staff of each participating business you belong to, can see it and decide whether to allow it or remove it; other members see it only where the staff have allowed it. The photographs a business's staff publish for the business are not checked."),
+          p("A photo you add of yourself, or to a post you publish as a member, is checked for nudity before any other member can see it. If you have not given the permission described in Section 3.8, the photo is not checked and is not added. With it, our server sends the photo to OpenAI without your name or email address, and without the place and time it was taken. OpenAI does not keep it and does not use it to train its models. The check is automatic and can be wrong. If it finds that a photo shows nudity, the photo is not shown and KWAZO does not keep it, unless you ask the staff to check it. KWAZO then keeps it, and the staff of the business where you posted it, or, for a photo of yourself, the staff of each participating business you belong to, can see it and decide whether to allow it or remove it; other members see it only where the staff have allowed it. The photographs a business's staff publish for the business are not checked."),
           h3("3.15. Notification Information"),
           p("To deliver notifications, we collect:"),
           list(
@@ -491,7 +492,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Your notification preferences and which notifications you have switched on or off.",
           ),
           h3("3.16. Records of Acknowledgments and Agreements"),
-          p("When you acknowledge or accept a notice, statement, or other agreement in KWAZO, we keep:"),
+          p("When you acknowledge or accept a notice, statement, or other agreement in KWAZO, or give or withdraw the permission described in Section 3.8, we keep:"),
           list(
             "The text of the acknowledged statement.",
             "The version of that statement.",
@@ -524,7 +525,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("KWAZO processes the information needed to provide the features you request, including personalized fitness and nutrition plans, calculations, workout tracking, nutrition logging, running features, and the features of the fitness businesses you join. This processing is necessary to perform our agreement with you under the KWAZO Terms of Use."),
           h3("4.2. Consent"),
           p("Your health screening answer, your body weight and body measurements, and the heart rate, Google Health Connect, and Apple Health information you choose to share are processed with your consent. You give it by answering the screening question, entering the information, connecting a heart rate monitor, or setting up Google Health Connect or Apple Health."),
-          p("You may withdraw your consent at any time by deleting the information, disconnecting the monitor, Google Health Connect, or Apple Health, or deleting your account. Withdrawal does not affect processing carried out before it."),
+          p("Your photographs are shared with OpenAI with your consent, which you give when the Application asks you before the first one is sent."),
+          p("You may withdraw your consent at any time by deleting the information, disconnecting the monitor, Google Health Connect, or Apple Health, turning off AI Photo Analysis in Settings, or deleting your account. Withdrawal does not affect processing carried out before it."),
           p("Device permissions, such as location, camera, Bluetooth, and notifications, are requested when you first use a feature that needs them, and you can turn them off at any time in your device's settings."),
           h3("4.3. Security and Prevention of Misuse"),
           p("Based on KWAZO's legitimate interest in keeping the Services secure and available to everyone, we process:"),
@@ -1132,7 +1134,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
             facts.hosting === null
               ? "Hosting Infrastructure Provider: the company that hosts KWAZO's servers and supports the operation of the Application."
               : `Hosting Infrastructure Provider: ${facts.hosting.company}, responsible for hosting KWAZO's servers and supporting the operation of the Application.`,
-            `OpenAI: processes submitted meal and food-label photographs, and the foods identified from them, to identify food. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
+            `OpenAI: processes submitted meal and food-label photographs, and the foods identified from them, to identify food. A photograph is sent to it only with your permission, which you can withdraw at any time in Settings. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
             "Google Firebase: delivers the Application's notifications, which may contain information about your workouts, training, meals, or payments you make in the Application.",
             "Apple Push Notification service: delivers the same notifications to iPhones.",
             "OpenFreeMap: provides the maps in the mobile Application, including while a run is recorded, and receives your IP address and the map area around you.",
