@@ -1,8 +1,8 @@
 // A free trial code, locked before it reaches the database, so that Kd's admin page can show it until it is used and a copy of
 // the database cannot (ROADMAP Stage 2 item 14d; Kd, 2026-12-29: "codes if i dont copy them they are gone"). AES-256-GCM, as
 // `orgs/payments/tokenBox.ts`, under a key worked out from `JWT_SECRET` for this one use, with the code's own hash as the
-// authenticated data, so a lock opens on no other row. A new `JWT_SECRET` opens none of the old ones: they still work for the
-// businesses that hold them, and the page says it cannot show them.
+// authenticated data, so a lock opens on no other row. A new `JWT_SECRET` opens none of the old ones, and ends them with it
+// (`trialCodeHasher`): the page says so.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
 export interface CodeBox {

@@ -61,7 +61,8 @@ export const ownerAlertPageSchema = z.discriminatedUnion("state", [
       justNow: z.boolean(),
     })
     .strict(),
-  z.object({ state: z.literal("closed"), reason: z.enum(["expired", "not_owner"]) }).strict(),
+  /** `no_access`: KWAZO has closed the business, or blocked the person the link was sent to. Signing in tells them which. */
+  z.object({ state: z.literal("closed"), reason: z.enum(["expired", "not_owner", "no_access"]) }).strict(),
 ]);
 export type OwnerAlertPage = z.infer<typeof ownerAlertPageSchema>;
 
@@ -143,6 +144,7 @@ export const OWNER_ALERT_WORDS = {
   expired: `Links in these emails work for ${String(OWNER_ALERT_LINK_DAYS)} days. To check your business, sign in to KWAZO.`,
   notOwnerTitle: "This link no longer works",
   notOwner: "Only an owner of the business can use it.",
+  noAccess: "Sign in to KWAZO to see why.",
   notValidTitle: "This link isn't valid",
   notValid: "Open the whole link from the email, or sign in to KWAZO to check your business.",
   signIn: "Sign in",

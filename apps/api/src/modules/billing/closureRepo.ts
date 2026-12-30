@@ -4,11 +4,20 @@
 import type { Sql, TransactionSql } from "postgres";
 import { lockOrgRow } from "../orgs/repo.js";
 import { GRACE_EXPIRED } from "./cancelReasons.js";
-import { setRazorpayPlanToEnd, type PayProvider } from "./repo.js";
+import type { PayProvider } from "./repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
 const providerOf = (text: string): PayProvider | null => (text === "paddle" || text === "razorpay" ? text : null);
+
+/** A closed business's running plan through Razorpay set to end with the month paid for, which is ours alone to say until the hours
+ *  before. A smaller size it had chosen for its next month waits on beside it, so that opening again brings that back too; it goes
+ *  when the cancel does (`claimCancelsToSend`). */
+async function setToEndWhileClosed(tx: TransactionSql, input: { gymId: string; rowId: string }): Promise<void> {
+  await tx`
+    UPDATE subscriptions SET cancel_at_period_end = true
+    WHERE id = ${input.rowId} AND owner_type = 'gym' AND owner_id = ${input.gymId} AND provider = 'razorpay' AND status IN ('trialing','active')`;
+}
 
 /** In the closing's own step, under the business's lock, which every writer of a plan takes: payment windows still open are closed,
  *  so one paid from here on is set aside and refunded (`applySnapshot`), and a running plan through Razorpay is set to end, since
@@ -31,7 +40,7 @@ export async function closePlan(tx: TransactionSql, gymId: string): Promise<{ st
   )[0];
   const running = live !== undefined && (live.status === "trialing" || live.status === "active");
   const renewing = running && !live.cancel_at_period_end;
-  if (renewing && live.provider === "razorpay") await setRazorpayPlanToEnd(tx, { gymId, rowId: live.id });
+  if (renewing && live.provider === "razorpay") await setToEndWhileClosed(tx, { gymId, rowId: live.id });
   return {
     stoppedRowId: renewing || (running && live.ours) ? live.id : null,
     windows: windows.flatMap((w) => {
@@ -103,7 +112,7 @@ export async function planStopped(sql: Sql, input: { gymId: string; rowId: strin
   });
 }
 
-/** Whether Kd still has the business closed, as nobody is changing it. */
+/** Whether Kd still has the business closed, once nobody is changing it. */
 export async function stillClosed(sql: Sql, gymId: string): Promise<boolean> {
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, gymId); // the lock Open again takes too
@@ -114,10 +123,10 @@ export async function stillClosed(sql: Sql, gymId: string): Promise<boolean> {
 /** Well past the longest we wait for Paddle's answer (`PADDLE_TIMEOUT_MS`): a cancel asked for longer ago has landed or never will. */
 const ASK_SECONDS = 120;
 
-/** Written before Paddle is asked to end a plan with its month, only while its business is closed and no other cancel is on its way:
- *  the plan is then the one opening takes back, and every opening from here on sees the cancel coming. `closureId` null: closed
- *  before closings were kept. */
-export async function startAsking(sql: Sql, input: { gymId: string; rowId: string }): Promise<{ go: boolean; closureId: string | null }> {
+/** Written before Paddle is asked to end a plan, with its month or at once, only while its business is closed and no other cancel is
+ *  on its way: the plan is then the one opening takes back, and every opening from here on sees the cancel coming. `owes`: a payment
+ *  of it had failed, and opening never takes back the end of such a plan. `closureId` null: closed before closings were kept. */
+export async function startAsking(sql: Sql, input: { gymId: string; rowId: string; owes: boolean }): Promise<{ go: boolean; closureId: string | null }> {
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId);
     const rows = await tx<{ closed: boolean; closure_id: string | null; asking: boolean }[]>`
@@ -125,7 +134,11 @@ export async function startAsking(sql: Sql, input: { gymId: string; rowId: strin
       FROM gyms g LEFT JOIN admin_closures c ON c.gym_id = g.id AND c.opened_at IS NULL WHERE g.id = ${input.gymId}`;
     const now = rows[0];
     if (now === undefined || !now.closed || now.asking) return { go: false, closureId: null };
-    if (now.closure_id !== null) await tx`UPDATE admin_closures SET stopped_subscription_id = ${input.rowId}, cancel_asked_at = now() WHERE id = ${now.closure_id}`;
+    if (now.closure_id !== null) {
+      await tx`
+        UPDATE admin_closures SET stopped_subscription_id = CASE WHEN ${input.owes} THEN stopped_subscription_id ELSE ${input.rowId}::uuid END, cancel_asked_at = now()
+        WHERE id = ${now.closure_id}`;
+    }
     return { go: true, closureId: now.closure_id };
   });
 }
@@ -135,12 +148,15 @@ export async function askAnswered(sql: SqlOrTx, closureId: string): Promise<void
   await sql`UPDATE admin_closures SET cancel_asked_at = NULL WHERE id = ${closureId}`;
 }
 
-/** A running plan through Razorpay set to end, for one the closing's own step did not see. */
+/** A running plan through Razorpay set to end, for one the closing's own step did not see running: opening again carries it on, as it
+ *  does any other. */
 export async function planSetToEnd(sql: Sql, input: { gymId: string; rowId: string }): Promise<void> {
   await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId);
     const closed = await tx`SELECT 1 FROM gyms WHERE id = ${input.gymId} AND status = 'archived'`;
-    if (closed.length > 0) await setRazorpayPlanToEnd(tx, input);
+    if (closed.length === 0) return;
+    await setToEndWhileClosed(tx, input);
+    await tx`UPDATE admin_closures SET stopped_subscription_id = ${input.rowId} WHERE gym_id = ${input.gymId} AND opened_at IS NULL`;
   });
 }
 
@@ -162,6 +178,7 @@ export interface PlanToCarryOn {
   timezone: string;
   /** Still running, and still its owner's to keep: else its month ended while the business was closed. */
   running: boolean;
+  openedAt: Date;
   /** A cancel of ours was on its way to Paddle when this was read: what Paddle says next may be from before it lands. */
   asking: boolean;
 }
@@ -169,7 +186,7 @@ export interface PlanToCarryOn {
 export async function plansToCarryOn(sql: SqlOrTx, input: { provider: PayProvider | null; gymId: string | null; limit: number }): Promise<PlanToCarryOn[]> {
   return await sql<PlanToCarryOn[]>`
     SELECT c.id AS "closureId", c.gym_id AS "gymId", s.id AS "rowId", s.provider, s.provider_ref AS "subscriptionRef", g.timezone,
-           s.status IN ('trialing','active') AND s.handed_over_at IS NULL AS running,
+           s.status IN ('trialing','active') AND s.handed_over_at IS NULL AS running, c.opened_at AS "openedAt",
            (c.cancel_asked_at > now() - ${ASK_SECONDS} * interval '1 second') IS TRUE AS asking
     FROM admin_closures c
     JOIN gyms g ON g.id = c.gym_id AND g.status = 'active'

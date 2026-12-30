@@ -3,7 +3,7 @@
 // THE WORST THING THIS JOB COULD DO: the wrong person locked out, or a blocked person let back in another way. So the first
 // tests: with Sam blocked, every way in refuses Sam and leaves no session behind, and Maya, beside Sam in the list, is untouched.
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import {
   ACCOUNT_BLOCKED,
@@ -27,6 +27,7 @@ import { tellOnce } from "../src/modules/admin/blocksRepo.js";
 import type { AppleIdentity, AppleVerifier } from "../src/modules/auth/apple.js";
 import { createAppleTokenBox } from "../src/modules/auth/appleTokenBox.js";
 import type { GoogleIdentity, GooglePhoneIdentity } from "../src/modules/auth/google.js";
+import { createLiveHub, type LiveLine } from "../src/modules/live/hub.js";
 import { endSignInsForBlock } from "../src/modules/auth/repo.js";
 import { emailChangeUndoToken, emailTaken, moveAccountEmail } from "../src/modules/auth/service.js";
 import { OAUTH_STATE_COOKIE } from "../src/modules/auth/tokens.js";
@@ -135,6 +136,8 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     };
     return { status: res.statusCode, error: at("error"), message: at("message") };
   };
+  /** The open console lines of the server under test. */
+  const hub = createLiveHub();
   const asAdmin = (path: string, body?: unknown, method: "POST" | "GET" = body === undefined ? "GET" : "POST") =>
     send(path, body, { accessToken: admin.access, adminDoor: admin.door }, method);
   const block = async (p: { userId: string }, reason: BlockReason = "abuse", note = "") =>
@@ -206,6 +209,7 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     const adminId = (await sql<{ id: string }[]>`INSERT INTO users (email, display_name) VALUES (${adminEmail}, 'A14e Admin') RETURNING id`)[0]?.id ?? "";
     built = await buildApp(loadConfig({ ...baseEnv, ADMIN_USER_ID: adminId }), {
       redis,
+      live: { hub },
       emailSender: {
         sendVerificationEmail: (email, _name, token) => Promise.resolve(void links.set(`verify:${email}`, token)),
         sendPasswordResetEmail: (email, _name, token) => Promise.resolve(void links.set(`reset:${email}`, token)),
@@ -562,6 +566,35 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
       else expect({ way, answer }).toMatchObject({ way, answer: { status: 200, error: null } });
     }
     expect((await sql<{ live: number; ended: number }[]>`SELECT count(*) FILTER (WHERE ended_at IS NULL)::int AS live, count(*) FILTER (WHERE ended_at IS NOT NULL)::int AS ended FROM person_blocks WHERE user_id = ${sam.userId}`)[0]).toEqual({ live: 0, ended: 1 });
+  });
+
+  it("a block ends the console lines they have open, at every business, and nobody else's; the log never says why", async () => {
+    const ended: string[] = [];
+    const line = (who: { userId: string }, name: string): LiveLine => {
+      const one: LiveLine = {
+        gymId: randomUUID(),
+        userId: who.userId,
+        send: () => undefined,
+        end: () => {
+          ended.push(name);
+          hub.close(one);
+        },
+      };
+      return one;
+    };
+    const lines = [line(sam, "Sam's first"), line(maya, "Maya's"), line(sam, "Sam's second")];
+    for (const one of lines) expect(hub.open(one)).toBe("open");
+    if (built === undefined) throw new Error("beforeAll did not build the app");
+    const info = vi.spyOn(built.log, "info");
+    await block(sam, "nudity", "Seen by Maya");
+    // The log says who, and never why.
+    const logged = JSON.stringify(info.mock.calls);
+    info.mockRestore();
+    expect(logged).toContain(`"event":"admin.person_blocked","userId":"${sam.userId}"`);
+    expect(logged).not.toMatch(/nudity|Maya/);
+    expect(ended.sort()).toEqual(["Sam's first", "Sam's second"]);
+    for (const one of lines) hub.close(one);
+    await unblock(sam);
   });
 
   it("two presses at once block once and email once; pressed again, nothing changes", async () => {

@@ -88,6 +88,16 @@ describe("Paddle's customer portal session, the real adapter", () => {
 // 2026-09-30, 252 countries, of which the 10 with `uses_postal_code: true` are taken only with a
 // postcode. Given one of them without, the window drops the address (seen that day for GB and US:
 // "Invalid values for fields in request", the country guessed).
+describe("a subscription's transactions, the real adapter", () => {
+  it("are read from the oldest, where the checkout that made it is, unless the newest are asked for", async () => {
+    const { api, calls } = recording(200, { data: [], meta: { pagination: { has_more: false } } });
+    expect((await api.listSubscriptionTransactions(SUB)).kind).toBe("ok");
+    expect((await api.listSubscriptionTransactions(SUB, "newest")).kind).toBe("ok");
+    expect(calls.map((c) => new URL(c.url).searchParams.get("order_by"))).toEqual(["id[ASC]", "id[DESC]"]);
+    expect(calls.map((c) => new URL(c.url).searchParams.get("subscription_id"))).toEqual([SUB, SUB]);
+  });
+});
+
 describe("paddleWindowCountry", () => {
   const paddleCountries = (
     JSON.parse(readFileSync(new URL("./fixtures/paddle-countries.json", import.meta.url), "utf8")) as {

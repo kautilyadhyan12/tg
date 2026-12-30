@@ -36,6 +36,7 @@ import * as billingRepo from "../billing/repo.js";
 import * as coOwnerRepo from "./coOwners/repo.js";
 import { onlinePaymentFor, type OnlinePayments } from "../billing/online.js";
 import { sha256Hex } from "../auth/tokens.js";
+import { firstLettersOf, type TrialCodeHash } from "./secondTrialCode.js";
 import { bustEntitlements } from "../entitlements/service.js";
 import { onAttendanceMarked } from "../gamification/service.js";
 import { getUserSyncContext } from "../users/service.js";
@@ -185,6 +186,8 @@ export interface OrgsDeps {
   now?: () => Date;
   /** `WEB_ORIGIN`: the console's address, for an owner's hand-over link (19b-ii). */
   webOrigin: string;
+  /** What a typed free trial code is looked up by (`trialCodeHasher`). */
+  trialCodeHash: TrialCodeHash;
   /** Gyms that never paid one owner may have; tests raise it. Production leaves it out. */
   unpaidGymLimit?: number;
   /** REQUIRED, and the one caller that needs it is the attendance hook.
@@ -1212,15 +1215,16 @@ export async function startOrgTrial(
   /** The SHA-256 of the browser's trial mark (2c). The route always sends one: a request with
    *  no mark is given a new one. */
   deviceHash: string | null,
-  /** A free trial code from us as typed (2e-i, 14d), or undefined. Only its SHA-256 goes further. */
+  /** A free trial code from us as typed (2e-i, 14d), or undefined. Only its hashes and first letters go further. */
   typedCode: string | undefined,
 ): Promise<StartOrgTrialResponse> {
   const { org } = await requirePrivilege(deps, gymId, userId, "billing.manage");
 
-  let code: { hash: string | null } | null = null;
+  let code: repo.TypedTrialCode | null = null;
   if (typedCode !== undefined) {
     const normal = normaliseSecondTrialCode(typedCode);
-    code = { hash: normal === null ? null : sha256Hex(normal) };
+    // The SHA-256 finds the codes made before 14f, by the old command: they work for 14 days.
+    code = normal === null ? { hashes: [], firstLetters: null } : { hashes: [deps.trialCodeHash(normal), sha256Hex(normal)], firstLetters: firstLettersOf(normal) };
   }
   const outcome = await repo.startGymTrial(deps.sql, { gymId, actorUserId: userId, deviceHash, code });
 

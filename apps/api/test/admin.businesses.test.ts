@@ -2,7 +2,7 @@
 //
 // THE WORST THING THIS JOB COULD DO: one code starts two businesses' free trials, a business Kd did not choose is given free
 // days, or a plan somebody pays for is touched. The first two tests are those.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
@@ -26,6 +26,7 @@ import { sha256Hex } from "../src/modules/auth/tokens.js";
 import { bustEntitlements } from "../src/modules/entitlements/service.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
 import { checkTrialFirstPeople, lockOrgRow } from "../src/modules/orgs/repo.js";
+import { trialCodeHasher } from "../src/modules/orgs/secondTrialCode.js";
 import { expireLapsedGymTrials } from "../src/modules/orgs/trialSweep.js";
 import { deleteAddressKeyedRows } from "../src/modules/privacy/repo.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
@@ -185,7 +186,8 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     if (code === undefined) throw new Error("no code");
     return code;
   };
-  const hashOf = (code: string) => sha256Hex(code.replace("-", ""));
+  const keptAs = trialCodeHasher(baseEnv.JWT_SECRET);
+  const hashOf = (code: string) => keptAs(code.replace("-", ""));
   const codeRow = async (code: string) => {
     const row = (await sql<{ id: string; used_at: Date | null; subscription_id: string | null; cancelled_at: Date | null; code_locked: string | null }[]>`
       SELECT id, used_at, subscription_id, cancelled_at, code_locked FROM second_trial_codes WHERE code_hash = ${hashOf(code)}`)[0];
@@ -521,6 +523,70 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const nobody = await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId: randomUUID(), email: `${PREFIX}nobody@example.com`, note: "A14d" } });
     expect(adminSecondTrialResponseSchema.parse(nobody.json()).hasAccount).toBe(false);
     expect((await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId: randomUUID(), email: "raj", note: "" } })).statusCode).toBe(400);
+  });
+
+  it("WORST THING: a copy of the database gives no unused code up: nothing kept of one says any of its letters, or can be tried against", SLOW, async () => {
+    const long = (await oneCode()).replace("-", "");
+    const second = adminSecondTrialResponseSchema.parse(
+      (await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId: randomUUID(), email: `${PREFIX}copy@example.com`, note: "A14d" } })).json(),
+    ).code.replace("-", "");
+    for (const code of [long, second]) {
+      const [row] = await sql<Record<string, unknown>[]>`SELECT * FROM second_trial_codes WHERE code_hash = ${hashOf(code)}`;
+      if (row === undefined) throw new Error("no such code");
+      expect(row["first_letters"]).toBeNull();
+      // Whoever holds the copy and guesses the code itself cannot tell from the row that it is right.
+      const kept = JSON.stringify(row);
+      for (const algorithm of ["sha256", "sha1", "md5", "sha512"]) {
+        for (const guess of [code, `${code.slice(0, 5)}-${code.slice(5)}`, code.toLowerCase()]) {
+          for (const as of ["hex", "base64", "base64url"] as const) expect(kept).not.toContain(createHash(algorithm).update(guess).digest(as));
+        }
+      }
+      expect(kept).not.toContain(code.slice(0, 3) + code.slice(3, 5));
+    }
+    // Used, it opens nothing any more, and its first letters are how Kd knows it again.
+    const owner = await makeOwner();
+    const gym = await makeGym(owner);
+    expect((await startTrial(owner, gym, long)).statusCode).toBe(200);
+    expect(await listed(long)).toMatchObject({ state: "used", code: null, firstLetters: long.slice(0, 3) });
+  });
+
+  it("the server's secret changed: a code from before says it no longer works, and does not", SLOW, async () => {
+    const secret = "another-secret-0123456789-abcdefgh"; // dummy test value, gitleaks:allow
+    const code = await oneCode();
+    const { id } = await codeRow(code);
+    const plain = code.replace("-", "");
+    const hash = trialCodeHasher(secret)(plain);
+    await sql`UPDATE second_trial_codes SET code_hash = ${hash}, code_locked = ${createCodeBox(secret).lock(plain, hash)} WHERE id = ${id}`;
+    const { codes } = adminCodesResponseSchema.parse((await asAdmin({ url: "/v1/admin/trial-codes" })).json());
+    expect(codes.find((c) => c.id === id)).toMatchObject({ state: "lost", code: null, firstLetters: null });
+    const owner = await makeOwner();
+    const gym = await makeGym(owner);
+    expect(said(await startTrial(owner, gym, code)).error).toBe("trial_code_not_valid");
+    expect(await plansOf(gym)).toEqual([]);
+  });
+
+  it("a last day is that day on every clock, also where midnight comes twice that night", SLOW, async () => {
+    for (const zone of ["Atlantic/Azores", "America/Havana", "Europe/London"]) {
+      // Its next night on which the clocks go back at one o'clock to midnight; in London they never do, so any day.
+      const [night] = await sql<{ day: string }[]>`
+        SELECT d.day::text AS day FROM (SELECT current_date + n AS day FROM generate_series(2, 364) n) d
+        WHERE ${zone} = 'Europe/London' OR (((d.day + 1)::timestamp AT TIME ZONE ${zone} - interval '1 second') AT TIME ZONE ${zone})::date > d.day
+        ORDER BY d.day LIMIT 1`;
+      const day = night?.day ?? "";
+      const { gym } = await onTrial();
+      await sql`UPDATE gyms SET timezone = ${zone} WHERE id = ${gym.id}`;
+      const res = await setDay(gym, day, await lastDayOf(gym));
+      expect({ zone, status: res.statusCode, body: res.statusCode === 200 ? "" : res.body }).toEqual({ zone, status: 200, body: "" });
+      expect({ zone, day: await lastDayOf(gym) }).toEqual({ zone, day });
+      const [end] = await sql<{ clock: string }[]>`
+        SELECT to_char(trial_ends_at AT TIME ZONE ${zone}, 'YYYY-MM-DD HH24:MI:SS') AS clock FROM subscriptions WHERE owner_id = ${gym.id} AND status = 'trialing'`;
+      expect({ zone, clock: end?.clock }).toEqual({ zone, clock: `${day} 23:59:59` });
+      // Sent again, it finds the day set.
+      expect((await setDay(gym, day, day)).statusCode).toBe(200);
+      const codes = await makeCodes({ zone, lastDay: day });
+      const until = adminMakeCodesResponseSchema.parse(codes.json()).usableUntil;
+      expect({ zone, day: dayInTz(new Date(until), zone) }).toEqual({ zone, day });
+    }
   });
 
   it("making codes: as many as asked, never in the database as they are; a press sent twice makes them once and answers the same; a slip is refused", SLOW, async () => {

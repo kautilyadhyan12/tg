@@ -22,6 +22,8 @@ export interface LiveHub {
   count(): number;
   /** Tells every line `ready`: news may have been lost, so every page reads again. */
   readAgainAll(): void;
+  /** Ends one person's lines, at every gym: they are signed out everywhere. */
+  endLinesOf(userId: string): void;
   /** Ends every line, when the server stops. */
   endAll(): void;
 }
@@ -74,6 +76,10 @@ export function createLiveHub(limits: HubLimits = HUB_LIMITS): LiveHub {
     },
     readAgainAll() {
       for (const lines of byGym.values()) for (const line of [...lines]) line.send({ what: "ready" });
+    },
+    endLinesOf(userId) {
+      if (!byPerson.has(userId)) return;
+      for (const lines of [...byGym.values()]) for (const line of [...lines]) if (line.userId === userId) line.end();
     },
     endAll() {
       for (const lines of [...byGym.values()]) for (const line of [...lines]) line.end();

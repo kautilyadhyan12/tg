@@ -6,6 +6,7 @@ import type { AdminBusinessKind } from "@app/shared";
 import { GRACE_EXPIRED } from "../billing/repo.js";
 import { CANCEL_LEAD_MS } from "../billing/service.js";
 import { insertFreeTrial, lockOrgRow, trialPlanFor } from "../orgs/repo.js";
+import { lastMomentOf } from "../timeZones/repo.js";
 import { likeLiteral } from "./repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -189,7 +190,7 @@ export async function setTrialDay(
     const gyms = await tx<{ status: string; currency_display: string; allowed: boolean; ends_at: Date }[]>`
       SELECT g.status, g.currency_display,
              ${input.lastDay}::date BETWEEN t.today AND t.today + ${input.daysMost}::int AS allowed,
-             ((${input.lastDay}::date + 1)::timestamp AT TIME ZONE g.timezone) - interval '1 second' AS ends_at
+             ${lastMomentOf(tx, tx`${input.lastDay}::date`, tx`g.timezone`)} AS ends_at
       FROM gyms g CROSS JOIN LATERAL (SELECT (${input.now}::timestamptz AT TIME ZONE g.timezone)::date AS today) t
       WHERE g.id = ${input.gymId}`;
     const gym = gyms[0];

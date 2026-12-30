@@ -1,6 +1,7 @@
 // The "have a look" warnings kept for Kd's admin page (ROADMAP Stage 2 item 14b). Working them out compares every business on our
 // free trial with every older one (about 150 ms of the server's own time at 20,000), so the worker does it once an hour and
-// the page reads what it wrote. A business leaves with its free trial, and one Kd cleared comes back only for a clue he has not seen.
+// the page reads what it wrote. A business leaves with its free trial, and one Kd cleared comes back only for a clue he has not seen,
+// on a free trial started again too.
 import type { Sql } from "postgres";
 import { z } from "zod";
 import { ADMIN_LOOK_CLUES_MOST, adminClueKindSchema } from "@app/shared";
@@ -19,10 +20,10 @@ export function hasNewClue(clues: readonly LookClue[], seen: readonly LookClue[]
 /** Works the warnings out again and writes them. Safe to run twice, and beside a press on Clear: each row is held as it is written.
  *  How many there are, how many of them Kd has still to see, and how many went. */
 export async function keepTrialLooks(sql: Sql, now: Date): Promise<{ warnings: number; open: number; gone: number }> {
-  const found = await trialLookWarnings(sql);
   return await sql.begin(async (tx) => {
-    // One run at a time: a slower one never writes over a newer one's answer.
+    // One run at a time, its reading too: a slower one never writes an older answer over a newer one's.
     await tx`SELECT pg_advisory_xact_lock(hashtextextended('trial_looks', 0))`;
+    const found = await trialLookWarnings(tx);
     const kept = await tx<{ gym_id: string; cleared: boolean; cleared_clues: unknown }[]>`
       SELECT gym_id, cleared_at IS NOT NULL AS cleared, cleared_clues FROM trial_looks ORDER BY gym_id FOR UPDATE`;
     const before = new Map(kept.map((row) => [row.gym_id, row]));
@@ -40,10 +41,12 @@ export async function keepTrialLooks(sql: Sql, now: Date): Promise<{ warnings: n
         ON CONFLICT (gym_id) DO UPDATE SET clues = EXCLUDED.clues, trial_started_at = EXCLUDED.trial_started_at, found_at = EXCLUDED.found_at`;
       await tx`UPDATE trial_looks SET cleared_at = NULL WHERE cleared_at IS NOT NULL AND gym_id = ANY(${rows.filter((r) => !r.stays).map((r) => r.gym_id)}::uuid[])`;
     }
-    // One of a business Kd has closed stays, out of his sight: opened again on its free trial, what he cleared is still cleared.
-    const gone = await tx`
-      DELETE FROM trial_looks l WHERE NOT (l.gym_id = ANY(${rows.map((r) => r.gym_id)}::uuid[]))
-        AND NOT EXISTS (SELECT 1 FROM gyms g WHERE g.id = l.gym_id AND g.status = 'archived') RETURNING l.gym_id`;
-    return { warnings: rows.length, open: rows.filter((r) => !r.stays).length, gone: gone.length };
+    // One whose business is not among them leaves his sight. What he cleared of it is remembered: its free trial started again, or a
+    // business he had closed opened again, those clues are still cleared.
+    const ids = rows.map((r) => r.gym_id);
+    const left = tx`NOT (l.gym_id = ANY(${ids}::uuid[])) AND l.cleared_at IS NULL AND NOT EXISTS (SELECT 1 FROM gyms g WHERE g.id = l.gym_id AND g.status = 'archived')`;
+    const hidden = await tx`UPDATE trial_looks l SET cleared_at = ${now} WHERE ${left} AND l.cleared_clues <> '[]'::jsonb RETURNING l.gym_id`;
+    const gone = await tx`DELETE FROM trial_looks l WHERE ${left} RETURNING l.gym_id`;
+    return { warnings: rows.length, open: rows.filter((r) => !r.stays).length, gone: hidden.length + gone.length };
   });
 }
