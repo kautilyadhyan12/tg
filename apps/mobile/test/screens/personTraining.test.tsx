@@ -115,7 +115,7 @@ afterEach(() => {
 
 const TRAINING_OF = (id = TOM) => personTrainingPath(IRON.id, id);
 const training = (over: Partial<PersonTraining> = {}): PersonTraining =>
-  personTrainingSchema.parse({ workouts: 48, reps: 3120, runMetres: 86_400, weekStreak: 12, medals: ["streak_7", "ten_workouts", "form_master", "early_bird", "first_workout"], ...over });
+  personTrainingSchema.parse({ workouts: 48, reps: 3120, runMetres: 86_400, weekStreak: 12, medals: ["streak_7", "ten_workouts", "form_master", "early_bird", "form_perfect", "first_workout"], ...over });
 const tomRoutes = (over: Record<string, Route> = {}) => ({ ...ROUTES, [POSTS_OF()]: ok(theirPosts([post(P1)])), [PLACES_OF()]: ok(places()), [TRAINING_OF()]: ok(training()), ...over });
 
 describe("the worst thing: training the server no longer shows stays on the screen", () => {
@@ -211,9 +211,10 @@ describe("the training, in words", () => {
   it("a badge this phone cannot name or draw is left out, never shown raw, and none is shown twice", () => {
     const drawn = (code: string) => code !== "night_owl";
     const badges = profileBadges(["streak_7", "a_badge_from_next_year", "night_owl", "streak_7", "__proto__", "first_workout"], drawn);
-    expect(badges.map((b) => b.code)).toEqual(["streak_7", "first_workout"]);
-    expect(badges[0]?.name).toBe("7-Week Streak");
-    const five = profileBadges(["streak_7", "ten_workouts", "form_master", "early_bird", "first_workout"], () => true);
+    expect(badges).toEqual([{ code: "streak_7", name: "Week Streak", stage: "Silver" }, { code: "first_workout", name: "Workouts", stage: "Bronze" }]);
+    // One medal a badge, at the highest stage, wherever its lower ones stand in the list.
+    expect(profileBadges(["first_workout", "form_master", "fifty_workouts", "ten_workouts"], () => true).map((b) => b.code)).toEqual(["fifty_workouts", "form_master"]);
+    const five = profileBadges(["streak_7", "ten_workouts", "form_master", "early_bird", "form_perfect", "first_workout"], () => true);
     expect(badgeRow(five)).toMatchObject({ more: 1 });
     expect(badgeRow(five).shown.map((b) => b.code)).toEqual(["streak_7", "ten_workouts", "form_master", "early_bird"]);
     expect(badgeRow(five.slice(0, 4)).more).toBe(0);
@@ -228,12 +229,14 @@ describe("the page", () => {
     expect(strip.props.accessibilityLabel).toBe("48 workouts, 3,120 reps counted by the camera, 86.4 kilometres run, 12-week streak");
     expect(within(profilePage().getByTestId("training-run")).getByText("86.4")).toBeTruthy();
     const row = profilePage().getByTestId("badges-row");
-    expect(within(row).queryByTestId("badge-first_workout")).toBeNull();
+    expect(within(row).queryByTestId("badge-form_perfect")).toBeNull();
     expect(within(row).getByText("+1")).toBeTruthy();
     await fireEvent.press(row);
     const all = within(await screen.findByTestId("badges-all"));
-    expect(all.getByText("First Workout")).toBeTruthy();
-    expect(all.getByText("7-Week Streak")).toBeTruthy();
+    expect(all.getByText("Perfect Form")).toBeTruthy();
+    expect(all.getByText("Week Streak")).toBeTruthy();
+    expect(all.getAllByText("Workouts")).toHaveLength(1);
+    expect(all.getAllByText("Silver")).toHaveLength(2);
   });
 
   it("somebody with no badges has no row at all on their page", async () => {

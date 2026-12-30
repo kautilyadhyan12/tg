@@ -108,6 +108,10 @@ jest.mock("expo-file-system", () => {
     text() {
       return Promise.resolve(files.get(this.uri) ?? "");
     }
+    textSync() {
+      if (!files.has(this.uri)) throw new Error("no such file");
+      return String(files.get(this.uri));
+    }
     create() {
       files.set(this.uri, "");
       wrote(this.uri);

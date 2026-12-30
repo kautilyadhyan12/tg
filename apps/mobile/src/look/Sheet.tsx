@@ -43,11 +43,21 @@ interface SheetProps {
   picture?: SheetPicture;
   /** A small round picture before the title: the meal a Food box is for (32c-ii-a, Kd's drawing 3). */
   thumb?: PictureName;
+  /** With a `picture`: a thing standing on its foot, the title under it (a badge's medal, 45b, as drawn). */
+  standing?: ReactNode;
+  /** After the title: a badge's stage. */
+  tag?: ReactNode;
+  /** The box says itself, large, and has its own one button (a badge just reached, 45b): no title and no ✕ drawn; `title` is
+   *  what a screen reader calls it. */
+  bare?: boolean;
+  /** Once the box is up, and once it has left the screen (`Modal`), for what must wait for either. */
+  onShow?: (() => void) | undefined;
+  onGone?: (() => void) | undefined;
 }
 
 /** The box from the bottom, or in the middle (`place`): a question, or a short task, over the page it
  *  was opened from. */
-export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb, titleNote }: SheetProps) {
+export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb, titleNote, standing, tag, bare = false, onShow, onGone }: SheetProps) {
   const middle = place === "middle";
   const [sheetWidth, setSheetWidth] = useState(0);
   const bandTall = picture !== undefined && "source" in picture && picture.whole === true ? wholeTall(picture.source, sheetWidth) : BAND_TALL;
@@ -70,6 +80,11 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
     if (deepest.some((e) => e.step()) || onBack?.() === true) return;
     onClose();
   }, [onClose, onBack]);
+  const close = (
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, picture === undefined ? null : styles.closeOnPicture]}>
+      <Icon name="x" size={18} />
+    </Pressable>
+  );
   return (
     <Modal
       visible={open}
@@ -79,6 +94,8 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={back}
+      onShow={onShow}
+      onGone={onGone}
       testID="sheet"
     >
       <Pressable accessible={false} onPress={onClose} style={styles.scrim} />
@@ -87,6 +104,7 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
         <View
           accessibilityViewIsModal
           testID="sheet-box"
+          aria-label={bare ? title : undefined}
           style={[styles.sheet, middle ? styles.sheetMiddle : { paddingBottom: insets.bottom + 24 }]}
           onLayout={(e) => {
             setSheetWidth(e.nativeEvent.layout.width);
@@ -94,14 +112,20 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
         >
           {picture === undefined || middle ? null : <SheetBand picture={picture} tall={bandTall} />}
           {middle ? null : <View style={styles.grab} />}
-          {picture === undefined || middle ? null : <View style={{ height: bandTall - (BAND_TALL - BAND_ROOM) }} />}
-          <View style={styles.head}>
+          {picture === undefined || middle ? null : <View style={{ height: bandTall - (standing === undefined ? BAND_TALL - BAND_ROOM : STANDS_FROM) }} />}
+          {standing === undefined ? null : (
+            <View style={styles.stands}>
+              {standing}
+              {close}
+            </View>
+          )}
+          {bare ? null : <View style={styles.head}>
             {thumb === undefined ? null : (
               <View style={styles.thumb}>
                 <Image source={pictures[thumb]} resizeMode="cover" accessible={false} style={styles.thumbPicture} />
               </View>
             )}
-            <Txt kind="h2" style={[styles.title, picture === undefined ? null : styles.titleOnPicture]}>
+            <Txt kind="h2" style={[tag === undefined ? styles.title : styles.titleTagged, picture === undefined ? null : styles.titleOnPicture]}>
               {title}
               {titleNote === undefined ? null : (
                 <Txt kind="small" style={WHOLE_LETTERS}>
@@ -109,10 +133,9 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
                 </Txt>
               )}
             </Txt>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, picture === undefined ? null : styles.closeOnPicture]}>
-              <Icon name="x" size={18} />
-            </Pressable>
-          </View>
+            {tag}
+            {standing === undefined ? close : null}
+          </View>}
           <BackSteps.Provider value={steps}>{children}</BackSteps.Provider>
         </View>
       </KeyboardAvoidingView>
@@ -183,6 +206,8 @@ function wholeTall(source: ImageSourcePropType, width: number): number {
 /** The drawing's band, and the room the title waits under it: the title's foot on the band's. */
 const BAND_TALL = 150;
 const BAND_ROOM = 58;
+/** What stands on the drawing's foot begins this far above it, the ✕ level with it. */
+const STANDS_FROM = 118;
 
 /** A tall box stops this far under the clock; its list scrolls (`flexShrink` on the box). */
 const SHEET_TOP_GAP = 8;
@@ -214,6 +239,8 @@ const styles = StyleSheet.create({
   grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 999, backgroundColor: colours.grab },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: { flex: 1 },
+  titleTagged: { flexShrink: 1 },
+  stands: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   thumb: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", borderWidth: 2, borderColor: colours.lineStrong, boxShadow: shadows.chip },
   thumbPicture: { width: "100%", height: "100%" },
   titleOnPicture: { textShadowColor: colours.wordShadow, textShadowRadius: 8 },

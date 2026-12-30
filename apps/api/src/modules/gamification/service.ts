@@ -6,8 +6,8 @@ import * as repo from "./repo.js";
 import { badgeList, badgeXpForCodes, reachedCodes, stageShown, type BadgeStats } from "./badges.js";
 import { XP_REWARDS, WORKOUTS_PAID_A_DAY, computeTotalXp, formBonusXp, xpProgress } from "./xp.js";
 import { EMPTY_STREAK, addDays, dayInTz, mondayOf, onNewClock, safeTimeZone, streakOn, type StreakNow } from "./streak.js";
-import { daysByWeek, madeWeek, monthsEarned, perfectAt, perfectWeeks, plannedByWeek } from "./weeks.js";
-import { weeklyChallengeCodeSchema, type BadgeList, type GamificationMe, type TrainingWeek, type WeeklyChallengeCode, type WeeklyChallenges } from "@app/shared";
+import { daysByWeek, madeWeek, monthBadge, perfectAt, perfectWeeks, plannedByWeek } from "./weeks.js";
+import { weeklyChallengeCodeSchema, type BadgeList, type GamificationMe, type MonthBadge, type TrainingWeek, type WeeklyChallengeCode, type WeeklyChallenges } from "@app/shared";
 import { personVisitDays } from "../orgs/leaderboard/visits.js";
 import { knownTimeZone } from "../timeZones/repo.js";
 import { getPlanHealth, getUserFitnessLevel, getUserSyncContext, getUserTrainingDays } from "../users/service.js";
@@ -26,7 +26,6 @@ import {
 export { dayInTz, safeTimeZone } from "./streak.js";
 // The streak as it stands this week, and what counts, for the streak reminder and the summary (19e-ii).
 export { mondayOf, reconcile } from "./streak.js";
-export { RUN_COUNTS_FROM_M } from "./xp.js";
 export { trainingDaysBetween as trainingDaysIn } from "./repo.js";
 
 export interface GamificationDeps {
@@ -49,6 +48,7 @@ interface SettleOptions {
 interface Settled {
   streak: StreakNow;
   week: TrainingWeek;
+  months: MonthBadge;
   stats: BadgeStats;
   earned: repo.EarnedRow[];
   totalXp: number;
@@ -118,6 +118,7 @@ async function settleIn(tx: TransactionSql, userId: string, tz: string, { now, p
 
   if (safeMode) await holdThisWeek(tx, userId, thisWeek);
   const challenges = await weeklyChallengesDone(tx, userId);
+  const months = monthBadge(days, today);
 
   const stats: BadgeStats = {
     workouts: workouts.workouts,
@@ -141,7 +142,7 @@ async function settleIn(tx: TransactionSql, userId: string, tz: string, { now, p
     classesAttended: other.classesAttended,
     gymChallenges: other.gymChallenges,
     weeklyChallenges: challenges.done,
-    monthsEarned: monthsEarned(days),
+    monthsEarned: months.earned.length,
   };
   await repo.awardAchievements(tx, userId, reachedCodes(stats, safeMode));
   const earned = await repo.listEarned(tx, userId);
@@ -174,10 +175,13 @@ async function settleIn(tx: TransactionSql, userId: string, tz: string, { now, p
   return {
     streak,
     week: {
+      weekStart: thisWeek,
       trainingDays: byWeek.get(thisWeek) ?? 0,
+      days: days.filter((day) => mondayOf(day) === thisWeek),
       plannedDays: plannedNow,
       perfect: plannedNow !== null && (byWeek.get(thisWeek) ?? 0) >= perfectAt(plannedNow),
     },
+    months,
     stats,
     earned,
     totalXp,
@@ -261,14 +265,20 @@ export async function getMe(deps: GamificationDeps, userId: string, timezone: st
     },
     // What Safe mode pauses is held and counted, and not shown until it is off.
     achievements: earned.filter((e) => stageShown(e.code, safeMode)).map((e) => ({ code: e.code, earnedAt: e.earnedAt.toISOString() })),
+    safeMode,
   };
 }
 
 /** Every badge's stages for the person, held or not, with how far along they are (ROADMAP 35c-iii). */
 export async function getBadges(deps: GamificationDeps, userId: string, timezone: string | null, now: Date = new Date()): Promise<BadgeList> {
-  const { stats, earned, safeMode } = await settle(deps, userId, timezone, { now, foodFails: "throw" });
+  const { stats, earned, safeMode, months, streak } = await settle(deps, userId, timezone, { now, foodFails: "throw" });
   const atAGym = await repo.atAGym(deps.sql, userId);
-  return { badges: badgeList(stats, new Map(earned.map((e) => [e.code, e.earnedAt])), { safeMode, atAGym }) };
+  return {
+    badges: badgeList(stats, new Map(earned.map((e) => [e.code, e.earnedAt])), { safeMode, atAGym }),
+    months,
+    freezesAvailable: streak.state.freezesAvailable,
+    asOf: now.toISOString(),
+  };
 }
 
 export interface WorkoutXp {
