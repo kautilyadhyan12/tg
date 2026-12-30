@@ -363,7 +363,7 @@ d("your runs (real Postgres)", () => {
     expect(await sql`SELECT name FROM runs WHERE id = ${run.runId}`).toEqual([{ name: "Hill repeats" }]);
   });
 
-  it("deleting a run takes its streak day and its 50 XP with it, and its route for good", async () => {
+  it("deleting a run takes its streak week and its XP with it, and its route for good", async () => {
     const me = await makeUser("delete");
     const run = body({ startedAt: new Date(Date.now() - 3_600_000).toISOString() });
     expect((await save(me.cookies, run)).statusCode).toBe(201);
@@ -371,7 +371,7 @@ d("your runs (real Postgres)", () => {
     expect((await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${me.id}`)[0]?.current).toBe(1);
 
     expect((await remove(me.cookies, run.runId)).statusCode).toBe(204);
-    expect(await xpOf(me.id)).toBe(xp - 50);
+    expect(await xpOf(me.id)).toBe(xp - 50 - 30);
     expect((await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${me.id}`)[0]?.current).toBe(0);
     expect(await sql`SELECT 1 FROM runs WHERE id = ${run.runId}`).toHaveLength(0);
     expect(await sql`SELECT user_id FROM run_removed_ids WHERE id = ${run.runId}`).toEqual([{ user_id: me.id }]);

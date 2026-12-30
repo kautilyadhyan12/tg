@@ -3107,7 +3107,7 @@ export async function markOrgAttendance(
       //
       // **ONLY FOR A NEW ROW.** A repeated tap in the same slot is idempotent at
       // the database and changes no day, so re-running would be work with no
-      // possible effect — and `recomputeXp` takes a per-user advisory lock a
+      // possible effect — and working the streak and XP out takes a per-user advisory lock a
       // member hammering a button must not be able to queue behind.
       //
       // **AND IT CANNOT LOSE THE ATTENDANCE.** The row is already committed; a

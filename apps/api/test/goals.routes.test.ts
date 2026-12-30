@@ -538,10 +538,12 @@ d("goals routes (real Postgres)", () => {
     for (const day of ["2026-03-11", "2026-03-10", "2026-03-02", "2026-01-05", "2025-12-30"]) await visit(userId, day);
     await visit(other.userId, "2026-03-09");
 
-    const today = new Date().toISOString().slice(0, 10);
-    await sql`
-      INSERT INTO streaks (user_id, current, longest, last_activity_date) VALUES (${userId}, 5, 9, ${today}::date)
-      ON CONFLICT (user_id) DO UPDATE SET current = 5, longest = 9, last_activity_date = ${today}::date`;
+    // The streak reads the real clock: a run in each of the last five weeks, this one among them.
+    for (let week = 0; week < 5; week++) {
+      await sql`
+        INSERT INTO runs (id, user_id, started_at, distance_m, duration_s, run_calc_version)
+        VALUES (${randomUUID()}, ${userId}, now() - ${week * 7} * interval '1 day', 3000, 1200, 1)`;
+    }
 
     const want: [Record<string, unknown>, number, number | null][] = [
       [{ kind: "training_days", period: "week", target: 3 }, 2, 3],

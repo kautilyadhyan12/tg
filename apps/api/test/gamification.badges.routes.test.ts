@@ -173,13 +173,13 @@ d("every badge (real Postgres)", () => {
     expect(fromList.sort((a, b) => a.code.localeCompare(b.code))).toEqual([...earned].sort((a, b) => a.code.localeCompare(b.code)));
   });
 
-  it("a badge reached before the list is read is awarded once, with its XP, and the Dashboard's read then agrees", async () => {
+  it("a badge no save has awarded yet is awarded by the first read of either page, once, with its XP, and the two agree", async () => {
     const late = await makeUser("late");
     await putWorkouts(late.id, 1); // straight into the table: no sync hook has awarded First Workout
     expect(await sql`SELECT 1 FROM user_achievements WHERE user_id = ${late.id}`).toHaveLength(0);
-    expect(await meRead(late.cookies)).toEqual([]);
     const before = await xpOf(late.id);
-    const [a, b] = await Promise.all([read(late.cookies), read(late.cookies)]);
+    const [a, b, dashboard] = await Promise.all([read(late.cookies), read(late.cookies), meRead(late.cookies)]);
+    expect(dashboard.map((x) => x.code)).toEqual(["first_workout"]);
     expect(one(a, "first_workout").earnedAt).not.toBeNull();
     expect(one(b, "first_workout").earnedAt).toBe(one(a, "first_workout").earnedAt);
     expect(await sql`SELECT 1 FROM user_achievements WHERE user_id = ${late.id} AND code = 'first_workout'`).toHaveLength(1);
@@ -205,6 +205,18 @@ d("every badge (real Postgres)", () => {
       await putMeal(eater.id, inToday(today, 120_000), Math.floor(target / 3));
       expect(one(await read(eater.cookies), "macro_master")).toMatchObject({ current: 6, earnedAt: null });
       await putMeal(eater.id, inToday(today, 60_000), target);
+      expect(one(await read(eater.cookies), "macro_master").earnedAt).not.toBeNull();
+    });
+
+    it("seven days, whatever lies between them, and no longer seven in a row (Kd, 2026-12-23)", async () => {
+      const eater = await makePlanned("with-gaps");
+      const target = await proteinTarget(eater.cookies);
+      const today = dayInTz(new Date(), "UTC");
+      const days = [40, 33, 20, 19, 9, 3];
+      for (const back of days) await putMeal(eater.id, new Date(`${plus(today, -back)}T12:00:00Z`), target);
+      await putMeal(eater.id, new Date(`${plus(today, -2)}T12:00:00Z`), Math.floor(target / 2)); // logged, and under it
+      expect(one(await read(eater.cookies), "macro_master")).toMatchObject({ current: 6, target: 7, earnedAt: null });
+      await putMeal(eater.id, new Date(`${plus(today, -60)}T12:00:00Z`), target);
       expect(one(await read(eater.cookies), "macro_master").earnedAt).not.toBeNull();
     });
 
@@ -258,7 +270,7 @@ d("every badge (real Postgres)", () => {
     await sql`UPDATE user_fitness_profiles SET height_cm = 999 WHERE user_id = ${broken.id}`;
     expect((await inject({ method: "GET", url: "/v1/nutrition/food-week?days=7", cookies: broken.cookies })).statusCode).toBe(500);
     await putWorkouts(broken.id, 1);
-    await expect(onWorkoutSynced({ sql }, broken.id, null)).resolves.toBeDefined();
+    await expect(onWorkoutSynced({ sql }, broken.id, null)).resolves.toBeUndefined();
     expect(await sql`SELECT 1 FROM user_achievements WHERE user_id = ${broken.id} AND code = 'first_workout'`).toHaveLength(1);
     expect((await inject({ method: "GET", url: "/v1/gamification/badges", cookies: broken.cookies })).statusCode).toBe(500);
   });

@@ -168,6 +168,7 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   weekly_challenges: (sql, u) =>
     sql<Row[]>`SELECT * FROM weekly_challenges WHERE user_id = ${u} ORDER BY week_start`,
+  training_weeks: (sql, u) => sql<Row[]>`SELECT * FROM training_weeks WHERE user_id = ${u} ORDER BY week_start`,
 
   gym_post_reactions: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_post_reactions WHERE user_id = ${u} ORDER BY created_at, post_id`,
@@ -214,6 +215,8 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   gym_challenge_scores: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_challenge_scores WHERE user_id = ${u} ORDER BY updated_at, challenge_id`,
+  gym_challenge_finishes: (sql, u) =>
+    sql<Row[]>`SELECT * FROM gym_challenge_finishes WHERE user_id = ${u} ORDER BY created_at, challenge_id`,
 
   gym_challenge_team_people: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_challenge_team_people WHERE user_id = ${u} ORDER BY updated_at, challenge_id`,

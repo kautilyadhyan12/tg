@@ -14,7 +14,7 @@ import {
   type NoDeficitReason,
   type PutGoalRequest,
 } from "@app/shared";
-import { dayInTz, reconciledStreak, safeTimeZone } from "../gamification/service.js";
+import { currentStreak, dayInTz, safeTimeZone } from "../gamification/service.js";
 import { targetsForPlan } from "../nutrition/service.js";
 import { getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { goalHeld, measureGoal, windowSpan, type GoalFacts, type GoalRules, type StoredGoal } from "./measure.js";
@@ -86,7 +86,7 @@ async function measured(deps: GoalsDeps, userId: string, rows: readonly repo.Goa
     mealSpan === null ? [] : repo.mealDays(sql, userId, timeZone, mealSpan.start, mealSpan.end),
     visitSpan === null ? [] : repo.visitDays(sql, userId, visitSpan.start, visitSpan.end),
     exerciseIds.length === 0 ? new Map<string, number>() : repo.bestReps(sql, userId, exerciseIds),
-    has("streak") ? reconciledStreak({ sql }, userId, ctx.timezone).then((s) => s.current) : 0,
+    has("streak") ? currentStreak({ sql }, userId, ctx.timezone).then((s) => s.current) : 0,
     // The rings' own answer, so a calories goal can never show a second daily number.
     has("calories_within") || has("protein") ? targetsForPlan({ sql }, userId, read).then((t) => t.targets) : null,
   ]);

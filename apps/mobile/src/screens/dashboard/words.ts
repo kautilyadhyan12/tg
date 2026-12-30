@@ -253,6 +253,7 @@ export function challengeWords(c: Pick<WeeklyChallenge, "code" | "target">): str
   switch (c.code) {
     case "train_days_3":
     case "train_days_5":
+    case "train_days_6":
     case "train_days_7":
       return `Train on ${plural(n, "day", "days")}`;
     case "burn_kcal_1500":

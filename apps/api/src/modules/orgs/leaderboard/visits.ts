@@ -65,6 +65,24 @@ export function countedDays(sql: SqlOrTx, gymId: string, today: string) {
   return sql`SELECT DISTINCT c.owner_id, c.day FROM (${countedVisits(sql, gymId, today)}) c`;
 }
 
+/** How many days one person has visited, at any business, by the boards' own rule: the desk's scans and staff check-ins,
+ *  their own or their record's while they alone hold it. */
+export async function personVisitDays(sql: SqlOrTx, userId: string): Promise<number> {
+  const rows = await sql<{ n: number }[]>`
+    SELECT count(DISTINCT v.day)::int AS n FROM (
+      SELECT a.day FROM gym_attendance a
+      WHERE a.user_id = ${userId} AND a.method IN ('pass','key_tag','staff')
+      UNION ALL
+      SELECT a.day FROM gym_members m
+      JOIN gym_attendance a ON a.gym_id = m.gym_id AND a.entry_id = m.entry_id
+      WHERE m.user_id = ${userId} AND m.removed_at IS NULL AND a.user_id IS NULL AND a.method IN ('pass','key_tag','staff')
+        AND NOT EXISTS (
+          SELECT 1 FROM gym_members o JOIN users u ON u.id = o.user_id AND u.status = 'active'
+          WHERE o.gym_id = m.gym_id AND o.entry_id = m.entry_id AND o.removed_at IS NULL AND o.user_id <> m.user_id)
+    ) v`;
+  return rows[0]?.n ?? 0;
+}
+
 /** Each person's streak now and their gym weeks since `sinceWeek`: (owner_id, weeks,
  *  from_week, recent). A gym week is a Monday-to-Sunday in which the gym counted a visit
  *  by anybody, app or not; a week with none is skipped by every streak, neither counting

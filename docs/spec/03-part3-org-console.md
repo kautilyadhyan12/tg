@@ -5207,7 +5207,7 @@ place of a number for each board; then the posts. A person's own page has Edit p
 their own row and circle on every board as well as from their posts. Report photo is behind the three dots at its top.
 
 **As built in 38b (2026-12-26): a person's training on their profile** (`rulings/2026-12-26-38b.md`). Under the name, one
-strip of four numbers, all time (workouts saved, reps the camera counted, distance run, the day streak Achievements counts)
+strip of four numbers, all time (workouts saved, reps the camera counted, distance run, the streak in weeks Achievements counts)
 and one row of badges, the newest four and a circle for the rest. The person reads their own (`GET /v1/users/me/training`),
 on **Your profile**, opened from the card at the head of the Me tab, whether or not they belong anywhere. Another member of a
 business they share reads them (`GET …/leaderboard/people/:userId/training`) unless the person is one its leaderboards never

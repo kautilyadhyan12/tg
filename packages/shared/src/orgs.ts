@@ -2879,7 +2879,7 @@ export const ON_A_ROLL_MIN_SPAN_DAYS = (ON_A_ROLL_MIN_WEEKS - 1) * 7;
  *
  *  **BOTH ARE COUNTED FROM `gym_attendance` AT THIS GYM AND NOWHERE ELSE.**
  *  :26469 §1.3 is Kd's ruling that a gym is never shown what a member did away
- *  from it, and `getStreakDays` — the member's own streak — is the obvious
+ *  from it, and `trainingDays` — the member's own streak — is the obvious
  *  function to reach for and is wrong TWICE: it unions workouts anywhere, and it
  *  spends Part 7 §3.2 FREEZES, so it reports days nobody attended. A gym-facing
  *  figure built on it would print *"5 days in a row"* for somebody who came

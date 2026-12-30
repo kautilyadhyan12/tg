@@ -83,6 +83,7 @@ export interface GoalFacts {
   visitDays: readonly string[];
   /** The most reps in one set, by exercise id. */
   bestReps: ReadonlyMap<string, number>;
+  /** Weeks in a row. */
   streak: number;
   weightKg: number | null;
   targetWeightKg: number | null;

@@ -5,14 +5,13 @@
 // sync is either keyed-idempotent or skipped on status==='duplicate'.
 import type { Sql } from "postgres";
 import {
+  currentStreak,
   dayInTz,
   getMe as getGamificationMe,
-  isContinuationDay,
   onWorkoutSynced,
-  reconciledStreak,
   safeTimeZone,
+  workoutXp,
 } from "../gamification/service.js";
-import { xpEarnedForWorkout } from "../gamification/xp.js";
 import {
   mealSuggestionsFrom,
   personalRecordsFor,
@@ -253,27 +252,21 @@ export async function getWorkoutSummary(
   const tz = safeTimeZone(ctx.timezone);
   // The records come from `repo.getPersonalRecords` under the SAME plan gate the
   // records screen uses, rather than from the `personalRecords` SERVICE (T3
-  // round 1, L-6). The service additionally reconciles the streak and re-reads
-  // the user context — both of which `getGamificationMe` below already do — so
-  // calling it here ran `SELECT … FOR UPDATE` twice per summary read on a
-  // single-connection pool, serialized, for a value that was then discarded.
+  // round 1, L-6). The service also works the streak out again and re-reads
+  // the user context, both of which `getGamificationMe` below already does.
   // The guarantee that matters is unchanged: same query, same gate, so the
   // summary and the records screen cannot disagree about who holds a record.
   const gate = await historyGate(deps, userId);
-  const [me, records, isContinuation, hasEarlierToday, food] = await Promise.all([
+  const [me, records, food] = await Promise.all([
     getGamificationMe({ sql: deps.sql }, userId, ctx.timezone),
     repo.getPersonalRecords(deps.sql, userId, gate.floor, tz),
-    isContinuationDay({ sql: deps.sql }, userId, ctx.timezone, workout.startedAt),
-    repo.hasEarlierWorkoutOnDay(deps.sql, userId, workout.id, workout.startedAt, tz),
     // The meal ideas follow the person's diet as it is NOW (RULINGS 2026-09-13),
     // so a diet changed in Settings changes the ideas on the next read.
     getAfterWorkoutIdeas({ sql: deps.sql }, userId, { id: workout.id, startedAt: workout.startedAt, kcalBurned: workout.kcalPoint }),
   ]);
 
-  // ONE STREAK BONUS PER DAY, awarded to the day's FIRST workout — see
-  // `hasEarlierWorkoutOnDay`. Crediting it per workout made two summaries on one
-  // day claim +60 each while the XP total moved by 110 (T3 round 1, C/H-1).
-  const isStreakContinuation = isContinuation && !hasEarlierToday;
+  // After `getMe`, which keeps the week's planned days the perfect week is judged by.
+  const earned = await workoutXp({ sql: deps.sql }, userId, ctx.timezone, workout);
 
   // Active time = the sum of the per-set durations, i.e. time actually spent
   // mid-set. Whole seconds, floored: `secondsLabel` on the client carries to
@@ -315,7 +308,7 @@ export async function getWorkoutSummary(
     currentStreak: me.streak.current,
     currentLevel: me.xp.level,
     currentXp: me.xp.total,
-    xpEarned: xpEarnedForWorkout({ avgFormScore: workout.avgFormScore, isStreakContinuation }),
+    xpEarned: earned.forWorkout + earned.forForm + earned.forWeek + earned.forPerfectWeek,
     personalRecords: personalRecordsFor(workout.id, {
       maxKcalWorkoutId: records.maxKcalWorkout?.workoutId ?? null,
       longestWorkoutId: records.longestWorkout?.workoutId ?? null,
@@ -381,7 +374,7 @@ export async function progressOverview(
     runTotals(deps, userId, since),
     (async () => {
       const ctx = await getUserSyncContext(deps.sql, userId);
-      return reconciledStreak({ sql: deps.sql }, userId, ctx.timezone);
+      return currentStreak({ sql: deps.sql }, userId, ctx.timezone);
     })(),
   ]);
   // progress.py:63-69: bounded periods only; min 100; 'all' reports 0 —
@@ -458,10 +451,10 @@ export async function personalRecords(deps: ReadDeps, userId: string): Promise<P
   const ctx = await getUserSyncContext(deps.sql, userId);
   const [records, streak] = await Promise.all([
     repo.getPersonalRecords(deps.sql, userId, gate.floor, safeTimeZone(ctx.timezone)),
-    reconciledStreak({ sql: deps.sql }, userId, ctx.timezone),
+    currentStreak({ sql: deps.sql }, userId, ctx.timezone),
   ]);
   // longestStreak stays ungated: streaks are identity, not history reads
-  // (Part 7 §3.3 "longest is displayed forever").
+  // (Part 7 §3.2: the longest is shown for ever).
   return { ...records, longestStreak: streak.longest, limitedToDays: gate.limitedToDays };
 }
 

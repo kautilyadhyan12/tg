@@ -104,64 +104,90 @@ and parked.
 
 ---
 
-## 3. Streaks & freeze tokens (feature #2)
+## 3. The rewards: the streak, badges and points (feature #2; ROADMAP 45a)
 
-### 3.1 What keeps a streak alive
+*(Rewritten 2026-12-30 to Kd's rules of 2026-12-23, `rulings/2026-12-30-45a.md`: the streak was counted in days. The code is
+`apps/api/src/modules/gamification`; the badges' names and codes are `packages/shared/src/badges.ts`.)*
 
-≥ 1 synced **workout, run, or F12 mobility session** in a calendar day,
-user's timezone (`users.timezone`, captured from the device at login —
-Part 4 left it nullable for exactly this). F12 counting is deliberate:
-stretch days are streak-safe rest days, which makes the streak compatible
-with recovery instead of at war with it (v1 §21 #14's "guilt-free"
-mechanic, delivered through content rather than exceptions).
+### 3.1 What counts
 
-### 3.2 Freeze tokens (earn-only — Doctrine 3)
+- **A training day** is one thing everywhere below: a day with a workout that counts, a run of 200 m or more, a visit to the
+  person's gym (Kd, 2026-09-01) or a gym workout from a watch (2026-12-04), in the person's own time zone (a visit's day is the
+  gym's).
+- **A workout counts from 5 minutes of time trained**: for the streak, badges, weekly challenges and points. A shorter one stays
+  in History and keeps its records.
+- **The server works everything out** from what it holds already, in one step under one lock for the person (`settle`), at every
+  save and every read of the person's rewards, so no two screens differ and a save sent twice changes nothing.
+- **Nothing earned is taken away.** A badge stage held stays held. The total falls only when something is deleted (the person's
+  own run or meal, a watch's workout, a visit staff remove): never by a time zone changed, a gym left, other days planned or a
+  day's new food target.
 
-Earn **1 per 7 consecutive active days**, bank cap **3** (Part 4
-`freezes_available`). On the first missed day the server **auto-spends**
+### 3.2 The streak, in weeks
 
-                                       ❄️
-one at the day-close sweep — the user wakes to a saved streak, not to a
-decision: push `streak.freeze.used` — *"     Streak freeze used — your
-12-day streak is safe. 2 left."* Earning: quiet in-app moment +
-`streak.freeze.earned` toast — *"You earned a streak freeze. Banked for a
-busy day."* Never purchasable, never gifted by support as a habit (one
-goodwill exception per user per year, admin-tooled, so kindness exists but
-can't be farmed).
+Monday to Sunday. A week counts with one training day, so a rest day never breaks anything, and this week is open until Sunday
+ends. **A freeze** covers one missed week by itself, adding nothing to the streak; one is earned for every 4 weeks kept, two can
+be held, none is ever sold. Two weeks missed with one freeze ends the streak and keeps the freeze. The longest is shown for
+ever. A workout that reaches the server late fills its week, and a streak that looked lost comes back.
 
-### 3.3 The loss moment (where most apps churn people)
+### 3.3 The perfect week and the month
 
-No freeze left → streak resets. Copy `streak.lost` is compassionate and
-forward-looking: *"14 days was real — nobody can take that. Day 1 starts
-whenever you do."* `longest` is displayed forever next to `current` (the
-achievement survives the reset). **Banned on this screen:** any paywall,
-any freeze upsell (Doctrine 3). Measured option, not built: monthly
-"streak repair" — ships only if §14 shows streak-loss-week churn > 1.5×
-baseline.
+- **A perfect week**: training on as many days as the person planned in setup (`trainingDays`), and never more than 6, so nobody
+  is paid for having no rest day. Each week keeps the number planned when it was trained (`training_weeks`); this week follows
+  the answer until it is perfect. A number changed later makes no old week perfect and takes none away.
+- **The Month Badge**: a calendar month with 12 training days or more, earned afresh every month.
 
-### 3.4 The about-to-break nudge (the one push this feature gets)
+### 3.4 Badges
 
-19:00 user TZ, only if `current ≥ 3` and no qualifying activity today and
-no freeze available to make it moot — wait, freezes make it *low-stakes*,
-so: send regardless of freeze balance but let copy reflect it. With
-freeze: *"No workout yet today — your freeze has you covered, but a
-10-minute stretch keeps it clean."* Without: *"Your 8-day streak ends at
-midnight. Even a short session counts."* Class: engagement (fits the 1/day
-budget, §13); auto-suppressed if the app was opened after 17:00 (they
-know).
+21 badges, most in four stages, Bronze, Silver, Gold and Platinum; 76 stages in all.
 
-### 3.5 Mechanics & edges
+| Badge | Counts | Bronze | Silver | Gold | Platinum |
+|---|---|---|---|---|---|
+| Workouts | workouts | 1 | 10 | 50 | 100 |
+| Week Streak | the longest streak, in weeks | 3 | 7 | 30 | 100 |
+| Perfect Week | perfect weeks | 1 | 4 | 12 | 26 |
+| Training Time | hours of workouts and runs | 5 | 25 | 100 | 250 |
+| Calories Burned | kcal burned in workouts | 1,000 | 10,000 | 50,000 | 100,000 |
+| Perfect Form | workouts with form 100 | 1 | 5 | 20 | 50 |
+| Form Master | workouts with form 90 or higher | 5 | 20 | 50 | 100 |
+| Variety | kinds of exercise | | 5 | 12 | |
+| Early Bird · Night Owl | workouts started before 8 am · at 9 pm or later | 5 | 20 | 50 | 100 |
+| Distance Run | kilometres run | 10 | 50 | 250 | 1,000 |
+| First Meal Logged · First Meal Photo | the first | 1 | | | |
+| Food Days | days with food logged | 7 | 30 | 100 | 365 |
+| Protein Target | days on the protein target or over it, as Your week in food judges a day | 7 | 30 | 100 | 250 |
+| Steps | steps | 100,000 | 500,000 | 1,000,000 | 3,000,000 |
+| Gym Visits | days visited, as the Leaderboard counts them | 10 | 50 | 100 | 250 |
+| Classes | classes attended | 5 | 25 | 50 | 100 |
+| Gym Challenges | a business's challenges finished (below) | 1 | 5 | 10 | 25 |
+| Weekly Challenges | weekly challenges done | 5 | 25 | 50 | 100 |
+| Month Badge | months earned | 1 | 3 | 6 | 12 |
 
-Server-authoritative at sync (Part 6 §4.5): the day-close sweep (per-TZ
-batches, same worker pattern as Part 4 §4.3) evaluates yesterday → keep /
-auto-freeze / reset, then earn-check. Client shows provisional state
-instantly; server reconciliation only ever *improves* it (offline workouts
-arriving late can restore a "lost" streak retroactively at sync — the
-sweep re-runs affected days idempotently). Timezone travel: a day is kept
-if it qualifies in **either** the stored-at-the-time TZ or the new one —
-travel can never eat a streak. Milestones 7 / 30 / 100 / 365 → badge (§7)
-+ share-card prompt (§5).
----
+The last three gym badges are listed only for a member of a business, or somebody who holds a stage of one. In Safe mode
+Calories Burned is neither shown nor given. Another member sees only the training badges Kd named on 2026-11-01 (Workouts, Week
+Streak, Perfect Form, Form Master, Variety, Early Bird, Night Owl); every other badge is the person's own until it is put on that
+list. Nothing is given for weighing in, losing weight or eating less.
+
+**A business's challenge is finished** by whoever reached its number, or, where the most (or the lowest) wins, by the first three
+places as members see the board, ties included; in teams, by the people who did something for a team that reached the number or
+came first. It is written once (`gym_challenge_finishes`), a day after the challenge ends where the app counts and three days
+after where staff type the numbers. Somebody hidden from the boards has the place they would have; staff have none.
+
+### 3.5 Points (XP)
+
+A workout 50, for the first two saved in a day · a run of 200 m or more 50 · form 80 or more 20, form 100 50 instead · a week
+that counts 30 · a perfect week 100 · a day with food logged 10 · each 1,000 steps 1, at most 10 a day · a day at the gym 20 · a
+class attended 10 · a weekly challenge 100, 150 or 250 (easy, medium, hard) · a business's challenge finished 100 · a badge stage
+50, 100, 200 or 400 by its metal. A meal from a photo gives nothing more. The levels' curve is unchanged. No weekly challenge asks
+for training on all seven days: six is the most.
+
+### 3.6 What the person is told
+
+- **The streak reminder** goes once, on Saturday at 7 pm on their clock, when a streak of 2 weeks or more has no training yet
+  this week; not if they opened the app after 5 pm, never in Safe mode. With a freeze held it says the freeze keeps the streak.
+- **A badge** had for the first time is "New badge"; a later stage is "Badge upgraded. Workouts is now Gold."
+- After a workout, Results says what each part earned, or why the workout itself earned nothing (a third that day, or under 5
+  minutes).
+- **Banned where a streak has ended:** any paywall, any freeze for sale (Doctrine 3).
 
 ## 4. Challenges & the City League (feature #4)
 
@@ -346,7 +372,7 @@ the local cache for the **instant confetti** (from `RepEvent`, zero
 latency), confirmed server-side at sync (authoritative; multi-device
 disagreements reconcile quietly — Part 6 §4.5 pattern). In-app celebration
 suppresses the push (no double dopamine, §13).
-**Badges:** ~24 at launch — `badges.py` port + streak 7/30/100/365, first
+**Badges** are §3.4 since ROADMAP 45a; what follows is the launch idea they replaced. **Badges:** ~24 at launch — `badges.py` port + streak 7/30/100/365, first
 workout, first sync-after-offline ("Basement Session"), 1k/10k lifetime
 reps, all-T1-tried ("Full Body Explorer"), Form 90 Club (ten 90+ sets),
 program completions, referral activated, challenge winner. **Positive-only

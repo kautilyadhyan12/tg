@@ -4,7 +4,7 @@
 // another member, or anybody's to somebody outside their business. That is the first test below.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { personTrainingSchema, type PersonTraining } from "@app/shared";
+import { BADGE_NAMES, badgeStage, personTrainingSchema, type PersonTraining } from "@app/shared";
 import { ACHIEVEMENTS, medalOthersMaySee } from "../src/modules/gamification/badges.js";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
@@ -172,10 +172,15 @@ d("a person's training on their profile (real Postgres)", () => {
     await sql`INSERT INTO runs (id, user_id, started_at, duration_s, distance_m) VALUES (gen_random_uuid(), ${userId}, '2026-10-01T02:00:00Z', 1800, ${metres})`;
   };
   /** A streak whose longest is never its current, so one read for the other shows; `daysAgo`: its last day of activity. */
-  const streak = async (userId: string, days: number, daysAgo = 0): Promise<void> => {
-    await sql`
-      INSERT INTO streaks (user_id, current, longest, last_activity_date)
-      VALUES (${userId}, ${days}, ${days + 7}, (now() AT TIME ZONE 'UTC')::date - ${daysAgo}::int)`;
+  /** Trained once a week for `weeks` weeks, the last of them `weeksAgo`: a gym workout from a watch, which is no KWAZO
+   *  workout, rep or run. */
+  const streak = async (userId: string, weeks: number, weeksAgo = 0): Promise<void> => {
+    for (let i = 0; i < weeks; i++) {
+      await sql`
+        INSERT INTO app_workouts (id, user_id, kind, name, started_at, ended_at, moving_s, time_zone, from_app, from_package)
+        SELECT gen_random_uuid(), ${userId}, 70, 'Strength training', t.at, t.at + interval '1 hour', 3600, 'UTC', 'Garmin Connect', 'com.garmin.android.apps.connectmobile'
+        FROM (SELECT now() - ${(weeksAgo + i) * 7} * interval '1 day' AS at) t`;
+    }
   };
   const medal = async (userId: string, code: string, earnedAt: string): Promise<void> => {
     await sql`INSERT INTO user_achievements (user_id, code, earned_at) VALUES (${userId}, ${code}, ${earnedAt})`;
@@ -248,7 +253,7 @@ d("a person's training on their profile (real Postgres)", () => {
       for (const p of closed) await trained(p.userId);
 
       // The one who is shown answers, so a 404 below is the rule and not a broken route.
-      expect(await read(trainingPath(gym.id, shown.userId), viewer)).toEqual({ workouts: 1, reps: 12, runMetres: 5000, dayStreak: 6, medals: ["first_workout"] });
+      expect(await read(trainingPath(gym.id, shown.userId), viewer)).toEqual({ workouts: 1, reps: 12, runMetres: 5000, weekStreak: 6, medals: ["streak_3", "first_workout"] });
       for (const p of closed) {
         const res = await get(trainingPath(gym.id, p.userId), viewer.cookies);
         expect([p.email, res.statusCode]).toEqual([p.email, 404]);
@@ -311,7 +316,12 @@ d("a person's training on their profile (real Postgres)", () => {
 
   it("every medal the app has is one others may see or the person's own, and one it has never heard of is the person's own", () => {
     const own = ACHIEVEMENTS.filter((a) => !medalOthersMaySee(a.code)).map((a) => a.code).sort();
-    expect(own).toEqual(["calorie_10k", "calorie_1k", "first_meal", "macro_master", "photo_meal"]);
+    expect(own.filter((code) => !Object.hasOwn(BADGE_NAMES, code))).toEqual([]);
+    const badges = new Set(own.map((code) => badgeStage(code)?.badge));
+    expect([...badges].sort()).toEqual([
+      "calories", "classes", "distance_run", "first_meal", "first_meal_photo", "food_days", "gym_challenges", "gym_visits", "month_badge",
+      "perfect_week", "protein_target", "steps", "training_time", "weekly_challenges",
+    ]);
     for (const code of ["weight_lost_5", "sleep_8h", "", "FIRST_WORKOUT", "first_workout "]) expect([code, medalOthersMaySee(code)]).toEqual([code, false]);
   });
 
@@ -319,7 +329,7 @@ d("a person's training on their profile (real Postgres)", () => {
     "the reps are the camera's alone, and somebody with no business reads their own",
     async () => {
       const omar = await signedIn("Omar Haddad");
-      expect(await read("/v1/users/me/training", omar)).toEqual({ workouts: 0, reps: 0, runMetres: 0, dayStreak: 0, medals: [] });
+      expect(await read("/v1/users/me/training", omar)).toEqual({ workouts: 0, reps: 0, runMetres: 0, weekStreak: 0, medals: [] });
       await workoutWith(omar.userId, "2026-10-01", [
         ["camera", "reps", 15, 12], // the camera counted 12; the person added 3 by hand
         ["hand", "reps", 20, null],
@@ -330,7 +340,7 @@ d("a person's training on their profile (real Postgres)", () => {
       await run(omar.userId, 3200);
       await run(omar.userId, 1800);
       await streak(omar.userId, 5);
-      expect(await read("/v1/users/me/training", omar)).toMatchObject({ workouts: 2, reps: 20, runMetres: 5000, dayStreak: 5 });
+      expect(await read("/v1/users/me/training", omar)).toMatchObject({ workouts: 2, reps: 20, runMetres: 5000, weekStreak: 5 });
       expect((await get("/v1/users/me/training")).statusCode).toBe(401);
     },
     T,
@@ -370,14 +380,15 @@ d("a person's training on their profile (real Postgres)", () => {
       const sam = await signedIn("Sam Walker");
       await join(gym.id, viewer.userId);
       await join(gym.id, sam.userId);
-      await streak(sam.userId, 9, 10);
-      expect((await read(trainingPath(gym.id, sam.userId), viewer)).dayStreak).toBe(0);
-      expect((await read("/v1/users/me/training", sam)).dayStreak).toBe(0);
+      // Nine weeks hold two freezes, and three weeks missed are more than two cover.
+      await streak(sam.userId, 9, 4);
+      expect((await read(trainingPath(gym.id, sam.userId), viewer)).weekStreak).toBe(0);
+      expect((await read("/v1/users/me/training", sam)).weekStreak).toBe(0);
       // One still going reads its own number, not its longest.
       const maya = await signedIn("Maya Patel");
       await join(gym.id, maya.userId);
       await streak(maya.userId, 4);
-      expect((await read(trainingPath(gym.id, maya.userId), viewer)).dayStreak).toBe(4);
+      expect((await read(trainingPath(gym.id, maya.userId), viewer)).weekStreak).toBe(4);
     },
     T,
   );

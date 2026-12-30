@@ -5925,7 +5925,7 @@ const REGULARS_LOOKBACK_DAYS = 400;
  *
  *  **EVERY FIGURE COMES FROM `gym_attendance` AT THIS GYM AND NOWHERE ELSE.**
  *  :26469 §1.3 is his ruling that a gym is never shown what a member did away
- *  from it. **`getStreakDays` in `modules/gamification` is the obvious function
+ *  from it. **`trainingDays` in `modules/gamification` is the obvious function
  *  to reach for and is wrong TWICE OVER**: it unions workouts from every gym and
  *  from home, AND it spends Part 7 §3.2 freezes, so it reports days on which
  *  nobody attended anything. A gym-facing *"5 days in a row"* for a member who
@@ -6146,7 +6146,7 @@ export interface GymSlippingAwayResult {
  *
  *  **IT MUST NEVER READ `org_member_stats` AND MUST NEVER IMPORT FROM
  *  `gamification/`** — the view counts workouts ANYWHERE and has sat unread since
- *  `0001_init` (:29961 §6.1, :36503 §3b), and `getStreakDays` unions every gym
+ *  `0001_init` (:29961 §6.1, :36503 §3b), and `trainingDays` unions every gym
  *  and spends freezes. Both are the obvious thing to reach for on this screen and
  *  both are :26469 §1.3's one forbidden thing.
  *

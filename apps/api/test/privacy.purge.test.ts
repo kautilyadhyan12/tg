@@ -172,6 +172,7 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     // A day's food targets (34f-i).
     await sql`INSERT INTO food_day_targets (user_id, day, kcal, protein_g, carbs_g, fat_g) VALUES (${userId}, '2026-10-01', 1800, 120, 200, 60)`;
     await sql`INSERT INTO weekly_challenges (user_id, week_start, time_zone, codes) VALUES (${userId}, '2026-09-28', 'UTC', ARRAY['train_days_3'])`;
+    await sql`INSERT INTO training_weeks (user_id, week_start, planned_days) VALUES (${userId}, '2026-09-28', 3)`;
     // A reaction to a gym's post (19b-i): the person's own tap.
     await sql`INSERT INTO gym_post_reactions (gym_id, post_id, user_id, reaction) VALUES (${postGymId}, ${postId}, ${userId}, 'like')`;
     // A report of a post and a gym's stop on their posting (19b-ii-a): about the person.
@@ -218,6 +219,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
       WITH c AS (
         INSERT INTO gym_challenges (gym_id, challenge_key, name, subject, counted_by, unit, starts_on, ends_on, who)
         VALUES (${postGymId}, gen_random_uuid(), 'fixture own challenge', 'own', 'staff', 'push-ups', current_date, current_date + 7, 'everyone') RETURNING id
+      ), f AS (
+        INSERT INTO gym_challenge_finishes (gym_id, challenge_id, user_id) SELECT ${postGymId}, c.id, ${userId} FROM c
       )
       INSERT INTO gym_challenge_scores (gym_id, challenge_id, user_id, value) SELECT ${postGymId}, c.id, ${userId}, 40 FROM c`;
     // A team of a challenge that they are in (19d-ii-a).

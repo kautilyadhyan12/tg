@@ -62,24 +62,30 @@ export const workoutAfterSchema = z.object({
   /** The stars as the server holds them; null for none. */
   effort: z.number().int().min(1).max(5).nullable(),
   xp: z.object({
-    /** What this workout earned: `forWorkout`, `forForm`, `forStreak` and `forBadges` together. */
+    /** What this workout earned: the five below together. */
     earned: z.number().int(),
     /** Finishing the workout, its form apart. */
     forWorkout: z.number().int(),
     /** Its form score's bonus (80 or more, and 100); 0 with none (job 64b-ii-b). */
     forForm: z.number().int(),
-    /** The day's first workout keeping the streak going; 0 otherwise. */
-    forStreak: z.number().int(),
-    /** The badges this workout's save awarded. */
+    /** The workout that made its week count for the streak; 0 otherwise. */
+    forWeek: z.number().int(),
+    /** The workout that made its week a perfect one: every day the person planned; 0 otherwise. */
+    forPerfectWeek: z.number().int(),
+    /** The badge stages this workout's save awarded. */
     forBadges: z.number().int(),
+    /** Why the workout itself earned nothing: two others that day already had, or it was under 5 minutes. */
+    unpaid: z.enum(["two_today", "short"]).nullable(),
     /** The person's level now. */
     view: xpViewSchema,
   }),
+  /** The badge stages this workout's save awarded, by code. */
+  badges: z.array(z.string()),
   streak: z.object({
-    /** Days in a row with a workout or a gym visit, now. */
-    days: z.number().int(),
-    /** Whether today, in the person's zone, is one of them: if not, training today keeps it. */
-    today: z.boolean(),
+    /** Weeks in a row, now. */
+    weeks: z.number().int(),
+    /** Whether this week, in the person's zone, counts already: if not, training this week keeps the streak. */
+    thisWeek: z.boolean(),
   }),
   records: z.array(afterRecordSchema),
   food: z.object({

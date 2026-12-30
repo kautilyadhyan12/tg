@@ -31,6 +31,7 @@ export * from "./library/kcalPerMinute.js";
 export * from "./library/workoutAfter.js";
 export * from "./workouts.js";
 export * from "./progress.js";
+export * from "./badges.js";
 export * from "./gamification.js";
 export * from "./entitlements.js";
 export * from "./nutrition.js";

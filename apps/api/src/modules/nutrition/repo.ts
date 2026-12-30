@@ -698,6 +698,14 @@ export async function foodDays(
   }));
 }
 
+/** The protein eaten on each day with a meal, by the day of the person's own time zone: every day they ever logged. */
+export async function proteinByDay(sql: SqlOrTx, userId: string, timeZone: string): Promise<{ day: string; proteinG: number }[]> {
+  const rows = await sql<{ day: string; protein_g: string }[]>`
+    SELECT (taken_at AT TIME ZONE ${timeZone})::date::text AS day, coalesce(sum(protein_g), 0)::text AS protein_g
+    FROM meal_logs WHERE user_id = ${userId} GROUP BY 1`;
+  return rows.map((r) => ({ day: r.day, proteinG: Number(r.protein_g) }));
+}
+
 /** The targets kept on each of the days `from` to `to`. */
 export async function keptDayTargets(sql: SqlOrTx, userId: string, from: string, to: string): Promise<Map<string, FoodDayTargets>> {
   const rows = await sql<{ day: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number }[]>`

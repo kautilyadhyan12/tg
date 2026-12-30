@@ -1,8 +1,8 @@
 // Weekly challenges (ROADMAP 35b): which three a person gets for a week, and how far
 // along each is. Pure: facts in, answers out, no I/O and no clock.
 //
-// Rebuilt from the old backend's list (challenges.py), with its targets, its XP and its
-// mix by fitness level. What differs, by Kd's yes on 2026-10-14: the week is the
+// Rebuilt from the old backend's list (challenges.py), with its targets and its mix by
+// fitness level; the XP is Kd's of 2026-12-23 (ROADMAP 45a). What differs, by Kd's yes on 2026-10-14: the week is the
 // person's own; no coach challenge (the coach is not in the phone app); the form
 // challenges only for somebody who has used the camera lately; the calorie ones only for
 // somebody whose weight is known (no weight, no calories); Safe mode gets only the gentle
@@ -17,6 +17,7 @@ import type {
   WeeklyChallengeDifficulty,
   WeeklyChallengeMeasure,
 } from "@app/shared";
+import { addDays, mondayOf } from "./streak.js";
 
 export interface ChallengeTemplate {
   code: WeeklyChallengeCode;
@@ -26,22 +27,29 @@ export interface ChallengeTemplate {
   xp: number;
 }
 
-/** The targets and XP are challenges.py's. */
-export const CHALLENGES: readonly ChallengeTemplate[] = [
-  { code: "train_days_3", measure: "training_days", target: 3, difficulty: "easy", xp: 200 },
-  { code: "train_days_5", measure: "training_days", target: 5, difficulty: "medium", xp: 400 },
-  { code: "train_days_7", measure: "training_days", target: 7, difficulty: "hard", xp: 700 },
-  { code: "burn_kcal_1500", measure: "kcal_burned", target: 1500, difficulty: "easy", xp: 250 },
-  { code: "burn_kcal_3000", measure: "kcal_burned", target: 3000, difficulty: "medium", xp: 500 },
-  { code: "train_minutes_120", measure: "training_minutes", target: 120, difficulty: "easy", xp: 200 },
-  { code: "train_minutes_300", measure: "training_minutes", target: 300, difficulty: "hard", xp: 500 },
-  { code: "form_80_workouts_3", measure: "form_80_workouts", target: 3, difficulty: "medium", xp: 300 },
-  { code: "form_90_workouts_3", measure: "form_90_workouts", target: 3, difficulty: "hard", xp: 500 },
-  { code: "families_3", measure: "families", target: 3, difficulty: "easy", xp: 250 },
-  { code: "families_5", measure: "families", target: 5, difficulty: "medium", xp: 450 },
-  { code: "food_days_5", measure: "food_days", target: 5, difficulty: "easy", xp: 200 },
-  { code: "food_days_7", measure: "food_days", target: 7, difficulty: "medium", xp: 400 },
+const XP: Record<WeeklyChallengeDifficulty, number> = { easy: 100, medium: 150, hard: 250 };
+
+const ALL: readonly Omit<ChallengeTemplate, "xp">[] = [
+  { code: "train_days_3", measure: "training_days", target: 3, difficulty: "easy" },
+  { code: "train_days_5", measure: "training_days", target: 5, difficulty: "medium" },
+  { code: "train_days_6", measure: "training_days", target: 6, difficulty: "hard" },
+  { code: "train_days_7", measure: "training_days", target: 7, difficulty: "hard" },
+  { code: "burn_kcal_1500", measure: "kcal_burned", target: 1500, difficulty: "easy" },
+  { code: "burn_kcal_3000", measure: "kcal_burned", target: 3000, difficulty: "medium" },
+  { code: "train_minutes_120", measure: "training_minutes", target: 120, difficulty: "easy" },
+  { code: "train_minutes_300", measure: "training_minutes", target: 300, difficulty: "hard" },
+  { code: "form_80_workouts_3", measure: "form_80_workouts", target: 3, difficulty: "medium" },
+  { code: "form_90_workouts_3", measure: "form_90_workouts", target: 3, difficulty: "hard" },
+  { code: "families_3", measure: "families", target: 3, difficulty: "easy" },
+  { code: "families_5", measure: "families", target: 5, difficulty: "medium" },
+  { code: "food_days_5", measure: "food_days", target: 5, difficulty: "easy" },
+  { code: "food_days_7", measure: "food_days", target: 7, difficulty: "medium" },
 ];
+const EVERY: readonly ChallengeTemplate[] = ALL.map((c) => ({ ...c, xp: XP[c.difficulty] }));
+
+/** The ones a week can be given. Training on all 7 days is not: it pays for never resting (Kd, 2026-12-30). A week that
+ *  was given it before is still measured. */
+export const CHALLENGES: readonly ChallengeTemplate[] = EVERY.filter((c) => c.code !== "train_days_7");
 
 /** Safe mode's two: training days, a consistency goal that goals keep on in Safe mode,
  *  and logging food. Nothing that asks for more effort. */
@@ -50,7 +58,7 @@ export const SAFE_MODE_CHALLENGES: readonly WeeklyChallengeCode[] = ["train_days
 /** Every other challenge is paused while Safe mode is on. */
 export const pausedBySafeMode = (code: WeeklyChallengeCode): boolean => !SAFE_MODE_CHALLENGES.includes(code);
 
-const BY_CODE = new Map(CHALLENGES.map((c) => [c.code, c]));
+const BY_CODE = new Map(EVERY.map((c) => [c.code, c]));
 
 export function challengeOf(code: WeeklyChallengeCode): ChallengeTemplate {
   const found = BY_CODE.get(code);
@@ -177,27 +185,25 @@ export interface ChallengeWeek {
   heldCodes: readonly WeeklyChallengeCode[];
 }
 
-/** XP from done challenges over every week the person was given some. A done challenge
+/** The done challenges over every week the person was given some, and their XP. A done challenge
  *  pays once, because the total is worked out again from the weeks, never added to; a
- *  challenge Safe mode paused pays nothing for its week. */
-export function challengeXp(weeks: readonly ChallengeWeek[], factsByWeek: ReadonlyMap<string, WeekFacts>): number {
-  let total = 0;
+ *  challenge Safe mode paused counts and pays nothing for its week. */
+export function challengesDone(weeks: readonly ChallengeWeek[], factsByWeek: ReadonlyMap<string, WeekFacts>): { done: number; xp: number } {
+  const total = { done: 0, xp: 0 };
   for (const week of weeks) {
     const facts = factsByWeek.get(week.weekStart) ?? NO_FACTS;
     for (const code of week.codes) {
       const m = measureChallenge(code, facts, week.heldCodes.includes(code));
-      if (m.done && m.held === null) total += m.xp;
+      if (!m.done || m.held !== null) continue;
+      total.done += 1;
+      total.xp += m.xp;
     }
   }
   return total;
 }
 
-const utc = (day: string): number => Date.parse(`${day}T00:00:00Z`);
-const plusDays = (day: string, n: number): string => new Date(utc(day) + n * 86_400_000).toISOString().slice(0, 10);
-
 /** The Monday and the Sunday of the week `day` is in. */
 export function weekOf(day: string): { weekStart: string; weekEnd: string } {
-  const sinceMonday = (new Date(utc(day)).getUTCDay() + 6) % 7;
-  const weekStart = plusDays(day, -sinceMonday);
-  return { weekStart, weekEnd: plusDays(weekStart, 6) };
+  const weekStart = mondayOf(day);
+  return { weekStart, weekEnd: addDays(weekStart, 6) };
 }

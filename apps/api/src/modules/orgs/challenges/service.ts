@@ -20,6 +20,7 @@ import {
   GYM_CHALLENGE_SCORE_MAX,
   GYM_CHALLENGE_TEAMMATES_SHOWN,
   GYM_CHALLENGE_WORDS,
+  LEADERBOARD_MIN_PEOPLE,
   LEADERBOARD_STAFF_PAGE,
   LEADERBOARD_TOP,
   challengeCan,
@@ -288,6 +289,9 @@ function entrantsOf(row: repo.ChallengeRow, counted: Counted): Entrant[] {
   }
   return entrants;
 }
+
+/** The places that earn the Gym Challenges badge. */
+const FIRST_PLACES = 3;
 
 /** The number ONE PERSON has to reach. In teams the target is the team's, so nobody has one. */
 const soloTarget = (row: repo.ChallengeRow): number | null => (row.teams === "none" ? row.target : null);
@@ -598,6 +602,35 @@ export async function pickTeam(deps: ChallengesDeps, userId: string, gymId: stri
 }
 
 // ── A RESULT, ON ITS POST IN UPDATES (19d-ii-b) ──
+
+/** Who reached the number, or finished in the first three, of a challenge that has ended (ROADMAP 45a, the Gym
+ *  Challenges badge). With a number to reach, everybody who reached it; without one, the first three places as members see
+ *  the board, and nobody while the board is too small to show. In teams, the people who did something for a team that
+ *  reached the number, or that came first. Somebody hidden from the boards is given the place they would have; the staff,
+ *  who run the challenge, are given none. */
+export async function finishersOf(deps: ChallengesDeps, gymId: string, challengeId: string): Promise<string[]> {
+  const now = deps.now();
+  const [gym, row] = await Promise.all([boards.boardGym(deps.sql, gymId, now), repo.challengeById(deps.sql, gymId, challengeId)]);
+  if (gym === null || row === null || row.cancelled || challengeState(row, gym.today) !== "ended") return [];
+  const counted = await countFor(deps, { gymId, gym, at: now.toISOString() }, [row], null);
+  const entrants = entrantsOf(row, counted).filter((e) => e.hidden !== "staff" && e.value > 0);
+  const ranked = entrants.filter((e) => e.hidden === null && e.shown !== null);
+  if (row.teams !== "none") {
+    const standings = teamStandings(row, teamSums(row, counted, undefined), ranked.length >= LEADERBOARD_MIN_PEOPLE);
+    const teamOf = counted.teamOf.get(row.id) ?? new Map<string, string>();
+    return entrants
+      .filter((e) => {
+        const team = standings.get(teamOf.get(e.userId) ?? "");
+        return team !== undefined && (row.target !== null ? team.value >= row.target : team.place === 1);
+      })
+      .map((e) => e.userId);
+  }
+  if (row.target !== null) return entrants.filter((e) => reachedBy(row, e.value)).map((e) => e.userId);
+  if (ranked.length < LEADERBOARD_MIN_PEOPLE) return [];
+  // The number of the person in third place: whoever has it, or more, is in the first three.
+  const third = ranked.map((e) => e.value).sort((a, b) => b - a)[FIRST_PLACES - 1] ?? Infinity;
+  return entrants.filter((e) => e.value >= third).map((e) => e.userId);
+}
 
 /** The result of each of these challenges that has ended, for the posts that announce
  *  them: the challenge as this reader's Challenges tab is sent it (`memberView`), read now,

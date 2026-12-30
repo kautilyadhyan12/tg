@@ -345,9 +345,9 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
       const res = await get(a, `/v1/training/workouts/${body.workoutId}/summary`);
       expect(res.statusCode).toBe(200);
       // 90 is excellent form (80 to 99), told apart from the workout's own since 64b-ii-b, and the same total.
-      const xp = res.json<{ xp: { earned: number; forWorkout: number; forForm: number; forStreak: number; forBadges: number } }>().xp;
-      expect(xp).toMatchObject({ forWorkout: XP_REWARDS.workout_completed, forForm: XP_REWARDS.form_excellent_bonus });
-      expect(xp.earned).toBe(xp.forWorkout + xp.forForm + xp.forStreak + xp.forBadges);
+      const xp = res.json<{ xp: { earned: number; forWorkout: number; forForm: number; forWeek: number; forPerfectWeek: number; forBadges: number } }>().xp;
+      expect(xp).toMatchObject({ forWorkout: XP_REWARDS.workout, forForm: XP_REWARDS.form_excellent });
+      expect(xp.earned).toBe(xp.forWorkout + xp.forForm + xp.forWeek + xp.forPerfectWeek + xp.forBadges);
     });
 
     it("a workout the camera scored 100 earns the perfect form bonus, told apart (64b-ii-b)", async () => {
@@ -355,7 +355,7 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
       const body = workout([cameraSet({}, { summary: summary({ repScores: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100], faultCounts: {} }) })]);
       expect((await save(a, body)).statusCode).toBe(201);
       const res = await get(a, `/v1/training/workouts/${body.workoutId}/summary`);
-      expect(res.json<{ xp: { forWorkout: number; forForm: number } }>().xp).toMatchObject({ forWorkout: XP_REWARDS.workout_completed, forForm: XP_REWARDS.form_perfect_bonus });
+      expect(res.json<{ xp: { forWorkout: number; forForm: number } }>().xp).toMatchObject({ forWorkout: XP_REWARDS.workout, forForm: XP_REWARDS.form_perfect });
     });
 
     it("a workout under 80, and one the camera never judged, earn no form bonus (64b-ii-b)", async () => {
@@ -366,7 +366,7 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
       expect((await save(a, byHand)).statusCode).toBe(201);
       for (const body of [low, byHand]) {
         const res = await get(a, `/v1/training/workouts/${body.workoutId}/summary`);
-        expect(res.json<{ xp: { forWorkout: number; forForm: number } }>().xp).toMatchObject({ forWorkout: XP_REWARDS.workout_completed, forForm: 0 });
+        expect(res.json<{ xp: { forWorkout: number; forForm: number } }>().xp).toMatchObject({ forWorkout: XP_REWARDS.workout, forForm: 0 });
       }
     });
   });

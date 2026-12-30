@@ -123,6 +123,38 @@ export async function currentChallenges(sql: SqlOrTx, gymId: string, today: stri
   return rows.map(toRow);
 }
 
+/** The challenges whose finishers are due to be written (`finishers.ts`): ended `after` days ago or more, by who counts them,
+ *  and no longer ago than `days`; at an open business whose plan is live, as the result's post. */
+export async function dueForFinishers(sql: SqlOrTx, now: Date, after: { app: number; staff: number }, days: number, gymIds: readonly string[] | null): Promise<{ gymId: string; challengeId: string }[]> {
+  const rows = await sql<{ gym_id: string; id: string }[]>`
+    SELECT c.gym_id, c.id
+    FROM gym_challenges c JOIN gyms g ON g.id = c.gym_id
+    CROSS JOIN LATERAL (SELECT (${now}::timestamptz AT TIME ZONE g.timezone)::date AS today) d
+    WHERE c.finishers_at IS NULL AND c.cancelled_at IS NULL AND g.status = 'active'
+      ${gymIds === null ? sql`` : sql`AND c.gym_id = ANY(${[...gymIds]}::uuid[])`}
+      AND c.ends_on < d.today - (CASE c.counted_by WHEN 'staff' THEN ${after.staff}::int ELSE ${after.app}::int END)
+      AND c.ends_on >= d.today - ${days}::int
+      AND EXISTS (
+        SELECT 1 FROM subscriptions s
+        WHERE s.owner_type = 'gym' AND s.owner_id = g.id AND s.status IN ('trialing','active','past_due'))
+    ORDER BY c.ends_on, c.id`;
+  return rows.map((r) => ({ gymId: r.gym_id, challengeId: r.id }));
+}
+
+/** Writes a challenge's finishers once: null where another run already has, or it was cancelled meanwhile. */
+export async function writeFinishers(tx: TransactionSql, gymId: string, challengeId: string, userIds: readonly string[], now: Date): Promise<string[] | null> {
+  const mine = await tx`
+    UPDATE gym_challenges SET finishers_at = ${now}
+    WHERE gym_id = ${gymId} AND id = ${challengeId} AND finishers_at IS NULL AND cancelled_at IS NULL RETURNING 1`;
+  if (mine.length === 0) return null;
+  if (userIds.length === 0) return [];
+  const rows = await tx<{ user_id: string }[]>`
+    INSERT INTO gym_challenge_finishes (gym_id, challenge_id, user_id)
+    SELECT ${gymId}, ${challengeId}, u.id FROM users u WHERE u.id = ANY(${[...userIds]}::uuid[])
+    ON CONFLICT (challenge_id, user_id) DO NOTHING RETURNING user_id`;
+  return rows.map((r) => r.user_id);
+}
+
 /** The challenges that have ended, newest first. */
 export async function pastChallenges(sql: SqlOrTx, gymId: string, today: string, limit: number): Promise<ChallengeRow[]> {
   const rows = await sql<RawChallenge[]>`

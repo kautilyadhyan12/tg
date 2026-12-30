@@ -386,7 +386,8 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       }
       expect((await rowsOf(runner.id)).map((r) => r.id).sort()).toEqual([own.runId, watch.runId].sort());
       expect((await detail(runner.cookies, own.runId)).distanceM).toBeLessThan(200);
-      expect([await streakOf(runner.id), await xpOf(runner.id)]).toEqual([1, 50]);
+      // 50 for the run, 30 for its week and 50 for the Distance Run badge its 10 km earned.
+      expect([await streakOf(runner.id), await xpOf(runner.id)]).toEqual([1, 130]);
       // The one that went nowhere deleted, the real one stays; and the watch's read again is answered as kept.
       expect((await remove(runner.cookies, own.runId)).statusCode).toBe(204);
       expect((await send(runner.cookies, watch)).statusCode).toBe(200);
@@ -419,7 +420,7 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       const copy = garminRun(3 * HOUR - HOUR / 2 + 5000);
       expect(await sent(runner.cookies, copy, 200)).toEqual({ status: "overlaps", runId: own.runId });
       expect((await rowsOf(runner.id)).length).toBe(1);
-      expect(await xpOf(runner.id)).toBe(50);
+      expect(await xpOf(runner.id)).toBe(50 + 30);
     });
 
     it("a phone three hours fast: two watch runs ninety minutes apart, brought in together, are both kept (H5)", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Badge } from "@app/shared";
+import { badgeStage, type Badge } from "@app/shared";
 import {
   badgeCountWords,
   badgeGroups,
@@ -20,7 +20,7 @@ import {
 // Achievements' rules (35c-iii). The worst thing on the phone is a badge drawn as earned that the server says is not:
 // every word and share below reads `earnedAt`, and a badge not earned is never full however near it is.
 
-const badge = (code: string, over: Partial<Badge> = {}): Badge => ({ code, tier: "silver", xp: 150, earnedAt: null, current: 0, target: 10, workoutsFirst: null, ...over });
+const badge = (code: string, over: Partial<Badge> = {}): Badge => ({ code, badge: badgeStage(code)?.badge ?? code, tier: "silver", xp: 100, earnedAt: null, current: 0, target: 10, count: 0, ...over });
 const shown = (b: Badge): ShownBadge => {
   const s = shownBadge(b);
   if (s === null) throw new Error(`no words for ${b.code}`);
@@ -31,16 +31,25 @@ describe("a badge's words", () => {
   it.each([
     { b: badge("ten_workouts", { current: 8 }), progress: "8 of 10 workouts", of: "of 10 workouts", toGo: "2 more workouts to go." },
     { b: badge("ten_workouts", { current: 9 }), progress: "9 of 10 workouts", of: "of 10 workouts", toGo: "1 more workout to go." },
-    { b: badge("streak_7", { current: 2, target: 7 }), progress: "2 of 7 days", of: "of 7 days", toGo: "5 more days to go." },
+    { b: badge("streak_7", { current: 2, target: 7 }), progress: "2 of 7 weeks", of: "of 7 weeks", toGo: "5 more weeks to go." },
     { b: badge("calorie_10k", { current: 1040, target: 10000 }), progress: "1,040 of 10,000 kcal", of: "of 10,000 kcal", toGo: "8,960 more kcal to go." },
-    { b: badge("form_master", { current: 89, target: 90, workoutsFirst: { current: 5, target: 5 } }), progress: "Form 89 of 90", of: "of 90 average form", toGo: "Your average is 89. It needs 90." },
-    { b: badge("form_master", { current: 95, target: 90, workoutsFirst: { current: 3, target: 5 } }), progress: "3 of 5 scored workouts first", of: "of 5 scored workouts first", toGo: "2 more scored workouts first, then your average counts." },
+    { b: badge("form_master", { current: 3, target: 5 }), progress: "3 of 5 workouts", of: "of 5 workouts", toGo: "2 more workouts to go." },
     { b: badge("first_meal", { current: 0, target: 1 }), progress: "0 of 1 meal", of: "of 1 meal", toGo: "1 more meal to go." },
     { b: badge("macro_master", { current: 3, target: 7 }), progress: "3 of 7 days", of: "of 7 days", toGo: "4 more days to go." },
   ])("$b.code at $b.current", ({ b, progress, of, toGo }) => {
     expect(progressWords(shown(b))).toBe(progress);
     expect(ofWords(shown(b))).toBe(of);
     expect(toGoWords(shown(b))).toBe(toGo);
+  });
+
+  it.each([
+    ["first_workout", 1, "Finish your first workout of 5 minutes or longer."],
+    ["fifty_workouts", 50, "Finish 50 workouts of 5 minutes or longer."],
+    ["streak_3", 3, "Train at least once a week, 3 weeks in a row."],
+    ["form_master", 5, "Finish 5 workouts with form 90 or higher."],
+    ["macro_master", 7, "Hit your protein target on 7 days."],
+  ])("%s says what it takes now (Kd's rules of 2026-12-23)", (code, target, takes) => {
+    expect(shown(badge(code, { target })).takes).toBe(takes);
   });
 
   it("a code this phone does not know is left out, never shown raw", () => {

@@ -1,25 +1,8 @@
-// P2.3 — PURE unit tests: streak machine (Part 7 §3), badge evaluator
-// (badges.py port), kcal formula (2B §2.2). No DB, no clock dependence —
-// dates are explicit inputs.
+// Pure unit tests: a person's days, the level curve and the kcal formula (2B §2.2). No DB, no clock: dates are explicit
+// inputs. The streak, the points and the badges have their own files (gamification.weeks, gamification.badges).
 import { describe, expect, it } from "vitest";
-import {
-  EMPTY_STREAK,
-  dayDiff,
-  dayInTz,
-  reconcile,
-  recordActivity,
-  replayActivityDays,
-  safeTimeZone,
-  type StreakState,
-} from "../src/modules/gamification/streak.js";
-import { badgeXpForCodes, earnedCodes, evaluate } from "../src/modules/gamification/badges.js";
-import {
-  computeTotalXp,
-  countStreakContinuationDays,
-  levelForXp,
-  xpForLevel,
-  xpProgress,
-} from "../src/modules/gamification/xp.js";
+import { dayDiff, dayInTz, safeTimeZone } from "../src/modules/gamification/streak.js";
+import { levelForXp, xpForLevel, xpProgress } from "../src/modules/gamification/xp.js";
 import {
   DEFAULT_WEIGHT_KG,
   kcalPointForSets,
@@ -27,98 +10,7 @@ import {
   kcalPointForSetsV3,
 } from "../src/modules/workouts/calories.js";
 
-const state = (s: Partial<StreakState>): StreakState => ({ ...EMPTY_STREAK, ...s });
-
-describe("streak machine (Part 7 §3)", () => {
-  it("first ever activity starts at 1", () => {
-    expect(recordActivity(EMPTY_STREAK, "2026-07-10")).toEqual({
-      current: 1,
-      longest: 1,
-      lastActivityDate: "2026-07-10",
-      freezesAvailable: 0,
-    });
-  });
-
-  it("same-day repeat is a no-op (day-idempotent, R3.5)", () => {
-    const s1 = recordActivity(EMPTY_STREAK, "2026-07-10");
-    expect(recordActivity(s1, "2026-07-10")).toEqual(s1);
-  });
-
-  it("next-day activity increments; longest follows", () => {
-    const s = recordActivity(recordActivity(EMPTY_STREAK, "2026-07-10"), "2026-07-11");
-    expect(s.current).toBe(2);
-    expect(s.longest).toBe(2);
-  });
-
-  it("older-than-last day is a no-op at the FOLD level (replay handles backfills)", () => {
-    const s1 = recordActivity(EMPTY_STREAK, "2026-07-10");
-    expect(recordActivity(s1, "2026-07-08")).toEqual(s1);
-  });
-
-  it("replay (§3.5): a late offline day retroactively RESTORES a lost streak", () => {
-    // Without 07-11 the gap resets at 07-12…
-    expect(replayActivityDays(["2026-07-10", "2026-07-09", "2026-07-12"]).current).toBe(1);
-    // …the backfilled day bridges it (input order must not matter).
-    const restored = replayActivityDays(["2026-07-12", "2026-07-09", "2026-07-11", "2026-07-10"]);
-    expect(restored.current).toBe(4);
-    expect(restored.longest).toBe(4);
-  });
-
-  it("replay spends replay-time freezes across gaps, exactly as live would have", () => {
-    // 7 consecutive days bank one freeze; the single missed day after is covered.
-    const days = ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05",
-      "2026-06-06", "2026-06-07", "2026-06-09"]; // 06-08 missed
-    const s = replayActivityDays(days);
-    expect(s.current).toBe(8);
-    expect(s.freezesAvailable).toBe(0); // earned on day 7, spent on the miss
-  });
-
-  it("one missed day with a freeze banked: §3.2 auto-spend keeps the streak", () => {
-    const s = recordActivity(
-      state({ current: 5, longest: 5, lastActivityDate: "2026-07-10", freezesAvailable: 1 }),
-      "2026-07-12", // 07-11 missed
-    );
-    expect(s).toEqual({ current: 6, longest: 6, lastActivityDate: "2026-07-12", freezesAvailable: 0 });
-  });
-
-  it("two missed days, one freeze: §3.3 reset — but longest survives and the bank is not confiscated", () => {
-    const s = recordActivity(
-      state({ current: 14, longest: 14, lastActivityDate: "2026-07-10", freezesAvailable: 1 }),
-      "2026-07-13", // 07-11 and 07-12 missed; 1 freeze can't cover 2
-    );
-    expect(s.current).toBe(1);
-    expect(s.longest).toBe(14);
-    expect(s.freezesAvailable).toBe(1);
-  });
-
-  it("earns a freeze at every 7th consecutive day, capped at 3 (§3.2)", () => {
-    let s = EMPTY_STREAK;
-    for (let i = 0; i < 28; i++) {
-      s = recordActivity(s, `2026-06-${String(i + 1).padStart(2, "0")}`);
-      if (i === 6) expect(s.freezesAvailable).toBe(1); // day 7
-      if (i === 13) expect(s.freezesAvailable).toBe(2); // day 14
-      if (i === 20) expect(s.freezesAvailable).toBe(3); // day 21
-    }
-    expect(s.current).toBe(28);
-    expect(s.freezesAvailable).toBe(3); // day 28 earn hits the cap
-  });
-
-  it("reconcile (lazy day-close sweep, GAP-5): covers missed days with freezes, today stays open", () => {
-    const covered = reconcile(
-      state({ current: 12, longest: 12, lastActivityDate: "2026-07-08", freezesAvailable: 2 }),
-      "2026-07-11", // 07-09 + 07-10 missed, today 07-11 still open
-    );
-    expect(covered).toEqual({
-      current: 12,
-      longest: 12,
-      lastActivityDate: "2026-07-10",
-      freezesAvailable: 0,
-    });
-    // Yesterday-activity: nothing missed yet.
-    const fresh = state({ current: 3, longest: 3, lastActivityDate: "2026-07-10", freezesAvailable: 1 });
-    expect(reconcile(fresh, "2026-07-11")).toEqual(fresh);
-  });
-
+describe("a person's days", () => {
   it("timezone day boundary (Part IV #8): 18:30 UTC is the NEXT day in Asia/Kolkata", () => {
     const instant = new Date("2026-07-10T18:30:00Z"); // 00:00 IST 07-11
     expect(dayInTz(instant, "UTC")).toBe("2026-07-10");
@@ -135,39 +27,6 @@ describe("streak machine (Part 7 §3)", () => {
     expect(safeTimeZone("US/Eastern")).toBe("America/New_York");
     expect(dayDiff("2026-07-10", "2026-07-12")).toBe(2);
     expect(dayDiff("2026-07-12", "2026-07-10")).toBe(-2);
-  });
-});
-
-describe("badge evaluator (badges.py port)", () => {
-  it("form_master needs the minWorkouts guard (badges.py:284), in workouts the camera scored", () => {
-    const criteria = { stat: "avg_form_last5", gte: 90, minWorkouts: 5 };
-    expect(evaluate(criteria, { avg_form_last5: 95, scored_workouts: 4, total_workouts: 9 })).toBe(false);
-    expect(evaluate(criteria, { avg_form_last5: 95, scored_workouts: 5 })).toBe(true);
-  });
-
-  it("missing stats read 0 — meal/photo badges stay unearned until their modules land", () => {
-    const codes = earnedCodes({ total_workouts: 1, current_streak: 1 });
-    expect(codes).toContain("first_workout");
-    expect(codes).not.toContain("first_meal");
-  });
-
-  it("the coach's first-chat badge is gone with the coach (ROADMAP 9b)", () => {
-    expect(earnedCodes({ coach_messages: 1 })).toEqual([]);
-  });
-
-  it("thresholds match badges.py:270-298", () => {
-    const codes = earnedCodes({
-      total_workouts: 50,
-      current_streak: 7,
-      total_kcal: 1000,
-      families_tried: 5,
-    });
-    expect(codes).toEqual(
-      expect.arrayContaining(["fifty_workouts", "streak_7", "calorie_1k", "variety_5"]),
-    );
-    expect(codes).not.toContain("hundred_workouts");
-    expect(codes).not.toContain("streak_30");
-    expect(codes).not.toContain("variety_all");
   });
 });
 
@@ -442,7 +301,7 @@ describe("kcal v3 (Kd-ruled 2026-08-14: bill the time the camera WATCHED, guess 
   });
 });
 
-describe("XP curve + accrual (badges.py port; DECISIONS 2026-07-24)", () => {
+describe("the level curve (unchanged since the old app)", () => {
   it("xpForLevel matches badges.py:215-227 (int(100*(l-1)^1.8))", () => {
     expect(xpForLevel(1)).toBe(0);
     expect(xpForLevel(2)).toBe(100); //  1^1.8 = 1
@@ -481,52 +340,5 @@ describe("XP curve + accrual (badges.py port; DECISIONS 2026-07-24)", () => {
       progressPct: 13.9,
       nextLevelAt: 722,
     });
-  });
-
-  it("computeTotalXp sums the ported components (workouts.py:216-300)", () => {
-    // 4 workouts, all excellent form, 2 streak-continuation days, 2 bronze badges
-    expect(
-      computeTotalXp({
-        workoutCount: 4,
-        runCount: 0,
-        perfectFormWorkouts: 0,
-        excellentFormWorkouts: 4,
-        streakContinuationDays: 2,
-        badgeXp: 100,
-      }),
-    ).toBe(400); // 200 + 0 + 80 + 20 + 100
-    // one perfect-form workout, no streak, no badges: 50 base + 50 perfect
-    expect(
-      computeTotalXp({
-        workoutCount: 1,
-        runCount: 0,
-        perfectFormWorkouts: 1,
-        excellentFormWorkouts: 0,
-        streakContinuationDays: 0,
-        badgeXp: 0,
-      }),
-    ).toBe(100);
-    // A run of 200 m or more is worth what a workout is (ROADMAP 37a): two runs, nothing else.
-    expect(
-      computeTotalXp({ workoutCount: 0, runCount: 2, perfectFormWorkouts: 0, excellentFormWorkouts: 0, streakContinuationDays: 0, badgeXp: 0 }),
-    ).toBe(100);
-  });
-
-  it("countStreakContinuationDays counts consecutive-calendar-day pairs only (D5)", () => {
-    expect(countStreakContinuationDays(["2026-07-10", "2026-07-11", "2026-07-12"])).toBe(2);
-    expect(countStreakContinuationDays(["2026-07-10", "2026-07-12"])).toBe(0); // 1-day gap = reset
-    // input order must not matter (getActivityDays is sorted, but pin it)
-    expect(countStreakContinuationDays(["2026-07-12", "2026-07-10", "2026-07-11"])).toBe(2);
-    expect(countStreakContinuationDays([])).toBe(0);
-    expect(countStreakContinuationDays(["2026-07-10"])).toBe(0);
-  });
-
-  it("badgeXpForCodes sums by tier (badges.py:11-16); unknown code = 0", () => {
-    expect(badgeXpForCodes(["first_workout"])).toBe(50); // bronze
-    expect(badgeXpForCodes(["first_workout", "streak_3"])).toBe(100); // bronze + bronze
-    expect(badgeXpForCodes(["fifty_workouts"])).toBe(400); // gold
-    expect(badgeXpForCodes(["hundred_workouts"])).toBe(1000); // platinum
-    expect(badgeXpForCodes(["not_a_badge"])).toBe(0);
-    expect(badgeXpForCodes([])).toBe(0);
   });
 });

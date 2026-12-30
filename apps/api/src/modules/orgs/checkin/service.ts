@@ -61,7 +61,7 @@ import {
   type StaffCheckinResponse,
 } from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
-import { streakHasDay } from "../../gamification/repo.js";
+import { streakHasWeek } from "../../gamification/repo.js";
 import { onAttendanceMarked } from "../../gamification/service.js";
 import { dayInTz } from "../../gamification/streak.js";
 import { getUserSyncContext } from "../../users/service.js";
@@ -729,15 +729,15 @@ async function writeVisit(
   return second;
 }
 
-/** Coming to the gym keeps a streak alive (RULINGS 2026-09-01). The visit is saved first;
- *  the streak is recomputed for a new visit, for one just joined to the account, and for
- *  an old one whose day the streak never got (`changed` false asks). A failure is logged
- *  and put right by the person's next scan. */
-async function keepStreak(deps: CheckinDeps, gymId: string, userId: string, day: string, changed: boolean): Promise<void> {
+/** Coming to the gym keeps a streak alive (RULINGS 2026-09-01), and a day of it earns XP (45a). The visit is
+ *  saved first; the streak is recomputed for a new visit, for one just joined to the account, for one
+ *  removed (`removed`: the XP goes with it), and for an old one whose week the streak never got (`changed`
+ *  false asks). A failure is logged and put right by the person's next scan, or their next look at the app. */
+async function keepStreak(deps: CheckinDeps, gymId: string, userId: string, day: string, changed: boolean, removed = false): Promise<void> {
   try {
-    if (!changed && (await streakHasDay(deps.sql, userId, day))) return;
+    if (!changed && (await streakHasWeek(deps.sql, userId, day))) return;
     const sync = await getUserSyncContext(deps.sql, userId);
-    await onAttendanceMarked({ sql: deps.sql }, userId, sync.timezone);
+    await onAttendanceMarked({ sql: deps.sql }, userId, sync.timezone, { removed });
   } catch (err: unknown) {
     deps.log.warn(
       { event: "gamification.attendance_streak_failed", gymId, errName: err instanceof Error ? err.name : typeof err },
@@ -1150,7 +1150,7 @@ export async function removeVisit(
     return attempt();
   });
   if (done === null) throw new OrgsError(404, "visit_not_found", VISIT_FIX_WORDS.visit_not_found);
-  if (done.userId !== null) await keepStreak(deps, gymId, done.userId, done.day, true);
+  if (done.userId !== null) await keepStreak(deps, gymId, done.userId, done.day, true, true);
   return removeVisitResponseSchema.parse({ removed: true, day: done.day });
 }
 
