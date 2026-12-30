@@ -25,3 +25,7 @@ Why: Kd chose the App Store before new features (`rulings/2026-12-31-app-store-f
     build already plays a clip in the selfie camera's place through the whole camera code (`ClipSource.swift`,
     `walk/flows/screens/63-try-camera.yaml`), so a Library clip of a made-up person doing a set is counted there and recorded, with a
     caption that says a recorded person stands in for the camera. Not tried yet: a whole set counted there, and `simctl`'s recording.
+11. **A real person in the camera's part** (Kd, 2026-12-31: *"how about i give you a vidoe of me doing squat but you have to completely blur my
+    face"*; his own offer, he is not asked for it): yes. His face is blurred on his laptop first, every frame looked at; only the blurred
+    clip leaves the laptop, since this repository and what its checks keep are public. Then the app must still count its reps; if it does
+    not, the Library's clip is used (10). Never one of the collection's people, blurred or not: they gave no leave and the videos are not ours.
