@@ -4,14 +4,6 @@
 // twice never pays twice. The level curve is the old app's, unchanged.
 import type { BadgeTier } from "@app/shared";
 
-/** A run counts for the streak, badges and XP from this many metres (ROADMAP 37a): an accidental Start
- *  and Finish, or a phone left lying while its signal wanders, earns nothing. Only a run this app
- *  recorded and worked out counts (`run_calc_version`): one imported from before never added XP
- *  on the old app, and never adds it unseen now (round one of 37a, L6). */
-export const RUN_COUNTS_FROM_M = 200;
-/** A workout counts for the streak, badges, weekly challenges and XP from this much time trained (Kd, 2026-12-30). A
- *  shorter one stays in History and keeps its records. */
-export const WORKOUT_COUNTS_FROM_MS = 5 * 60_000;
 /** Workouts in one day that earn XP: the first two saved. */
 export const WORKOUTS_PAID_A_DAY = 2;
 /** Steps earn at most this much a day. */

@@ -55,5 +55,14 @@ appId: ${APP_ID}
 - tapOn: "Reps, weight, pause"
 - waitForAnimationToEnd
 - takeScreenshot: 63-try-camera-side-box
+# Follow along on its side too (53q-ii): the timer and its buttons at the left, the clip whole beside them. The rest between two sets,
+# which turns the same way, needs a workout's camera set done: the real iPhone's.
+- tapOn:
+    id: "camera-box-close"
+- waitForAnimationToEnd
+- tapOn: "Follow along"
+- waitForAnimationToEnd
+- assertVisible: "Time, weight, pause"
+- takeScreenshot: 63-follow-side
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd

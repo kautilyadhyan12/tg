@@ -3,7 +3,7 @@
 // of the three a day, none from 9:30 pm to 8 am on the person's own clock, and they give way to every
 // other notification: none within 2 hours of another reaching the phone, none on a day 3 already have.
 import { z } from "zod";
-import { TIER_NAMES, badgeStage, type BadgeStage } from "./badges.js";
+import { TIER_NAMES, badgeNews, badgeStage, nowAt } from "./badges.js";
 
 /** Saturday at 7 pm: the streak reminder, in a week with no training yet (Kd, 2026-12-30). */
 export const STREAK_REMINDER_WEEKDAY = 6;
@@ -70,24 +70,6 @@ const count = (n: number, one: string, many: string): string => `${n.toLocaleStr
 const BADGES_NAMED = 3;
 const namedFew = (words: readonly string[]): string =>
   words.length <= BADGES_NAMED + 1 ? andList(words) : andList([...words.slice(0, BADGES_NAMED), `${(words.length - BADGES_NAMED).toLocaleString("en-US")} more`]);
-
-/** What these codes come to, one line a badge: a badge had for the first time, or one that moved up to its highest
- *  stage here. A code the app does not know is left out. */
-function badgeNews(codes: readonly string[]): { fresh: BadgeStage[]; upgraded: BadgeStage[] } {
-  const first = new Set<string>();
-  const highest = new Map<string, BadgeStage>();
-  for (const code of codes) {
-    const stage = badgeStage(code);
-    if (stage === null) continue;
-    if (stage.at === 0) first.add(stage.badge);
-    const had = highest.get(stage.badge);
-    if (had === undefined || stage.at > had.at) highest.set(stage.badge, stage);
-  }
-  const all = [...highest.values()];
-  return { fresh: all.filter((s) => first.has(s.badge)), upgraded: all.filter((s) => !first.has(s.badge)) };
-}
-
-const nowAt = (s: BadgeStage): string => `${s.name} is now ${TIER_NAMES[s.tier]}`;
 
 /** The streak reminder, on a Saturday evening. `freeze`: a freeze is saved, and covers the week if nothing is done. */
 export function streakNotification(input: { weeks: number; freeze: boolean }): { title: string; body: string } | null {

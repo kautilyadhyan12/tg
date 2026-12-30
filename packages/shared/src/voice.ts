@@ -27,6 +27,8 @@ export const VOICE_FORMAT = 1;
  *   - "step back ...", "phone back ...": some part of the body the exercise needs ("whole", or "upper" for one the arms alone
  *     do) is not in the picture: the person steps back, or, where the exercise is done at a bench, a machine, a rack or a
  *     bar that stands still, the phone is moved back (53l);
+ *   - "phone back or turn": the same, with the phone stood upright and the body, in an exercise that lies wide, cut off at the picture's
+ *     sides alone: turned on its side, the phone would hold all of it (53q-ii);
  *   - "start position": all the camera needs is in view, and the person is not in the exercise's start position (53l);
  *   - "no reps": the person has been in view and moving for a while and no rep has counted (53l);
  *   - "lost": the camera has not seen the person for a while;
@@ -65,6 +67,7 @@ export const VOICE_WHENS = [
   "step back upper",
   "phone back whole",
   "phone back upper",
+  "phone back or turn",
   "start position",
   "start position alone",
   "no reps",

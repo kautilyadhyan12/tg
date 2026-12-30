@@ -9,7 +9,9 @@ import { wordsFor, type OwnWhen } from "./voice";
 //      workouts with the exercise and again after 30 days without it, as its how-to (`howTos.ts`);
 //   2. once the person is seen: how to do the exercise, where it is still owed;
 //   3. 8 s after the phone stands, nobody seen, or a part of the body the exercise needs out of the picture: step back; where the
-//      exercise is done at something that stands still (a bench, a machine, a rack, a loaded bar), the phone is moved back;
+//      exercise is done at something that stands still (a bench, a machine, a rack, a loaded bar), the phone is moved back; and where
+//      the body lies wide and a phone turned on its side would hold all of it from there, that the phone may be turned too (53q-ii).
+//      Which way the phone stands is otherwise theirs, and never spoken of (Kd, 2026-12-30);
 //   4. all of them seen, and not in the exercise's start position: the start position;
 //   5. 20 s in view and no rep counted: the phone's angle. Never that the angle is wrong: the camera cannot be sure of it;
 //      Sooner to somebody asked to hold still for 8 s in vain (53o). And where nothing counts after that either, the screen says how to
@@ -39,6 +41,9 @@ export interface Place {
    *  bell, or, "near hand, dumbbell", of a dumbbell (54t-iii). Left out: a few steps away, where the phone can see the person. "in front" is said with a picture too (54n-ii): the incline
    *  fly's own shows the man from behind the bench, whose back hides him from the camera. */
   readonly side?: "side on" | NearHand | "in front";
+  /** The exercise's body is clearly wider than it is tall over a set, worked out from its real videos
+   *  (`packages/movement/wide-exercises.json`): somebody cut off at the sides of an upright phone's picture may turn it. */
+  readonly wide?: boolean;
 }
 
 /** The phone has stood this long with nobody, or not enough of them, in its picture: step back. Kd, his phone put down on the
@@ -70,7 +75,7 @@ export const HOW_TO_MS = 8_000;
  *  makes the screen flicker. */
 export const OVER_MS = 500;
 
-export type Advice = "step back" | "start position" | "no reps" | "by hand";
+export type Advice = "step back" | "back or turn" | "start position" | "no reps" | "by hand";
 export type GuideLine = "place" | "how to" | "how to again" | Exclude<Advice, "by hand">;
 
 /** One answer of the camera, as the guide needs it. */
@@ -82,6 +87,8 @@ export interface GuideSeen {
   readonly standing: boolean;
   /** How much of what the exercise needs is in the picture. */
   readonly view: "all" | "part" | "nobody";
+  /** What it lacks is cut off at the sides of an upright phone's picture, and the phone turned on its side would hold all of it. */
+  readonly turning: boolean;
   /** The person is in the start position, in a rep, or in the hold. */
   readonly inPosition: boolean;
   /** The camera has read them ready (a hold: held). */
@@ -145,6 +152,9 @@ export class SetUpGuide {
   private found = false;
   private readonly missing = new Lasting();
   private readonly out = new Lasting();
+  private readonly cut = new Lasting();
+  /** When a turned phone was last what would hold them, cut off so for `PART_MS`. */
+  private turnAt = Number.NEGATIVE_INFINITY;
   private stillSince: number | null = null;
   /** Time in view, trying, with no rep counted. */
   private trying = 0;
@@ -188,6 +198,7 @@ export class SetUpGuide {
     if (s.gap) {
       this.missing.again();
       this.out.again();
+      this.cut.again();
       this.stillSince = null;
     }
     // Read ready for the first time, the camera has them: the wait for a rep begins now, however long they took to get there.
@@ -215,6 +226,8 @@ export class SetUpGuide {
     this.wasReady = s.ready;
     if (theirs || elsewhere || s.count > 0) this.handUntil = Number.NEGATIVE_INFINITY;
     const stepBack = missing >= PART_MS && t - this.standsAt >= STEP_BACK_MS;
+    if (this.cut.next(t, s.standing && !this.found && s.turning) >= PART_MS) this.turnAt = t;
+    const back = !stepBack ? null : t - this.turnAt < OVER_MS ? "back or turn" : "step back";
     const never = this.trying >= NO_REPS_MS || (this.askedFor >= ASKED_MS && s.count <= 0);
     const noReps = !this.timed && never && !s.inRep && !this.said.has("no reps");
     // Told of the angle too, and still nothing counts: how to go on without the camera. Asked to hold still in vain, until it has them. Read
@@ -229,7 +242,7 @@ export class SetUpGuide {
     const byHand = inVain || t < this.handUntil;
     // Told of the angle, they are not asked for the start position too.
     const position = out >= START_MS && !angleTold;
-    const say = s.quiet ? this.due(s, seen, stepBack, position, noReps) : null;
+    const say = s.quiet ? this.due(s, seen, back, position, noReps) : null;
     if (say !== null) this.said.add(say);
     if (say === "place") {
       this.placeAt = t;
@@ -245,16 +258,17 @@ export class SetUpGuide {
       this.noRepsUntil = t + NO_REPS_SHOWN_MS;
       this.trying = 0;
     }
-    const advice = t < this.noRepsUntil && s.count <= 0 ? "no reps" : byHand ? "by hand" : stepBack ? "step back" : position ? "start position" : null;
+    const advice = t < this.noRepsUntil && s.count <= 0 ? "no reps" : byHand ? "by hand" : back !== null ? back : position ? "start position" : null;
     return { say, advice: this.show(t, advice, theirs || s.count > 0) };
   }
 
   /** The line this answer calls for, where the phone goes before any other. */
-  private due(s: GuideSeen, seen: boolean, stepBack: boolean, position: boolean, noReps: boolean): GuideLine | null {
+  private due(s: GuideSeen, seen: boolean, back: "step back" | "back or turn" | null, position: boolean, noReps: boolean): GuideLine | null {
     const before = !s.inRep && !s.begun;
     if (before && this.owes("place")) return "place";
     if (before && s.standing && seen && !s.unread && this.owes("how to")) return "how to";
-    if (stepBack && !this.said.has("step back")) return "step back";
+    // Told that the phone may be turned, they have been told to move it back too.
+    if (back !== null && !this.said.has(back) && !this.said.has("back or turn")) return back;
     if (position && !this.said.has("start position")) return "start position";
     // Only movements begun since they heard how to do it: those made while it was said are nobody's who has been told.
     const others = s.others !== null && s.others >= this.toldUntil && s.standing && !s.inRep && !s.waits;
@@ -280,6 +294,8 @@ export function guideWhen(line: Exclude<GuideLine, "how to" | "how to again">, p
       return picture ? "place the phone" : inNearHand(place.side) ? `place the phone ${place.side}` : place.side === "side on" ? "place the phone side on" : "place the phone alone";
     case "step back":
       return place.spot === "fixed" ? (place.needs === "whole" ? "phone back whole" : "phone back upper") : place.needs === "whole" ? "step back whole" : "step back upper";
+    case "back or turn":
+      return "phone back or turn";
     case "start position":
       return picture ? "start position" : "start position alone";
     case "no reps":

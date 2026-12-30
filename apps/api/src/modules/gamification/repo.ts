@@ -3,7 +3,8 @@
 import type { Sql, TransactionSql } from "postgres";
 import type { StreakState } from "./streak.js";
 import { EMPTY_STREAK } from "./streak.js";
-import { RUN_COUNTS_FROM_M, STEP_XP_MOST_A_DAY, WORKOUTS_PAID_A_DAY, WORKOUT_COUNTS_FROM_MS } from "./xp.js";
+import { EARLY_BIRD_BEFORE_HOUR, FORM_MASTER_FROM, NIGHT_OWL_FROM_HOUR, PERFECT_FORM_FROM, RUN_COUNTS_FROM_M, WORKOUT_COUNTS_FROM_MS } from "@app/shared";
+import { STEP_XP_MOST_A_DAY, WORKOUTS_PAID_A_DAY } from "./xp.js";
 import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 
 // A pooled handle OR a transaction: safe for plain reads. A lock is typed TransactionSql: on a pooled handle it would be
@@ -158,10 +159,10 @@ export interface WorkoutFigures {
 export async function workoutFigures(sql: SqlOrTx, userId: string, timeZone: string): Promise<WorkoutFigures> {
   const [r] = await sql<Record<keyof WorkoutFigures, string>[]>`
     SELECT count(*) AS workouts, coalesce(sum(p.duration_ms), 0) AS "trainedMs", coalesce(sum(p.kcal_point), 0) AS kcal,
-           count(*) FILTER (WHERE p.avg_form_score >= 100) AS "perfectForm",
-           count(*) FILTER (WHERE p.avg_form_score >= 90) AS form90,
-           count(*) FILTER (WHERE extract(hour FROM p.local) < 8) AS morning,
-           count(*) FILTER (WHERE extract(hour FROM p.local) >= 21) AS night,
+           count(*) FILTER (WHERE p.avg_form_score >= ${PERFECT_FORM_FROM}) AS "perfectForm",
+           count(*) FILTER (WHERE p.avg_form_score >= ${FORM_MASTER_FROM}) AS form90,
+           count(*) FILTER (WHERE extract(hour FROM p.local) < ${EARLY_BIRD_BEFORE_HOUR}) AS morning,
+           count(*) FILTER (WHERE extract(hour FROM p.local) >= ${NIGHT_OWL_FROM_HOUR}) AS night,
            count(*) FILTER (WHERE p.place <= ${WORKOUTS_PAID_A_DAY}) AS paid,
            count(*) FILTER (WHERE p.place <= ${WORKOUTS_PAID_A_DAY} AND p.avg_form_score BETWEEN 80 AND 99) AS "paidExcellent",
            count(*) FILTER (WHERE p.place <= ${WORKOUTS_PAID_A_DAY} AND p.avg_form_score >= 100) AS "paidPerfect"

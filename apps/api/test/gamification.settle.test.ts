@@ -191,7 +191,7 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       const w = await workout(id, at(MONDAY, "06:00"), { minutes, form: 100, kcal: 2000 });
       const got = await me(id);
       expect(got.streak.current).toBe(counts ? 1 : 0);
-      expect(got.week).toEqual({ trainingDays: counts ? 1 : 0, plannedDays: 1, perfect: counts });
+      expect(got.week).toEqual({ weekStart: MONDAY, trainingDays: counts ? 1 : 0, days: counts ? [MONDAY] : [], plannedDays: 1, perfect: counts });
       expect(got.achievements.map((a) => a.code).sort()).toEqual(counts ? ["calorie_1k", "first_workout", "form_perfect", "perfect_week_1"] : []);
       expect(got.xp.total).toBe(counts ? 50 + 50 + 30 + 100 + 4 * 50 : 0);
       expect(await workoutXp(deps, id, "UTC", { id: w, startedAt: at(MONDAY, "06:00"), avgFormScore: 100 })).toEqual(
@@ -259,6 +259,45 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
     });
   });
 
+  describe("what the phone draws is what counts (45b)", () => {
+    it("the week's days are the streak's: a day at the gym alone is one, a workout under five minutes is none, last Sunday is last week's", async () => {
+      const [id, gymId] = [await person({ planned: 2 }), await gym()];
+      await visit(gymId, { userId: id }, plus(MONDAY, 1));
+      await workout(id, at(MONDAY), { minutes: 1 });
+      await workout(id, at(plus(MONDAY, -1)));
+      expect(await me(id)).toMatchObject({ week: { trainingDays: 1, days: [plus(MONDAY, 1)], perfect: false }, streak: { current: 2, thisWeek: true } });
+    });
+
+    it("the Month Badge's months are the ones its stages and its count are given for, and the freezes are the Dashboard's", async () => {
+      const id = await person();
+      // Twelve days of October, eleven of September; four weeks and more in a row earn a freeze.
+      for (let n = 1; n <= 12; n++) await workout(id, at(`2026-10-${String(2 * n).padStart(2, "0")}`));
+      for (let n = 1; n <= 11; n++) await workout(id, at(`2026-09-${String(2 * n).padStart(2, "0")}`));
+      const got = await getBadges(deps, id, "UTC", NOW);
+      expect(got.months).toEqual({ needed: 12, now: { month: "2026-11", days: 0, left: 31 - NOW.getUTCDate() }, earned: [{ month: "2026-10", days: 12 }] });
+      expect(countOf(got.badges, "month_badge")).toBe(got.months.earned.length);
+      expect(held(got.badges).filter((code) => code.startsWith("months_"))).toEqual(["months_1"]);
+      expect(got.freezesAvailable).toBe((await me(id)).streak.freezesAvailable);
+      expect(got.freezesAvailable).toBeGreaterThan(0);
+      // The day a badge was earned is measured against this, never the phone's clock (round one, L2).
+      expect(got.asOf).toBe(NOW.toISOString());
+    });
+
+    it("the week says which it is, a week with no training too, in the person's own time zone (round one, H2)", async () => {
+      const id = await person();
+      const sundayNight = new Date(`${plus(MONDAY, 6)}T23:30:00Z`);
+      expect((await me(id, sundayNight)).week).toMatchObject({ weekStart: MONDAY, days: [] });
+      expect((await me(id, sundayNight, "Asia/Kolkata")).week).toMatchObject({ weekStart: plus(MONDAY, 7), days: [] });
+    });
+
+    it("Safe mode is said, so that no page asks for one more day", async () => {
+      const id = await person();
+      expect((await me(id)).safeMode).toBe(false);
+      await sql`INSERT INTO user_health_screenings (user_id, has_condition, check_first) VALUES (${id}, true, 'not_yet')`;
+      expect((await me(id)).safeMode).toBe(true);
+    });
+  });
+
   describe("what counts", () => {
     it("each figure, and each point, from its own rows", async () => {
       const [id, gymId] = [await person({ planned: 5 }), await gym()];
@@ -282,7 +321,7 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       expect(held(got).sort()).toEqual(["first_meal", "first_workout"]);
       // 2 workouts, 1 with form; 1 run; 2 weeks; 2 days of food; 6 and 10 for steps; 1 visit; 2 bronze badges.
       expect((await me(id)).xp.total).toBe(2 * 50 + 20 + 50 + 2 * 30 + 2 * 10 + 16 + 20 + 2 * 50);
-      expect((await me(id)).week).toEqual({ trainingDays: 2, plannedDays: 5, perfect: false });
+      expect((await me(id)).week).toEqual({ weekStart: MONDAY, trainingDays: 2, days: [MONDAY, plus(MONDAY, 1)], plannedDays: 5, perfect: false });
     });
 
     it("classes that were attended and have begun; never one booked, missed, or still to come", async () => {
@@ -362,7 +401,7 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       const before = await me(id);
       await sql`UPDATE user_fitness_profiles SET exercise_frequency = 1 WHERE user_id = ${id}`;
       const after = await me(id);
-      expect(after.week).toEqual({ trainingDays: 1, plannedDays: 1, perfect: true });
+      expect(after.week).toEqual({ weekStart: MONDAY, trainingDays: 1, days: [MONDAY], plannedDays: 1, perfect: true });
       expect(after.xp.total - before.xp.total).toBe(100 + 50); // this week, and the badge's first stage
       expect(after.achievements.map((a) => a.code).filter((c) => c.startsWith("perfect_week"))).toEqual(["perfect_week_1"]);
     });
@@ -446,7 +485,7 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       expect(await me(id)).toEqual(first);
       const rows = await sql<{ code: string; n: number }[]>`SELECT code, count(*)::int AS n FROM user_achievements WHERE user_id = ${id} GROUP BY code HAVING count(*) > 1`;
       expect(rows).toEqual([]);
-      expect(first.week).toEqual({ trainingDays: 3, plannedDays: 3, perfect: true });
+      expect(first.week).toEqual({ weekStart: MONDAY, trainingDays: 3, days: [MONDAY, plus(MONDAY, 1), plus(MONDAY, 2)], plannedDays: 3, perfect: true });
     });
 
     it("a stage the database does not have yet waits for the next save, and nothing fails", async () => {

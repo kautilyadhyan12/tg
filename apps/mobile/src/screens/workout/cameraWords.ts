@@ -19,6 +19,10 @@ export const COUNT_MANUALLY = "Count manually";
 export const OPEN_SETTINGS = "Open settings";
 /** The rest after a camera set, where the next set is the camera's too. */
 export const RESUMES_WORDS = "The camera starts again when the rest ends.";
+/** The same where no set of this workout was the camera's yet (Start with camera pressed on an exercise it did not count). */
+export const STARTS_WORDS = "The camera starts when the rest ends.";
+/** The same where the next set is followed with the clip, as the one before it was (`complete` in workoutRun.ts). */
+export const FOLLOWS_WORDS = "Follow along starts again when the rest ends.";
 /** The button that opens the rest's box. */
 export const REST_BOX_WORDS = "Rest, reps, pause";
 export const REST_BOX_HOLD_WORDS = "Rest, pause";
@@ -45,9 +49,13 @@ export function lastCameraSet(r: WorkoutRun): SavedSet | null {
   return r.phase === "rest" && last?.counted === "camera" ? last : null;
 }
 
+/** A rest whose next set the camera counts, or is followed with the clip: the phone stands, or is being stood, where it is read from a
+ *  distance (53q-ii). */
+export const inRestBeforeCamera = (r: WorkoutRun): boolean => r.phase === "rest" && r.way === "camera";
+
 /** What the rest after a camera set says of it: "SET 2 COMPLETE", the reps (or seconds held) kept, and its form score where
  *  the camera judged its reps; and what comes next, with its exercise's name where it is another. */
-export function restWords(r: WorkoutRun, last: SavedSet, units: Units): { eyebrow: string; done: string; doneLabel: string; form: number | null; next: string; resumes: boolean } {
+export function restWords(r: WorkoutRun, last: SavedSet, units: Units): { eyebrow: string; done: string; doneLabel: string; form: number | null; next: string; resumes: string | null } {
   const { exercise } = setOf(r);
   const line = setLine(r, units);
   return {
@@ -56,6 +64,6 @@ export function restWords(r: WorkoutRun, last: SavedSet, units: Units): { eyebro
     doneLabel: last.measuredIn === "time" ? "Seconds" : "Reps",
     form: last.measuredIn === "reps" ? setFormScore(last.camera?.summary?.repScores ?? []) : null,
     next: exercise.exercise === last.exercise ? line : `${exercise.name} · ${line}`,
-    resumes: r.way === "camera",
+    resumes: r.way !== "camera" ? null : r.follow === true ? FOLLOWS_WORDS : r.done.some((s) => s.counted === "camera") ? RESUMES_WORDS : STARTS_WORDS,
   };
 }
