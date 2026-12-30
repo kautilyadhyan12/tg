@@ -1,5 +1,6 @@
 // The "have a look" warnings on the admin page, as the worker last kept them (`orgs/trialLook/keep.ts`; ROADMAP Stage 2 item 14b).
 import type { Sql } from "postgres";
+import type { AdminClueStands } from "@app/shared";
 import { lookCluesSchema, type LookClue } from "../orgs/trialLook/keep.js";
 
 export interface LookRow {
@@ -31,12 +32,13 @@ export async function openLooks(sql: Sql, limit: number): Promise<{ looks: LookR
   };
 }
 
-/** What each other business is called, and where it stands with paying us, as `trialLookWarnings` reads it. */
-export async function otherBusinesses(sql: Sql, ids: readonly string[]): Promise<Map<string, { name: string; plan: "paid" | "trial" | "trial_ended" | "none" }>> {
+/** What each other business is called, and where it stands: closed by Kd before anything else, or how it stands with paying us. */
+export async function otherBusinesses(sql: Sql, ids: readonly string[]): Promise<Map<string, { name: string; plan: AdminClueStands }>> {
   if (ids.length === 0) return new Map();
-  const rows = await sql<{ id: string; name: string; plan: "paid" | "trial" | "trial_ended" | "none" }[]>`
+  const rows = await sql<{ id: string; name: string; plan: AdminClueStands }[]>`
     SELECT g.id, g.name,
-      CASE WHEN bool_or(s.paid_at IS NOT NULL) THEN 'paid'
+      CASE WHEN g.status = 'archived' THEN 'closed'
+           WHEN bool_or(s.paid_at IS NOT NULL) THEN 'paid'
            WHEN bool_or(s.status = 'trialing' AND s.provider IN ('none','pilot')) THEN 'trial'
            WHEN bool_or(s.trial_ends_at IS NOT NULL) THEN 'trial_ended'
            ELSE 'none' END AS plan

@@ -40,7 +40,10 @@ export async function keepTrialLooks(sql: Sql, now: Date): Promise<{ warnings: n
         ON CONFLICT (gym_id) DO UPDATE SET clues = EXCLUDED.clues, trial_started_at = EXCLUDED.trial_started_at, found_at = EXCLUDED.found_at`;
       await tx`UPDATE trial_looks SET cleared_at = NULL WHERE cleared_at IS NOT NULL AND gym_id = ANY(${rows.filter((r) => !r.stays).map((r) => r.gym_id)}::uuid[])`;
     }
-    const gone = await tx`DELETE FROM trial_looks WHERE NOT (gym_id = ANY(${rows.map((r) => r.gym_id)}::uuid[])) RETURNING gym_id`;
+    // One of a business Kd has closed stays, out of his sight: opened again on its free trial, what he cleared is still cleared.
+    const gone = await tx`
+      DELETE FROM trial_looks l WHERE NOT (l.gym_id = ANY(${rows.map((r) => r.gym_id)}::uuid[]))
+        AND NOT EXISTS (SELECT 1 FROM gyms g WHERE g.id = l.gym_id AND g.status = 'archived') RETURNING l.gym_id`;
     return { warnings: rows.length, open: rows.filter((r) => !r.stays).length, gone: gone.length };
   });
 }

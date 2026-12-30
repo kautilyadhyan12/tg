@@ -29,14 +29,27 @@ async function onItsOwn<T>(deps: BillingDeps, gymId: string, act: () => Promise<
   }
 }
 
+/** Before a closing is written: Paddle's own record of a plan that renews here. A cancel its owner asked for on Paddle's page
+ *  a moment ago, its message not yet worked through, is then theirs, and opening again never takes it back. When Paddle does not
+ *  answer, the closing goes by what is written here. */
+export async function readPlanToClose(deps: BillingDeps, gymId: string): Promise<void> {
+  const ref = await repo.renewingAtPaddle(deps.sql, gymId);
+  if (ref !== null) await onItsOwn(deps, gymId, () => applyPaddleSubscription(deps, ref, false));
+}
+
 /** One plan of a closed business stopped, and whether its company now says so. */
 async function stopPlan(deps: BillingDeps, plan: repo.ClosedPlan): Promise<boolean> {
   const { gymId, rowId, subscriptionRef, closedAt } = plan;
   if (plan.provider === "paddle") {
-    return await stopAtPaddle(deps, { gymId, subscriptionRef, since: closedAt, why: "closed" }, async () => {
-      // Opened again while Paddle was asked: its cancel is taken back.
-      if (!(await repo.planStopped(deps.sql, { gymId, rowId }))) await carryOnPlans(deps, { gymId, provider: "paddle" });
-    });
+    const cancel: { asked: boolean } = { asked: false };
+    try {
+      return await stopAtPaddle(deps, { gymId, subscriptionRef, since: closedAt, why: "closed", asking: () => (cancel.asked = true) }, (over) =>
+        repo.planStopped(deps.sql, { gymId, rowId, over, now: deps.now() }),
+      );
+    } finally {
+      // Opened again while Paddle was asked: taken back at once, or by the worker where Paddle does not answer.
+      if (cancel.asked && (await repo.cancelIsOurs(deps.sql, { gymId, rowId }))) await carryOnPlans(deps, { gymId, provider: "paddle" });
+    }
   }
   const razorpay = deps.razorpay ?? null;
   if (razorpay === null) return false;

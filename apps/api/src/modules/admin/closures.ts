@@ -6,7 +6,7 @@ import type { Sql } from "postgres";
 import { BUSINESS_CLOSED_EMAIL, legalDayText, type AdminBusiness, type AdminCloseRequest, type AdminCloseResponse, type AdminOpenResponse } from "@app/shared";
 import { BRAND, kwazoEmail } from "../../email/layout.js";
 import type { EmailMessage } from "../../email/resend.js";
-import { carryOnPlans, stopPlanOfClosed } from "../billing/closure.js";
+import { carryOnPlans, readPlanToClose, stopPlanOfClosed } from "../billing/closure.js";
 import type { BillingDeps } from "../billing/service.js";
 import { bustGymMembers } from "../entitlements/service.js";
 import type { LiveNewsSender } from "../live/news.js";
@@ -56,6 +56,7 @@ async function rowOf(deps: ClosuresDeps, gymId: string): Promise<AdminBusiness> 
 /** Closes the one business named. One closed already is left as it is; pressed again, only an email that never went is sent, with
  *  that closing's own reason, and a payment company that has not answered is asked again. */
 export async function closeBusiness(deps: ClosuresDeps, adminId: string, gymId: string, body: AdminCloseRequest): Promise<AdminCloseResponse> {
+  await readPlanToClose(deps.billing, gymId);
   const done = await repo.closeBusiness(deps.sql, { gymId, adminId, reason: body.reason, note: body.note, now: deps.now() });
   if (done.kind === "not_found") throw notFound();
   const took = done.kind === "closed";

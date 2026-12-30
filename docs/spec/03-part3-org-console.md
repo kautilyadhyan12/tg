@@ -334,7 +334,9 @@ reason picked from five, and he opens it again there. `gyms.status` is `archived
   anybody else 404, and `GET /v1/orgs/:gymId/closure` alone still answers its staff.
 - **Its members** no longer have it among their places, get nothing from its plan from that moment, and keep
   their account, their history and any plan of their own. No message, notification, missed class or
-  scheduled card charge comes from it. Its website, its front desk's devices and joining it stop.
+  scheduled card charge comes from it. Opened again, nobody is called a no-show for a class it was closed for at
+  any moment from the last one to cancel for free until the class's end; who came is marked. Its website, its
+  front desk's devices and joining it stop.
 - **Its plan with KWAZO** takes no more payments. A running one is set to end with the month paid for, at
   Paddle at once or at Razorpay in the hours before; one whose payment failed ends now; a payment window left
   open is closed; a payment taken after the closing is refunded. Opened again while that month still runs, the

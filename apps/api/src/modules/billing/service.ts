@@ -1494,25 +1494,29 @@ interface PlanToStop {
   /** Since when: what Paddle takes after it goes back. */
   since: Date;
   why: "handed_over" | "closed";
+  /** Called as Paddle is about to be asked to stop a plan that renews: from here on a cancel of ours may land there, whatever
+   *  Paddle answers. Not called where the plan was found ending already. */
+  asking?: () => void;
 }
 
-/** The plan stops renewing at Paddle and ends with the month paid for; `settled` writes that down here. True once Paddle's own
+/** The plan stops renewing at Paddle and ends with the month paid for; `settled` writes that down here (`over`: not with its
+ *  month, but now, or gone from Paddle). True once Paddle's own
  *  record says so; false is asked again by the worker. Safe to run any number of times. */
-export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled: () => Promise<void>): Promise<boolean> {
+export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled: (over: boolean) => Promise<void>): Promise<boolean> {
   const paddle = deps.paddle;
   if (paddle === null) return false;
   const current = await paddle.api.getSubscription(input.subscriptionRef);
   if (current.kind === "not_found") {
     // Gone at Paddle: nothing left to renew.
     deps.log.warn({ event: "billing.stopped_plan_gone", why: input.why, gymId: input.gymId }, "a plan to stop is no longer at Paddle");
-    await settled();
+    await settled(true);
     return true;
   }
   if (current.kind !== "ok") return false;
   const sub = current.value;
   if (sub.status === "canceled") {
     if ((await applyPaddleSubscription(deps, sub.id, false)) === "retry") return false;
-    await settled();
+    await settled(true);
     return true;
   }
   // A month that started since was charged after the plan was to stop (Paddle not told in time), and a payment that failed is
@@ -1521,6 +1525,7 @@ export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled
   const renewedSince = started !== null && started > input.since.getTime() + STOP_SLACK_MS;
   if (sub.status === "past_due" || renewedSince) return await endAtPaddleNow(deps, paddle, sub, input, sub.status === "past_due" ? "past_due" : "renewed", settled);
   if (sub.scheduled_change?.action !== "cancel") {
+    input.asking?.();
     const asked = await paddle.api.cancelAtPeriodEnd(input.subscriptionRef);
     // Refused: Paddle locks a plan with a change already waiting; read back, and one set to end
     // meanwhile (Accept and the worker at once) counts.
@@ -1531,7 +1536,7 @@ export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled
       return false;
     }
   }
-  await settled();
+  await settled(false);
   return true;
 }
 
@@ -1547,7 +1552,7 @@ async function endAtPaddleNow(
   sub: PaddleSubscription,
   input: PlanToStop,
   found: "past_due" | "renewed",
-  settled: () => Promise<void>,
+  settled: (over: boolean) => Promise<void>,
 ): Promise<boolean> {
   const listed = await paddle.api.listSubscriptionTransactions(sub.id);
   if (listed.kind !== "ok") return false;
@@ -1569,7 +1574,7 @@ async function endAtPaddleNow(
   }
   deps.log.warn({ event: "billing.plan_stopped_now", why: input.why, gymId: input.gymId, found }, "a plan to stop was ended at Paddle at once");
   await applyPaddleSubscription(deps, sub.id, false);
-  await settled();
+  await settled(true);
   return true;
 }
 

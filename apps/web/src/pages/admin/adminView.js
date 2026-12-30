@@ -248,11 +248,14 @@ export function closeLines(business) {
 const nOwners = (n) => (n === 1 ? 'its owner' : n === 2 ? 'both its owners' : `all ${String(n)} of its owners`);
 const STILL_ASKING = 'Paddle or Razorpay has not confirmed it yet, so KWAZO asks again every minute.';
 
-/** What a press on Close did. */
+/** What a press on Close did. One that found it closed already may still have sent an email that had not gone, or stopped its plan:
+ *  it says how both stand now. */
 export function closedWords({ business, took, owners, emailed, plan }) {
-  const email = owners === 0 ? 'Nobody was emailed.' : emailed === owners ? `We emailed the reason to ${nOwners(owners)}.` : `The email with the reason didn't reach ${emailed === 0 ? nOwners(owners) : `${String(owners - emailed)} of its ${String(owners)} owners`}. Press Open again to send it again.`;
+  const reached = took ? `We emailed the reason to ${nOwners(owners)}.` : `The reason has been emailed to ${nOwners(owners)}.`;
+  const email = owners === 0 ? (took ? 'Nobody was emailed.' : '') : emailed === owners ? reached : `The email with the reason didn't reach ${emailed === 0 ? nOwners(owners) : `${String(owners - emailed)} of its ${String(owners)} owners`}. Press Open again to send it again.`;
   const waiting = plan === 'waiting' ? ` Its plan is being stopped. ${STILL_ASKING}` : '';
-  return took ? `Done. ${business.name} is closed. ${email}${waiting}` : `${business.name} was closed already. Nothing was changed.${waiting}`;
+  if (took) return `Done. ${business.name} is closed. ${email}${waiting}`;
+  return `${business.name} was closed already.${email === '' ? '' : ` ${email}`}${plan === 'stopped' ? ' Its plan takes no more payments.' : waiting}`;
 }
 
 /** What opening this business again does, a line each, before it is done. */
@@ -260,7 +263,9 @@ export function openLines(business) {
   const { plan, closure, today } = business;
   const on = plan.on ? calendarWords(plan.on) : null;
   const lines = ['Its staff, members, website and front desk have it back as it was.'];
-  if (plan.kind === 'paying' || plan.kind === 'test') {
+  if ((plan.kind === 'paying' || plan.kind === 'test') && plan.state === 'failed') {
+    lines.push('Its last payment failed and is still owed, so the card may be tried again.');
+  } else if (plan.kind === 'paying' || plan.kind === 'test') {
     lines.push(closure.planCarriesOn ? `Its plan carries on${on === null ? '' : `, and the next payment is on ${on}`}.` : `Its plan still ends${on === null ? '' : ` on ${on}`}. After that it chooses a plan again.`);
   } else if (plan.kind === 'trial') {
     lines.push(plan.lastDay === null || plan.lastDay >= today ? `Its free trial goes on${plan.lastDay === null ? '' : ` until ${calendarWords(plan.lastDay)}`}.` : 'Its free trial is over. You can add days once it is open.');
@@ -275,13 +280,14 @@ export function openLines(business) {
 export function openedWords({ business, took, plan }) {
   const on = business.plan.on ? ` on ${calendarWords(business.plan.on)}` : '';
   const about = { none: '', carries_on: ' Its plan carries on.', ends: business.plan.kind === 'ended' ? ' Its plan has ended, so it chooses one again.' : ` Its plan still ends${on}.`, waiting: ` Its plan is being started again. ${STILL_ASKING}` }[plan];
-  return took ? `Done. ${business.name} is open again.${about} Tell the owner yourself.` : `${business.name} was open already. Nothing was changed.`;
+  if (took) return `Done. ${business.name} is open again.${about} Tell the owner yourself.`;
+  return `${business.name} was open already.${plan === 'none' ? ' Nothing was changed.' : about}`;
 }
 
 // ── Have a look (14b) ────────────────────────────────────────────────────────
 
 const CLUES = { first_people: 'most of its first members came from there', address: 'same address', name_city: 'same city and a similar name' };
-const OTHER_STANDS = { paid: 'has paid', trial: 'on a free trial now', trial_ended: 'free trial ended, never paid', none: 'never started a plan' };
+const OTHER_STANDS = { closed: 'closed by you', paid: 'has paid', trial: 'on a free trial now', trial_ended: 'free trial ended, never paid', none: 'never started a plan' };
 /** One line for each older business a free trial is like, the strongest clue first, whatever number of clues name it: "Iron House
  *  Gym (free trial ended, never paid): same address, same city and a similar name". */
 export function clueLines(clues) {

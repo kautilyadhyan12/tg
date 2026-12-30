@@ -140,6 +140,9 @@ export const ADMIN_LOOKS_SHOWN = 50;
 export const ADMIN_LOOK_CLUES_MOST = 20;
 /** Most of its first people came from there · the same address · the same city and a similar name. */
 export const adminClueKindSchema = z.enum(["first_people", "address", "name_city"]);
+/** Where the older business a clue names stands. */
+export const adminClueStandsSchema = z.enum(["closed", "paid", "trial", "trial_ended", "none"]);
+export type AdminClueStands = z.infer<typeof adminClueStandsSchema>;
 const adminClueRef = { kind: adminClueKindSchema, gymId: z.uuid() };
 export const adminLookSchema = z
   .object({
@@ -150,9 +153,9 @@ export const adminLookSchema = z
     ownerEmail: z.string().nullable(),
     /** The day it started, the business's own. */
     trialStartedOn: calendarDaySchema,
-    /** The other business each clue names (null: gone since), and where it stands: it has paid, is on a free trial, had one that
-     *  ended with nothing paid, or never started. */
-    clues: z.array(z.object({ ...adminClueRef, name: z.string().nullable(), plan: z.enum(["paid", "trial", "trial_ended", "none"]) }).strict()).min(1).max(ADMIN_LOOK_CLUES_MOST),
+    /** The other business each clue names (null: gone since), and where it stands: Kd has it closed, or it has paid, is on a free
+     *  trial, had one that ended with nothing paid, or never started. */
+    clues: z.array(z.object({ ...adminClueRef, name: z.string().nullable(), plan: adminClueStandsSchema }).strict()).min(1).max(ADMIN_LOOK_CLUES_MOST),
     /** The business as the list below shows it, for its Close box. */
     business: adminBusinessSchema,
   })

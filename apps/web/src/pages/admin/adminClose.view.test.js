@@ -52,7 +52,11 @@ describe('after Close', () => {
     expect(done({ emailed: 0 })).toBe("Done. Iron Temple is closed. The email with the reason didn't reach its owner. Press Open again to send it again.");
     expect(done({ owners: 0, emailed: 0 })).toBe('Done. Iron Temple is closed. Nobody was emailed.');
     expect(done({ plan: 'waiting' })).toContain('Its plan is being stopped. Paddle or Razorpay has not confirmed it yet, so KWAZO asks again every minute.');
-    expect(done({ took: false })).toBe('Iron Temple was closed already. Nothing was changed.');
+    // Closed already: the press may have sent the email that had not gone, or stopped the plan.
+    expect(done({ took: false })).toBe('Iron Temple was closed already. The reason has been emailed to its owner.');
+    expect(done({ took: false, plan: 'stopped' })).toBe('Iron Temple was closed already. The reason has been emailed to its owner. Its plan takes no more payments.');
+    expect(done({ took: false, emailed: 0, plan: 'waiting' })).toBe("Iron Temple was closed already. The email with the reason didn't reach its owner. Press Open again to send it again. Its plan is being stopped. Paddle or Razorpay has not confirmed it yet, so KWAZO asks again every minute.");
+    expect(done({ took: false, owners: 0, emailed: 0 })).toBe('Iron Temple was closed already.');
   });
 });
 
@@ -62,6 +66,8 @@ describe('Open again', () => {
   it('says what its plan does then', () => {
     expect(line(paid('ends'), true)).toBe('Its plan carries on, and the next payment is on 14 Jan 2027.');
     expect(line(paid('ends'), false)).toBe('Its plan still ends on 14 Jan 2027. After that it chooses a plan again.');
+    // Its company was never reached while it was closed: the plan was not ended, whatever the Close box said it would do.
+    expect(line(paid('failed'), false)).toBe('Its last payment failed and is still owed, so the card may be tried again.');
     expect(line({ kind: 'trial', lastDay: '2027-01-12' })).toBe('Its free trial goes on until 12 Jan 2027.');
     expect(line({ kind: 'trial', lastDay: '2026-12-29' })).toBe('Its free trial is over. You can add days once it is open.');
     expect(line({ kind: 'ended', on: null, paid: 'never' })).toBe('Its free trial is over. You can start it again once it is open.');
@@ -75,6 +81,8 @@ describe('Open again', () => {
     expect(done({ plan: 'ends', business: business({ plan: { kind: 'ended', on: '2026-12-29', paid: 'before' } }) })).toBe('Done. Iron Temple is open again. Its plan has ended, so it chooses one again. Tell the owner yourself.');
     expect(done({ plan: 'waiting' })).toContain('Its plan is being started again.');
     expect(done({ took: false })).toBe('Iron Temple was open already. Nothing was changed.');
+    expect(done({ took: false, plan: 'carries_on' })).toBe('Iron Temple was open already. Its plan carries on.');
+    expect(done({ took: false, plan: 'waiting' })).toContain('Iron Temple was open already. Its plan is being started again. Paddle or Razorpay has not confirmed it yet');
   });
 });
 
@@ -87,6 +95,7 @@ describe('a warning, and What you did', () => {
       'Flow (has paid): same address',
     ]);
     expect(say(clue('first_people', 'trial'))).toEqual(['Iron House (on a free trial now): most of its first members came from there']);
+    expect(say(clue('address', 'closed'))).toEqual(['Iron House (closed by you): same address']);
     expect(say(clue('name_city', 'none'))).toEqual(['Iron House (never started a plan): same city and a similar name']);
     expect(say(clue('address', 'none', null))).toEqual(['A business that is no longer here: same address']);
   });

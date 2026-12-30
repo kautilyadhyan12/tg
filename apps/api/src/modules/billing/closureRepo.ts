@@ -71,16 +71,44 @@ export async function closedPlansToStop(sql: SqlOrTx, input: { provider: PayProv
   });
 }
 
-/** Its company says the plan ends with its month: written here. False where the business was opened again meanwhile, so the caller
- *  takes the cancel back. */
-export async function planStopped(sql: Sql, input: { gymId: string; rowId: string }): Promise<boolean> {
-  return await sql.begin(async (tx) => {
+/** The plan of a business that is open and renews through Paddle, by Paddle's id for it. */
+export async function renewingAtPaddle(sql: SqlOrTx, gymId: string): Promise<string | null> {
+  const rows = await sql<{ provider_ref: string }[]>`
+    SELECT s.provider_ref FROM subscriptions s JOIN gyms g ON g.id = s.owner_id AND g.status = 'active'
+    WHERE s.owner_type = 'gym' AND s.owner_id = ${gymId} AND s.provider = 'paddle' AND s.provider_ref IS NOT NULL
+      AND s.status IN ('trialing','active') AND NOT s.cancel_at_period_end
+    LIMIT 1`;
+  return rows[0]?.provider_ref ?? null;
+}
+
+/** Paddle says the plan ends with its month, or (`over`) is over or gone there: written here, while the business is closed. One
+ *  over whose payment had failed owes nothing more, so it is asked about once and the business can choose a plan again. */
+export async function planStopped(sql: Sql, input: { gymId: string; rowId: string; over: boolean; now: Date }): Promise<void> {
+  await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId); // the lock Open again takes too
+    const closed = await tx`SELECT 1 FROM gyms WHERE id = ${input.gymId} AND status = 'archived'`;
+    if (closed.length === 0) return;
     await tx`
       UPDATE subscriptions SET cancel_at_period_end = true
       WHERE id = ${input.rowId} AND owner_type = 'gym' AND owner_id = ${input.gymId} AND status IN ('trialing','active')`;
-    const rows = await tx<{ closed: boolean }[]>`SELECT status = 'archived' AS closed FROM gyms WHERE id = ${input.gymId}`;
-    return rows[0]?.closed === true;
+    if (!input.over) return;
+    await tx`
+      UPDATE subscriptions SET status = 'expired', ended_at = COALESCE(ended_at, ${input.now}), cancel_reason = NULL
+      WHERE id = ${input.rowId} AND owner_type = 'gym' AND owner_id = ${input.gymId}
+        AND (status = 'past_due' OR (status = 'expired' AND cancel_reason = ${GRACE_EXPIRED}))`;
+  });
+}
+
+/** After Paddle was asked to stop a plan, whatever it answered: the cancel, landed or still to land, is ours, so the plan is written
+ *  on the business's last closing as the one opening takes back. Opened, or opened and closed again, while Paddle was asked, that
+ *  closing may have found nothing to take back. Answers whether the business is open now. */
+export async function cancelIsOurs(sql: Sql, input: { gymId: string; rowId: string }): Promise<boolean> {
+  return await sql.begin(async (tx) => {
+    await lockOrgRow(tx, input.gymId);
+    await tx`
+      UPDATE admin_closures SET stopped_subscription_id = ${input.rowId}
+      WHERE id = (SELECT id FROM admin_closures WHERE gym_id = ${input.gymId} ORDER BY closed_at DESC, id LIMIT 1)`;
+    return (await tx`SELECT 1 FROM gyms WHERE id = ${input.gymId} AND status = 'active'`).length > 0;
   });
 }
 
