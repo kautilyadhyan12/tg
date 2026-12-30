@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BADGES, BADGE_KEYS, badgeStage, TIER_NAMES, type Badge, type BadgeKey, type MonthBadge } from "@app/shared";
+import { bandFor } from "../src/look/bands";
+import { medalPicture } from "../src/look/medals";
 import { FROM, rows } from "./badgeRows";
 import {
   amountWords,
@@ -14,6 +14,7 @@ import {
   challengeToGo,
   coinOf,
   earnedDay,
+  FREEZE_ABOUT,
   freezeWords,
   greyMedalsOf,
   GROUPS,
@@ -36,7 +37,7 @@ import {
 // is not, or one it says is earned left out: every word, medal and share below reads `earnedAt` alone.
 
 const NOW = new Date(2026, 11, 30, 12);
-const MONTHS: MonthBadge = { needed: 12, now: { month: "2026-12", days: 9 }, earned: [] };
+const MONTHS: MonthBadge = { needed: 12, now: { month: "2026-12", days: 9, left: 2 }, earned: [] };
 const shown = (key: BadgeKey, held: number, count: number): ShownBadge => {
   const [one] = shownBadges(rows(key, held, count));
   if (one === undefined) throw new Error(`no ${key}`);
@@ -89,19 +90,58 @@ describe("every badge is on one shelf, with its words, its medals and a painting
     expect(GROUPS.flatMap((g): readonly BadgeKey[] => g.badges).sort()).toEqual([...BADGE_KEYS].sort());
   });
 
-  const picture = (name: string) => existsSync(join(import.meta.dirname, "../assets/medals", `${name}.webp`));
-  it.each(EVERY.filter(({ held }) => held > 0))("$key's stage $held has its medal, and a grey one", ({ key, held }) => {
+  // As the screens look them up: a picture left out of the list, or listed under another's name, is caught (round one, T1).
+  it.each(EVERY.filter(({ held }) => held > 0))("$key's stage $held has its own medal, and a grey one", ({ key, held }) => {
     const code = BADGES[key].stages[held - 1]?.[0] ?? "";
-    expect(picture(medalOf(code)), code).toBe(true);
-    expect(greyMedalsOf(code).some(picture), `${code} grey`).toBe(true);
-    const words = BADGE_WORDS[key].did(FROM[key][held - 1] ?? 1);
-    expect(words).toMatch(/^You .+\.$/);
-    expect(words).not.toMatch(/undefined|NaN|\b1 (workouts|weeks|hours|days|months|challenges|classes)\b/);
+    expect(medalPicture(medalOf(code))).toMatch(new RegExp(`/${medalOf(code)}\\.webp$`));
+    const grey = greyMedalsOf(code).find((name) => medalPicture(name) !== null) ?? "none";
+    expect(medalPicture(grey)).toMatch(new RegExp(`/${grey}\\.webp$`));
   });
 
   it.each(BADGE_KEYS.filter((key) => key !== "distance_run"))("%s has one of Kd's paintings at every stage", (key) => {
-    const band = (name: string) => existsSync(join(import.meta.dirname, "../assets/bands", `${name}.webp`));
-    for (let held = 0; held <= BADGES[key].stages.length; held++) expect(bandOf(shown(key, held, 1)).some(band), `${key} ${String(held)}`).toBe(true);
+    for (let held = 0; held <= BADGES[key].stages.length; held++) {
+      const name = bandOf(shown(key, held, 1)).find((one) => bandFor(one) !== null) ?? "none";
+      expect(bandFor(name), `${key} ${String(held)}`).toMatch(new RegExp(`/${name}\\.webp$`));
+    }
+  });
+});
+
+// Round one, H1: three badges said something the server does not count. Every sentence, typed here from the server's own rule
+// (`gamification/badges.ts`, `repo.ts`, `weeks.ts`, `streak.ts`; a business's challenge, `finishersOf`), so that a changed rule or word is seen.
+describe("every sentence is true of what the server counts", () => {
+  const LONG = "of 5 minutes or longer";
+  const SAYS: Record<BadgeKey, [about: string, ...did: string[]]> = {
+    workouts: [`Workouts ${LONG}.`, "You finished your first workout.", "You finished 10 workouts.", "You finished 50 workouts.", "You finished 100 workouts."],
+    // 7 weeks trained out of 8, a freeze covering the other, are a streak of 7: never "7 weeks in a row".
+    week_streak: ["Weeks in a row with training. A rest day never breaks it, and a freeze can cover a missed week.", "You reached a 3-week streak.", "You reached a 7-week streak.", "You reached a 30-week streak.", "You reached a 100-week streak."],
+    // 7 days planned and 6 trained is a perfect week: never "every day you planned".
+    perfect_week: ["Weeks you trained on as many days as you planned. 6 days are always enough.", "You had your first perfect week.", "You had 4 perfect weeks.", "You had 12 perfect weeks.", "You had 26 perfect weeks."],
+    training_time: [`Time in workouts ${LONG}, and in runs of 200 m or longer.`, "You trained for 5 hours.", "You trained for 25 hours.", "You trained for 100 hours.", "You trained for 250 hours."],
+    calories: [`Calories burned in workouts ${LONG}.`, "You burned 1,000 kcal.", "You burned 10,000 kcal.", "You burned 50,000 kcal.", "You burned 100,000 kcal."],
+    perfect_form: [`Workouts ${LONG} with form 100.`, "You finished 1 workout with form 100.", "You finished 5 workouts with form 100.", "You finished 20 workouts with form 100.", "You finished 50 workouts with form 100."],
+    form_master: [`Workouts ${LONG} with form 90 or higher.`, "You finished 5 workouts with form 90 or higher.", "You finished 20 workouts with form 90 or higher.", "You finished 50 workouts with form 90 or higher.", "You finished 100 workouts with form 90 or higher."],
+    variety: [`Kinds of exercise you tried in workouts ${LONG}.`, "You tried 5 kinds of exercise.", "You tried 12 kinds of exercise."],
+    early_bird: [`Workouts ${LONG}, started before 8 am.`, "You started 5 workouts before 8 am.", "You started 20 workouts before 8 am.", "You started 50 workouts before 8 am.", "You started 100 workouts before 8 am."],
+    night_owl: [`Workouts ${LONG}, started at 9 pm or later.`, "You started 5 workouts at 9 pm or later.", "You started 20 workouts at 9 pm or later.", "You started 50 workouts at 9 pm or later.", "You started 100 workouts at 9 pm or later."],
+    // Your runs lists shorter ones too (round one, L3).
+    distance_run: ["Runs of 200 m or longer, added up.", "You ran 10 km.", "You ran 50 km.", "You ran 250 km.", "You ran 1,000 km."],
+    first_meal: ["Log your first meal.", "You logged your first meal."],
+    food_days: ["Days you logged food.", "You logged food on 7 days.", "You logged food on 30 days.", "You logged food on 100 days.", "You logged food on 365 days."],
+    protein_target: ["Days you hit your protein target.", "You hit your protein target on 7 days.", "You hit your protein target on 30 days.", "You hit your protein target on 100 days.", "You hit your protein target on 250 days."],
+    first_meal_photo: ["Log a meal from a photo.", "You logged a meal from a photo."],
+    steps: ["All your steps, added up.", "You took 100,000 steps.", "You took 500,000 steps.", "You took 1,000,000 steps.", "You took 3,000,000 steps."],
+    gym_visits: ["Days you visited your gym or studio.", "You visited your gym or studio on 10 days.", "You visited your gym or studio on 50 days.", "You visited your gym or studio on 100 days.", "You visited your gym or studio on 250 days."],
+    classes: ["Classes you attended.", "You attended 5 classes.", "You attended 25 classes.", "You attended 50 classes.", "You attended 100 classes."],
+    // With a goal, second place without reaching it does not count, nor does a team in second place without one.
+    gym_challenges: ["Challenges at your gym or studio where you or your team reached the goal. With no goal set, the first three places count, or the first team.", "You finished 1 challenge at your gym or studio.", "You finished 5 challenges at your gym or studio.", "You finished 10 challenges at your gym or studio.", "You finished 25 challenges at your gym or studio."],
+    weekly_challenges: ["Weekly challenges you finished.", "You finished 5 weekly challenges.", "You finished 25 weekly challenges.", "You finished 50 weekly challenges.", "You finished 100 weekly challenges."],
+    month_badge: ["Train on 12 days in a month. Earned again every month.", "You trained on 12 days in one month.", "You trained on 12 days in 3 different months.", "You trained on 12 days in 6 different months.", "You trained on 12 days in 12 different months."],
+  };
+  it.each(BADGE_KEYS)("%s: what counts, and what each stage took", (key) => {
+    expect([BADGE_WORDS[key].about, ...FROM[key].map((n) => BADGE_WORDS[key].did(n))]).toEqual(SAYS[key]);
+  });
+  it("a freeze", () => {
+    expect(FREEZE_ABOUT).toBe("A freeze covers one missed week. You earn one for every 4 weeks you keep, and can hold 2.");
   });
 });
 
@@ -133,9 +173,12 @@ describe("the line under a badge, as Kd's drawing has it", () => {
   });
 
   it("the Month Badge says this month alone, and says it is earned only once it is", () => {
-    const at = (days: number): MonthBadge => ({ needed: 12, now: { month: "2026-02", days }, earned: [] });
+    const at = (days: number, left = 9): MonthBadge => ({ needed: 12, now: { month: "2026-02", days, left }, earned: [] });
     expect([monthLine(at(11)), monthOf(at(11)), monthToGo(at(11))]).toEqual(["February: 11 of 12 days", "of 12 training days in February", "1 more day this month."]);
     expect([monthLine(at(12)), monthOf(at(12)), monthToGo(at(12))]).toEqual(["February: earned, 12 days", "training days in February", "February is earned."]);
+    // Round one, L1: with fewer days left than it takes, nothing asks for them.
+    expect([monthToGo(at(9, 3)), monthToGo(at(9, 2)), monthToGo(at(11, 0)), monthToGo(at(12, 0))]).toEqual(["3 more days this month.", null, null, "February is earned."]);
+    expect(monthLine(at(9, 2))).toBe("February: 9 of 12 days");
     expect(monthWords("2025-08")).toBe("August 2025");
   });
 
@@ -192,6 +235,13 @@ describe("a badge just reached is told once", () => {
   it("nothing earned, nothing told, and what was kept stays", () => {
     expect(badgeMoment(rows("workouts", 0, 9), at(5), NOW)).toEqual({ moment: null, seen: at(5) });
     expect(badgeMoment([], null, NOW)).toEqual({ moment: null, seen: null });
+  });
+
+  it("what was shown never goes back: a badge Safe mode hides and brings back is not told again", () => {
+    const [all, hidden] = [[...earned("workouts", 500), ...earned("calories", 3)], earned("workouts", 500)];
+    const { seen } = badgeMoment(hidden, at(3), NOW);
+    expect(seen).toBe(at(3));
+    expect(badgeMoment(all, seen, NOW).moment).toBeNull();
   });
 });
 

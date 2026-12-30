@@ -157,7 +157,7 @@ export function TrainingPart({ read, again, name, onMine }: TrainingPartProps) {
               <Txt kind="small" colour="text" style={styles.badgeName}>
                 {b.name}
               </Txt>
-              <Txt kind="small" style={styles.badgeName2}>
+              <Txt kind="small" style={styles.badgeStage}>
                 {b.stage}
               </Txt>
             </View>
@@ -199,5 +199,5 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 18, paddingBottom: 8 },
   third: { width: "33.33%", alignItems: "center", paddingHorizontal: 4 },
   badgeName: { textAlign: "center", marginTop: 6 },
-  badgeName2: { textAlign: "center" },
+  badgeStage: { textAlign: "center" },
 });

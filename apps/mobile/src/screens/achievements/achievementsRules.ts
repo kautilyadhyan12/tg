@@ -1,7 +1,17 @@
 import {
   BADGES,
   BADGE_KEYS,
+  EARLY_BIRD_BEFORE_HOUR,
+  FORM_MASTER_FROM,
+  FREEZE_CAP,
+  FREEZE_EARN_EVERY,
+  MONTH_BADGE_DAYS,
+  NIGHT_OWL_FROM_HOUR,
+  PERFECT_FORM_FROM,
+  PERFECT_WEEK_MOST_DAYS,
+  RUN_COUNTS_FROM_M,
   TIER_NAMES,
+  WORKOUT_COUNTS_FROM_MS,
   badgeStage,
   highestStages,
   type Badge,
@@ -59,20 +69,27 @@ interface BadgeWords {
   did: (n: number) => string;
 }
 
-const LONG = "of 5 minutes or longer";
-/** Every badge's words. What each counts, and where its stages begin, is the server's (`gamification/badges.ts`). */
+/** "8 am", "9 pm". */
+const hourWords = (hour: number): string => `${String(hour % 12 === 0 ? 12 : hour % 12)} ${hour < 12 ? "am" : "pm"}`;
+const LONG = `of ${String(WORKOUT_COUNTS_FROM_MS / 60_000)} minutes or longer`;
+const EARLY = `before ${hourWords(EARLY_BIRD_BEFORE_HOUR)}`;
+const LATE = `at ${hourWords(NIGHT_OWL_FROM_HOUR)} or later`;
+const PERFECT = `form ${String(PERFECT_FORM_FROM)}`;
+const GREAT = `form ${String(FORM_MASTER_FROM)} or higher`;
+const MONTH = `on ${String(MONTH_BADGE_DAYS)} days`;
+/** Every badge's words, each true of what the server counts (`gamification/badges.ts`), its numbers the server's own. */
 export const BADGE_WORDS: Readonly<Record<BadgeKey, BadgeWords>> = {
   workouts: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG}.`, did: (n) => (n === 1 ? "You finished your first workout." : `You finished ${count(n)} workouts.`) },
-  week_streak: { unit: ["week", "weeks"], about: "Weeks in a row with training. A rest day never breaks it.", did: (n) => `You trained ${plural(n, "week", "weeks")} in a row.` },
-  perfect_week: { unit: ["week", "weeks"], named: true, about: "Weeks you trained on as many days as you planned.", did: (n) => (n === 1 ? "You trained on every day you planned." : `You had ${count(n)} perfect weeks.`) },
-  training_time: { unit: ["hour", "hours"], about: `Time in workouts ${LONG}, and in runs.`, did: (n) => `You trained for ${plural(n, "hour", "hours")}.` },
+  week_streak: { unit: ["week", "weeks"], about: "Weeks in a row with training. A rest day never breaks it, and a freeze can cover a missed week.", did: (n) => `You reached a ${count(n)}-week streak.` },
+  perfect_week: { unit: ["week", "weeks"], named: true, about: `Weeks you trained on as many days as you planned. ${String(PERFECT_WEEK_MOST_DAYS)} days are always enough.`, did: (n) => (n === 1 ? "You had your first perfect week." : `You had ${count(n)} perfect weeks.`) },
+  training_time: { unit: ["hour", "hours"], about: `Time in workouts ${LONG}, and in runs of ${String(RUN_COUNTS_FROM_M)} m or longer.`, did: (n) => `You trained for ${plural(n, "hour", "hours")}.` },
   calories: { unit: ["kcal", "kcal"], about: `Calories burned in workouts ${LONG}.`, did: (n) => `You burned ${count(n)} kcal.` },
-  perfect_form: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG} with form 100.`, did: (n) => `You finished ${plural(n, "workout", "workouts")} with form 100.` },
-  form_master: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG} with form 90 or higher.`, did: (n) => `You finished ${plural(n, "workout", "workouts")} with form 90 or higher.` },
+  perfect_form: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG} with ${PERFECT}.`, did: (n) => `You finished ${plural(n, "workout", "workouts")} with ${PERFECT}.` },
+  form_master: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG} with ${GREAT}.`, did: (n) => `You finished ${plural(n, "workout", "workouts")} with ${GREAT}.` },
   variety: { unit: ["kind", "kinds"], about: `Kinds of exercise you tried in workouts ${LONG}.`, did: (n) => `You tried ${plural(n, "kind of exercise", "kinds of exercise")}.` },
-  early_bird: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG}, started before 8 am.`, did: (n) => `You started ${plural(n, "workout", "workouts")} before 8 am.` },
-  night_owl: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG}, started at 9 pm or later.`, did: (n) => `You started ${plural(n, "workout", "workouts")} at 9 pm or later.` },
-  distance_run: { unit: ["km", "km"], about: "All your runs, added up.", did: (n) => `You ran ${count(n)} km.` },
+  early_bird: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG}, started ${EARLY}.`, did: (n) => `You started ${plural(n, "workout", "workouts")} ${EARLY}.` },
+  night_owl: { unit: ["workout", "workouts"], named: true, about: `Workouts ${LONG}, started ${LATE}.`, did: (n) => `You started ${plural(n, "workout", "workouts")} ${LATE}.` },
+  distance_run: { unit: ["km", "km"], about: `Runs of ${String(RUN_COUNTS_FROM_M)} m or longer, added up.`, did: (n) => `You ran ${count(n)} km.` },
   first_meal: { unit: ["meal", "meals"], about: "Log your first meal.", did: () => "You logged your first meal." },
   food_days: { unit: ["day", "days"], about: "Days you logged food.", did: (n) => `You logged food on ${plural(n, "day", "days")}.` },
   protein_target: { unit: ["day", "days"], about: "Days you hit your protein target.", did: (n) => `You hit your protein target on ${plural(n, "day", "days")}.` },
@@ -80,9 +97,9 @@ export const BADGE_WORDS: Readonly<Record<BadgeKey, BadgeWords>> = {
   steps: { unit: ["step", "steps"], named: true, about: "All your steps, added up.", did: (n) => `You took ${plural(n, "step", "steps")}.` },
   gym_visits: { unit: ["visit", "visits"], named: true, about: "Days you visited your gym or studio.", did: (n) => `You visited your gym or studio on ${plural(n, "day", "days")}.` },
   classes: { unit: ["class", "classes"], named: true, about: "Classes you attended.", did: (n) => `You attended ${plural(n, "class", "classes")}.` },
-  gym_challenges: { unit: ["challenge", "challenges"], named: true, about: "Challenges at your gym or studio where you reached the goal or came in the first three.", did: (n) => `You finished ${plural(n, "challenge", "challenges")} at your gym or studio.` },
+  gym_challenges: { unit: ["challenge", "challenges"], named: true, about: "Challenges at your gym or studio where you or your team reached the goal. With no goal set, the first three places count, or the first team.", did: (n) => `You finished ${plural(n, "challenge", "challenges")} at your gym or studio.` },
   weekly_challenges: { unit: ["challenge", "challenges"], named: true, about: "Weekly challenges you finished.", did: (n) => `You finished ${plural(n, "weekly challenge", "weekly challenges")}.` },
-  month_badge: { unit: ["month", "months"], about: "Train on 12 days in a month. Earned again every month.", did: (n) => (n === 1 ? "You trained on 12 days in one month." : `You trained on 12 days in ${count(n)} different months.`) },
+  month_badge: { unit: ["month", "months"], about: `Train ${MONTH} in a month. Earned again every month.`, did: (n) => (n === 1 ? `You trained ${MONTH} in one month.` : `You trained ${MONTH} in ${count(n)} different months.`) },
 };
 
 /** "50 workouts", "1 hour". */
@@ -187,11 +204,16 @@ export function monthLine(m: MonthBadge): string {
 export const monthWords = (month: string): string => `${monthName(month)} ${month.slice(0, 4)}`;
 /** This month in the Month Badge's box: "of 12 training days in December". */
 export const monthOf = (m: MonthBadge): string => (m.now.days >= m.needed ? `training days in ${monthName(m.now.month)}` : `of ${count(m.needed)} training days in ${monthName(m.now.month)}`);
-export const monthToGo = (m: MonthBadge): string => (m.now.days >= m.needed ? `${monthName(m.now.month)} is earned.` : `${plural(m.needed - m.now.days, "more day", "more days")} this month.`);
+/** What is left of it; null once the month has too few days left, so that nothing asks for what cannot be done. */
+export function monthToGo(m: MonthBadge): string | null {
+  const left = m.needed - m.now.days;
+  if (left <= 0) return `${monthName(m.now.month)} is earned.`;
+  return left > m.now.left ? null : `${plural(left, "more day", "more days")} this month.`;
+}
 
 /** A freeze, in the Week Streak's box. */
 export const freezeWords = (freezes: number): string => plural(freezes, "freeze left", "freezes left");
-export const FREEZE_ABOUT = "A freeze covers one missed week. You earn one for every 4 weeks you keep, and can hold 2.";
+export const FREEZE_ABOUT = `A freeze covers one missed week. You earn one for every ${String(FREEZE_EARN_EVERY)} weeks you keep, and can hold ${String(FREEZE_CAP)}.`;
 
 /** The painting across a badge's box: its stage's own where Kd's paintings have one, else the badge's. */
 const BADGE_BAND: Partial<Record<BadgeKey, string>> = { perfect_week: "c_training_days", training_time: "c_training_minutes", calories: "calorie_10k", food_days: "c_food_days", month_badge: "c_form_90_workouts" };
@@ -216,15 +238,16 @@ export interface BadgeMoment {
 const METAL_ORDER: Record<BadgeTier, number> = { bronze: 0, silver: 1, gold: 2, platinum: 3 };
 
 /** What the person has reached since this phone last showed them (`seen`, the newest earned day it showed), told once; and
- *  what it has now shown. */
-export function badgeMoment(badges: readonly Badge[], seen: string | null, now: Date): { moment: BadgeMoment | null; seen: string | null } {
+ *  what it will have shown then, which never goes back: a badge Safe mode hides and brings back is not news. `asOf`: the
+ *  server's time as it sent the list, since a phone's own clock can be days out. */
+export function badgeMoment(badges: readonly Badge[], seen: string | null, asOf: Date): { moment: BadgeMoment | null; seen: string | null } {
   const earned = shownBadges(badges)
     .flatMap((b) => b.stages)
     .flatMap((b) => (b.earnedAt === null ? [] : [{ ...b, at: Date.parse(b.earnedAt), earnedAt: b.earnedAt }]))
     .sort((a, b) => b.at - a.at);
-  const newest = earned[0]?.earnedAt ?? seen;
   const kept = seen === null ? NaN : Date.parse(seen);
-  const since = Number.isFinite(kept) ? kept : now.getTime() - FIRST_LOOK_MS;
+  const newest = earned[0] === undefined || kept >= earned[0].at ? seen : earned[0].earnedAt;
+  const since = Number.isFinite(kept) ? kept : asOf.getTime() - FIRST_LOOK_MS;
   const news = earned.filter((b) => b.at > since);
   const [stage, ...others] = highestStages(news.map((b) => b.code)).sort((a, b) => METAL_ORDER[b.tier] - METAL_ORDER[a.tier]);
   if (stage === undefined) return { moment: null, seen: newest };

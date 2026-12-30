@@ -168,7 +168,7 @@ describe("where the week and the streak stand (45b)", () => {
   const at = (over: { current?: number; freezes?: number; thisWeek?: boolean; covered?: boolean; days?: number; planned?: number | null; perfect?: boolean; safeMode?: boolean }) =>
     weekLine({
       streak: { current: over.current ?? 0, longest: 9, freezesAvailable: over.freezes ?? 0, thisWeek: over.thisWeek ?? false, freezeLastWeek: over.covered ?? false },
-      week: { trainingDays: over.days ?? 0, days: [], plannedDays: over.planned === undefined ? 3 : over.planned, perfect: over.perfect ?? false },
+      week: { weekStart: "2026-12-28", trainingDays: over.days ?? 0, days: [], plannedDays: over.planned === undefined ? 3 : over.planned, perfect: over.perfect ?? false },
       safeMode: over.safeMode ?? false,
     });
   it.each([

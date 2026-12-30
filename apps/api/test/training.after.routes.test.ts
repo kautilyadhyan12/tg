@@ -207,6 +207,14 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       expect(got.streak).toEqual({ weeks: 1, thisWeek: weekOfDay(daysAgo(1)) === weekOfDay(new Date()) });
     });
 
+    it("says Safe mode is on, so that Results never asks for more training (45b's round one, L5)", async () => {
+      const a = await person();
+      const id = await save(a, workout(daysAgo(1), [set()]));
+      expect((await read(a, id)).safeMode).toBe(false);
+      await sql`INSERT INTO user_health_screenings (user_id, has_condition, check_first) SELECT user_id, true, 'not_yet' FROM workouts WHERE id = ${id}`;
+      expect((await read(a, id)).safeMode).toBe(true);
+    });
+
     it("round one L7: a meal's badge in the same moment, and a badge the next save earned, are never this workout's", async () => {
       const a = await person();
       const first = await save(a, workout(daysAgo(2), [set()]));

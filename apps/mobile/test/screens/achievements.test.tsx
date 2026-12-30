@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { StyleSheet, type ViewStyle } from "react-native";
+import { AppState, StyleSheet, type AppStateStatus, type ViewStyle } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { leaderboardResponseSchema, type Badge, type BadgeKey } from "@app/shared";
 import { App } from "../../src/App";
 import { pictures } from "../../src/look/pictures";
 import type { Ask } from "../../src/session/calls";
+import { forgetPersonFiles, rememberPerson } from "../../src/session/personFiles";
 import { ACHIEVEMENTS_READS } from "../../src/screens/achievements/AchievementsPage";
 import { badgesSeen, forgetBadgesHere } from "../../src/screens/achievements/badgesSeen";
 import { rows } from "../badgeRows";
@@ -18,13 +19,13 @@ const ok = (body: unknown) => (): Reply => ({ status: 200, body });
 
 const ME = {
   streak: { current: 2, longest: 3, freezesAvailable: 1, thisWeek: false, freezeLastWeek: false },
-  week: { trainingDays: 0, days: [], plannedDays: null, perfect: false },
+  week: { weekStart: "2026-12-28", trainingDays: 0, days: [], plannedDays: null, perfect: false },
   xp: { total: 1240, level: 4, xpInLevel: 140, xpForNext: 300, progressPct: 46.7, nextLevelAt: 1400 },
   achievements: [{ code: "first_workout", earnedAt: "2026-10-14T12:00:00.000Z" }],
   safeMode: false,
 };
-const MONTHS = { needed: 12, now: { month: "2026-12", days: 9 }, earned: [{ month: "2026-11", days: 14 }, { month: "2026-10", days: 12 }, { month: "2026-08", days: 17 }] };
-const listOf = (...badges: Badge[][]) => ({ badges: badges.flat(), months: MONTHS, freezesAvailable: 1 });
+const MONTHS = { needed: 12, now: { month: "2026-12", days: 9, left: 4 }, earned: [{ month: "2026-11", days: 14 }, { month: "2026-10", days: 12 }, { month: "2026-08", days: 17 }] };
+const listOf = (...badges: Badge[][]) => ({ badges: badges.flat(), months: MONTHS, freezesAvailable: 1, asOf: new Date().toISOString() });
 /** A badge's rows with these stages earned that many hours ago. */
 const earned = (key: BadgeKey, ...hours: number[]): Badge[] =>
   rows(key, 0, 0).map((b, i) => ({ ...b, earnedAt: hours[i] === undefined ? null : new Date(Date.now() - hours[i] * 3_600_000).toISOString() }));
@@ -89,6 +90,18 @@ function server(over: Record<string, Route> = {}) {
   };
   return { ...kit, ask };
 }
+
+let listeners: ((state: AppStateStatus) => void)[] = [];
+jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+  listeners.push(handler);
+  return { remove: () => { listeners = listeners.filter((one) => one !== handler); } };
+});
+/** The app comes back to the front: every page on the screen reads again. */
+const back = () =>
+  act(async () => {
+    for (const hear of [...listeners]) hear("active");
+    await new Promise<void>((resolve) => setTimeout(resolve, 30));
+  });
 
 /** A little time for replies already answered to be drawn. */
 const settle = (ms = 30) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -320,6 +333,12 @@ describe("a badge just reached", () => {
     forgetBadgesHere();
     for (const one of new Directory(Paths.document).list()) if (one.name.startsWith("badges-seen-")) one.delete();
   });
+  /** The phone says the window on top has come up. */
+  const cameUp = async () => {
+    const top = screen.container.queryAll((node) => node.props["visible"] === true && typeof node.props["onShow"] === "function").at(-1);
+    if (top === undefined) throw new Error("no window that waits to come up");
+    await fireEvent(top, "show");
+  };
   const withBadges = (...badges: Badge[][]) => server({ [ACHIEVEMENTS_READS.badges]: ok(listOf(...badges)) });
 
   it("is shown over Achievements with what was done and its XP, once: not after Done, and not when the page is opened again", async () => {
@@ -362,11 +381,87 @@ describe("a badge just reached", () => {
   it("the note names the person, so deleting their account takes it away with their other files", async () => {
     await openAchievements(withBadges(earned("early_bird", 1)).ask);
     await screen.findByText("New badge");
+    await cameUp();
     const [note, ...more] = new Directory(Paths.document).list().map((one) => one.name).filter((name) => name.startsWith("badges-seen-"));
     expect(more).toEqual([]);
     const id = /^badges-seen-(.+)\.txt$/.exec(note ?? "")?.[1] ?? "";
     expect(badgesSeen(id)).not.toBeNull();
     expect(new File(Paths.document, note ?? "").exists).toBe(true);
+    forgetPersonFiles(id);
+    expect(new File(Paths.document, note ?? "").exists).toBe(false);
+    rememberPerson(id);
+  });
+
+  // Round one, H3: it is kept as shown once its window is up, never as it is asked for.
+  it("a window the phone never put up is not kept as shown: the badge is told next time", async () => {
+    const list = earned("early_bird", 1);
+    await openAchievements(withBadges(list).ask);
+    await screen.findByText("New badge");
+    await screen.unmount();
+    forgetBadgesHere();
+    await openAchievements(withBadges(list).ask);
+    await screen.findByText("New badge");
+    await cameUp();
+    await screen.unmount();
+    // The app was closed with the box up: it was seen.
+    forgetBadgesHere();
+    await openAchievements(withBadges(list).ask);
+    expect(await screen.findByLabelText(/^Early Bird, Bronze/)).toBeTruthy();
+    await settle(600);
+    expect(screen.queryByText("New badge")).toBeNull();
+  });
+
+  // Round one, L2: the day is the server's, whatever the phone's clock says.
+  it.each([
+    ["two days ahead, a badge of an hour ago is told", -48, 49, true],
+    ["a month behind, a badge of twenty days ago is not news", 720, -240, false],
+  ])("on a phone with a clock %s", async (_name, serverAheadHours, earnedHoursAgo, told) => {
+    const asOf = new Date(Date.now() + serverAheadHours * 3_600_000).toISOString();
+    await openAchievements(server({ [ACHIEVEMENTS_READS.badges]: ok({ ...listOf(earned("early_bird", earnedHoursAgo)), asOf }) }).ask);
+    expect(await screen.findByLabelText(/^Early Bird, Bronze/)).toBeTruthy();
+    await settle(600);
+    expect(screen.queryAllByText("New badge")).toHaveLength(told ? 1 : 0);
+  });
+
+  // Round one, H3: the badges are read again as the app comes back, whatever is open then (a visit marked at the front desk).
+  describe("while something else is open it waits until that has left the screen", () => {
+    const RUN = { runId: "7d9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", name: "Tempo Run", startedAt: "2026-10-20T01:30:00.000Z", day: "2026-10-20", value: 1660, before: 1702 };
+    const MEDAL = "Fastest 5K, 27:40";
+    // The page under the box has a Close of its own.
+    const closeBox = async () => {
+      const box = screen.getAllByTestId("sheet-box").at(-1);
+      if (box === undefined) throw new Error("no box open");
+      await fireEvent.press(within(box).getByRole("button", { name: "Close" }));
+    };
+    const cases: [what: string, open: () => Promise<void>, close: () => Promise<void>][] = [
+      ["a running record's box", async () => { await fireEvent.press(await screen.findByLabelText(MEDAL)); }, closeBox],
+      ["a run's own page", async () => {
+        await fireEvent.press(await screen.findByLabelText(MEDAL));
+        await fireEvent.press(await screen.findByRole("button", { name: "Open Tempo Run" }));
+        await screen.findByTestId("close-Run", {}, { timeout: 3000 });
+      }, async () => { await fireEvent.press(screen.getByTestId("close-Run")); }],
+      ["a badge's box", async () => { await fireEvent.press(await screen.findByLabelText(/^Workouts, Bronze/)); }, closeBox],
+    ];
+    it.each(cases)("%s", async (_what, open, close) => {
+      let reached = false;
+      await openAchievements(
+        server({
+          [ACHIEVEMENTS_READS.badges]: () => ({ status: 200, body: listOf(rows("workouts", 1, 9), reached ? earned("gym_visits", 0) : rows("gym_visits", 0, 9)) }),
+          [ACHIEVEMENTS_READS.records]: ok({ k1: null, mile: null, k5: RUN, k10: null, longest: null }),
+        }).ask,
+      );
+      await settle(600);
+      await open();
+      reached = true;
+      await back();
+      await settle(100);
+      expect(screen.queryByText("New badge")).toBeNull();
+      await close();
+      // Not in the press that closes it: an iPhone asked for a window while another is closing never shows it.
+      expect(screen.queryByText("New badge")).toBeNull();
+      expect(await screen.findByText("New badge", {}, { timeout: 3000 })).toBeTruthy();
+      expect(screen.getByText("You visited your gym or studio on 10 days.")).toBeTruthy();
+    });
   });
 });
 

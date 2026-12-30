@@ -7,9 +7,8 @@
 // kept before, a workout recorded in KWAZO, a run) is not kept, nor one they deleted, from any app. On the way out
 // (`shown`): one recorded in KWAZO, or a run, saved AFTER the watch's copy takes its place, since KWAZO's own is the one
 // with its sets.
-import { APP_PLAIN_WORKOUT } from "@app/shared";
+import { APP_PLAIN_WORKOUT, RUN_COUNTS_FROM_M } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
-import { RUN_COUNTS_FROM_M } from "../gamification/xp.js";
 
 type Db = Sql | TransactionSql;
 

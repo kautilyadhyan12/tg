@@ -147,7 +147,7 @@ function Stage({ b, s, here, now }: { b: ShownBadge; s: Badge; here: boolean; no
 }
 
 /** "23 of 50 workouts", what the next stage gives, the bar and what is left. */
-function Far({ big, of, xp, share: way, line }: { big: string; of: string; xp: string | null; share: number; line: string }) {
+function Far({ big, of, xp, share: way, line }: { big: string; of: string; xp: string | null; share: number; line: string | null }) {
   return (
     <View style={styles.panel}>
       <View style={styles.farTop}>
@@ -165,7 +165,7 @@ function Far({ big, of, xp, share: way, line }: { big: string; of: string; xp: s
         {way > 0 ? <View style={[styles.barLit, { flex: way }]} /> : null}
         <View style={{ flex: 1 - way }} />
       </View>
-      <Txt kind="small">{line}</Txt>
+      {line === null ? null : <Txt kind="small">{line}</Txt>}
     </View>
   );
 }

@@ -2449,6 +2449,7 @@ describe("doing a workout (64a-ii)", () => {
     badges: [],
     stages: [],
     streak: { weeks: 5, thisWeek: true },
+    safeMode: false,
     records: [{ exercise: "squat", exerciseName: "Squat", measuredIn: "reps", kind: "most_reps", position: 0, value: 2 }],
     food: { ideas: [{ when: "soon", idea: { kind: "light", items: [yogurt], totals: { kcal: 162, proteinG: 19.2, carbsG: 20.6, fatG: 1.1 } } }], caution: ALLERGY, labelCaution: LABELS },
     ...over,
@@ -2585,6 +2586,16 @@ describe("doing a workout (64a-ii)", () => {
     expect(screen.queryByText(/moon/i)).toBeNull();
     expect(screen.getByText("50 for the workout · 30 for the week · 350 for 3 badges")).toBeTruthy();
     expect(screen.getByLabelText("Level 3")).toBeTruthy();
+  });
+
+  it.each([
+    [true, "This week counts."],
+    [false, null],
+  ])("after it, in Safe mode (this week counts: %s): the streak, and nothing that asks for more training", async (thisWeek, line) => {
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { safeMode: true, streak: { weeks: 5, thisWeek } }) })).ask);
+    expect(await screen.findByText("5-week streak")).toBeTruthy();
+    if (line !== null) expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByText(/Train (this|next) week/)).toBeNull();
   });
 
   it("after it, a first workout: no records box and no streak line", async () => {

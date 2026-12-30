@@ -26,7 +26,6 @@ import {
 export { dayInTz, safeTimeZone } from "./streak.js";
 // The streak as it stands this week, and what counts, for the streak reminder and the summary (19e-ii).
 export { mondayOf, reconcile } from "./streak.js";
-export { RUN_COUNTS_FROM_M } from "./xp.js";
 export { trainingDaysBetween as trainingDaysIn } from "./repo.js";
 
 export interface GamificationDeps {
@@ -176,6 +175,7 @@ async function settleIn(tx: TransactionSql, userId: string, tz: string, { now, p
   return {
     streak,
     week: {
+      weekStart: thisWeek,
       trainingDays: byWeek.get(thisWeek) ?? 0,
       days: days.filter((day) => mondayOf(day) === thisWeek),
       plannedDays: plannedNow,
@@ -277,6 +277,7 @@ export async function getBadges(deps: GamificationDeps, userId: string, timezone
     badges: badgeList(stats, new Map(earned.map((e) => [e.code, e.earnedAt])), { safeMode, atAGym }),
     months,
     freezesAvailable: streak.state.freezesAvailable,
+    asOf: now.toISOString(),
   };
 }
 

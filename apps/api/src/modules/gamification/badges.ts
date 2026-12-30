@@ -1,4 +1,4 @@
-// The badges (ROADMAP 45a; Kd's rules of 2026-12-23): what each counts, and where its stages begin. Their names and codes
+// The badges (ROADMAP 45a; Kd's rules of 2026-12-23): what each counts. Their names, their codes and where each stage begins
 // are `BADGES` in @app/shared. Pure. Nothing earned is ever taken away: a stage held stays held (`user_achievements`).
 import { z } from "zod";
 import { BADGES, BADGE_KEYS, badgeStage, type Badge, type BadgeKey, type BadgeTier } from "@app/shared";
@@ -36,8 +36,6 @@ interface BadgeRule {
   stat: keyof BadgeStats;
   /** What "how far along" shows, where it is not what the stage is given on. */
   shows?: keyof BadgeStats;
-  /** Where each stage begins, in `BADGES`' own order. */
-  from: readonly number[];
   icon: string;
   /** Another member of the person's gym may see it on their profile: training alone, never food, calories or steps
    *  (Kd, 2026-11-01). A badge is the person's alone until it is put here. */
@@ -47,27 +45,27 @@ interface BadgeRule {
 }
 
 const RULES: Readonly<Record<BadgeKey, BadgeRule>> = {
-  workouts: { stat: "workouts", from: [1, 10, 50, 100], icon: "💪", othersMaySee: true, byWorkout: true },
-  week_streak: { stat: "longestStreak", shows: "currentStreak", from: [3, 7, 30, 100], icon: "🔥", othersMaySee: true, byWorkout: true },
-  perfect_week: { stat: "perfectWeeks", from: [1, 4, 12, 26], icon: "🏋️", byWorkout: true },
-  training_time: { stat: "hoursTrained", from: [5, 25, 100, 250], icon: "⏱️", byWorkout: true },
-  calories: { stat: "kcalBurned", from: [1_000, 10_000, 50_000, 100_000], icon: "⚡", byWorkout: true },
-  perfect_form: { stat: "perfectFormWorkouts", from: [1, 5, 20, 50], icon: "🎨", othersMaySee: true, byWorkout: true },
-  form_master: { stat: "form90Workouts", from: [5, 20, 50, 100], icon: "🧘", othersMaySee: true, byWorkout: true },
-  variety: { stat: "exerciseFamilies", from: [5, 12], icon: "🎭", othersMaySee: true, byWorkout: true },
-  early_bird: { stat: "morningWorkouts", from: [5, 20, 50, 100], icon: "🌅", othersMaySee: true, byWorkout: true },
-  night_owl: { stat: "nightWorkouts", from: [5, 20, 50, 100], icon: "🌙", othersMaySee: true, byWorkout: true },
-  distance_run: { stat: "kmRun", from: [10, 50, 250, 1_000], icon: "🏃" },
-  first_meal: { stat: "meals", from: [1], icon: "🍎" },
-  food_days: { stat: "foodDays", from: [7, 30, 100, 365], icon: "🥗" },
-  protein_target: { stat: "proteinDays", from: [7, 30, 100, 250], icon: "🥩" },
-  first_meal_photo: { stat: "photoMeals", from: [1], icon: "📸" },
-  steps: { stat: "steps", from: [100_000, 500_000, 1_000_000, 3_000_000], icon: "👟" },
-  gym_visits: { stat: "gymVisitDays", from: [10, 50, 100, 250], icon: "🏢" },
-  classes: { stat: "classesAttended", from: [5, 25, 50, 100], icon: "🧑‍🤝‍🧑" },
-  gym_challenges: { stat: "gymChallenges", from: [1, 5, 10, 25], icon: "🏅" },
-  weekly_challenges: { stat: "weeklyChallenges", from: [5, 25, 50, 100], icon: "🎯", byWorkout: true },
-  month_badge: { stat: "monthsEarned", from: [1, 3, 6, 12], icon: "📅", byWorkout: true },
+  workouts: { stat: "workouts", icon: "💪", othersMaySee: true, byWorkout: true },
+  week_streak: { stat: "longestStreak", shows: "currentStreak", icon: "🔥", othersMaySee: true, byWorkout: true },
+  perfect_week: { stat: "perfectWeeks", icon: "🏋️", byWorkout: true },
+  training_time: { stat: "hoursTrained", icon: "⏱️", byWorkout: true },
+  calories: { stat: "kcalBurned", icon: "⚡", byWorkout: true },
+  perfect_form: { stat: "perfectFormWorkouts", icon: "🎨", othersMaySee: true, byWorkout: true },
+  form_master: { stat: "form90Workouts", icon: "🧘", othersMaySee: true, byWorkout: true },
+  variety: { stat: "exerciseFamilies", icon: "🎭", othersMaySee: true, byWorkout: true },
+  early_bird: { stat: "morningWorkouts", icon: "🌅", othersMaySee: true, byWorkout: true },
+  night_owl: { stat: "nightWorkouts", icon: "🌙", othersMaySee: true, byWorkout: true },
+  distance_run: { stat: "kmRun", icon: "🏃" },
+  first_meal: { stat: "meals", icon: "🍎" },
+  food_days: { stat: "foodDays", icon: "🥗" },
+  protein_target: { stat: "proteinDays", icon: "🥩" },
+  first_meal_photo: { stat: "photoMeals", icon: "📸" },
+  steps: { stat: "steps", icon: "👟" },
+  gym_visits: { stat: "gymVisitDays", icon: "🏢" },
+  classes: { stat: "classesAttended", icon: "🧑‍🤝‍🧑" },
+  gym_challenges: { stat: "gymChallenges", icon: "🏅" },
+  weekly_challenges: { stat: "weeklyChallenges", icon: "🎯", byWorkout: true },
+  month_badge: { stat: "monthsEarned", icon: "📅", byWorkout: true },
 };
 
 /** Shown only to a member of a business, or to somebody who has earned a stage of it. */
@@ -84,12 +82,7 @@ interface Stage {
 }
 
 /** Every stage of every badge, in the shelves' order. */
-export const STAGES: readonly Stage[] = BADGE_KEYS.flatMap((badge) => {
-  const { from } = RULES[badge];
-  const { stages } = BADGES[badge];
-  if (from.length !== stages.length) throw new Error(`the badge ${badge} has ${String(stages.length)} stages and ${String(from.length)} numbers`);
-  return stages.map(([code, tier], i) => ({ code, badge, tier, gte: from[i] ?? Infinity }));
-});
+export const STAGES: readonly Stage[] = BADGE_KEYS.flatMap((badge) => BADGES[badge].stages.map(([code, tier, gte]) => ({ code, badge, tier, gte })));
 
 /** The `achievements` table's rows (`db/seed.ts`). */
 export const ACHIEVEMENTS = STAGES.map((s) => ({

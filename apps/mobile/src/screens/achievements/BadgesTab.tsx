@@ -9,7 +9,7 @@ import type { Read } from "../dashboard/useRead";
 import { ReadOr } from "../progress/parts";
 import { badgeGroups, badgeSaid, bandOf, placesLabel, shelfLine, shownBadges, type ShownBadge, type ShownGroup } from "./achievementsRules";
 import { BadgeBox, MedalImage, ShelfMedal, StageTag } from "./BadgeBoxes";
-import { RunningShelf } from "./RunningShelf";
+import { RunningShelf, type ShelfWindow } from "./RunningShelf";
 
 // Badges (45b, Kd's drawings of 2026-12-23): one medal a badge, in the metal of the stage reached, standing on dark shelves
 // three to a row in its group; under its name the stage, and what the next one takes. One not started is grey. A medal
@@ -24,16 +24,12 @@ interface BadgesTabProps {
   recordsAgain: () => void;
   /** The places the person belongs to now, for the heading over the badges earned there. */
   places: readonly string[];
-  /** A badge's box is open: the one for a badge just reached waits for it. */
-  onBox: (open: boolean) => void;
+  /** A window opens over the shelves, or has left the screen: the box for a badge just reached waits for it. */
+  onWindow: (which: ShelfWindow, up: boolean) => void;
 }
 
-export const BadgesTab = memo(function BadgesTab({ read, again, records, recordsAgain, places, onBox }: BadgesTabProps) {
-  const [open, setOpenKey] = useState<BadgeKey | null>(null);
-  const setOpen = (key: BadgeKey | null) => {
-    setOpenKey(key);
-    onBox(key !== null);
-  };
+export const BadgesTab = memo(function BadgesTab({ read, again, records, recordsAgain, places, onWindow }: BadgesTabProps) {
+  const [open, setOpen] = useState<BadgeKey | null>(null);
   const now = new Date();
   const shown = read.kind === "ok" ? shownBadges(read.data.badges) : [];
   const groups = badgeGroups(shown);
@@ -46,7 +42,7 @@ export const BadgesTab = memo(function BadgesTab({ read, again, records, records
           <View style={styles.ledge} />
           {row.map((b) => (
             <View key={b.key} style={styles.third}>
-              <ShelfMedal b={b} line={shelfLine(b, data.months, now)} said={badgeSaid(b, data.months, now)} onPress={() => { setOpen(b.key); }} />
+              <ShelfMedal b={b} line={shelfLine(b, data.months, now)} said={badgeSaid(b, data.months, now)} onPress={() => { setOpen(b.key); onWindow("badge", true); }} />
             </View>
           ))}
           {Array.from({ length: 3 - row.length }, (_, i) => <View key={`gap${String(i)}`} style={styles.third} />)}
@@ -60,6 +56,7 @@ export const BadgesTab = memo(function BadgesTab({ read, again, records, records
       {(data) => (
         <RunningShelf
           records={data}
+          onWindow={onWindow}
           again={() => {
             // A run changed or deleted from the shelf moves the records and the badges (round one, L2).
             recordsAgain();
@@ -92,6 +89,7 @@ export const BadgesTab = memo(function BadgesTab({ read, again, records, records
         {...(pressed === null ? {} : { picture: paintingFor(pressed), tag: <StageTag b={pressed} /> })}
         {...(large === undefined ? {} : { standing: <MedalImage code={large.code} earned={large.earnedAt !== null} width={112} /> })}
         onClose={() => { setOpen(null); }}
+        onGone={() => { onWindow("badge", false); }}
       >
         {pressed === null || read.kind !== "ok" ? null : <BadgeBox b={pressed} months={read.data.months} freezes={read.data.freezesAvailable} now={now} />}
       </Sheet>

@@ -50,11 +50,14 @@ interface SheetProps {
   /** The box says itself, large, and has its own one button (a badge just reached, 45b): no title and no ✕ drawn; `title` is
    *  what a screen reader calls it. */
   bare?: boolean;
+  /** Once the box is up, and once it has left the screen (`Modal`), for what must wait for either. */
+  onShow?: (() => void) | undefined;
+  onGone?: (() => void) | undefined;
 }
 
 /** The box from the bottom, or in the middle (`place`): a question, or a short task, over the page it
  *  was opened from. */
-export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb, titleNote, standing, tag, bare = false }: SheetProps) {
+export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb, titleNote, standing, tag, bare = false, onShow, onGone }: SheetProps) {
   const middle = place === "middle";
   const [sheetWidth, setSheetWidth] = useState(0);
   const bandTall = picture !== undefined && "source" in picture && picture.whole === true ? wholeTall(picture.source, sheetWidth) : BAND_TALL;
@@ -91,6 +94,8 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={back}
+      onShow={onShow}
+      onGone={onGone}
       testID="sheet"
     >
       <Pressable accessible={false} onPress={onClose} style={styles.scrim} />

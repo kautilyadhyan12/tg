@@ -173,9 +173,11 @@ describe("the numbers' words", () => {
     expect(xpNext({ level: 11, xpInLevel: 1_240, xpForNext: 1_500 })).toBe("1,240/1,500 XP → Level 12");
     expect(xpShare({ progressPct: 49.2 })).toBeCloseTo(0.492);
     expect([xpShare({ progressPct: -3 }), xpShare({ progressPct: 140 })]).toEqual([0, 1]);
-    expect([streakWords(5), streakNext(5, true)]).toEqual(["5-week streak", "This week counts. Train next week to make it 6."]);
+    expect([streakWords(5), streakNext(5, true, false)]).toEqual(["5-week streak", "This week counts. Train next week to make it 6."]);
     // Round one L4: a workout saved later, from an earlier week: this week still has to be kept.
-    expect(streakNext(5, false)).toBe("Train this week to keep it.");
+    expect(streakNext(5, false, false)).toBe("Train this week to keep it.");
+    // Safe mode (45b's round one, L5): never asked to train, as on the Dashboard.
+    expect([streakNext(5, true, true), streakNext(5, false, true)]).toEqual(["This week counts.", null]);
   });
 
   it("an idea's totals, and the water in the person's units", () => {

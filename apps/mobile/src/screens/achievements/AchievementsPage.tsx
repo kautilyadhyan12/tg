@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { badgeListSchema, gamificationMeSchema, myOrgsResponseSchema, runRecordsSchema, weeklyChallengesSchema } from "@app/shared";
 import { CoverPage } from "../../look/CoverPage";
@@ -12,6 +12,7 @@ import { BadgesTab } from "./BadgesTab";
 import { BoardTab } from "./BoardTab";
 import { ChallengesTab } from "./ChallengesTab";
 import { Hero } from "./parts";
+import type { ShelfWindow } from "./RunningShelf";
 import { RECORDS_PATH } from "../running/runRecords";
 
 // Me → Achievements (ROADMAP Stage 5 35c-iii; Kd's drawing of 2026-11-05, reviews/35c-iii-achievements-mock-4.png): the
@@ -32,7 +33,7 @@ const SLIDE_MS = 400;
 
 export function AchievementsPage({ open, start = "badges", onClose }: { open: boolean; start?: TabKey; onClose: () => void }) {
   const [tab, setTab] = useState<TabKey>(start);
-  // "4 of 19 badges" over the goddess, from the Badges tab's own read.
+  // "4 of 21 badges" over the goddess, from the Badges tab's own read.
   const [count, setCount] = useState<string | null>(null);
   // Whether the Leaderboard tab is shown, from the Leaderboard's own read of the person's gyms: null until the first
   // answer, and the last answer kept between openings, so a member's tab never goes and comes back.
@@ -79,7 +80,11 @@ function Tabs({ tab, onCount, onBoard }: { tab: TabKey; onCount: (words: string 
   }, [boardShown, onBoard]);
   const orgs = places.read.kind === "ok" ? places.read.data.orgs : null;
   const names = useMemo(() => (orgs ?? []).filter((o) => o.isMember).map((o) => o.name), [orgs]);
-  const [box, setBox] = useState(false);
+  // The windows over the shelves, each until it has left the screen (round one, H3).
+  const [windows, setWindows] = useState<readonly ShelfWindow[]>([]);
+  const onWindow = useCallback((which: ShelfWindow, up: boolean) => {
+    setWindows((was) => (up ? [...was.filter((one) => one !== which), which] : was.filter((one) => one !== which)));
+  }, []);
   const records = useRead(ACHIEVEMENTS_READS.records, runRecordsSchema);
   const motion = useMotion();
   const shown = useRef(new Animated.Value(1)).current;
@@ -110,9 +115,9 @@ function Tabs({ tab, onCount, onBoard }: { tab: TabKey; onCount: (words: string 
   const built = (key: TabKey) => key === tab || rest;
   return (
     <View>
-      <Animated.View style={page("badges")}>{built("badges") ? <BadgesTab read={badges.read} again={badges.again} records={records.read} recordsAgain={records.again} places={names} onBox={setBox} /> : null}</Animated.View>
+      <Animated.View style={page("badges")}>{built("badges") ? <BadgesTab read={badges.read} again={badges.again} records={records.read} recordsAgain={records.again} places={names} onWindow={onWindow} /> : null}</Animated.View>
       <Animated.View style={page("challenges")}>{built("challenges") ? <ChallengesTab read={challenges.read} again={challenges.again} /> : null}</Animated.View>
-      <BadgeReached read={badges.read} free={tab === "badges" && rest && !box} />
+      <BadgeReached read={badges.read} free={tab === "badges" && rest && windows.length === 0} />
       <Animated.View style={page("leaderboard")}>{built("leaderboard") ? <BoardTab places={places.read} again={places.again} /> : null}</Animated.View>
     </View>
   );

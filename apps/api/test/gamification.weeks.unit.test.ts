@@ -121,12 +121,18 @@ describe("the month badge: 12 training days in a month, earned afresh each month
     const all = [...days("2026-08", 17), ...days("2026-09", 11), ...days("2026-10", 12), ...days("2026-12", 9), ...days("2025-12", 14)];
     expect(monthBadge(all, "2026-12-30")).toEqual({
       needed: 12,
-      now: { month: "2026-12", days: 9 },
+      now: { month: "2026-12", days: 9, left: 2 },
       earned: [{ month: "2026-10", days: 12 }, { month: "2026-08", days: 17 }, { month: "2025-12", days: 14 }],
     });
     // The first day of a month nobody has trained in yet, and a month that is earned while it still runs.
-    expect(monthBadge(all, "2027-01-01").now).toEqual({ month: "2027-01", days: 0 });
+    expect(monthBadge(all, "2027-01-01").now).toEqual({ month: "2027-01", days: 0, left: 31 });
     expect(monthBadge(days("2026-12", 12), "2026-12-13")).toMatchObject({ now: { month: "2026-12", days: 12 }, earned: [{ month: "2026-12", days: 12 }] });
+  });
+
+  it("how many days could still be added: today until it is trained, and every day after it (round one, L1)", () => {
+    const left = (trained: string[], today: string) => monthBadge(trained, today).now.left;
+    expect([left([], "2028-02-29"), left(["2028-02-29"], "2028-02-29"), left(["2028-02-28"], "2028-02-28"), left([], "2026-02-01")]).toEqual([1, 0, 1, 28]);
+    expect(left(days("2026-12", 9), "2026-12-09")).toBe(22);
   });
 });
 

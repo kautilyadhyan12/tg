@@ -440,9 +440,8 @@ function ThisWeek({ me, now }: { me: Read<GamificationMe>; now: Date }) {
   const days = weekOf(now);
   const data = known(me, (m) => m);
   const trained = data === null ? null : days.filter((day) => data.week.days.includes(day.key)).length;
-  // Read before Monday came, and not yet again: last week's words are not this week's.
-  const lastWeeks = data !== null && data.week.days.some((day) => !days.some((one) => one.key === day));
-  const line = data === null || lastWeeks ? null : weekLine(data);
+  // Read before Monday came and not yet again, or an account whose time zone has it in another week: no word of this one.
+  const line = data === null || data.week.weekStart !== days[0]?.key ? null : weekLine(data);
   return (
     <Card style={styles.split}>
       <View style={[styles.grow, styles.inner]}>

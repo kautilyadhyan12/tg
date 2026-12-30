@@ -92,6 +92,8 @@ export const workoutAfterSchema = z.object({
     /** Whether this week, in the person's zone, counts already: if not, training this week keeps the streak. */
     thisWeek: z.boolean(),
   }),
+  /** Safe mode is on: nothing asks for more training. */
+  safeMode: z.boolean(),
   records: z.array(afterRecordSchema),
   food: z.object({
     ideas: z.array(afterIdeaSchema),

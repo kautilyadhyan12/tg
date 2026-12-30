@@ -1,4 +1,4 @@
-import { EFFORT_WORDS, badgeNews, badgeStage, nowAt, TIER_NAMES, type AfterIdea, type AfterRecord, type RunExercise, type SavedSet, type WorkoutAfter, type XpView } from "@app/shared";
+import { EFFORT_WORDS, WORKOUT_COUNTS_FROM_MS, badgeNews, badgeStage, nowAt, TIER_NAMES, type AfterIdea, type AfterRecord, type RunExercise, type SavedSet, type WorkoutAfter, type XpView } from "@app/shared";
 import { holdWords, weightWords, wholeWeight, type Units } from "../../library/records";
 import { BADGE_WORDS } from "../achievements/achievementsRules";
 import { count } from "../dashboard/words";
@@ -61,7 +61,7 @@ export function xpWhy(xp: WorkoutAfter["xp"], badges: number): string {
 /** Why the workout itself earned nothing. */
 export const UNPAID_WORDS: Readonly<Record<NonNullable<WorkoutAfter["xp"]["unpaid"]>, string>> = {
   two_today: "You’ve earned XP for two workouts that day. This one still counts for your badges and records.",
-  short: "Workouts earn XP from 5 minutes. This one is saved in your History.",
+  short: `Workouts earn XP from ${String(WORKOUT_COUNTS_FROM_MS / 60_000)} minutes. This one is saved in your History.`,
 };
 
 /** "184/374 XP → Level 4". */
@@ -73,8 +73,11 @@ export const xpShare = (xp: Pick<XpView, "progressPct">): number => Math.max(0, 
 
 export const streakWords = (weeks: number): string => `${count(weeks)}-week streak`;
 /** What keeps the streak going: next week where this one counts already; this week where it does not yet (a workout saved
- *  later, from an earlier week), so nobody waits for next week and loses it. */
-export const streakNext = (weeks: number, thisWeek: boolean): string => (thisWeek ? `This week counts. Train next week to make it ${count(weeks + 1)}.` : "Train this week to keep it.");
+ *  later, from an earlier week), so nobody waits for next week and loses it. In Safe mode nobody is asked to train. */
+export function streakNext(weeks: number, thisWeek: boolean, safeMode: boolean): string | null {
+  if (safeMode) return thisWeek ? "This week counts." : null;
+  return thisWeek ? `This week counts. Train next week to make it ${count(weeks + 1)}.` : "Train this week to keep it.";
+}
 
 const KIND_WORDS: Readonly<Record<AfterRecord["kind"], string>> = {
   heaviest: "Heaviest",

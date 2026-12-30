@@ -1,15 +1,10 @@
 // The person's training weeks (ROADMAP 45a): a perfect week, a month's badge, and what one workout made of its week.
 // Pure. A training day is a day with a workout or a run that counts, a visit to their gym, or a gym workout from a watch
 // (`trainingDays` in repo.ts): one meaning for the streak, a perfect week and a month.
-import type { MonthBadge } from "@app/shared";
-import { mondayOf } from "./streak.js";
+import { MONTH_BADGE_DAYS, PERFECT_WEEK_MOST_DAYS, type MonthBadge } from "@app/shared";
+import { dayDiff, mondayOf } from "./streak.js";
 
-/** No week ever needs all seven days: a rest day is part of training (Kd, 2026-12-30). */
-export const PERFECT_WEEK_MOST_DAYS = 6;
 export const perfectAt = (plannedDays: number): number => Math.min(plannedDays, PERFECT_WEEK_MOST_DAYS);
-
-/** Training days in a calendar month that earn the Month Badge. */
-export const MONTH_BADGE_DAYS = 12;
 
 /** How many different days fall in each group. */
 function countBy(days: readonly string[], group: (day: string) => string): Map<string, number> {
@@ -22,13 +17,19 @@ export const daysByWeek = (days: readonly string[]): Map<string, number> => coun
 
 const monthOf = (day: string): string => day.slice(0, 7);
 
+/** The days of a month after this one. */
+function daysAfter(today: string): number {
+  const [year, month] = today.split("-").map(Number);
+  return dayDiff(today, new Date(Date.UTC(year ?? 0, month ?? 1, 0)).toISOString().slice(0, 10));
+}
+
 /** The Month Badge: this month's training days so far, and every month that earned it, the newest first. */
 export function monthBadge(days: readonly string[], today: string): MonthBadge {
   const byMonth = countBy(days, monthOf);
   const now = monthOf(today);
   return {
     needed: MONTH_BADGE_DAYS,
-    now: { month: now, days: byMonth.get(now) ?? 0 },
+    now: { month: now, days: byMonth.get(now) ?? 0, left: daysAfter(today) + (days.includes(today) ? 0 : 1) },
     earned: [...byMonth]
       .filter(([, n]) => n >= MONTH_BADGE_DAYS)
       .map(([month, n]) => ({ month, days: n }))

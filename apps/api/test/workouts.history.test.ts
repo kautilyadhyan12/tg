@@ -628,7 +628,7 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     expect(a.streak).toEqual({ current: weeks, longest: weeks, freezesAvailable: 0, thisWeek: true, freezeLastWeek: false });
     // Two workouts of the four were on one day; each of the four scored 84. No days planned, so no perfect week.
     const days = [2, 1, 0].map((n) => dayOf(daysAgoIso(n))).filter((day) => mondayOf(day) === mondayOf(dayOf(daysAgoIso(0))));
-    expect(a.week).toEqual({ trainingDays: days.length, days, plannedDays: null, perfect: false });
+    expect(a.week).toEqual({ weekStart: mondayOf(dayOf(daysAgoIso(0))), trainingDays: days.length, days, plannedDays: null, perfect: false });
     const fromBadges = a.achievements.length * 50;
     expect(a.xp.total).toBe(4 * 50 + 4 * 20 + weeks * 30 + fromBadges);
     expect(a.achievements.map((x) => x.code)).toContain("first_workout");

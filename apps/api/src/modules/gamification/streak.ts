@@ -1,6 +1,6 @@
 // The streak, in weeks (Part 7 §3; ROADMAP 45a, Kd's rules of 2026-12-23). Pure: days in, state out. A week is Monday
 // to Sunday in the person's own time zone and counts once they trained in it, so a rest day never breaks anything.
-import { currentZoneName } from "@app/shared";
+import { FREEZE_CAP, FREEZE_EARN_EVERY, currentZoneName } from "@app/shared";
 
 export interface StreakState {
   current: number;
@@ -11,10 +11,6 @@ export interface StreakState {
 }
 
 export const EMPTY_STREAK: StreakState = { current: 0, longest: 0, lastWeek: null, freezesAvailable: 0 };
-
-/** A freeze is earned for every 4 weeks kept, and two can be held. One covers one missed week. */
-export const FREEZE_EARN_EVERY = 4;
-export const FREEZE_CAP = 2;
 
 /** IANA zone the runtime actually knows, by the name every database knows (item 42: "Asia/Calcutta" is
  *  "Asia/Kolkata"), else 'UTC' — a user-supplied string must never throw out of date math (or SQL). */

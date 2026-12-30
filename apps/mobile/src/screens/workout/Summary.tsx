@@ -379,6 +379,7 @@ function Waiting({ saving, words, onAgain }: { saving: boolean; words: string; o
 
 function XpBox({ after }: { after: WorkoutAfter }) {
   const why = xpWhy(after.xp, badgesOf(after.badges));
+  const next = streakNext(after.streak.weeks, after.streak.thisWeek, after.safeMode);
   const share = useGrow(xpShare(after.xp.view), 300, 1100);
   const width = share.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] });
   return (
@@ -420,7 +421,7 @@ function XpBox({ after }: { after: WorkoutAfter }) {
             {/* One under the other: side by side, a small phone cut the streak's own words. */}
             <View style={styles.grow}>
               <Txt kind="strong">{streakWords(after.streak.weeks)}</Txt>
-              <Txt kind="small">{streakNext(after.streak.weeks, after.streak.thisWeek)}</Txt>
+              {next === null ? null : <Txt kind="small">{next}</Txt>}
             </View>
           </View>
         ) : null}

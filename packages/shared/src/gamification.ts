@@ -17,6 +17,8 @@ export type StreakView = z.infer<typeof streakViewSchema>;
 
 /** This week against the days the person planned. */
 export const trainingWeekSchema = z.object({
+  /** Its Monday, in the person's own time zone: an answer read last week is told from this week's, days or none. */
+  weekStart: z.iso.date(),
   /** Days trained this week: a workout, a run, a visit to their gym, or a gym workout from a watch. */
   trainingDays: z.number().int().min(0).max(7),
   /** Which days those are, the first first: the week's ticks, its count and the streak are one list. */
@@ -155,7 +157,8 @@ export type MonthDays = z.infer<typeof monthDaysSchema>;
 export const monthBadgeSchema = z.object({
   /** Training days that earn a month. */
   needed: z.number().int().positive(),
-  now: monthDaysSchema,
+  /** `left`: how many more days it could still reach, today among them until it is trained. */
+  now: monthDaysSchema.extend({ left: z.number().int().min(0).max(31) }),
   earned: z.array(monthDaysSchema),
 });
 export type MonthBadge = z.infer<typeof monthBadgeSchema>;
@@ -165,6 +168,8 @@ export const badgeListSchema = z.object({
   months: monthBadgeSchema,
   /** The streak's freezes held now, for the Week Streak's own page. */
   freezesAvailable: z.number().int().nonnegative(),
+  /** The server's time as it answered: how long ago a badge was earned is measured from it, never from the phone's clock. */
+  asOf: z.iso.datetime(),
 });
 export type BadgeList = z.infer<typeof badgeListSchema>;
 

@@ -54,6 +54,7 @@ export async function workoutSummary(deps: SummaryDeps, userId: string, workoutI
     badges,
     stages: stagesOf(badges),
     streak: { weeks: me.streak.current, thisWeek: me.streak.thisWeek },
+    safeMode: me.safeMode,
     records: recordValues(w),
     food: {
       ideas: food.ideas.map(({ when, idea }) => ({ when, idea })),
