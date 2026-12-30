@@ -21,3 +21,7 @@ Why: Kd chose the App Store before new features (`rulings/2026-12-31-app-store-f
    before a region there is chosen.
 9. **Checked on Apple's and Google's pages:** Apple takes "app documentation, demo videos" as attachments and its Notes field holds 4,000
    bytes. Google's page on sign-in details asks for a demo account and instructions; nothing found there says that a video is taken.
+10. **The camera in Apple's video** (Kd: *"how abot we give the camera takcing part using android"*): not Android's. The iPhone check's own
+    build already plays a clip in the selfie camera's place through the whole camera code (`ClipSource.swift`,
+    `walk/flows/screens/63-try-camera.yaml`), so a Library clip of a made-up person doing a set is counted there and recorded, with a
+    caption that says a recorded person stands in for the camera. Not tried yet: a whole set counted there, and `simctl`'s recording.
