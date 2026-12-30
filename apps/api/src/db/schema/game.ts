@@ -43,6 +43,8 @@ export const userXp = pgTable("user_xp", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   totalXp: integer("total_xp").notNull().default(0),
+  // The total as the person's own history gives it (0306): what they have above it was earned, and is kept.
+  workedOutXp: integer("worked_out_xp").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 });
@@ -134,7 +136,8 @@ export const trainingWeeks = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     // The week's Monday, in the person's own time zone.
     weekStart: date("week_start").notNull(),
-    plannedDays: smallint("planned_days").notNull(),
+    // Null: no number answered when the week was trained.
+    plannedDays: smallint("planned_days"),
     createdAt: createdAt(),
   },
   (t) => [

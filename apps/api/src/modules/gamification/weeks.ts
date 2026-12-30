@@ -22,37 +22,40 @@ export const daysByWeek = (days: readonly string[]): Map<string, number> => coun
 export const monthsEarned = (days: readonly string[]): number =>
   [...countBy(days, (day) => day.slice(0, 7)).values()].filter((n) => n >= MONTH_BADGE_DAYS).length;
 
-/** The planned days each trained week is judged by. A week keeps the number it was first given; this week follows the
- *  person's answer until it is perfect, so that a number changed later never makes an old week perfect or takes one away.
- *  `planned` null (not answered): nothing new is given. */
-export function plannedByWeek(byWeek: ReadonlyMap<string, number>, kept: ReadonlyMap<string, number>, planned: number | null, thisWeek: string): Map<string, number> {
+/** The planned days each trained week is judged by; null where the person had answered no number, and the week is then never
+ *  judged by a later one. A week keeps what it was first given; this week follows the person's answer until it is perfect, so
+ *  that a number changed later never makes an old week perfect or takes one away. */
+export function plannedByWeek(
+  byWeek: ReadonlyMap<string, number>,
+  kept: ReadonlyMap<string, number | null>,
+  planned: number | null,
+  thisWeek: string,
+): Map<string, number | null> {
   const out = new Map(kept);
-  if (planned === null) return out;
   for (const [week, days] of byWeek) {
     const had = kept.get(week);
-    if (had === undefined || (week === thisWeek && days < perfectAt(had))) out.set(week, planned);
+    if (had === undefined) out.set(week, planned);
+    else if (week === thisWeek && planned !== null && (had === null || days < perfectAt(had))) out.set(week, planned);
   }
   return out;
 }
 
-export function perfectWeeks(byWeek: ReadonlyMap<string, number>, planned: ReadonlyMap<string, number>): string[] {
-  return [...byWeek].filter(([week, days]) => days >= perfectAt(planned.get(week) ?? Infinity)).map(([week]) => week);
-}
-
-/** One thing that made a day a training day. `id`: a workout's own, null for anything else. */
-export interface TrainingItem {
-  day: string;
-  at: Date;
-  id: string | null;
+export function perfectWeeks(byWeek: ReadonlyMap<string, number>, planned: ReadonlyMap<string, number | null>): string[] {
+  return [...byWeek]
+    .filter(([week, days]) => {
+      const need = planned.get(week) ?? null;
+      return need !== null && days >= perfectAt(need);
+    })
+    .map(([week]) => week);
 }
 
 /** What one workout made of its week: whether it was the one that made the week count, and the one that made it perfect.
- *  `week`: everything done in that week. The first thing done takes each, so no two workouts are ever told the same. */
-export function madeWeek(week: readonly TrainingItem[], workoutId: string, plannedDays: number | null): { counted: boolean; perfect: boolean } {
-  const own = week.find((i) => i.id === workoutId);
-  if (own === undefined) return { counted: false, perfect: false };
-  const before = week.filter((i) => i !== own && (i.at.getTime() < own.at.getTime() || (i.at.getTime() === own.at.getTime() && (i.id ?? "") < workoutId)));
-  const days = new Set(before.map((i) => i.day));
-  const need = plannedDays === null ? null : perfectAt(plannedDays);
-  return { counted: before.length === 0, perfect: need !== null && days.size < need && days.add(own.day).size >= need };
+ *  `before`: the week's training days as they stood when it was SAVED, since that is when the week's XP is given, whatever
+ *  was done first: a workout saved after a visit is never told the points the visit brought. */
+export function madeWeek(before: readonly string[], ownDay: string, plannedDays: number | null): { counted: boolean; perfect: boolean } {
+  const days = new Set(before);
+  const counted = days.size === 0;
+  if (plannedDays === null) return { counted, perfect: false };
+  const need = perfectAt(plannedDays);
+  return { counted, perfect: days.size < need && days.add(ownDay).size >= need };
 }

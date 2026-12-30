@@ -103,7 +103,14 @@ function under18(sql: SqlOrTx, at: string) {
 }
 
 /** The live app members of the gym, at the instant `at`; one Kd has blocked is on no board and has no page (14e). */
-function members(sql: SqlOrTx, gymId: string, at: string) {
+function members(sql: SqlOrTx, gymId: string, at: string, leftSince?: Date) {
+  const live =
+    leftSince === undefined
+      ? sql`m.removed_at IS NULL`
+      : sql`m.id = (
+          SELECT x.id FROM gym_members x
+          WHERE x.gym_id = m.gym_id AND x.user_id = m.user_id AND (x.removed_at IS NULL OR x.removed_at >= ${leftSince})
+          ORDER BY x.removed_at DESC NULLS FIRST LIMIT 1)`;
   return sql`
     SELECT m.user_id, u.display_name, u.email::text AS email,
            nullif(btrim(e.full_name), '') AS record_name,
@@ -115,7 +122,7 @@ function members(sql: SqlOrTx, gymId: string, at: string) {
     FROM gym_members m
     JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     LEFT JOIN gym_member_list_entries e ON e.gym_id = m.gym_id AND e.id = m.entry_id
-    WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL`;
+    WHERE m.gym_id = ${gymId} AND ${live}`;
 }
 
 /** One person's facts, or null when they are not a live app member of the gym. */
@@ -173,9 +180,10 @@ export function workoutDaysBoard(sql: SqlOrTx, input: DaysBoardInput): Promise<D
   return daysBoard(sql, countedWorkoutDays(sql, input), input);
 }
 
-/** Every live app member of the gym, once: the people a challenge's board is drawn from. */
-export async function allMemberFacts(sql: SqlOrTx, gymId: string, at: string): Promise<MemberFacts[]> {
-  const rows = await sql<RawFacts[]>`SELECT * FROM (${members(sql, gymId, at)}) mem`;
+/** Every live app member of the gym, once: the people a challenge's board is drawn from. `leftSince`: whoever has left since
+ *  then too, once each, for a board as it stood at that moment. */
+export async function allMemberFacts(sql: SqlOrTx, gymId: string, at: string, leftSince?: Date): Promise<MemberFacts[]> {
+  const rows = await sql<RawFacts[]>`SELECT * FROM (${members(sql, gymId, at, leftSince)}) mem`;
   return rows.map(toFacts);
 }
 

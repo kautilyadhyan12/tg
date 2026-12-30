@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { getMe } from "../src/modules/gamification/service.js";
-import { writeChallengeFinishers } from "../src/modules/orgs/challenges/finishers.js";
+import { readFileSync } from "node:fs";
+import { runChallengeResults } from "../src/modules/orgs/challenges/resultsJob.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -22,7 +23,7 @@ d("who finished a business's challenge (real Postgres)", () => {
   const theirs = sql`SELECT id FROM gyms WHERE owner_user_id IN (${mine})`;
   const clear = async () => {
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (${theirs})`;
-    for (const t of ["gym_attendance", "gym_members", "gym_staff"]) await sql`DELETE FROM ${sql(t)} WHERE gym_id IN (${theirs})`;
+    for (const t of ["gym_posts", "gym_attendance", "gym_members", "gym_staff"]) await sql`DELETE FROM ${sql(t)} WHERE gym_id IN (${theirs})`;
     await sql`DELETE FROM gyms WHERE id IN (${theirs})`;
     await sql`DELETE FROM user_achievements WHERE user_id IN (${mine})`;
     await sql`DELETE FROM users WHERE email LIKE 'finish-%@example.com'`;
@@ -65,7 +66,7 @@ d("who finished a business's challenge (real Postgres)", () => {
   const score = (gymId: string, challengeId: string, userId: string, value: number) => sql`
     INSERT INTO gym_challenge_scores (gym_id, challenge_id, user_id, value) VALUES (${gymId}, ${challengeId}, ${userId}, ${value})
     ON CONFLICT (challenge_id, user_id) DO UPDATE SET value = EXCLUDED.value`;
-  const run = (gymId: string, day: string) => writeChallengeFinishers({ sql, log, now: () => on(day) }, [gymId]);
+  const run = async (gymId: string, day: string) => (await runChallengeResults({ sql, log, now: () => on(day) }, [gymId])).finishers;
   const finished = async (challengeId: string) =>
     (await sql<{ name: string }[]>`
       SELECT u.display_name AS name FROM gym_challenge_finishes f JOIN users u ON u.id = f.user_id WHERE f.challenge_id = ${challengeId} ORDER BY 1`).map((r) => r.name);
@@ -163,6 +164,31 @@ d("who finished a business's challenge (real Postgres)", () => {
     expect(await run(g, "2026-11-09")).toMatchObject({ challenges: 0 });
     await run(g, "2026-11-10");
     expect(await finished(c)).toEqual(["Asha A"]);
+  }, T);
+
+  it("somebody who left after the last day has what they finished; somebody who left during it has not (L6)", async () => {
+    const g = await gym();
+    const c = await challenge(g, { target: 100 });
+    const [after, during, back] = [await member(g, "Ana After"), await member(g, "Dan During"), await member(g, "Bea Back")];
+    for (const id of [after, during, back]) await score(g, c, id, 150);
+    const left = (id: string, at: string) => sql`UPDATE gym_members SET removed_at = ${at} WHERE gym_id = ${g} AND user_id = ${id}`;
+    await left(after, "2026-11-10T09:00:00Z");
+    await left(during, "2026-11-08T20:00:00Z");
+    await left(back, "2026-11-05T09:00:00Z");
+    await sql`INSERT INTO gym_members (gym_id, user_id, joined_at) VALUES (${g}, ${back}, '2026-11-07T00:00:00Z')`;
+    expect(await run(g, "2026-11-12")).toMatchObject({ challenges: 1, people: 2, failed: 0 });
+    expect(await finished(c)).toEqual(["Ana After", "Bea Back"]);
+  }, T);
+
+  it("the worker's results job is the one that posts the result and writes the finishers (T5)", async () => {
+    const g = await gym();
+    const c = await challenge(g, { target: 5 });
+    await score(g, c, await member(g, "Asha A"), 5);
+    const done = await runChallengeResults({ sql, log, now: () => on("2026-11-12") }, [g]);
+    expect(done).toEqual({ posted: 1, finishers: { challenges: 1, people: 1, failed: 0 } });
+    const worker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8");
+    const job = worker.slice(worker.indexOf("if (job.name === ORGS_CHALLENGE_RESULTS_JOB) {"));
+    expect(job.slice(0, job.indexOf("return;"))).toContain("await runChallengeResults({ sql, log, now: () => new Date() })");
   }, T);
 
   it("never a cancelled one, one of a business whose plan has ended, or one from long ago", async () => {

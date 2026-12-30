@@ -3,11 +3,12 @@
 // for training with no rest day or for eating too little. Then what counts, the gym's own badges, and two saves at once.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import postgres from "postgres";
+import postgres, { type TransactionSql } from "postgres";
 import type { Badge } from "@app/shared";
 import { seed } from "../src/db/seed.js";
 import { awardAchievements, listEarned } from "../src/modules/gamification/repo.js";
-import { getBadges, getMe, onMealLogged, onWorkoutSynced, workoutXp } from "../src/modules/gamification/service.js";
+import { settleEverybody } from "../src/modules/gamification/everybody.js";
+import { getBadges, getMe, onHealthAnswered, onMealLogged, onWorkoutSynced, workoutXp } from "../src/modules/gamification/service.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -195,8 +196,8 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       expect(got.xp.total).toBe(counts ? 50 + 50 + 30 + 100 + 4 * 50 : 0);
       expect(await workoutXp(deps, id, "UTC", { id: w, startedAt: at(MONDAY, "06:00"), avgFormScore: 100 })).toEqual(
         counts
-          ? { forWorkout: 50, forForm: 50, forWeek: 30, forPerfectWeek: 100, unpaid: null }
-          : { forWorkout: 0, forForm: 0, forWeek: 0, forPerfectWeek: 0, unpaid: "short" },
+          ? { forWorkout: 50, forForm: 50, forWeek: 30, forPerfectWeek: 100, forChallenges: 0, challenges: 0, unpaid: null }
+          : { forWorkout: 0, forForm: 0, forWeek: 0, forPerfectWeek: 0, forChallenges: 0, challenges: 0, unpaid: "short" },
       );
     });
 
@@ -239,7 +240,7 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       expect((await me(little)).xp.total).toBe((await me(plenty)).xp.total);
     });
 
-    it("in Safe mode calories are neither shown nor given, and a stage held before is kept, not shown", async () => {
+    it("in Safe mode calories are neither shown nor given on any page, nor told on the phone; what was held is counted, and back after it (L7)", async () => {
       const id = await person();
       await workout(id, at(MONDAY), { kcal: 1500 });
       const before = (await me(id)).xp.total;
@@ -248,9 +249,13 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       const got = await list(id);
       expect(got.some((b) => b.badge === "calories")).toBe(false);
       const now = await me(id);
-      expect(now.achievements.map((a) => a.code)).toContain("calorie_1k");
-      expect(now.achievements.map((a) => a.code)).not.toContain("calorie_10k");
+      expect(now.achievements.map((a) => a.code)).toEqual(["first_workout"]);
       expect(now.xp.total).toBe(before + 50);
+      const untold = await sql<{ code: string }[]>`SELECT code FROM user_achievements WHERE user_id = ${id} AND told_at IS NULL`;
+      expect(untold.map((r) => r.code)).toEqual(["first_workout"]);
+      await sql`UPDATE user_health_screenings SET check_first = 'cleared' WHERE user_id = ${id}`;
+      await onHealthAnswered(deps, id);
+      expect((await me(id)).achievements.map((a) => a.code).sort()).toEqual(["calorie_10k", "calorie_1k", "first_workout"]);
     });
   });
 
@@ -332,6 +337,103 @@ d("the rewards, from a person's own rows (real Postgres)", () => {
       await workout(id, at(MONDAY));
       expect((await me(id, NOW, "Mars/Olympus")).streak.current).toBe(1);
     });
+  });
+
+  describe("round one", () => {
+    it("a workout that arrives late for an old week never ends a running streak; deleting some training works it out afresh (L1)", async () => {
+      const id = await person({ planned: null });
+      const week = (n: number) => at(plus(MONDAY, 7 * (n - 14)));
+      for (const [n, mark] of Array.from("11110011111100").entries()) if (mark === "1") await workout(id, week(n));
+      expect((await me(id)).streak.current).toBe(6);
+      const late = await workout(id, week(4));
+      expect((await me(id)).streak).toMatchObject({ current: 6, longest: 11 });
+      expect((await me(id)).streak.current).toBe(6); // and it stays, read after read
+      await onMealLogged(deps, id, "UTC", { removed: true }); // a meal deleted is no training
+      expect((await me(id)).streak.longest).toBe(11);
+      await sql`DELETE FROM workouts WHERE id = ${late}`;
+      await onWorkoutSynced(deps, id, "UTC", { removed: true });
+      expect((await me(id)).streak.longest).toBe(11);
+    });
+
+    it("the first answer to days a week judges this week on, never the ones before it (L2)", async () => {
+      const id = await person({ planned: null });
+      for (let n = 1; n <= 26; n++) await workout(id, at(plus(MONDAY, -7 * n)));
+      await workout(id, at(MONDAY));
+      const before = await me(id);
+      await sql`UPDATE user_fitness_profiles SET exercise_frequency = 1 WHERE user_id = ${id}`;
+      const after = await me(id);
+      expect(after.week).toEqual({ trainingDays: 1, plannedDays: 1, perfect: true });
+      expect(after.xp.total - before.xp.total).toBe(100 + 50); // this week, and the badge's first stage
+      expect(after.achievements.map((a) => a.code).filter((c) => c.startsWith("perfect_week"))).toEqual(["perfect_week_1"]);
+    });
+
+    it("the switch works everybody out with nothing told on a phone, and the next workout claims only its own (L3)", async () => {
+      const id = await person();
+      for (let n = 1; n <= 60; n++) await workout(id, at(plus(MONDAY, -n)), { form: 95, kcal: 300 });
+      const log = { info: () => undefined, warn: () => undefined };
+      expect(await settleEverybody({ sql, log }, [id])).toEqual({ people: 1, failed: 0 });
+      const rows = await sql<{ n: number; untold: number }[]>`SELECT count(*)::int AS n, count(*) FILTER (WHERE told_at IS NULL)::int AS untold FROM user_achievements WHERE user_id = ${id}`;
+      expect(rows[0]?.n).toBeGreaterThan(8);
+      expect(rows[0]?.untold).toBe(0);
+      const before = new Date();
+      await workout(id, at(MONDAY));
+      await onWorkoutSynced(deps, id, "UTC");
+      expect((await sql`SELECT code FROM user_achievements WHERE user_id = ${id} AND earned_at >= ${before}`).length).toBe(0);
+      expect(await settleEverybody({ sql, log }, [id])).toEqual({ people: 1, failed: 0 });
+    });
+
+    it("days at a business under their record stay theirs once they leave it; days after that are not (L5)", async () => {
+      const id = await person();
+      const gymId = await gym();
+      const entryId = await record(gymId);
+      await sql`INSERT INTO gym_members (gym_id, user_id, entry_id, joined_at) VALUES (${gymId}, ${id}, ${entryId}, ${at("2026-09-01")})`;
+      for (const day of ["2026-10-05", "2026-10-06", "2026-10-07"]) await visit(gymId, { entryId }, day);
+      const before = countOf(await list(id), "gym_visits");
+      const total = (await me(id)).xp.total;
+      expect(before).toBe(3);
+      await sql`UPDATE gym_members SET removed_at = ${at("2026-10-08")} WHERE gym_id = ${gymId} AND user_id = ${id}`;
+      await visit(gymId, { entryId }, "2026-10-12"); // the record's, after they left
+      const w = await workout(id, at("2026-10-20"), { savedAt: new Date() });
+      await onWorkoutSynced(deps, id, "UTC");
+      const told = await workoutXp(deps, id, "UTC", { id: w, startedAt: at("2026-10-20"), avgFormScore: null });
+      expect((await me(id)).xp.total - total).toBe(told.forWorkout + told.forWeek + 50); // and First Workout's 50
+      const [row] = await sql<{ total_xp: number; worked_out_xp: number }[]>`SELECT total_xp, worked_out_xp FROM user_xp WHERE user_id = ${id}`;
+      expect(row?.worked_out_xp).toBe(row?.total_xp);
+    });
+
+    it("a read begun before a deletion never puts the old total back (T1)", async () => {
+      const id = await person({ planned: 3 });
+      const w = await workout(id, at(MONDAY));
+      // The read stops with its numbers read and nothing written yet.
+      let letGo = (): void => undefined;
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      let stopped = (): void => undefined;
+      const ready = new Promise<void>((resolve) => (stopped = resolve));
+      const pausing = (tx: TransactionSql): TransactionSql =>
+        new Proxy(tx, {
+          apply(target, self, args: unknown[]): unknown {
+            const words = args[0];
+            if (!Array.isArray(words) || !words.join("").includes("INSERT INTO streaks")) return Reflect.apply(target, self, args);
+            stopped();
+            return held.then((): unknown => Reflect.apply(target, self, args));
+          },
+        });
+      const slow = new Proxy(sql, {
+        get: (target, key): unknown =>
+          key === "begin" ? (run: (tx: TransactionSql) => Promise<unknown>) => target.begin((tx) => run(pausing(tx))) : Reflect.get(target, key),
+      });
+      const early = getMe({ sql: slow }, id, "UTC", NOW);
+      await ready;
+      await sql`DELETE FROM workouts WHERE id = ${w}`;
+      const deletion = onWorkoutSynced(deps, id, "UTC", { removed: true });
+      // Long enough for the deletion to finish first, were it free to.
+      await Promise.race([deletion, new Promise((resolve) => setTimeout(resolve, 1500))]);
+      letGo();
+      await Promise.all([early, deletion]);
+      const [row] = await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${id}`;
+      expect(row?.total_xp).toBe(50); // First Workout, which nothing takes away
+      expect((await me(id)).xp.total).toBe(50);
+    }, 20_000);
   });
 
   describe("safe to run twice, and at once", () => {

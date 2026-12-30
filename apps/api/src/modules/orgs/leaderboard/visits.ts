@@ -66,7 +66,8 @@ export function countedDays(sql: SqlOrTx, gymId: string, today: string) {
 }
 
 /** How many days one person has visited, at any business, by the boards' own rule: the desk's scans and staff check-ins,
- *  their own or their record's while they alone hold it. */
+ *  their own or their record's while they alone hold it. A business they have left is on no board of theirs, and the days
+ *  they came to it stay theirs, up to the day they left. */
 export async function personVisitDays(sql: SqlOrTx, userId: string): Promise<number> {
   const rows = await sql<{ n: number }[]>`
     SELECT count(DISTINCT v.day)::int AS n FROM (
@@ -75,7 +76,7 @@ export async function personVisitDays(sql: SqlOrTx, userId: string): Promise<num
       UNION ALL
       SELECT a.day FROM gym_members m
       JOIN gym_attendance a ON a.gym_id = m.gym_id AND a.entry_id = m.entry_id
-      WHERE m.user_id = ${userId} AND m.removed_at IS NULL AND a.user_id IS NULL AND a.method IN ('pass','key_tag','staff')
+      WHERE m.user_id = ${userId} AND (m.removed_at IS NULL OR a.day <= (m.removed_at AT TIME ZONE 'UTC')::date) AND a.user_id IS NULL AND a.method IN ('pass','key_tag','staff')
         AND NOT EXISTS (
           SELECT 1 FROM gym_members o JOIN users u ON u.id = o.user_id AND u.status = 'active'
           WHERE o.gym_id = m.gym_id AND o.entry_id = m.entry_id AND o.removed_at IS NULL AND o.user_id <> m.user_id)

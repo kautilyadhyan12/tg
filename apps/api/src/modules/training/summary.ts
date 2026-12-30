@@ -50,7 +50,7 @@ export async function workoutSummary(deps: SummaryDeps, userId: string, workoutI
     // The weight the save worked the calories out at, never today's: a weigh-in since would make the line false.
     weightKg: row.kcal_weight_grams === null ? null : row.kcal_weight_grams / 1000,
     effort: row.effort,
-    xp: { earned: made.forWorkout + made.forForm + made.forWeek + made.forPerfectWeek + forBadges, ...made, forBadges, view: me.xp },
+    xp: { earned: made.forWorkout + made.forForm + made.forWeek + made.forPerfectWeek + made.forChallenges + forBadges, ...made, forBadges, view: me.xp },
     badges,
     streak: { weeks: me.streak.current, thisWeek: me.streak.thisWeek },
     records: recordValues(w),

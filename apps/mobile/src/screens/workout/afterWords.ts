@@ -29,6 +29,7 @@ export function xpWhy(xp: WorkoutAfter["xp"], badges: number): string {
     [xp.forForm, "form"],
     [xp.forWeek, "the week"],
     [xp.forPerfectWeek, "a perfect week"],
+    [xp.forChallenges, xp.challenges === 1 ? "a weekly challenge" : `${count(xp.challenges)} weekly challenges`],
     [xp.forBadges, badges === 1 ? "a badge" : `${count(badges)} badges`],
   ];
   return parts.flatMap(([n, what]) => (n > 0 ? [`${count(n)} for ${what}`] : [])).join(" · ");
@@ -36,7 +37,7 @@ export function xpWhy(xp: WorkoutAfter["xp"], badges: number): string {
 
 /** Why the workout itself earned nothing. */
 export const UNPAID_WORDS: Readonly<Record<NonNullable<WorkoutAfter["xp"]["unpaid"]>, string>> = {
-  two_today: "You’ve earned XP for two workouts today. This one still counts for your badges and records.",
+  two_today: "You’ve earned XP for two workouts that day. This one still counts for your badges and records.",
   short: "Workouts earn XP from 5 minutes. This one is saved in your History.",
 };
 

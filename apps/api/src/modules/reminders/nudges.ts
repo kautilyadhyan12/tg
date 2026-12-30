@@ -28,7 +28,7 @@ import {
   type TrainingNudgePushData,
 } from "@app/shared";
 import type { Sql } from "postgres";
-import { RUN_COUNTS_FROM_M, mondayOf, reconcile, trainingItems } from "../gamification/service.js";
+import { RUN_COUNTS_FROM_M, mondayOf, reconcile, trainingDaysIn } from "../gamification/service.js";
 import type { PhoneKind, PushSender } from "../push/sender.js";
 import * as push from "../push/repo.js";
 import { tellPhones, type PushSweepResult } from "../push/tell.js";
@@ -155,7 +155,7 @@ export async function sendTrainingNudges(deps: {
     if (seen.day === clock.day && seen.minute >= STREAK_SEEN_AFTER_MINUTE) return null;
     // Safe mode: nothing tells them to train until a professional clears them.
     if ((await getPlanHealth(sql, person.userId))?.safeMode === true) return null;
-    if ((await trainingItems(sql, person.userId, zone, clock.monday, clock.day)).length > 0) return null;
+    if ((await trainingDaysIn(sql, person.userId, zone, clock.monday, clock.day)).length > 0) return null;
     const shown = streakNotification({ weeks: streak.current, freeze: streak.freezesAvailable > 0 });
     return shown === null ? null : { kind: "streak", ...shown, open: "running", monday: null, badges: [] };
   };

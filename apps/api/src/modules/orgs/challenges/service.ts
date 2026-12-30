@@ -194,7 +194,7 @@ const person = (facts: boards.MemberFacts, value: number): BoardPerson => ({ ...
  *  with (`counters.ts`) asked once, over the dates of every challenge it counts; and where
  *  the staff count, the numbers they typed. A cancelled challenge, one not started, and one
  *  whose kind has no counter count nothing. */
-async function countFor(deps: ChallengesDeps, read: Read, rows: readonly repo.ChallengeRow[], daysOf: string | null): Promise<Counted> {
+async function countFor(deps: ChallengesDeps, read: Read, rows: readonly repo.ChallengeRow[], daysOf: string | null, leftSince?: Date): Promise<Counted> {
   const counting = rows.filter((row) => !row.cancelled && row.startsOn <= read.gym.today);
   const ranges = (kind: readonly repo.ChallengeRow[]): boards.DayRange[] => kind.map((row) => ({ from: row.startsOn, to: row.endsOn }));
   const byCounter = new Map<Counter, repo.ChallengeRow[]>();
@@ -210,7 +210,7 @@ async function countFor(deps: ChallengesDeps, read: Read, rows: readonly repo.Ch
   const staffKind = counting.filter((row) => row.countedBy === "staff");
   const inTeams = rows.filter((row) => row.teams !== "none").map((row) => row.id);
   const [facts, joinedIds, counted, typed, teams, teamOf] = await Promise.all([
-    boards.allMemberFacts(deps.sql, read.gymId, read.at),
+    boards.allMemberFacts(deps.sql, read.gymId, read.at, leftSince),
     repo.joinedBy(deps.sql, read.gymId, rows.filter((row) => row.who === "joined").map((row) => row.id)),
     Promise.all(kinds.map(([counter, kind]) => counter(deps.sql, { ...input, ranges: ranges(kind) }))),
     repo.scoresOf(deps.sql, read.gymId, staffKind.map((row) => row.id)),
@@ -607,12 +607,13 @@ export async function pickTeam(deps: ChallengesDeps, userId: string, gymId: stri
  *  Challenges badge). With a number to reach, everybody who reached it; without one, the first three places as members see
  *  the board, and nobody while the board is too small to show. In teams, the people who did something for a team that
  *  reached the number, or that came first. Somebody hidden from the boards is given the place they would have; the staff,
- *  who run the challenge, are given none. */
+ *  who run the challenge, are given none. The people are those who were members when its last day ended, so whoever has left
+ *  since loses nothing they had finished. */
 export async function finishersOf(deps: ChallengesDeps, gymId: string, challengeId: string): Promise<string[]> {
   const now = deps.now();
   const [gym, row] = await Promise.all([boards.boardGym(deps.sql, gymId, now), repo.challengeById(deps.sql, gymId, challengeId)]);
   if (gym === null || row === null || row.cancelled || challengeState(row, gym.today) !== "ended") return [];
-  const counted = await countFor(deps, { gymId, gym, at: now.toISOString() }, [row], null);
+  const counted = await countFor(deps, { gymId, gym, at: now.toISOString() }, [row], null, await repo.endOfDay(deps.sql, row.endsOn, gym.timezone));
   const entrants = entrantsOf(row, counted).filter((e) => e.hidden !== "staff" && e.value > 0);
   const ranked = entrants.filter((e) => e.hidden === null && e.shown !== null);
   if (row.teams !== "none") {

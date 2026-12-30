@@ -3,7 +3,7 @@
 // changed later, and a workout told it earned what another did.
 import { describe, expect, it } from "vitest";
 import { EMPTY_STREAK, addDays, mondayOf, reconcile, replayDays, streakOn, weeksOf, type StreakState } from "../src/modules/gamification/streak.js";
-import { daysByWeek, madeWeek, monthsEarned, perfectAt, perfectWeeks, plannedByWeek, type TrainingItem } from "../src/modules/gamification/weeks.js";
+import { daysByWeek, madeWeek, monthsEarned, perfectAt, perfectWeeks, plannedByWeek } from "../src/modules/gamification/weeks.js";
 import { computeTotalXp, formBonusXp, type XpCounts } from "../src/modules/gamification/xp.js";
 
 const W1 = "2026-11-02"; // a Monday
@@ -92,12 +92,18 @@ describe("the perfect week: every day planned, and never all seven", () => {
     { name: "raised later: no old week is lost", kept: [4, 2, 5], planned: 6, out: [4, 2, 6] },
     { name: "raised after this week was perfect: it stays perfect", kept: [4, 2, 3], planned: 5, out: [4, 2, 3] },
     { name: "seven planned, six is perfect: this week follows until then", kept: [4, 2, 7], planned: 4, out: [4, 2, 4] },
-    { name: "not answered: nothing given, nothing lost", kept: [4], planned: null, out: [4] },
+    { name: "never answered: each week is written down as having had no number", kept: [], planned: null, out: [null, null, null] },
+    { name: "first answered later: only this week is judged by it (round one, L2)", kept: [null, null, null], planned: 1, out: [null, null, 1] },
+    { name: "the answer emptied: nothing lost", kept: [4, 2, 5], planned: null, out: [4, 2, 5] },
   ])("$name", ({ kept, planned, out }) => {
     const had = new Map(kept.map((n, i) => [week(i), n]));
     const got = plannedByWeek(byWeek, had, planned, now);
     expect([0, 1, 2].slice(0, out.length).map((i) => got.get(week(i)))).toEqual(out);
     expect(got.size).toBe(out.length);
+  });
+
+  it("a week with no number is never perfect, however much was trained", () => {
+    expect(perfectWeeks(new Map([[week(0), 7]]), new Map([[week(0), null]]))).toEqual([]);
   });
 });
 
@@ -112,26 +118,53 @@ describe("the month badge: 12 training days in a month, earned afresh each month
   });
 });
 
-describe("what one workout made of its week", () => {
-  const at = (n: number, weekday: number, hour: number) => new Date(`${day(n, weekday)}T${String(hour).padStart(2, "0")}:00:00Z`);
-  const item = (weekday: number, hour: number, id: string | null = null): TrainingItem => ({ day: day(0, weekday), at: at(0, weekday, hour), id });
-  it("the first thing done in a week made it count: a run, a visit or a workout before it takes that", () => {
-    expect(madeWeek([item(0, 9, "a"), item(1, 9, "b")], "a", null)).toEqual({ counted: true, perfect: false });
-    expect(madeWeek([item(0, 9, "a"), item(1, 9, "b")], "b", null).counted).toBe(false);
-    expect(madeWeek([item(0, 8), item(0, 9, "a")], "a", null).counted).toBe(false);
+describe("what one workout made of its week, from the days saved before it", () => {
+  it.each([
+    { name: "the first thing saved made the week count", before: [], own: day(0, 0), planned: null, counted: true, perfect: false },
+    { name: "a visit saved before it did", before: [day(0, 1)], own: day(0, 0), planned: null, counted: false, perfect: false },
+    { name: "the one that reached the planned days made it perfect", before: [day(0, 0), day(0, 2)], own: day(0, 4), planned: 3, counted: false, perfect: true },
+    { name: "a second on a day already trained did not", before: [day(0, 0), day(0, 2)], own: day(0, 2), planned: 3, counted: false, perfect: false },
+    { name: "nor one after it was perfect", before: [day(0, 0), day(0, 2), day(0, 3)], own: day(0, 4), planned: 3, counted: false, perfect: false },
+    { name: "seven planned: the sixth day", before: [0, 1, 2, 3, 4].map((n) => day(0, n)), own: day(0, 6), planned: 7, counted: false, perfect: true },
+    { name: "one planned: the first is both", before: [], own: day(0, 5), planned: 1, counted: true, perfect: true },
+  ])("$name", ({ before, own, planned, counted, perfect }) => {
+    expect(madeWeek(before, own, planned)).toEqual({ counted, perfect });
   });
-  it("the workout that reached the planned days made it perfect, once", () => {
-    const all = [item(0, 9, "a"), item(2, 9, "b"), item(2, 18, "c"), item(4, 9, "d"), item(5, 9, "e")];
-    expect(all.filter((i) => madeWeek(all, i.id ?? "", 3).perfect).map((i) => i.id)).toEqual(["d"]);
-    expect(all.filter((i) => madeWeek(all, i.id ?? "", 7).perfect)).toEqual([]);
-    expect(madeWeek(all, "a", 1)).toEqual({ counted: true, perfect: true });
+});
+
+describe("a running streak never ends because more was trained (round one, L1)", () => {
+  /** Weeks 0 to 11 as the reviewer had them, trained (1) or not. */
+  const days = (pattern: string): string[] => Array.from(pattern).flatMap((mark, n) => (mark === "1" ? [day(n, 2)] : []));
+  const today = day(14, 0);
+  it("one late workout for an old week: the streak it would have ended goes on, and is carried on from there", () => {
+    const shown = streakOn(days("11110011111100"), today).state;
+    expect(shown.current).toBe(6);
+    const late = days("11111011111100");
+    expect(streakOn(late, today).state.current).toBe(0); // the whole history alone
+    const kept = streakOn(late, today, shown).state;
+    expect([kept.current, kept.longest]).toEqual([6, 11]);
+    expect(streakOn([...late, day(14, 3)], day(14, 4), kept).state.current).toBe(7);
+    // Still a streak like any other: missed weeks end it.
+    expect(streakOn(late, day(19, 0), kept).state.current).toBe(0);
   });
-  it("two at the very same moment: one of them, never both or neither", () => {
-    const both = [item(0, 9, "a"), item(0, 9, "b")];
-    expect(both.filter((i) => madeWeek(both, i.id ?? "", null).counted)).toHaveLength(1);
+  it("every history of ten weeks, one more week trained late: the streak is never less than it was", () => {
+    let kept = 0;
+    for (let history = 0; history < 1024; history++) {
+      const pattern = history.toString(2).padStart(10, "0");
+      const before = streakOn(days(pattern), day(10, 0)).state;
+      for (let n = 0; n < 10; n++) {
+        if (pattern[n] === "1") continue;
+        const more = days(`${pattern.slice(0, n)}1${pattern.slice(n + 1)}`);
+        const after = streakOn(more, day(10, 0), before).state;
+        expect(after.current, `${pattern} and week ${String(n)}`).toBeGreaterThanOrEqual(before.current);
+        if (streakOn(more, day(10, 0)).state.current < before.current) kept++;
+      }
+    }
+    expect(kept).toBeGreaterThan(0); // it does happen, so the rule is needed
   });
-  it("a workout that is not in the week made nothing", () => {
-    expect(madeWeek([item(0, 9, "a")], "zz", 1)).toEqual({ counted: false, perfect: false });
+  it("a late workout still brings a lost streak back", () => {
+    const lost = streakOn(days("1101"), day(3, 6)).state;
+    expect([lost.current, streakOn(days("1111"), day(3, 6), lost).state.current]).toEqual([1, 4]);
   });
 });
 

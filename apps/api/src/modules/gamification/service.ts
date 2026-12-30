@@ -3,9 +3,9 @@
 // a save sent twice changes nothing.
 import type { Sql, TransactionSql } from "postgres";
 import * as repo from "./repo.js";
-import { badgeList, badgeXpForCodes, reachedCodes, type BadgeStats } from "./badges.js";
+import { badgeList, badgeXpForCodes, reachedCodes, stageShown, type BadgeStats } from "./badges.js";
 import { XP_REWARDS, WORKOUTS_PAID_A_DAY, computeTotalXp, formBonusXp, xpProgress } from "./xp.js";
-import { dayInTz, mondayOf, safeTimeZone, streakOn, type StreakNow } from "./streak.js";
+import { EMPTY_STREAK, addDays, dayInTz, mondayOf, safeTimeZone, streakOn, type StreakNow } from "./streak.js";
 import { daysByWeek, madeWeek, monthsEarned, perfectAt, perfectWeeks, plannedByWeek } from "./weeks.js";
 import { weeklyChallengeCodeSchema, type BadgeList, type GamificationMe, type TrainingWeek, type WeeklyChallengeCode, type WeeklyChallenges } from "@app/shared";
 import { personVisitDays } from "../orgs/leaderboard/visits.js";
@@ -27,7 +27,7 @@ export { dayInTz, safeTimeZone } from "./streak.js";
 // The streak as it stands this week, and what counts, for the streak reminder and the summary (19e-ii).
 export { mondayOf, reconcile } from "./streak.js";
 export { RUN_COUNTS_FROM_M } from "./xp.js";
-export { trainingItems } from "./repo.js";
+export { trainingDaysBetween as trainingDaysIn } from "./repo.js";
 
 export interface GamificationDeps {
   sql: Sql;
@@ -38,8 +38,10 @@ const zoneFor = async (sql: Sql, timezone: string | null): Promise<string> => (a
 
 interface SettleOptions {
   now?: Date;
-  /** Something of the person's was deleted, so their total may fall: nothing else ever lowers it. */
-  removed?: boolean;
+  /** What it follows, where that is more than a save or a read: some training or some food deleted, or moved to another day;
+   *  or the person's time zone changed. A total falls only for what was deleted, and a streak is worked out afresh only once
+   *  training was. */
+  change?: "training_deleted" | "food_deleted" | "time_zone";
   /** Your week in food could not be read: `skip`, a save or a page's read goes on and Protein Target waits for the next
    *  one; `throw`, the badge list says it could not load rather than show 0. */
   foodFails?: "skip" | "throw";
@@ -86,14 +88,14 @@ async function settle(deps: GamificationDeps, userId: string, timezone: string |
     ]);
     const safeMode = health?.safeMode === true;
 
-    const on = streakOn(days, today);
+    const on = streakOn(days, today, options.change === "training_deleted" ? EMPTY_STREAK : stored);
     // The longest is shown for ever (Part 7 §3.2), whatever is deleted since.
     const streak: StreakNow = { ...on, state: { ...on.state, longest: Math.max(on.state.longest, stored.longest) } };
     await repo.upsertStreak(tx, userId, streak.state);
 
     const byWeek = daysByWeek(days);
     const plan = plannedByWeek(byWeek, kept, planned, thisWeek);
-    await repo.keepPlannedDays(tx, userId, [...plan].filter(([week, n]) => kept.get(week) !== n));
+    await repo.keepPlannedDays(tx, userId, [...plan].filter(([week, n]) => !kept.has(week) || kept.get(week) !== n));
     const perfect = perfectWeeks(byWeek, plan);
 
     if (safeMode) await holdThisWeek(tx, userId, thisWeek);
@@ -125,6 +127,9 @@ async function settle(deps: GamificationDeps, userId: string, timezone: string |
     };
     await repo.awardAchievements(tx, userId, reachedCodes(stats, safeMode));
     const earned = await repo.listEarned(tx, userId);
+    // A stage Safe mode pauses is not named on the phone either.
+    const hidden = earned.filter((e) => !stageShown(e.code, safeMode)).map((e) => e.code);
+    if (hidden.length > 0) await repo.markTold(tx, userId, hidden);
 
     const totalXp = await repo.upsertXp(
       tx,
@@ -144,7 +149,7 @@ async function settle(deps: GamificationDeps, userId: string, timezone: string |
         weeklyChallengeXp: challenges.xp,
         badgeXp: badgeXpForCodes(earned.map((e) => e.code)),
       }),
-      options.removed === true,
+      options.change === undefined ? null : options.change === "time_zone" ? "moved" : "deleted",
     );
     const plannedNow = plan.get(thisWeek) ?? planned;
     return {
@@ -162,20 +167,37 @@ async function settle(deps: GamificationDeps, userId: string, timezone: string |
   });
 }
 
-/** After a workout, a run or a watch's workout is saved, on every send, so a send whose first try failed here heals on
- *  the next; or after one is deleted (`removed`). */
-export async function onWorkoutSynced(deps: GamificationDeps, userId: string, timezone: string | null, options: Pick<SettleOptions, "removed"> = {}): Promise<void> {
-  await settle(deps, userId, timezone, options);
+interface Removed {
+  removed?: boolean;
 }
 
-/** After a meal is saved, changed or deleted: a change can take a day's only meal away. */
-export async function onMealLogged(deps: GamificationDeps, userId: string, timezone: string | null, options: Pick<SettleOptions, "removed"> = {}): Promise<void> {
-  await settle(deps, userId, timezone, options);
+/** After a workout, a run or a watch's workout is saved, on every send, so a send whose first try failed here heals on
+ *  the next; or after one is deleted (`removed`). */
+export async function onWorkoutSynced(deps: GamificationDeps, userId: string, timezone: string | null, { removed = false }: Removed = {}): Promise<void> {
+  await settle(deps, userId, timezone, removed ? { change: "training_deleted" } : {});
+}
+
+/** After a meal is saved or its foods changed; or deleted, or moved to another day, which can leave a day with none (`removed`). */
+export async function onMealLogged(deps: GamificationDeps, userId: string, timezone: string | null, { removed = false }: Removed = {}): Promise<void> {
+  await settle(deps, userId, timezone, removed ? { change: "food_deleted" } : {});
 }
 
 /** After a visit is written or removed. The caller has saved the visit already, and a failure here never loses it. */
-export async function onAttendanceMarked(deps: GamificationDeps, userId: string, timezone: string | null, options: Pick<SettleOptions, "removed"> = {}): Promise<void> {
-  await settle(deps, userId, timezone, options);
+export async function onAttendanceMarked(deps: GamificationDeps, userId: string, timezone: string | null, { removed = false }: Removed = {}): Promise<void> {
+  await settle(deps, userId, timezone, removed ? { change: "training_deleted" } : {});
+}
+
+/** The person's time zone changed, and with it which day their old meals and workouts fall on. Settled at once, so that the
+ *  next save adds what it earned and nothing of that. */
+export async function onTimeZoneChanged(deps: GamificationDeps, userId: string): Promise<void> {
+  await settle(deps, userId, (await getUserSyncContext(deps.sql, userId)).timezone, { change: "time_zone" });
+}
+
+/** Works a person's rewards out with nothing told on their phone: for the switch to new rules, which can bring many
+ *  badges at once that no workout of theirs earned that day (`tools/settle-rewards.ts`). */
+export async function settleQuietly(deps: GamificationDeps, userId: string): Promise<void> {
+  await settle(deps, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+  await repo.markTold(deps.sql, userId, null);
 }
 
 /** After a business's challenge the person reached or came in the first three of was written down. */
@@ -191,8 +213,7 @@ export async function onHealthAnswered(deps: GamificationDeps, userId: string): 
 
 /** The person's training days from one day to another: the one list the streak and the perfect week read. */
 export async function trainingDaysBetween(deps: GamificationDeps, userId: string, timezone: string | null, from: string, to: string): Promise<string[]> {
-  const items = await repo.trainingItems(deps.sql, userId, await zoneFor(deps.sql, timezone), from, to);
-  return [...new Set(items.map((i) => i.day))];
+  return await repo.trainingDaysBetween(deps.sql, userId, await zoneFor(deps.sql, timezone), from, to);
 }
 
 /** The person's streak now, in weeks. */
@@ -201,7 +222,7 @@ export async function currentStreak(deps: GamificationDeps, userId: string, time
 }
 
 export async function getMe(deps: GamificationDeps, userId: string, timezone: string | null, now: Date = new Date()): Promise<GamificationMe> {
-  const { streak, week, earned, totalXp } = await settle(deps, userId, timezone, { now });
+  const { streak, week, earned, totalXp, safeMode } = await settle(deps, userId, timezone, { now });
   const p = xpProgress(totalXp);
   return {
     streak: {
@@ -220,7 +241,8 @@ export async function getMe(deps: GamificationDeps, userId: string, timezone: st
       progressPct: p.progressPct,
       nextLevelAt: p.nextLevelAt,
     },
-    achievements: earned.map((e) => ({ code: e.code, earnedAt: e.earnedAt.toISOString() })),
+    // What Safe mode pauses is held and counted, and not shown until it is off.
+    achievements: earned.filter((e) => stageShown(e.code, safeMode)).map((e) => ({ code: e.code, earnedAt: e.earnedAt.toISOString() })),
   };
 }
 
@@ -236,28 +258,54 @@ export interface WorkoutXp {
   forForm: number;
   forWeek: number;
   forPerfectWeek: number;
+  forChallenges: number;
+  /** How many weekly challenges it finished. */
+  challenges: number;
   unpaid: "two_today" | "short" | null;
 }
 
-/** What one of the person's workouts earned, by the same rules as the total. A workout that is not theirs earned nothing. */
+const NOTHING_EARNED: WorkoutXp = { forWorkout: 0, forForm: 0, forWeek: 0, forPerfectWeek: 0, forChallenges: 0, challenges: 0, unpaid: "short" };
+
+/** What one of the person's workouts earned: exactly what the total gained when it was saved, badges apart, so everything
+ *  here reads the week as it stood at that moment. A workout that is not theirs earned nothing. */
 export async function workoutXp(deps: GamificationDeps, userId: string, timezone: string | null, workout: { id: string; startedAt: Date; avgFormScore: number | null }): Promise<WorkoutXp> {
   const tz = await zoneFor(deps.sql, timezone);
-  const week = weekOf(dayInTz(workout.startedAt, tz));
-  const [place, items, kept] = await Promise.all([
+  const day = dayInTz(workout.startedAt, tz);
+  const week = weekOf(day);
+  const [place, before, kept, finished] = await Promise.all([
     repo.workoutPlace(deps.sql, userId, tz, workout.id),
-    repo.trainingItems(deps.sql, userId, tz, week.weekStart, week.weekEnd),
+    repo.daysBeforeWorkout(deps.sql, userId, tz, week.weekStart, week.weekEnd, workout.id),
     repo.keptPlannedDays(deps.sql, userId),
+    challengesFinishedBy(deps.sql, userId, workout, week.weekStart),
   ]);
-  if (place === null) return { forWorkout: 0, forForm: 0, forWeek: 0, forPerfectWeek: 0, unpaid: "short" };
-  const made = madeWeek(items, workout.id, kept.get(week.weekStart) ?? null);
+  if (place === null) return NOTHING_EARNED;
+  const made = madeWeek(before, day, kept.get(week.weekStart) ?? null);
   const paid = place <= WORKOUTS_PAID_A_DAY;
   return {
     forWorkout: paid ? XP_REWARDS.workout : 0,
     forForm: paid ? formBonusXp(workout.avgFormScore) : 0,
     forWeek: made.counted ? XP_REWARDS.week_counted : 0,
     forPerfectWeek: made.perfect ? XP_REWARDS.perfect_week : 0,
+    forChallenges: finished.xp,
+    challenges: finished.done,
     unpaid: paid ? null : "two_today",
   };
+}
+
+/** The weekly challenges this workout finished: not done by what was saved before it, and done with it. */
+async function challengesFinishedBy(sql: Sql, userId: string, workout: { id: string; startedAt: Date }, monday: string): Promise<{ done: number; xp: number }> {
+  const total = { done: 0, xp: 0 };
+  // A week is read in the zone it was picked in, where the workout can fall in the week beside.
+  for (const pick of await repo.weekPicksBefore(sql, userId, workout.id, [addDays(monday, -7), monday, addDays(monday, 7)])) {
+    const zone = safeTimeZone(pick.timeZone);
+    if (weekOf(dayInTz(workout.startedAt, zone)).weekStart !== pick.weekStart) continue;
+    const [without, withIt] = await Promise.all([false, true].map((it) => repo.weekFacts(sql, userId, zone, [pick.weekStart], { workoutId: workout.id, withIt: it })));
+    const week = { weekStart: pick.weekStart, codes: codesOf(pick.codes), heldCodes: codesOf(pick.heldCodes) };
+    const [was, is] = [without, withIt].map((facts) => challengesDone([week], new Map((facts ?? []).map((f) => [f.weekStart, f]))));
+    total.done += (is?.done ?? 0) - (was?.done ?? 0);
+    total.xp += (is?.xp ?? 0) - (was?.xp ?? 0);
+  }
+  return total;
 }
 
 /** The week's codes as kept, minus any the app no longer has. */

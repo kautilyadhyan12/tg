@@ -47,7 +47,7 @@ d("every badge (real Postgres)", () => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
     return app;
   };
-  const inject = (opts: { method: "GET" | "POST" | "PUT" | "PATCH"; url: string; body?: unknown; cookies?: Cookies }) =>
+  const inject = (opts: { method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; url: string; body?: unknown; cookies?: Cookies }) =>
     api().inject({
       method: opts.method,
       url: opts.url,
@@ -77,8 +77,8 @@ d("every badge (real Postgres)", () => {
   };
   const putMeal = async (userId: string, takenAt: Date, proteinG: number) => {
     await sql`
-      INSERT INTO meal_logs (user_id, taken_at, items, kcal_point, kcal_low, kcal_high, protein_g, portion_source, nutrition_sources, calc_version)
-      VALUES (${userId}, ${takenAt}, ${sql.json([])}, 500, 500, 500, ${proteinG}, 'default', ${sql.array(["curated"])}, 1)`;
+      INSERT INTO meal_logs (user_id, taken_at, meal_name, items, kcal_point, kcal_low, kcal_high, protein_g, portion_source, nutrition_sources, calc_version)
+      VALUES (${userId}, ${takenAt}, 'Meal', ${sql.json([])}, 500, 500, 500, ${proteinG}, 'default', ${sql.array(["curated"])}, 1)`;
   };
   const keepTarget = async (userId: string, day: string, proteinG: number) => {
     await sql`
@@ -262,6 +262,60 @@ d("every badge (real Postgres)", () => {
       await onMealLogged({ sql }, eater.id, null);
       expect(await sql`SELECT 1 FROM user_achievements WHERE user_id = ${eater.id} AND code = 'macro_master'`).toHaveLength(1);
     });
+  });
+
+  it("a meal corrected takes nothing back; moved to another day or deleted, it takes only what it had (H2, T4)", async () => {
+    const eater = await makeUser("corrects");
+    const today = dayInTz(new Date(), "UTC");
+    await putMeal(eater.id, new Date(`${plus(today, -3)}T08:00:00Z`), 20);
+    await putMeal(eater.id, new Date(`${plus(today, -3)}T19:00:00Z`), 20);
+    await putMeal(eater.id, new Date(`${plus(today, -5)}T08:00:00Z`), 20);
+    await meRead(eater.cookies);
+    // Twenty more than their history gives now: what a move to another time zone, or a business left, once kept for them.
+    await sql`UPDATE user_xp SET total_xp = total_xp + 20 WHERE user_id = ${eater.id}`;
+    const had = await xpOf(eater.id);
+    const meals = await sql<{ id: string; at: Date }[]>`SELECT id, taken_at AS at FROM meal_logs WHERE user_id = ${eater.id} ORDER BY taken_at`;
+    const [alone, first, second] = meals.map((m) => m.id);
+    const patch = async (id: string | undefined, takenAt: string) => { expect((await inject({ method: "PATCH", url: `/v1/nutrition/meals/${id ?? ""}`, body: { takenAt }, cookies: eater.cookies })).statusCode).toBe(200); };
+    await patch(first, `${plus(today, -3)}T08:01:00Z`);
+    expect(await xpOf(eater.id)).toBe(had);
+    await patch(second, `${plus(today, -4)}T19:00:00Z`); // a day more with food
+    expect(await xpOf(eater.id)).toBe(had + 10);
+    await patch(alone, `${plus(today, -4)}T08:00:00Z`); // and one less
+    expect(await xpOf(eater.id)).toBe(had);
+    expect((await inject({ method: "DELETE", url: `/v1/nutrition/meals/${first ?? ""}`, cookies: eater.cookies })).statusCode).toBe(204);
+    expect(await xpOf(eater.id)).toBe(had - 10);
+    // Points a corrected step count would have lost are kept, and a meal corrected in its own day takes them no more than a read does.
+    const steps = (n: number) => sql`
+      INSERT INTO step_days (user_id, day, steps, source, zone, read_at) VALUES (${eater.id}, ${plus(today, -6)}::date, ${n}, 'health_connect', 'UTC', now())
+      ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps`;
+    await steps(10_000);
+    await meRead(eater.cookies);
+    expect(await xpOf(eater.id)).toBe(had);
+    await steps(1_000);
+    await meRead(eater.cookies);
+    await patch(alone, `${plus(today, -4)}T08:02:00Z`);
+    expect(await xpOf(eater.id)).toBe(had);
+  });
+
+  it("a time zone changed on the account keeps the total; the same one sent again settles nothing (L5)", async () => {
+    const mover = await makeUser("moves");
+    const zone = async (timezone: string) => { expect((await inject({ method: "PATCH", url: "/v1/users/me", body: { timezone }, cookies: mover.cookies })).statusCode).toBe(200); };
+    const workedOut = async () => (await sql<{ n: number }[]>`SELECT worked_out_xp AS n FROM user_xp WHERE user_id = ${mover.id}`)[0]?.n;
+    await zone("Asia/Kolkata");
+    // Two of one Monday in India, late on Sunday in UTC and on the Monday: two weeks there, one here.
+    for (const at of ["2026-10-11T17:00:00Z", "2026-10-11T20:00:00Z"])
+      await sql`INSERT INTO workouts (id, user_id, started_at, platform, engine_version, duration_ms) VALUES (${randomUUID()}, ${mover.id}, ${at}, 'android', 'test', 1800000)`;
+    await meRead(mover.cookies);
+    const had = await xpOf(mover.id);
+    expect(await workedOut()).toBe(had);
+    await zone("UTC");
+    expect([await xpOf(mover.id), await workedOut()]).toEqual([had, had - 30]);
+    // A workout whose own settling failed: the same zone sent again must not swallow its 80.
+    await sql`INSERT INTO workouts (id, user_id, started_at, platform, engine_version, duration_ms) VALUES (${randomUUID()}, ${mover.id}, '2026-10-20T12:00:00Z', 'android', 'test', 1800000)`;
+    await zone("UTC");
+    await meRead(mover.cookies);
+    expect(await xpOf(mover.id)).toBe(had + 80);
   });
 
   it("a workout's save never fails on Your week in food: the other badges still come, and the list says it could not load", async () => {

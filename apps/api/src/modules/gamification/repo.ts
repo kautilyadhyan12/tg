@@ -3,7 +3,6 @@
 import type { Sql, TransactionSql } from "postgres";
 import type { StreakState } from "./streak.js";
 import { EMPTY_STREAK } from "./streak.js";
-import type { TrainingItem } from "./weeks.js";
 import { RUN_COUNTS_FROM_M, STEP_XP_MOST_A_DAY, WORKOUTS_PAID_A_DAY, WORKOUT_COUNTS_FROM_MS } from "./xp.js";
 import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 
@@ -60,32 +59,42 @@ export async function awardAchievements(tx: TransactionSql, userId: string, code
     ON CONFLICT (user_id, code) DO NOTHING`;
 }
 
-/** Keeps the total. It never falls by itself (a time zone changed, a business left, a day judged by a new target): only
- *  after something was deleted (`mayFall`). */
-export async function upsertXp(tx: TransactionSql, userId: string, totalXp: number, mayFall: boolean): Promise<number> {
+/** What a settling follows: something deleted; the person's days read on another clock; or null, a save or a read. */
+export type Change = "deleted" | "moved" | null;
+
+/** Keeps the total. `now` is the total as the person's history gives it, and `worked_out_xp` the most it has given since the
+ *  last deletion or move. What they have can be more than either, since it never falls by itself:
+ *  - a save or a read adds what the history gained, and leaves a drop alone: it may be a deletion whose own settling comes next;
+ *  - a deletion takes what the history has lost since the last one, and nothing kept for them by a move before it;
+ *  - a move to another time zone changes neither what they have nor what the next save adds. */
+export async function upsertXp(tx: TransactionSql, userId: string, now: number, change: Change): Promise<number> {
   const rows = await tx<{ total_xp: number }[]>`
-    INSERT INTO user_xp (user_id, total_xp, updated_at) VALUES (${userId}, ${totalXp}, now())
+    INSERT INTO user_xp (user_id, total_xp, worked_out_xp, updated_at) VALUES (${userId}, ${now}, ${now}, now())
     ON CONFLICT (user_id) DO UPDATE SET
-      total_xp = CASE WHEN ${mayFall} THEN EXCLUDED.total_xp ELSE greatest(user_xp.total_xp, EXCLUDED.total_xp) END,
+      total_xp = greatest(EXCLUDED.worked_out_xp, user_xp.total_xp + CASE ${change ?? "none"}::text
+        WHEN 'deleted' THEN EXCLUDED.worked_out_xp - user_xp.worked_out_xp
+        WHEN 'moved' THEN 0
+        ELSE greatest(EXCLUDED.worked_out_xp - user_xp.worked_out_xp, 0) END),
+      worked_out_xp = CASE WHEN ${change === null} THEN greatest(user_xp.worked_out_xp, EXCLUDED.worked_out_xp) ELSE EXCLUDED.worked_out_xp END,
       updated_at = now()
     RETURNING total_xp`;
-  return rows[0]?.total_xp ?? totalXp;
+  return rows[0]?.total_xp ?? now;
 }
 
-/** SQL: everything that makes a day a training day, as (day, at, id): a workout that counts (its id), a run that counts,
+/** SQL: everything that makes a day a training day, as (day, saved, id), `saved` being when the server got it: a workout that counts (its id), a run that counts,
  *  a visit to any gym (Kd, 2026-09-01), and a gym workout from a watch that the screens show (Kd, 2026-12-04). A visit's
  *  day is the day the gym wrote, as both saw it on screen; the others' are the person's own. */
 const trainingItemsSql = (sql: SqlOrTx, userId: string, timeZone: string) => sql`
-  SELECT (w.started_at AT TIME ZONE ${timeZone})::date AS day, w.started_at AS at, w.id
+  SELECT (w.started_at AT TIME ZONE ${timeZone})::date AS day, w.created_at AS saved, w.id
   FROM workouts w WHERE w.user_id = ${userId} AND ${workoutCounts(sql)}
   UNION ALL
-  SELECT (r.started_at AT TIME ZONE ${timeZone})::date, r.started_at, NULL::uuid
+  SELECT (r.started_at AT TIME ZONE ${timeZone})::date, r.created_at, NULL::uuid
   FROM runs r WHERE r.user_id = ${userId} AND ${runCounts(sql)}
   UNION ALL
-  SELECT g.day, g.marked_at, NULL::uuid
+  SELECT g.day, g.created_at, NULL::uuid
   FROM gym_attendance g WHERE g.user_id = ${userId}
   UNION ALL
-  SELECT (a.started_at AT TIME ZONE ${timeZone})::date, a.started_at, NULL::uuid
+  SELECT (a.started_at AT TIME ZONE ${timeZone})::date, a.created_at, NULL::uuid
   FROM app_workouts a WHERE a.user_id = ${userId} AND ${shownAppWorkout(sql)}`;
 
 /** The person's training days, once each, oldest first: the streak, a perfect week and a month all read this one list.
@@ -95,11 +104,22 @@ export async function trainingDays(sql: SqlOrTx, userId: string, timeZone: strin
   return rows.map((r) => r.day);
 }
 
-/** Everything the person trained with from one day to another. */
-export async function trainingItems(sql: SqlOrTx, userId: string, timeZone: string, from: string, to: string): Promise<TrainingItem[]> {
-  return await sql<TrainingItem[]>`
-    SELECT t.day::text AS day, t.at, t.id FROM (${trainingItemsSql(sql, userId, timeZone)}) t
-    WHERE t.day BETWEEN ${from}::date AND ${to}::date`;
+/** The same list, from one day to another. */
+export async function trainingDaysBetween(sql: SqlOrTx, userId: string, timeZone: string, from: string, to: string): Promise<string[]> {
+  const rows = await sql<{ day: string }[]>`
+    SELECT DISTINCT t.day::text AS day FROM (${trainingItemsSql(sql, userId, timeZone)}) t WHERE t.day BETWEEN ${from}::date AND ${to}::date ORDER BY 1`;
+  return rows.map((r) => r.day);
+}
+
+/** The training days from one day to another as they stood just before this workout of the person's was saved. */
+export async function daysBeforeWorkout(sql: SqlOrTx, userId: string, timeZone: string, from: string, to: string, workoutId: string): Promise<string[]> {
+  const rows = await sql<{ day: string }[]>`
+    SELECT DISTINCT t.day::text AS day
+    FROM (${trainingItemsSql(sql, userId, timeZone)}) t
+    JOIN workouts own ON own.id = ${workoutId} AND own.user_id = ${userId}
+    WHERE t.day BETWEEN ${from}::date AND ${to}::date AND t.id IS DISTINCT FROM own.id
+      AND (t.saved, coalesce(t.id::text, '')) < (own.created_at, own.id::text)`;
+  return rows.map((r) => r.day);
 }
 
 /** Whether the stored streak has reached the week of `day`: false for a visit the streak was never worked out for. */
@@ -218,20 +238,27 @@ export async function atAGym(sql: SqlOrTx, userId: string): Promise<boolean> {
   return (await sql`SELECT 1 FROM gym_members WHERE user_id = ${userId} AND removed_at IS NULL LIMIT 1`).length > 0;
 }
 
-/** The training days a week the person had planned, by the Monday of each week kept. */
-export async function keptPlannedDays(sql: SqlOrTx, userId: string): Promise<Map<string, number>> {
-  const rows = await sql<{ week: string; planned: number }[]>`
+/** The training days a week the person had planned, by the Monday of each week kept; null where they had answered none. */
+export async function keptPlannedDays(sql: SqlOrTx, userId: string): Promise<Map<string, number | null>> {
+  const rows = await sql<{ week: string; planned: number | null }[]>`
     SELECT week_start::text AS week, planned_days AS planned FROM training_weeks WHERE user_id = ${userId}`;
   return new Map(rows.map((r) => [r.week, r.planned]));
 }
 
-export async function keepPlannedDays(tx: TransactionSql, userId: string, weeks: readonly (readonly [week: string, planned: number])[]): Promise<void> {
+export async function keepPlannedDays(tx: TransactionSql, userId: string, weeks: readonly (readonly [week: string, planned: number | null])[]): Promise<void> {
   if (weeks.length === 0) return;
   await tx`
     INSERT INTO training_weeks (user_id, week_start, planned_days)
     SELECT ${userId}, t.week, t.planned
-    FROM unnest(${weeks.map(([week]) => week)}::date[], ${weeks.map(([, planned]) => planned)}::smallint[]) AS t(week, planned)
+    FROM jsonb_to_recordset(${tx.json(weeks.map(([week, planned]) => ({ week, planned })))}::jsonb) AS t(week date, planned smallint)
     ON CONFLICT (user_id, week_start) DO UPDATE SET planned_days = EXCLUDED.planned_days`;
+}
+
+/** These stages are had, and never told on the phone: what Safe mode pauses, and what the switch to new rules brings. */
+export async function markTold(sql: SqlOrTx, userId: string, codes: readonly string[] | null): Promise<void> {
+  await sql`
+    UPDATE user_achievements SET told_at = now()
+    WHERE user_id = ${userId} AND told_at IS NULL ${codes === null ? sql`` : sql`AND code = ANY(${[...codes]}::text[])`}`;
 }
 
 // ── Weekly challenges (ROADMAP 35b) ─────────────────────────────────────────
@@ -315,6 +342,15 @@ export async function listWeekPicks(sql: SqlOrTx, userId: string): Promise<WeekP
   return rows.map(toWeekPicks);
 }
 
+/** The week's challenges this workout could have finished: picked before it was saved, for a week it may be in. */
+export async function weekPicksBefore(sql: SqlOrTx, userId: string, workoutId: string, weekStarts: readonly string[]): Promise<WeekPicksRow[]> {
+  const rows = await sql<WeekPicksDbRow[]>`
+    SELECT c.week_start::text AS week_start, c.time_zone, c.codes, c.held_codes
+    FROM weekly_challenges c JOIN workouts own ON own.id = ${workoutId} AND own.user_id = c.user_id
+    WHERE c.user_id = ${userId} AND c.week_start = ANY(${[...weekStarts]}::date[]) AND c.created_at <= own.created_at`;
+  return rows.map(toWeekPicks);
+}
+
 /** Whether the camera scored any of the person's workouts from `since` up to `until`. */
 export async function usedCameraBetween(sql: SqlOrTx, userId: string, since: Date, until: Date): Promise<boolean> {
   const rows = await sql`
@@ -335,6 +371,12 @@ export interface WeekFactsRow {
   foodDays: number;
 }
 
+/** SQL: only the workouts, of a table named `w`, saved before this one, or up to and with it. */
+const savedUpTo = (sql: SqlOrTx, upTo: { workoutId: string; withIt: boolean } | undefined) =>
+  upTo === undefined
+    ? sql``
+    : sql`AND ((w.created_at, w.id) < (SELECT own.created_at, own.id FROM workouts own WHERE own.id = ${upTo.workoutId}) OR (${upTo.withIt} AND w.id = ${upTo.workoutId}))`;
+
 /** Each named week's facts from the person's own workouts that count, their sets, and their meals, bucketed by
  *  the Monday of the person's time zone. timeZone is a validated IANA name
  *  (safeTimeZone), bound as a value. A week with nothing in it is absent. */
@@ -343,6 +385,7 @@ export async function weekFacts(
   userId: string,
   timeZone: string,
   weekStarts: readonly string[],
+  upTo?: { workoutId: string; withIt: boolean },
 ): Promise<WeekFactsRow[]> {
   if (weekStarts.length === 0) return [];
   // A range the index can use: a day either side covers every time zone. Weeks inside it
@@ -361,14 +404,14 @@ export async function weekFacts(
            count(*) FILTER (WHERE avg_form_score >= 80) AS form80,
            count(*) FILTER (WHERE avg_form_score >= 90) AS form90
     FROM workouts w
-    WHERE user_id = ${userId} AND ${workoutCounts(sql)}
+    WHERE user_id = ${userId} AND ${workoutCounts(sql)} ${savedUpTo(sql, upTo)}
       AND started_at >= ${from} AND started_at < ${to}
     GROUP BY 1`;
   const families = await sql<{ week: string; families: string }[]>`
     SELECT date_trunc('week', s.started_at AT TIME ZONE ${timeZone})::date::text AS week,
            count(DISTINCT e.family) AS families
     FROM workout_sets s JOIN exercises e ON e.id = s.exercise_id JOIN workouts w ON w.id = s.workout_id
-    WHERE s.user_id = ${userId} AND ${workoutCounts(sql)}
+    WHERE s.user_id = ${userId} AND ${workoutCounts(sql)} ${savedUpTo(sql, upTo)}
       AND s.started_at >= ${from} AND s.started_at < ${to}
     GROUP BY 1`;
   const food = await sql<{ week: string; days: string }[]>`

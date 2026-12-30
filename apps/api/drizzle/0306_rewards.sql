@@ -2,9 +2,11 @@
 -- `streaks` counts weeks: `last_activity_date` becomes `last_week`, the Monday of the last week that counted or that a
 --   freeze covered. Its rows, and `user_xp`'s, are worked out from the person's own history, so the old ones are emptied and
 --   made again at the person's next read or save: "longest 12 days" never reads as 12 weeks. No badge is touched.
+-- `user_xp.worked_out_xp`: the total as the person's own history gives it, beside the total they have, which never falls by
+--   itself: a save adds what it earned, and a deletion takes what it had and nothing that was kept for them.
 -- A streak goal is in weeks: its days become weeks, rounded up.
 -- `training_weeks`: the training days a week the person had planned in each week they trained, so that a number changed
---   later never makes an old week perfect, or takes one away.
+--   later never makes an old week perfect, or takes one away. Null: they had answered no number yet.
 -- `gym_challenge_finishes`: who reached the number, or finished in the first three, of a business's challenge, written once
 --   after it ends; `gym_challenges.finishers_at` says when.
 -- Forward-only. Hand-written; its journal entry is part of this commit.
@@ -12,11 +14,12 @@ ALTER TABLE "streaks" RENAME COLUMN "last_activity_date" TO "last_week";--> stat
 DELETE FROM "streaks";--> statement-breakpoint
 ALTER TABLE "streaks" ADD CONSTRAINT "streaks_last_week_check" CHECK ("last_week" IS NULL OR extract(isodow FROM "last_week") = 1);--> statement-breakpoint
 DELETE FROM "user_xp";--> statement-breakpoint
+ALTER TABLE "user_xp" ADD COLUMN "worked_out_xp" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 UPDATE "user_goals" SET "target" = ceil("target" / 7.0)::int WHERE "kind" = 'streak' AND "target" IS NOT NULL;--> statement-breakpoint
 CREATE TABLE "training_weeks" (
   "user_id" uuid NOT NULL,
   "week_start" date NOT NULL,
-  "planned_days" smallint NOT NULL,
+  "planned_days" smallint,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT "training_weeks_pkey" PRIMARY KEY("user_id","week_start"),
   CONSTRAINT "training_weeks_monday_check" CHECK (extract(isodow FROM "week_start") = 1),

@@ -46,7 +46,7 @@ describe("a badge's words", () => {
     ["first_workout", 1, "Finish your first workout of 5 minutes or longer."],
     ["fifty_workouts", 50, "Finish 50 workouts of 5 minutes or longer."],
     ["streak_3", 3, "Train at least once a week, 3 weeks in a row."],
-    ["form_master", 5, "Finish 5 workouts with form 90 or higher."],
+    ["form_master", 5, "Finish 5 workouts of 5 minutes or longer with form 90 or higher."],
     ["macro_master", 7, "Hit your protein target on 7 days."],
   ])("%s says what it takes now (Kd's rules of 2026-12-23)", (code, target, takes) => {
     expect(shown(badge(code, { target })).takes).toBe(takes);

@@ -139,12 +139,14 @@ describe("the numbers' words", () => {
   });
 
   it("XP, the level and the streak", () => {
-    const why = (forWorkout: number, forForm: number, forWeek: number, forPerfectWeek: number, forBadges: number, badges = 0) =>
-      xpWhy({ forWorkout, forForm, forWeek, forPerfectWeek, forBadges, earned: 0, unpaid: null, view: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 } }, badges);
+    const why = (forWorkout: number, forForm: number, forWeek: number, forPerfectWeek: number, forBadges: number, badges = 0, challenges = 0) =>
+      xpWhy({ forWorkout, forForm, forWeek, forPerfectWeek, forChallenges: 150 * challenges, challenges, forBadges, earned: 0, unpaid: null, view: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 } }, badges);
     expect(why(50, 0, 30, 0, 0)).toBe("50 for the workout · 30 for the week");
     expect(why(50, 0, 0, 0, 0)).toBe("50 for the workout");
     expect(why(50, 20, 0, 100, 50, 1)).toBe("50 for the workout · 20 for form · 100 for a perfect week · 50 for a badge");
     expect(why(50, 50, 30, 100, 1_150, 4)).toBe("50 for the workout · 50 for form · 30 for the week · 100 for a perfect week · 1,150 for 4 badges");
+    expect(why(50, 0, 0, 0, 50, 1, 1)).toBe("50 for the workout · 150 for a weekly challenge · 50 for a badge");
+    expect(why(50, 0, 0, 0, 0, 0, 2)).toBe("50 for the workout · 300 for 2 weekly challenges");
     // A third workout in a day earns nothing itself, and can still move a badge up.
     expect(why(0, 0, 0, 0, 0)).toBe("");
     expect(why(0, 0, 0, 0, 100, 1)).toBe("100 for a badge");

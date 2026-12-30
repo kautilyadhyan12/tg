@@ -120,6 +120,12 @@ export const badgeXpForCodes = (codes: readonly string[]): number =>
  *  challenges are not. A stage already held stays held. */
 const paused = (badge: BadgeKey, safeMode: boolean): boolean => safeMode && badge === "calories";
 
+/** Whether the person is shown a stage they hold: not one Safe mode pauses, which is back once it is off. */
+export function stageShown(code: string, safeMode: boolean): boolean {
+  const stage = badgeStage(code);
+  return stage === null || !paused(stage.badge, safeMode);
+}
+
 /** The stages these figures reach. */
 export function reachedCodes(stats: BadgeStats, safeMode: boolean): string[] {
   return STAGES.filter((s) => !paused(s.badge, safeMode) && (stats[RULES[s.badge].stat] ?? 0) >= s.gte).map((s) => s.code);

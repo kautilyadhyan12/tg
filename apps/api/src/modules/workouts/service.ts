@@ -308,7 +308,7 @@ export async function getWorkoutSummary(
     currentStreak: me.streak.current,
     currentLevel: me.xp.level,
     currentXp: me.xp.total,
-    xpEarned: earned.forWorkout + earned.forForm + earned.forWeek + earned.forPerfectWeek,
+    xpEarned: earned.forWorkout + earned.forForm + earned.forWeek + earned.forPerfectWeek + earned.forChallenges,
     personalRecords: personalRecordsFor(workout.id, {
       maxKcalWorkoutId: records.maxKcalWorkout?.workoutId ?? null,
       longestWorkoutId: records.longestWorkout?.workoutId ?? null,

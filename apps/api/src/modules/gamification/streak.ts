@@ -78,6 +78,10 @@ function recordWeek(state: StreakState, week: string): StreakState {
  *  server late fills its week, and a streak that looked lost comes back. */
 export const replayDays = (days: readonly string[]): StreakState => weeksOf(days).reduce(recordWeek, EMPTY_STREAK);
 
+/** The stored streak with the weeks trained since added to it. */
+const carriedOn = (stored: StreakState, weeks: readonly string[]): StreakState =>
+  stored.lastWeek === null ? EMPTY_STREAK : weeks.filter((week) => week > (stored.lastWeek ?? "")).reduce(recordWeek, stored);
+
 export interface StreakNow {
   state: StreakState;
   /** This week counts already. */
@@ -86,12 +90,17 @@ export interface StreakNow {
   freezeLastWeek: boolean;
 }
 
-/** The streak as it stands on `today`. */
-export function streakOn(days: readonly string[], today: string): StreakNow {
+/** The streak as it stands on `today`. `stored`: the one the person has been shown, unless some training was deleted. It is
+ *  kept, and carried on, where the whole history would now give less: a workout that arrives late for an old week can have a
+ *  freeze spent earlier than it was, and nobody's running streak ends because they trained more. */
+export function streakOn(days: readonly string[], today: string, stored: StreakState = EMPTY_STREAK): StreakNow {
   const thisWeek = mondayOf(today);
   const lastWeek = addDays(thisWeek, -7);
   const weeks = new Set(weeksOf(days));
-  const state = reconcile(replayDays(days), thisWeek);
+  const [replayed, kept] = [reconcile(replayDays(days), thisWeek), reconcile(carriedOn(stored, [...weeks].sort()), thisWeek)];
+  const keptIsMore = kept.current > replayed.current || (kept.current === replayed.current && kept.freezesAvailable > replayed.freezesAvailable);
+  const longest = Math.max(replayed.longest, kept.longest);
+  const state = { ...(keptIsMore ? kept : replayed), longest };
   const counts = weeks.has(thisWeek);
   return { state, thisWeek: counts, freezeLastWeek: !weeks.has(lastWeek) && state.current > (counts ? 1 : 0) };
 }

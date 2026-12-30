@@ -2095,8 +2095,11 @@ export async function patchMeal(
     await keepTodaysTargets(deps, userId, row.takenAt);
     // A meal moved to another day can finish or undo a week's food challenge (35b); one whose foods
     // changed can reach the day's protein target (Macro Master, 35c-iii).
-    // Moved to another day, it may have left a day with no food.
-    if (input.takenAt !== undefined || items !== undefined) await awardMealBadges(deps, userId, true);
+    // Moved to another day, it may have left a day with no food: only then can anything be taken back.
+    if (input.takenAt !== undefined || items !== undefined) {
+      const zone = safeTimeZone((await getUserSyncContext(deps.sql, userId)).timezone);
+      await awardMealBadges(deps, userId, dayInTz(before.takenAt, zone) !== dayInTz(row.takenAt, zone));
+    }
     return asMeal(row);
   } catch (err) {
     const changed = err instanceof repo.MealChangedError || (err instanceof NutritionError && err.code === "meal_changed");

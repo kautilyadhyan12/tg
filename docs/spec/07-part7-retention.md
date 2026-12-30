@@ -119,21 +119,25 @@ and parked.
 - **The server works everything out** from what it holds already, in one step under one lock for the person (`settle`), at every
   save and every read of the person's rewards, so no two screens differ and a save sent twice changes nothing.
 - **Nothing earned is taken away.** A badge stage held stays held. The total falls only when something is deleted (the person's
-  own run or meal, a watch's workout, a visit staff remove): never by a time zone changed, a gym left, other days planned or a
-  day's new food target.
+  own run or meal, a watch's workout, a visit staff remove; or a meal moved to another day), and then by what their history lost with
+  it: never by a time zone changed, a gym left, other days planned, a meal's foods corrected or a day's new food target.
+- **What a workout is told is what the total gained when it was saved**: a week's points go to whatever was saved first, not to
+  what was done first.
 
 ### 3.2 The streak, in weeks
 
 Monday to Sunday. A week counts with one training day, so a rest day never breaks anything, and this week is open until Sunday
 ends. **A freeze** covers one missed week by itself, adding nothing to the streak; one is earned for every 4 weeks kept, two can
 be held, none is ever sold. Two weeks missed with one freeze ends the streak and keeps the freeze. The longest is shown for
-ever. A workout that reaches the server late fills its week, and a streak that looked lost comes back.
+ever. A workout that reaches the server late fills its week, and a streak that looked lost comes back; it never ends a streak that
+is running (a freeze would have been spent earlier). Only training deleted has the streak worked out afresh.
 
 ### 3.3 The perfect week and the month
 
 - **A perfect week**: training on as many days as the person planned in setup (`trainingDays`), and never more than 6, so nobody
   is paid for having no rest day. Each week keeps the number planned when it was trained (`training_weeks`); this week follows
-  the answer until it is perfect. A number changed later makes no old week perfect and takes none away.
+  the answer until it is perfect. A number changed later makes no old week perfect and takes none away, and a week trained before
+  any number was answered is never judged.
 - **The Month Badge**: a calendar month with 12 training days or more, earned afresh every month.
 
 ### 3.4 Badges
@@ -163,14 +167,15 @@ ever. A workout that reaches the server late fills its week, and a streak that l
 | Month Badge | months earned | 1 | 3 | 6 | 12 |
 
 The last three gym badges are listed only for a member of a business, or somebody who holds a stage of one. In Safe mode
-Calories Burned is neither shown nor given. Another member sees only the training badges Kd named on 2026-11-01 (Workouts, Week
+Calories Burned is neither shown (on any page, or on the phone) nor given; a stage held is still counted, and is back once Safe mode
+is off. Another member sees only the training badges Kd named on 2026-11-01 (Workouts, Week
 Streak, Perfect Form, Form Master, Variety, Early Bird, Night Owl); every other badge is the person's own until it is put on that
 list. Nothing is given for weighing in, losing weight or eating less.
 
 **A business's challenge is finished** by whoever reached its number, or, where the most (or the lowest) wins, by the first three
 places as members see the board, ties included; in teams, by the people who did something for a team that reached the number or
 came first. It is written once (`gym_challenge_finishes`), a day after the challenge ends where the app counts and three days
-after where staff type the numbers. Somebody hidden from the boards has the place they would have; staff have none.
+after where staff type the numbers, for those who were members when its last day ended. Somebody hidden from the boards has the place they would have; staff have none.
 
 ### 3.5 Points (XP)
 
@@ -185,7 +190,7 @@ for training on all seven days: six is the most.
 - **The streak reminder** goes once, on Saturday at 7 pm on their clock, when a streak of 2 weeks or more has no training yet
   this week; not if they opened the app after 5 pm, never in Safe mode. With a freeze held it says the freeze keeps the streak.
 - **A badge** had for the first time is "New badge"; a later stage is "Badge upgraded. Workouts is now Gold."
-- After a workout, Results says what each part earned, or why the workout itself earned nothing (a third that day, or under 5
+- After a workout, Results says what each part earned (a weekly challenge it finished too), or why the workout itself earned nothing (a third that day, or under 5
   minutes).
 - **Banned where a streak has ended:** any paywall, any freeze for sale (Doctrine 3).
 

@@ -2445,7 +2445,7 @@ describe("doing a workout (64a-ii)", () => {
     kcalPoint: 118,
     weightKg: 82,
     effort: null,
-    xp: { earned: 80, forWorkout: 50, forForm: 0, forWeek: 30, forPerfectWeek: 0, forBadges: 0, unpaid: null, view: { total: 532, level: 3, xpInLevel: 184, xpForNext: 374, progressPct: 49.2, nextLevelAt: 722 } },
+    xp: { earned: 80, forWorkout: 50, forForm: 0, forWeek: 30, forPerfectWeek: 0, forChallenges: 0, challenges: 0, forBadges: 0, unpaid: null, view: { total: 532, level: 3, xpInLevel: 184, xpForNext: 374, progressPct: 49.2, nextLevelAt: 722 } },
     badges: [],
     streak: { weeks: 5, thisWeek: true },
     records: [{ exercise: "squat", exerciseName: "Squat", measuredIn: "reps", kind: "most_reps", position: 0, value: 2 }],
@@ -2582,7 +2582,7 @@ describe("doing a workout (64a-ii)", () => {
   });
 
   it.each([
-    ["two_today", "You’ve earned XP for two workouts today. This one still counts for your badges and records."],
+    ["two_today", "You’ve earned XP for two workouts that day. This one still counts for your badges and records."],
     ["short", "Workouts earn XP from 5 minutes. This one is saved in your History."],
   ])("after it, a workout that earned nothing (%s) says why", async (unpaid, words) => {
     await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { xp: { ...afterOf(id).xp, earned: 0, forWorkout: 0, forWeek: 0, unpaid } }) })).ask);

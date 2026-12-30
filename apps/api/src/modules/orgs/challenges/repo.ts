@@ -141,6 +141,14 @@ export async function dueForFinishers(sql: SqlOrTx, now: Date, after: { app: num
   return rows.map((r) => ({ gymId: r.gym_id, challengeId: r.id }));
 }
 
+/** The moment a day ends on the gym's own clock. */
+export async function endOfDay(sql: SqlOrTx, day: string, timezone: string): Promise<Date> {
+  const rows = await sql<{ at: Date }[]>`SELECT (${day}::date + 1)::timestamp AT TIME ZONE ${timezone} AS at`;
+  const at = rows[0]?.at;
+  if (at === undefined) throw new Error("a day that does not end");
+  return at;
+}
+
 /** Writes a challenge's finishers once: null where another run already has, or it was cancelled meanwhile. */
 export async function writeFinishers(tx: TransactionSql, gymId: string, challengeId: string, userIds: readonly string[], now: Date): Promise<string[] | null> {
   const mine = await tx`

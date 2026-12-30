@@ -5,8 +5,7 @@
 import pino from "pino";
 import postgres from "postgres";
 import { z } from "zod";
-import { writeChallengeFinishers } from "../src/modules/orgs/challenges/finishers.js";
-import { postChallengeResults } from "../src/modules/orgs/challenges/resultPosts.js";
+import { runChallengeResults } from "../src/modules/orgs/challenges/resultsJob.js";
 
 const env = z.object({ DATABASE_URL: z.url(), LOG_LEVEL: z.string().optional() }).safeParse(process.env);
 if (!env.success) {
@@ -18,7 +17,7 @@ const log = pino({ level: env.data.LOG_LEVEL ?? "info" });
 const sql = postgres(env.data.DATABASE_URL, { prepare: false, max: 2 });
 
 try {
-  const result = { ...(await postChallengeResults({ sql, log })), finishers: await writeChallengeFinishers({ sql, log, now: () => new Date() }) };
+  const result = await runChallengeResults({ sql, log, now: () => new Date() });
   log.info(result, "challenge results finished");
   await sql.end();
   process.exit(0);

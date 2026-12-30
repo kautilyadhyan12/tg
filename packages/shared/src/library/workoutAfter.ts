@@ -62,7 +62,7 @@ export const workoutAfterSchema = z.object({
   /** The stars as the server holds them; null for none. */
   effort: z.number().int().min(1).max(5).nullable(),
   xp: z.object({
-    /** What this workout earned: the five below together. */
+    /** What this workout earned: the six below together. */
     earned: z.number().int(),
     /** Finishing the workout, its form apart. */
     forWorkout: z.number().int(),
@@ -72,9 +72,12 @@ export const workoutAfterSchema = z.object({
     forWeek: z.number().int(),
     /** The workout that made its week a perfect one: every day the person planned; 0 otherwise. */
     forPerfectWeek: z.number().int(),
+    /** The weekly challenges this workout finished, and how many. */
+    forChallenges: z.number().int(),
+    challenges: z.number().int().nonnegative(),
     /** The badge stages this workout's save awarded. */
     forBadges: z.number().int(),
-    /** Why the workout itself earned nothing: two others that day already had, or it was under 5 minutes. */
+    /** Why the workout itself earned nothing: two others of its day already had, or it was under 5 minutes. */
     unpaid: z.enum(["two_today", "short"]).nullable(),
     /** The person's level now. */
     view: xpViewSchema,

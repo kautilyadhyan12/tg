@@ -154,11 +154,12 @@ export async function findAccountByEmail(sql: Sql, email: string): Promise<{ id:
  *  of the history (`recordTypedWeight`). NO KEY UPDATE for the reason
  *  `patchOnboarding` records: plain FOR UPDATE would make every foreign-key
  *  check on this person (a meal, a workout, a weigh-in) wait behind the save. */
-/** What a gym shows of a person, as it was before a save: read under the save's own lock, so two
+/** What a gym shows of a person, and their time zone, as they were before a save: read under the save's own lock, so two
  *  saves at once each compare with what the other left. */
 export interface ShownBefore {
   displayName: string;
   leaderboardOptOut: boolean;
+  timezone: string | null;
 }
 
 export async function updateProfile(
@@ -168,12 +169,12 @@ export async function updateProfile(
   onBefore?: (before: ShownBefore) => void,
 ): Promise<ProfileRow | null> {
   return await sql.begin(async (tx) => {
-    const prevRows = await tx<{ id: string; display_name: string; leaderboard_opt_out: boolean; push_badges: boolean }[]>`
-      SELECT id, display_name, leaderboard_opt_out, push_badges FROM users
+    const prevRows = await tx<{ id: string; display_name: string; leaderboard_opt_out: boolean; push_badges: boolean; timezone: string | null }[]>`
+      SELECT id, display_name, leaderboard_opt_out, push_badges, timezone FROM users
       WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
     const prev = prevRows[0];
     if (prev === undefined) return null;
-    onBefore?.({ displayName: prev.display_name, leaderboardOptOut: prev.leaderboard_opt_out });
+    onBefore?.({ displayName: prev.display_name, leaderboardOptOut: prev.leaderboard_opt_out, timezone: prev.timezone });
 
     // Fixed field→column map; only keys PRESENT in the parsed patch are set.
     const cols: Record<string, string | number | boolean | null> = {};
