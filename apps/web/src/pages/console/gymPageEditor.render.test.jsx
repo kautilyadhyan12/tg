@@ -890,6 +890,39 @@ describe('Save for later while answering the questions (33f-ii)', () => {
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
   });
 
+  it('a suggestion they never touched is nothing to lose: leaving asks nothing, on coming back and after Carry on', async () => {
+    const held = server(NEW_PAGE);
+    drawPage();
+    await toAbout();
+    press('Save for later');
+    await screen.findByText('Your answers are saved');
+    press('Carry on');
+    expect(screen.getByLabelText('About us').value).toMatch(/^We provide a well-equipped training environment/);
+    // Saved again with nothing new: the suggestion is still the app's, not theirs.
+    press('Save for later');
+    await screen.findByText('Your answers are saved');
+    press('Carry on');
+    leave();
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    cleanup();
+
+    drawPage();
+    await screen.findByText('Question 4 of 14');
+    expect(screen.getByLabelText('About us').value).toMatch(/^We provide a well-equipped training environment/);
+    leave();
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    cleanup();
+
+    // Nor does it go on the website with See my website.
+    drawPage();
+    await screen.findByText('Question 4 of 14');
+    press('See my website');
+    expect(within(frame()).queryByText(/^We provide a well-equipped training environment/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel changes' })).toBeNull();
+    expect(held.now()).toMatchObject({ shown: false, about: '' });
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+  });
+
   it('Leave without saving keeps nothing: coming back starts at the beginning', async () => {
     server(NEW_PAGE);
     drawPage();

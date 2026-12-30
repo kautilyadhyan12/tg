@@ -24,7 +24,8 @@ const SMALL = 'c-btn c-btn-s c-btn-sm';
 /** How close to the limit a note is before the box says how many characters are left. */
 const NEAR_LIMIT = 200;
 
-export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone = null }) {
+/** `onTyping`: told whether the note box holds words not saved yet, so the page can ask before it is left. */
+export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone = null, onTyping }) {
   const [state, setState] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -32,6 +33,11 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
   /** What was refused, and in which box: { box: 'tags' | 'notes', text }. */
   const [refusal, setRefusal] = useState(null);
   const [draft, setDraft] = useState('');
+  const typing = draft.trim() !== '';
+  useEffect(() => {
+    onTyping?.(typing);
+    return () => onTyping?.(false);
+  }, [onTyping, typing]);
   /** The key of the note being typed: the same press sent twice is one note. */
   const [requestKey, setRequestKey] = useState(newRequestKey);
   const [deleting, setDeleting] = useState(null);

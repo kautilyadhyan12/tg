@@ -4,7 +4,7 @@
 // was opened from, and the browser's Back closes it.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { giveHeldMembership, heldMembershipView, memberListEntryDetailSchema, memberListViewSchema } from '@app/shared';
 import { heldAnswer } from './billingFixture';
@@ -24,7 +24,13 @@ vi.mock('./MemberMemberships', () => ({
     return <section data-testid="held-memberships">Memberships</section>;
   },
 }));
-vi.mock('./MemberNotes', () => ({ default: () => <section data-testid="member-notes">Notes</section> }));
+vi.mock('./MemberNotes', () => ({
+  default: ({ onTyping }) => (
+    <section data-testid="member-notes">
+      <textarea aria-label="A note" onChange={(e) => onTyping?.(e.target.value !== '')} />
+    </section>
+  ),
+}));
 vi.mock('./MemberPayer', () => ({
   default: ({ onChanged }) => (
     <section data-testid="who-pays">
@@ -342,6 +348,61 @@ describe('in the console', () => {
     expect(name.value).toBe('Ada Byron');
     fireEvent.click(asked.getByRole('button', { name: 'Close without saving' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a note typed and not saved is asked about first, whichever way the page is left (33f-ii)', () => {
+    const type = async (value = 'Prefers mornings') => fireEvent.change(await screen.findByLabelText('A note'), { target: { value } });
+    const box = () => within(screen.getByRole('alertdialog', { name: "Leave Ada Lovelace's page?" }));
+    const ways = [
+      ["the menu's line", () => fireEvent.click(screen.getByRole('button', { name: "The menu's line" }))],
+      ['its own way back', () => fireEvent.click(screen.getByTestId('person-back'))],
+      ["the browser's Back", () => act(() => {
+        window.history.replaceState({ idx: 0 }, '');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      })],
+    ];
+    it.each(ways)('%s', async (_way, leave) => {
+      drawShell();
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      leave();
+      expect(box().getByText("The note you typed isn't saved. If you leave now, it will be lost.")).toBeTruthy();
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(box().getByRole('button', { name: 'Stay here' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(screen.getByLabelText('A note').value).toBe('Prefers mornings');
+      leave();
+      fireEvent.click(box().getByRole('button', { name: 'Leave without saving' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(ways)('%s asks nothing once it is saved or cleared', async (_way, leave) => {
+      drawShell();
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      await type('');
+      leave();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('a link to another page', async () => {
+      render(
+        <MemoryRouter initialEntries={['/members']}>
+          <Link to="/leads">Leads</Link>
+          <Routes>
+            <Route path="/members" element={<Shell />} />
+            <Route path="/leads" element={<p>The Leads page</p>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
+      expect(screen.queryByText('The Leads page')).toBeNull();
+      fireEvent.click(box().getByRole('button', { name: 'Leave without saving' }));
+      expect(await screen.findByText('The Leads page')).toBeTruthy();
+    });
   });
 
   it("the browser's Back closes it", async () => {

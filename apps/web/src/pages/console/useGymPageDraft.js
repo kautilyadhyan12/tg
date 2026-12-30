@@ -172,7 +172,11 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
     if (busy || page === null) return { ok: false, error: null, draft };
-    if (!pageChanged(draft, page)) return { ok: true, error: null, draft };
+    if (!pageChanged(draft, page)) {
+      // Nothing new to send; the draft is what was asked to be kept, so a suggestion left out of it is not taken as theirs.
+      setDraft(draft);
+      return { ok: true, error: null, draft };
+    }
     // Read on the business's day as it is now: an offer whose last day passed at midnight, after the page was last drawn,
     // holds Save, and the bar says which box (the page drawn again).
     if (Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) {

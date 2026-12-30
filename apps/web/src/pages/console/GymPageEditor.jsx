@@ -122,6 +122,14 @@ const QUESTIONS = [
   { key: 'look', part: 'top', title: 'Pick a look', line: 'How your website looks, and its colour. You can change both at any time.', fields: ['look', 'colour', 'photos'] },
 ];
 
+/** The same words, photos or ticks, though the page was read again since. */
+const sameAnswer = (a, b) => {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => sameAnswer(a[key], b[key]));
+};
+
 // WHERE THEY STOPPED ANSWERING (33f-ii): the answers saved with Save for later are the website's own, on the server; the question
 // they stopped on is kept by this browser, for this person, and is where Your website opens next.
 const stoppedKey = (gymId) => `website_question_${gymId}`;
@@ -238,7 +246,7 @@ function Website({ org }) {
   };
   /** What a save made at a question keeps: everything on screen, but for a suggestion they have not touched, which is still the
    *  app's words and not theirs. It is offered again when they come back. */
-  const untouched = question !== null && began !== null && began.step === step && question.fields.every((field) => draft[field] === began.filled[field]);
+  const untouched = question !== null && began !== null && began.step === step && question.fields.every((field) => sameAnswer(draft[field], began.filled[field]));
   const keeping = untouched ? withoutAnswer() : draft;
   const losing = mayChange && page !== null && pageChanged(keeping, page);
   /** The part holding a box that cannot be saved as typed, or null. */
@@ -652,7 +660,7 @@ function Website({ org }) {
     panel = (
       <div className="flex flex-col gap-4" data-testid="page-saved-for-later">
         <h1 className="c-h1">Your answers are saved</h1>
-        <p className="c-sub">{`Nobody sees your website until you press Publish. Next time on this computer, you go on from question ${step + 1}, ${title}.`}</p>
+        <p className="c-sub">{`Nobody sees your website until you press Publish. Next time on this device, you go on from question ${step + 1}, ${title}.`}</p>
         <div className="flex flex-wrap gap-3 pt-2">
           <button type="button" onClick={() => goStep(step)} className="c-btn c-btn-p c-btn-lg">
             Carry on
