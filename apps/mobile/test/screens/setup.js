@@ -238,7 +238,7 @@ jest.mock("expo-camera", () => {
   const { createElement, forwardRef, useCallback, useEffect, useImperativeHandle, useState } = require("react");
   const { View } = require("react-native");
   const granted = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
-  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false, held: null };
+  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false, held: null, box: null };
   const CameraView = forwardRef(function CameraView(props, ref) {
     useImperativeHandle(ref, () => ({
       takePictureAsync: () => {
@@ -277,9 +277,13 @@ jest.mock("expo-camera", () => {
     }, []);
     const ask = useCallback(() => {
       camera.asked += 1;
-      camera.permission = camera.afterAsk;
-      setNow(camera.afterAsk);
-      return Promise.resolve(camera.afterAsk);
+      const answer = () => {
+        camera.permission = camera.afterAsk;
+        setNow(camera.afterAsk);
+        return camera.afterAsk;
+      };
+      // The phone's box stays up until the test lets it go (`box`).
+      return camera.box === null ? Promise.resolve(answer()) : camera.box.then(answer);
     }, []);
     const read = useCallback(() => {
       setNow(camera.permission);
@@ -335,8 +339,9 @@ jest.mock("expo-media-library", () => {
   };
 });
 jest.mock("expo-image-manipulator", () => {
-  // `base64`: what the drawing gives back (`queue`, where set, first); `sizes`: each size it was asked to draw; `saves`: how it was asked to save.
-  const drawing = { base64: "", queue: [], sizes: [], crops: [], saves: [], fails: false };
+  // `base64`: what the drawing gives back (`queue`, where set, first); `sizes`: each size it was asked to draw; `saves`: how it was asked to save;
+  // `held`: a drawing the phone takes its time over, until the test lets it go.
+  const drawing = { base64: "", queue: [], sizes: [], crops: [], saves: [], fails: false, held: null };
   const image = (size) => ({
     width: size.width,
     height: size.height,
@@ -344,7 +349,8 @@ jest.mock("expo-image-manipulator", () => {
       drawing.saves.push({ format: options?.format, compress: options?.compress });
       if (drawing.fails) return Promise.reject(new Error("drawing"));
       const base64 = drawing.queue.shift() ?? drawing.base64;
-      return Promise.resolve({ uri: "file:///cache/small.jpg", ...size, ...(options?.base64 ? { base64 } : {}) });
+      const drawn = { uri: "file:///cache/small.jpg", ...size, ...(options?.base64 ? { base64 } : {}) };
+      return drawing.held === null ? Promise.resolve(drawn) : drawing.held.then(() => drawn);
     },
   });
   const manipulate = (source) => {

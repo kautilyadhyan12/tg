@@ -22,6 +22,7 @@ import { FakePaddle, paddleId } from "./fakePaddle.js";
 import { confirmOwnerOf } from "./confirmOwner.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -104,6 +105,7 @@ d("a business's free trial: 15 days, up to its biggest size, 5 photo scans each 
     const reg = await send("POST", "/v1/auth/register", {}, { email, password: PASSWORD, displayName: name });
     expect(reg.statusCode, reg.body).toBe(201);
     const login = await send("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
+    await allowAiPhotosByEmail(sql, email);
     expect(login.statusCode, login.body).toBe(200);
     return { id: reg.json<{ userId: string }>().userId, email, cookies: Object.fromEntries(login.cookies.map((c) => [c.name, c.value])) };
   };

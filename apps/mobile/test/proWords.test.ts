@@ -79,13 +79,27 @@ describe("Settings' Subscription part", () => {
       },
     ],
     [
-      "paying for themselves and a member of a business: their own plan, which only they can cancel",
+      "paying for themselves and a member of a business: their own plan, which only they can cancel, and that the business includes it (41n)",
       view(own(), ["Iron Temple"]),
-      { plan: "KWAZO Pro · Yearly", date: { label: "Renews", value: "13 Dec 2027" }, problem: null, note: null, action: { kind: "manage", label: "Manage in Google Play", url: PLAY } },
+      { plan: "KWAZO Pro · Yearly", date: { label: "Renews", value: "13 Dec 2027" }, problem: null, note: "Iron Temple includes KWAZO for its members. Your own plan renews until you cancel it.", action: { kind: "manage", label: "Manage in Google Play", url: PLAY } },
     ],
     ["no end date", view(own({ periodEnd: null })), { plan: "KWAZO Pro · Yearly", date: null, problem: null, note: null, action: { kind: "manage", label: "Manage in Google Play", url: PLAY } }],
   ])("%s", (_name, v, expected) => {
     expect(subscriptionLines(v)).toEqual(expected);
+  });
+
+  it("the line about a business that includes it: two, three, bought elsewhere, a payment not taken; never for a plan already cancelled or a business whose own may end", () => {
+    const note = (v: SubscriptionView) => subscriptionLines(v).note;
+    const RENEWS = "Your own plan renews until you cancel it.";
+    expect(note(view(own(), ["Iron Temple", "FitHub"]))).toBe(`Iron Temple and FitHub include KWAZO for their members. ${RENEWS}`);
+    expect(note(view(own(), ["Iron Temple", "FitHub", "Yoga Loft"]))).toBe(`Iron Temple and 2 more include KWAZO for their members. ${RENEWS}`);
+    expect(note(view(own({ from: "elsewhere" }), ["Iron Temple"]))).toBe(`Iron Temple includes KWAZO for its members. ${RENEWS} Managed where you bought it.`);
+    expect(note(view(own({ status: "past_due" }), ["Iron Temple"]))).toBe(`Iron Temple includes KWAZO for its members. ${RENEWS}`);
+    expect(note(view(own({ renews: false }), ["Iron Temple"]))).toBeNull();
+    const [iron, fit] = view(own(), ["Iron Temple", "FitHub"]).businesses;
+    if (iron === undefined || fit === undefined) throw new Error("two businesses");
+    expect(note({ own: own(), businesses: [{ ...iron, mayEnd: true }] })).toBeNull();
+    expect(note({ own: own(), businesses: [{ ...iron, mayEnd: true }, fit] })).toBe(`FitHub includes KWAZO for its members. ${RENEWS}`);
   });
 
   it("a business's member is never told about KWAZO Pro, nor about scans (Kd, 2026-12-13)", () => {

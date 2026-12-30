@@ -8,6 +8,7 @@ import { createIoRedis, createMemoryRedis, type RedisLike } from "../src/redis.j
 import type { VisionProvider, VisionResult } from "../src/modules/nutrition/vision.adapter.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 // A meal saved under the phone's own id (ROADMAP 32a): the same meal sent twice is
 // kept once, and an id that is somebody else's meal reads and changes nothing.
@@ -83,6 +84,7 @@ d("a meal saved under the phone's own id (real Postgres)", () => {
     const reg = await inject("POST", "/v1/auth/register", "", { email, password: PASSWORD, displayName: "P32a Fixture" });
     if (reg.statusCode !== 201) throw new Error(reg.body);
     const login = await inject("POST", "/v1/auth/login", "", { email, password: PASSWORD });
+    await allowAiPhotosByEmail(sql, email);
     return { userId: reg.json<{ userId: string }>().userId, access: login.cookies.find((c) => c.name === "accessToken")?.value ?? "" };
   }
   const mine = `(SELECT id FROM users WHERE email LIKE 'p32a-%@example.com')`;

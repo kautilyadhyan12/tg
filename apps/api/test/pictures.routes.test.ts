@@ -31,6 +31,7 @@ import { removePhotosUnder18 } from "../src/modules/orgs/pictures/service.js";
 import { removeLeftovers } from "../src/modules/orgs/posts/photoFiles.js";
 import { purgeDueUsers, purgeUser } from "../src/modules/privacy/purge.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 import { PHOTOS_FINE } from "./photosFine.js";
@@ -111,6 +112,7 @@ d("people's own pictures (real Postgres, real disk)", () => {
     expect(reg.statusCode).toBe(201);
     const { userId } = JSON.parse(reg.body) as { userId: string };
     await proveAddress(sql, email);
+    await allowAiPhotosByEmail(sql, email);
     const login = await inject("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
     await sql`UPDATE users SET date_of_birth = ${dateOfBirth} WHERE id = ${userId}`;
     return { userId, email, cookies: cookieMap(login) };

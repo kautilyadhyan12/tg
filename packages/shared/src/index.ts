@@ -54,6 +54,7 @@ export * from "./orgs.js";
 export * from "./orgWords.js";
 export * from "./plan.js";
 export * from "./health.js";
+export * from "./aiPhotos.js";
 export * from "./appAge.js";
 export * from "./businessCountry.js";
 export * from "./onboarding.js";

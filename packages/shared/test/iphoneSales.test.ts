@@ -1,17 +1,11 @@
 // WHAT THE IPHONE APP DOES NOT SELL: the rule, over every class of case (ROADMAP Stage 5 item 41l-ii; `iphoneSales.ts`).
 // A membership type books what the booking rule lets it book (`pickCover`): a gym-floor membership the open-gym class
 // types alone, any other every class type or the ones it names. It is kept out of the iPhone app where one of those has an
-// online class on the timetable, at a business outside the United States. The expected answers are written out case by
+// online class on the timetable, in every country (41n). The expected answers are written out case by
 // case from Apple's rule and the booking rule's words. The routes' own test (`apps/api/test/iphoneSales.routes.test.ts`)
 // runs it on a real timetable, and checks it line by line against the real booking route (round one).
 import { describe, expect, it } from "vitest";
-import {
-  SQUARE_COUNTRIES,
-  booksAnOnlineClass,
-  iphoneKeepsOnlineOut,
-  type ClassCover,
-  type OnlineClassType,
-} from "../src/index.js";
+import { booksAnOnlineClass, type ClassCover, type OnlineClassType } from "../src/index.js";
 
 const YOGA = "00000000-0000-4000-8000-00000000000a";
 const SPIN = "00000000-0000-4000-8000-00000000000b";
@@ -47,15 +41,5 @@ const CASES: [string, ClassCover, OnlineClassType[], boolean][] = [
 describe("booksAnOnlineClass", () => {
   it.each(CASES)("%s", (_name, cover, online, kept) => {
     expect(booksAnOnlineClass(cover, online)).toBe(kept);
-  });
-});
-
-describe("iphoneKeepsOnlineOut", () => {
-  it("only the United States lets the app sell what books an online class, of every country Square takes payments in", () => {
-    expect(Object.fromEntries(SQUARE_COUNTRIES.map((c) => [c, iphoneKeepsOnlineOut(c)]))).toEqual({ US: false, CA: true, GB: true, IE: true, FR: true, ES: true, AU: true, JP: true });
-  });
-  it("India (Razorpay, when it comes) and a business with no country are kept out too", () => {
-    expect(iphoneKeepsOnlineOut("IN")).toBe(true);
-    expect(iphoneKeepsOnlineOut(null)).toBe(true);
   });
 });

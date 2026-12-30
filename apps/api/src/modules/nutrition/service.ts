@@ -12,6 +12,8 @@ import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
 import {
+  AI_PHOTOS_NOT_AGREED,
+  AI_PHOTOS_WORDS,
   DIET_LABEL_CAUTION,
   FOOD_ALLERGY_CAUTION,
   MAX_ITEM_GRAMS,
@@ -53,6 +55,7 @@ import { onMealLogged } from "../gamification/service.js";
 import { proFeaturesOf } from "../entitlements/service.js";
 import { refundUse, type CountedUse } from "../quotas/service.js";
 import { dayInTz, hourInTz, safeTimeZone } from "../gamification/streak.js";
+import { aiPhotosAllowed } from "../users/repo.js";
 import { getUserFoodAnswers, getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { AFTER_WORKOUT_MS, LEAST_MEAL_KCAL, regionOf, suggestAfterWorkout, suggestMeals, type AfterWorkoutIdea, type DayNumbers } from "./suggest.js";
 import { ownTargetsHeld, targetsFromPlan } from "./targets.js";
@@ -114,8 +117,8 @@ export class ScanFailedError extends NutritionError {
   constructor(
     readonly retakeToken: string | null,
     message: string,
-    statusCode: 422 | 503 = 422,
-    code: "retake_required" | "label_no_weight" | "scanner_unavailable" | "nutrition_unavailable" = "retake_required",
+    statusCode: 403 | 422 | 503 = 422,
+    code: "retake_required" | "label_no_weight" | "scanner_unavailable" | "nutrition_unavailable" | typeof AI_PHOTOS_NOT_AGREED = "retake_required",
   ) {
     super(statusCode, code, message);
     this.name = "ScanFailedError";
@@ -251,6 +254,13 @@ async function giveBack(deps: NutritionDeps, userId: string, paidWith: ScanPaidW
     deps.log.warn({ event: "nutrition.scan_refund_failed", userId }, "a failed scan could not be given back");
   }
   return null;
+}
+
+/** Asked again as a photo is about to go to OpenAI (41n, round one H1): its person may have turned it off since the request
+ *  came in. Nothing is sent, and what the scan took is given back. */
+async function requireAgreed(deps: NutritionDeps, userId: string, paidWith: ScanPaidWith): Promise<void> {
+  if ((await aiPhotosAllowed(deps.sql, userId)).food) return;
+  throw new ScanFailedError(await giveBack(deps, userId, paidWith), AI_PHOTOS_WORDS.updateApp, 403, AI_PHOTOS_NOT_AGREED);
 }
 
 /** Atomic single-use consume (Lua GET+DEL). Redis down → fail closed. */
@@ -1153,6 +1163,7 @@ export async function analyzePhoto(
     throw new NutritionError(503, "nutrition_unavailable", SCAN_UNAVAILABLE);
   }
   try {
+    await requireAgreed(deps, userId, paidWith);
     const draft = await readMealPhoto(deps, deps.vision, userId, imageBase64, mimeType, "retake" in paidWith, requestId);
     await scannerAnswered(deps, userId);
     return draft;
@@ -1246,6 +1257,7 @@ export async function readLabel(deps: NutritionDeps, userId: string, imageBase64
   const askAgain = async (): Promise<ScanFailedError> =>
     new ScanFailedError(usedRetake ? null : await issueRetake(deps, userId), "Please retake the photo with the whole nutrition table in frame.");
   try {
+    await requireAgreed(deps, userId, paidWith);
     let result: LabelResult;
     try {
       result = await deps.labels.read(imageBase64, mimeType);

@@ -5,7 +5,7 @@
 // a pack that books a live online class, against Apple's 3.1.3(d), and Apple takes the app away from every member; or the
 // reverse, Ravi's gym-floor membership is refused in the app for no reason. That is the first test, on a timetable shaped
 // as hybrid studios run theirs (Hatha Yoga streamed on Zoom on weekday mornings, Spin in the room, an open-gym floor),
-// with the same studio in the United States, where Apple lets the app sell it, and an Android phone, which never asks.
+// with the same studio in the United States, where the rule is the same since 41n, and an Android phone, which never asks.
 //
 // Then the timetable's every case: one class made online on its own, until it ends; a cancelled one; a time slot stopped,
 // or past its last day; an open-gym slot online, which a gym-floor membership books; the business turning it off. Then
@@ -280,7 +280,7 @@ d("what the iPhone app does not sell (real Postgres)", { timeout: T }, () => {
     return { s, yoga, spin, floor, yogaSlot };
   };
 
-  it("THE WORST THING: in London an iPhone is not sold what books the online yoga, and is sold the rest; Android and the US are sold everything", async () => {
+  it("THE WORST THING: an iPhone is not sold what books the online yoga, in London or in Austin, and is sold the rest; Android is sold everything", async () => {
     clock = T0;
     const { s } = await hybridStudio("Prana Studio", UK);
     const ravi = await member(s, "Ravi Kumar");
@@ -304,12 +304,14 @@ d("what the iPhone app does not sell (real Postgres)", { timeout: T }, () => {
     expect(paid((await myMembership(s, ravi, "?iphone=true")).memberships)).toEqual({ "Gym floor": "paid in the app", "Unlimited classes": "not on iPhone" });
     expect((await myMembership(s, ravi, "")).memberships.every((m) => !("notOnIphone" in m))).toBe(true);
 
-    // The same studio in the United States: Apple lets the app sell it all, on an iPhone too.
+    // The same studio in the United States (41n): the same answer, as 3.1.3(d) names no country.
     const us = await hybridStudio("Prana Studio Austin", USA);
     const maya = await member(us.s, "Maya Lopez");
-    expect(Object.values(await sold(us.s, maya))).toEqual(["sold", "sold", "sold", "sold", "sold"]);
+    expect(await sold(us.s, maya)).toEqual(await sold(s, ravi));
+    expect((await forSale(us.s, maya, "?repeating=true")).items.every((i) => !("notOnIphone" in i))).toBe(true);
+    await give(us.s, maya, "Gym floor");
     await give(us.s, maya, "Unlimited classes");
-    expect(paid((await myMembership(us.s, maya, "?iphone=true")).memberships)).toEqual({ "Unlimited classes": "paid in the app" });
+    expect(paid((await myMembership(us.s, maya, "?iphone=true")).memberships)).toEqual({ "Gym floor": "paid in the app", "Unlimited classes": "not on iPhone" });
   });
 
   it("the timetable decides: one class online on its own until it ends, not a cancelled one, not a time slot stopped or past its last day", async () => {

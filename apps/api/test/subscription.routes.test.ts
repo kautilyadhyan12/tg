@@ -306,12 +306,12 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     const maya = await signedIn("Maya");
     const leo = await signedIn("Leo");
     const owner = await signedIn("Owner");
-    const gym = async (name: string, live: boolean) => {
+    const gym = async (name: string, live: boolean | "trial") => {
       const rows = await sql<{ id: string }[]>`INSERT INTO gyms (slug, name, owner_user_id) VALUES (${`${PREFIX}${String(seq++)}`}, ${name}, ${owner.id}) RETURNING id`;
       const id = rows[0]?.id ?? "";
       await sql`
         INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
-        SELECT 'gym', ${id}, id, ${live ? "active" : "expired"}, 'pilot' FROM plans WHERE code = 'org_b1_us_m'`;
+        SELECT 'gym', ${id}, id, ${live === "trial" ? "trialing" : live ? "active" : "expired"}, 'pilot' FROM plans WHERE code = 'org_b1_us_m'`;
       return id;
     };
     const iron = await gym("Iron Temple", true);
@@ -321,6 +321,25 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     await sql`INSERT INTO gym_members (gym_id, user_id, removed_at) VALUES (${left}, ${maya.id}, now())`;
     expect((await view(maya.access)).businesses).toEqual([{ id: iron, name: "Iron Temple" }]);
     expect((await view(leo.access)).businesses).toEqual([]);
+
+    // On its free trial: nothing more is said to somebody with no plan of their own; beside one, that it is a trial (41n).
+    const trial = await gym("New Yoga", "trial");
+    await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${trial}, ${maya.id}), (${trial}, ${leo.id})`;
+    expect((await view(leo.access)).businesses).toEqual([{ id: trial, name: "New Yoga" }]);
+    await sql`
+      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
+      SELECT 'user', ${maya.id}, id, 'active', 'pilot' FROM plans WHERE code = 'pro_us_m'`;
+    const both = await view(maya.access);
+    expect(both.own).not.toBeNull();
+    expect(both.businesses).toEqual([{ id: iron, name: "Iron Temple" }, { id: trial, name: "New Yoga", mayEnd: true }]);
+    // Nor is one that pays but is ending: cancelled and running out, or its payment not taken (round one, L2).
+    const ironIs = async () => (await view(maya.access)).businesses.find((b) => b.id === iron);
+    await sql`UPDATE subscriptions SET cancel_at_period_end = true, current_period_end = now() + interval '3 days' WHERE owner_type = 'gym' AND owner_id = ${iron}`;
+    expect(await ironIs()).toEqual({ id: iron, name: "Iron Temple", mayEnd: true });
+    await sql`UPDATE subscriptions SET cancel_at_period_end = false, status = 'past_due' WHERE owner_type = 'gym' AND owner_id = ${iron}`;
+    expect(await ironIs()).toEqual({ id: iron, name: "Iron Temple", mayEnd: true });
+    await sql`UPDATE subscriptions SET status = 'active' WHERE owner_type = 'gym' AND owner_id = ${iron}`;
+    expect(await ironIs()).toEqual({ id: iron, name: "Iron Temple" });
   });
 
   it("RevenueCat out of reach: the check says so and changes nothing", async () => {

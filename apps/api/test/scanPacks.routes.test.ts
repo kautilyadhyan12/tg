@@ -25,6 +25,7 @@ import { buildUserExport } from "../src/modules/privacy/export.js";
 import { asAnswered, storeIdsOf } from "./storeIds.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -135,6 +136,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     const reg = await inject({ method: "POST", url: "/v1/auth/register", body: { email, password: PASSWORD, displayName: name } });
     if (reg.statusCode !== 201) throw new Error(`register failed: ${reg.body}`);
     const login = await inject({ method: "POST", url: "/v1/auth/login", body: { email, password: PASSWORD } });
+    await allowAiPhotosByEmail(sql, email);
     const access = login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
     const id = reg.json<{ userId: string }>().userId;
     made.push(id);

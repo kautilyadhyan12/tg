@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { usePhonesQuestion } from "../../look/phonesQuestion";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import {
@@ -41,6 +42,7 @@ import { pictureTopHeight } from "../../look/sizing";
 import { FadesAtTop, STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { AskAiPhotos, knownAiPhotos, mayShareAiPhotos, turnedOffElsewhere } from "../aiPhotos";
 import { NOT_KNOWN } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
 import { AmountPicker, pickedDish, useDishes } from "./AmountPicker";
@@ -98,7 +100,8 @@ import { usePageSize } from "../../look/Sides";
 // Log a meal from a photo (ROADMAP Stage 5 33b-i). The live camera opens at once, as food apps open
 // it; a photo taken before is picked from the gallery in the corner. The photo is made small and
 // rebuilt on the phone before it is sent (`photo.ts`), the scan's foods are reviewed, changed or taken
-// off, a food it missed is added, and Save keeps the meal on the phone until the server has it.
+// off, a food it missed is added, and Save keeps the meal on the phone until the server has it. The first photo is asked
+// about under itself before it goes anywhere (41n).
 
 /** A scan takes the server up to about fifty seconds: the photo, then the check of unclear foods. */
 const SCAN_WAIT_MS = 75_000;
@@ -120,9 +123,14 @@ const MODES: readonly ModeChoice<CameraMode>[] = [
   { value: "barcode", label: "Barcode", icon: "barcode" },
   { value: "label", label: "Label", icon: "book" },
 ];
+/** A photo taken or picked: a meal's, or a label's with the barcode it is for. */
+type Taken = { uri: string; what: "meal" | "label"; code: string | null };
 type Stage =
   | { kind: "camera" }
-  | { kind: "reading"; uri: string; what: "meal" | "label" }
+  /** `checking`: whether its person has agreed to share photos is still being asked of the server (41n). */
+  | { kind: "reading"; uri: string; what: "meal" | "label"; checking?: true }
+  /** Nothing has been sent: the photo waits for Agree, or goes with Cancel (41n). */
+  | { kind: "agree"; photo: Taken }
   | { kind: "review" }
   /** A label read and not yet saved: kept if the scanner is closed, as it has used a scan. */
   | { kind: "label"; draft: LabelDraft; code: string | null }
@@ -208,7 +216,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       if (!noticeWaits) setNotice(null);
       setNoticeWaits(false);
       setWaitingToShow(stage.kind === "reading" || stage.kind === "label");
-      if (stage.kind !== "reading" && stage.kind !== "label") {
+      if (stage.kind !== "reading" && stage.kind !== "label" && stage.kind !== "agree") {
         if (!noticeWaits) setCameraStart(null);
         setStage(!noticeWaits && !barcode && kept.sheet !== null && kept.sheet !== undefined ? { kind: "review" } : { kind: "camera" });
       }
@@ -223,9 +231,14 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
     if (!shown.current) setNoticeWaits(true);
   }, []);
 
-  // Somebody else signed in: nothing of another person's label stays.
+  // Somebody else signed in: nothing of another person's label stays, nor a photo they were asked about.
+  const askedAbout = useRef<string | null>(null);
   useEffect(() => {
-    setStage((now) => (now.kind === "label" || now.kind === "labelSaved" ? { kind: "camera" } : now));
+    askedAbout.current = stage.kind === "agree" ? stage.photo.uri : null;
+  }, [stage]);
+  useEffect(() => {
+    if (askedAbout.current !== null) removeCachedPhoto(askedAbout.current);
+    setStage((now) => (now.kind === "label" || now.kind === "labelSaved" || now.kind === "agree" ? { kind: "camera" } : now));
     setCameraStart(null);
     // Nor a photo's words met by the person before.
     setNotice(null);
@@ -239,8 +252,9 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
     setStage({ kind: "camera" });
   };
 
+  /** The answer about a photo, or "ask": the server refused it unsent, as its person turned AI Photo Analysis off elsewhere. */
   const scan = useCallback(
-    async (uri: string) => {
+    async (uri: string): Promise<"done" | "ask"> => {
       setNotice(null);
       // The camera comes back in Meal, where the words of a failed photo are shown, whatever mode it opened in.
       setCameraStart({ mode: "meal", code: null });
@@ -254,7 +268,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       const sending = drawn === null ? null : photoToSend(drawn);
       if (sending === null) {
         tell({ words: UNREADABLE, search: false, own: false });
-        return;
+        return "done";
       }
       const token = retakeToSend(retake);
       const answer = await session.signedIn(
@@ -268,22 +282,24 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       );
       // Somebody else signed in while it was read: nothing of it is kept for them.
       const now = session.state();
-      if (now.kind !== "in" || now.user.id !== me) return;
+      if (now.kind !== "in" || now.user.id !== me) return "done";
       if (answer.kind === "ok") {
         retake.current = null;
         kept.keep(newSheet(answer.data, new Date(), sending));
         setStage({ kind: "review" });
-        return;
+        return "done";
       }
       const trouble = scanTrouble(answer, new Date());
       keepRetake(retake, trouble);
+      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       tell(trouble);
+      return "done";
     },
     [session, me, kept, tell],
   );
 
   const scanLabel = useCallback(
-    async (uri: string, code: string | null) => {
+    async (uri: string, code: string | null): Promise<"done" | "ask"> => {
       setNotice(null);
       setCameraStart({ mode: "label", code });
       setStage({ kind: "reading", uri, what: "label" });
@@ -296,7 +312,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       const sending = drawn === null ? null : photoToSend(drawn);
       if (sending === null) {
         tell({ words: UNREADABLE, search: false, own: false });
-        return;
+        return "done";
       }
       const token = retakeToSend(retake);
       const answer = await session.signedIn(
@@ -310,30 +326,79 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       );
       // Somebody else signed in while it was read: nothing of it is kept for them.
       const now = session.state();
-      if (now.kind !== "in" || now.user.id !== me) return;
+      if (now.kind !== "in" || now.user.id !== me) return "done";
       if (answer.kind === "ok") {
         retake.current = null;
         setStage({ kind: "label", draft: answer.data, code });
-        return;
+        return "done";
       }
       const trouble = scanTrouble(answer, new Date(), "label");
       keepRetake(retake, trouble);
+      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       tell(trouble);
+      return "done";
     },
     [session, me, tell],
   );
 
+  // The phone's own camera question, once for each opening: the camera is drawn again after each photo (41n, round one L3).
+  const cameraAsked = useRef(false);
+  useEffect(() => {
+    if (!open) cameraAsked.current = false;
+  }, [open]);
+
+  // Read as the scanner opens, so the first photo is asked about, or read, with no wait of its own.
+  useEffect(() => {
+    if (open && me !== null && knownAiPhotos(session, me, "food") === null) void mayShareAiPhotos(session, me, "food");
+  }, [open, me, session]);
+
+  /** A photo taken, picked or agreed to. It is read only for somebody who has agreed (41n); anybody else is asked under it
+   *  first, with nothing sent. Its file on the phone goes once it is not being asked about. */
+  const handle = async (photo: Taken): Promise<void> => {
+    if (me === null) return;
+    let asking = false;
+    try {
+      let may = knownAiPhotos(session, me, "food") === true;
+      if (!may) {
+        setNotice(null);
+        setCameraStart({ mode: photo.what, code: photo.code });
+        setStage({ kind: "reading", uri: photo.uri, what: photo.what, checking: true });
+        const said = await mayShareAiPhotos(session, me, "food");
+        const now = session.state();
+        if (now.kind !== "in" || now.user.id !== me) return;
+        if (said === "no_answer") {
+          tell({ words: NO_CONNECTION, search: false, own: false });
+          return;
+        }
+        may = said === "yes";
+      }
+      asking = !may || (await (photo.what === "meal" ? scan(photo.uri) : scanLabel(photo.uri, photo.code))) === "ask";
+      if (asking) setStage({ kind: "agree", photo });
+    } finally {
+      if (!asking) removeCachedPhoto(photo.uri);
+    }
+  };
+  /** Cancel, or the scanner closed on the question: the photo goes, and the camera is back as it was. */
+  const dropPhoto = (photo: Taken) => {
+    removeCachedPhoto(photo.uri);
+    setCameraStart({ mode: photo.what, code: photo.code });
+    setStage({ kind: "camera" });
+  };
+  const close = () => {
+    if (stage.kind === "agree") dropPhoto(stage.photo);
+    onClose();
+  };
+
   if (!open) return null;
   return (
-    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose} onShow={() => { setWaitingToShow(false); }}>
+    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close} onShow={() => { setWaitingToShow(false); }}>
       <View style={styles.page} testID="meal-photo">
         {stage.kind === "camera" ? (
           <Camera
+            asked={cameraAsked}
             startMode={cameraStart?.mode ?? (barcode ? "barcode" : "meal")}
             startCode={cameraStart?.code ?? null}
-            onLabelPhoto={(uri, code) => {
-              void scanLabel(uri, code).finally(() => { removeCachedPhoto(uri); });
-            }}
+            onLabelPhoto={(uri, code) => { void handle({ uri, what: "label", code }); }}
             onMealMode={() => {
               // A photo meal already kept is what Meal means: it is never thrown away for a new photo.
               setCameraStart(null);
@@ -343,9 +408,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
             onModeSwitch={() => { setNotice(null); }}
             onSaved={onSaved}
             notice={notice}
-            onPhoto={(uri) => {
-              void scan(uri).finally(() => { removeCachedPhoto(uri); });
-            }}
+            onPhoto={(uri) => { void handle({ uri, what: "meal", code: null }); }}
             onClose={onClose}
             onSearch={onSearch}
             packWaiting={packWaitingFor(packWaiting, me, Date.now())}
@@ -356,7 +419,14 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
             }}
           />
         ) : stage.kind === "reading" ? (
-          <Reading uri={stage.uri} what={stage.what} onClose={onClose} />
+          <Reading uri={stage.uri} words={stage.checking === true ? "Loading…" : stage.what === "label" ? "Reading the label…" : "Reading your meal…"} food={stage.what === "meal"} onClose={onClose} />
+        ) : stage.kind === "agree" ? (
+          <AgreeFirst
+            uri={stage.photo.uri}
+            onAgreed={() => { void handle(stage.photo); }}
+            onCancel={() => { dropPhoto(stage.photo); }}
+            onClose={close}
+          />
         ) : stage.kind === "label" && waitingToShow ? (
           <View style={styles.page} />
         ) : stage.kind === "label" ? (
@@ -422,6 +492,7 @@ type Look = { kind: "idle" } | { kind: "looking" } | { kind: "found"; product: F
 /** The live camera, filling the screen. Meal: the shutter in the middle at the foot, the gallery beside
  *  it. Barcode (33b-iii-b): a pack in view opens by itself; free, and uses none of a person's scans. */
 function Camera({
+  asked,
   startMode,
   startCode,
   onLabelPhoto,
@@ -437,6 +508,8 @@ function Camera({
   packSold,
   onPackSold,
 }: {
+  /** The phone's own camera question has been asked since the scanner opened. */
+  asked: RefObject<boolean>;
   startMode: CameraMode;
   startCode: string | null;
   onLabelPhoto: (uri: string, code: string | null) => void;
@@ -481,6 +554,7 @@ function Camera({
   const packStillInView = () => { reads.current = { ...reads.current, lookedSeen: Date.now() }; };
   const insets = useSafeAreaInsets();
   const [permission, ask] = useCameraPermissions();
+  const prompting = usePhonesQuestion(permission, ask, asked);
   const camera = useRef<CameraView | null>(null);
   const [ready, setReady] = useState(false);
   const [taking, setTaking] = useState(false);
@@ -640,7 +714,7 @@ function Camera({
           onCameraReady={() => { setReady(true); }}
           onMountError={() => { setFailed("The camera couldn’t start. Choose a photo instead."); }}
         />
-      ) : (
+      ) : prompting ? null : (
         <View style={[styles.allow, { paddingTop: insets.top + 80 }]}>
           <View style={styles.allowMark}>
             <Icon name="camera" size={34} colour="orange" />
@@ -826,14 +900,30 @@ function Camera({
   );
 }
 
+/** The photo with the question under it, before anything is sent (41n; Kd, 2026-12-30). */
+function AgreeFirst({ uri, onAgreed, onCancel, onClose }: { uri: string; onAgreed: () => void; onCancel: () => void; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View testID="photo-agree" style={styles.page}>
+      <Image source={{ uri }} resizeMode="cover" style={styles.grow} accessible={false} />
+      <View style={[styles.agreeFoot, { paddingBottom: insets.bottom + 16 }]}>
+        <AskAiPhotos use="food" agree="Agree & Analyse" onAgreed={onAgreed} onCancel={onCancel} />
+      </View>
+      <View style={[styles.topBar, { top: insets.top + 12 }]}>
+        <Round icon="x" say="Close" onPress={onClose} />
+      </View>
+    </View>
+  );
+}
+
 /** The photo, while the server reads it. */
-function Reading({ uri, what, onClose }: { uri: string; what: "meal" | "label"; onClose: () => void }) {
+function Reading({ uri, words, food, onClose }: { uri: string; words: string; food: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.page}>
       <Image source={{ uri }} resizeMode="cover" style={StyleSheet.absoluteFill} accessible={false} />
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
-      <ReadingLight words={what === "label" ? "Reading the label…" : "Reading your meal…"} food={what === "meal"} />
+      <ReadingLight words={words} food={food} />
       <View style={[styles.topBar, { top: insets.top + 12 }]}>
         <Round icon="x" say="Close" onPress={onClose} />
       </View>
@@ -1557,6 +1647,7 @@ const styles = StyleSheet.create({
   unknown: { gap: 4, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: colours.lineStrong },
   caution: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colours.goldLine, backgroundColor: colours.goldFill },
   unknownRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: sizes.press },
+  agreeFoot: { paddingTop: 16, paddingHorizontal: sizes.edge, borderTopWidth: 1, borderTopColor: colours.line, backgroundColor: colours.box },
   reviewFoot: { gap: 10, paddingTop: 12, paddingHorizontal: sizes.edge, borderTopWidth: 1, borderTopColor: colours.line, backgroundColor: colours.box },
   footRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   sheetFoot: { gap: 10 },

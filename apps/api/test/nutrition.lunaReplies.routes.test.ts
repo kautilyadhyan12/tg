@@ -15,6 +15,7 @@ import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { createOpenAiVisionProvider } from "../src/modules/nutrition/vision.adapter.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -87,6 +88,7 @@ d("a badly formed scanner reply (real route, real adapter, real Postgres)", () =
     expect(registered.statusCode, registered.body).toBe(201);
     const userId = registered.json<{ userId: string }>().userId;
     access = (await post("/v1/auth/login", { email: EMAIL, password: PASSWORD })).cookies.find((c) => c.name === "accessToken")?.value ?? "";
+    await allowAiPhotosByEmail(sql, EMAIL);
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) SELECT 'user', ${userId}, id, 'active', 'pilot' FROM plans WHERE code='pro_us_m'`;
   }, 60_000);
   afterAll(async () => {

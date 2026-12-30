@@ -9,6 +9,7 @@ import type { VisionProvider, VisionResult } from "../src/modules/nutrition/visi
 import { importUsda } from "../tools/usda-table.js";
 import { USDA_NUTRIENTS, type UsdaEntry, type UsdaNutrient } from "../tools/usda-files.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 // The ten further figures of a food in a meal (ROADMAP 34a): fibre, sugars,
 // saturated and unsaturated fat, sodium, potassium, calcium, iron, magnesium and vitamin D, from
@@ -100,6 +101,7 @@ d("the ten further figures of a food in a meal (real Postgres)", () => {
   const session = async (email: string): Promise<string> => {
     await inject("POST", "/v1/auth/register", "", { email, password: PASSWORD, displayName: "Figures fixture" });
     const login = await inject("POST", "/v1/auth/login", "", { email, password: PASSWORD });
+    await allowAiPhotosByEmail(sql, email);
     return login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
   };
   const users = sql`SELECT id FROM users WHERE email LIKE 'p34a-%@example.com'`;

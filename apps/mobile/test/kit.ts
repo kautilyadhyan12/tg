@@ -179,6 +179,8 @@ export function fakeServer(routes: Record<string, Route>): { ask: Ask; asked: As
       body: { healthScreening: { answered: false, hasCondition: null, checkFirst: null, safeMode: false, noCalorieCut: false, updatedAt: null } },
     }),
     "/v1/users/me/consents": () => ({ status: 200, body: { consents: [], total: 0 } }),
+    // Agreed to share photos long ago, unless a test says otherwise (41n).
+    "/v1/users/me/ai-photos": () => ({ status: 200, body: { food: true, community: true } }),
     // No meal plan made yet, unless a test says otherwise.
     "/v1/nutrition/diet-plan": () => ({ status: 200, body: NO_PLAN }),
     // In no gym, so no gym's meal plan, unless a test says otherwise (31g).

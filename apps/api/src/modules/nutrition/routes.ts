@@ -1,12 +1,12 @@
 // P2.6a — nutrition routes (thin, R7.1). R3.3 order on the metered scan:
-// authn → validateScan (a switched-off or paused scanner 503s and a 400 never
+// authn → validateScan (nothing goes to OpenAI unless the person agreed, 41n; a switched-off or paused scanner 503s and a 400 never
 // meters; retake consumed here) → meter
 // (skipped when riding a retake) → handler. Photos are request-only and
 // never logged/stored. Reformatted to house style at T3.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { z } from "zod";
-import { MEAL_PHOTO_MAX_BYTES, MY_GYM_MEAL_PLANS_PATH, WEIGH_INS_SEND_MOST, barcodeParamSchema, cleanPhoto, dailyAmountsFor, labelFoodParamSchema, labelFoodSaveSchema, weighInsFromAppRequestSchema } from "@app/shared";
+import { AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS, MEAL_PHOTO_MAX_BYTES, MY_GYM_MEAL_PLANS_PATH, WEIGH_INS_SEND_MOST, barcodeParamSchema, cleanPhoto, dailyAmountsFor, labelFoodParamSchema, labelFoodSaveSchema, weighInsFromAppRequestSchema } from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import { REQUEST_TIMEOUT_MS } from "../../requestTimeout.js";
 import type { RedisLike } from "../../redis.js";
@@ -15,6 +15,7 @@ import { historyGate } from "../entitlements/history.js";
 import { proOnly } from "../entitlements/service.js";
 import { photoScansLeft, quotaLeft, quotaRefusal, requireQuota } from "../quotas/service.js";
 import { extraUsableToday, scanPackView } from "../scanPacks/service.js";
+import { aiPhotosAllowed } from "../users/repo.js";
 import { getUserAgeAndGender } from "../users/service.js";
 import type { FoodSearchProvider } from "./openfoodfacts.adapter.js";
 import { createPackagedSearch } from "./packagedSearch.js";
@@ -165,6 +166,12 @@ export function registerNutritionRoutes(
    *  1 KB–10 MB decoded, magic bytes; a valid retakeToken is consumed here
    *  so the meter can skip the quota increment (§3.5). */
   const validateScan = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    // No photo goes to OpenAI unless its person agreed (41n): asked before anything else, so a refusal uses no scan and
+    // no free try. Both scans come through here.
+    if (!(await aiPhotosAllowed(deps.sql, authedUserId(req))).food) {
+      void reply.status(403).send({ error: AI_PHOTOS_NOT_AGREED, message: AI_PHOTOS_WORDS.updateApp, requestId: req.id });
+      return;
+    }
     // A scanner switched off (its key unset) costs no scan and no retake, and
     // neither does one paused for this person after their scans kept failing.
     // A pause after an outage says so, with how long at most (a store build that
