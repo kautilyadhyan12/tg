@@ -36,7 +36,7 @@ describe("the admin page's sign-in, run out", () => {
 
   it('is renewed for everything the page asks, whichever it is', async () => {
     const zone = 'UTC';
-    const args = { makePassword: ['pw'], openDoor: ['pw'], reportDone: ['id'], takeDown: ['id'], putBack: ['id'], setTrialDay: ['id', { lastDay: '2027-01-01', seen: null }], cancelTrialCode: ['id'], peopleSummary: [{ zone }], personDays: ['id', { zone }], blockPerson: ['id', { reason: 'abuse', note: '' }], unblockPerson: ['id'], liftKeptBlock: ['a@example.com'], day: ['2027-01-01', { zone }], makeTrialCodes: [{}], makeSecondTrialCode: [{}] };
+    const args = { makePassword: ['pw'], openDoor: ['pw'], reportDone: ['id'], takeDown: ['id'], putBack: ['id'], setTrialDay: ['id', { lastDay: '2027-01-01', seen: null }], cancelTrialCode: ['id'], peopleSummary: [{ zone }], personDays: ['id', { zone }], blockPerson: ['id', { reason: 'abuse', note: '' }], unblockPerson: ['id'], liftKeptBlock: ['a@example.com'], closeBusiness: ['id', { reason: 'fraud', note: '' }], openBusiness: ['id'], clearLook: ['id', []], day: ['2027-01-01', { zone }], makeTrialCodes: [{}], makeSecondTrialCode: [{}] };
     for (const name of Object.keys(adminService)) {
       const calls = installAdapter((url, n) => (url === REFRESH ? { status: 204 } : n === 1 ? noAddress(url) : { status: 500 }));
       await adminService[name](...(args[name] ?? [])).catch(() => undefined);

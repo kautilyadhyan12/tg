@@ -218,13 +218,17 @@ d("how each person has the app (real Postgres)", () => {
     };
     walk(new URL("../src/", import.meta.url));
     // The four of 14d are for businesses alone: a business's own free trial, and codes a business types for one. The three of
-    // 14e take the app away from somebody and give it back as it was: a plan is never read or written by them.
+    // 14e take the app away from somebody and give it back as it was: a plan is never read or written by them. The three of 14b
+    // close one business and open it again, stopping its own plan and taking that back, and clear a warning.
     expect([...writes].sort()).toEqual([
       "post /v1/admin/blocked-sign-ins/lift",
+      "post /v1/admin/businesses/:id/close",
+      "post /v1/admin/businesses/:id/open",
       "post /v1/admin/businesses/:id/trial-day",
       "post /v1/admin/door/lock",
       "post /v1/admin/door/open",
       "post /v1/admin/door/password",
+      "post /v1/admin/looks/:id/clear",
       "post /v1/admin/people/:id/block",
       "post /v1/admin/people/:id/unblock",
       "post /v1/admin/reports/:id/done",

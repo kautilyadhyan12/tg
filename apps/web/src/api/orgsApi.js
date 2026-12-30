@@ -151,6 +151,7 @@ import {
   setGymHoursResponseSchema,
   myOrgApplicationsResponseSchema,
   myOrgsResponseSchema,
+  orgClosureResponseSchema,
   nudgeApplicationResponseSchema,
   orgApplicationPageSchema,
   orgCodeMutationResponseSchema,
@@ -280,6 +281,9 @@ export const orgService = {
    *  row carrying `staffRole` (null = member only) and `isMember`. Capped at
    *  100 server-side; it does not paginate. */
   getMine: () => readThrough(myOrgsResponseSchema, 'your gyms', authApi.get('/v1/orgs/mine')),
+
+  /** GET /v1/orgs/:gymId/closure — when KWAZO closed this business, and why (14b): for its staff, while it is closed. */
+  getClosure: (gymId) => readThrough(orgClosureResponseSchema, 'why this business is closed', authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/closure`)),
 
   /** PATCH /v1/orgs/:gymId — the gym's own details: name, city, country, time
    *  zone. Gated on `org.manage`, the privilege Kd approved on 2026-08-26 and

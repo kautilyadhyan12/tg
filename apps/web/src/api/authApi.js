@@ -89,6 +89,9 @@ export function refreshSession() {
   return refreshInFlight;
 }
 
+/** Said by the window when the server answers that a business is closed (14b). */
+export const BUSINESS_CLOSED_EVENT = 'kwazo:business-closed';
+
 authApi.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -105,6 +108,9 @@ authApi.interceptors.response.use(
       }
       return authApi(config); // retry once, now carrying the rotated cookies
     }
+    // KWAZO closed this business while its console was open (14b): `consoleOrgs.js` asks again what they run, and the closed page
+    // takes the place of whatever was on the screen.
+    if (error.response?.data?.error === 'org_archived') window.dispatchEvent(new Event(BUSINESS_CLOSED_EVENT));
     return Promise.reject(error);
   },
 );

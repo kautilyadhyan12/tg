@@ -41,6 +41,8 @@ import { inviteSettings } from "./modules/orgs/invites/settings.js";
 import { ORGS_ARCHIVE_JOB, unscheduleArchiveSweep } from "./modules/orgs/archiveSchedule.js";
 import { postChallengeResults } from "./modules/orgs/challenges/resultPosts.js";
 import { ORGS_CHALLENGE_RESULTS_JOB, scheduleChallengeResults } from "./modules/orgs/challenges/resultPostsSchedule.js";
+import { keepTrialLooks } from "./modules/orgs/trialLook/keep.js";
+import { ORGS_TRIAL_LOOKS_JOB, scheduleTrialLooks } from "./modules/orgs/trialLook/schedule.js";
 import { fillClassSessionsJob } from "./modules/orgs/classes/fill.js";
 import { sendDueMessages } from "./modules/orgs/messages/send.js";
 import { ORGS_MEMBER_MESSAGES_JOB, scheduleMemberMessages } from "./modules/orgs/messages/sendSchedule.js";
@@ -567,6 +569,7 @@ try {
 // (`resultPostsSchedule.ts` has the minutes and why).
 try {
   await scheduleChallengeResults(queue);
+  await scheduleTrialLooks(queue);
 } catch (err) {
   log.fatal({ err }, "failed to register the challenge results schedule");
   process.exit(1);
@@ -850,7 +853,7 @@ if (paddle !== null || razorpay !== null) {
           const startedAt = Date.now();
           const run = await processRazorpayEvents(deps);
           const refunds = run.refunds.requested + run.refunds.notNeeded + run.refunds.deferred + run.refunds.failed;
-          const cancels = run.cancels.sent + run.cancels.failed + run.cancels.ended + run.reread;
+          const cancels = run.cancels.sent + run.cancels.failed + run.cancels.ended + run.reread + run.closedPlans;
           if (run.applied + run.unchanged + run.deferred + run.givenUp + run.forgotten + refunds + run.gracesEnded + cancels > 0) {
             log.info({ ...run, provider: "razorpay", durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
           }
@@ -859,7 +862,7 @@ if (paddle !== null || razorpay !== null) {
           const startedAt = Date.now();
           const run = await processPaddleEvents(deps);
           const refunds = run.refunds.requested + run.refunds.notNeeded + run.refunds.deferred + run.refunds.failed;
-          if (run.applied + run.unchanged + run.deferred + run.givenUp + run.forgotten + refunds + run.pendingSizes.applied + run.pendingSizes.waiting + run.pendingSizes.kept + run.pendingSizes.warned + run.handedOverEnded > 0) {
+          if (run.applied + run.unchanged + run.deferred + run.givenUp + run.forgotten + refunds + run.pendingSizes.applied + run.pendingSizes.waiting + run.pendingSizes.kept + run.pendingSizes.warned + run.handedOverEnded + run.closedPlans > 0) {
             log.info({ ...run, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
           }
         }
@@ -1112,6 +1115,7 @@ const worker = new Worker(
       job.name !== ORGS_CLASS_FILL_JOB &&
       job.name !== ORGS_CLASS_NO_SHOWS_JOB &&
       job.name !== ORGS_CHALLENGE_RESULTS_JOB &&
+      job.name !== ORGS_TRIAL_LOOKS_JOB &&
       job.name !== ORGS_MEMBER_MESSAGES_JOB &&
       job.name !== ORGS_MEMBER_BILLS_JOB &&
       job.name !== ORGS_MEMBER_LIST_ANALYSE_JOB &&
@@ -1312,6 +1316,12 @@ const worker = new Worker(
         { ...posted, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name },
         "job finished",
       );
+      return;
+    }
+
+    if (job.name === ORGS_TRIAL_LOOKS_JOB) {
+      const looks = await keepTrialLooks(sql, new Date());
+      log.info({ ...looks, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
       return;
     }
 

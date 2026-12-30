@@ -1025,6 +1025,8 @@ export async function gymsWithEndedBooked(
       AND s.starts_at > ${now}::timestamptz - make_interval(hours => ${lookbackHours + 24})
       AND s.starts_at + make_interval(mins => s.minutes + ${afterMinutes}) <= ${now}::timestamptz
       AND EXISTS (SELECT 1 FROM gym_class_bookings b WHERE b.gym_id = s.gym_id AND b.session_id = s.id AND b.status = 'booked')
+      -- Nobody can come to, or cancel, a class of a business Kd has closed (14b), so nobody misses one.
+      AND EXISTS (SELECT 1 FROM gyms g WHERE g.id = s.gym_id AND g.status = 'active')
       ${only === null ? sql`` : sql`AND s.gym_id = ANY(${[...only]}::uuid[])`}
     ORDER BY s.gym_id`;
   return rows.map((r) => r.gym_id);
@@ -1044,6 +1046,9 @@ export interface EndedBooked extends MarkableBooking {
   hereThatDay: boolean;
   /** The gym checked anybody in inside that window. */
   gymCheckedIn: boolean;
+  /** Kd had the business closed (14b) at some moment from the last one to cancel for free, or the window's start where that is
+   *  earlier, until the class's end. */
+  closedThen: boolean;
 }
 
 /** One gym's places still booked in classes that ended at least `afterMinutes` ago, each
@@ -1078,17 +1083,21 @@ export async function endedBooked(
       by_record: boolean;
       here_that_day: boolean;
       gym_checked_in: boolean;
+      closed_then: boolean;
     }[]
   >`
     WITH s AS MATERIALIZED (
       SELECT s.id, s.gym_id, s.status, s.starts_at, s.minutes, s.local_date,
-             EXISTS (SELECT 1 FROM gym_attendance a WHERE ${inWindow}) AS gym_checked_in
+             EXISTS (SELECT 1 FROM gym_attendance a WHERE ${inWindow}) AS gym_checked_in,
+             EXISTS (SELECT 1 FROM admin_closures c JOIN gyms g ON g.id = c.gym_id
+                     WHERE c.gym_id = s.gym_id AND c.closed_at < s.starts_at + make_interval(mins => s.minutes)
+                       AND (c.opened_at IS NULL OR c.opened_at > s.starts_at - make_interval(mins => GREATEST(${when.beforeMinutes}, g.booking_free_cancel_minutes)))) AS closed_then
       FROM gym_class_sessions s
       WHERE s.gym_id = ${gymId} AND s.status = 'scheduled' AND NOT s.online
         AND s.starts_at > ${when.now}::timestamptz - make_interval(hours => ${when.lookbackHours + 24})
         AND s.starts_at + make_interval(mins => s.minutes + ${when.afterMinutes}) <= ${when.now}::timestamptz
     )
-    SELECT b.id, b.status, s.status AS session_status, s.starts_at, s.minutes, s.gym_checked_in,
+    SELECT b.id, b.status, s.status AS session_status, s.starts_at, s.minutes, s.gym_checked_in, s.closed_then,
            (s.gym_checked_in AND EXISTS (
               SELECT 1 FROM gym_attendance a
               WHERE ${inWindow} AND a.user_id = b.user_id
@@ -1108,6 +1117,7 @@ export async function endedBooked(
     visit: r.by_account ? "account" : r.by_record ? "record" : null,
     hereThatDay: r.here_that_day,
     gymCheckedIn: r.gym_checked_in,
+    closedThen: r.closed_then,
   }));
 }
 

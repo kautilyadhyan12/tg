@@ -230,11 +230,10 @@ d("how members reach their gym (real Postgres)", () => {
       await livePlan(iron.id);
       expect(await contactFor(iron, maya)).toEqual({ phone: "0376 2301234", email: "desk@contactiron.com" });
 
-      // A closed gym likewise.
+      // A closed gym is no place of its members' (14b): nothing of it is read.
       await sql`UPDATE gyms SET status = 'archived' WHERE id = ${iron.id}`;
       const closed = await inbox(iron, maya);
-      expect(closed.statusCode).toBe(200);
-      expect(gymInboxResponseSchema.parse(JSON.parse(closed.body))).toMatchObject({ status: "paused", contact: NOTHING });
+      expect(closed.statusCode).toBe(404);
       expect(closed.body).not.toContain("2301234");
       expect(closed.body).not.toContain("contactiron");
     },

@@ -28,7 +28,7 @@ const END = START + MINUTES * MIN;
 
 describe("somebody who came is never a no-show", () => {
   const sweep = (over: Partial<Parameters<typeof decideClassSweep>[0]>): ClassSweepDecision =>
-    decideClassSweep({ status: "booked", cancelled: false, nowMs: END + 15 * MIN, startsAtMs: START, minutes: MINUTES, visit: null, hereThatDay: false, gymCheckedIn: true, ...over });
+    decideClassSweep({ status: "booked", cancelled: false, nowMs: END + 15 * MIN, startsAtMs: START, minutes: MINUTES, visit: null, hereThatDay: false, gymCheckedIn: true, closedThen: false, ...over });
 
   it("a check-in of their own account in the window is came, whatever else is true", () => {
     expect(sweep({ visit: "account" })).toBe("attended");
@@ -47,6 +47,12 @@ describe("somebody who came is never a no-show", () => {
 
   it("no check-in, at a gym that was checking people in, is a no-show", () => {
     expect(sweep({})).toBe("no_show");
+  });
+
+  it("a business KWAZO had closed around the class calls nobody a no-show, and who came is still came (14b)", () => {
+    expect(sweep({ closedThen: true })).toBe("leave");
+    expect(sweep({ closedThen: true, visit: "account" })).toBe("attended");
+    expect(sweep({ closedThen: true, visit: "record" })).toBe("leave");
   });
 
   it("somebody at the gym that day outside the window (an earlier check-in, their own tap, a visit added later) is left, never a no-show", () => {

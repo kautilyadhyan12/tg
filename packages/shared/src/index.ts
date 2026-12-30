@@ -182,6 +182,7 @@ export * from "./steps.js";
 export * from "./weighIns.js";
 export * from "./admin.js";
 export * from "./personBlock.js";
+export * from "./businessClosure.js";
 export * from "./adminBusinesses.js";
 export * from "./ownerAlerts.js";
 export * from "./signInAlerts.js";

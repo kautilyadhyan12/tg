@@ -1,7 +1,7 @@
 // The two emails before a gym's list is deleted for being gone for good (ROADMAP Stage 4
 // item 14): a month before and a week before. Plain text first, a small HTML twin; the one
 // link is to our own console. Days are the gym's own time zone.
-import { orgWords } from "@app/shared";
+import { LEGAL_FACTS, orgWords } from "@app/shared";
 import type { EmailMessage } from "../../../email/resend.js";
 import type { Notice } from "./repo.js";
 import { BRAND as APP_NAME } from "../../../email/layout.js";
@@ -27,6 +27,8 @@ export interface GoneForGoodWords {
   notice: Notice;
   gymName: string;
   orgType: string;
+  /** Closed by Kd (14b): nobody can download anything in its console. */
+  closed: boolean;
   timezone: string;
   /** Since when the gym has had no paid plan and no sign-in. */
   countedFrom: Date;
@@ -47,11 +49,14 @@ export function goneForGoodEmail(w: GoneForGoodWords): EmailMessage {
     `${gym} has had no paid plan, and nobody from ${gym} has signed in to ${APP_NAME}, since ${since}.`,
     `On ${day} we will delete its ${words.person} list, with the memberships, bills and payments recorded for those people, its leads and its staff invitations. ${words.peopleCap} who use the app keep their own accounts, workouts and visits.`,
     `To keep everything, sign in to your ${words.it} console before ${day}.`,
-    w.payments
+    w.closed
+      ? `KWAZO has closed ${gym}, so nothing can be downloaded in its console.${LEGAL_FACTS.supportEmail === null ? "" : ` For a copy of your list and your payments, write to ${LEGAL_FACTS.supportEmail}.`}`
+      : w.payments
       ? `To keep a copy of your list and your payments, sign in and press Download ${words.person} list, then Download payments:`
       : `To keep a copy of your list, sign in and press Download ${words.person} list:`,
   ];
-  const link = 3;
+  // The last line's link to the list; a closed business has none.
+  const link = w.closed ? -1 : 3;
   const text = `${lines.map((line, i) => (i === link ? `${line}\n${w.membersLink}` : line)).join("\n\n")}\n\n— ${APP_NAME}`;
   const html =
     lines

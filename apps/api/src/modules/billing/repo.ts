@@ -1826,13 +1826,7 @@ export async function requestCancel(sql: Sql, input: { gymId: string; userId: st
     if (row.provider !== "razorpay" || row.provider_ref === null) return { kind: "no_paid_plan" };
     if (row.cancel_at_period_end) return { kind: "already" };
     if (row.status === "past_due") return { kind: "overdue", rowId: row.id, subscriptionRef: row.provider_ref };
-    // A smaller size waiting goes with it: there is no next month to start it in. Its approved
-    // subscription is ended at Razorpay by the worker (`strandedSmallerSizes`).
-    await tx`
-      UPDATE subscriptions
-      SET cancel_at_period_end = true, pending_plan_id = NULL, pending_from = NULL, pending_requested_plan_id = NULL,
-          pending_held_at = NULL, pending_warned_at = NULL, pending_subscription_ref = NULL
-      WHERE id = ${row.id} AND owner_id = ${input.gymId}`;
+    await setRazorpayPlanToEnd(tx, { gymId: input.gymId, rowId: row.id });
     await insertAudit(tx, {
       actorUserId: input.userId,
       gymId: input.gymId,
@@ -1846,10 +1840,21 @@ export async function requestCancel(sql: Sql, input: { gymId: string; userId: st
   });
 }
 
+/** A plan through Razorpay set to end with the month paid for, under the gym's lock; the worker sends the cancel in the hours
+ *  before. A smaller size waiting goes with it: there is no next month to start it in. Its approved subscription is ended at
+ *  Razorpay by the worker (`strandedSmallerSizes`). */
+export async function setRazorpayPlanToEnd(tx: TransactionSql, input: { gymId: string; rowId: string }): Promise<void> {
+  await tx`
+    UPDATE subscriptions
+    SET cancel_at_period_end = true, pending_plan_id = NULL, pending_from = NULL, pending_requested_plan_id = NULL,
+        pending_held_at = NULL, pending_warned_at = NULL, pending_subscription_ref = NULL
+    WHERE id = ${input.rowId} AND owner_type = 'gym' AND owner_id = ${input.gymId}`;
+}
+
 /** An overdue plan cancelled at Razorpay: marked as ended by the gym, so a payment Razorpay
  *  takes after `now` — the moment Cancel was pressed — is refunded. Its end is written from
  *  Razorpay's record by the one rule. */
-export async function markCancelSent(sql: Sql, input: { gymId: string; userId: string; rowId: string; now: Date }): Promise<void> {
+export async function markCancelSent(sql: Sql, input: { gymId: string; userId: string | null; rowId: string; now: Date }): Promise<void> {
   await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId); // subscription-writer lock
     const moved = await tx<{ id: string }[]>`
@@ -1884,7 +1889,7 @@ export type KeepPlanOutcome =
 /** "Keep my plan": a plan set to end goes on, while the cancel is still ours alone — not yet
  *  sent, and not within `leadMs` of the end, when the worker sends it. Under the gym's lock and
  *  the row's, so it cannot cross the worker claiming the same row. */
-export async function keepPlan(sql: Sql, input: { gymId: string; userId: string; now: Date; leadMs: number }): Promise<KeepPlanOutcome> {
+export async function keepPlan(sql: Sql, input: { gymId: string; userId: string | null; now: Date; leadMs: number }): Promise<KeepPlanOutcome> {
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId); // subscription-writer lock
     const gyms = await tx<{ status: string }[]>`SELECT status FROM gyms WHERE id = ${input.gymId}`;
@@ -1962,7 +1967,7 @@ export type PaddleKeepSettled =
  *  handed over meanwhile is marked for the worker to set to end again (`handedOverPlansToEnd`),
  *  so the old owner is never charged for a gym they gave away. Otherwise, when Paddle took it,
  *  the plan renews; written once however often it is pressed. */
-export async function settlePaddleKeep(sql: Sql, input: { gymId: string; rowId: string; userId: string; kept: boolean }): Promise<PaddleKeepSettled> {
+export async function settlePaddleKeep(sql: Sql, input: { gymId: string; rowId: string; userId: string | null; kept: boolean }): Promise<PaddleKeepSettled> {
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId); // subscription-writer lock
     const rows = await tx<{ handed_over_at: Date | null; handed_over_from: string | null }[]>`
@@ -2584,6 +2589,8 @@ export async function claimPlanEndReminders(
       SELECT id FROM subscriptions
       WHERE owner_type = 'gym' AND provider IN ('paddle','razorpay')
         AND cancel_at_period_end AND status IN ('trialing','active')
+        -- A business Kd has closed (14b) cannot keep its plan or choose another, which is all the reminder offers.
+        AND EXISTS (SELECT 1 FROM gyms g WHERE g.id = subscriptions.owner_id AND g.status = 'active')
         AND current_period_end > ${input.now} AND current_period_end <= ${weekFrom}
         AND CASE WHEN current_period_end <= ${dayFrom} THEN end_day_reminded_for IS DISTINCT FROM current_period_end
                  ELSE end_week_reminded_for IS DISTINCT FROM current_period_end END

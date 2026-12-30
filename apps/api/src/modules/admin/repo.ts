@@ -47,7 +47,8 @@ const isKind = (sql: SqlOrTx, kind: AdminPeopleShow): PendingQuery<Row[]> => {
                   AND s.sandbox = ${kind === "test"})`;
     case "business":
       return sql`
-        EXISTS (SELECT 1 FROM gym_members m JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
+        EXISTS (SELECT 1 FROM gym_members m JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
+                JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
                 WHERE m.user_id = u.id AND m.removed_at IS NULL)`;
     case "free":
       return sql`NOT (${isKind(sql, "paying")} OR ${isKind(sql, "test")} OR ${isKind(sql, "business")})`;
@@ -87,7 +88,7 @@ export async function listPeople(
              WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due')
              ORDER BY s.created_at DESC, s.id LIMIT 1) AS own,
            COALESCE((SELECT array_agg(DISTINCT g.name ORDER BY g.name)
-             FROM gym_members m JOIN gyms g ON g.id = m.gym_id
+             FROM gym_members m JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
              WHERE m.user_id = u.id AND m.removed_at IS NULL
                AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = m.gym_id
                              AND s.status IN ('trialing','active','past_due'))), '{}') AS gyms,
@@ -154,6 +155,9 @@ export const CHANGE_KINDS = {
   "admin.person_blocked": "person_blocked",
   "admin.person_unblocked": "person_unblocked",
   "admin.sign_in_unblocked": "sign_in_unblocked",
+  "admin.business_closed": "business_closed",
+  "admin.business_opened": "business_opened",
+  "admin.look_cleared": "look_cleared",
 } as const;
 export type ChangeAction = keyof typeof CHANGE_KINDS;
 
@@ -177,6 +181,9 @@ export interface ChangeRow {
   /** The reason a person was blocked for, and Kd's note, which go with their account (14e). */
   block_reason: string | null;
   block_note: string | null;
+  /** The reason a business was closed for, and Kd's note (14b). */
+  close_reason: string | null;
+  close_note: string | null;
 }
 
 /** The changes this admin made on the admin page, newest first, before the row `before`. */
@@ -197,11 +204,12 @@ export async function listChanges(sql: Sql, opts: { actorUserId: string; before:
            CASE WHEN a.action = 'admin.usage_limit_set' THEN (a.meta->>'to')::int END AS per_day,
            CASE WHEN a.target_type = 'gym' THEN a.meta->>'from' END AS day_from, CASE WHEN a.target_type = 'gym' THEN a.meta->>'to' END AS day_to,
            (a.meta->>'count')::int AS code_count, c.trial_days AS code_days, c.first_letters AS code_letters, c.note AS code_note,
-           b.reason AS block_reason, b.note AS block_note
+           b.reason AS block_reason, b.note AS block_note, k.reason AS close_reason, k.note AS close_note
     FROM page a
     LEFT JOIN users u ON u.id = CASE WHEN a.target_type = 'user' THEN a.target_id::uuid END AND u.status = 'active'
     LEFT JOIN gyms g ON g.id = CASE WHEN a.target_type = 'gym' THEN a.target_id::uuid END
     LEFT JOIN person_blocks b ON b.id = CASE WHEN a.action = 'admin.person_blocked' THEN (a.meta->>'block')::uuid END
+    LEFT JOIN admin_closures k ON k.id = CASE WHEN a.action = 'admin.business_closed' THEN (a.meta->>'closure')::uuid END
     -- A press's codes are alike but for their letters, so its first says what they are; a cancelled code is named itself.
     LEFT JOIN second_trial_codes c ON c.id = CASE WHEN a.target_type = 'trial_code' THEN a.target_id::uuid END
       OR (c.batch_id = CASE WHEN a.target_type = 'trial_codes' THEN a.target_id::uuid END AND c.batch_number = 1)

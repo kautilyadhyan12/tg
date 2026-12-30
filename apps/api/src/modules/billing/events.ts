@@ -4,6 +4,7 @@
 // rule ignores a record it already holds, and every event is leased and finished by its lease.
 import * as webhooks from "../webhooks/repo.js";
 import * as repo from "./repo.js";
+import { carryOnPlans, stopClosedPlans } from "./closure.js";
 import {
   applyPaddleSubscription,
   applyPendingSizes,
@@ -48,6 +49,14 @@ export interface PaddleEventsRun {
   pendingSizes: PendingSizesRun;
   /** Plans handed to another owner that Paddle now confirms end with their month (4b-iii-a). */
   handedOverEnded: number;
+  /** Plans of closed businesses stopped, and of ones opened again carried on, this run (14b). */
+  closedPlans: number;
+}
+
+/** The plans of businesses Kd closed or opened again, at this company: how many it settled. */
+async function settleClosed(deps: BillingDeps, provider: "paddle" | "razorpay"): Promise<number> {
+  const stopped = await stopClosedPlans(deps, { provider });
+  return stopped + (await carryOnPlans(deps, { provider })).filter((done) => done !== "waiting").length;
 }
 
 /** Act on one message. An error from it is that message's alone (4c): it is told to us and the message is asked again
@@ -74,6 +83,7 @@ export async function processPaddleEvents(deps: BillingDeps): Promise<PaddleEven
     trialCheckoutsClosed: 0,
     pendingSizes: { applied: 0, waiting: 0, kept: 0, warned: 0 },
     handedOverEnded: 0,
+    closedPlans: 0,
   };
   for (let taken = 0; taken < PADDLE_EVENTS.perRun; taken++) {
     const event = await webhooks.claimDuePaddleEvent(deps.sql, deps.now(), PADDLE_EVENTS.leaseMs);
@@ -111,6 +121,8 @@ export async function processPaddleEvents(deps: BillingDeps): Promise<PaddleEven
   run.pendingSizes = await applyPendingSizes(deps);
   // After the events: one that shows a handed-over plan kept again is set to end again here.
   run.handedOverEnded = await endHandedOverPlans(deps);
+  // A closed business's plan (14b) that Paddle has not stopped yet, or a payment landing since; one opened again carries on.
+  run.closedPlans = await settleClosed(deps, "paddle");
   const keepSince = new Date(deps.now().getTime() - PADDLE_EVENTS.keepDays * 24 * 60 * 60 * 1000);
   run.forgotten = await webhooks.forgetOldPaddleEvents(deps.sql, keepSince, 1000);
   return run;
@@ -130,6 +142,8 @@ export interface RazorpayEventsRun {
   sizes: RazorpaySizesRun;
   /** Live plans past their month's end, queued to be read from Razorpay again. */
   reread: number;
+  /** Plans of closed businesses stopped, and of ones opened again carried on, this run (14b). */
+  closedPlans: number;
 }
 
 /** A live plan's month must have ended this long ago before it is read again: Razorpay charges
@@ -167,6 +181,7 @@ export async function processRazorpayEvents(deps: BillingDeps): Promise<Razorpay
     cancels: { sent: 0, failed: 0, ended: 0, replaced: 0 },
     sizes: { warned: 0, made: 0, waiting: 0, kept: 0, ended: 0 },
     reread: 0,
+    closedPlans: 0,
   };
   run.reread = await rereadDueRazorpayPlans(deps);
   for (let taken = 0; taken < PADDLE_EVENTS.perRun; taken++) {
@@ -203,6 +218,8 @@ export async function processRazorpayEvents(deps: BillingDeps): Promise<Razorpay
   run.gracesEnded = await endExpiredGraces(deps);
   // After the events, so Razorpay's latest record of each plan is written first.
   run.sizes = await decideRazorpaySizes(deps);
+  // Before the cancels: a closed business's plan (14b) is set to end, and one opened again carries on.
+  run.closedPlans = await settleClosed(deps, "razorpay");
   run.cancels = await sendDueRazorpayCancels(deps);
   // A refund owed for a month charged after a cancel, or by a size no longer wanted, found just
   // now, is made this run.

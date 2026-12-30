@@ -500,6 +500,7 @@ export async function insertRouteGenCostEvent(
 export async function getLiveGymId(sql: Sql, userId: string): Promise<string | null> {
   const rows = await sql<{ gym_id: string }[]>`
     SELECT m.gym_id FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     WHERE m.user_id = ${userId} AND m.removed_at IS NULL

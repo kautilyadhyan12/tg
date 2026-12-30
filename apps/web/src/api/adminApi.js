@@ -3,11 +3,15 @@ import {
   adminBusinessesResponseSchema,
   adminBusinessesSummarySchema,
   adminChangesResponseSchema,
+  adminClearLookResponseSchema,
+  adminCloseResponseSchema,
   adminCodeResponseSchema,
   adminCodesResponseSchema,
   adminDayResponseSchema,
   adminDoorStateSchema,
+  adminLooksResponseSchema,
   adminMakeCodesResponseSchema,
+  adminOpenResponseSchema,
   adminPageResponseSchema,
   adminPagesResponseSchema,
   adminReportsResponseSchema,
@@ -116,9 +120,11 @@ export const adminService = {
   /** How many people have the app each way, and what AI has cost this month in the admin's own zone (14c). */
   peopleSummary: async ({ zone }) => read(adminPeopleSummarySchema, (await ask('get', '/v1/admin/people/summary', { params: { zone } })).data, 'the counts'),
 
-  /** One page of the businesses, all of them or one kind (`plan`), newest first; `after` is the last page's `next` (14d). */
-  businesses: async ({ search = '', plan = null, after = null } = {}) => {
+  /** One page of the businesses by their owner, all of them or one kind (`plan`), the owner of the newest first; `after` is the last
+   *  page's `next` (14d, 14b). `owner`: all of that owner's, whatever else is asked. */
+  businesses: async ({ search = '', plan = null, after = null, owner = null } = {}) => {
     const params = {};
+    if (owner !== null) params.owner = owner;
     if (search.trim() !== '') params.search = search.trim();
     if (plan !== null) params.plan = plan;
     if (after !== null) params.after = after;
@@ -129,6 +135,14 @@ export const adminService = {
   /** A business's free trial, given a new last day, or started again; `seen` is the last day the page showed, or null (14d). */
   setTrialDay: async (gymId, { lastDay, seen }) =>
     read(adminTrialDayResponseSchema, (await ask('post', `/v1/admin/businesses/${encodeURIComponent(gymId)}/trial-day`, { lastDay, seen })).data, 'the business').business,
+
+  /** Close one business (14b): the reason its owners and staff are told, and a note only Kd sees. */
+  closeBusiness: async (gymId, { reason, note }) =>
+    read(adminCloseResponseSchema, (await ask('post', `/v1/admin/businesses/${encodeURIComponent(gymId)}/close`, { reason, note })).data, 'the business'),
+  openBusiness: async (gymId) => read(adminOpenResponseSchema, (await ask('post', `/v1/admin/businesses/${encodeURIComponent(gymId)}/open`)).data, 'the business'),
+  /** Free trials that may be an older business opening again (14b), and one cleared, with the clues the page showed. */
+  looks: async () => read(adminLooksResponseSchema, (await ask('get', '/v1/admin/looks')).data, 'the warnings'),
+  clearLook: async (gymId, clues) => read(adminClearLookResponseSchema, (await ask('post', `/v1/admin/looks/${encodeURIComponent(gymId)}/clear`, { clues })).data, 'the warning'),
 
   /** The free trial codes, newest first (14d). */
   trialCodes: async ({ after = null } = {}) =>

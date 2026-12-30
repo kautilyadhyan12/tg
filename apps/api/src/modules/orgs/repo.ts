@@ -667,7 +667,8 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            s.role AS staff_role,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) IS TRUE AS co_owner,
            s.privileges,
-           (m.id IS NOT NULL) AS is_member,
+           -- A business Kd has closed (14b) is no place of its members'; its staff still see it, to read why.
+           (m.id IS NOT NULL AND g.status = 'active') AS is_member,
            m.joined_at,
            sub.status AS sub_status,
            sub.trial_ends_at AS sub_trial_ends_at,
@@ -892,7 +893,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
         AND su.status IN ('trialing','active','past_due')
       LIMIT 1
     ) sub ON true
-    WHERE s.user_id IS NOT NULL OR m.id IS NOT NULL
+    WHERE s.user_id IS NOT NULL OR (m.id IS NOT NULL AND g.status = 'active')
     ORDER BY g.created_at DESC, g.id DESC
     LIMIT ${MY_ORGS_LIMIT}`;
   return rows.map((r) => ({
@@ -1895,7 +1896,7 @@ export async function gymSeatCap(sql: SqlOrTx, gymId: string): Promise<number | 
 export async function gymHasLivePlan(sql: SqlOrTx, gymId: string): Promise<boolean> {
   const rows = await sql<{ live: boolean }[]>`
     SELECT EXISTS (
-      SELECT 1 FROM subscriptions s
+      SELECT 1 FROM subscriptions s JOIN gyms g ON g.id = s.owner_id AND g.status = 'active' -- closed by Kd (14b): nothing runs
       WHERE s.owner_type = 'gym' AND s.owner_id = ${gymId}
         AND s.status IN ('trialing','active','past_due') -- read-only gate, §4.1's live set
     ) AS live`;
@@ -1968,63 +1969,71 @@ export async function restoreGym(
   sql: Sql,
   input: { gymId: string; actorUserId: string | null; via: string },
 ): Promise<RestoreGymOutcome> {
-  return await sql.begin(async (tx) => {
-    const rows = await tx<RawOrg[]>`
-      SELECT id, slug, name, city, country, org_type, timezone, locale,
-             currency_display, clock_format, manual_attendance_enabled, status
-      FROM gyms WHERE id = ${input.gymId}
-      -- THE LOCK IS ON ITS OWN LINE ON PURPOSE, and not for taste. NO BACKTICKS
-      -- IN HERE: one ends the literal, and I incurred that slip twice in this
-      -- card alone. Written as one line this SELECT is byte-identical to
-      -- claimSeat's, whose lock is what mutant O1 deletes to prove the seat race
-      -- is guarded — and an anchor
-      -- matching twice mutates whichever line comes first, silently testing the
-      -- wrong guarantee (:10726's shape; :15770 forbids re-aiming the mutant at
-      -- whichever line wins). The harness's pre-check ABORTED on exactly this
-      -- while this function was being written, before a byte was mutated, and
-      -- the remedy is :21157 §5's: make the new text unique in the SOURCE and
-      -- leave the existing mutant untouched.
-      FOR UPDATE`;
-    const raw = rows[0];
-    if (raw === undefined) return { kind: "not_found" };
-    const org = toOrgRow(raw);
-    // Not an error and not silently "restored" either: the caller asked for a
-    // state that already holds, and telling them which is what stops an
-    // operator re-running this and believing they fixed something.
-    if (org.status !== "archived") return { kind: "not_archived", org };
-    // An archived gym's owner may delete their account (19b-ii), so its owner is asked for again
-    // here, held against a deletion until this commits.
-    const owner = await tx`
-      SELECT 1 FROM users u JOIN gyms g ON g.owner_user_id = u.id
-      WHERE g.id = ${input.gymId} AND u.status = 'active' FOR SHARE OF u`;
-    if (owner.length === 0) return { kind: "owner_gone", org };
+  return await sql.begin((tx) => restoreGymIn(tx, input));
+}
 
-    const updated = await tx<RawOrg[]>`
-      UPDATE gyms SET status = 'active'
-      WHERE id = ${input.gymId} AND status = 'archived'
-      RETURNING id, slug, name, city, country, org_type, timezone, locale,
-                currency_display, clock_format, manual_attendance_enabled, status`;
-    const updatedRaw = updated[0];
-    if (updatedRaw === undefined) {
-      // Unreachable under the `FOR UPDATE` above, which is exactly why it is
-      // loud rather than a fabricated success (`applyByCode`'s precedent).
-      throw new Error("gym row vanished between its lock and its restore");
-    }
+/** The same in the caller's own step: Kd's Open again (14b), which names its own `action` for What you did. */
+export async function restoreGymIn(
+  tx: TransactionSql,
+  input: { gymId: string; actorUserId: string | null; via: string; action?: "admin.business_opened" },
+): Promise<RestoreGymOutcome> {
+  const rows = await tx<RawOrg[]>`
+    SELECT id, slug, name, city, country, org_type, timezone, locale,
+           currency_display, clock_format, manual_attendance_enabled, status
+    FROM gyms WHERE id = ${input.gymId}
+    -- THE LOCK IS ON ITS OWN LINE ON PURPOSE, and not for taste. NO BACKTICKS
+    -- IN HERE: one ends the literal, and I incurred that slip twice in this
+    -- card alone. Written as one line this SELECT is byte-identical to
+    -- claimSeat's, whose lock is what mutant O1 deletes to prove the seat race
+    -- is guarded — and an anchor
+    -- matching twice mutates whichever line comes first, silently testing the
+    -- wrong guarantee (:10726's shape; :15770 forbids re-aiming the mutant at
+    -- whichever line wins). The harness's pre-check ABORTED on exactly this
+    -- while this function was being written, before a byte was mutated, and
+    -- the remedy is :21157 §5's: make the new text unique in the SOURCE and
+    -- leave the existing mutant untouched.
+    FOR UPDATE`;
+  const raw = rows[0];
+  if (raw === undefined) return { kind: "not_found" };
+  const org = toOrgRow(raw);
+  // Not an error and not silently "restored" either: the caller asked for a
+  // state that already holds, and telling them which is what stops an
+  // operator re-running this and believing they fixed something.
+  if (org.status !== "archived") return { kind: "not_archived", org };
+  // An archived gym's owner may delete their account (19b-ii), so its owner is asked for again
+  // here, held against a deletion until this commits.
+  const owner = await tx`
+    SELECT 1 FROM users u JOIN gyms g ON g.owner_user_id = u.id
+    WHERE g.id = ${input.gymId} AND u.status = 'active' FOR SHARE OF u`;
+  if (owner.length === 0) return { kind: "owner_gone", org };
 
-    // Part 3 §3.3, and the row that answers "who let this gym back in" —
-    // `via` names the surface because the admin panel will be a second caller
-    // and a hardcoded string here would then be a lie (:19016's first slice).
-    await insertAudit(tx, {
-      actorUserId: input.actorUserId,
-      gymId: input.gymId,
-      action: "org.restored",
-      targetType: "gym",
-      targetId: input.gymId,
-      meta: { via: input.via },
-    });
+  const updated = await tx<RawOrg[]>`
+    UPDATE gyms SET status = 'active'
+    WHERE id = ${input.gymId} AND status = 'archived'
+    RETURNING id, slug, name, city, country, org_type, timezone, locale,
+              currency_display, clock_format, manual_attendance_enabled, status`;
+  const updatedRaw = updated[0];
+  if (updatedRaw === undefined) {
+    // Unreachable under the `FOR UPDATE` above, which is exactly why it is
+    // loud rather than a fabricated success (`applyByCode`'s precedent).
+    throw new Error("gym row vanished between its lock and its restore");
+  }
+  // Kd's closing of it (14b) ends with it; the plan that closing set to end is carried on by the caller or the worker.
+  await tx`UPDATE admin_closures SET opened_at = GREATEST(now(), closed_at) WHERE gym_id = ${input.gymId} AND opened_at IS NULL`;
 
-    return { kind: "restored", org: toOrgRow(updatedRaw) };
+  // Part 3 §3.3, and the row that answers "who let this gym back in" —
+  // `via` names the surface because the admin panel will be a second caller
+  // and a hardcoded string here would then be a lie (:19016's first slice).
+  await insertAudit(tx, {
+    actorUserId: input.actorUserId,
+    gymId: input.gymId,
+    action: input.action ?? "org.restored",
+    targetType: "gym",
+    targetId: input.gymId,
+    meta: { via: input.via },
   });
+
+  return { kind: "restored", org: toOrgRow(updatedRaw) };
 }
 
 export interface GymSubscriptionRow {
