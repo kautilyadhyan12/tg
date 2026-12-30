@@ -4,6 +4,10 @@
 //
 // The press asks the company at once; when it does not answer, the worker asks every minute until it does. Each step reads the
 // company's own record first, so asking twice changes nothing.
+//
+// Closing and opening can cross at Paddle, whose answers take a moment. So a cancel is written on the closing BEFORE Paddle is asked
+// (`cancel_asked_at`), only while the business is closed, one at a time; and while one is on its way, opening never counts its plan
+// as settled, whatever Paddle says: the worker looks again until none is.
 import { OrgsError } from "../orgs/service.js";
 import * as repo from "./closureRepo.js";
 import type { PayProvider } from "./repo.js";
@@ -16,6 +20,7 @@ import {
   sendDueRazorpayCancels,
   stopAtPaddle,
   type BillingDeps,
+  type StopAsks,
 } from "./service.js";
 
 /** One business's fault is its own: told to us, and asked again the next minute, while the others go on. */
@@ -41,18 +46,28 @@ export async function readPlanToClose(deps: BillingDeps, gymId: string): Promise
 async function stopPlan(deps: BillingDeps, plan: repo.ClosedPlan): Promise<boolean> {
   const { gymId, rowId, subscriptionRef, closedAt } = plan;
   if (plan.provider === "paddle") {
-    const cancel: { asked: boolean } = { asked: false };
-    try {
-      return await stopAtPaddle(deps, { gymId, subscriptionRef, since: closedAt, why: "closed", asking: () => (cancel.asked = true) }, (over) =>
-        repo.planStopped(deps.sql, { gymId, rowId, over, now: deps.now() }),
-      );
-    } finally {
-      // Opened again while Paddle was asked: taken back at once, or by the worker where Paddle does not answer.
-      if (cancel.asked && (await repo.cancelIsOurs(deps.sql, { gymId, rowId }))) await carryOnPlans(deps, { gymId, provider: "paddle" });
-    }
+    let closureId: string | null = null;
+    const asks: StopAsks = {
+      still: () => repo.stillClosed(deps.sql, gymId),
+      start: async () => {
+        const ask = await repo.startAsking(deps.sql, { gymId, rowId });
+        closureId = ask.closureId;
+        return ask.go;
+      },
+      answered: async () => {
+        if (closureId !== null) await repo.askAnswered(deps.sql, closureId);
+      },
+    };
+    const stopped = await stopAtPaddle(deps, { gymId, subscriptionRef, since: closedAt, why: "closed", asks }, (over) =>
+      repo.planStopped(deps.sql, { gymId, rowId, over, now: deps.now() }),
+    );
+    // Opened again while Paddle was asked: its plan carries on from now, not from the worker's next minute.
+    await carryOnPlans(deps, { gymId, provider: "paddle" });
+    return stopped;
   }
   const razorpay = deps.razorpay ?? null;
   if (razorpay === null) return false;
+  if (!(await repo.stillClosed(deps.sql, gymId))) return false;
   if (!plan.overdue) {
     // Ours alone to say until the hours before the month's end, when the worker sends it.
     await repo.planSetToEnd(deps.sql, { gymId, rowId });
@@ -87,7 +102,8 @@ export async function stopPlanOfClosed(deps: BillingDeps, input: { gymId: string
   return (await repo.closedPlansToStop(deps.sql, { provider: null, gymId: input.gymId, limit: 1 })).length === 0 ? "stopped" : "waiting";
 }
 
-/** The plan carries on where it can: refused for good where its month is over or about to be, which is "ends". */
+/** The plan carries on where it can: refused for good where its month is over or about to be, which is "ends". While a cancel of
+ *  ours may still be on its way to Paddle, it is "waiting", and looked at again. */
 async function carryOn(deps: BillingDeps, plan: repo.PlanToCarryOn): Promise<"carries_on" | "ends" | "waiting"> {
   if (!plan.running) {
     await repo.carriedOn(deps.sql, plan.closureId);
@@ -99,11 +115,12 @@ async function carryOn(deps: BillingDeps, plan: repo.PlanToCarryOn): Promise<"ca
     await keepLivePlan(deps, { gymId: plan.gymId, userId: null }, plan.timezone);
   } catch (err) {
     if (!(err instanceof OrgsError)) throw err;
-    if (err.code === "payments_unavailable" || err.code === "org_archived") return "waiting";
+    if (plan.asking || err.code === "payments_unavailable" || err.code === "org_archived") return "waiting";
     deps.log.warn({ event: "billing.closed_plan_not_kept", gymId: plan.gymId, code: err.code }, "the plan of a business opened again could not carry on");
     await repo.carriedOn(deps.sql, plan.closureId);
     return "ends";
   }
+  if (plan.asking) return "waiting";
   await repo.carriedOn(deps.sql, plan.closureId);
   return "carries_on";
 }

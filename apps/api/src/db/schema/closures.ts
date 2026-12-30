@@ -24,6 +24,8 @@ export const adminClosures = pgTable(
     toldUserIds: uuid("told_user_ids").array().notNull().default(sql`'{}'`),
     /** The paid plan this closing set to end, which opening again takes back; null once that is settled, and where there was none. */
     stoppedSubscriptionId: uuid("stopped_subscription_id").references(() => subscriptions.id, { onDelete: "set null" }),
+    /** Since when Paddle has been asked to cancel it and has not answered: written before it is asked, null once it answers. */
+    cancelAskedAt: timestamp("cancel_asked_at", { withTimezone: true }),
   },
   (t) => [
     check("admin_closures_reason_check", sql`${t.reason} IN ('fraud','second_trial','messages','illegal','terms')`),

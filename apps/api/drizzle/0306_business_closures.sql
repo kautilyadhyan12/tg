@@ -1,8 +1,8 @@
 -- Kd closes a business and opens it again, and the "have a look" warnings on his page (ROADMAP Stage 2 item 14b; Kd, 2026-12-30,
 -- rulings/2026-12-30-14b.md).
 -- `admin_closures`: each time Kd closed a business (`gyms.status` 'archived' while it is), with the reason its owners are told, his
---   own note, the owners the email reached, when he opened it again, and the plan the closing set to end, which opening takes
---   back (null once that is settled). One live closing a business.
+--   own note, the owners the email reached, when he opened it again, the plan the closing set to end, which opening takes
+--   back (null once that is settled), and since when its cancel has been on its way to Paddle. One live closing a business.
 -- `trial_looks`: the free trials with a clue that they are an older business opening again, as the worker last worked them out,
 --   and what Kd cleared: a warning cleared comes back only for a clue he has not seen.
 -- `gyms_archived_idx`: the worker asks every minute which closed businesses still have a plan to stop.
@@ -18,6 +18,7 @@ CREATE TABLE "admin_closures" (
   "told_at" timestamp with time zone,
   "told_user_ids" uuid[] DEFAULT '{}' NOT NULL,
   "stopped_subscription_id" uuid,
+  "cancel_asked_at" timestamp with time zone,
   CONSTRAINT "admin_closures_reason_check" CHECK ("reason" IN ('fraud','second_trial','messages','illegal','terms')),
   CONSTRAINT "admin_closures_note_check" CHECK (char_length("note") <= 300),
   CONSTRAINT "admin_closures_opened_check" CHECK ("opened_at" IS NULL OR "opened_at" >= "closed_at")

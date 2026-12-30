@@ -28,6 +28,7 @@ import type { EmailMessage } from "../src/email/resend.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { carryOnPlans, stopClosedPlans } from "../src/modules/billing/closure.js";
+import * as closureRepo from "../src/modules/billing/closureRepo.js";
 import { claimPlanEndReminders } from "../src/modules/billing/repo.js";
 import { CANCEL_LEAD_MS, applyPaddleSubscription, applyRazorpaySubscription, type BillingDeps } from "../src/modules/billing/service.js";
 import { goneForGoodEmail } from "../src/modules/orgs/goneForGood/emails.js";
@@ -259,6 +260,7 @@ d("close a business and open it again (real Postgres)", () => {
               ${status === "past_due" ? new Date() : null}, ${status === "expired" ? new Date() : null}, ${status === "expired" ? "grace_expired" : null}, now() - interval '1 minute')`;
     return { owner, gym, sub };
   };
+  const askedLongAgo = (gym: Gym) => sql`UPDATE admin_closures SET cancel_asked_at = cancel_asked_at - interval '3 minutes' WHERE gym_id = ${gym.id}`;
   const planRow = async (gym: Gym) => {
     const [row] = await sql<{ status: string; cancel_at_period_end: boolean; cancel_reason: string | null; cancel_sent_at: Date | null; provider_ref: string }[]>`
       SELECT status, cancel_at_period_end, cancel_reason, cancel_sent_at, provider_ref FROM subscriptions WHERE owner_id = ${gym.id} AND provider IN ('paddle','razorpay') ORDER BY created_at LIMIT 1`;
@@ -568,14 +570,70 @@ d("close a business and open it again (real Postgres)", () => {
         paddle.afterNextCancel = () => Promise.resolve((paddle.down = answer === "lost"));
         if (from === "the press") await close(gym);
         else await worker(gym);
-        // Opened before the cancel landed, so it was told the plan carries on: that has to be so.
-        expect(opened).toMatchObject({ took: true, plan: "carries_on" });
+        // Opened before the cancel landed: Paddle still said the plan renews, and Kd is told it is not settled yet.
+        expect(opened).toMatchObject({ took: true, plan: "waiting" });
         paddle.down = false;
         await worker(gym);
         expect({ from, answer, renews: paddle.renews(sub), ending: (await planRow(gym)).cancel_at_period_end }).toEqual({ from, answer, renews: true, ending: false });
+        // Without an answer that cancel could have landed later still: looked at until it no longer can.
+        if (answer === "lost") {
+          expect((await worker(gym)).carried).toEqual(["waiting"]);
+          await askedLongAgo(gym);
+          expect((await worker(gym)).carried).toEqual(["carries_on"]);
+        }
         expect(await worker(gym)).toEqual({ stopped: 0, carried: [] });
       }
     }
+    // Open's own answer from Paddle, read before the cancel landed, comes last of all, and Paddle is quiet in between.
+    const late = await payingPaddle();
+    paddle.down = true;
+    await close(late.gym);
+    paddle.down = false;
+    const read = paddle.getSubscription.bind(paddle);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let opening: Promise<AdminOpenResponse> | undefined;
+    paddle.duringNextCancel = async () => {
+      const reading = new Promise<void>((seen) => {
+        paddle.getSubscription = async (id) => {
+          const answer = await read(id);
+          paddle.getSubscription = () => Promise.resolve({ kind: "unavailable", status: 503 });
+          seen();
+          await held;
+          return answer;
+        };
+      });
+      opening = open(late.gym);
+      await reading;
+    };
+    await worker(late.gym);
+    release();
+    await opening;
+    paddle.getSubscription = read;
+    expect(paddle.renews(late.sub)).toBe(false);
+    await worker(late.gym);
+    expect({ renews: paddle.renews(late.sub), ending: (await planRow(late.gym)).cancel_at_period_end }).toEqual({ renews: true, ending: false });
+    expect((await worker(late.gym)).carried).toEqual([]);
+    // The server stopped as it asked, and the cancel lands after the business is opened: found by the worker all the same.
+    const cut = await payingPaddle();
+    paddle.down = true;
+    await close(cut.gym);
+    paddle.down = false;
+    const [plan] = await closureRepo.closedPlansToStop(sql, { provider: "paddle", gymId: cut.gym.id, limit: 1 });
+    const asking = { gymId: cut.gym.id, rowId: plan?.rowId ?? "" };
+    expect((await closureRepo.startAsking(sql, asking)).go).toBe(true);
+    // One at a time: a press or a minute meanwhile does not ask as well.
+    expect((await closureRepo.startAsking(sql, asking)).go).toBe(false);
+    expect((await close(cut.gym)).plan).toBe("waiting");
+    expect((await open(cut.gym)).plan).toBe("waiting");
+    expect((await worker(cut.gym)).carried).toEqual(["waiting"]);
+    await paddle.cancelAtPeriodEnd(cut.sub);
+    await worker(cut.gym);
+    expect(paddle.renews(cut.sub)).toBe(true);
+    await askedLongAgo(cut.gym);
+    expect((await worker(cut.gym)).carried).toEqual(["carries_on"]);
+    // Open: Paddle is not asked for it any more, whatever was read before.
+    expect((await closureRepo.startAsking(sql, asking)).go).toBe(false);
     // Opened, and closed again once the cancel had landed: it reads as ending already, and it is still ours to take back.
     const { gym, sub } = await payingPaddle();
     paddle.duringNextCancel = () => open(gym);

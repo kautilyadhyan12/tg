@@ -1494,9 +1494,18 @@ interface PlanToStop {
   /** Since when: what Paddle takes after it goes back. */
   since: Date;
   why: "handed_over" | "closed";
-  /** Called as Paddle is about to be asked to stop a plan that renews: from here on a cancel of ours may land there, whatever
-   *  Paddle answers. Not called where the plan was found ending already. */
-  asking?: () => void;
+  /** For a plan that may be wanted back while Paddle is being asked (14b). */
+  asks?: StopAsks;
+}
+
+export interface StopAsks {
+  /** Whether the plan is still to be stopped, read just before it is ended at once. */
+  still: () => Promise<boolean>;
+  /** The same, just before Paddle is asked to end it with its month, and written down first: from here on that cancel may land
+   *  there. False: not to be asked now. */
+  start: () => Promise<boolean>;
+  /** Paddle has answered: that cancel has landed or never will. */
+  answered: () => Promise<void>;
 }
 
 /** The plan stops renewing at Paddle and ends with the month paid for; `settled` writes that down here (`over`: not with its
@@ -1525,12 +1534,14 @@ export async function stopAtPaddle(deps: BillingDeps, input: PlanToStop, settled
   const renewedSince = started !== null && started > input.since.getTime() + STOP_SLACK_MS;
   if (sub.status === "past_due" || renewedSince) return await endAtPaddleNow(deps, paddle, sub, input, sub.status === "past_due" ? "past_due" : "renewed", settled);
   if (sub.scheduled_change?.action !== "cancel") {
-    input.asking?.();
+    if (input.asks !== undefined && !(await input.asks.start())) return false;
     const asked = await paddle.api.cancelAtPeriodEnd(input.subscriptionRef);
     // Refused: Paddle locks a plan with a change already waiting; read back, and one set to end
     // meanwhile (Accept and the worker at once) counts.
     const after = asked.kind === "ok" ? asked : await paddle.api.getSubscription(input.subscriptionRef);
-    if (after.kind !== "ok" || after.value.scheduled_change?.action !== "cancel") {
+    const ending = after.kind === "ok" && after.value.scheduled_change?.action === "cancel";
+    if (ending || asked.kind !== "unavailable") await input.asks?.answered();
+    if (!ending) {
       const refusal = asked.kind === "refused" ? { status: asked.status, code: asked.code } : {};
       deps.log.error({ event: "billing.plan_not_stopped", why: input.why, gymId: input.gymId, result: asked.kind, ...refusal }, "a plan to stop is not yet set to end at Paddle; retrying");
       return false;
@@ -1556,6 +1567,7 @@ async function endAtPaddleNow(
 ): Promise<boolean> {
   const listed = await paddle.api.listSubscriptionTransactions(sub.id);
   if (listed.kind !== "ok") return false;
+  if (input.asks !== undefined && !(await input.asks.still())) return false;
   const after = (t: PaddleTransaction) => {
     const at = t.billed_at ?? t.created_at ?? null;
     return at !== null && Date.parse(at) > input.since.getTime();
