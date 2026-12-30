@@ -385,7 +385,7 @@ d("close a business and open it again (real Postgres)", () => {
     expect((await call({ url: `/v1/orgs/${chosen.gym.id}/members`, access: chosen.owner.access })).statusCode).toBe(200);
   });
 
-  it("WORST THING: every address of a closed business is shut, to its owner, its member and a stranger, however many there are", { timeout: 240_000 }, async () => {
+  it("WORST THING: every address of a closed business is shut, to its owner, its member and a stranger, however many there are", { timeout: 120_000 }, async () => {
     const { owner, gym } = await onTrial();
     const [member, stranger] = [await makePerson("Member"), await makePerson("Stranger")];
     await join(member, gym);
@@ -408,7 +408,8 @@ d("close a business and open it again (real Postgres)", () => {
         ["stranger", stranger, 404, "org_not_found"],
       ] as const) {
         hours += 1;
-        const res = await apart.inject({
+        // An address that opens (the console's live line never ends by itself) is said, not waited for.
+        const answered = apart.inject({
           method: method as Method,
           url: at,
           remoteAddress: "10.45.0.1",
@@ -416,6 +417,7 @@ d("close a business and open it again (real Postgres)", () => {
           cookies: { accessToken: p.access },
           ...(method === "GET" ? {} : { payload: "{}" }),
         });
+        const res = await Promise.race([answered, new Promise<{ statusCode: number; body: string }>((done) => setTimeout(done, 3000, { statusCode: 0, body: '{"error":"never answered"}' }).unref())]);
         const answer = res.statusCode === 204 || res.body === "" ? { status: res.statusCode, error: undefined } : said(res);
         // Refused a step before the gate, open or closed: retired for everybody, KWAZO Pro's alone, and a member's own posts to staff.
         const before = ["join_codes_retired", "member_tap_retired", "pro_only"].includes(answer.error ?? "") || (who === "owner" && address === "/v1/orgs/:gymId/posts/mine" && answer.status === 404);

@@ -126,7 +126,7 @@ function OpenBox({ business, onDone, onClose, onShut }) {
     send(async () => {
       const done = await adminService.closeBusiness(business.id, { reason: closure.reason, note: '' });
       if (done.emailed < done.owners) return "The email didn't go. Please try again.";
-      return onDone(done.business, `Done. We emailed the reason to ${done.owners === 1 ? 'its owner' : 'all its owners'}.`);
+      return onDone(done.business, `Done. We emailed the reason to ${done.owners === 1 ? 'its owner' : done.owners === 2 ? 'both its owners' : 'all its owners'}.`);
     });
   return (
     <section ref={box} tabIndex={-1} aria-label={`Open ${business.name} again`} className="c-stack-s" style={BOX}>

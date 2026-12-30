@@ -3,7 +3,7 @@
 // the page reads what it wrote. A business leaves with its free trial, and one Kd cleared comes back only for a clue he has not seen.
 import type { Sql } from "postgres";
 import { z } from "zod";
-import { adminClueKindSchema } from "@app/shared";
+import { ADMIN_LOOK_CLUES_MOST, adminClueKindSchema } from "@app/shared";
 import { trialLookWarnings } from "./repo.js";
 
 export const lookCluesSchema = z.array(z.object({ kind: adminClueKindSchema, gymId: z.uuid() }));
@@ -27,7 +27,7 @@ export async function keepTrialLooks(sql: Sql, now: Date): Promise<{ warnings: n
       SELECT gym_id, cleared_at IS NOT NULL AS cleared, cleared_clues FROM trial_looks ORDER BY gym_id FOR UPDATE`;
     const before = new Map(kept.map((row) => [row.gym_id, row]));
     const rows = found.map((w) => {
-      const clues = w.clues.map(({ kind, gymId }) => ({ kind, gymId }));
+      const clues = w.clues.slice(0, ADMIN_LOOK_CLUES_MOST).map(({ kind, gymId }) => ({ kind, gymId }));
       const was = before.get(w.gymId);
       const stays = was?.cleared === true && !hasNewClue(clues, lookCluesSchema.parse(was.cleared_clues));
       return { gym_id: w.gymId, clues, started: w.trialStartedAt.toISOString(), stays };

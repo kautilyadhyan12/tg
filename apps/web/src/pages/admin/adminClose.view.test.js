@@ -1,7 +1,7 @@
 // What the admin page says before and after a business is closed or opened again, and of a "have a look" warning (ROADMAP Stage 2
 // item 14b): each plan it can have, so nothing said about its money is false.
 import { describe, expect, it } from 'vitest';
-import { clueWords, closeLines, closedWords, openLines, openedWords, changeWords } from './adminView';
+import { clueLines, closeLines, closedWords, openLines, openedWords, changeWords } from './adminView';
 
 const TODAY = '2026-12-30';
 const business = (over = {}) => ({ name: 'Iron Temple', members: 42, owners: ['Maya Rao'], ownersEmailed: 1, plan: { kind: 'trial', lastDay: '2027-01-12' }, closure: null, today: TODAY, ...over });
@@ -47,6 +47,7 @@ describe('after Close', () => {
   it('says who was emailed, what did not go, and a plan its company has not stopped yet', () => {
     expect(done()).toBe('Done. Iron Temple is closed. We emailed the reason to its owner.');
     expect(done({ owners: 3, emailed: 3 })).toBe('Done. Iron Temple is closed. We emailed the reason to all 3 of its owners.');
+    expect(done({ owners: 2, emailed: 2 })).toBe('Done. Iron Temple is closed. We emailed the reason to both its owners.');
     expect(done({ owners: 3, emailed: 1 })).toBe("Done. Iron Temple is closed. The email with the reason didn't reach 2 of its 3 owners. Press Open again to send it again.");
     expect(done({ emailed: 0 })).toBe("Done. Iron Temple is closed. The email with the reason didn't reach its owner. Press Open again to send it again.");
     expect(done({ owners: 0, emailed: 0 })).toBe('Done. Iron Temple is closed. Nobody was emailed.');
@@ -78,13 +79,16 @@ describe('Open again', () => {
 });
 
 describe('a warning, and What you did', () => {
-  it('names the other business and where it stands', () => {
-    const say = (kind, plan, name = 'Iron House') => clueWords({ kind, plan, name, gymId: 'x' });
-    expect(say('address', 'trial_ended')).toBe('Same address as Iron House, whose free trial ended and which never paid.');
-    expect(say('name_city', 'paid')).toBe('Same city and a similar name as Iron House, which has paid.');
-    expect(say('first_people', 'trial')).toBe('Most of its first members came from Iron House, on a free trial now.');
-    expect(say('address', 'none')).toBe('Same address as Iron House, which never started a plan.');
-    expect(say('address', 'none', null)).toBe('Same address as a business that is no longer here.');
+  it('names each other business once, where it stands, and every clue about it', () => {
+    const clue = (kind, plan, name = 'Iron House', gymId = 'x') => ({ kind, plan, name, gymId });
+    const say = (...clues) => clueLines(clues).map((l) => l.words);
+    expect(say(clue('address', 'trial_ended'), clue('address', 'paid', 'Flow', 'y'), clue('name_city', 'trial_ended'))).toEqual([
+      'Iron House (free trial ended, never paid): same address, same city and a similar name',
+      'Flow (has paid): same address',
+    ]);
+    expect(say(clue('first_people', 'trial'))).toEqual(['Iron House (on a free trial now): most of its first members came from there']);
+    expect(say(clue('name_city', 'none'))).toEqual(['Iron House (never started a plan): same city and a similar name']);
+    expect(say(clue('address', 'none', null))).toEqual(['A business that is no longer here: same address']);
   });
   it('lists each press', () => {
     const base = { id: '1', at: '2026-12-30T05:00:00.000Z', business: 'Iron Temple' };

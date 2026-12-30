@@ -136,29 +136,45 @@ describe('Open again', () => {
 
 describe('Have a look', () => {
   const section = () => screen.getByRole('region', { name: 'Have a look' });
-  it('says when there is nothing; shows three, and the rest by View all', async () => {
+  const waiting = () => within(section()).getByTestId('looks-waiting').textContent;
+  /** The line at the top, pressed once it has counted. */
+  const show = async () => {
+    await within(section()).findByTestId('looks-waiting', {}, SLOW);
+    fireEvent.click(within(section()).getByRole('button', { name: /^Have a look/ }));
+  };
+  it('is one line that says how many, or that there is nothing; pressed, it shows them there, and says when there are more', async () => {
     render(<AdminBusinesses onShut={onShut} />);
-    expect(await within(section()).findByText('Nothing waiting', { exact: false }, SLOW)).toBeTruthy();
+    expect(await within(section()).findByText('Nothing waiting', {}, SLOW)).toBeTruthy();
     cleanup();
     vi.mocked(adminService.looks).mockResolvedValue({ looks: ['One', 'Two', 'Three', 'Four'].map((n) => look(n)), total: 70 });
     render(<AdminBusinesses onShut={onShut} />);
-    await within(section()).findByText('One', {}, SLOW);
-    expect(within(section()).getByTestId('looks-waiting').textContent).toBe(' 70');
-    expect(within(section()).queryByText('Four')).toBeNull();
-    fireEvent.click(within(section()).getByRole('button', { name: 'View all 4' }));
+    expect(await within(section()).findByText('70 free trials may be an older business opening again', {}, SLOW)).toBeTruthy();
+    expect(within(section()).queryByText('One')).toBeNull();
+    await show();
     expect(within(section()).getByText('Four')).toBeTruthy();
     expect(within(section()).getByText('Showing the newest 4 of 70. Clear some to see the rest.')).toBeTruthy();
+  });
+
+  it('many clues: the first five, and the rest by a button', async () => {
+    vi.mocked(adminService.looks).mockResolvedValue({ looks: [look('Iron Temple 2', 20)], total: 1 });
+    render(<AdminBusinesses onShut={onShut} />);
+    await show();
+    expect(within(section()).getByText(/Old Gym 4 /)).toBeTruthy();
+    expect(within(section()).queryByText(/Old Gym 5 /)).toBeNull();
+    fireEvent.click(within(section()).getByRole('button', { name: 'Show 15 more' }));
+    expect(within(section()).getByText(/Old Gym 19 /)).toBeTruthy();
   });
 
   it('Clear sends the clues the page showed, says so in its place, and counts one fewer', async () => {
     vi.mocked(adminService.looks).mockResolvedValue({ looks: [look('Iron Temple 2', 2), look('Flow')], total: 2 });
     vi.mocked(adminService.clearLook).mockResolvedValue({ cleared: true });
     render(<AdminBusinesses onShut={onShut} />);
-    expect(await within(section()).findByText('Same address as Old Gym 1, whose free trial ended and which never paid.', {}, SLOW)).toBeTruthy();
+    await show();
+    expect(within(section()).getByText('Old Gym 1 (free trial ended, never paid): same address')).toBeTruthy();
     fireEvent.click(within(section()).getByRole('button', { name: 'Clear the warning about Iron Temple 2' }));
     expect(await within(section()).findByText('Cleared. Iron Temple 2 comes back here only if there is a new clue.', {}, SLOW)).toBeTruthy();
     expect(adminService.clearLook.mock.calls).toEqual([['id-Iron Temple 2', [{ kind: 'address', gymId: 'other-0' }, { kind: 'address', gymId: 'other-1' }]]]);
-    expect(within(section()).getByTestId('looks-waiting').textContent).toBe(' 1');
+    expect(waiting()).toBe('1 free trial may be an older business opening again');
     expect(within(section()).getByRole('button', { name: 'Clear the warning about Flow' })).toBeTruthy();
   });
 
@@ -166,7 +182,8 @@ describe('Have a look', () => {
     vi.mocked(adminService.looks).mockResolvedValue({ looks: [look('Asana Studio')], total: 1 });
     vi.mocked(adminService.closeBusiness).mockResolvedValue({ business: shut(asana, { reason: 'second_trial' }), took: true, owners: 1, emailed: 1, plan: 'none' });
     render(<AdminBusinesses onShut={onShut} />);
-    fireEvent.click(await within(section()).findByRole('button', { name: 'Close Asana Studio…' }, SLOW));
+    await show();
+    fireEvent.click(within(section()).getByRole('button', { name: 'Close Asana Studio…' }));
     const box = within(section()).getByRole('region', { name: 'Close Asana Studio' });
     fireEvent.click(within(box).getByRole('button', { name: 'A second free trial' }));
     fireEvent.click(within(box).getByRole('button', { name: 'Close Asana Studio' }));

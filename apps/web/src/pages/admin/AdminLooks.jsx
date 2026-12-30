@@ -1,19 +1,24 @@
-import { useState } from 'react';
-import { Eye } from 'lucide-react';
+import { useId, useState } from 'react';
+import { ChevronDown, Eye } from 'lucide-react';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/apiErrors';
 import BusinessClose from './AdminClose';
-import { calendarWords, clueWords } from './adminView';
+import { calendarWords, clueLines } from './adminView';
 
 // HAVE A LOOK (ROADMAP Stage 2 item 14b; Kd, 2026-10-17): free trials that may be an older business opening again, newest first, at
-// the top of Businesses. A clue, never proof: nothing has been done to the business and it has been told nothing. Kd clears one, or
-// closes the business there. What a press did is said in that warning's own place until the list is read again.
+// the top of Businesses: one line that says how many, and opens them there, as the free trial codes under it do, in a box of its own
+// height, so that many never push the businesses off the screen. A clue, never proof: nothing has been done to the business and it has
+// been told nothing. Kd clears one, or closes the business there. What a press did is said in that warning's own place until the list
+// is read again.
 
-/** Shown before View all: many warnings never push the businesses off the screen. */
-const FIRST = 3;
+/** The older businesses one warning names before the rest are asked for, the strongest clue first. */
+const FIRST_LINES = 5;
 
 function Look({ look, onClosed, onDone, onShut }) {
   const [closing, setClosing] = useState(false);
+  const [everyClue, setEveryClue] = useState(false);
+  const lines = clueLines(look.clues);
+  const shown = everyClue ? lines : lines.slice(0, FIRST_LINES);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const clear = async () => {
@@ -40,12 +45,17 @@ function Look({ look, onClosed, onDone, onShut }) {
             {look.ownerEmail ?? 'Account deleted'} · Free trial started {calendarWords(look.trialStartedOn)}
           </p>
           <ul className="c-s14 c-t1" style={{ margin: '6px 0 0', paddingLeft: 20, listStyle: 'disc' }}>
-            {look.clues.map((clue) => (
-              <li key={`${clue.kind}:${clue.gymId}`} style={{ overflowWrap: 'anywhere' }}>
-                {clueWords(clue)}
+            {shown.map((line) => (
+              <li key={line.gymId} style={{ overflowWrap: 'anywhere' }}>
+                {line.words}
               </li>
             ))}
           </ul>
+          {lines.length > shown.length ? (
+            <button type="button" className="c-btn c-btn-link" onClick={() => setEveryClue(true)}>
+              Show {lines.length - shown.length} more
+            </button>
+          ) : null}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="c-btn c-btn-sm c-btn-s" disabled={busy} aria-label={`Clear the warning about ${look.name}`} onClick={() => void clear()}>
@@ -72,26 +82,36 @@ function Look({ look, onClosed, onDone, onShut }) {
 
 /** `looks` is `useRead`'s, kept by the page. `onClosed(business)`: a business closed here, for the list below. */
 export default function AdminLooks({ looks, onClosed, onShut }) {
-  const [all, setAll] = useState(false);
+  const id = useId();
+  const [open, setOpen] = useState(false);
   // What was done to each since the list was read: said in its place, and gone once it is read again.
   const [done, setDone] = useState({ of: null, words: {} });
   const words = done.of === looks.data ? done.words : {};
   const say = (gymId, text) => setDone({ of: looks.data, words: { ...words, [gymId]: text } });
   const rows = looks.data?.looks ?? [];
-  const waiting = looks.data === null ? null : looks.data.total - Object.keys(words).length;
-  const shown = all ? rows : rows.slice(0, FIRST);
+  const waiting = looks.data === null ? null : Math.max(0, looks.data.total - Object.keys(words).length);
   return (
     <section className="c-card" aria-label="Have a look">
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 16px' }}>
-        <Eye size={18} aria-hidden="true" style={{ color: 'var(--accent)', flex: 'none', marginTop: 3 }} />
-        <div>
-          <p className="c-s15 m-0">
-            <span className="c-w6">Have a look</span>
-            {waiting === null ? null : <span className="c-t2" data-testid="looks-waiting"> {waiting <= 0 ? 'Nothing waiting' : waiting.toLocaleString('en')}</span>}
-          </p>
-          <p className="c-s14 c-t2 m-0">Free trials that may be an older business opening again. A clue, not proof: nothing has been done to them. Checked every hour.</p>
-        </div>
-      </div>
+      <button
+        type="button"
+        className="c-s15"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 16px', background: 'none', border: 0, color: 'var(--t1)', cursor: 'pointer', textAlign: 'left', borderRadius: 'inherit' }}
+      >
+        <Eye size={18} aria-hidden="true" style={{ color: 'var(--accent)', flex: 'none' }} />
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: '0 10px', flexGrow: 1 }}>
+          <span className="c-w6">Have a look</span>
+          {waiting === null ? null : (
+            <span className={waiting === 0 ? 'c-t2' : 'c-w6'} data-testid="looks-waiting" style={waiting === 0 ? undefined : { color: 'var(--accent)' }}>
+              {waiting === 0 ? 'Nothing waiting' : `${waiting.toLocaleString('en')} ${waiting === 1 ? 'free trial' : 'free trials'} may be an older business opening again`}
+            </span>
+          )}
+        </span>
+        <span className="c-s14 c-t2" style={{ flex: 'none' }}>{open ? 'Hide' : 'Show'}</span>
+        <ChevronDown size={18} aria-hidden="true" style={{ flex: 'none', transform: open ? 'rotate(180deg)' : 'none' }} />
+      </button>
       {looks.error ? (
         <p className="c-s14" style={{ margin: 0, padding: '0 16px 14px' }}>
           {looks.error}{' '}
@@ -100,36 +120,36 @@ export default function AdminLooks({ looks, onClosed, onShut }) {
           </button>
         </p>
       ) : null}
-      {shown.length > 0 ? (
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none', maxHeight: all ? 480 : 'none', overflowY: all ? 'auto' : 'visible' }} aria-label="Businesses to have a look at" tabIndex={all ? 0 : undefined}>
-          {shown.map((look) => (
-            <li key={look.gymId} style={{ borderTop: '1px solid var(--line)' }}>
-              {words[look.gymId] === undefined ? (
-                <Look
-                  look={look}
-                  onShut={onShut}
-                  onDone={say}
-                  onClosed={(business, gymId, text) => {
-                    say(gymId, text);
-                    onClosed(business);
-                  }}
-                />
-              ) : (
-                <p className="c-s14 c-w6" role="status" style={{ margin: 0, padding: '12px 16px' }}>
-                  {words[look.gymId]}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {rows.length > FIRST ? (
-        <div style={{ borderTop: '1px solid var(--line)', padding: '10px 16px' }}>
-          <button type="button" className="c-btn c-btn-link" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? 'Show fewer' : `View all ${rows.length.toLocaleString('en')}`}
-          </button>
-          {all && looks.data.total > rows.length ? (
-            <p className="c-s14 c-t2" style={{ margin: '6px 0 0' }}>
+      {open ? (
+        <div id={id}>
+          <p className="c-s14 c-t2" style={{ margin: 0, padding: '0 16px 14px' }}>
+            The owner may have had a free trial before, at a business listed under theirs. A clue, not proof: nothing has been done to them, and they have been told nothing. Checked every hour.
+          </p>
+          {rows.length > 0 ? (
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none', maxHeight: 440, overflowY: 'auto' }} aria-label="Businesses to have a look at" tabIndex={0}>
+              {rows.map((look) => (
+                <li key={look.gymId} style={{ borderTop: '1px solid var(--line)' }}>
+                  {words[look.gymId] === undefined ? (
+                    <Look
+                      look={look}
+                      onShut={onShut}
+                      onDone={say}
+                      onClosed={(business, gymId, text) => {
+                        say(gymId, text);
+                        onClosed(business);
+                      }}
+                    />
+                  ) : (
+                    <p className="c-s14 c-w6" role="status" style={{ margin: 0, padding: '12px 16px' }}>
+                      {words[look.gymId]}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {looks.data !== null && looks.data.total > rows.length ? (
+            <p className="c-s14 c-t2" style={{ margin: 0, padding: '10px 16px 14px', borderTop: '1px solid var(--line)' }}>
               Showing the newest {rows.length} of {looks.data.total.toLocaleString('en')}. Clear some to see the rest.
             </p>
           ) : null}

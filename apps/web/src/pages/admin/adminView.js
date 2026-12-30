@@ -223,7 +223,7 @@ export function closeLines(business) {
   ];
 }
 
-const nOwners = (n) => (n === 1 ? 'its owner' : `all ${String(n)} of its owners`);
+const nOwners = (n) => (n === 1 ? 'its owner' : n === 2 ? 'both its owners' : `all ${String(n)} of its owners`);
 const STILL_ASKING = 'Paddle or Razorpay has not confirmed it yet, so KWAZO asks again every minute.';
 
 /** What a press on Close did. */
@@ -258,10 +258,18 @@ export function openedWords({ business, took, plan }) {
 
 // ── Have a look (14b) ────────────────────────────────────────────────────────
 
-const CLUES = { first_people: 'Most of its first members came from', address: 'Same address as', name_city: 'Same city and a similar name as' };
-const OTHER_STANDS = { paid: 'which has paid', trial: 'on a free trial now', trial_ended: 'whose free trial ended and which never paid', none: 'which never started a plan' };
-/** "Same address as Iron House Gym, whose free trial ended and which never paid." */
-export const clueWords = (clue) => `${CLUES[clue.kind]} ${clue.name === null ? 'a business that is no longer here' : `${clue.name}, ${OTHER_STANDS[clue.plan]}`}.`;
+const CLUES = { first_people: 'most of its first members came from there', address: 'same address', name_city: 'same city and a similar name' };
+const OTHER_STANDS = { paid: 'has paid', trial: 'on a free trial now', trial_ended: 'free trial ended, never paid', none: 'never started a plan' };
+/** One line for each older business a free trial is like, the strongest clue first, whatever number of clues name it: "Iron House
+ *  Gym (free trial ended, never paid): same address, same city and a similar name". */
+export function clueLines(clues) {
+  const by = new Map();
+  for (const clue of clues) by.set(clue.gymId, [...(by.get(clue.gymId) ?? []), clue]);
+  return [...by].map(([gymId, of]) => {
+    const { name, plan } = of[0];
+    return { gymId, words: `${name === null ? 'A business that is no longer here' : `${name} (${OTHER_STANDS[plan]})`}: ${of.map((c) => CLUES[c.kind]).join(', ')}` };
+  });
+}
 
 const days = (n) => `${String(n)} ${n === 1 ? 'day' : 'days'}`;
 

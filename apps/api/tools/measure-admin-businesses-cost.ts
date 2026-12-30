@@ -1,6 +1,7 @@
 // What the admin page's businesses cost at full size (ROADMAP Stage 2 item 14d; CLAUDE.md §4 "Cost at full size"): 2,000 more
-// businesses, the newest 50 (the first page) with 2,000 members each, the most a plan holds, and 5,000 free trial codes; all
-// taken out again at the end, whatever happens.
+// businesses, the newest 50 (the first page) with 2,000 members each, the most a plan holds, and 5,000 free trial codes; and, since
+// 14b, 50 "have a look" warnings with the most clues each, and one of those full businesses closed and opened again; all taken out
+// again at the end, whatever happens.
 //
 //   DATABASE_URL=postgres://… corepack pnpm --filter api exec tsx tools/measure-admin-businesses-cost.ts
 //
@@ -9,8 +10,15 @@
 import { randomUUID } from "node:crypto";
 import pino from "pino";
 import postgres from "postgres";
+import { ADMIN_LOOK_CLUES_MOST } from "@app/shared";
 import { businessesSummary, listBusinesses, setTrialDay } from "../src/modules/admin/businesses.js";
+import { closeBusiness, openBusiness } from "../src/modules/admin/closures.js";
 import { createCodeBox } from "../src/modules/admin/codeBox.js";
+import { listLooks } from "../src/modules/admin/looks.js";
+import { stopClosedPlans } from "../src/modules/billing/closure.js";
+import { NO_NEWS } from "../src/modules/live/news.js";
+import { isClosed } from "../src/modules/orgs/closedGateRepo.js";
+import { createMemoryRedis } from "../src/redis.js";
 import { listCodes, makeCodes } from "../src/modules/admin/trialCodes.js";
 
 const url = process.env["DATABASE_URL"];
@@ -102,6 +110,28 @@ try {
     seen = await setTrialDay(deps, admin, gym, { lastDay, seen: seen.plan.lastDay });
     return `ends ${lastDay}`;
   });
+  // 14b. The 50 newest free trials each with a full warning; and a full business closed and opened again.
+  const onTrial = gyms.filter((_, i) => i % 3 === 0).slice(0, 50);
+  await sql`
+    INSERT INTO trial_looks (gym_id, clues, trial_started_at, found_at)
+    SELECT g, (SELECT jsonb_agg(jsonb_build_object('kind', 'address', 'gymId', o)) FROM unnest(${gyms.slice(1000, 1000 + ADMIN_LOOK_CLUES_MOST)}::uuid[]) AS o), now(), now()
+    FROM unnest(${onTrial}::uuid[]) AS g`;
+  await measure("the warnings, 50 with the most clues", async () => {
+    const { looks, total: waiting } = await listLooks(deps);
+    return `${String(looks.length)} of ${String(waiting)}, ${String(looks.reduce((n, l) => n + l.clues.length, 0))} clues`;
+  });
+  const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
+  const billing = { sql, redis: createMemoryRedis(), paddle: null, razorpay: null, log: quiet, now };
+  const closing = { sql, log: pino({ level: "silent" }), email: { send: () => Promise.resolve() }, billing, news: NO_NEWS, now };
+  await measure("a full business closed, and opened again", async () => {
+    const shut = await closeBusiness(closing, admin, gym, { reason: "terms", note: "" });
+    const back = await openBusiness(closing, admin, gym);
+    return `closed ${String(shut.took)}, open ${String(back.took)}`;
+  });
+  await measure("the check on every request to a business", async () => String(await isClosed(sql, gym)));
+  await sql`UPDATE gyms SET status = 'archived' WHERE id = ANY(${gyms.slice(0, 500)}::uuid[])`;
+  await measure("the worker's minute, 500 businesses closed", async () => `${String(await stopClosedPlans(billing))} stopped`);
+  await sql`UPDATE gyms SET status = 'active' WHERE id = ANY(${gyms.slice(0, 500)}::uuid[])`;
   await measure("50 codes made", async () => {
     const lastDay = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
     return `${String((await makeCodes(codeDeps, admin, { pressId: randomUUID(), days: 60, count: 50, note: "measure-biz", lastDay, zone: "UTC" })).codes.length)} codes`;

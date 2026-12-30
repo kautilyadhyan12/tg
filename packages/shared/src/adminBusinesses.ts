@@ -113,6 +113,8 @@ export type AdminOpenResponse = z.infer<typeof adminOpenResponseSchema>;
 
 /** At most this many are sent at once, newest free trial first; clearing one brings the next. */
 export const ADMIN_LOOKS_SHOWN = 50;
+/** The most clues kept of one free trial, the strongest first: a common name in a big city would have hundreds. */
+export const ADMIN_LOOK_CLUES_MOST = 20;
 /** Most of its first people came from there · the same address · the same city and a similar name. */
 export const adminClueKindSchema = z.enum(["first_people", "address", "name_city"]);
 const adminClueRef = { kind: adminClueKindSchema, gymId: z.uuid() };
@@ -127,7 +129,7 @@ export const adminLookSchema = z
     trialStartedOn: calendarDaySchema,
     /** The other business each clue names (null: gone since), and where it stands: it has paid, is on a free trial, had one that
      *  ended with nothing paid, or never started. */
-    clues: z.array(z.object({ ...adminClueRef, name: z.string().nullable(), plan: z.enum(["paid", "trial", "trial_ended", "none"]) }).strict()).min(1),
+    clues: z.array(z.object({ ...adminClueRef, name: z.string().nullable(), plan: z.enum(["paid", "trial", "trial_ended", "none"]) }).strict()).min(1).max(ADMIN_LOOK_CLUES_MOST),
     /** The business as the list below shows it, for its Close box. */
     business: adminBusinessSchema,
   })
@@ -136,7 +138,7 @@ export type AdminLook = z.infer<typeof adminLookSchema>;
 export const adminLooksResponseSchema = z.object({ looks: z.array(adminLookSchema).max(ADMIN_LOOKS_SHOWN), total: howMany }).strict();
 export type AdminLooksResponse = z.infer<typeof adminLooksResponseSchema>;
 /** Clear one: the clues the page showed, so a clue found since is still shown. */
-export const adminClearLookRequestSchema = z.object({ clues: z.array(z.object(adminClueRef).strict()).min(1).max(500) }).strict();
+export const adminClearLookRequestSchema = z.object({ clues: z.array(z.object(adminClueRef).strict()).min(1).max(ADMIN_LOOK_CLUES_MOST) }).strict();
 export type AdminClearLookRequest = z.infer<typeof adminClearLookRequestSchema>;
 export const adminClearLookResponseSchema = z.object({ cleared: z.literal(true) }).strict();
 
