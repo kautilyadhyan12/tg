@@ -1,17 +1,17 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
-import { ADMIN_CODE_NOTE_MOST, ADMIN_TRIAL_DAYS_MOST, CLOSE_REASON_LABELS, GYM_TRIAL_DAYS, GYM_TRIAL_SCANS } from '@app/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ADMIN_CODE_NOTE_MOST, ADMIN_TRIAL_DAYS_MOST, GYM_TRIAL_DAYS, GYM_TRIAL_SCANS } from '@app/shared';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/apiErrors';
 import DatePick from '../../components/console/DatePick';
-import { ADMIN_TABLE, BUSINESS_FILTERS, addDays, businessPlanWords, calendarWords, dateWords, newDayWords, ownedWords, secondCodeWords } from './adminView';
+import { BUSINESS_FILTERS, addDays, businessPlanWords, calendarWords, newDayWords, secondCodeWords } from './adminView';
 import AdminLooks from './AdminLooks';
 import BusinessClose from './AdminClose';
+import AdminOwners from './AdminOwners';
 import TrialCodes, { MadeCodes } from './TrialCodes';
 import { useBackToWindow, usePages, usePress, useRead } from './useRead';
 
-// BUSINESSES (ROADMAP Stage 2 item 14d; Kd, 2026-12-29): every business with its members and its plan, under its owner, who is there
-// once with how many they own (Kd, 2026-12-30, at 14b's click-through: one long list of everybody's was hard to find anything in). On one that is
+// BUSINESSES (ROADMAP Stage 2 item 14d; Kd, 2026-12-29): every business with its members and its plan, by its owner,
+// one owner open at a time (`AdminOwners.jsx`). On one that is
 // on its free trial Kd moves the last day; on one whose trial ended and that never paid, the same box starts it again. The box
 // opens under the business, says what the day picked will do before it is saved, and what happened after; for an ended trial it
 // also makes a code for that owner. The free trial codes are at the top of the page (`TrialCodes.jsx`). Nobody is emailed.
@@ -141,26 +141,6 @@ function TrialBox({ business, onChanged, onCodeMade, onClose, onShut }) {
   );
 }
 
-/** An owner, once, over their businesses: who they are, how many they own, and the rest of them where some are left out. It stays in
- *  sight as the table is moved sideways on a phone. */
-function OwnerHead({ owner, rest, onShowAll }) {
-  return (
-    <div style={{ position: 'sticky', left: 0, width: '100cqw', boxSizing: 'border-box', padding: '16px 16px 10px', display: 'flex', flexWrap: 'wrap', gap: '4px 14px', alignItems: 'baseline' }}>
-      <span className="c-s16 c-w6" style={{ color: 'var(--accent)', overflowWrap: 'anywhere' }}>{owner.name || owner.email || (owner.joinedAt === null ? 'Account deleted' : 'Owner with no name')}</span>
-      {owner.email && owner.name ? <span className="c-s14 c-t1" style={{ overflowWrap: 'anywhere' }}>{owner.email}</span> : null}
-      {owner.joinedAt === null ? null : <span className="c-s14 c-t2">Joined {dateWords(owner.joinedAt)}</span>}
-      {owner.blocked ? <span className="c-tag c-tag-bad">Blocked</span> : null}
-      <span className="c-s14 c-w6 c-t1">{ownedWords(owner)}</span>
-      {owner.businesses.length < owner.total ? (
-        <button type="button" className="c-btn c-btn-link" disabled={rest?.busy === true} onClick={onShowAll} aria-label={`Show all of ${owner.name || owner.email || 'this owner'}'s businesses`}>
-          {rest?.busy === true ? 'Loading…' : 'Show all'}
-        </button>
-      ) : null}
-      {rest?.problem ? <span className="c-err" role="alert">{rest.problem}</span> : null}
-    </div>
-  );
-}
-
 export default function AdminBusinesses({ onShut }) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
@@ -181,6 +161,7 @@ export default function AdminBusinesses({ onShut }) {
   // The business whose box is open, its free trial's or the one that closes or opens it, and what the last press did, said under it.
   const [opened, setOpened] = useState(null);
   const [said, setSaid] = useState(null);
+  const [picked, setPicked] = useState(null);
 
   // An owner whose every business was asked for, under this search and filter: reading, or the words when it could not be read.
   const [rest, setRest] = useState({ key: null, of: {} });
@@ -238,20 +219,22 @@ export default function AdminBusinesses({ onShut }) {
           Businesses
         </h2>
         <p className="c-hint" style={{ margin: '4px 0 0' }}>
-          Each owner with their businesses, the newest first. Give a business a longer free trial, start one again after it ended, or close one that breaks the rules.
+          Pick an owner to see their businesses. Give one a longer free trial, start it again after it ended, or close one that breaks the rules.
         </p>
       </div>
 
-      <AdminLooks
-        looks={looks}
-        onShut={onShut}
-        onClosed={(business) => {
-          changeOne(business);
-          summary.reload();
-        }}
-      />
+      <div className="c-own-tools">
+        <AdminLooks
+          looks={looks}
+          onShut={onShut}
+          onClosed={(business) => {
+            changeOne(business);
+            summary.reload();
+          }}
+        />
 
-      <TrialCodes unused={summary.data?.codesUnused ?? null} list={codes} onMade={codeMade} onShut={onShut} />
+        <TrialCodes unused={summary.data?.codesUnused ?? null} list={codes} onMade={codeMade} onShut={onShut} />
+      </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div role="group" aria-label="Show businesses by plan" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -272,119 +255,31 @@ export default function AdminBusinesses({ onShut }) {
         ) : null}
       </div>
 
-      <label className="c-search" style={{ maxWidth: 420 }}>
-        <Search size={18} aria-hidden="true" />
-        <span className="sr-only">Search by business, city or owner</span>
-        <input className="c-input" type="search" placeholder="Search by business, city or owner" value={typed} maxLength={100} onChange={(e) => setTyped(e.target.value)} />
-      </label>
-
-      {list.error ? (
-        <div className="c-card" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="c-s15">{list.error}</span>
-          <button type="button" className="c-btn c-btn-s" onClick={list.reload}>
-            Try again
-          </button>
-        </div>
-      ) : null}
-
-      <div className="c-card" style={{ ...ADMIN_TABLE, position: 'relative' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr className="c-th" style={{ textAlign: 'left' }}>
-              <th style={{ padding: '12px 8px 12px 32px' }}>Business</th>
-              <th style={{ padding: '12px 8px' }}>Signed up</th>
-              <th style={{ padding: '12px 8px' }}>Members</th>
-              <th style={{ padding: '12px 8px' }}>Plan</th>
-              <th style={{ padding: '12px 16px 12px 8px' }}>
-                <span className="sr-only">Change its free trial, or close it</span>
-              </th>
-            </tr>
-          </thead>
-          {list.rows.map((owner) => (
-          <tbody key={owner.id}>
-            <tr style={{ borderTop: '1px solid var(--line-2, var(--line))' }}>
-              <th scope="rowgroup" colSpan={5} style={{ padding: 0, textAlign: 'left', fontWeight: 'inherit' }}>
-                <OwnerHead owner={owner} rest={restOf[owner.id] ?? null} onShowAll={() => void showAll(owner)} />
-              </th>
-            </tr>
-            {owner.businesses.map((b) => (
-              <Fragment key={b.id}>
-                <tr className="c-s14" style={{ borderTop: '1px solid var(--line)' }}>
-                  <td style={{ padding: '10px 8px 10px 32px' }}>
-                    <span className="c-w6">{b.name}</span>
-                    {b.city ? <span className="c-t2" style={{ display: 'block' }}>{b.city}</span> : null}
-                  </td>
-                  <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>{dateWords(b.signedUpAt)}</td>
-                  <td style={{ padding: '10px 8px' }}>{b.members.toLocaleString('en')}</td>
-                  <td style={{ padding: '10px 8px' }}>
-                    {b.closure === null ? (
-                      businessPlanWords(b)
-                    ) : (
-                      <>
-                        <span className="c-w6">Closed {dateWords(b.closure.at)}</span>
-                        {b.closure.reason === null ? null : <span className="c-t2" style={{ display: 'block' }}>{CLOSE_REASON_LABELS[b.closure.reason]}</span>}
-                      </>
-                    )}
-                  </td>
-                  <td style={{ padding: '6px 16px 6px 8px' }}>
-                    <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                    {b.give === null ? null : (
-                      <button
-                        type="button"
-                        className="c-btn c-btn-s c-btn-sm"
-                        style={{ whiteSpace: 'nowrap' }}
-                        aria-expanded={opened?.id === b.id && opened.what === 'trial'}
-                        aria-label={b.give === 'again' ? `Start ${b.name}'s free trial again` : `Add days to ${b.name}'s free trial`}
-                        onClick={() => open(b.id, 'trial')}
-                      >
-                        {b.give === 'again' ? 'Start trial again' : 'Add days'}
-                      </button>
-                    )}
-                      <button
-                        type="button"
-                        className="c-btn c-btn-s c-btn-sm"
-                        style={{ whiteSpace: 'nowrap' }}
-                        aria-expanded={opened?.id === b.id && opened.what === 'close'}
-                        aria-label={b.closure === null ? `Close ${b.name}` : `Open ${b.name} again`}
-                        onClick={() => open(b.id, 'close')}
-                      >
-                        {b.closure === null ? 'Close' : 'Open again'}
-                      </button>
-                    </span>
-                  </td>
-                </tr>
-                {opened?.id === b.id || said?.id === b.id ? (
-                  <tr>
-                    <td colSpan={5} style={{ background: 'var(--raise)' }}>
-                      {opened?.id === b.id && opened.what === 'close' ? (
-                        <BusinessClose business={b} onDone={closeDone} onClose={() => setOpened(null)} onShut={onShut} />
-                      ) : opened?.id === b.id ? (
-                        <TrialBox business={b} onChanged={changed} onCodeMade={codeMade} onClose={() => setOpened(null)} onShut={onShut} />
-                      ) : (
-                        <p className="c-s14 c-w6 m-0" role="status" style={{ padding: '12px 16px' }}>
-                          {said.text}
-                        </p>
-                      )}
-                    </td>
-                  </tr>
-                ) : null}
-              </Fragment>
-            ))}
-          </tbody>
-          ))}
-        </table>
-        {list.loading ? <p className="c-hint" style={{ padding: 16, margin: 0 }}>Loading…</p> : null}
-        {!list.loading && !list.error && list.rows.length === 0 ? (
-          <p className="c-s15" style={{ padding: 16, margin: 0 }}>
-            {search === '' ? BUSINESS_FILTERS.find((f) => f.plan === plan).nobody : `No business matches “${search}”.`}
-          </p>
-        ) : null}
-      </div>
-      {list.next !== null ? (
-        <button type="button" className="c-btn c-btn-s" style={{ alignSelf: 'flex-start' }} disabled={list.more} onClick={list.showMore}>
-          {list.more ? 'Loading…' : 'Show more'}
-        </button>
-      ) : null}
+      <AdminOwners
+        list={list}
+        nobody={search === '' ? BUSINESS_FILTERS.find((f) => f.plan === plan).nobody : `No owner or business matches “${search}”.`}
+        typed={typed}
+        onType={setTyped}
+        picked={picked}
+        onPick={(id) => {
+          setPicked(id);
+          setOpened(null);
+          setSaid(null);
+        }}
+        opened={opened}
+        onOpen={open}
+        restOf={restOf}
+        onShowAll={(owner) => void showAll(owner)}
+        inside={(b) => {
+          if (opened?.id === b.id && opened.what === 'close') return <BusinessClose business={b} onDone={closeDone} onClose={() => setOpened(null)} onShut={onShut} />;
+          if (opened?.id === b.id) return <TrialBox business={b} onChanged={changed} onCodeMade={codeMade} onClose={() => setOpened(null)} onShut={onShut} />;
+          return said?.id === b.id ? (
+            <p className="c-s15 c-w6 m-0" role="status" style={{ padding: 16 }}>
+              {said.text}
+            </p>
+          ) : null;
+        }}
+      />
     </>
   );
 }

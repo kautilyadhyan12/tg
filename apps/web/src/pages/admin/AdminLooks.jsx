@@ -72,7 +72,7 @@ function Look({ look, onClosed, onDone, onShut }) {
         </p>
       ) : null}
       {closing ? (
-        <div style={{ background: 'var(--raise)', containerType: 'inline-size' }}>
+        <div style={{ borderTop: '1px solid var(--line)', containerType: 'inline-size' }}>
           <BusinessClose business={look.business} onShut={onShut} onClose={() => setClosing(false)} onDone={(business, text) => onClosed(business, look.gymId, text)} />
         </div>
       ) : null}
@@ -105,13 +105,15 @@ export default function AdminLooks({ looks, onClosed, onShut }) {
         <span style={{ display: 'flex', flexWrap: 'wrap', gap: '0 10px', flexGrow: 1 }}>
           <span className="c-w6">Have a look</span>
           {waiting === null ? null : (
-            <span className={waiting === 0 ? 'c-t2' : 'c-w6'} data-testid="looks-waiting" style={waiting === 0 ? undefined : { color: 'var(--accent)' }}>
+            <span className={waiting === 0 ? 'c-t2' : 'c-w6'} data-testid="looks-waiting" style={waiting === 0 ? undefined : { color: 'var(--soft-t)' }}>
               {waiting === 0 ? 'Nothing waiting' : `${waiting.toLocaleString('en')} ${waiting === 1 ? 'free trial' : 'free trials'} may be an older business opening again`}
             </span>
           )}
         </span>
-        <span className="c-s14 c-t2" style={{ flex: 'none' }}>{open ? 'Hide' : 'Show'}</span>
-        <ChevronDown size={18} aria-hidden="true" style={{ flex: 'none', transform: open ? 'rotate(180deg)' : 'none' }} />
+        <span className="c-btn c-btn-s c-btn-sm" style={{ flex: 'none' }}>
+          {open ? 'Hide' : 'Show'}
+          <ChevronDown size={18} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
+        </span>
       </button>
       {looks.error ? (
         <p className="c-s14" style={{ margin: 0, padding: '0 16px 14px' }}>

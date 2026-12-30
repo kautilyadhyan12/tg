@@ -171,6 +171,28 @@ export function businessPlanWords(business) {
   }
 }
 
+/** The same, for a business's own box: a word on a colour, and the days and facts that go with it, each with its name. */
+export function businessStanding({ plan, today, closure }) {
+  if (closure !== null) {
+    return { tone: 'bad', word: 'Closed', facts: [['Closed on', dateWords(closure.at)], ...(closure.reason === null ? [] : [['Reason', CLOSE_REASON_LABELS[closure.reason]]])] };
+  }
+  const on = plan.on ? calendarWords(plan.on) : null;
+  switch (plan.kind) {
+    case 'trial':
+      return { tone: 'violet', word: 'Free trial', facts: [plan.lastDay === null ? ['Last day', 'None'] : [plan.lastDay < today ? 'Last day was' : 'Last day', calendarWords(plan.lastDay)]] };
+    case 'paying':
+    case 'test': {
+      const word = plan.kind === 'test' ? 'Paying in test mode' : 'Paying';
+      if (plan.state === 'failed') return { tone: 'warn', word, facts: [['Last payment', 'Failed']] };
+      return { tone: 'good', word, facts: on === null ? [] : [[{ starts: 'First payment', ends: 'Ends', renews: 'Next payment' }[plan.state], on]] };
+    }
+    case 'ended':
+      return { tone: 'plain', word: 'Ended', facts: [...(on === null ? [] : [['Ended on', on]]), ['Payments', { owes: 'One is overdue', before: 'Paid before', never: 'Never paid' }[plan.paid]]] };
+    default:
+      return { tone: 'soft', word: 'Free trial not started', facts: [] };
+  }
+}
+
 /** The list's filters: the server's name for each kind, the words on its button, and the words when there is none. */
 export const BUSINESS_FILTERS = [
   { plan: null, count: 'everyone', label: 'All', nobody: 'No business has signed up yet.' },
@@ -274,6 +296,10 @@ export function clueLines(clues) {
 // ── Businesses by their owner (14b) ──────────────────────────────────────────
 
 const businesses = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'business' : 'businesses'}`;
+/** An owner's name; the email of one with none; and an account that is gone. */
+export const ownerName = (owner) => owner.name || owner.email || (owner.joinedAt === null ? 'Account deleted' : 'Owner with no name');
+/** The same in the list of owners, where there is less room: "2 businesses", or "1 of 2". */
+export const ownedShort = (owner) => (owner.businesses.length < owner.total ? `${owner.businesses.length.toLocaleString('en')} of ${owner.total.toLocaleString('en')}` : businesses(owner.total));
 /** "2 businesses", or "1 of 2 businesses shown" while a search, a filter or the first five leave some out. */
 export const ownedWords = (owner) => (owner.businesses.length < owner.total ? `${owner.businesses.length.toLocaleString('en')} of ${businesses(owner.total)} shown` : businesses(owner.total));
 

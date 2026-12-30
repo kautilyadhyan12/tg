@@ -47,6 +47,17 @@ const owned = (...groups) => ({
   owners: groups.map(({ id = 'o1', name = 'Maya Rao', email = 'maya@example.com', joinedAt = '2026-11-03T09:00:00.000Z', blocked = false, businesses, total = businesses.length }) => ({ id, name, email, joinedAt, blocked, total, businesses })),
   next: null,
 });
+/** Presses an owner in the list, and answers with what the page then shows of them. */
+const owner = (name) => screen.findByRole('button', { name: new RegExp(`^${name}, `) }, SLOW);
+const pick = async (name) => {
+  fireEvent.click(await owner(name));
+  return screen.getByRole('region', { name: `Businesses: ${name}` });
+};
+/** A business's box, as its words and its buttons. */
+const boxOf = (name) => {
+  const box = screen.getByRole('article', { name });
+  return [...within(box).getAllByRole('term').map((t) => `${t.textContent}: ${t.nextElementSibling.textContent}`), ...within(box).getAllByRole('button').map((b) => `[${b.textContent}]`)];
+};
 const gone = { id: 'o2', name: null, email: null, joinedAt: null };
 const lost = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' });
 const refused = (error, message) => Object.assign(new Error(message), { response: { status: 409, data: { error, message } } });
@@ -64,19 +75,21 @@ afterEach(() => {
 });
 
 describe('Businesses', () => {
-  it('each owner once, with who they are and how many they own, over their businesses with members and plan; only one on a free trial, or whose trial ended unpaid, has a button for it, and each can be closed', async () => {
+  it('each owner once, with how many they own; one is open at a time, with a box for each of their businesses and nobody else\'s; only one on a free trial, or whose trial ended unpaid, has a button for it, and each can be closed', async () => {
     render(<AdminBusinesses onShut={onShut} />);
     await screen.findByText('Asana Studio', {}, SLOW);
-    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).filter((r) => within(r).queryAllByRole('cell').length > 0).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
-    expect(within(screen.getByRole('table')).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['Maya Raomaya@example.comJoined 3 Nov 20262 businesses', 'Account deleted1 business']);
-    // Each business is under its own owner.
-    expect(screen.getByText('Iron Temple').closest('tbody').textContent).toContain('Maya Rao');
-    expect(screen.getByText('Fit Hub').closest('tbody').textContent).not.toContain('Maya Rao');
-    expect(rows).toEqual([
-      ['Asana StudioAustin', '28 Dec 2026', '42', 'Free trial, ends 12 Jan 2027', 'Add daysClose'],
-      ['Iron TempleAustin', '28 Dec 2026', '1,180', 'Paying, next payment 1 Feb 2027', 'Close'],
-      ['Fit HubAustin', '28 Dec 2026', '42', 'Ended 19 Nov 2026, never paid', 'Start trial againClose'],
-    ]);
+    expect(within(screen.getByRole('list', { name: 'Owners' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['MRMaya Rao2 businessesmaya@example.com', '–Account deleted1 business']);
+    expect((await owner('Maya Rao')).getAttribute('aria-label')).toBe('Maya Rao, maya@example.com, 2 businesses');
+    // Nobody pressed yet: the first owner is open.
+    const maya = screen.getByRole('region', { name: 'Businesses: Maya Rao' });
+    for (const words of ['maya@example.com', 'Joined 3 Nov 2026', '2 businesses']) expect(within(maya).getByText(words)).toBeTruthy();
+    expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(['Asana Studio', 'Iron Temple']);
+    expect(boxOf('Asana Studio')).toEqual(['Members: 42', 'Signed up: 28 Dec 2026', 'Last day: 12 Jan 2027', '[Add days]', '[Close]']);
+    expect(boxOf('Iron Temple')).toEqual(['Members: 1,180', 'Signed up: 28 Dec 2026', 'Next payment: 1 Feb 2027', '[Close]']);
+    expect(within(screen.getByRole('article', { name: 'Iron Temple' })).getByText('Paying')).toBeTruthy();
+    await pick('Account deleted');
+    expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(['Fit Hub']);
+    expect(boxOf('Fit Hub')).toEqual(['Members: 42', 'Signed up: 28 Dec 2026', 'Ended on: 19 Nov 2026', 'Payments: Never paid', '[Start trial again]', '[Close]']);
     const filters = within(screen.getByRole('group', { name: 'Show businesses by plan' })).getAllByRole('button').map((b) => b.textContent);
     // Test mode and Closed are offered once there is one.
     expect(filters).toEqual(['All3', 'Free trial1', 'Paying1', 'Ended1', 'Not started0']);
@@ -86,13 +99,34 @@ describe('Businesses', () => {
     expect(adminService.businesses).toHaveBeenLastCalledWith({ search: '', plan: 'none' });
   });
 
+  it('a box half filled goes with its owner when another is pressed; All owners goes back to the list, and a filter without that owner opens the first', async () => {
+    const { container } = render(<AdminBusinesses onShut={onShut} />);
+    const page = () => container.querySelector('.c-own').dataset.picked;
+    fireEvent.click(await screen.findByRole('button', { name: 'Close Asana Studio' }, SLOW));
+    expect(page()).toBe('false');
+    await pick('Account deleted');
+    expect(page()).toBe('true');
+    expect(screen.queryByRole('region', { name: 'Close Asana Studio' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All owners' }));
+    expect(page()).toBe('false');
+    expect(screen.queryByRole('region', { name: 'Close Asana Studio' })).toBeNull();
+    await pick('Account deleted');
+    vi.mocked(adminService.businesses).mockResolvedValue(owned({ businesses: [iron], total: 2 }));
+    fireEvent.click(screen.getByRole('button', { name: /^Paying\d/ }));
+    expect(await screen.findByRole('region', { name: 'Businesses: Maya Rao' }, SLOW)).toBeTruthy();
+    expect(page()).toBe('false');
+    expect((await owner('Maya Rao')).textContent).toBe('MRMaya Rao1 of 2maya@example.com');
+  });
+
   it('an owner with some left out says how many, and Show all brings every one of theirs, that owner\'s alone; one that cannot be read says so', async () => {
     const zen = business('Zen Loft', { give: null, plan: { kind: 'none' } });
     vi.mocked(adminService.businesses).mockResolvedValue(owned({ businesses: [asana], total: 2 }, { id: 'o3', name: 'Leo Singh', email: 'leo@example.com', blocked: true, businesses: [zen] }));
     render(<AdminBusinesses onShut={onShut} />);
     expect(await screen.findByText('1 of 2 businesses shown', {}, SLOW)).toBeTruthy();
     expect(screen.getByText('Blocked')).toBeTruthy();
+    await pick('Leo Singh');
     expect(screen.queryByRole('button', { name: "Show all of Leo Singh's businesses" })).toBeNull();
+    await pick('Maya Rao');
     const all = screen.getByRole('button', { name: "Show all of Maya Rao's businesses" });
     vi.mocked(adminService.businesses).mockRejectedValueOnce(lost());
     fireEvent.click(all);
@@ -101,9 +135,9 @@ describe('Businesses', () => {
     fireEvent.click(all);
     expect(await screen.findByText('Iron Temple', {}, SLOW)).toBeTruthy();
     expect(adminService.businesses).toHaveBeenLastCalledWith({ owner: 'o1' });
-    expect(screen.getByText('2 businesses')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Businesses: Maya Rao' })).getByText('2 businesses')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('Zen Loft').closest('tbody').textContent).toContain('Leo Singh');
+    expect(within(await pick('Leo Singh')).getByText('Zen Loft')).toBeTruthy();
   });
 
   it('Show all answered after a filter was pressed is dropped: the filter shows only its own', async () => {
@@ -128,7 +162,7 @@ describe('Businesses', () => {
     const button = await screen.findByRole('button', { name: "Add days to Asana Studio's free trial" }, SLOW);
     fireEvent.click(button);
     const box = screen.getByRole('region', { name: "Asana Studio's free trial" });
-    expect(button.closest('tr').nextElementSibling.contains(box)).toBe(true);
+    expect(button.closest('article').contains(box)).toBe(true);
     expect(within(box).getByText('Last day now: 12 Jan 2027.')).toBeTruthy();
     const save = within(box).getByRole('button', { name: 'Save last day' });
     expect(save.disabled).toBe(true);
@@ -138,12 +172,13 @@ describe('Businesses', () => {
     expect(await screen.findByText("Saved. Asana Studio's free trial now ends on 27 Jan 2027.", {}, SLOW)).toBeTruthy();
     expect(adminService.setTrialDay.mock.calls).toEqual([['id-Asana Studio', { lastDay: '2027-01-27', seen: '2027-01-12' }]]);
     expect(screen.queryByRole('region', { name: "Asana Studio's free trial" })).toBeNull();
-    expect(screen.getByText('Free trial, ends 27 Jan 2027')).toBeTruthy();
+    expect(boxOf('Asana Studio')).toContain('Last day: 27 Jan 2027');
   });
 
   it('Start trial again: from the business\'s own today, with what its members get; a refusal stays in the box, in the server\'s words', async () => {
     vi.mocked(adminService.setTrialDay).mockRejectedValueOnce(refused('trial_changed', 'This changed. Nothing was changed.')).mockResolvedValueOnce({ ...fit, plan: { kind: 'trial', lastDay: '2027-01-28' }, give: 'days' });
     render(<AdminBusinesses onShut={onShut} />);
+    await pick('Account deleted');
     fireEvent.click(await screen.findByRole('button', { name: "Start Fit Hub's free trial again" }, SLOW));
     const box = screen.getByRole('region', { name: "Start Fit Hub's free trial again" });
     expect(within(box).getByText(/^Its members get everything again, with 5 photo scans each for the whole trial\./)).toBeTruthy();
@@ -277,7 +312,9 @@ describe('Free trial codes, at the top of Businesses', () => {
     expect(adminService.setTrialDay).not.toHaveBeenCalled();
     // The list at the top is read again, so the code is there.
     await waitFor(() => expect(adminService.trialCodes).toHaveBeenCalledTimes(1), SLOW);
+    await pick('Account deleted');
     fireEvent.click(screen.getByRole('button', { name: "Start Fit Hub's free trial again" }));
+    expect(screen.getByRole('region', { name: "Start Fit Hub's free trial again" })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Make a code for this owner' })).toBeNull();
   });
 

@@ -62,7 +62,7 @@ describe('Close', () => {
     const button = await screen.findByRole('button', { name: 'Close Iron Temple' }, SLOW);
     fireEvent.click(button);
     const box = screen.getByRole('region', { name: 'Close Iron Temple' });
-    expect(button.closest('tr').nextElementSibling.contains(box)).toBe(true);
+    expect(button.closest('article').contains(box)).toBe(true);
     expect(within(box).getByText('We email the reason once to its owner, Maya Rao.')).toBeTruthy();
     const press = within(box).getByRole('button', { name: 'Close Iron Temple' });
     expect(press.disabled).toBe(true);
@@ -72,10 +72,9 @@ describe('Close', () => {
     fireEvent.click(press);
     const said = await screen.findByText('Done. Iron Temple is closed. We emailed the reason to its owner.', {}, SLOW);
     expect(adminService.closeBusiness.mock.calls).toEqual([['id-Iron Temple', { reason: 'fraud', note: 'Rang twice' }]]);
-    const row = screen.getByRole('button', { name: 'Open Iron Temple again' }).closest('tr');
-    expect(row.nextElementSibling.contains(said)).toBe(true);
-    expect(within(row).getByText('Closed 30 Dec 2026')).toBeTruthy();
-    expect(within(row).getByText('Suspected fraud')).toBeTruthy();
+    const its = screen.getByRole('button', { name: 'Open Iron Temple again' }).closest('article');
+    expect(its.contains(said)).toBe(true);
+    for (const words of ['Closed', '30 Dec 2026', 'Suspected fraud']) expect(within(its).getByText(words)).toBeTruthy();
     // The business beside it is as it was, and the warnings are read again.
     expect(screen.getByRole('button', { name: 'Close Asana Studio' })).toBeTruthy();
     await waitFor(() => expect(adminService.looks).toHaveBeenCalledTimes(2), SLOW);
@@ -113,7 +112,9 @@ describe('Open again', () => {
     fireEvent.click(within(box).getByRole('button', { name: 'Open Iron Temple again' }));
     expect(await screen.findByText('Done. Iron Temple is open again. Its plan carries on. Tell the owner yourself.', {}, SLOW)).toBeTruthy();
     expect(adminService.openBusiness.mock.calls).toEqual([['id-Iron Temple']]);
-    expect(screen.getByText('Paying, next payment 14 Jan 2027')).toBeTruthy();
+    const its = screen.getByRole('article', { name: 'Iron Temple' });
+    expect(within(its).getByText('Paying')).toBeTruthy();
+    expect(within(its).getByText('Next payment').nextElementSibling.textContent).toBe('14 Jan 2027');
   });
 
   it('an email that did not go is sent again with that closing\'s own reason; an owner gone leaves nothing to open', async () => {
