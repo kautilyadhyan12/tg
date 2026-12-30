@@ -851,7 +851,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21h-iii. **KWAZO on every device and shape** (Kd, 2026-12-19: *"it should work in all devices and shapes"*, `rulings/2026-12-19-21h-iii-a.md`; split in three, the line as first written in `handoff/2026-12-19-21h-iii-a.md`): phones upright; tablets, opened folding phones and the iPad turn.
         - 21h-iii-a. [x] **The look on big screens, and the main pages sideways** · merged 2026-12-20 · PR #862
         - 21h-iii-b. [ ] **Every other page sideways**: Food's, the Gym's, the Library's, Progress, Achievements, sharing, KWAZO Pro and Running's pages, walked the same way and put right.
-        - 21h-iii-c. [ ] **KWAZO on iPad**: an iPad app too, turning at any window size, the iPhone upright; the iPad on the iPhone walk's list and its App Store pictures; before anything goes to Apple (41m).
+        - 21h-iii-c. [ ] **KWAZO on iPad**: an iPad app too, turning at any window size, the iPhone upright; the iPad on the iPhone walk's list and its App Store pictures. **After the App Store launch, in an update** (Kd, 2026-12-31, `rulings/2026-12-31-app-store-first.md`).
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store (now 150 for $1.99, ₹99 in India, for a member of any paying business: 21l). After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [x] **A pack bought on Google Play reaches the server** · merged 2026-12-15 · PR #831
       - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833
@@ -1056,7 +1056,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
       - 41l-ii. [x] **Online classes and Apple's rule** — merged 2026-12-17 (PR #844).
     - 41n. [x] **Asked before a photo goes to OpenAI, and online classes kept out of the iPhone app in every country** — merged 2026-12-31 (PR #960).
-    - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. It waits for 44e (Apple's rule 1.2 asks for a filter before posting; Kd, 2026-12-24). Ordinary.
+    - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-ins, notes, PDF and video, then sent. **Next in feature folder 2, before 40e, 36 and item 40's rest** (Kd, 2026-12-31, `rulings/2026-12-31-app-store-first.md`; what comes before it in order: `handoff/2026-12-31-app-store-first.md`). Ordinary.
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.
 

@@ -127,12 +127,14 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   | Sign in with Apple; Delete account; Report, Block, the words filter and the photo check | 4.8; 5.1.1(v); 1.2 |
   | Apple Health is read only, never for advertising; the locked screen is for a run alone | 5.1.3; 2.5.4 |
 
-- **Three sign-ins, each with its code in the notes** (Apple: *"include it in the Notes field in advance"*): a person with no
-  business and no plan, who can buy and restore; a member of the Demo Gym with everything filled; a former member, whose
+- **Three sign-ins, each with its code in the notes** (Apple: *"include it in the Notes field in advance"*): a person whose
+  KWAZO Pro has ended, who can buy and restore (Apple: *"a demo account with an expired subscription"*); a member of the Demo Gym with everything filled; a former member, whose
   access has ended. The server knows one such address today (`REVIEW_EMAIL`, `REVIEW_CODE`); the others are 41m's. The Demo Gym's free trial ends 28 February 2027 and
   must outlast the review; its card payments are in Square's test mode.
-- No video is asked for up front: only *"apps with required hardware must provide a video"*, and the heart rate strap is
-  optional. The notes say so. They also list the outside services by name, OpenAI among them, and the iPhones tested.
+- Apple asks for no video up front (only *"apps with required hardware must provide a video"*, and the heart rate strap is
+  optional), and one is sent all the same (Kd, 2026-12-31): the whole workflow, the website and the iPhone app, nothing of
+  Android in it. Google's has the website and the Android app. The Notes field holds 4,000 bytes: the sign-ins, the business
+  model and the main rules go there, everything else in an attached PDF. They also list the outside services by name, OpenAI among them, and the iPhones tested.
 - The page names no other company and no price in its name, subtitle or pictures (2.3.7, 2.3.10). One look on an iPad first
   (2.4.1): the iPhone walk has none.
 - Online classes (41l's round one, H1): a business's live online class is joined from the app with a pack or membership

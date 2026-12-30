@@ -374,8 +374,9 @@ every size, a Samsung Fold or an iPhone Duo opened, the phone's largest text.
 or after its merge; the quick check (the iPhone app builds and opens) stays at every phone change, and a change to
 `packages/shared` alone does not start it (Kd, 2026-12-24, `rulings/2026-12-24-iphone-check-phone-only.md`). A job that adds or
 changes an iPhone screen updates the walk's list (`apps/mobile/walk/flows/screens`) and does not run it. The full walk on
-all four iPhones (`gh workflow run iPhone --ref master -f what=walk`) runs twice: after 41k, before friends are invited to
-TestFlight, and after 41l, before anything goes to Apple. No build goes to testers or to Apple until it is green. If one
+all four iPhones (`gh workflow run iPhone --ref master -f what=walk`) ran once, after 41k, before friends were invited to
+TestFlight; before anything goes to Apple ONE iPhone walks, once, on the final version (`-f iphone=<its key>`), with one
+short look on a pretend iPad (Kd, 2026-12-31, `rulings/2026-12-31-app-store-first.md`). Nothing goes to Apple until it is green. If one
 iPhone fails, only that one walks again (`-f iphone=<its key>`). Its fourth iPhone walks at a larger text that people use,
 the top of the phone's own Text Size slider, never the very largest; and the walk's steps are put right on a line to
 GitHub's Mac (`-f what=line`) before all four walk, never by walking all four to find one fault (Kd, 2026-12-27,
