@@ -44,12 +44,19 @@ final class PoseCameraView: ExpoView {
 
   private func start() {
     guard opening == nil else { return }
-    let way = PoseCameraView.way(of: window?.windowScene?.interfaceOrientation ?? .portrait)
+    let way = wayNow
     let made = PoseOpening(
       source: PoseCameraView.source(),
       way: way,
       answered: { [weak self] answer in
         guard let self else { return }
+        // The iPhone laid on its side, or stood up again, since the camera was set up (53q-i): set up again for the screen as it
+        // is now, as Android's is, so the picture, the turn told with each answer and the screen never disagree.
+        guard self.wayNow == way else {
+          self.stop()
+          if self.wanted { self.start() }
+          return
+        }
         // The picture and the body read from it, drawn in the same frame.
         self.screen.show(answer)
         self.onPose(answer.event)
@@ -76,6 +83,10 @@ final class PoseCameraView: ExpoView {
     if let clip = ClipSource.inDocuments() { return clip }
     #endif
     return CameraSource()
+  }
+
+  private var wayNow: ScreenWay {
+    PoseCameraView.way(of: window?.windowScene?.interfaceOrientation ?? .portrait)
   }
 
   /// The screen's way up, as the iPhone shows it.

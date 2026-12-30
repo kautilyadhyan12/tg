@@ -210,13 +210,23 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(camera).toContain("connection.videoOrientation = CameraSource.orientation(of: way)");
     expect(screen).toContain("shown.transform = CGAffineTransform(scaleX: -1, y: 1)");
     expect(screen).toContain("shown.layer.contentsGravity = .resizeAspectFill");
-    expect(screen).toContain("let tall = max(w / aspect, h)");
-    expect(screen).toContain("xs[k] = w - (left + CGFloat(x) * wide)");
-    expect(screen).toContain("ys[k] = top + CGFloat(y) * tall");
+    // The picture and the points drawn on it are laid by one rule, Android's own (`CUT_ABOVE`, 53q-i).
+    expect(screen).toContain("private let cutAbove: CGFloat = 0.75");
+    expect(screen).toContain("let tall = max(view.width / aspect, view.height)\n  let wide = tall * aspect\n  return CGRect(x: (view.width - wide) / 2, y: (view.height - tall) * cutAbove, width: wide, height: tall)");
+    expect(screen).toContain("let at = aspect > 0 && bounds.width > 0 && bounds.height > 0 ? laid(bounds.size, aspect: aspect) : bounds");
+    expect(screen).toContain("let picture = laid(bounds.size, aspect: aspect)");
+    expect(screen).toContain("xs[k] = w - (picture.minX + CGFloat(x) * picture.width)");
+    expect(screen).toContain("ys[k] = picture.minY + CGFloat(y) * picture.height");
     expect(screen).toContain("seen[k] = x.isFinite && y.isFinite && p[k * 4 + 2] >= sure && p[k * 4 + 3] >= sure");
     // The words over the corners stay on the screen and clear of the clock, wherever the person stands.
     expect(screen).toContain("let x = max(inside.left + wordsEdge, CGFloat(d.tagLeft), min(middle - tagWide / 2, w - inside.right - wordsEdge - tagWide))");
     expect(screen).toContain("let y = max(inside.top + wordsEdge / 4, CGFloat(d.tagTop), boxTop - tagAbove - tagTall)");
+  });
+
+  it("an iPhone turned while the camera is on: set up again for the screen as it is now, and nothing read before the turn is shown or counted (53q-i)", () => {
+    const own = text(join(mobile, "modules", "pose-camera", "ios", "PoseCameraView.swift"));
+    expect(own).toContain("let way = wayNow\n    let made = PoseOpening(");
+    expect(own).toMatch(/guard self\.wayNow == way else \{\n\s+self\.stop\(\)\n\s+if self\.wanted \{ self\.start\(\) \}\n\s+return\n\s+\}\n[^]*?self\.screen\.show\(answer\)\n\s+self\.onPose\(answer\.event\)/);
   });
 
   it("one stream, the model's, at a steady speed no faster than it reads, in the picture 51b-ii ran", () => {
@@ -320,7 +330,7 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(trial).toContain(`joints: [${BODY_RULES.joints.join(", ")}]`);
     expect(trial).toContain(`nose: ${String(BODY_RULES.nose)},\n    sure: ${String(BODY_RULES.sure)},\n    room: ${String(BODY_RULES.room)},`);
     const cameraSet = text(join(mobile, "src", "screens", "camera", "CameraSet.tsx"));
-    const words = /export const TRACKING_WORDS = "([^"]+)";/.exec(cameraSet)?.[1] ?? "";
+    const words = /export const BOX_WORDS = "([^"]+)";/.exec(cameraSet)?.[1] ?? "";
     expect(trial).toContain(`words: "${words.toUpperCase()}",`);
     expect(cameraSet).toContain("font: fonts.bold,");
     const look = text(join(mobile, "src", "look", "Txt.tsx"));

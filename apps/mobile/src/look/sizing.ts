@@ -215,6 +215,28 @@ export function cameraSizes(screenHeight: number): { digits: number; tile: { wid
   return { digits, tile: { width: Math.round((tall * CAMERA_TILE.width) / CAMERA_TILE.height), height: tall }, laneFoot: Math.round(Math.min(CAMERA_LANE_FOOT, screenHeight * (CAMERA_LANE_FOOT / 960))) };
 }
 
+/** Whether the camera screen is on a phone lying on its side (53q-i): wider than tall, shorter than Android's own line for a big
+ *  screen (a tablet or an opened folding phone keeps the upright look, which has the height it needs), and wide enough for the
+ *  count, the person and the clip beside each other (a share of split screen is not). */
+export const SIDE_TALLEST = 600;
+export const SIDE_LEAST_WIDE = 560;
+export const lyingOnSide = (screen: { width: number; height: number }): boolean => screen.width > screen.height && screen.height < SIDE_TALLEST && screen.width >= SIDE_LEAST_WIDE;
+
+/** The camera screen with the phone on its side, as drawn (53q-i, 914 × 411), less on a shorter phone: the count's numerals; the
+ *  clip in its own shape, a wide one or a tall one, so none of it is cut; and the room at each side that the words at the foot and
+ *  the bar leave free, for the count and its lane at the left and the clip and the set's name at the right, as much at both so that
+ *  they stand in the middle. */
+export const CAMERA_SIDE = { digits: 74, wide: { width: 166, height: 94 }, tall: { width: 76, height: 135 }, beside: 184, foot: 540 } as const;
+export function cameraSideSizes(screen: { width: number; height: number }, clip: { width: number; height: number } | null): { digits: number; tile: { width: number; height: number }; beside: number } {
+  const share = Math.min(1, screen.height / 411);
+  const drawn = clip !== null && clip.width > clip.height ? CAMERA_SIDE.wide : CAMERA_SIDE.tall;
+  return {
+    digits: Math.round(CAMERA_SIDE.digits * share),
+    tile: { width: Math.round(drawn.width * share), height: Math.round(drawn.height * share) },
+    beside: Math.round(Math.max(CAMERA_SIDE.beside * share, (screen.width - CAMERA_SIDE.foot) / 2)),
+  };
+}
+
 /** How wide the camera clip's tab is ("Follow along" under it): the clip's own width, or as much wider as keeps its words from
  *  being drawn smaller than 12 points, and larger than that at the phone's larger text sizes. The words are 6.16 of their
  *  size wide (Inter Bold, read from the font's file); the arrow and the room beside them take 26. */

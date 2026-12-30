@@ -40,6 +40,13 @@ export function useReference(exercise: CameraExercise | null): (where: "tile" | 
   };
 }
 
+/** The shape of the exercise's own picture and clip, for a tile drawn to it; null until the Library has one of its own. */
+export function useReferenceShape(exercise: CameraExercise | null): { width: number; height: number } | null {
+  const named = useNamed();
+  const id = exercise?.libraryId ?? null;
+  return id === null ? null : named(id).picture;
+}
+
 const styles = StyleSheet.create({
   fill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
   /** A picture filling its tile: an Image laid out by its edges alone is drawn at its own size. */

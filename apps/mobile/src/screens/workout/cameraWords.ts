@@ -18,7 +18,7 @@ export const START_WITH_CAMERA = "Start with camera";
 export const COUNT_MANUALLY = "Count manually";
 export const OPEN_SETTINGS = "Open settings";
 /** The rest after a camera set, where the next set is the camera's too. */
-export const RESUMES_WORDS = "Camera tracking resumes when the rest ends.";
+export const RESUMES_WORDS = "The camera starts again when the rest ends.";
 /** The button that opens the rest's box. */
 export const REST_BOX_WORDS = "Rest, reps, pause";
 export const REST_BOX_HOLD_WORDS = "Rest, pause";
