@@ -87,7 +87,9 @@ export default function ChargebackLines({ lines, gymId = null, onStarted = null,
           <span className="c-s14 c-w6" style={line.over ? undefined : { color: 'var(--warn)' }}>
             {line.title}
           </span>
-          <span className="c-s14 c-t2">{line.detail}</span>
+          <span className="c-s14 c-t2" data-check={`chargeback:${line.id}`}>
+            {line.detail}
+          </span>
           <a className="c-btn c-btn-s c-btn-sm self-start" href={SQUARE_DISPUTES_URL} target="_blank" rel="noreferrer">
             {line.button}
           </a>

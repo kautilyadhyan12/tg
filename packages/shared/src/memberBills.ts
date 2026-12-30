@@ -166,7 +166,7 @@ export function feeItemName(fee: MemberFeeKind, forName: string): string {
 /** How many days after its due date an unpaid bill reads Overdue: the gym's own number. */
 export const BILL_OVERDUE_DAYS_DEFAULT = 0;
 export const BILL_OVERDUE_DAYS_MAX = 60;
-/** How many of a membership's bills a person's page shows, newest first. */
+/** How many of a membership's bills a person's page is sent at first, newest first. */
 export const BILLS_SHOWN = 12;
 
 export const MEMBER_BILL_STATES = ["paid", "due", "overdue", "void", "refunded"] as const;
@@ -390,14 +390,30 @@ export const memberFeeSchema = z
   .strict();
 export type MemberFee = z.infer<typeof memberFeeSchema>;
 
+/** What a bill says beside its amount, in the order a month with several reads them (33e-ii): one still to be paid before
+ *  any money given back, then the ones that ask for nothing. `billReads` says which. */
+export const MEMBER_BILL_READS = ["overdue", "due", "refund_pending", "chargeback_lost", "refunded", "part_refunded", "paid", "void"] as const;
+export const memberBillReadSchema = z.enum(MEMBER_BILL_READS);
+export type MemberBillRead = z.infer<typeof memberBillReadSchema>;
+
+/** One month of a membership that has bills (`billMonths`): how many, what the one to act on first says, and how many say it. */
+export const memberBillMonthSchema = z
+  .object({ month: z.string().regex(/^\d{4}-\d{2}$/), bills: z.number().int().min(1), reads: memberBillReadSchema, of: z.number().int().min(1) })
+  .strict();
+export type MemberBillMonth = z.infer<typeof memberBillMonthSchema>;
+
 /** A membership's bills and what staff can do about them, for a reader who holds the
  *  `billing.members` tick. `pay` is the one period a payment can be taken for; `undo`
  *  the one payment, or the one older mark with no payment behind it, that can be taken
  *  back. */
 export const memberBillingSchema = z
   .object({
+    /** The newest `BILLS_SHOWN`, newest first (every one where it is billed once a year or only once), and always the one `pay`
+     *  is for. A year's others are read with `memberBillsYearResponseSchema`. */
     bills: z.array(memberBillSchema),
     billsNotShown: z.number().int().min(0),
+    /** Every month that has a bill, oldest first, worked out from all of them, those not in `bills` too (33e-ii). */
+    months: z.array(memberBillMonthSchema),
     pay: z
       .object({
         periodIndex: z.number().int().min(0),
@@ -451,6 +467,18 @@ export const memberBillingSchema = z
   })
   .strict();
 export type MemberBilling = z.infer<typeof memberBillingSchema>;
+
+/** One year of a membership's bills, newest first (33e-ii): those whose month (`billMonth`) is in it, for a reader who holds
+ *  the `billing.members` tick. Asked for by the year, or by a payment on one of its bills, for a link that opens that payment. */
+export const memberBillsYearQuerySchema = z.union([
+  z.object({ year: z.string().regex(/^[12]\d{3}$/).transform(Number) }).strict(),
+  z.object({ paymentId: z.uuid() }).strict(),
+]);
+export type MemberBillsYearQuery = z.infer<typeof memberBillsYearQuerySchema>;
+export const memberBillsYearResponseSchema = z
+  .object({ membershipId: z.uuid(), year: z.number().int(), bills: z.array(memberBillSchema) })
+  .strict();
+export type MemberBillsYearResponse = z.infer<typeof memberBillsYearResponseSchema>;
 
 /** `requestKey` is made by the screen once a form: the same key twice is one payment.
  *  `periodIndex` is the period the screen was shown; a payment for any other is refused. */

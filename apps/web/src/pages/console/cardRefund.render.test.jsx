@@ -7,7 +7,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { linesOf, pickLine, pickWay } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
+import { giveHeldMembership, heldMembershipView } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -78,7 +79,7 @@ function held(change) {
   };
 }
 const page = (change = {}) => ({
-  data: heldMembershipsResponseSchema.parse({ today: TODAY, past: false, memberships: [held(change)], earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false }),
+  data: heldAnswer({ today: TODAY, past: false, memberships: [held(change)], earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false }),
 });
 const PAYMENT_ID = () => page().data.memberships[0].billing.bills.find((b) => b.payments.length > 0).payments[0].id;
 const REFUND = { id: '77777777-7777-4777-8777-000000000001', amountMinor: 2000, method: 'company', refundedOn: TODAY, reason: 'paid_twice', by: 'Sam Owner', receiptNumber: 9 };
@@ -141,7 +142,7 @@ const fee = (pay = {}, over = {}) => ({
 const feePage = (pay, over) => {
   const { data } = page();
   data.memberships[0].billing.fees = [fee(pay, over)];
-  return { data: heldMembershipsResponseSchema.parse(data) };
+  return { data: heldAnswer(data) };
 };
 const feePayment = async () => within(await screen.findByTestId('held-fee-payment'));
 

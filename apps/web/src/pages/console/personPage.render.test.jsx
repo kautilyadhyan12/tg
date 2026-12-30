@@ -6,7 +6,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, memberListEntryDetailSchema, memberListViewSchema } from '@app/shared';
+import { giveHeldMembership, heldMembershipView, memberListEntryDetailSchema, memberListViewSchema } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 import { billingFor } from './billingFixture';
 import { PageOverContext, usePageOverShell } from '../../components/console/pageOver';
 
@@ -127,7 +128,7 @@ function held(n, startsOn, paid) {
   };
 }
 const answer = (memberships) =>
-  heldMembershipsResponseSchema.parse({ today: TODAY, past: false, memberships, earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false });
+  heldAnswer({ today: TODAY, past: false, memberships, earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false });
 
 const draw = (entryId = ADA, over = null) => {
   const page = (

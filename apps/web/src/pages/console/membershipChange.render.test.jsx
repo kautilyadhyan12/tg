@@ -8,7 +8,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { linesOf, pickLine, pickWay, pickedLine, pickedWay, wayValues } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { changeFrom, giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
+import { changeFrom, giveHeldMembership, heldMembershipView } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -85,7 +86,7 @@ function basic(paid) {
   };
 }
 const answer = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships,

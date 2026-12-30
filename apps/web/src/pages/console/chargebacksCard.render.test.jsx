@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const svc = vi.hoisted(() => ({ list: vi.fn(), startPreview: vi.fn(), start: vi.fn() }));
 vi.mock('../../api/chargebacksApi', () => ({ chargebacksService: svc }));
-vi.mock('./MemberListPerson', () => ({ default: ({ entryId }) => <div role="dialog" aria-label={`person ${entryId}`} /> }));
+vi.mock('./MemberListPerson', () => ({ default: ({ entryId, checkNow }) => <div role="dialog" aria-label={`person ${entryId}`} data-on={checkNow} /> }));
 
 const { default: ChargebacksCard } = await import('../../components/console/ChargebacksCard');
 const { default: ChargebackLines, ChargeStopHolder } = await import('./ChargebackLines');
@@ -33,7 +33,8 @@ describe('ChargebacksCard', () => {
     expect(row.textContent).toContain('Respond in Square by 14 November 2026.');
     expect(within(row).getByRole('link', { name: 'Respond in Square' }).getAttribute('href')).toBe('https://squareup.com/dashboard/sales/disputes');
     fireEvent.click(within(row).getByRole('button', { name: 'Open their page' }));
-    await screen.findByRole('dialog', { name: `person ${ENTRY}` });
+    // On the bill this chargeback is about: it may be on an older month (33e-ii).
+    expect((await screen.findByRole('dialog', { name: `person ${ENTRY}` })).dataset.on).toBe(`chargeback:${seen.id}`);
   });
 
   it('a lost one says charges are stopped: no Respond in Square, and their page opens', async () => {

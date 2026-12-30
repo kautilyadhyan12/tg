@@ -345,6 +345,8 @@ people's bills); Opus xhigh.
   readers. Moving "Your website" out of People, or renaming a menu line, is Kd's to say: bring it as one question.
 
 **The missing next steps (from S7):**
+- On a person's page the menu's "Members & staff" goes back to the list, as "← Members & staff" at its top does; it does nothing now (found in
+  33e-ii's walk, 2026-12-30). An unsaved change asks first, as that link does.
 - The website builder keeps the answers given so far (E2): "Save for later" is offered while answering, and "Leave your
   website?" offers it beside Leave without saving and Stay here. Coming back opens at the question they stopped on.
 - Automatic messages is a list of ten lines (E3), each with its name, its On or Off switch and when it is sent; a line
