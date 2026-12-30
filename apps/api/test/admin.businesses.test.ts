@@ -21,6 +21,7 @@ import { seed } from "../src/db/seed.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { countBusinesses } from "../src/modules/admin/businessesRepo.js";
 import { createCodeBox } from "../src/modules/admin/codeBox.js";
+import { countUnused } from "../src/modules/admin/trialCodesRepo.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { sha256Hex } from "../src/modules/auth/tokens.js";
 import { bustEntitlements } from "../src/modules/entitlements/service.js";
@@ -30,6 +31,7 @@ import { trialCodeHasher } from "../src/modules/orgs/secondTrialCode.js";
 import { expireLapsedGymTrials } from "../src/modules/orgs/trialSweep.js";
 import { deleteAddressKeyedRows } from "../src/modules/privacy/repo.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { inOneMoment } from "./oneMoment.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -615,7 +617,8 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const ids = [...first.codes, ...next.codes].map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
 
-    const none = async () => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM second_trial_codes`)[0]?.n;
+    // Only this file's, by their notes: others make codes of their own meanwhile.
+    const none = async () => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM second_trial_codes WHERE note LIKE 'A14d%' OR note LIKE 'xxx%'`)[0]?.n;
     const before = await none();
     for (const over of [{ days: 15 }, { days: 366 }, { days: 30.5 }, { count: 0 }, { count: 51 }, { note: "x".repeat(101) }, { pressId: "x" }, { zone: "" }, { lastDay: "2027-13-01" }]) {
       expect({ over, status: (await makeCodes(over)).statusCode }).toEqual({ over, status: 400 });
@@ -786,16 +789,23 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
   });
 
   it("how many codes are not used: up by those made, down by one used, cancelled or out of date", SLOW, async () => {
-    const before = (await summaryNow()).codesUnused;
     const codes = adminMakeCodesResponseSchema.parse((await makeCodes({ count: 4 })).json()).codes;
     const [used, cancelled, late] = codes;
     if (used === undefined || cancelled === undefined || late === undefined) throw new Error("no codes");
-    expect((await summaryNow()).codesUnused).toBe(before + 4);
+    /** How many of these four the page's count has. */
+    const counted = () =>
+      inOneMoment(sql, async (tx) => {
+        const is = await countUnused(tx, new Date());
+        await tx`DELETE FROM second_trial_codes WHERE code_hash = ANY(${codes.map(hashOf)}::text[])`;
+        return is - (await countUnused(tx, new Date()));
+      });
+    expect(await counted()).toBe(4);
+    expect((await summaryNow()).codesUnused).toBeGreaterThanOrEqual(4);
     const owner = await makeOwner();
     await startTrial(owner, await makeGym(owner), used);
     await asAdmin({ method: "POST", url: `/v1/admin/trial-codes/${(await codeRow(cancelled)).id}/cancel` });
     await sql`UPDATE second_trial_codes SET created_at = now() - interval '9 days', expires_at = now() - interval '1 second' WHERE code_hash = ${hashOf(late)}`;
-    expect((await summaryNow()).codesUnused).toBe(before + 1);
+    expect(await counted()).toBe(1);
   });
 
   it("the row: the owner, the members in its app, and its own today; found by its name, its city, its owner's name or email", SLOW, async () => {
