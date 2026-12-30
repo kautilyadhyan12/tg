@@ -263,6 +263,15 @@ export function carvedSize(text: string, tall: number, room: number): number {
 export const FOLLOW_DIGITS = 72;
 export const followDigits = (screenHeight: number): number => Math.round(Math.min(FOLLOW_DIGITS, screenHeight * (FOLLOW_DIGITS / 960)));
 
+/** Follow along and a rest with the phone on its side (53q-ii, as drawn on Kd's phone, 960 × 432): the timer's digits, bigger than the
+ *  phone's height would give them upright, since nothing stands over or under them; and how wide the words and buttons stand at the left
+ *  of the clip. Less on a shorter or a narrower phone. */
+export const BESIDE_CLIP = { digits: 84, panel: 336, height: 432, share: 0.44 } as const;
+export const besideClip = (screen: { width: number; height: number }): { digits: number; panel: number } => ({
+  digits: Math.round(BESIDE_CLIP.digits * Math.min(1, screen.height / BESIDE_CLIP.height)),
+  panel: Math.round(Math.min(BESIDE_CLIP.panel, screen.width * BESIDE_CLIP.share)),
+});
+
 /** How wide a thing for sale stands on its shelf (44b, as drawn on Kd's phone), less on a narrower phone so the words beside
  *  it keep their room; and how wide it stands alone on its own page. */
 export const SHOP_THING = { shelf: 168, alone: 290, tall: 152 / 200 } as const;

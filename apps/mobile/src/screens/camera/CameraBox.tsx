@@ -52,8 +52,6 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
   const timed = set.measuredIn === "time";
   const reps = shownReps(set);
   const main = timed ? `Set done · ${holdWords(set.heldMs / 1000)}` : `Set done · ${repsWords(reps)}`;
-  // A phone on its side is wide and short: the rows and what acts stand side by side, so that all of it fits (53q-i).
-  const beside = useWholeScreen().onSide;
   const rows = (
       <BoxRows>
         {timed ? (
@@ -100,30 +98,40 @@ export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onB
   );
   return (
     <BoxSheet testID="camera-box" closeID="camera-box-close" onClose={byHand ? null : onClose}>
-      {beside ? (
-        <View testID="camera-box-beside" style={styles.beside}>
-          <View style={styles.half}>{rows}</View>
-          <ScrollView style={[styles.half, styles.actsHalf]} contentContainerStyle={styles.acts} bounces={false}>
-            {acts}
-          </ScrollView>
-        </View>
-      ) : (
-        <>
-          {rows}
-          {acts}
-        </>
-      )}
+      <RowsAndActs testID="camera-box-beside" rows={rows} acts={acts} />
     </BoxSheet>
+  );
+}
+
+/** A box's rows, and what acts under them; beside them with the phone on its side, which is wide and short, so that all of it fits
+ *  (53q-i). */
+export function RowsAndActs({ testID, rows, acts }: { testID: string; rows: ReactNode; acts: ReactNode }) {
+  const beside = useWholeScreen().onSide;
+  if (!beside) {
+    return (
+      <>
+        {rows}
+        {acts}
+      </>
+    );
+  }
+  return (
+    <View testID={testID} style={styles.beside}>
+      <View style={styles.half}>{rows}</View>
+      <ScrollView style={[styles.half, styles.actsHalf]} contentContainerStyle={styles.acts} bounces={false}>
+        {acts}
+      </ScrollView>
+    </View>
   );
 }
 
 /** The button that opens the set's box, at the foot of the camera screen and of Follow along (Kd's click-through of 53b-ii:
  *  a tap anywhere on the screen opened it, and nobody would know). A tap anywhere still opens it too. */
-export function BoxButton({ words, onPress }: { words: string; onPress: () => void }) {
+export function BoxButton({ words, onPress, column = false }: { words: string; onPress: () => void; column?: boolean }) {
   return (
-    <Pressable testID="box-button" accessibilityRole="button" accessibilityLabel={words} onPress={onPress} style={styles.open}>
+    <Pressable testID="box-button" accessibilityRole="button" accessibilityLabel={words} onPress={onPress} style={[styles.open, column ? styles.openColumn : null]}>
       <Icon name="sliders" size={18} colour="orangeLight" />
-      <Txt kind="strong" colour="text">
+      <Txt kind="strong" colour="text" {...(column ? { numberOfLines: 1, fit: true, style: styles.pillWords } : {})}>
         {words}
       </Txt>
     </Pressable>
@@ -132,13 +140,15 @@ export function BoxButton({ words, onPress }: { words: string; onPress: () => vo
 
 /** The box's button, and End beside it where the screen is a workout's (64b-ii-b, Kd's click-through: End was only inside
  *  the box, whose button never says End, while the workout's own screen always shows it). End opens the same question as the
- *  box's End. Without `onEnd` the box's button alone, as Try the camera shows it. */
-export function BoxFoot({ words, onPress, onEnd }: { words: string; onPress: () => void; onEnd?: (() => void) | undefined }) {
-  if (onEnd === undefined) return <BoxButton words={words} onPress={onPress} />;
+ *  box's End. Without `onEnd` the box's button alone, as Try the camera shows it. `column`: at the foot of a narrow column beside a
+ *  clip (Follow along with the phone on its side, 53q-ii), always one line from the column's left, the words smaller before End
+ *  would go under them. */
+export function BoxFoot({ words, onPress, onEnd, column = false }: { words: string; onPress: () => void; onEnd?: (() => void) | undefined; column?: boolean }) {
+  if (onEnd === undefined) return <BoxButton words={words} onPress={onPress} column={column} />;
   return (
-    <View style={styles.footRow}>
-      <BoxButton words={words} onPress={onPress} />
-      <Pressable testID="box-end" accessibilityRole="button" accessibilityLabel="End" onPress={onEnd} style={styles.end}>
+    <View testID="box-foot" style={column ? styles.footColumn : styles.footRow}>
+      <BoxButton words={words} onPress={onPress} column={column} />
+      <Pressable testID="box-end" accessibilityRole="button" accessibilityLabel="End" onPress={onEnd} style={[styles.end, column ? styles.endColumn : null]}>
         <Txt kind="strong" colour="badText">
           End
         </Txt>
@@ -310,6 +320,9 @@ const styles = StyleSheet.create({
   pills: { flexDirection: "row", gap: 8 },
   // Side by side, centred; on a narrow phone at its largest text End goes under the box's button.
   footRow: { flexDirection: "row", flexWrap: "wrap", alignSelf: "center", alignItems: "center", justifyContent: "center", gap: 10 },
+  footColumn: { flexDirection: "row", alignItems: "center", gap: 10 },
+  openColumn: { alignSelf: "flex-start", flexShrink: 1, paddingHorizontal: 14, gap: 8 },
+  endColumn: { paddingHorizontal: 18 },
   end: { minHeight: sizes.button, paddingHorizontal: 24, alignItems: "center", justifyContent: "center", borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },
   bar: { minHeight: 60, borderRadius: 30, borderWidth: 1, borderColor: colours.cameraBarLine, flexDirection: "row", alignItems: "center", padding: 7 },
   barButton: { flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: colours.cameraBarButton, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, paddingHorizontal: 12, paddingVertical: 6 },

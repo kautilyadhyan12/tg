@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 31) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 32) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -78,6 +78,8 @@ import clip_phone_back_whole_1 from "../../assets/voice/phone_back_whole_1.m4a";
 import clip_phone_back_whole_2 from "../../assets/voice/phone_back_whole_2.m4a";
 import clip_phone_back_upper_1 from "../../assets/voice/phone_back_upper_1.m4a";
 import clip_phone_back_upper_2 from "../../assets/voice/phone_back_upper_2.m4a";
+import clip_phone_back_or_turn_1 from "../../assets/voice/phone_back_or_turn_1.m4a";
+import clip_phone_back_or_turn_2 from "../../assets/voice/phone_back_or_turn_2.m4a";
 import clip_start_position_1 from "../../assets/voice/start_position_1.m4a";
 import clip_start_position_2 from "../../assets/voice/start_position_2.m4a";
 import clip_start_position_alone_1 from "../../assets/voice/start_position_alone_1.m4a";
@@ -195,7 +197,7 @@ import clip_pull_further_back_2 from "../../assets/voice/pull_further_back_2.m4a
 import clip_torso_still_1 from "../../assets/voice/torso_still_1.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 31;
+export const VOICE_CLIPS_VERSION = 32;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -228,6 +230,7 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   step_back_upper: [clip_step_back_upper_1, clip_step_back_upper_2],
   phone_back_whole: [clip_phone_back_whole_1, clip_phone_back_whole_2],
   phone_back_upper: [clip_phone_back_upper_1, clip_phone_back_upper_2],
+  phone_back_or_turn: [clip_phone_back_or_turn_1, clip_phone_back_or_turn_2],
   start_position: [clip_start_position_1, clip_start_position_2],
   start_position_alone: [clip_start_position_alone_1],
   no_reps: [clip_no_reps_1, clip_no_reps_2],

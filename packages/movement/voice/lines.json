@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 31,
+  "version": 32,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -116,6 +116,7 @@
     { "id": "step_back_upper", "when": "step back upper", "wordings": ["Step back until your upper body is in view.", "Take a step back. Your upper body needs to be in view."] },
     { "id": "phone_back_whole", "when": "phone back whole", "wordings": ["Move the phone back until your whole body is in view.", "Move your phone further back. Your whole body needs to be in view."] },
     { "id": "phone_back_upper", "when": "phone back upper", "wordings": ["Move the phone back until your upper body is in view.", "Move your phone further back. Your upper body needs to be in view."] },
+    { "id": "phone_back_or_turn", "when": "phone back or turn", "wordings": ["Move the phone back, or turn it on its side.", "Move your phone further back, or turn it sideways."] },
     { "id": "start_position", "when": "start position", "wordings": ["Copy the starting position in the picture.", "Get into the starting position shown in the picture."] },
     { "id": "start_position_alone", "when": "start position alone", "wordings": ["Get into your starting position."] },
     { "id": "no_reps", "when": "no reps", "wordings": ["No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture.", "No reps counted yet. Check that the camera sees you from the same angle as in the picture."] },

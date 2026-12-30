@@ -19,6 +19,15 @@ function turn(way: Way): void {
   void screenTurnNative?.turnTo(way).catch(() => undefined);
 }
 
+/** May turn at any moment: a screen the camera counts nothing on. */
+const always = () => true;
+
+/** A screen read from where the person stands, with the camera off, turned with the phone as the camera's own is (53q-ii): Follow along,
+ *  and the rest between two sets, so that a phone on its side stays so from one set to the next. */
+export function useTurnsWithPhone(): void {
+  useCameraWay(always);
+}
+
 /**
  * The camera screen turned with the phone (ROADMAP Stage 5 53q-i), as a phone's own camera turns: upright, or on its side whichever
  * way it is laid, by the phone's own sensor (`PhoneWay`), and upright again once the camera screen leaves. `mayTurn`: whether it may
