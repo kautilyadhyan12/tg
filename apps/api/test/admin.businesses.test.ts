@@ -551,11 +551,18 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
   });
 
   it("the server's secret changed: a code from before says it no longer works, and does not", SLOW, async () => {
+    const secret = "another-secret-0123456789-abcdefgh"; // dummy test value, gitleaks:allow
     const code = await oneCode();
-    const other = createCodeBox("another-secret-0123456789-abcdefgh"); // dummy test value, gitleaks:allow
+    const { id } = await codeRow(code);
     const plain = code.replace("-", "");
-    await sql`UPDATE second_trial_codes SET code_locked = ${other.lock(plain, hashOf(code))} WHERE code_hash = ${hashOf(code)}`;
-    expect(await listed(code)).toMatchObject({ state: "lost", code: null, firstLetters: null });
+    const hash = trialCodeHasher(secret)(plain);
+    await sql`UPDATE second_trial_codes SET code_hash = ${hash}, code_locked = ${createCodeBox(secret).lock(plain, hash)} WHERE id = ${id}`;
+    const { codes } = adminCodesResponseSchema.parse((await asAdmin({ url: "/v1/admin/trial-codes" })).json());
+    expect(codes.find((c) => c.id === id)).toMatchObject({ state: "lost", code: null, firstLetters: null });
+    const owner = await makeOwner();
+    const gym = await makeGym(owner);
+    expect(said(await startTrial(owner, gym, code)).error).toBe("trial_code_not_valid");
+    expect(await plansOf(gym)).toEqual([]);
   });
 
   it("a last day is that day on every clock, also where midnight comes twice that night", SLOW, async () => {

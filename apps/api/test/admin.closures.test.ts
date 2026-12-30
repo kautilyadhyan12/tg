@@ -4,7 +4,7 @@
 // THE WORST THING THIS JOB COULD DO: a business Kd did not choose is closed, a member loses something of their own, or a closed
 // business goes on being charged. The first tests are those.
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import {
   BUSINESS_CLOSED_MESSAGE,
@@ -301,6 +301,7 @@ d("close a business and open it again (real Postgres)", () => {
     await sql`DELETE FROM gym_pages WHERE gym_id IN (${theirs})`;
     await sql`DELETE FROM billing_checkouts WHERE gym_id IN (${theirs})`;
     await sql`DELETE FROM billing_refunds WHERE gym_id IN (${theirs})`;
+    await sql`DELETE FROM billing_plan_changes WHERE gym_id IN (${theirs})`;
     await sql`DELETE FROM subscriptions WHERE owner_id IN (${theirs}) OR owner_id IN (${mine})`;
     await sql`DELETE FROM audit_log WHERE gym_id IN (${theirs}) OR actor_user_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (${theirs}) OR user_id IN (${mine})`;
@@ -946,6 +947,54 @@ d("close a business and open it again (real Postgres)", () => {
     paddle.renew(sub, new Date().toISOString());
     await applyPaddleSubscription(billing, sub);
     expect((await rowOf(gym)).plan.kind).toBe("test");
+    paddle.update(sub, { status: "canceled", canceled_at: new Date().toISOString() });
+    await applyPaddleSubscription(billing, sub);
+    expect(await rowOf(gym)).toMatchObject({ plan: { kind: "ended" }, give: "again" });
+  });
+
+  it("the log says which business was closed, and never why", SLOW, async () => {
+    const { gym } = await onTrial();
+    const info = vi.spyOn(must().log, "info");
+    try {
+      await close(gym, { reason: "illegal", note: "Seen by the police" });
+      const lines = JSON.stringify(info.mock.calls);
+      expect(lines).toContain(`"event":"admin.business_closed","gymId":"${gym.id}"`);
+      expect(lines).not.toMatch(/illegal|police/);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it("the warnings are read once it is this run's turn: one that waited never writes what it saw before", SLOW, async () => {
+    const city = `Turnville ${randomUUID().slice(0, 8)}`;
+    const older = await onTrial({ name: "Steel Yard Gym", city });
+    await sql`UPDATE gyms SET created_at = now() - interval '60 days' WHERE id = ${older.gym.id}`;
+    const newer = await onTrial({ name: "Steel Yard Fitness", city });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let ready: () => void = () => undefined;
+    const locked = new Promise<void>((done) => (ready = done));
+    const holder = sql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended('trial_looks', 0))`;
+      ready();
+      await held;
+    });
+    await locked;
+    const run = keepTrialLooks(sql, new Date());
+    // It waits: an advisory lock asked for and not given.
+    for (let i = 0; i < 200; i += 1) {
+      const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`;
+      if ((row?.n ?? 0) > 0) break;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    await close(newer.gym);
+    release();
+    await holder;
+    await run;
+    expect((await sql`SELECT 1 FROM trial_looks WHERE gym_id = ${newer.gym.id}`).length).toBe(0);
+    await open(newer.gym);
+    await keepTrialLooks(sql, new Date());
+    expect((await sql`SELECT 1 FROM trial_looks WHERE gym_id = ${newer.gym.id}`).length).toBe(1);
   });
 
   it("its owners are emailed the reason once: every owner with an address they proved, and nobody else; one that did not go is sent again, alone", SLOW, async () => {

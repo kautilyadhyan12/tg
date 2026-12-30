@@ -3,7 +3,7 @@
 // THE WORST THING THIS JOB COULD DO: the wrong person locked out, or a blocked person let back in another way. So the first
 // tests: with Sam blocked, every way in refuses Sam and leaves no session behind, and Maya, beside Sam in the list, is untouched.
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import {
   ACCOUNT_BLOCKED,
@@ -568,7 +568,7 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     expect((await sql<{ live: number; ended: number }[]>`SELECT count(*) FILTER (WHERE ended_at IS NULL)::int AS live, count(*) FILTER (WHERE ended_at IS NOT NULL)::int AS ended FROM person_blocks WHERE user_id = ${sam.userId}`)[0]).toEqual({ live: 0, ended: 1 });
   });
 
-  it("a block ends the console lines they have open, at every business, and nobody else's", async () => {
+  it("a block ends the console lines they have open, at every business, and nobody else's; the log never says why", async () => {
     const ended: string[] = [];
     const line = (who: { userId: string }, name: string): LiveLine => {
       const one: LiveLine = {
@@ -584,7 +584,14 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     };
     const lines = [line(sam, "Sam's first"), line(maya, "Maya's"), line(sam, "Sam's second")];
     for (const one of lines) expect(hub.open(one)).toBe("open");
-    await block(sam);
+    if (built === undefined) throw new Error("beforeAll did not build the app");
+    const info = vi.spyOn(built.log, "info");
+    await block(sam, "nudity", "Seen by Maya");
+    // The log says who, and never why.
+    const logged = JSON.stringify(info.mock.calls);
+    info.mockRestore();
+    expect(logged).toContain(`"event":"admin.person_blocked","userId":"${sam.userId}"`);
+    expect(logged).not.toMatch(/nudity|Maya/);
     expect(ended.sort()).toEqual(["Sam's first", "Sam's second"]);
     for (const one of lines) hub.close(one);
     await unblock(sam);
