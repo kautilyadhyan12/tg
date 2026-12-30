@@ -8698,6 +8698,30 @@ Where this differs from §13.3, §13.5, §17.5 and §18, this stands. Nothing a 
   (`toGive`, by `linkHeldMembership`, the box's own rule), so neither ever names somebody who has it.
 - **A side panel's** "You have changes that aren't saved." wraps beside its buttons, never under them.
 
+### 17.15 A person's page (33e, 2026-12-30)
+
+Where this differs from §17.11 ("A member's page") and §14.2, this stands. Nothing is gone from the page, and what a payment records
+or a signature keeps is unchanged.
+
+- **Two columns, not three**, where the page is 700 px wide or more: contact details, tags, notes, payer, card on file and fitness plans
+  on the left (360 px from 960 px); memberships, bills and purchases on the right. One column on a phone. Every button is 44 px or more,
+  and Cancel membership stands beside the others.
+- **Contact details**: each value under its label. An email address goes on to the next line only at its @ or a dot. A phone number is on
+  one line, a space drawn between its groups, never typed: copied, it is the number as it is kept, so a search finds it
+  (`contactParts.js`).
+- **Record payment opens where it was pressed**: under the strip below their name (whose own button waits while it is open), or inside the
+  bill or fee it is for. Its Record payment and Cancel are held in sight. What it did, or why it was refused, is said in that place until
+  something else is done; Cancel gives the keys back to the button pressed.
+- **Bills**: the newest three, then "Show all 7 bills". A bill still to be paid always shows, however old, and so does one whose box is open.
+- **A page handed to the member to sign** (`SignPage`, a waiver or a membership agreement): the whole window, with only the paper, who
+  signs, their name, the tick and the buttons. The console behind it is hidden whole (`data-signing`), not only covered: no menu, notes,
+  bills or names, by eye, by the keys, by the browser's Find or by a screen reader. Escape does nothing and the browser's Back leaves it
+  open. Signed, it says "Thank you. The waiver is signed. Please hand this screen back.", and **Done**, at the other end from where Sign
+  was, brings the console back. An agreement opened by itself after Add membership says "Membership added." first.
+- **"Member added. Add their membership now."** goes once they have a membership.
+- **Attendance**: the box is "Check someone in"; its day's line runs under both fields, so the people found stand higher, each with a
+  full-size Check in.
+
 ## 18. Members, redesigned (5b-v)
 
 Planned 2026-09-27 (RULINGS 2026-09-26, "Members is redesigned before anything more is built

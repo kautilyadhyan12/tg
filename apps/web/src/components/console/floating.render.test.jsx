@@ -67,6 +67,12 @@ describe('what has just opened comes into sight', () => {
     return el;
   };
 
+  it('a form whose own buttons are pinned inside it is not taken for one behind a bar', () => {
+    const form = box('form', 300, HEIGHT);
+    box('foot', 540, HEIGHT, { position: 'sticky' }, form);
+    expect(inSight(form)).toMatchObject({ bottom: HEIGHT, pinnedBottom: 0 });
+  });
+
   it('a calendar behind the Save bar is moved clear of it', () => {
     const calendar = open(260, 600);
     box('save', 528, HEIGHT, { position: 'sticky' });

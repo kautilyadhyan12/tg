@@ -78,6 +78,9 @@ describe('signing at the desk', () => {
     expect(await screen.findByText('Hand this screen to Maya Patel. They read the agreement and sign it themselves.')).toBeTruthy();
     expect(screen.getByText('$50.00 every month')).toBeTruthy();
     expect(screen.getByRole('region', { name: "Iron House's terms" }).textContent).toBe(AGREEMENT.text);
+    // The page says what it is and what the press before it did (33e).
+    expect(screen.getByRole('heading', { name: 'Membership agreement' })).toBeTruthy();
+    expect(screen.getByText('Membership added. Maya Patel can sign the agreement now.')).toBeTruthy();
     // Sign later, never Cancel, for one just given.
     expect(screen.getByRole('button', { name: 'Sign later' })).toBeTruthy();
     const signButton = screen.getByRole('button', { name: 'Sign' });

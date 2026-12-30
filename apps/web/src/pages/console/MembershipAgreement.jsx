@@ -241,6 +241,8 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
       <p className="c-s14 c-t2 m-0">This membership is over, cancelled or frozen, so it can&apos;t be signed now.</p>
     ) : (
       <>
+        {/* Opened by itself after Add membership, whose own line is behind this page. */}
+        {justGiven ? <p className="c-s16 c-t1 m-0">{`Membership added. ${box.personName === '' ? 'They' : box.personName} can sign the agreement now.`}</p> : null}
         {box.minor === null ? (
           <WhoSigns
             personName={box.personName}
@@ -257,6 +259,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
             <p className="c-s16 c-w6 c-t1 m-0">{words.handOver}</p>
             <span className="c-label">The membership</span>
             <Facts facts={box.facts} />
+            {box.agreement.name == null ? <span className="c-label">{`${box.gymName}'s terms`}</span> : null}
             <SignPaper label={box.agreement.name ?? `${box.gymName}'s terms`} text={box.agreement.text} />
             <SignHere nameLabel={words.nameLabel} name={name} onName={setName} agree={words.agree} agreed={agreed} onAgree={setAgreed} disabled={busy} />
           </>
@@ -304,7 +307,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
       {(open && toSign) || thanks ? (
         <SignPage
           label="Sign the agreement"
-          title={box?.agreement == null ? 'Membership agreement' : (box.agreement.name ?? `${box.gymName}'s terms`)}
+          title={box?.agreement?.name ?? 'Membership agreement'}
           thanks={thanks ? 'Thank you. The agreement is signed.' : null}
           onDone={() => setThanks(false)}
           foot={

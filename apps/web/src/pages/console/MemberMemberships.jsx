@@ -146,7 +146,7 @@ import {
 // Each bill is a box of its own: its days, amount and tag across the top, its payments
 // in columns under them, a refund indented under its payment, and Record payment inside
 // the bill it is for (ROADMAP 18a-ii). Each line keeps one everyday button (View receipt,
-// Record payment) and puts what fixes a mistake or gives money back in a ⋯ list of its own,
+// Record payment) and puts what fixes a mistake or gives money back in a More list of its own,
 // each item saying what it does: Note a refund and Void payment on a payment, Void refund
 // on a refund, Void bill on a bill (Kd's click-through of 18o). A payment, refund or bill
 // voided stays where it was, marked, with who voided it, when and why, each picked from a
@@ -296,6 +296,18 @@ export default function MemberMemberships({
    *  there: { strip, id, periodIndex, feeBillId }. `strip`: under the strip below their name; otherwise inside the bill
    *  or fee it is for. Null once anything else has been done. */
   const [payAt, setPayAt] = useState(null);
+  /** Where Record payment was, once its Cancel is pressed: the button it was opened with has the keys again. */
+  const payLeft = useRef(null);
+  useEffect(() => {
+    const at = payLeft.current;
+    if (open !== null || at === null) return;
+    payLeft.current = null;
+    const from =
+      at.strip && paySlot !== null
+        ? paySlot.previousElementSibling?.querySelector('button')
+        : document.querySelector(`[data-held-id="${at.id}"] [data-pays="${String(at.feeBillId ?? at.periodIndex)}"]`);
+    from?.focus({ preventScroll: true });
+  }, [open, paySlot]);
   /** The Void bill box: { reason, tried }, for the membership in `open`. */
   const [billForm, setBillForm] = useState(null);
   /** The Note a refund form: { paymentId, requestKey, amount, method, reason, tried }. */
@@ -912,6 +924,7 @@ export default function MemberMemberships({
   };
 
   const close = () => {
+    payLeft.current = open !== null && PAY_BOXES.has(open.what) ? payAt : null;
     setRefusal(null);
     setUndoAsk(null);
     setChargeSaid(null);
@@ -1355,7 +1368,7 @@ export default function MemberMemberships({
                 {acts && (row.canPay || row.canWaive) ? (
                   <div className="flex flex-wrap gap-2 px-3 py-2.5" style={SPLIT}>
                     {row.canPay ? (
-                      <button type="button" className={PAY} disabled={busy} onClick={() => startFee(m, 'payFee', fee)}>
+                      <button type="button" className={PAY} disabled={busy} data-pays={fee.id} onClick={() => startFee(m, 'payFee', fee)}>
                         {`Record payment · ${row.amount}`}
                       </button>
                     ) : null}
@@ -2065,7 +2078,7 @@ export default function MemberMemberships({
                 ))}
                 {pays ? (
                   <div className="flex flex-wrap gap-2 px-3 py-2.5" style={SPLIT}>
-                    <button type="button" className={PAY} disabled={busy} onClick={() => startPay(m)}>
+                    <button type="button" className={PAY} disabled={busy} data-pays={row.periodIndex} onClick={() => startPay(m)}>
                       {payLabel(m, today)}
                     </button>
                     {cancelId === row.id ? (
@@ -2631,7 +2644,7 @@ export default function MemberMemberships({
     const payInBill = payPeriod && m.billing.bills.some((b) => b.periodIndex === m.billing.pay.periodIndex);
     const payButton =
       payPeriod && !payInBill ? (
-        <button type="button" className={PAY} disabled={busy} onClick={() => startPay(m)}>
+        <button type="button" className={PAY} disabled={busy} data-pays={m.billing.pay.periodIndex} onClick={() => startPay(m)}>
           {payLabel(m, today)}
         </button>
       ) : null;

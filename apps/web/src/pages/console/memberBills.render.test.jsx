@@ -1139,6 +1139,23 @@ describe('the strip under the name (V2a) and this box', () => {
       expect(within(billOf(second)).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
     });
 
+    it('Cancel gives the keys back to the button it was opened with', async () => {
+      const strip = document.createElement('div');
+      strip.append(document.createElement('button'));
+      slot.before(strip);
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      const [, second] = await rowsSoon();
+      const cancel = (el) => fireEvent.click(within(within(el).getByTestId('held-pay')).getByRole('button', { name: 'Cancel' }));
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      cancel(slot);
+      expect(document.activeElement).toBe(strip.firstChild);
+      fireEvent.click(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      cancel(billOf(second));
+      expect(document.activeElement).toBe(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      strip.remove();
+    });
+
     it('for a fee named in the strip: that fee, under the strip', async () => {
       const withFee = { ...goldPaid, billing: { ...goldPaid.billing, fees: [owedFee] } };
       orgService.getHeldMemberships.mockResolvedValue(answer([withFee]));

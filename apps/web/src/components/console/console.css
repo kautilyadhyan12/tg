@@ -2692,6 +2692,10 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   border-top: 1px solid var(--line);
   background: var(--page);
 }
+/* A long choice of who signs takes two lines on a narrow phone, never the page past its edge. */
+.c-handed .c-chip { max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; white-space: normal; text-align: start; }
+/* Done stands at the other end from Sign: a second press where Sign was does not open the console to the member. */
+.c-handed-done { margin-left: auto; }
 /* What has the keys is never under the pinned buttons. */
 .c-handed-b :is(input, button) { scroll-margin-bottom: 160px; }
 @media (min-width: 768px) {

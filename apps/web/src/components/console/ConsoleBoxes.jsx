@@ -339,7 +339,7 @@ export function SignPage({ label, title, foot, thanks = null, onDone, children }
       </div>
       <div className="c-handed-f">
         {thanks !== null ? (
-          <button type="button" onClick={onDone} className="c-btn c-btn-p c-btn-lg">
+          <button type="button" onClick={onDone} className="c-btn c-btn-p c-btn-lg c-handed-done">
             Done
           </button>
         ) : (

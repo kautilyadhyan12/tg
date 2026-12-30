@@ -341,6 +341,9 @@ describe("a person's page (33e)", () => {
     expect(only('.c-handed')[0].says).toMatchObject({ position: 'fixed', inset: '0', background: 'var(--page)', 'overflow-y': 'auto' });
     // Sign and Cancel stay in sight under a long paper.
     expect(only('.c-handed-f')[0].says).toMatchObject({ position: 'sticky', bottom: '0', background: 'var(--page)' });
+    expect(only('.c-handed .c-chip')[0].says).toMatchObject({ 'max-width': '100%', 'white-space': 'normal', height: 'auto', 'min-height': '44px' });
+    // Done is at the other end from Sign, so a double press on Sign never opens the console to the member.
+    expect(only('.c-handed-done')).toEqual([{ at: '', says: { 'margin-left': 'auto' } }]);
     // Read like paper: one page that scrolls, never a small box that scrolls inside it.
     for (const { says } of only('.c-handed-paper')) {
       expect(says).not.toHaveProperty('max-height');
