@@ -34,7 +34,7 @@ import { useReference, useReferenceShape } from "../camera/Reference";
 import { useTurnsWithPhone } from "../camera/useCameraWay";
 import { useCameraReach } from "../library/useCameraReach";
 import { SeeProButton } from "../pro/SeePro";
-import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askLine, lastSetNumber, restWords } from "./cameraWords";
+import { ASK_ONCE, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, START_WITH_CAMERA, askLine, lastSetNumber, restWords } from "./cameraWords";
 import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
@@ -702,7 +702,7 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
       </Txt>
     </View>
   );
-  const resumes = words.resumes ? <Txt kind="small">{RESUMES_WORDS}</Txt> : null;
+  const resumes = words.resumes === null ? null : <Txt kind="small">{words.resumes}</Txt>;
   const main = (
     <Button
       label={mainWords(run)}

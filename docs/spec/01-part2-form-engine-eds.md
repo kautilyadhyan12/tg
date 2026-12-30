@@ -5070,7 +5070,7 @@ stand it, on no page, in no rest and by no voice, but in the one line below.
   page as before, and on its side the wide rest. Screens used in the hand (the question, a set counted by hand, the results) stay upright.
 - **On its side** (Kd's drawings): the rest has the time and the set at the left, the clip, what comes next and the buttons at the right;
   Follow along has the timer and its buttons at the left and the clip from the phone's top to its foot beside them. Every word and button
-  upright has is there. **The clip is always shown whole**, 9 by 16 or 16 by 9, its own wall and floor running on to the sides (41 of the
+  upright has is there. The rest says what the next set is: the camera again, or Follow along again. **The clip is always shown whole**, 9 by 16 or 16 by 9, its own wall and floor running on to the sides (41 of the
   Library's clips are tall and 47 wide).
 - **The one line: "Move the phone back, or turn it on its side."** It takes the place of "Move the phone back until ..." only where all of
   this holds for 2 s, 8 s after the phone stood: the phone stands upright; the exercise's body lies wide; what the exercise needs is cut

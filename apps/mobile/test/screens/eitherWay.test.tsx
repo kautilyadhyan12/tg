@@ -46,8 +46,10 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await cleanup();
-  await act(() => {
+  // A screen that has gone turns the phone back a moment later: in its own test, never in the next.
+  await act(async () => {
     Dimensions.set(was);
+    await new Promise((r) => setTimeout(r, 5));
   });
 });
 
@@ -93,6 +95,25 @@ describe("Follow along with the phone on its side", () => {
     expect(within(screen.getByTestId("follow-clip")).getByTestId("clip")).toBeTruthy();
     expect(within(screen.getByTestId("follow-clip")).queryAllByRole("button")).toEqual([]);
     expect(besideClip(SIDE).digits).toBeGreaterThan(80);
+  });
+
+  // Seen on Kd's phone (2026-12-30): at his text size End fell under the box's button and touched the phone's bottom edge.
+  it("the button and End are one line at the column's foot, their words smaller before either is cut or pushed under", async () => {
+    await show(SIDE);
+    await render(follow(following()));
+    expect(style("box-foot")).toMatchObject({ flexDirection: "row" });
+    expect(style("box-foot").flexWrap).toBeUndefined();
+    expect(style("box-button").flexShrink).toBe(1);
+    expect(screen.getByText("Time, weight, pause").props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+  });
+
+  it("Start now stands beside the camera's button, which stays in its place once the set has started", async () => {
+    await show(SIDE);
+    const drawn = await render(follow(startFollow("reps", 10, T0)));
+    const row = () => within(screen.getByTestId("follow-column-row"));
+    expect(row().getAllByRole("button").map((b) => String(b.props.accessibilityLabel))).toEqual(["Camera off. Tap to turn on", "Start now"]);
+    await drawn.rerender(follow(following()));
+    expect(row().getAllByRole("button").map((b) => String(b.props.accessibilityLabel))).toEqual(["Camera off. Tap to turn on"]);
   });
 
   it("a tap anywhere opens its box, whose rows and buttons are upright's, the rows beside what acts", async () => {

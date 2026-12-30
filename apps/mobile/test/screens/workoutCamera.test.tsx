@@ -1485,6 +1485,7 @@ describe("the phone on its side, from the first set to the last", () => {
     expect(await screen.findByTestId("camera-rest-side")).toBeTruthy();
     expect(screen.getByLabelText("Reps 3")).toBeTruthy();
     expect(screen.getByLabelText(/^Form score \d{1,3}$/)).toBeTruthy();
+    expect(screen.getByText(RESUMES_WORDS)).toBeTruthy();
     expect(whole()).toBe("contain");
     await settle(20);
     await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
@@ -1512,6 +1513,9 @@ describe("the phone on its side, from the first set to the last", () => {
     await fireEvent.press(await screen.findByRole("button", { name: /^Done · \d+ reps?$/ }));
     expect(await screen.findByTestId("camera-rest-side")).toBeTruthy();
     expect(screen.queryByText(/form score/i)).toBeNull();
+    // The next set opens with the clip again, never the camera (below): the rest says so.
+    expect(screen.getByText("Follow along starts again when the rest ends.")).toBeTruthy();
+    expect(screen.queryByText(RESUMES_WORDS)).toBeNull();
     await settle(20);
     expect(screenTurn.asked).toEqual(["left"]);
     // Picked up and stood upright in the rest: the page it always was, with the rest's own buttons; laid down again, the wide one.

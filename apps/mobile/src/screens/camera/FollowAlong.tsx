@@ -70,17 +70,17 @@ export function FollowAlong({ follow, name, setWords, reference, press, onTap, o
       <Pressable testID="follow-camera" accessibilityRole="button" accessibilityLabel={`${CAMERA_OFF_WORDS}. ${CAMERA_ON_WORDS}`} onPress={onCamera} style={[styles.camera, side ? styles.cameraSide : null]}>
         <Icon name="cameraOff" size={18} colour="text" />
         <View style={styles.cameraWords}>
-          <Txt kind="small" colour="text" style={styles.bold}>
+          <Txt kind="small" colour="text" style={styles.bold} {...(side ? { numberOfLines: 1, fit: true } : {})}>
             {CAMERA_OFF_WORDS}
           </Txt>
-          <Txt kind="small" colour="textSoft">
+          <Txt kind="small" colour="textSoft" {...(side ? { numberOfLines: 1, fit: true } : {})}>
             {CAMERA_ON_WORDS}
           </Txt>
         </View>
       </Pressable>
     );
   const start = <Button label="Start now" raised onPress={() => { press({ kind: "start" }); }} />;
-  const foot = children === undefined ? <BoxFoot words={FOLLOW_BOX_WORDS} onPress={onTap} onEnd={onEnd} /> : null;
+  const foot = children === undefined ? <BoxFoot words={FOLLOW_BOX_WORDS} onPress={onTap} onEnd={onEnd} column={side} /> : null;
   if (side) {
     return (
       <View testID="follow-screen" style={[styles.page, { marginRight: -whole.kept.right }]}>
@@ -95,9 +95,12 @@ export function FollowAlong({ follow, name, setWords, reference, press, onTap, o
                 {ready ? `${setWords} · ${holdWords(follow.seconds)}` : setWords}
               </Txt>
             </View>
-            {ready ? start : null}
             <View style={styles.spring} pointerEvents="none" />
-            {camera}
+            {/* Start now beside the camera's own button, which stays where it is once the set has started. */}
+            <View testID="follow-column-row" style={styles.columnRow} pointerEvents="box-none">
+              {camera}
+              {ready ? start : null}
+            </View>
             {foot}
           </View>
           <View testID="follow-clip" style={styles.clip} pointerEvents="none">
@@ -220,7 +223,7 @@ export function FollowDone({ follow, press, onDone }: { follow: Follow; press: (
           </Row>
         </BoxRows>
       ) : null}
-      <Button label={reps ? `Done · ${repsWords(follow.reps)}` : "Done"} onPress={onDone} raised wide />
+      <Button label={reps ? `Done · ${repsWords(follow.reps)}` : "Done"} onPress={onDone} raised wide middle />
     </BoxSheet>
   );
 }
@@ -231,7 +234,8 @@ const styles = StyleSheet.create({
   timer: { gap: 8 },
   label: { fontFamily: fonts.bold, letterSpacing: 1.54 },
   camera: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12, paddingRight: 16, paddingVertical: 6, borderRadius: 24, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },
-  cameraSide: { alignSelf: "flex-start" },
+  cameraSide: { flexShrink: 1, paddingRight: 14 },
+  columnRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   cameraWords: { flexShrink: 1 },
   bold: { fontFamily: fonts.semibold },
   clip: { flex: 1, overflow: "hidden" },
