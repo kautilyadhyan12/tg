@@ -6,6 +6,7 @@
 // `staff.manage` and passes that gate, and the repo refuses them by the owner's id. Accept
 // gives the owner's usual ticks; the owner stays the gym's owner.
 import {
+  BUSINESS_CLOSED_MESSAGE,
   CO_OWNER_REQUEST_DAYS,
   CO_OWNER_WORDS,
   OWNER_REQUEST_DAYS,
@@ -246,6 +247,8 @@ export async function answerOwnerRequest(
       throw new OrgsError(404, "no_request", OWNER_REQUEST_WORDS.request_gone);
     case "request_gone":
       throw new OrgsError(409, "request_gone", OWNER_REQUEST_WORDS.request_gone);
+    case "org_archived":
+      throw new OrgsError(409, "org_archived", BUSINESS_CLOSED_MESSAGE);
     case "plan_overdue":
     case "plan_unclear":
     case "plan_renewing":

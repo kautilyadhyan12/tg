@@ -10,13 +10,15 @@
 // as settled, whatever Paddle says: the worker looks again until none is.
 import { OrgsError } from "../orgs/service.js";
 import * as repo from "./closureRepo.js";
-import type { PayProvider } from "./repo.js";
+import { findProviderSubscription, type PayProvider } from "./repo.js";
 import {
   applyPaddleSubscription,
+  applyRazorpaySubscription,
   closeSuperseded,
   endGymStrandedSizes,
   endOverdueRazorpay,
   keepLivePlan,
+  razorpayPaidAfter,
   sendDueRazorpayCancels,
   stopAtPaddle,
   type BillingDeps,
@@ -48,9 +50,8 @@ async function stopPlan(deps: BillingDeps, plan: repo.ClosedPlan): Promise<boole
   if (plan.provider === "paddle") {
     let closureId: string | null = null;
     const asks: StopAsks = {
-      still: () => repo.stillClosed(deps.sql, gymId),
-      start: async () => {
-        const ask = await repo.startAsking(deps.sql, { gymId, rowId });
+      start: async (owes) => {
+        const ask = await repo.startAsking(deps.sql, { gymId, rowId, owes });
         closureId = ask.closureId;
         return ask.go;
       },
@@ -58,9 +59,11 @@ async function stopPlan(deps: BillingDeps, plan: repo.ClosedPlan): Promise<boole
         if (closureId !== null) await repo.askAnswered(deps.sql, closureId);
       },
     };
-    const stopped = await stopAtPaddle(deps, { gymId, subscriptionRef, since: closedAt, why: "closed", asks }, (over) =>
-      repo.planStopped(deps.sql, { gymId, rowId, over, now: deps.now() }),
-    );
+    const stopped = await stopAtPaddle(deps, { gymId, subscriptionRef, since: closedAt, why: "closed", asks }, async (over) => {
+      // Overdue here and running at Paddle: paid before the closing, its word of it still to come. Read now, or it is asked for ever.
+      if (!over && plan.overdue) await applyPaddleSubscription(deps, subscriptionRef, false);
+      await repo.planStopped(deps.sql, { gymId, rowId, over, now: deps.now() });
+    });
     // Opened again while Paddle was asked: its plan carries on from now, not from the worker's next minute.
     await carryOnPlans(deps, { gymId, provider: "paddle" });
     return stopped;
@@ -68,10 +71,20 @@ async function stopPlan(deps: BillingDeps, plan: repo.ClosedPlan): Promise<boole
   const razorpay = deps.razorpay ?? null;
   if (razorpay === null) return false;
   if (!(await repo.stillClosed(deps.sql, gymId))) return false;
-  if (!plan.overdue) {
-    // Ours alone to say until the hours before the month's end, when the worker sends it.
-    await repo.planSetToEnd(deps.sql, { gymId, rowId });
-    return true;
+  // Overdue by what is written here: Razorpay may have taken the payment since, its word of it still to come, so its own record is
+  // read first. Paid, the plan runs, and when it was paid decides.
+  if (plan.overdue && (await applyRazorpaySubscription(deps, subscriptionRef)) === "retry") return false;
+  const row = plan.overdue ? await findProviderSubscription(deps.sql, "razorpay", subscriptionRef) : null;
+  if (!plan.overdue || row?.status === "active" || row?.status === "trialing") {
+    // The closing itself set to end the plan it saw running: this one runs again since, by a payment taken after the closing, which
+    // goes back with the plan, or before it, Razorpay's word of it coming late.
+    const paidSince = await razorpayPaidAfter(razorpay, subscriptionRef, closedAt);
+    if (paidSince === null) return false;
+    if (!paidSince) {
+      // Ours alone to say until the hours before the month's end, when the worker sends it.
+      await repo.planSetToEnd(deps.sql, { gymId, rowId });
+      return true;
+    }
   }
   if (!(await endOverdueRazorpay(deps, razorpay, { gymId, userId: null, rowId, subscriptionRef, since: closedAt }))) return false;
   await repo.overdueSettled(deps.sql, { gymId, rowId });
@@ -102,6 +115,10 @@ export async function stopPlanOfClosed(deps: BillingDeps, input: { gymId: string
   return (await repo.closedPlansToStop(deps.sql, { provider: null, gymId: input.gymId, limit: 1 })).length === 0 ? "stopped" : "waiting";
 }
 
+/** How long after an opening Paddle's refusal to carry the plan on is taken for a passing one (it locks a plan it is still working
+ *  on), and asked again every minute. */
+const REFUSED_FOR_MS = 24 * 60 * 60 * 1000;
+
 /** The plan carries on where it can: refused for good where its month is over or about to be, which is "ends". While a cancel of
  *  ours may still be on its way to Paddle, it is "waiting", and looked at again. */
 async function carryOn(deps: BillingDeps, plan: repo.PlanToCarryOn): Promise<"carries_on" | "ends" | "waiting"> {
@@ -115,7 +132,8 @@ async function carryOn(deps: BillingDeps, plan: repo.PlanToCarryOn): Promise<"ca
     await keepLivePlan(deps, { gymId: plan.gymId, userId: null }, plan.timezone);
   } catch (err) {
     if (!(err instanceof OrgsError)) throw err;
-    if (plan.asking || err.code === "payments_unavailable" || err.code === "org_archived") return "waiting";
+    const passing = err.code === "keep_refused" && deps.now().getTime() - plan.openedAt.getTime() < REFUSED_FOR_MS;
+    if (plan.asking || passing || err.code === "payments_unavailable" || err.code === "org_archived") return "waiting";
     deps.log.warn({ event: "billing.closed_plan_not_kept", gymId: plan.gymId, code: err.code }, "the plan of a business opened again could not carry on");
     await repo.carriedOn(deps.sql, plan.closureId);
     return "ends";

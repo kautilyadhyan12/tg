@@ -3,7 +3,7 @@
 import type { Sql } from "postgres";
 import { closeReasonSchema, type CloseReason } from "@app/shared";
 import { closePlan } from "../billing/closureRepo.js";
-import type { PayProvider } from "../billing/repo.js";
+import { PLAN_CHANGE_STALE_MS, type PayProvider } from "../billing/repo.js";
 import { ownersToTell } from "../orgs/businessTerms/repo.js";
 import { insertAudit, lockOrgRow, restoreGymIn } from "../orgs/repo.js";
 
@@ -11,6 +11,8 @@ export type CloseOutcome =
   | { kind: "closed"; closureId: string; hadPlan: boolean; windows: { provider: PayProvider; ref: string }[] }
   /** `closureId` null: closed before closings were kept, so there is no reason to email. */
   | { kind: "already"; closureId: string | null }
+  /** Its owner's change of size is with the payment company this minute: closed now, it would be charged after the closing. */
+  | { kind: "plan_changing" }
   | { kind: "not_found" };
 
 /** The business chosen and no other. Of two presses at once one closes it, and the other finds that closing. */
@@ -26,6 +28,11 @@ export async function closeBusiness(
       const live = await tx<{ id: string }[]>`SELECT id FROM admin_closures WHERE gym_id = ${input.gymId} AND opened_at IS NULL`;
       return { kind: "already", closureId: live[0]?.id ?? null };
     }
+    // Every writer of these rows holds this lock: once closed, no other begins.
+    const changing = await tx`
+      SELECT 1 FROM billing_plan_changes
+      WHERE gym_id = ${input.gymId} AND state = 'pending' AND created_at >= ${new Date(input.now.getTime() - PLAN_CHANGE_STALE_MS)}`;
+    if (changing.length > 0) return { kind: "plan_changing" };
     await tx`UPDATE gyms SET status = 'archived', archived_at = ${input.now} WHERE id = ${input.gymId}`;
     const plan = await closePlan(tx, input.gymId);
     const rows = await tx<{ id: string }[]>`

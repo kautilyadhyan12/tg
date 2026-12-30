@@ -40,6 +40,7 @@ import { parseOr400 } from "../orgs/posts/routes.js";
 import * as blocks from "./blocks.js";
 import * as businesses from "./businesses.js";
 import * as closures from "./closures.js";
+import { trialCodeHasher } from "../orgs/secondTrialCode.js";
 import { createCodeBox } from "./codeBox.js";
 import * as looks from "./looks.js";
 import { AdminRefusal } from "./refusal.js";
@@ -300,6 +301,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     log: app.log,
     email: deps.blockedEmail,
     webOrigin: deps.config.WEB_ORIGIN,
+    news: deps.news,
     now: deps.now ?? (() => new Date()),
   };
   app.post<{ Params: { id: string } }>("/v1/admin/people/:id/block", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
@@ -362,7 +364,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   // ── BUSINESSES AND THEIR PLANS, AND THE FREE TRIAL CODES (14d) ──
   const now = deps.now ?? (() => new Date());
   const businessDeps: businesses.BusinessesDeps = { sql: deps.sql, log: app.log, now };
-  const codeDeps: trialCodes.CodesDeps = { sql: deps.sql, now, box: createCodeBox(deps.config.JWT_SECRET) };
+  const codeDeps: trialCodes.CodesDeps = { sql: deps.sql, now, box: createCodeBox(deps.config.JWT_SECRET), hash: trialCodeHasher(deps.config.JWT_SECRET) };
   const noSuch = async (req: FastifyRequest, reply: FastifyReply, what: string) =>
     await reply.status(404).send({ error: "not_found", message: `${what} not found`, requestId: req.id });
 

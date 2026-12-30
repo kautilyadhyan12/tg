@@ -335,6 +335,7 @@ export const secondCodeWords = (email, made) =>
 export function codeStateWords(code) {
   if (code.state === 'used') return `Used by ${code.used.business ?? 'a deleted business'}, ${dateWords(code.used.at)}`;
   if (code.state === 'cancelled') return 'Cancelled';
+  if (code.state === 'lost') return 'No longer works. Make a new one.';
   return code.state === 'too_late' ? `Not used in time, stopped ${dateWords(code.usableUntil)}` : `Not used, works until ${dateWords(code.usableUntil)}`;
 }
 

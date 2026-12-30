@@ -206,6 +206,7 @@ exports[`a provider's documented reply is read > paddleTransactionSchema #1 1`] 
     },
   ],
   "origin": "subscription_recurring",
+  "payments": [],
   "status": "completed",
   "subscription_id": "sub_01hv8x29kz0t586xy6zn1a62ny",
 }
@@ -238,6 +239,7 @@ exports[`a provider's documented reply is read > paddleTransactionSchema #2 1`] 
     },
   ],
   "origin": "subscription_recurring",
+  "payments": [],
   "status": "ready",
   "subscription_id": "sub_01hv8x29kz0t586xy6zn1a62ny",
 }

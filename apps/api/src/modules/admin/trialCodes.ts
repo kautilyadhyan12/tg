@@ -13,8 +13,7 @@ import {
   type AdminSecondTrialRequest,
   type AdminSecondTrialResponse,
 } from "@app/shared";
-import { sha256Hex } from "../auth/tokens.js";
-import { firstLettersOf, hasConfirmedAccount, makeSecondTrialCode, showSecondTrialCode } from "../orgs/secondTrialCode.js";
+import { firstLettersOf, hasConfirmedAccount, makeSecondTrialCode, showSecondTrialCode, type TrialCodeHash } from "../orgs/secondTrialCode.js";
 import type { CodeBox } from "./codeBox.js";
 import { cursorOf, parseCursor } from "./cursor.js";
 import { AdminRefusal } from "./refusal.js";
@@ -24,13 +23,14 @@ export interface CodesDeps {
   sql: Sql;
   now: () => Date;
   box: CodeBox;
+  hash: TrialCodeHash;
 }
 
-/** A new code, as it is kept: its hash, itself locked, and its first letters. */
-function newCode(box: CodeBox): { code: string; hash: string; locked: string; firstLetters: string } {
+/** A new code, as it is kept: its hash, and itself locked. */
+function newCode(deps: CodesDeps): { code: string; hash: string; locked: string } {
   const code = makeSecondTrialCode();
-  const hash = sha256Hex(code);
-  return { code, hash, locked: box.lock(code, hash), firstLetters: firstLettersOf(code) };
+  const hash = deps.hash(code);
+  return { code, hash, locked: deps.box.lock(code, hash) };
 }
 
 /** The codes a press has made already, for that press sent again after its answer was lost: only where they are what is asked for
@@ -56,7 +56,7 @@ async function madeBefore(
 export async function makeCodes(deps: CodesDeps, adminId: string, body: Omit<AdminMakeCodesRequest, "zone"> & { zone: string }): Promise<AdminMakeCodesResponse> {
   const end = await repo.endOfDay(deps.sql, { day: body.lastDay, zone: body.zone, daysMost: ADMIN_TRIAL_DAYS_MOST, now: deps.now() });
   if (!end.allowed) throw new AdminRefusal(409, "day_not_allowed", `Pick a last day to use the codes from today to ${String(ADMIN_TRIAL_DAYS_MOST)} days ahead. No codes were made.`);
-  const codes = Array.from({ length: body.count }, () => newCode(deps.box));
+  const codes = Array.from({ length: body.count }, () => newCode(deps));
   const kept = await repo.saveCodes(deps.sql, {
     adminId,
     pressId: body.pressId,
@@ -72,21 +72,22 @@ export async function makeCodes(deps: CodesDeps, adminId: string, body: Omit<Adm
 }
 
 export async function makeSecondTrial(deps: CodesDeps, adminId: string, body: AdminSecondTrialRequest): Promise<AdminSecondTrialResponse> {
-  const { code, hash, locked, firstLetters } = newCode(deps.box);
+  const { code, hash, locked } = newCode(deps);
   const hasAccount = await hasConfirmedAccount(deps.sql, body.email);
-  const until = await repo.saveSecond(deps.sql, { adminId, ...body, codeHash: hash, codeLocked: locked, firstLetters });
+  const until = await repo.saveSecond(deps.sql, { adminId, ...body, codeHash: hash, codeLocked: locked });
   if (until !== null) return { code: showSecondTrialCode(code), usableUntil: until.toISOString(), hasAccount };
   const before = await madeBefore(deps, { ...body, count: 1 }, (row) => row.for_email);
   return { code: before.codes[0] ?? "", usableUntil: before.usableUntil, hasAccount };
 }
 
 function codeOf(row: repo.CodeRow, box: CodeBox, now: Date): AdminCode {
-  const state = row.used_at !== null ? "used" : row.cancelled_at !== null ? "cancelled" : row.expires_at.getTime() <= now.getTime() ? "too_late" : "unused";
-  const code = state === "unused" && row.code_locked !== null ? box.open(row.code_locked, row.code_hash) : null;
+  const code = row.code_locked === null ? null : box.open(row.code_locked, row.code_hash);
+  const inDate = row.expires_at.getTime() > now.getTime();
+  const state = row.used_at !== null ? "used" : row.cancelled_at !== null ? "cancelled" : !inDate ? "too_late" : row.code_locked !== null && code === null ? "lost" : "unused";
   return {
     id: row.id,
-    code: code === null ? null : showSecondTrialCode(code),
-    firstLetters: row.first_letters,
+    code: state !== "unused" || code === null ? null : showSecondTrialCode(code),
+    firstLetters: row.first_letters ?? (code === null ? null : firstLettersOf(code)),
     days: row.trial_days,
     note: row.note,
     madeAt: row.created_at.toISOString(),
@@ -107,8 +108,11 @@ export async function listCodes(deps: CodesDeps, after: string | undefined): Pro
 /** Cancels a code nobody has used; one cancelled already is left as it is. */
 export async function cancelCode(deps: CodesDeps, adminId: string, id: string): Promise<AdminCode> {
   const now = deps.now();
-  const did = await repo.cancelCode(deps.sql, { id, adminId, now });
-  const row = (await repo.listCodes(deps.sql, { only: id, after: null, limit: 1 }))[0];
+  const one = async () => (await repo.listCodes(deps.sql, { only: id, after: null, limit: 1 }))[0];
+  const before = await one();
+  const code = before === undefined || before.code_locked === null ? null : deps.box.open(before.code_locked, before.code_hash);
+  const did = await repo.cancelCode(deps.sql, { id, adminId, firstLetters: code === null ? null : firstLettersOf(code), now });
+  const row = await one();
   if (row === undefined) throw new AdminRefusal(404, "not_found", "Code not found");
   if (!did && row.used_at !== null) throw new AdminRefusal(409, "code_used", `This code was used already${row.business === null ? "" : ` by ${row.business}`}, so it can't be cancelled.`);
   return codeOf(row, deps.box, now);

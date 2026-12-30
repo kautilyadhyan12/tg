@@ -323,6 +323,11 @@ the operational wrapper around it.
 - [ ] **Razorpay's live account is set up for India's prices** (`RUNBOOK/set-up-razorpay.md`, ROADMAP Stage 3 4b): the
       five plans recorded, UPI listed in its window, and **International payments off** (step 4): that setting is what
       refuses a card from a bank outside India.
+- [ ] **Every plan a business paid for until now is marked as a test**, just before the first live key of Paddle or
+      Razorpay goes on (14f; migration 0308 marked those made before 2026-12-31):
+      `UPDATE subscriptions SET sandbox = true WHERE owner_type = 'gym' AND provider IN ('paddle','razorpay') AND NOT sandbox;`
+      One left unmarked reads as "Paying" on the admin page, and that business can never be given a free trial. Never
+      after a live payment.
 
 ## Procedure (target downtime < 30 min, Part 4 §7)
 

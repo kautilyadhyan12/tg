@@ -14,6 +14,7 @@ import { ADMIN_LOOK_CLUES_MOST } from "@app/shared";
 import { businessesSummary, listBusinesses, setTrialDay } from "../src/modules/admin/businesses.js";
 import { closeBusiness, openBusiness } from "../src/modules/admin/closures.js";
 import { createCodeBox } from "../src/modules/admin/codeBox.js";
+import { trialCodeHasher } from "../src/modules/orgs/secondTrialCode.js";
 import { listLooks } from "../src/modules/admin/looks.js";
 import { stopClosedPlans } from "../src/modules/billing/closure.js";
 import { NO_NEWS } from "../src/modules/live/news.js";
@@ -76,7 +77,8 @@ try {
 
   const now = () => new Date();
   const deps = { sql, log: pino({ level: "silent" }), now };
-  const codeDeps = { sql, now, box: createCodeBox("measure-only-secret-0123456789-abcdef") }; // dummy, gitleaks:allow
+  const secret = "measure-only-secret-0123456789-abcdef"; // dummy, gitleaks:allow
+  const codeDeps = { sql, now, box: createCodeBox(secret), hash: trialCodeHasher(secret) };
   const measure = async (said: string, run: (k: number) => Promise<string>): Promise<void> => {
     let what = await run(-1); // the first one, which also opens connections and plans, is not counted
     const whole: number[] = [];
