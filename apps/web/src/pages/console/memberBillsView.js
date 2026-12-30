@@ -10,6 +10,7 @@ import {
   BILL_CANCEL_REASONS,
   BILL_CANCEL_REASON_WORDS,
   BILL_OVERDUE_DAYS_MAX,
+  billReads,
   CARD_DECLINE_WORDS,
   CARD_RETRY_WORDS,
   cardName,
@@ -40,6 +41,7 @@ import {
   memberGiftBillLine,
   minorToPriceText,
   paidThroughSquare,
+  paymentAsks,
   priceToMinor,
 } from '@app/shared';
 import { dayWords } from './memberListView';
@@ -68,8 +70,13 @@ const STATE_TAGS = {
   refunded: { tag: 'Refunded', tone: 'soft' },
 };
 
-/** How many of a membership's bills are drawn before "Show all". */
-export const BILLS_FOLDED = 3;
+/** What a bill says beside its amount, and its month for it (`billReads`; 33e-ii). */
+export const BILL_READS = {
+  ...STATE_TAGS,
+  refund_pending: { tag: 'Refund pending', tone: 'soft' },
+  chargeback_lost: { tag: 'Chargeback lost', tone: 'soft' },
+  part_refunded: { tag: 'Part refunded', tone: 'soft' },
+};
 
 const methodWords = (method) => MEMBER_PAYMENT_METHOD_WORDS[method] ?? 'Paid';
 
@@ -207,22 +214,11 @@ export function billDays(covers) {
   return `${shortDay(covers.from, !sameYear)} – ${shortDay(covers.to)}`;
 }
 
-/** The bills a membership's box draws, in the order sent: the newest `BILLS_FOLDED`, or all of them; and always every
- *  one still to be paid (33e), the one a payment can be taken for, and the one holding the payment that can be voided,
- *  whose More offers it. `open`: the bill a box is open on, which stays drawn whatever the page reads meanwhile (M2). */
-export function billsToDraw(billing, all, open = null) {
-  const undo = billing.undo?.kind === 'payment' ? billing.undo.paymentId : null;
-  const bills = billing.bills.filter(
-    (b, i) =>
-      all ||
-      i < BILLS_FOLDED ||
-      b.state === 'due' ||
-      b.state === 'overdue' ||
-      b.periodIndex === billing.pay?.periodIndex ||
-      b.id === open ||
-      (undo !== null && b.payments.some((p) => p.id === undo)),
-  );
-  return { bills, hidden: billing.bills.length - bills.length };
+/** What a bill whose month says Paid still asks of staff, said while another month is on view (33e-ii); null for nothing. */
+export function billAsksLine(bill) {
+  const asks = bill.payments.map(paymentAsks);
+  if (asks.includes('chargeback')) return `There is a chargeback on the bill for ${billDays(bill.covers)}.`;
+  return asks.includes('refund') ? `Check the refund on the bill for ${billDays(bill.covers)}.` : null;
 }
 
 /** The taxes in a bill, in one line (18b-iii; 18b-v-b): "$45.00 plus $8.10 GST 18%", "$100.00
@@ -282,21 +278,17 @@ const refundLines = (p, currency) =>
     ...(p.voidedRefunds ?? []).map((r) => ({ ...refundLine(r, currency), voided: voidedLine(r.voided, REFUND_VOID_REASON_WORDS) })),
   ].sort((a, b) => a.receiptNumber - b.receiptNumber);
 
-/** Square has not finished a refund to the card: the bill or fee does not say Refunded until it has. */
-const REFUND_PENDING_TAG = { tag: 'Refund pending', tone: 'soft' };
+/** Square has not finished a refund to the card: the fee does not say Refunded until it has. */
+const refundPending = (fee) => fee.payments.some((p) => (p.refunds ?? []).some((r) => r.square?.state === 'pending'));
 /** All of it went back because a chargeback was lost (18d-iv-e-ii-a). */
-const lostInFull = (billOrFee) => billOrFee.state === 'refunded' && billOrFee.payments.some((p) => (p.refunds ?? []).some((r) => r.reason === 'chargeback'));
-const CHARGEBACK_LOST_TAG = { tag: 'Chargeback lost', tone: 'soft' };
-const refundPending = (billOrFee) => billOrFee.payments.some((p) => (p.refunds ?? []).some((r) => r.square?.state === 'pending'));
+const lostInFull = (fee) => fee.state === 'refunded' && fee.payments.some((p) => (p.refunds ?? []).some((r) => r.reason === 'chargeback'));
 
 /** One bill as a box: the days it is for, its amount and tag, its tax, when it is or was
  *  due, who cancelled it, and each payment in columns with the refunds noted against it.
  *  A payment or refund staff voided stays in its place, struck through, saying who and why. */
 export function billRow(bill, currency, today) {
   const amount = formatMinor(bill.amountMinor, currency);
-  // Some of what was paid has been given back, and not all: still paid, and said so.
-  const partRefunded = bill.state === 'paid' && bill.refundedMinor > 0;
-  const state = refundPending(bill) ? REFUND_PENDING_TAG : lostInFull(bill) ? CHARGEBACK_LOST_TAG : partRefunded ? { tag: 'Part refunded', tone: 'soft' } : (STATE_TAGS[bill.state] ?? STATE_TAGS.due);
+  const state = BILL_READS[billReads(bill)];
   let cancelled = null;
   if (bill.state === 'void') {
     cancelled = bill.cancelled === null ? 'Voided when the membership was cancelled' : voidedLine(bill.cancelled, BILL_CANCEL_REASON_WORDS);
@@ -394,7 +386,7 @@ export function feeHeldWords(fee) {
 export function feeRow(fee, currency, today) {
   // Some of it has been given back, and not all: still paid, and said so, as on a bill.
   const partRefunded = fee.state === 'paid' && (fee.refundedMinor ?? 0) > 0;
-  const state = refundPending(fee) ? REFUND_PENDING_TAG : lostInFull(fee) ? CHARGEBACK_LOST_TAG : partRefunded ? { tag: 'Part refunded', tone: 'soft' } : (FEE_TAGS[fee.state] ?? STATE_TAGS.due);
+  const state = refundPending(fee) ? BILL_READS.refund_pending : lostInFull(fee) ? BILL_READS.chargeback_lost : partRefunded ? BILL_READS.part_refunded : (FEE_TAGS[fee.state] ?? STATE_TAGS.due);
   let when = null;
   if (fee.state === 'overdue') when = `Due ${dayWords(fee.dueOn)}`;
   else if (fee.state === 'due') when = fee.dueOn === today ? 'Due today' : `Due ${dayWords(fee.dueOn)}`;

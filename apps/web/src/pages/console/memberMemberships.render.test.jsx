@@ -11,10 +11,10 @@ import { MemoryRouter } from 'react-router-dom';
 import {
   giveHeldMembership,
   heldMembershipView,
-  heldMembershipsResponseSchema,
   memberListEntryDetailSchema,
   moveHeldMembership,
 } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 // Their tags and staff notes (5d) have their own tests in `memberNotes.render.test.jsx`.
 const cb = vi.hoisted(() => ({ startPreview: vi.fn(), start: vi.fn() }));
@@ -75,6 +75,8 @@ const BEA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TODAY = '2026-10-20';
 /** A button's full name: a small More ▾ says which payment or bill it is for only in its label. */
 const fullName = (b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label'));
+/** The buttons that do something: not the bills' arrows and months, which only choose what is on view. */
+const actsIn = (el) => el.getAllByRole('button').filter((b) => !b.matches('.c-bills-step, .c-bills-m')).map(fullName);
 
 const typeOf = (n, over = {}) => ({
   id: `22222222-2222-4222-8222-00000000000${String(n)}`,
@@ -129,7 +131,7 @@ function held(n, type, startsOn, paid, moves = []) {
 /** What the server answers: the memberships, and the gym's price list beside them. Where the
  *  business asks for an agreement, each membership's line asks for it unless it says not. */
 const answer = (memberships, past = false, more = {}) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past,
     memberships: (past ? memberships.map((m) => ({ ...m, billing: asPast(m.billing) })) : memberships).map((m) => ({ agreementAsked: more.agreementInUse === true, ...m })),
@@ -200,11 +202,11 @@ describe('whose membership is on screen', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, pack]));
     render(draw(ADA, 'Ada Lovelace'));
     const rows = await screen.findAllByTestId('held-membership');
-    expect(rows.map((r) => within(r).getByText(/Monthly|classes$/).textContent)).toEqual(['Gold Monthly', '10 classes']);
+    expect(rows.map((r) => within(r).getByRole('heading', { level: 4 }).textContent)).toEqual(['Gold Monthly', '10 classes']);
 
     // The pack owes its one payment, ten days late with no days of grace: Overdue (17i-ii). Gold is paid up to 4 Nov.
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
     expect(within(packRow).getByTestId('held-payment').textContent).toBe('Overdue since 10 October 2026');
     expect(within(goldRow).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 November 2026');
     // The panel's colour says it too: red for overdue, plain for paid.
@@ -469,7 +471,7 @@ describe('what the box draws', () => {
     expect(within(row).getByText('Frozen')).toBeTruthy();
     expect(within(row).getByText('£49.99 every month')).toBeTruthy();
     expect(within(row).getByText('Started 4 October 2026 · Frozen since 10 October 2026')).toBeTruthy();
-    expect(within(row).getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
+    expect(actsIn(within(row))).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
 
     // The cancelled one is behind one line: what was paid for it can be refunded, and nothing else.
     fireEvent.click(box().getByRole('button', { name: 'Show 5 earlier memberships' }));
@@ -477,7 +479,7 @@ describe('what the box draws', () => {
     const rows = screen.getAllByTestId('held-membership');
     expect(rows).toHaveLength(2);
     expect(within(rows[1]).getByText('Started 1 June 2026 · Cancelled 1 July 2026')).toBeTruthy();
-    expect(within(rows[1]).getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(actsIn(within(rows[1]))).toEqual(['View receipt', 'More for the payment of £49.99']);
   });
 
   // 23a-ii: the ones that are over are folded away, so with nothing in use the box says
@@ -508,7 +510,7 @@ describe('what the box draws', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([held(1, GOLD, '2026-10-04', true)], true));
     const view = render(draw(ADA, 'Ada Lovelace'));
     expect(await (await boxSoon()).findByTestId('held-past-note')).toBeTruthy();
-    expect(box().getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(actsIn(box())).toEqual(['View receipt', 'More for the payment of £49.99']);
     // Not in use, so not "Active".
     expect(box().getByText('Not in use')).toBeTruthy();
     expect(box().queryByText('Active')).toBeNull();
@@ -520,7 +522,7 @@ describe('what the box draws', () => {
     expect(screen.queryByTestId('held-past-note')).toBeNull();
     expect(box().getByText('Gold Monthly')).toBeTruthy();
     // A gym with no plan changes nothing; it still reads a payment's receipt.
-    expect(box().queryAllByRole('button').map((x) => x.textContent)).toEqual(['View receipt']);
+    expect(actsIn(box())).toEqual(['View receipt']);
   });
 
   it('says so when the memberships cannot be read, and Try again reads them again', async () => {
@@ -991,10 +993,16 @@ describe('changing a membership', () => {
     const shown = { ...gold, billing: { ...gold.billing, bills: [owed, { ...bill, state: 'paid', payments: [pay] }] } };
     orgService.getHeldMemberships.mockResolvedValue(answer([shown]));
     render(draw(ADA, 'Ada Lovelace', { gym: { slug: 'demo', privileges: ['members.read'] } }));
-    const found = await (await boxSoon()).findByTestId('chargeback');
-    expect(found.textContent).toContain('The cardholder says they were charged twice.');
+    await boxSoon();
+    // The bill to be paid is on view; the chargeback is on October's, which says Paid: a line names it and opens it.
+    const elsewhere = await box().findByTestId('held-bills-elsewhere');
+    expect(elsewhere.textContent).toBe('There is a chargeback on the bill for 4 Oct – 3 Nov 2026.View bill');
+    expect(box().queryByTestId('chargeback')).toBeNull();
     expect(box().getByTestId('held-bill-declined').textContent).toBe("Not charged automatically because of a chargeback on Pat's payment. You can still charge the card here.");
     expect(box().getByRole('link', { name: "View Pat's page" }).getAttribute('href')).toContain('?person=77777777-7777-4777-8777-000000000004');
+    fireEvent.click(within(elsewhere).getByRole('button', { name: 'View bill' }));
+    expect(box().getByTestId('chargeback').textContent).toContain('The cardholder says they were charged twice.');
+    expect(box().queryByTestId('held-bills-elsewhere')).toBeNull();
     cleanup();
   });
 
@@ -1868,7 +1876,7 @@ describe('the membership agreement (18u-i)', () => {
       orgService.getHeldMemberships.mockResolvedValueOnce(answer(memberships, false, { agreementInUse: true }));
       orgService.getMembershipAgreement.mockResolvedValue({ data: SIGN_BOX });
       render(draw(ADA, 'Ada Lovelace'));
-      const row = (await screen.findAllByTestId('held-membership')).find((r) => within(r).queryByText('Gold Monthly') !== null);
+      const row = (await screen.findAllByTestId('held-membership')).find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
       fireEvent.click(within(row).getByRole('button', { name: 'Sign agreement' }));
       fireEvent.change(await screen.findByLabelText('Your full name'), { target: { value: 'Ada Lovelace' } });
       fireEvent.click(screen.getByRole('checkbox'));
@@ -2143,8 +2151,8 @@ describe('Take payment on Failed payments (18d-iii-ii-b)', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
     render(draw(ADA, 'Ada Lovelace', { payNow: { membershipId: pack.id, feeBillId: null } }));
     const rows = await screen.findAllByTestId('held-membership');
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
     const form = await within(packRow).findByTestId('held-pay');
     expect(within(form).getByText("Record a payment for Ada Lovelace's 10 classes")).toBeTruthy();
     expect(within(form).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
@@ -2730,7 +2738,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     // One box, in the middle, over the page, named by its question.
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
@@ -2750,7 +2758,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
   it('Cancel membership on the first names the first; Keep it, Escape and pressing outside each send nothing and leave its buttons', async () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     const open = () => {
       fireEvent.click(within(rowOf(GOLD_ID)).getByRole('button', { name: 'Cancel membership' }));
       expect(within(ask()).getByText("Cancel Ada Lovelace's Gold Monthly?")).toBeTruthy();
@@ -2776,7 +2784,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockReturnValueOnce(slow.promise);
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     fireEvent.click(within(screen.getByTestId('held-ask-freeze')).getByRole('button', { name: 'Freeze' }));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -2793,7 +2801,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
   it('Back gives the keys back to the Freeze that opened the box', async () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     const freeze = within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' });
     freeze.focus();
     fireEvent.click(freeze);
@@ -2806,7 +2814,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockRejectedValueOnce(refusal(500, { error: 'internal', message: 'Something went wrong.' }));
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     fireEvent.click(within(screen.getByTestId('held-ask-freeze')).getByRole('button', { name: 'Freeze' }));
     expect(await within(ask()).findByRole('alert')).toBeTruthy();
@@ -2819,7 +2827,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
       Promise.resolve(id === ADA ? two() : answer([held(5, GOLD, '2026-10-04', true)], false, { types: [GOLD, PACK, SILVER] })),
     );
     const view = render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     expect(ask()).toBeTruthy();
     view.rerender(draw(BEA, 'Bea Hart'));

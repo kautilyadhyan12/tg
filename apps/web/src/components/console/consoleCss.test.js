@@ -207,6 +207,8 @@ describe('every text colour is readable on every surface, in both looks', () => 
     expect(ratio(own['--rail-on-t'], own['--rail-on'])).toBeGreaterThanOrEqual(BAR);
     // The group names on More, on a phone, sit on the page.
     expect(ratio(own['--grp'], own['--page'])).toBeGreaterThanOrEqual(BAR);
+    // A membership's name sits in its box (33e-ii).
+    expect(ratio(own['--grp'], own['--card'])).toBeGreaterThanOrEqual(BAR);
     expect(ratio(own['--rail-on-gym'], own['--rail-gym'])).toBeGreaterThanOrEqual(BAR);
     // A field's edge is a thing to see, not words: 3 to 1 on the page and in a box.
     expect(ratio(own['--input-line'], own['--page'])).toBeGreaterThanOrEqual(3);
@@ -371,6 +373,27 @@ describe("a person's page (33e)", () => {
     expect(foot[1]).toEqual({ at: 'media (max-width: 767px)', says: { bottom: 'calc(64px + env(safe-area-inset-bottom, 0px))' } });
     expect(only('.c-strip:has(+ .c-strip-box > [data-open]) > .c-btn')[0].says).toEqual({ display: 'none' });
     expect(only('.c-strip-box:empty')[0].says).toEqual({ display: 'none' });
+  });
+
+  it('a year of bills is six months across, four on a phone and fewer where that is too narrow; each month and arrow is a full-size press', () => {
+    expect(only('.c-bills-months').map((r) => [r.at, r.says['grid-template-columns']])).toEqual([
+      ['', 'repeat(4, minmax(0, 1fr))'],
+      ['container (max-width: 321px)', 'repeat(3, minmax(0, 1fr))'],
+      ['container (max-width: 245px)', 'repeat(2, minmax(0, 1fr))'],
+      ['container (min-width: 520px)', 'repeat(6, minmax(0, 1fr))'],
+    ]);
+    // It grows with its words, in the phone's largest text too.
+    expect(only('.c-bills-m')[0].says).toMatchObject({ 'min-height': '60px' });
+    expect(only('.c-bills-m')[0].says).not.toHaveProperty('height');
+    expect(only('.c-icon-btn.c-bills-step')[0].says).toMatchObject({ width: '44px', height: '44px' });
+    // Each month's words are in the colour made to be read on its fill, and the one on view has an edge as well as a fill.
+    for (const [tone, words, fill] of [['green', '--good', '--good-bg'], ['orange', '--warn', '--warn-bg'], ['red', '--bad', '--bad-bg'], ['soft', '--soft-t', '--soft']]) {
+      expect(only(`.c-bills-m-${tone}`)).toEqual([{ at: '', says: { background: `var(${fill})`, color: `var(${words})` } }]);
+    }
+    expect(only(".c-bills-m[aria-pressed='true']")[0].says).toEqual({ 'border-color': 'var(--t1)' });
+    // A membership's name is the largest thing in its box, and nothing is drawn behind it (Kd, 2026-12-30).
+    expect(only('.c-held-name')[0].says).toMatchObject({ 'font-size': '22px', 'font-weight': '700', color: 'var(--grp)' });
+    expect(only('.c-held-top')[0].says).not.toHaveProperty('background');
   });
 
   it('a phone number is never broken over two lines, on the page or when it is copied', () => {
@@ -584,7 +607,7 @@ describe('the new look', () => {
   });
 
   it('Windows high contrast takes every colour away, so what is chosen has the system’s own edge', () => {
-    for (const chosen of ['.c-chip-on', '.c-pickcard-on', '.c-tile-on', '.c-plan-row-on', '.c-choice-on', '.c-wb-idea-on', '.c-card-thumb-on', ".c-seg2 button[aria-checked='true']", ".c-pt-day-tab[aria-pressed='true']"]) {
+    for (const chosen of ['.c-chip-on', '.c-pickcard-on', '.c-tile-on', '.c-plan-row-on', '.c-choice-on', '.c-wb-idea-on', '.c-card-thumb-on', ".c-seg2 button[aria-checked='true']", ".c-pt-day-tab[aria-pressed='true']", ".c-bills-m[aria-pressed='true']"]) {
       expect(declarations(chosen, '(forced-colors: active)').outline, chosen).toBe('3px solid Highlight');
     }
   });
@@ -723,6 +746,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/PlanTabs.jsx',
     // V2a-ii: Memberships and bills, and the boxes drawn inside them.
     '../../pages/console/MemberMemberships.jsx',
+    '../../pages/console/BillsYear.jsx',
     '../../pages/console/MembershipAgreement.jsx',
     '../../pages/console/SignParts.jsx',
     '../../pages/console/ContactText.jsx',

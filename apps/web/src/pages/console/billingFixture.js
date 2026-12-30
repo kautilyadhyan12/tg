@@ -2,13 +2,26 @@
 // the server's own shared rules, so a test's page is one the server could have sent.
 import {
   billCovers,
+  billMonths,
   billsToOpen,
+  heldMembershipsResponseSchema,
   memberBillState,
   memberCancelTarget,
   memberPayTarget,
   memberUndoTarget,
   periodStart,
 } from '@app/shared';
+
+/** A person's memberships as the server answers them: each one's months worked out from all of its bills, as the server does
+ *  (33e-ii). Where the page is sent only some of them, a test gives the rest too, as `allBills`. */
+export function heldAnswer(body) {
+  const memberships = body.memberships.map((m) => {
+    if (m.billing === null) return m;
+    const { allBills, ...billing } = m.billing;
+    return { ...m, billing: { ...billing, months: billMonths(allBills ?? billing.bills) } };
+  });
+  return heldMembershipsResponseSchema.parse({ ...body, memberships });
+}
 
 /** The same bills on a past member's page: only a bill left owing can be paid, and
  *  nothing is taken back. */
@@ -28,8 +41,9 @@ const paymentId = (n, i) => `66666666-6666-4666-8666-${String(n).padStart(6, '0'
 
 /** `given` is the membership as it was given, `m` as it is now: a bill opened when it was
  *  given stays after a cancel. Every period counted paid has a settled bill with one cash
- *  payment by `by`. `n` keeps ids apart between memberships. */
-export function billingFor(n, given, m, priceMinor, today, by = 'Sam Owner') {
+ *  payment by `by`. `n` keeps ids apart between memberships. `ranOn`: earlier days a bill was opened for a period still
+ *  unpaid, as the app does when each begins; without them only today's is. */
+export function billingFor(n, given, m, priceMinor, today, by = 'Sam Owner', ranOn = []) {
   if (m.free) return { bills: [], billsNotShown: 0, pay: null, cancel: null, undo: null };
   const dueOf = (i) => (m.kind === 'recurring' ? periodStart(m, i) : m.startsOn);
   const facts = [];
@@ -39,7 +53,7 @@ export function billingFor(n, given, m, priceMinor, today, by = 'Sam Owner') {
     payments.push({ id: paymentId(n, i), periodIndex: i, seq: i + 1 });
   }
   const have = () => new Set(facts.map((f) => f.periodIndex));
-  for (const source of [[given, given.startsOn], [m, today]]) {
+  for (const source of [[given, given.startsOn], ...ranOn.map((day) => [m, day]), [m, today]]) {
     for (const due of billsToOpen(source[0], source[1], have())) {
       if (due.periodIndex >= m.paidPeriods) facts.push({ periodIndex: due.periodIndex, status: 'open', amountMinor: priceMinor, paidMinor: 0, dueOn: due.dueOn, covers: due.covers });
     }

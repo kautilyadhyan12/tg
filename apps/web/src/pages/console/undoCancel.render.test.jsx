@@ -7,7 +7,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership, undoCancelAskSchema } from '@app/shared';
+import { giveHeldMembership, heldMembershipView, moveHeldMembership, undoCancelAskSchema } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/chargebacksApi', () => ({ chargebacksService: { startPreview: vi.fn(), start: vi.fn() } }));
 vi.mock('./MemberNotes', () => ({ default: () => null }));
@@ -80,7 +81,7 @@ function cancelledLater(n, more = {}) {
   };
 }
 const answer = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships,

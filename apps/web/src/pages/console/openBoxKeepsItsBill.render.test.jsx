@@ -9,7 +9,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { answered, pickLine, pickWay, wayValues } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership, terminalPaymentSchema } from '@app/shared';
+import { giveHeldMembership, heldMembershipView, moveHeldMembership, terminalPaymentSchema } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -108,7 +109,7 @@ function held(n, type, startsOn, paid, moves = []) {
   };
 }
 const page = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships,

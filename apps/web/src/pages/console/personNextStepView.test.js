@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership } from '@app/shared';
-import { asPast, billingFor } from './billingFixture';
+import { giveHeldMembership, heldMembershipView, moveHeldMembership } from '@app/shared';
+import { asPast, billingFor, heldAnswer } from './billingFixture';
 import { personNextStep } from './personNextStepView';
 
 // Every answer here is parsed by the server's own schema and built by its own rules
@@ -71,7 +71,7 @@ function withFee(m, dueOn, state = 'due') {
 
 const answer = (entryId, memberships, more = {}) => ({
   entryId,
-  ...heldMembershipsResponseSchema.parse({
+  ...heldAnswer({
     today: TODAY,
     past: false,
     memberships: more.past === true ? memberships.map((m) => ({ ...m, billing: asPast(m.billing) })) : memberships,

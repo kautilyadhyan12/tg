@@ -7,7 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
+import { giveHeldMembership, heldMembershipView } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 import { answered, linesOf, pickLine, pickWay, pickedLine, pickedWay, wayValues, wayWords } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -58,7 +59,7 @@ function held(paid, fees) {
   };
 }
 const page = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({ today: TODAY, past: false, memberships, earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false }),
+  data: heldAnswer({ today: TODAY, past: false, memberships, earlierNotShown: 0, types: [GOLD], listed: null, canBill: true, discounts: [], taxIncluded: false }),
 });
 const offered = ({ terminals = [], cardOnFile = null } = {}) => ({ data: { terminals, waiting: [], square: 'ready', isOwner: true, cardOnFile } });
 const draw = (country = 'US') =>

@@ -9,7 +9,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { linesOf, pickLine, pickWay, pickedLine, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership } from '@app/shared';
+import { giveHeldMembership, heldMembershipView, moveHeldMembership } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -35,9 +36,9 @@ const { orgService } = await import('../../api/orgsApi');
 const MemberMemberships = (await import('./MemberMemberships')).default;
 const BillSettingsCard = (await import('../../components/console/BillSettingsCard')).default;
 
-/** What each button in a part says: its words, or a ⋯ its name. */
-/** Each button by its full name: a small More ▾ says which payment or bill it is for only in its label. */
-const buttonsIn = (el) => within(el).getAllByRole('button').map((b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label')));
+/** Each button by its full name: a small More ▾ says which payment or bill it is for only in its label. The year's arrows and
+ *  its months only choose what is on view: they are not counted. */
+const buttonsIn = (el) => within(el).getAllByRole('button').filter((b) => !b.matches('.c-bills-step, .c-bills-m')).map((b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label')));
 /** Opens a ⋯ by its name and presses the item that starts with these words. */
 const fromMenu = (el, menu, item) => {
   fireEvent.click(within(el).getByRole('button', { name: menu }));
@@ -103,7 +104,7 @@ function held(n, type, startsOn, paid, moves = []) {
   };
 }
 const answer = (memberships, more = {}) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships: more.past === true ? memberships.map((m) => ({ ...m, billing: asPast(m.billing) })) : memberships,
@@ -140,8 +141,8 @@ describe('each bill reads the word the server sent, under its own membership', (
     orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
     render(draw());
     const rows = await rowsSoon();
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     expect(billsOf(goldRow)).toEqual(['4 Oct – 3 Nov 2026£49.99Paid£49.99Cash · 4 Oct 2026 · by Sam OwnerView receiptMore']);
     // The pack's bill holds its Record payment and its ⋯ (Void bill): they act on that bill.
     expect(billsOf(packRow)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026Record paymentMore']);
@@ -181,7 +182,7 @@ describe('each bill reads the word the server sent, under its own membership', (
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, pack]));
     render(draw());
     const rows = await rowsSoon();
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     fireEvent.click(within(packRow).getByRole('button', { name: 'Record payment' }));
     const form = within(within(packRow).getByTestId('held-pay'));
     // More than is left is caught here, and nothing is sent.
@@ -218,26 +219,22 @@ describe('what the bills show', () => {
     expect(within(row).getByText('£50.00 is due. This only writes it in your records: no money is taken.')).toBeTruthy();
   });
 
-  it('shows the three newest bills, and the rest behind one line that closes them again', async () => {
+  it('one bill at a time under its months, each a press away', async () => {
     // Given on 4 July and paid each month since: four bills.
     const gold = held(1, GOLD, '2026-07-04', true, [
       [{ type: 'paid', paidPeriods: 2 }, '2026-08-04'],
       [{ type: 'paid', paidPeriods: 3 }, '2026-09-04'],
       [{ type: 'paid', paidPeriods: 4 }, '2026-10-04'],
     ]);
-    orgService.getHeldMemberships.mockResolvedValue(answer([{ ...gold, billing: { ...gold.billing, billsNotShown: 3 } }]));
+    orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(billsOf(row)).toHaveLength(3);
-    expect(billsOf(row)[0]).toContain('4 Oct – 3 Nov 2026');
-    expect(billsOf(row).some((bill) => bill.includes('4 Jul'))).toBe(false);
-    fireEvent.click(within(row).getByRole('button', { name: 'Show all 4 bills' }));
-    expect(billsOf(row)).toHaveLength(4);
-    expect(within(row).getByText('3 older bills are not shown.')).toBeTruthy();
-    fireEvent.click(within(row).getByRole('button', { name: 'Show fewer bills' }));
-    expect(billsOf(row)).toHaveLength(3);
-    expect(within(row).queryByText('3 older bills are not shown.')).toBeNull();
-    expect(within(row).getByRole('button', { name: 'Show all 4 bills' }).getAttribute('aria-expanded')).toBe('false');
+    const shown = () => billsOf(row).map((bill) => bill.slice(0, 18));
+    expect(shown()).toEqual(['4 Oct – 3 Nov 2026']);
+    for (const [month, days] of [['July', '4 Jul – 3 Aug 2026'], ['August', '4 Aug – 3 Sep 2026'], ['September', '4 Sep – 3 Oct 2026']]) {
+      fireEvent.click(within(row).getByRole('button', { name: `${month} 2026, Paid` }));
+      expect(shown()).toEqual([days]);
+    }
   });
 
   it('a membership that is over and still owes a bill is not folded away, and its bill can be paid', async () => {
@@ -434,8 +431,8 @@ describe('Void bill (was Cancel this bill)', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, after]));
     render(draw());
     const rows = await rowsSoon();
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     // Only the membership with a bill to pay has the button.
     expect(within(goldRow).queryByRole('button', { name: BILL_MENU })).toBeNull();
     fromMenu(packRow, BILL_MENU, 'Void bill');
@@ -456,7 +453,7 @@ describe('Void bill (was Cancel this bill)', () => {
     expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, pack.id, `bills/${pack.billing.bills[0].id}/cancel`, { reason: 'not_charging' });
     expect(await screen.findByText('That £90.00 bill was voided. Nothing is outstanding for it.')).toBeTruthy();
     // Afterwards: the bill reads Voided with who and why, the line never says Paid, and nothing is left to press for it.
-    const now = (await rowsSoon()).find((r) => within(r).queryByText('10 classes') !== null);
+    const now = (await rowsSoon()).find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     expect(billsOf(now)).toEqual(['Whole membership£90.00VoidedVoided 20 October 2026 by Sam Owner · Not charging for this one']);
     expect(within(now).getByTestId('held-payment').textContent).toBe('Nothing to pay');
     expect(within(now).queryByRole('button', { name: BILL_MENU })).toBeNull();
@@ -554,7 +551,8 @@ describe('Note a refund', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([gold]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(within(row).getByText('Refunded')).toBeTruthy();
+    expect(within(within(row).getByTestId('held-bill')).getByText('Refunded')).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'October 2026, Refunded' })).toBeTruthy();
     // All of it went back: the line above the bills never says Paid.
     expect(within(row).getByTestId('held-payment').textContent).toBe('Refunded · next payment due 4 November 2026');
     // Nothing is left to refund or void on the payment: it has no ⋯; the refund has its own.
@@ -631,7 +629,7 @@ describe('Note a refund', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([refunded]));
     const first = render(draw({ readOnly: true }));
     await rowsSoon();
-    expect(screen.getByText('Part refunded')).toBeTruthy();
+    expect(within(screen.getByTestId('held-bill')).getByText('Part refunded')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^More for the/ })).toBeNull();
     first.unmount();
     orgService.getHeldMemberships.mockResolvedValue(withoutBills([gold]));
