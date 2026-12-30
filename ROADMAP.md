@@ -210,7 +210,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 14a-i. [x] **The people and their numbers, at their own door** — merged 2026-11-08 (PR #501).
       - 14a-ii. [x] **Each person's days** — merged 2026-11-08 (PR #504); the two extra passes over all of 14a done, merged 2026-11-08 (PR #506).
       - 14a-iii. [x] **What each person used on a day** — merged 2026-11-17 (PR #575).
-    - 14b. [ ] **The "have a look" warnings** (Stage 3 item 2e-ii), newest first, and Kd clears one (Kd, 2026-10-17); read in the worker or from a cache, never inside a request (about 150 ms of the server's own time a read at 20,000 gyms; 2h, security L5). Last, as before. **With it since 2026-12-29: Close a business and open it again** (its owners are emailed; `handoff/2026-12-29-14-admin-control-plan.md`). Feature folder 2, after 14e. Risky; Opus xhigh. If the online server runs 14c by then, its migration also drops the empty `usage_limits` (`handoff/2026-12-29-14d.md`).
+    - 14b. [x] **Close a business and open it again, and the "have a look" warnings** — merged 2026-12-30 (PR #950).
     - 14c. [x] **How each person has the app; KWAZO Pro is only bought** — merged 2026-12-29 (PR #937).
     - 14d. [x] **Businesses and their plans, and free trial codes** — merged 2026-12-29 (PR #944).
     - 14e. [x] **Block a person** — merged 2026-12-30 (PR #948).
