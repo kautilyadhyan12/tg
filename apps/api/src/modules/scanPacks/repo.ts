@@ -195,6 +195,7 @@ export async function memberOfPayingBusiness(sql: SqlOrTx, userId: string): Prom
   const rows = await sql<{ one: number }[]>`
     SELECT 1 AS one
     FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
     WHERE m.user_id = ${userId} AND m.removed_at IS NULL
     LIMIT 1`;

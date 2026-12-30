@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allowanceWords,
   businessPlanWords,
+  businessStanding,
   changeWords,
   costWords,
   dayTotalsWords,
@@ -182,9 +183,33 @@ describe('businesses and codes (14d)', () => {
       [{ kind: 'ended', on: '2026-11-19', paid: 'before' }, 'Ended 19 Nov 2026, paid before'],
       [{ kind: 'ended', on: null, paid: 'owes' }, 'Ended, a payment is overdue'],
       [{ kind: 'none' }, 'Free trial not started'],
-      [{ kind: 'closed' }, 'Closed'],
     ];
     for (const [plan, words] of cases) expect(at(plan)).toBe(words);
+  });
+
+  it("a business's own box: a word on a colour, and its days by name, for every way it can stand", () => {
+    const paid = (kind, state, on = '2027-02-01') => ({ kind, state, on });
+    const cases = [
+      [{ kind: 'trial', lastDay: '2026-12-29' }, 'violet', 'Free trial', [['Last day', '29 Dec 2026']]],
+      [{ kind: 'trial', lastDay: '2026-12-28' }, 'violet', 'Free trial', [['Last day was', '28 Dec 2026']]],
+      [{ kind: 'trial', lastDay: null }, 'violet', 'Free trial', [['Last day', 'None']]],
+      [paid('paying', 'renews'), 'good', 'Paying', [['Next payment', '1 Feb 2027']]],
+      [paid('paying', 'ends'), 'good', 'Paying', [['Ends', '1 Feb 2027']]],
+      [paid('paying', 'starts'), 'good', 'Paying', [['First payment', '1 Feb 2027']]],
+      [paid('paying', 'renews', null), 'good', 'Paying', []],
+      [paid('paying', 'failed'), 'warn', 'Paying', [['Last payment', 'Failed']]],
+      // Takes no money: never only "Paying".
+      [paid('test', 'renews'), 'good', 'Paying in test mode', [['Next payment', '1 Feb 2027']]],
+      [{ kind: 'ended', on: '2026-11-19', paid: 'never' }, 'plain', 'Ended', [['Ended on', '19 Nov 2026'], ['Payments', 'Never paid']]],
+      [{ kind: 'ended', on: '2026-11-19', paid: 'before' }, 'plain', 'Ended', [['Ended on', '19 Nov 2026'], ['Payments', 'Paid before']]],
+      [{ kind: 'ended', on: null, paid: 'owes' }, 'plain', 'Ended', [['Payments', 'One is overdue']]],
+      [{ kind: 'none' }, 'soft', 'Free trial not started', []],
+    ];
+    for (const [plan, tone, word, facts] of cases) expect(businessStanding({ plan, today: '2026-12-29', closure: null })).toEqual({ tone, word, facts });
+    // Closed says so whatever its plan is; one closed before reasons were kept has none.
+    const closure = { at: '2026-12-30T09:00:00.000Z', reason: 'fraud' };
+    expect(businessStanding({ plan: paid('paying', 'ends'), today: '2026-12-29', closure })).toEqual({ tone: 'bad', word: 'Closed', facts: [['Closed on', '30 Dec 2026'], ['Reason', 'Suspected fraud']] });
+    expect(businessStanding({ plan: { kind: 'none' }, today: '2026-12-29', closure: { ...closure, reason: null } }).facts).toEqual([['Closed on', '30 Dec 2026']]);
   });
 
   it('says what a picked day will do: later, earlier, one day, the same, or from today', () => {

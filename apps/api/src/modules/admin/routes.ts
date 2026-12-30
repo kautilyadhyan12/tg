@@ -11,6 +11,8 @@ import type { Sql } from "postgres";
 import {
   adminBlockRequestSchema,
   adminBusinessesQuerySchema,
+  adminClearLookRequestSchema,
+  adminCloseRequestSchema,
   adminChangesQuerySchema,
   adminCodesQuerySchema,
   adminDayQuerySchema,
@@ -37,10 +39,14 @@ import { DoorError, doorState, lock, makePassword, requireOpenDoor, UNAVAILABLE,
 import { parseOr400 } from "../orgs/posts/routes.js";
 import * as blocks from "./blocks.js";
 import * as businesses from "./businesses.js";
+import * as closures from "./closures.js";
 import { createCodeBox } from "./codeBox.js";
+import * as looks from "./looks.js";
 import { AdminRefusal } from "./refusal.js";
 import * as service from "./service.js";
 import * as trialCodes from "./trialCodes.js";
+import type { BillingDeps } from "../billing/service.js";
+import type { LiveNewsSender } from "../live/news.js";
 import { websiteServingOf } from "../orgs/gymPage/websiteRoutes.js";
 import * as websites from "./websites.js";
 
@@ -55,6 +61,11 @@ export interface AdminRouteDeps {
   takeDownEmail: websites.TakeDownEmailSender;
   /** The email with the reason to a person Kd has blocked (14e). */
   blockedEmail: blocks.BlocksDeps["email"];
+  /** The email with the reason to the owners of a business Kd has closed (14b). */
+  closedEmail: closures.ClosuresDeps["email"];
+  /** The companies a business's plan is paid through, which closing it stops. */
+  billing: BillingDeps;
+  news: LiveNewsSender;
 }
 
 /** The access token a raw request carries, as `accessClaimsOf` reads it: the Bearer header, else the cookie. */
@@ -371,6 +382,31 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     const body = parseOr400(adminTrialDayRequestSchema, req.body, req, reply);
     if (body === null) return;
     return changeReply(reply, async () => ({ business: await businesses.setTrialDay(businessDeps, adminUserId(req), req.params.id, body) }));
+  });
+
+  // ── CLOSE A BUSINESS AND OPEN IT AGAIN, AND THE "HAVE A LOOK" WARNINGS (14b) ──
+  const closureDeps: closures.ClosuresDeps = { sql: deps.sql, log: app.log, email: deps.closedEmail, billing: deps.billing, news: deps.news, now };
+  app.post<{ Params: { id: string } }>("/v1/admin/businesses/:id/close", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    const body = parseOr400(adminCloseRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => closures.closeBusiness(closureDeps, adminUserId(req), req.params.id, body));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/businesses/:id/open", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    return changeReply(reply, () => closures.openBusiness(closureDeps, adminUserId(req), req.params.id));
+  });
+
+  app.get("/v1/admin/looks", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (_req, reply) =>
+    noStore(reply).status(200).send(await looks.listLooks(businessDeps)),
+  );
+
+  app.post<{ Params: { id: string } }>("/v1/admin/looks/:id/clear", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    const body = parseOr400(adminClearLookRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => looks.clearLook(businessDeps, adminUserId(req), req.params.id, body));
   });
 
   app.get("/v1/admin/trial-codes", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {

@@ -296,22 +296,30 @@ export class FakePaddle implements PaddleApi {
   /** Subscriptions told to end with their month, and answers to drop first (a 503). */
   endsAtPeriodEnd: string[] = [];
   periodEndFailures = 0;
-  cancelAtPeriodEnd(subscriptionId: string) {
+  /** Something else at the instant the next one is being made: before it lands, and once it has, before Paddle answers. */
+  duringNextCancel: (() => Promise<unknown>) | null = null;
+  afterNextCancel: (() => Promise<unknown>) | null = null;
+  async cancelAtPeriodEnd(subscriptionId: string): Promise<PaddleResult<PaddleSubscription>> {
+    const during = this.duringNextCancel;
+    this.duringNextCancel = null;
+    if (during !== null) await during();
     if (this.periodEndFailures > 0) {
       this.periodEndFailures -= 1;
-      return Promise.resolve<PaddleResult<PaddleSubscription>>({ kind: "unavailable", status: 503 });
+      return { kind: "unavailable", status: 503 };
     }
     const sub = this.subs.get(subscriptionId);
-    if (sub === undefined) return Promise.resolve<PaddleResult<PaddleSubscription>>({ kind: "not_found" });
+    if (sub === undefined) return { kind: "not_found" };
     // A change already waiting locks it (measured on Kd's sandbox, 2027-10-18).
-    if (sub.scheduled_change !== null) {
-      return Promise.resolve<PaddleResult<PaddleSubscription>>({ kind: "refused", status: 400, code: "subscription_locked_pending_changes" });
-    }
+    if (sub.scheduled_change !== null) return { kind: "refused", status: 400, code: "subscription_locked_pending_changes" };
     this.endsAtPeriodEnd.push(subscriptionId);
     const at = sub.current_billing_period?.ends_at ?? sub.next_billed_at ?? new Date(this.clock).toISOString();
     // Set to end, Paddle answers with no next charge (sandbox, 2027-10-19).
     this.update(subscriptionId, { scheduled_change: { action: "cancel", effective_at: at }, next_billed_at: null });
-    return Promise.resolve<PaddleResult<PaddleSubscription>>({ kind: "ok", value: this.subs.get(subscriptionId) ?? sub });
+    const after = this.afterNextCancel;
+    this.afterNextCancel = null;
+    if (after !== null) await after();
+    if (this.down) return { kind: "unavailable", status: null };
+    return { kind: "ok", value: this.subs.get(subscriptionId) ?? sub };
   }
   /** Cancels taken back (1g); answers to drop first (a 503); the next one made but its answer
    *  lost; something else at the instant the next one is being made. */

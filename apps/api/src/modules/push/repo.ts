@@ -108,7 +108,7 @@ const APPLE_AGREED = (sql: SqlOrTx, gymId: string, now: Date): Fragment => {
 /** The addresses a notification of this kind for this person may go to now: none while the person has
  *  switched that kind off, else only those given under a phone sign-in that is still open. On an iPhone this is
  *  the only check: Apple draws the notification itself, whoever is signed in there now (41j-ii). `gymId`: the business
- *  whose notification it is, whose agreement must let Apple carry it; null for the person's own (training, badges). */
+ *  whose notification it is, whose agreement must let Apple carry it, and which sends none while Kd has it closed (14b); null for the person's own (training, badges). */
 export async function liveTokens(sql: SqlOrTx, userId: string, now: Date, kind: PushKind, gymId: string | null): Promise<PushAddress[]> {
   const column = SWITCH_COLUMN[kind];
   const rows = await sql<{ token: string; platform: PushPlatform; family_id: string; failed_tries: number }[]>`
@@ -116,7 +116,8 @@ export async function liveTokens(sql: SqlOrTx, userId: string, now: Date, kind: 
     JOIN users u ON u.id = p.user_id
     WHERE p.user_id = ${userId} AND ${column === null ? sql`TRUE` : sql`u.${sql(column)}`}
       AND ${LIVE_ADDRESS(sql, now)}
-      AND ${gymId === null ? sql`TRUE` : sql`(p.platform = 'android' OR ${APPLE_AGREED(sql, gymId, now)})`}`;
+      AND ${gymId === null ? sql`TRUE` : sql`(p.platform = 'android' OR ${APPLE_AGREED(sql, gymId, now)})
+        AND EXISTS (SELECT 1 FROM gyms o WHERE o.id = ${gymId} AND o.status = 'active')`}`;
   return rows.map((row) => ({ token: row.token, platform: row.platform, familyId: row.family_id, failedTries: row.failed_tries }));
 }
 

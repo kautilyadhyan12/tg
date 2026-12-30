@@ -411,6 +411,40 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
     expect(shown?.cardDeclined).toEqual({ brand: "VISA", last4: "1111", on, reason: "insufficient_funds", next, stop: null, notice: { state: "sending", on: null } });
   });
 
+  it("a business Kd has closed charges nobody's card, not even one listed as he pressed Close; opened again within the bill's days, it does (14b)", async () => {
+    const gym = await makeGym(`Closed Gym ${uniq()}`, `MCL${uniq()}`);
+    const beside = await makeGym(`Beside Gym ${uniq()}`, `MBS${uniq()}`);
+    const cleo = await holding(gym, await typeOf(gym), await person(gym, "Cleo Closed"));
+    const bea = await holding(beside, await typeOf(beside), await person(beside, "Bea Beside"));
+    const today = await todayOf(gym, cleo.entryId);
+    clock = new Date(`${today}T18:00:00Z`);
+    await weekOn(gym, cleo);
+    await weekOn(beside, bea);
+    const [card, besideCard] = [await cardFor(gym, cleo.entryId), await cardFor(beside, bea.entryId)];
+    // The bill is listed while the business is open, and its closing lands before the charge is written.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    const closing = sql.begin(async (tx) => {
+      await tx`UPDATE gyms SET status = 'archived' WHERE id = ${gym.id}`;
+      await held;
+    });
+    const working = work();
+    await new Promise((done) => setTimeout(done, 500));
+    release();
+    await closing;
+    await working;
+    expect(takenFrom(card)).toEqual([]);
+    expect(takenFrom(besideCard).length).toBe(1);
+    // Closed, it is not listed at all.
+    await work();
+    expect(square.charged.filter((p) => p.cardId === card)).toEqual([]);
+    expect(await chargesOf(cleo)).toEqual([]);
+    await sql`UPDATE gyms SET status = 'active' WHERE id = ${gym.id}`;
+    await work();
+    expect(takenFrom(card).length).toBe(1);
+    expect(takenFrom(besideCard).length).toBe(1);
+  });
+
   it("before 6 in the morning, and for a bill three days old, nothing is charged", async () => {
     const gym = await makeGym(`Early Gym ${uniq()}`, `MEA${uniq()}`);
     const typeId = await typeOf(gym);

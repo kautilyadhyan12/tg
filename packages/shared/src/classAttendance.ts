@@ -44,7 +44,10 @@ export type ClassSweepDecision = "attended" | "no_show" | "leave";
  *  added. Not enough to say they came to the class, and enough never to say they did not.
  *  `gymCheckedIn`: the gym checked ANYBODY in inside that window. A gym that does not
  *  use check-in, or whose desk was off that hour, has no evidence about who came, so
- *  nobody is called a no-show; staff mark the class themselves. */
+ *  nobody is called a no-show; staff mark the class themselves.
+ *  `closedThen`: KWAZO had the business closed (14b) at some moment from the last one to cancel
+ *  for free until the class's end, so a member may have been unable to cancel it or to come:
+ *  who came is marked, and nobody is called a no-show. */
 export function decideClassSweep(i: {
   status: ClassBookingStatus;
   cancelled: boolean;
@@ -54,13 +57,14 @@ export function decideClassSweep(i: {
   visit: "account" | "record" | null;
   hereThatDay: boolean;
   gymCheckedIn: boolean;
+  closedThen: boolean;
 }): ClassSweepDecision {
   if (i.status !== "booked" || i.cancelled) return "leave";
   const endMs = i.startsAtMs + i.minutes * MINUTE_MS;
   if (i.nowMs < endMs + CLASS_NO_SHOW_AFTER_MINUTES * MINUTE_MS) return "leave";
   if (i.nowMs > endMs + CLASS_NO_SHOW_LOOKBACK_HOURS * 60 * MINUTE_MS) return "leave";
   if (i.visit === "account") return "attended";
-  if (i.visit === "record" || i.hereThatDay || !i.gymCheckedIn) return "leave";
+  if (i.visit === "record" || i.hereThatDay || !i.gymCheckedIn || i.closedThen) return "leave";
   return "no_show";
 }
 

@@ -155,9 +155,11 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
   const end = async (gym: Gym) => sql`UPDATE subscriptions SET status = 'expired', ended_at = now(), trial_ends_at = now() - interval '1 minute' WHERE owner_id = ${gym.id}`;
   const plansOf = async (...of: Gym[]) => await sql<Record<string, unknown>[]>`SELECT * FROM subscriptions WHERE owner_id = ANY(${of.map((g) => g.id)}::uuid[]) ORDER BY owner_id, created_at, id`;
 
-  const list = async (query = "") => adminBusinessesResponseSchema.parse((await asAdmin({ url: `/v1/admin/businesses?search=A14d${query}` })).json()).businesses;
+  /** Every business a page of owners holds. */
+  const listedIn = (res: { json: () => unknown }): AdminBusiness[] => adminBusinessesResponseSchema.parse(res.json()).owners.flatMap((o) => o.businesses);
+  const list = async (query = "") => listedIn(await asAdmin({ url: `/v1/admin/businesses?search=A14d${query}` }));
   const rowOf = async (gym: Gym): Promise<AdminBusiness> => {
-    const row = adminBusinessesResponseSchema.parse((await asAdmin({ url: `/v1/admin/businesses?search=${encodeURIComponent(gym.name)}` })).json()).businesses.find((b) => b.id === gym.id);
+    const row = listedIn(await asAdmin({ url: `/v1/admin/businesses?search=${encodeURIComponent(gym.name)}` })).find((b) => b.id === gym.id);
     if (row === undefined) throw new Error(`${gym.name} is not in the list`);
     return row;
   };
@@ -568,7 +570,8 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const besideAside = await onTrial({ name: "A14d Kind trial with a payment set aside" });
     await addPlan(besideAside.gym, aside);
     const cases: { gym: Gym; plan: AdminBusiness["plan"]; give: AdminBusiness["give"] }[] = [
-      { gym: closed.gym, plan: { kind: "closed" }, give: null },
+      // Closed (14b), it is still said where its plan stands, and nothing is given to it.
+      { gym: closed.gym, plan: { kind: "trial", lastDay: dayIn("America/Chicago", 15) }, give: null },
       { gym: besideAside.gym, plan: { kind: "trial", lastDay: dayIn("America/Chicago", 15) }, give: "days" },
       { gym: await withPlan({ provider: "pilot" }, "A14d Kind given by hand"), plan: { kind: "trial", lastDay: null }, give: null },
       { gym: await withPlan({ provider_ref: "a14d_k1", current_period_end: soon }, "A14d Kind paying"), plan: { kind: "paying", state: "renews", on: day }, give: null },
@@ -591,7 +594,7 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     expect(rows.length).toBe(cases.length);
     for (const kind of ["trial", "paying", "test", "ended", "none", "closed"] as const) {
       const filtered = await list(`${encodeURIComponent(" Kind")}&plan=${kind}`);
-      expect({ kind, ids: filtered.map((b) => b.id) }).toEqual({ kind, ids: rows.filter((b) => b.plan.kind === kind).map((b) => b.id) });
+      expect({ kind, ids: filtered.map((b) => b.id) }).toEqual({ kind, ids: rows.filter((b) => (b.closure === null ? b.plan.kind : "closed") === kind).map((b) => b.id) });
     }
     expect((await asAdmin({ url: "/v1/admin/businesses?plan=rich" })).statusCode).toBe(400);
     // Each count moves by exactly the business that changed, in one moment of the database that nothing else can move.
@@ -738,7 +741,7 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const row = await rowOf(gym);
     expect(row).toMatchObject({ name: gym.name, city: "A14d Townsville", ownerName: "A14d Owner", ownerEmail: owner.email, members: inApp, today: dayIn("Pacific/Auckland", 0) });
     const find = async (text: string) =>
-      adminBusinessesResponseSchema.parse((await asAdmin({ url: `/v1/admin/businesses?search=${encodeURIComponent(text)}` })).json()).businesses.map((b) => b.id);
+      listedIn(await asAdmin({ url: `/v1/admin/businesses?search=${encodeURIComponent(text)}` })).map((b) => b.id);
     for (const text of ["100% iron_temple", "a14d townsville", owner.email.toUpperCase()]) expect({ text, found: await find(text) }).toEqual({ text, found: [gym.id] });
     expect(await find("A14d Owner")).toContain(gym.id);
     // The signs are themselves, never "anything".
@@ -746,6 +749,57 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     // Its owner's account deleted: the business is still there, with nobody named.
     await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${owner.userId}`;
     expect(await rowOf(gym)).toMatchObject({ ownerName: null, ownerEmail: null });
+  });
+
+  it("grouped by owner: each once, with all they own counted; no owner in two places however the pages fall; a business never under another owner", SLOW, async () => {
+    const answer = async (query: string) => adminBusinessesResponseSchema.parse((await asAdmin({ url: `/v1/admin/businesses?${query}` })).json());
+    const many = await makeOwner("Many");
+    const few = await makeOwner("Few");
+    const theirs: Gym[] = [];
+    // Seven of one owner's, with another owner's between them.
+    for (let i = 0; i < 7; i++) {
+      if (i === 4) later += 61 * 60 * 1000; // five businesses an hour to an account
+      theirs.push(await makeGym(many, { name: `A14d Many ${String(i)}` }));
+      if (i === 3) await makeGym(few, { name: "A14d Between" });
+    }
+    await addPlan(theirs[1] as Gym, { provider_ref: "a14d_many_paying", current_period_end: new Date(Date.now() + 20 * DAY) });
+    const byEmail = await answer(`search=${encodeURIComponent(many.email)}`);
+    expect(byEmail.owners).toHaveLength(1);
+    expect(byEmail.owners[0]).toMatchObject({ id: many.userId, name: "A14d Many", email: many.email, blocked: false, total: 7 });
+    expect(byEmail.owners[0]?.joinedAt).not.toBeNull();
+    // The newest five come with the list; asked for alone, all seven do, whatever else is asked.
+    const newest = [...theirs].reverse().map((g) => g.id);
+    expect(byEmail.owners[0]?.businesses.map((b) => b.id)).toEqual(newest.slice(0, 5));
+    expect((await answer(`owner=${many.userId}&plan=paying`)).owners[0]?.businesses.map((b) => b.id)).toEqual(newest);
+    // A filter or a business's own name finds only that one, and still says how many they own.
+    for (const query of ["search=A14d%20Many%201", `search=${encodeURIComponent(many.email)}&plan=paying`]) {
+      const one = (await answer(query)).owners;
+      expect({ query, owners: one.map((o) => ({ id: o.id, total: o.total, found: o.businesses.map((b) => b.id) })) }).toEqual({ query, owners: [{ id: many.userId, total: 7, found: [theirs[1]?.id] }] });
+    }
+    // Every owner's page after page: none twice, none missed, and each business under the person who owns it.
+    const owners: { id: string; found: string[] }[] = [];
+    let after = "";
+    for (let page = 0; page < 40; page++) {
+      const { owners: here, next } = await answer(`search=a14d${after === "" ? "" : `&after=${after}`}`);
+      owners.push(...here.map((o) => ({ id: o.id, found: o.businesses.map((b) => b.id) })));
+      if (next === null) break;
+      after = next;
+    }
+    expect(new Set(owners.map((o) => o.id)).size).toBe(owners.length);
+    const truth = await sql<{ id: string; owner_user_id: string }[]>`SELECT g.id, g.owner_user_id FROM gyms g JOIN users u ON u.id = g.owner_user_id WHERE u.email LIKE ${`${PREFIX}%`}`;
+    expect(new Set(owners.map((o) => o.id))).toEqual(new Set(truth.map((t) => t.owner_user_id)));
+    const ownerOf = new Map(truth.map((t) => [t.id, t.owner_user_id]));
+    for (const o of owners) for (const id of o.found) expect(ownerOf.get(id)).toBe(o.id);
+    // The one whose newest business is newest comes first.
+    expect(owners[0]?.id).toBe(many.userId);
+    expect(owners[1]?.id).toBe(few.userId);
+    // Blocked, and an owner whose account is gone.
+    await sql`UPDATE users SET blocked_at = now() WHERE id = ${few.userId}`;
+    expect((await answer(`owner=${few.userId}`)).owners[0]).toMatchObject({ blocked: true, total: 1 });
+    await sql`UPDATE users SET status = 'deleted', blocked_at = NULL WHERE id = ${few.userId}`;
+    expect((await answer(`owner=${few.userId}`)).owners[0]).toMatchObject({ name: null, email: null, joinedAt: null, blocked: false, total: 1 });
+    expect((await answer(`owner=${randomUUID()}`)).owners).toEqual([]);
+    expect((await asAdmin({ url: "/v1/admin/businesses?owner=me" })).statusCode).toBe(400);
   });
 
   it("What you did: each change with its business, its days, and what a code was for", SLOW, async () => {

@@ -85,6 +85,7 @@ export async function markEndedClasses(
         visit: b.visit,
         hereThatDay: b.hereThatDay,
         gymCheckedIn: b.gymCheckedIn,
+        closedThen: b.closedThen,
       });
       if (decision === "attended") decided.came.push(b.id);
       else if (decision === "no_show") decided.missed.push(b.id);

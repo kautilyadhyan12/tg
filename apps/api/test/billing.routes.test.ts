@@ -2113,4 +2113,30 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
     },
     TEST_TIMEOUT_MS,
   );
+
+  it(
+    "a business Kd has closed (14b): the worker's minute stops its plan at Paddle, and carries it on once it is open again",
+    async () => {
+      const a = await owner();
+      const txn = opened(await checkout(a.gymId, a.cookies, BIG));
+      const subId = paddle.pay(txn.transactionId);
+      // The fake's clock is a day ahead, and a month begun after the closing would be ended and refunded: this one began before it.
+      const day = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString();
+      paddle.update(subId, { current_billing_period: { starts_at: day(-10), ends_at: day(20) }, next_billed_at: day(20) });
+      await signedWebhook(subscriptionEvent(subId));
+      await runWorker();
+      await sql`UPDATE gyms SET status = 'archived', archived_at = now() WHERE id = ${a.gymId}`;
+      await sql`
+        INSERT INTO admin_closures (gym_id, reason, closed_at, stopped_subscription_id)
+        SELECT ${a.gymId}, 'fraud', now(), id FROM subscriptions WHERE provider_ref = ${subId}`;
+      expect((await runWorker()).closedPlans).toBeGreaterThanOrEqual(1);
+      expect(paddle.renews(subId)).toBe(false);
+      await sql`UPDATE gyms SET status = 'active' WHERE id = ${a.gymId}`;
+      await sql`UPDATE admin_closures SET opened_at = now() WHERE gym_id = ${a.gymId}`;
+      expect((await runWorker()).closedPlans).toBeGreaterThanOrEqual(1);
+      expect(paddle.renews(subId)).toBe(true);
+      expect(await sql`SELECT stopped_subscription_id FROM admin_closures WHERE gym_id = ${a.gymId}`).toEqual([{ stopped_subscription_id: null }]);
+    },
+    TEST_TIMEOUT_MS,
+  );
 });

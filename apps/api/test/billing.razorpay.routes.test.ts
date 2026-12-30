@@ -1902,4 +1902,42 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
     },
     TEST_TIMEOUT_MS,
   );
+
+  it(
+    "a business Kd has closed (14b): the worker's minute sets its plan to end and ends one whose payment failed; opened again, the first carries on",
+    async () => {
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      const running = await owner();
+      const failed = await owner();
+      const refs: string[] = [];
+      for (const a of [running, failed]) {
+        const { subscriptionId } = opened(await checkout(a.gymId, a.cookies, BIG));
+        razorpay.authenticate(subscriptionId);
+        await signedWebhook(subscriptionId);
+        refs.push(subscriptionId);
+      }
+      const [runs, fails] = [refs[0] ?? "", refs[1] ?? ""];
+      await runWorker();
+      razorpay.fail(fails);
+      await signedWebhook(fails, "subscription.pending");
+      await runWorker();
+      for (const [a, ref] of [[running, runs], [failed, fails]] as const) {
+        await sql`UPDATE gyms SET status = 'archived', archived_at = now() WHERE id = ${a.gymId}`;
+        await sql`INSERT INTO admin_closures (gym_id, reason, closed_at, stopped_subscription_id) SELECT ${a.gymId}, 'fraud', now(), id FROM subscriptions WHERE provider_ref = ${ref}`;
+      }
+      expect((await runWorker()).closedPlans).toBeGreaterThanOrEqual(2);
+      const rows = () => sql`SELECT provider_ref, status, cancel_at_period_end FROM subscriptions WHERE provider_ref IN (${runs}, ${fails}) ORDER BY provider_ref = ${fails}`;
+      expect(await rows()).toEqual([
+        { provider_ref: runs, status: "active", cancel_at_period_end: true },
+        { provider_ref: fails, status: "expired", cancel_at_period_end: true },
+      ]);
+      expect(razorpay.cancelled).toContain(fails);
+      expect(razorpay.cancelled).not.toContain(runs);
+      await sql`UPDATE gyms SET status = 'active' WHERE id = ${running.gymId}`;
+      await sql`UPDATE admin_closures SET opened_at = now() WHERE gym_id = ${running.gymId}`;
+      await runWorker();
+      expect((await rows())[0]).toMatchObject({ status: "active", cancel_at_period_end: false });
+    },
+    TEST_TIMEOUT_MS,
+  );
 });

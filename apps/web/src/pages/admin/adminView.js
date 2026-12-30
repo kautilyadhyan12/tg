@@ -1,6 +1,6 @@
 // The admin page's words (ROADMAP Stage 2 item 14a-i), worked out here so the table test reads
 // them as the page shows them.
-import { BLOCK_REASON_LABELS, GYM_TRIAL_DAYS, sameZone } from '@app/shared';
+import { BLOCK_REASON_LABELS, CLOSE_REASON_LABELS, GYM_TRIAL_DAYS, sameZone } from '@app/shared';
 
 const FEATURE_WORDS = { meal_scan: 'meal scans', route_gen: 'route plans' };
 
@@ -115,6 +115,12 @@ export function changeWords(change) {
       return change.reason === null ? `Blocked ${who}` : `Blocked ${who}. Reason: ${BLOCK_REASON_LABELS[change.reason]}${noteWords(change.note)}`;
     case 'person_unblocked':
       return `Unblocked ${who}`;
+    case 'business_closed':
+      return change.reason === null ? `Closed ${business}` : `Closed ${business}. Reason: ${CLOSE_REASON_LABELS[change.reason]}${noteWords(change.note)}`;
+    case 'business_opened':
+      return `Opened ${business} again`;
+    case 'look_cleared':
+      return `Cleared the warning about ${business}`;
     case 'sign_in_unblocked':
       return 'Unblocked an email address no account uses';
     case 'trial_day':
@@ -160,10 +166,30 @@ export function businessPlanWords(business) {
       if (plan.paid === 'owes') return `${ended}, a payment is overdue`;
       return plan.paid === 'before' ? `${ended}, paid before` : `${ended}, never paid`;
     }
-    case 'closed':
-      return 'Closed';
     default:
       return 'Free trial not started';
+  }
+}
+
+/** The same, for a business's own box: a word on a colour, and the days and facts that go with it, each with its name. */
+export function businessStanding({ plan, today, closure }) {
+  if (closure !== null) {
+    return { tone: 'bad', word: 'Closed', facts: [['Closed on', dateWords(closure.at)], ...(closure.reason === null ? [] : [['Reason', CLOSE_REASON_LABELS[closure.reason]]])] };
+  }
+  const on = plan.on ? calendarWords(plan.on) : null;
+  switch (plan.kind) {
+    case 'trial':
+      return { tone: 'violet', word: 'Free trial', facts: [plan.lastDay === null ? ['Last day', 'None'] : [plan.lastDay < today ? 'Last day was' : 'Last day', calendarWords(plan.lastDay)]] };
+    case 'paying':
+    case 'test': {
+      const word = plan.kind === 'test' ? 'Paying in test mode' : 'Paying';
+      if (plan.state === 'failed') return { tone: 'warn', word, facts: [['Last payment', 'Failed']] };
+      return { tone: 'good', word, facts: on === null ? [] : [[{ starts: 'First payment', ends: 'Ends', renews: 'Next payment' }[plan.state], on]] };
+    }
+    case 'ended':
+      return { tone: 'plain', word: 'Ended', facts: [...(on === null ? [] : [['Ended on', on]]), ['Payments', { owes: 'One is overdue', before: 'Paid before', never: 'Never paid' }[plan.paid]]] };
+    default:
+      return { tone: 'soft', word: 'Free trial not started', facts: [] };
   }
 }
 
@@ -178,6 +204,110 @@ export const BUSINESS_FILTERS = [
   { plan: 'none', count: 'none', label: 'Not started', nobody: 'Every business has started its free trial or a plan.' },
   { plan: 'closed', count: 'closed', label: 'Closed', nobody: 'No business is closed.', onlyWithSome: true },
 ];
+
+// ── Close a business and open it again (14b) ─────────────────────────────────
+
+/** What closing does to the plan it pays us for, or its free trial; null where there is nothing to say. */
+function planStopsWords({ plan, today }) {
+  const on = plan.on ? calendarWords(plan.on) : null;
+  if (plan.kind === 'trial') return plan.lastDay === null || plan.lastDay < today ? null : `Its free trial keeps counting down to ${calendarWords(plan.lastDay)}.`;
+  if (plan.kind === 'ended') return plan.paid === 'owes' ? "The payment it still owes isn't asked for any more." : null;
+  if (plan.kind !== 'paying' && plan.kind !== 'test') return null;
+  if (plan.state === 'failed') return "Its last payment failed, so its plan ends now and that payment isn't asked for again.";
+  if (plan.state === 'ends') return `Its plan was already set to end${on === null ? '' : ` on ${on}`}, and still does.`;
+  if (plan.state === 'starts') return `Its first payment${on === null ? '' : `, due ${on},`} isn't taken.`;
+  return `Its plan takes no more payments. It ends${on === null ? '' : ` on ${on}`}, with the month it has already paid for, and nothing is refunded.`;
+}
+
+/** Who is emailed, by name: only owners with an address they confirmed. */
+function ownersToldWords({ owners, ownersEmailed }) {
+  if (owners.length === 0) return 'It has no owner to email.';
+  const who = owners.length === 1 ? `its owner, ${owners[0]},` : `its owners, ${named(owners)},`;
+  if (ownersEmailed === 0) return `Nobody is emailed: ${who} ${owners.length === 1 ? "hasn't" : "haven't"} confirmed an email address. They read the reason in the console.`;
+  if (ownersEmailed < owners.length) return `We email the reason once to ${String(ownersEmailed)} of its ${String(owners.length)} owners, ${named(owners)}. The rest haven't confirmed an email address.`;
+  return `We email the reason once to ${who.slice(0, -1)}.`;
+}
+
+/** What closing this business does and does not do, a line each, before it is done. */
+export function closeLines(business) {
+  const { name, members } = business;
+  const plan = planStopsWords(business);
+  return [
+    `${name} closes now. Its staff see one page that says why, and its website and front desk stop.`,
+    members === 0
+      ? 'It has nobody in its app.'
+      : `${members === 1 ? 'The one person' : `The ${members.toLocaleString('en')} people`} in its app, staff included, no longer ${members === 1 ? 'sees' : 'see'} it in Places. They keep their account, their workouts and any KWAZO Pro they bought themselves. What they had through ${name} stops.`,
+    "KWAZO stops charging its members' saved cards while it is closed.",
+    ...(plan === null ? [] : [plan]),
+    ownersToldWords(business),
+    'Nothing is deleted. Open again brings it all back.',
+    'Its owner can still make another business. To stop that, block them on People.',
+  ];
+}
+
+const nOwners = (n) => (n === 1 ? 'its owner' : n === 2 ? 'both its owners' : `all ${String(n)} of its owners`);
+const STILL_ASKING = 'Paddle or Razorpay has not confirmed it yet, so KWAZO asks again every minute.';
+
+/** What a press on Close did. One that found it closed already may still have sent an email that had not gone, or stopped its plan:
+ *  it says how both stand now. */
+export function closedWords({ business, took, owners, emailed, plan }) {
+  const reached = took ? `We emailed the reason to ${nOwners(owners)}.` : `The reason has been emailed to ${nOwners(owners)}.`;
+  const email = owners === 0 ? (took ? 'Nobody was emailed.' : '') : emailed === owners ? reached : `The email with the reason didn't reach ${emailed === 0 ? nOwners(owners) : `${String(owners - emailed)} of its ${String(owners)} owners`}. Press Open again to send it again.`;
+  const waiting = plan === 'waiting' ? ` Its plan is being stopped. ${STILL_ASKING}` : '';
+  if (took) return `Done. ${business.name} is closed. ${email}${waiting}`;
+  return `${business.name} was closed already.${email === '' ? '' : ` ${email}`}${plan === 'stopped' ? ' Its plan takes no more payments.' : waiting}`;
+}
+
+/** What opening this business again does, a line each, before it is done. */
+export function openLines(business) {
+  const { plan, closure, today } = business;
+  const on = plan.on ? calendarWords(plan.on) : null;
+  const lines = ['Its staff, members, website and front desk have it back as it was.'];
+  if ((plan.kind === 'paying' || plan.kind === 'test') && plan.state === 'failed') {
+    lines.push('Its last payment failed and is still owed, so the card may be tried again.');
+  } else if (plan.kind === 'paying' || plan.kind === 'test') {
+    lines.push(closure.planCarriesOn ? `Its plan carries on${on === null ? '' : `, and the next payment is on ${on}`}.` : `Its plan still ends${on === null ? '' : ` on ${on}`}. After that it chooses a plan again.`);
+  } else if (plan.kind === 'trial') {
+    lines.push(plan.lastDay === null || plan.lastDay >= today ? `Its free trial goes on${plan.lastDay === null ? '' : ` until ${calendarWords(plan.lastDay)}`}.` : 'Its free trial is over. You can add days once it is open.');
+  } else if (plan.kind === 'ended') {
+    lines.push(plan.paid === 'never' ? 'Its free trial is over. You can start it again once it is open.' : 'It has no plan now, so it chooses one.');
+  }
+  lines.push('Nobody is emailed, so tell the owner yourself.');
+  return lines;
+}
+
+/** What a press on Open again did. */
+export function openedWords({ business, took, plan }) {
+  const on = business.plan.on ? ` on ${calendarWords(business.plan.on)}` : '';
+  const about = { none: '', carries_on: ' Its plan carries on.', ends: business.plan.kind === 'ended' ? ' Its plan has ended, so it chooses one again.' : ` Its plan still ends${on}.`, waiting: ` Its plan is being started again. ${STILL_ASKING}` }[plan];
+  if (took) return `Done. ${business.name} is open again.${about} Tell the owner yourself.`;
+  return `${business.name} was open already.${plan === 'none' ? ' Nothing was changed.' : about}`;
+}
+
+// ── Have a look (14b) ────────────────────────────────────────────────────────
+
+const CLUES = { first_people: 'most of its first members came from there', address: 'same address', name_city: 'same city and a similar name' };
+const OTHER_STANDS = { closed: 'closed by you', paid: 'has paid', trial: 'on a free trial now', trial_ended: 'free trial ended, never paid', none: 'never started a plan' };
+/** One line for each older business a free trial is like, the strongest clue first, whatever number of clues name it: "Iron House
+ *  Gym (free trial ended, never paid): same address, same city and a similar name". */
+export function clueLines(clues) {
+  const by = new Map();
+  for (const clue of clues) by.set(clue.gymId, [...(by.get(clue.gymId) ?? []), clue]);
+  return [...by].map(([gymId, of]) => {
+    const { name, plan } = of[0];
+    return { gymId, words: `${name === null ? 'A business that is no longer here' : `${name} (${OTHER_STANDS[plan]})`}: ${of.map((c) => CLUES[c.kind]).join(', ')}` };
+  });
+}
+
+// ── Businesses by their owner (14b) ──────────────────────────────────────────
+
+const businesses = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'business' : 'businesses'}`;
+/** An owner's name; the email of one with none; and an account that is gone. */
+export const ownerName = (owner) => owner.name || owner.email || (owner.joinedAt === null ? 'Account deleted' : 'Owner with no name');
+/** The same in the list of owners, where there is less room: "2 businesses", or "1 of 2". */
+export const ownedShort = (owner) => (owner.businesses.length < owner.total ? `${owner.businesses.length.toLocaleString('en')} of ${owner.total.toLocaleString('en')}` : businesses(owner.total));
+/** "2 businesses", or "1 of 2 businesses shown" while a search, a filter or the first five leave some out. */
+export const ownedWords = (owner) => (owner.businesses.length < owner.total ? `${owner.businesses.length.toLocaleString('en')} of ${businesses(owner.total)} shown` : businesses(owner.total));
 
 const days = (n) => `${String(n)} ${n === 1 ? 'day' : 'days'}`;
 
