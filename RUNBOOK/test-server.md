@@ -130,6 +130,14 @@ DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm run mi
 DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm run seed
 ```
 
+**Once, on the update that brings the new rewards (ROADMAP 45a and 45b, migration `rewards`):** straight after that seed, from the same
+folder and tunnel, work everybody's streak, badges and points out. Without it the first workout a tester saves says it earned every badge
+their whole history reaches, and their phone is told of them all. It tells nobody anything, and a second run changes nothing:
+
+```
+DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm exec tsx tools/settle-rewards.ts
+```
+
 The seed also publishes the Exercise Library (`packages/shared/library/`). After an update that changes an
 exercise's file or the Library's word lists, run it as soon as the new api is up: until then phones are served
 the copy published before (63a: a copy is served as it was made, so this is a delay, never a refusal).

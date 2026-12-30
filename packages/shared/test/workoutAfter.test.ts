@@ -89,8 +89,9 @@ describe("workoutAfterSchema", () => {
       kcalPoint: null,
       weightKg: null,
       effort: null,
-      xp: { earned: 50, forWorkout: 50, forForm: 0, forStreak: 0, forBadges: 0, view },
-      streak: { days: 1, today: true },
+      xp: { earned: 50, forWorkout: 50, forForm: 0, forWeek: 0, forPerfectWeek: 0, forChallenges: 0, challenges: 0, forBadges: 0, unpaid: null, view },
+      badges: [],
+      streak: { weeks: 1, thisWeek: true },
       records: [],
       food: { ideas: [], caution: "Have a food allergy? Always check the label.", labelCaution: null },
     });

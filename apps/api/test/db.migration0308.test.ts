@@ -1,4 +1,4 @@
-// MIGRATION 0307 (ROADMAP Stage 2 item 14f): a business's plan paid while Paddle and Razorpay were in test mode says so. Read out of the
+// MIGRATION 0308 (ROADMAP Stage 2 item 14f): a business's plan paid while Paddle and Razorpay were in test mode says so. Read out of the
 // shipped file and run on a TEMPORARY copy of the table, which shadows the real one for this connection only; rolled back at the end.
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
@@ -6,11 +6,11 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
-const migration = readFileSync(new URL("../drizzle/0307_admin_passes.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../drizzle/0308_admin_passes.sql", import.meta.url), "utf8");
 
 class Rollback extends Error {}
 
-d("migration 0307 on plans that are there already", () => {
+d("migration 0308 on plans that are there already", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 1 });
   afterAll(async () => {
     await sql.end({ timeout: 5 });

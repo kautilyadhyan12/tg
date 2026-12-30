@@ -47,9 +47,9 @@ export const asAppWorkout = (r: repo.AppWorkoutRow): AppWorkout => ({
 const zoneOf = async (sql: Sql, zone: string | null): Promise<string> => (await knownTimeZone(sql, zone)) ?? "UTC";
 
 /** The streak, and the badges and XP after it, worked out again from the person's history. */
-async function heal(deps: AppWorkoutDeps, userId: string): Promise<void> {
+async function heal(deps: AppWorkoutDeps, userId: string, removed = false): Promise<void> {
   const ctx = await getUserSyncContext(deps.sql, userId);
-  await onWorkoutSynced({ sql: deps.sql }, userId, await zoneOf(deps.sql, ctx.timezone));
+  await onWorkoutSynced({ sql: deps.sql }, userId, await zoneOf(deps.sql, ctx.timezone), { removed });
 }
 
 /** A workout whose start is past the server's clock and a day: not kept. */
@@ -94,7 +94,7 @@ export async function deleteAppWorkout(deps: AppWorkoutDeps, userId: string, id:
   const removed = await repo.deleteAppWorkout(deps.sql, userId, id);
   if (!removed && !(await repo.wasDeleted(deps.sql, userId, id))) return false;
   try {
-    await heal(deps, userId);
+    await heal(deps, userId, true);
   } catch (err) {
     deps.log.error({ event: "app_workout.delete_heal_failed", errName: err instanceof Error ? err.name : typeof err }, "streak not worked out again");
   }

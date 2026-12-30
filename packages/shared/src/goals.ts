@@ -23,7 +23,7 @@ export type GoalKind = z.infer<typeof goalKindSchema>;
 export const goalPeriodSchema = z.enum(["day", "week", "month", "year"]);
 export type GoalPeriod = z.infer<typeof goalPeriodSchema>;
 
-export const goalUnitSchema = z.enum(["days", "kcal", "minutes", "reps", "kg", "g"]);
+export const goalUnitSchema = z.enum(["days", "weeks", "kcal", "minutes", "reps", "kg", "g"]);
 export type GoalUnit = z.infer<typeof goalUnitSchema>;
 
 export const goalFamilySchema = z.enum(["consistency", "energy", "strength", "body", "food"]);
@@ -46,7 +46,7 @@ export interface GoalKindRule {
 
 export const GOAL_KIND_RULES: Readonly<Record<GoalKind, GoalKindRule>> = {
   training_days: { family: "consistency", unit: "days", periods: ["week", "month", "year"], targetMax: 1, exercise: false },
-  streak: { family: "consistency", unit: "days", periods: [], targetMax: 1000, exercise: false },
+  streak: { family: "consistency", unit: "weeks", periods: [], targetMax: 1000, exercise: false },
   gym_visits: { family: "consistency", unit: "days", periods: ["week", "month", "year"], targetMax: 1, exercise: false },
   calories_burned: { family: "energy", unit: "kcal", periods: ["day", "week", "month", "year"], targetMax: 5000, exercise: false },
   active_minutes: { family: "energy", unit: "minutes", periods: ["day", "week", "month", "year"], targetMax: 600, exercise: false },

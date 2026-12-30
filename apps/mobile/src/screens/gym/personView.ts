@@ -98,14 +98,14 @@ export function trainingCells(t: PersonTraining, units: Units): TrainingCell[] {
     { key: "workouts", number: count(t.workouts), label: t.workouts === 1 ? "Workout" : "Workouts" },
     { key: "reps", number: count(t.reps), label: t.reps === 1 ? "Rep" : "Reps" },
     { key: "run", number: runNumber(t.runMetres, units), unit: units === "imperial" ? "mi" : "km", label: "Run" },
-    { key: "streak", number: count(t.dayStreak), label: "Day streak" },
+    { key: "streak", number: count(t.weekStreak), label: "Week streak" },
   ];
 }
 
 /** The strip read aloud, in whole words. */
 export function trainingSaid(t: PersonTraining, units: Units): string {
   const far = `${runNumber(t.runMetres, units)} ${units === "imperial" ? "miles" : "kilometres"} run`;
-  return `${count(t.workouts)} ${t.workouts === 1 ? "workout" : "workouts"}, ${count(t.reps)} ${t.reps === 1 ? "rep" : "reps"} counted by the camera, ${far}, ${count(t.dayStreak)}-day streak`;
+  return `${count(t.workouts)} ${t.workouts === 1 ? "workout" : "workouts"}, ${count(t.reps)} ${t.reps === 1 ? "rep" : "reps"} counted by the camera, ${far}, ${count(t.weekStreak)}-week streak`;
 }
 
 export interface ProfileBadge {

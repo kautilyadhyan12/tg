@@ -16,11 +16,11 @@
 //      indistinguishable, and which passed under the mutation.
 //
 //   2. **THE GYM'S FIGURE IS NOT THE MEMBER'S OWN STREAK, AND THE DIVERGENCE IS
-//      ASSERTED RATHER THAN ASSUMED.** `getStreakDays` unions workouts from
+//      ASSERTED RATHER THAN ASSUMED.** `trainingDays` unions workouts from
 //      everywhere AND spends Part 7 §3.2 freezes, so it reports days nobody
 //      attended. The gapped member below carries a `streaks` row saying 4 while
 //      this gym's honest answer is 2. **This is the test that stops a later chat
-//      "simplifying" `getGymRegulars` into a call to `replayActivityDays`.**
+//      "simplifying" `getGymRegulars` into a call to `replayDays`.**
 //
 //   3. **THE CAP HAS TWO DIRECTIONS AND BOTH ARE DRIVEN.** A guard whose only
 //      tested failure is "it did not fire" is satisfied by a door that is simply
@@ -67,7 +67,7 @@ import { AGREED_TERMS } from "./agreedTerms.js";
  *
  *  The behavioural test below proves today's answer is right; **it cannot prove
  *  the next author will not "simplify" `getGymRegulars` into a call to
- *  `replayActivityDays`**, which would be right on a fixture with no gaps and
+ *  `replayDays`**, which would be right on a fixture with no gaps and
  *  wrong for every member who has ever missed a day and banked a freeze.
  *
  *  This runs OUTSIDE the DATABASE_URL gate deliberately: it is a fact about the
@@ -487,14 +487,14 @@ d("gym cheers and the on-a-roll list (real Postgres)", () => {
       for (const daysAgo of [0, 1, 3, 8, 15]) await visit(org.org.id, gapped.userId, daysAgo);
 
       // AND A GAMIFICATION STREAK THAT SAYS OTHERWISE. Part 7 §3.2's freezes
-      // advance `last_activity_date` across missed days, so the member's own app
+      // carry it across a week nobody came in, so the member's own app
       // can legitimately show a longer run than they physically attended.
       // **The gym's figure must be the attendance, not this.**
       await sql`
-        INSERT INTO streaks (user_id, current, longest, last_activity_date, freezes_available)
-        SELECT ${gapped.userId}, 4, 9, (now() AT TIME ZONE g.timezone)::date, 3
+        INSERT INTO streaks (user_id, current, longest, last_week, freezes_available)
+        SELECT ${gapped.userId}, 4, 9, date_trunc('week', now() AT TIME ZONE g.timezone)::date, 2
         FROM gyms g WHERE g.id = ${org.org.id}
-        ON CONFLICT (user_id) DO UPDATE SET current = 4, freezes_available = 3`;
+        ON CONFLICT (user_id) DO UPDATE SET current = 4, freezes_available = 2`;
 
       const overview = await readOverview(org.org.id, owner.cookies);
       const row = rollFor(overview, gapped.userId);

@@ -401,7 +401,7 @@ function Experience({ me, week, now }: { me: Read<GamificationMe>; week: Read<Pr
         </View>
         <View style={styles.three}>
           <Figure value={thisWeek === null ? null : count(thisWeek)} failed={week.kind === "failed"} label="this week" />
-          <Figure value={data === null ? null : count(data.streak.current)} failed={me.kind === "failed"} label="day streak" />
+          <Figure value={data === null ? null : count(data.streak.current)} failed={me.kind === "failed"} label="week streak" />
           <Figure value={freezes === null ? null : count(freezes)} failed={me.kind === "failed"} label={freezes === 1 ? "freeze left" : "freezes left"} />
         </View>
       </View>

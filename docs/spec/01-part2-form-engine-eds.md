@@ -6158,7 +6158,7 @@ screen (`apps/mobile/src/screens/workout/Summary.tsx`, words `afterWords.ts`, ta
   (`workoutAfterSchema`, `apps/api/src/modules/training/summary.ts`), the person's own workout only (somebody else's, a broken
   id or none is 404), within the 120 reads a minute of the history. It gives the calories the save worked out and the weight
   they are reckoned at (null: 70 kg, said so, with Add your weight), the stars as kept, XP earned (the workout's 50 and its form
-  bonus, plus 10 for the day's first workout continuing the streak, the same rule the total counts) with the level now, the
+  bonus, 30 where it made its week count and 100 where it made it perfect, Part 7 §3.5) with the level now, the
   streak now, each new record with what it was (61b's records, the heaviest, the estimate and most lifted in grams, most reps,
   the longest hold in seconds), and the meal ideas after a workout (the one rule of 34d-ii) with the allergy warning, which
   the phone's reading refuses empty, so no idea is drawn without it. **Results:** XP with where it came from, the level bar,
@@ -6177,7 +6177,7 @@ screen (`apps/mobile/src/screens/workout/Summary.tsx`, words `afterWords.ts`, ta
   (`kcal_weight_grams`, migration 0246, empty where none was given; a weigh-in after the save never changes the line); a
   person who has given a weight since reads "Your weight is saved. Your next workouts use it." in place of Add your weight;
   the XP adds the badges the save awarded (`forBadges`: a badge a workout can earn, never a meal's, awarded within 10 s of
-  the workout's save and before the person's next workout or run; "· 50 for a new badge"); the streak says "Train today to keep it" where today is not yet one of its days (`streak.today`); a press of the
+  the workout's save and before the person's next workout or run; "· 50 for a badge"); the streak says "Train this week to keep it." where this week does not count yet (`streak.thisWeek`, 45a); a press of the
   stars counts as waiting until the server has it, and one the full list could not keep says "These stars couldn't be saved.
   Try again later."; a refused workout's Results says "This workout wasn't saved, so it earns no XP or records."; the shared
   waiting list takes `ready`, so stars waiting for their workout keep their place and never hold up another workout's.
@@ -6389,7 +6389,7 @@ workout and in History:
   reply's shape refuses. The workout's page shows the same box from the workout's kept score; where any scored set has no
   `formCheck`, nothing is said of mistakes, never that there were none.
 - **XP:** the after-workout reply names the form bonus apart (`forForm`, `formBonusXp`: 20 from 80, 50 at 100); `forWorkout` is
-  the workout's 50 alone; the total is unchanged. The XP line reads "50 for the workout · 20 for form · 10 for your streak".
+  the workout's 50 alone; the total is unchanged. The XP line reads "50 for the workout · 20 for form · 30 for the week" (45a).
 - **End in sight** (Kd's click-through: would a person know End is inside "Rest, reps, pause"?): on a workout's three camera
   screens (a set the camera counts, Follow along, the rest after a camera set) End sits beside the box's button (`BoxFoot`), as
   the workout's own screen always shows it, and opens the same "End workout?"; it stays in the box too. Try the camera is

@@ -673,7 +673,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
     // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
     // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
-    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-30", hash: "72a5a00e7449c505" });
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-30", hash: "4f9fadeb32a595df" });
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {

@@ -23,7 +23,7 @@ export const WORLDWIDE_SHOWN: boolean = false;
 export const tabsShown = (board: boolean): readonly (typeof TABS)[number][] => (board ? TABS : TABS.filter((t) => t.key !== "leaderboard"));
 
 /** What a badge counts, for its words: "8 of 10 workouts". */
-type Unit = "workouts" | "days" | "kcal" | "form" | "kinds" | "meals" | "photos";
+type Unit = "workouts" | "days" | "weeks" | "kcal" | "kinds" | "meals" | "photos";
 
 interface BadgeWords {
   group: GroupKey;
@@ -48,24 +48,24 @@ const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 
 
 /** The badges this phone knows, by the server's codes (`apps/api/src/modules/gamification/badges.ts`). */
 export const BADGE_WORDS: Readonly<Record<string, BadgeWords>> = {
-  first_workout: { group: "milestones", unit: "workouts", takes: () => "Finish your first workout." },
-  ten_workouts: { group: "milestones", unit: "workouts", takes: (n) => `Finish ${plural(n, "workout", "workouts")}.` },
-  fifty_workouts: { group: "milestones", unit: "workouts", takes: (n) => `Finish ${plural(n, "workout", "workouts")}.` },
-  hundred_workouts: { group: "milestones", unit: "workouts", takes: (n) => `Finish ${plural(n, "workout", "workouts")}.` },
-  streak_3: { group: "streaks", unit: "days", takes: (n) => `Keep your streak going ${plural(n, "day", "days")}.` },
-  streak_7: { group: "streaks", unit: "days", takes: (n) => `Keep your streak going ${plural(n, "day", "days")}.` },
-  streak_30: { group: "streaks", unit: "days", takes: (n) => `Keep your streak going ${plural(n, "day", "days")}.` },
-  streak_100: { group: "streaks", unit: "days", takes: (n) => `Keep your streak going ${plural(n, "day", "days")}.` },
-  form_perfect: { group: "form", unit: "workouts", takes: () => "Finish a workout with form 100." },
-  form_master: { group: "form", unit: "form", takes: (n) => `Average form ${count(n)} or higher over your last 5 scored workouts.` },
-  calorie_1k: { group: "calories", unit: "kcal", takes: (n) => `Burn ${count(n)} kcal in workouts.` },
-  calorie_10k: { group: "calories", unit: "kcal", takes: (n) => `Burn ${count(n)} kcal in workouts.` },
-  early_bird: { group: "habits", unit: "workouts", takes: (n) => `Start ${plural(n, "workout", "workouts")} before 8 am.` },
-  night_owl: { group: "habits", unit: "workouts", takes: (n) => `Start ${plural(n, "workout", "workouts")} at 9 pm or later.` },
-  variety_5: { group: "variety", unit: "kinds", takes: (n) => `Try ${plural(n, "kind of exercise", "kinds of exercise")}.` },
-  variety_all: { group: "variety", unit: "kinds", takes: (n) => `Try all ${count(n)} kinds of exercise.` },
+  first_workout: { group: "milestones", unit: "workouts", takes: () => "Finish your first workout of 5 minutes or longer." },
+  ten_workouts: { group: "milestones", unit: "workouts", takes: (n) => `Finish ${plural(n, "workout", "workouts")} of 5 minutes or longer.` },
+  fifty_workouts: { group: "milestones", unit: "workouts", takes: (n) => `Finish ${plural(n, "workout", "workouts")} of 5 minutes or longer.` },
+  hundred_workouts: { group: "milestones", unit: "workouts", takes: (n) => `Finish ${plural(n, "workout", "workouts")} of 5 minutes or longer.` },
+  streak_3: { group: "streaks", unit: "weeks", takes: (n) => `Train at least once a week, ${plural(n, "week", "weeks")} in a row.` },
+  streak_7: { group: "streaks", unit: "weeks", takes: (n) => `Train at least once a week, ${plural(n, "week", "weeks")} in a row.` },
+  streak_30: { group: "streaks", unit: "weeks", takes: (n) => `Train at least once a week, ${plural(n, "week", "weeks")} in a row.` },
+  streak_100: { group: "streaks", unit: "weeks", takes: (n) => `Train at least once a week, ${plural(n, "week", "weeks")} in a row.` },
+  form_perfect: { group: "form", unit: "workouts", takes: () => "Finish a workout of 5 minutes or longer with form 100." },
+  form_master: { group: "form", unit: "workouts", takes: (n) => `Finish ${plural(n, "workout", "workouts")} of 5 minutes or longer with form 90 or higher.` },
+  calorie_1k: { group: "calories", unit: "kcal", takes: (n) => `Burn ${count(n)} kcal in workouts of 5 minutes or longer.` },
+  calorie_10k: { group: "calories", unit: "kcal", takes: (n) => `Burn ${count(n)} kcal in workouts of 5 minutes or longer.` },
+  early_bird: { group: "habits", unit: "workouts", takes: (n) => `Start ${plural(n, "workout", "workouts")} of 5 minutes or longer before 8 am.` },
+  night_owl: { group: "habits", unit: "workouts", takes: (n) => `Start ${plural(n, "workout", "workouts")} of 5 minutes or longer at 9 pm or later.` },
+  variety_5: { group: "variety", unit: "kinds", takes: (n) => `Try ${plural(n, "kind of exercise", "kinds of exercise")} in workouts of 5 minutes or longer.` },
+  variety_all: { group: "variety", unit: "kinds", takes: (n) => `Try all ${count(n)} kinds of exercise in workouts of 5 minutes or longer.` },
   first_meal: { group: "food", unit: "meals", takes: () => "Log your first meal." },
-  macro_master: { group: "food", unit: "days", takes: (n) => `Hit your protein target ${plural(n, "day", "days")} in a row.` },
+  macro_master: { group: "food", unit: "days", takes: (n) => `Hit your protein target on ${plural(n, "day", "days")}.` },
   photo_meal: { group: "food", unit: "photos", takes: () => "Log a meal from a photo." },
 };
 
@@ -106,41 +106,29 @@ const UNIT_WORDS: Record<Unit, [string, string]> = {
   workouts: ["workout", "workouts"],
   days: ["day", "days"],
   kcal: ["kcal", "kcal"],
-  form: ["", ""],
+  weeks: ["week", "weeks"],
   kinds: ["kind", "kinds"],
   meals: ["meal", "meals"],
   photos: ["photo", "photos"],
 };
 
-/** How far along a badge not earned yet is: "8 of 10 workouts", "Form 84 of 90"; and, for one that
- *  needs workouts first, "3 of 5 workouts first". */
+/** How far along a badge not earned yet is: "8 of 10 workouts". */
 export function progressWords(b: ShownBadge): string {
-  const { current, target, workoutsFirst } = b.badge;
-  if (workoutsFirst !== null && workoutsFirst.current < workoutsFirst.target) {
-    return `${count(workoutsFirst.current)} of ${plural(workoutsFirst.target, "scored workout", "scored workouts")} first`;
-  }
-  if (b.unit === "form") return `Form ${count(current)} of ${count(target)}`;
+  const { current, target } = b.badge;
   const [one, many] = UNIT_WORDS[b.unit];
   return `${count(current)} of ${count(target)} ${target === 1 ? one : many}`;
 }
 
-/** The words under the figure in a badge's box: "of 10 workouts", "of 90 average form", "of 5 workouts first". */
+/** The words under the figure in a badge's box: "of 10 workouts". */
 export function ofWords(b: ShownBadge): string {
-  const { target, workoutsFirst } = b.badge;
-  if (workoutsFirst !== null && workoutsFirst.current < workoutsFirst.target) return `of ${plural(workoutsFirst.target, "scored workout", "scored workouts")} first`;
-  if (b.unit === "form") return `of ${count(target)} average form`;
+  const { target } = b.badge;
   const [one, many] = UNIT_WORDS[b.unit];
   return `of ${count(target)} ${target === 1 ? one : many}`;
 }
 
 /** What is left to do, under the bar in a badge's box: "2 more workouts to go." */
 export function toGoWords(b: ShownBadge): string {
-  const { current, target, workoutsFirst } = b.badge;
-  if (workoutsFirst !== null && workoutsFirst.current < workoutsFirst.target) {
-    const left = workoutsFirst.target - workoutsFirst.current;
-    return `${plural(left, "more scored workout", "more scored workouts")} first, then your average counts.`;
-  }
-  if (b.unit === "form") return `Your average is ${count(current)}. It needs ${count(target)}.`;
+  const { current, target } = b.badge;
   const left = Math.max(target - current, 0);
   const [one, many] = UNIT_WORDS[b.unit];
   return `${count(left)} more ${left === 1 ? one : many} to go.`;
@@ -149,7 +137,6 @@ export function toGoWords(b: ShownBadge): string {
 /** The share of the way there, 0 to 1, for the ring and the leaves. */
 export function share(b: Badge): number {
   if (b.earnedAt !== null) return 1;
-  if (b.workoutsFirst !== null && b.workoutsFirst.current < b.workoutsFirst.target) return b.workoutsFirst.current / b.workoutsFirst.target;
   return b.target === 0 ? 0 : Math.min(b.current / b.target, 1);
 }
 

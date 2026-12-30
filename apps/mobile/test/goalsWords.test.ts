@@ -42,7 +42,7 @@ describe("each kind in words", () => {
   const cases: [Partial<Goal> & Pick<Goal, "kind">, string, string][] = [
     [{ kind: "training_days", period: "week" }, "Train 4 days a week", "2 of 4 days this week"],
     [{ kind: "training_days", period: "month", target: 1, current: 0 }, "Train 1 day a month", "0 of 1 day this month"],
-    [{ kind: "streak", target: 30, current: 12 }, "Keep a 30-day streak", "12 of 30 days"],
+    [{ kind: "streak", target: 30, current: 12 }, "Keep a 30-week streak", "12 of 30 weeks"],
     [{ kind: "gym_visits", period: "week", target: 3, current: 3, reached: true }, "Check in 3 days a week", "3 of 3 days this week"],
     [{ kind: "calories_burned", period: "day", target: 400, current: 1250 }, "Burn 400 kcal a day", "1,250 of 400 kcal today"],
     [{ kind: "active_minutes", period: "week", target: 150, current: 45 }, "150 active minutes a week", "45 of 150 minutes this week"],
@@ -145,7 +145,7 @@ describe("adding and changing", () => {
     ["training_days", "week", "Days a week"],
     ["calories_burned", "day", "Kcal a day"],
     ["active_minutes", "month", "Minutes a month"],
-    ["streak", null, "Days in a row"],
+    ["streak", null, "Weeks in a row"],
     ["reps_in_set", null, "Reps"],
   ] as const)("the number box for %s %s reads %s", (kind, period, label) => {
     expect(targetLabel(kind, period)).toBe(label);

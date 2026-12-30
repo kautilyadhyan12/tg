@@ -30,9 +30,9 @@ export function weekWords(start: string, end: string): string {
 }
 
 const WHAT_COUNTS: Record<WeeklyChallengeMeasure, string> = {
-  training_days: "Any workout counts.",
+  training_days: "Workouts of 5 minutes or longer.",
   kcal_burned: "Calories from your workouts.",
-  training_minutes: "Every workout's time adds up.",
+  training_minutes: "Workouts of 5 minutes or longer.",
   form_80_workouts: "Scored by the camera.",
   form_90_workouts: "Scored by the camera.",
   families: "Different kinds of exercise.",
@@ -137,12 +137,12 @@ function ChallengeCard({ c, onPress }: { c: WeeklyChallenge; onPress: () => void
 
 /** What counts, in a whole sentence, for a challenge's box. */
 const COUNTS_IN_FULL: Record<WeeklyChallengeMeasure, string> = {
-  training_days: "Any workout counts. A day counts once, however many workouts.",
-  kcal_burned: "The calories of every workout this week add up.",
-  training_minutes: "The time of every workout this week adds up.",
-  form_80_workouts: "Workouts the camera scored 80 or higher.",
-  form_90_workouts: "Workouts the camera scored 90 or higher.",
-  families: "Each different kind of exercise counts once.",
+  training_days: "Any workout of 5 minutes or longer counts. A day counts once, however many workouts.",
+  kcal_burned: "The calories of this week’s workouts of 5 minutes or longer add up.",
+  training_minutes: "The time of this week’s workouts of 5 minutes or longer adds up.",
+  form_80_workouts: "Workouts of 5 minutes or longer that the camera scored 80 or higher.",
+  form_90_workouts: "Workouts of 5 minutes or longer that the camera scored 90 or higher.",
+  families: "Each different kind of exercise counts once, in workouts of 5 minutes or longer.",
   food_days: "A day with any meal logged counts.",
 };
 

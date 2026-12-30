@@ -87,8 +87,8 @@ d("migration workouts stage: unroll + idempotency + recompute (real Postgres)", 
     await onWorkoutSynced({ sql }, userId, null);
     await onWorkoutSynced({ sql }, userId, null); // second run must not double-award
 
-    const [streak] = await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${userId}`;
-    expect(streak?.current).toBe(1); // one activity day
+    const [streak] = await sql<{ longest: number }[]>`SELECT longest FROM streaks WHERE user_id = ${userId}`;
+    expect(streak?.longest).toBe(1); // one week trained, in May
 
     const [ach] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM user_achievements WHERE user_id = ${userId} AND code = 'first_workout'`;
     expect(ach?.n).toBe(1); // earned exactly once

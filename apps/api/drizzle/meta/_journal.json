@@ -2148,7 +2148,14 @@
       "idx": 306,
       "version": "7",
       "when": 1791072000307,
-      "tag": "0307_admin_passes",
+      "tag": "0307_rewards",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1791072000308,
+      "tag": "0308_admin_passes",
       "breakpoints": true
     }
   ]

@@ -20,12 +20,23 @@ export function gymWeeks(sql: SqlOrTx, gymId: string, today: string) {
       AND a.hours_status <> 'added_later' AND a.day <= ${today}::date`;
 }
 
+/** SQL: the membership `m` is one the gym has now; or, with `leftSince`, had at that moment or since, each person's newest once:
+ *  a board as it stood when a day ended, read later. */
+export function memberThen(sql: SqlOrTx, leftSince: Date | undefined) {
+  return leftSince === undefined
+    ? sql`m.removed_at IS NULL`
+    : sql`m.id = (
+        SELECT x.id FROM gym_members x
+        WHERE x.gym_id = m.gym_id AND x.user_id = m.user_id AND (x.removed_at IS NULL OR x.removed_at >= ${leftSince})
+        ORDER BY x.removed_at DESC NULLS FIRST LIMIT 1)`;
+}
+
 /** Each record held by exactly ONE live app member of the gym: (entry_id, user_id). */
-export function soloHolders(sql: SqlOrTx, gymId: string) {
+export function soloHolders(sql: SqlOrTx, gymId: string, leftSince?: Date) {
   return sql`
     SELECT m.entry_id, min(m.user_id::text)::uuid AS user_id
     FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active'
-    WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL AND m.entry_id IS NOT NULL
+    WHERE m.gym_id = ${gymId} AND ${memberThen(sql, leftSince)} AND m.entry_id IS NOT NULL
     GROUP BY m.entry_id
     HAVING count(*) = 1`;
 }
@@ -33,12 +44,12 @@ export function soloHolders(sql: SqlOrTx, gymId: string) {
 /** Every visit at the gym, with `owner_id`: the visit's `user_id`, or, when it has none,
  *  the one live app member holding its record (`gym_members.entry_id`). A record two live
  *  members hold (a household) gives its account-less visits to nobody. */
-export function visitsWithOwner(sql: SqlOrTx, gymId: string) {
+export function visitsWithOwner(sql: SqlOrTx, gymId: string, leftSince?: Date) {
   return sql`
     SELECT a.id, a.day, a.marked_at, a.method, a.hours_status, a.device_id, a.marked_by_user_id,
            coalesce(a.user_id, solo.user_id) AS owner_id
     FROM gym_attendance a
-    LEFT JOIN (${soloHolders(sql, gymId)}) solo ON a.user_id IS NULL AND solo.entry_id = a.entry_id
+    LEFT JOIN (${soloHolders(sql, gymId, leftSince)}) solo ON a.user_id IS NULL AND solo.entry_id = a.entry_id
     WHERE a.gym_id = ${gymId}`;
 }
 
@@ -53,16 +64,35 @@ export function removedVisitsWithOwner(sql: SqlOrTx, gymId: string) {
 }
 
 /** Every counted visit with its owner: (owner_id, day), up to and including `today`. */
-function countedVisits(sql: SqlOrTx, gymId: string, today: string) {
+function countedVisits(sql: SqlOrTx, gymId: string, today: string, leftSince?: Date) {
   return sql`
     SELECT v.owner_id, v.day
-    FROM (${visitsWithOwner(sql, gymId)}) v
+    FROM (${visitsWithOwner(sql, gymId, leftSince)}) v
     WHERE v.method IN ('pass','key_tag','staff') AND v.owner_id IS NOT NULL AND v.day <= ${today}::date`;
 }
 
 /** Each person's gym days: (owner_id, day), one row a day, up to and including `today`. */
-export function countedDays(sql: SqlOrTx, gymId: string, today: string) {
-  return sql`SELECT DISTINCT c.owner_id, c.day FROM (${countedVisits(sql, gymId, today)}) c`;
+export function countedDays(sql: SqlOrTx, gymId: string, today: string, leftSince?: Date) {
+  return sql`SELECT DISTINCT c.owner_id, c.day FROM (${countedVisits(sql, gymId, today, leftSince)}) c`;
+}
+
+/** How many days one person has visited, at any business, by the boards' own rule: the desk's scans and staff check-ins,
+ *  their own or their record's while they alone hold it. A business they have left is on no board of theirs, and the days
+ *  they came to it stay theirs, up to the day they left. */
+export async function personVisitDays(sql: SqlOrTx, userId: string): Promise<number> {
+  const rows = await sql<{ n: number }[]>`
+    SELECT count(DISTINCT v.day)::int AS n FROM (
+      SELECT a.day FROM gym_attendance a
+      WHERE a.user_id = ${userId} AND a.method IN ('pass','key_tag','staff')
+      UNION ALL
+      SELECT a.day FROM gym_members m
+      JOIN gym_attendance a ON a.gym_id = m.gym_id AND a.entry_id = m.entry_id
+      WHERE m.user_id = ${userId} AND (m.removed_at IS NULL OR a.day <= (m.removed_at AT TIME ZONE 'UTC')::date) AND a.user_id IS NULL AND a.method IN ('pass','key_tag','staff')
+        AND NOT EXISTS (
+          SELECT 1 FROM gym_members o JOIN users u ON u.id = o.user_id AND u.status = 'active'
+          WHERE o.gym_id = m.gym_id AND o.entry_id = m.entry_id AND o.removed_at IS NULL AND o.user_id <> m.user_id)
+    ) v`;
+  return rows[0]?.n ?? 0;
 }
 
 /** Each person's streak now and their gym weeks since `sinceWeek`: (owner_id, weeks,

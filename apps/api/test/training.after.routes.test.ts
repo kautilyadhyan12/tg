@@ -9,6 +9,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
+import { mondayOf } from "../src/modules/gamification/streak.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -42,6 +43,8 @@ const DAY_MS = 86_400_000;
 /** Ten in the morning UTC, `n` days before today. */
 const daysAgo = (n: number) => new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS - n * DAY_MS + 10 * 3_600_000);
 
+/** The week of a day, by its Monday. */
+const weekOfDay = (at: Date) => mondayOf(at.toISOString().slice(0, 10));
 /** A time zone in which it is about midday now, so that an hour ago is today whatever the hour here: in UTC a workout of 40
  *  minutes ago is yesterday's just after midnight. `Etc/GMT-5` is five hours AHEAD of UTC. */
 const middayZone = (): string => {
@@ -74,6 +77,7 @@ const workout = (startedAt: Date, sets: SavedSet[]) => ({
   platform: "android",
   appVersion: "1.0.0",
   sets,
+  trainedMs: 30 * 60_000,
 });
 
 d("after a workout: the summary and the effort stars (real Postgres)", () => {
@@ -188,17 +192,18 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
   });
 
   describe("the summary", () => {
-    it("a first workout: 50 for it and 50 for the First workout badge it unlocked, adding up to the whole total", async () => {
+    it("a first workout: 50 for it, 30 for its week and 50 for the badge it unlocked, adding up to the whole total", async () => {
       const a = await person();
       const id = await save(a, workout(daysAgo(1), [set(), set({ position: 1 })]));
       const got = await read(a, id);
       const kcal = (await sql<{ kcal_point: number }[]>`SELECT kcal_point FROM workouts WHERE id = ${id}`)[0]?.kcal_point;
       expect(got).toMatchObject({ workoutId: id, kcalPoint: kcal, weightKg: null, effort: null, records: [] });
-      expect(got.xp).toMatchObject({ earned: 100, forWorkout: 50, forForm: 0, forStreak: 0, forBadges: 50 });
+      expect(got.xp).toMatchObject({ earned: 130, forWorkout: 50, forForm: 0, forWeek: 30, forPerfectWeek: 0, forBadges: 50, unpaid: null });
+      expect(got.badges).toEqual(["first_workout"]);
       // Nothing before it: what this workout earned is the whole total, so the screen's +XP and its level agree.
       expect(got.xp.view.total).toBe(got.xp.earned);
-      // Done yesterday and read today: today does not count yet, so training today keeps the streak.
-      expect(got.streak).toEqual({ days: 1, today: false });
+      // Done yesterday: this week counts, but on a Monday, whose yesterday was last week.
+      expect(got.streak).toEqual({ weeks: 1, thisWeek: weekOfDay(daysAgo(1)) === weekOfDay(new Date()) });
     });
 
     it("round one L7: a meal's badge in the same moment, and a badge the next save earned, are never this workout's", async () => {
@@ -212,23 +217,25 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       await sql`INSERT INTO user_achievements (user_id, code, earned_at) VALUES (${a.id}, 'early_bird', ${new Date(secondAt.getTime() + 1)})`;
       const one = await read(a, first);
       // Only first_workout (bronze, 50) is the first save's; early_bird is the second's, first_meal a meal's.
-      expect(one.xp).toMatchObject({ forBadges: 50, earned: 100 });
-      expect((await read(a, second)).xp.forBadges).toBe(150);
+      expect(one.xp.forBadges).toBe(50);
+      expect(one.badges).toEqual(["first_workout"]);
+      expect((await read(a, second)).badges).toEqual(["early_bird"]);
     });
 
-    it("a workout done today counts today for the streak", async () => {
+    it("a workout done today makes this week count for the streak", async () => {
       const a = await person();
       await sql`UPDATE users SET timezone = ${middayZone()} WHERE id = ${a.id}`;
       const id = await save(a, workout(new Date(Date.now() - 40 * 60_000), [set()]));
-      expect((await read(a, id)).streak).toEqual({ days: 1, today: true });
+      expect((await read(a, id)).streak).toEqual({ weeks: 1, thisWeek: true });
     });
 
-    it("the next day: 10 more for the streak, and each new record with what it was", async () => {
+    it("a second workout in a week the first made count earns the workout alone, and each new record with what it was", async () => {
       const a = await person();
-      await save(a, workout(daysAgo(2), [set({ done: 5, weightGrams: 100_000 })]));
+      const thatWeek = Date.parse(`${weekOfDay(daysAgo(7))}T10:00:00Z`);
+      await save(a, workout(new Date(thatWeek), [set({ done: 5, weightGrams: 100_000 })]));
       const id = await save(
         a,
-        workout(daysAgo(1), [
+        workout(new Date(thatWeek + DAY_MS), [
           set({ position: 0, done: 8, weightGrams: 100_000 }),
           set({ position: 1, done: 5, weightGrams: 110_000 }),
           set({ position: 2, exercise: "plank", measuredIn: "time", target: 60, done: 45, weightGrams: null, durationMs: 45_000 }),
@@ -236,8 +243,8 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       );
       const before = (await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${a.id}`)[0]?.total_xp ?? 0;
       const got = await read(a, id);
-      expect(got.xp).toMatchObject({ earned: 60, forWorkout: 50, forForm: 0, forStreak: 10, forBadges: 0 });
-      expect(got.streak).toEqual({ days: 2, today: false });
+      expect(got.xp).toMatchObject({ earned: 50, forWorkout: 50, forForm: 0, forWeek: 0, forPerfectWeek: 0, forBadges: 0 });
+      expect(got.streak).toEqual({ weeks: 1, thisWeek: false });
       expect(before).toBeGreaterThan(0);
       const byKind = Object.fromEntries(got.records.map((r) => [`${r.exercise}:${r.kind}`, r]));
       expect(byKind["squat:heaviest"]).toMatchObject({ value: 110_000, position: 1, measuredIn: "reps" });
@@ -250,12 +257,28 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       expect(got.records.every((r) => r.exerciseName !== null)).toBe(true);
     });
 
-    it("a second workout the same day earns no second streak bonus", async () => {
+    it("the workout that reaches the planned days says so, once; a third in one day earns nothing and says why", async () => {
       const a = await person();
-      await save(a, workout(daysAgo(2), [set()]));
-      await save(a, workout(daysAgo(1), [set()]));
-      const later = await save(a, workout(new Date(daysAgo(1).getTime() + 3_600_000), [set()]));
-      expect((await read(a, later)).xp).toMatchObject({ earned: 50, forStreak: 0 });
+      await sql`INSERT INTO user_fitness_profiles (user_id, exercise_frequency) VALUES (${a.id}, 2)`;
+      const monday = Date.parse(`${weekOfDay(daysAgo(7))}T08:00:00Z`);
+      const at = (day: number, hour: number) => new Date(monday + day * DAY_MS + hour * 3_600_000);
+      const ids = [];
+      for (const when of [at(0, 0), at(2, 0), at(2, 2), at(2, 4)]) ids.push(await save(a, workout(when, [set()])));
+      const xp = await Promise.all(ids.map(async (id) => (await read(a, id)).xp));
+      expect(xp.map((x) => [x.forWorkout, x.forWeek, x.forPerfectWeek, x.unpaid])).toEqual([
+        [50, 30, 0, null], [50, 0, 100, null], [50, 0, 0, null], [0, 0, 0, "two_today"],
+      ]);
+      // Everything they were told, added up, is the whole total.
+      expect(xp.reduce((sum, x) => sum + x.earned, 0)).toBe(xp[3]?.view.total);
+    });
+
+    it("a workout under five minutes earns nothing, and says why", async () => {
+      const a = await person();
+      const started = daysAgo(1);
+      const id = await save(a, { ...workout(started, [set()]), trainedMs: 5 * 60_000 - 1 });
+      const got = await read(a, id);
+      expect(got.xp).toMatchObject({ earned: 0, forWorkout: 0, forWeek: 0, forBadges: 0, unpaid: "short", view: { total: 0 } });
+      expect([got.badges, got.streak]).toEqual([[], { weeks: 0, thisWeek: false }]);
     });
 
     it("the weight the calories are worked out at is the person's own", async () => {

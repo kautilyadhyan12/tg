@@ -17,7 +17,8 @@ const today = weekOf(new Date()).find((day) => day.today)?.key ?? "";
 const ok = (body: unknown) => (): Reply => ({ status: 200, body });
 
 const gamification = (more: object = {}) => ({
-  streak: { current: 12, longest: 20, lastActivityDate: today, freezesAvailable: 3 },
+  streak: { current: 12, longest: 20, freezesAvailable: 3, thisWeek: true, freezeLastWeek: false },
+  week: { trainingDays: 0, plannedDays: null, perfect: false },
   xp: { total: 1240, level: 7, xpInLevel: 240, xpForNext: 300, progressPct: 80, nextLevelAt: 1300 },
   achievements: [
     { code: "first_workout", earnedAt: "2026-10-01T10:00:00.000Z" },
@@ -115,18 +116,18 @@ async function openApp(routes: Record<string, Route>, ask?: Ask) {
 
 const label = (name: string) => screen.queryAllByLabelText(new RegExp(`^${name}`));
 
-describe("the worst thing: a 30-day streak never reads 0 while it loads (31h)", () => {
+describe("the worst thing: a 30-week streak never reads 0 while it loads (31h)", () => {
   it("while the streak is coming no 0 and no dash is shown, a soft bar is; once it comes, 30", async () => {
     let answer: (() => void) | null = null;
     const slow: Route = () =>
       new Promise<Reply>((done) => {
         answer = () => {
-          done({ status: 200, body: gamification({ streak: { current: 30, longest: 30, lastActivityDate: today, freezesAvailable: 2 } }) });
+          done({ status: 200, body: gamification({ streak: { current: 30, longest: 30, freezesAvailable: 2, thisWeek: true, freezeLastWeek: false } }) });
         };
       });
     await openApp({ ...trained, "/v1/gamification/me": slow });
     expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
-    const streak = screen.getByLabelText("day streak, loading");
+    const streak = screen.getByLabelText("week streak, loading");
     expect(within(streak).getByTestId("soft-bar")).toBeTruthy();
     expect(within(streak).queryByText("0")).toBeNull();
     expect(screen.queryByText("–")).toBeNull();
@@ -135,13 +136,13 @@ describe("the worst thing: a 30-day streak never reads 0 while it loads (31h)", 
       answer?.();
       await Promise.resolve();
     });
-    expect(await screen.findByLabelText("30 day streak")).toBeTruthy();
+    expect(await screen.findByLabelText("30 week streak")).toBeTruthy();
     expect(screen.getByLabelText("2 freezes left")).toBeTruthy();
   });
 
   it("somebody who has done nothing yet reads 0, never a dash or a soft bar", async () => {
     const none = {
-      "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, lastActivityDate: null, freezesAvailable: 0 }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
+      "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false }, week: { trainingDays: 0, plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
       "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
       "/v1/gamification/challenges": ok({ ...challenges, challenges: [challenge("train_days_3", "training_days", 3, 0)], xpThisWeek: 0 }),
       "/v1/workouts": ok(page([], false)),
@@ -152,7 +153,7 @@ describe("the worst thing: a 30-day streak never reads 0 while it loads (31h)", 
     await openApp(none);
     expect(await screen.findByText("Level 1 · 0/100 XP to Level 2")).toBeTruthy();
     expect(screen.getByLabelText("0 this week")).toBeTruthy();
-    expect(screen.getByLabelText("0 day streak")).toBeTruthy();
+    expect(screen.getByLabelText("0 week streak")).toBeTruthy();
     expect(screen.getByLabelText("0 freezes left")).toBeTruthy();
     expect(screen.getByText("0 of 7 days active")).toBeTruthy();
     expect(screen.getByLabelText("0 kcal burned")).toBeTruthy();
@@ -533,7 +534,7 @@ describe("the Dashboard, with the person's own numbers", () => {
     // number beside its own word.
     expect(await screen.findAllByText("Level 7 · 240/300 XP to Level 8")).toHaveLength(1);
     expect(label("2 this week")).toHaveLength(1);
-    expect(label("12 day streak")).toHaveLength(1);
+    expect(label("12 week streak")).toHaveLength(1);
     expect(label("3 freezes left")).toHaveLength(1);
     // This week: today ticked, one day of seven.
     expect(label("[A-Z][a-z]{2} \\d+, trained, today")).toHaveLength(1);
@@ -547,7 +548,7 @@ describe("the Dashboard, with the person's own numbers", () => {
     expect(screen.getByText("Paused in Safe mode")).toBeTruthy();
     expect(screen.queryByText("30 of 120")).toBeNull();
     // Badges, newest first; the rank is not on the phone yet and says so.
-    expect(screen.getByText("7-Day Streak")).toBeTruthy();
+    expect(screen.getByText("7-Week Streak")).toBeTruthy();
     expect(screen.getByText("First Workout")).toBeTruthy();
     // Somebody with no gym: no Your Rank box while the worldwide board waits.
     expect(screen.queryByText("Your Rank")).toBeNull();
@@ -704,7 +705,7 @@ describe("the Dashboard, with the person's own numbers", () => {
 
   it("a new person: true zeros, and words for what is not there yet", async () => {
     await openApp({
-      "/v1/gamification/me": ok(gamification({ achievements: [], streak: { current: 0, longest: 0, lastActivityDate: null, freezesAvailable: 1 }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 } })),
+      "/v1/gamification/me": ok(gamification({ achievements: [], streak: { current: 0, longest: 0, freezesAvailable: 1, thisWeek: false, freezeLastWeek: false }, week: { trainingDays: 0, plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 } })),
       "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
       "/v1/gamification/challenges": ok(challenges),
       "/v1/workouts": ok(page([], false)),
@@ -785,7 +786,7 @@ describe("a read that fails or is slow never shows a number it does not know", (
     // A read that failed is not on its way: still bars read as Couldn’t load, none breathing as Loading.
     expect(screen.getByLabelText("Time trained, couldn’t load")).toBeTruthy();
     expect(await screen.findByLabelText("Calories eaten, couldn’t load")).toBeTruthy();
-    expect(screen.getByLabelText("day streak, couldn’t load")).toBeTruthy();
+    expect(screen.getByLabelText("week streak, couldn’t load")).toBeTruthy();
     expect(screen.getAllByTestId("failed-bar").length).toBeGreaterThanOrEqual(8);
     await waitFor(() => {
       expect(screen.queryAllByTestId("soft-bar")).toHaveLength(0);
@@ -1083,7 +1084,7 @@ describe("the Dashboard's picture", () => {
 // two side by side. Today (43h) is the plate with its rows beside it, or under it where a phone is too narrow for both.
 describe("the Dashboard on a phone and on a tablet", () => {
   const nothingYet = {
-    "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, lastActivityDate: null, freezesAvailable: 0 }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
+    "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false }, week: { trainingDays: 0, plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
     "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
     "/v1/gamification/challenges": ok({ ...challenges, challenges: [challenge("train_days_3", "training_days", 3, 0)], xpThisWeek: 0 }),
     "/v1/workouts": ok(page([], false)),
