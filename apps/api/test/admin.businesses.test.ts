@@ -568,7 +568,8 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const besideAside = await onTrial({ name: "A14d Kind trial with a payment set aside" });
     await addPlan(besideAside.gym, aside);
     const cases: { gym: Gym; plan: AdminBusiness["plan"]; give: AdminBusiness["give"] }[] = [
-      { gym: closed.gym, plan: { kind: "closed" }, give: null },
+      // Closed (14b), it is still said where its plan stands, and nothing is given to it.
+      { gym: closed.gym, plan: { kind: "trial", lastDay: dayIn("America/Chicago", 15) }, give: null },
       { gym: besideAside.gym, plan: { kind: "trial", lastDay: dayIn("America/Chicago", 15) }, give: "days" },
       { gym: await withPlan({ provider: "pilot" }, "A14d Kind given by hand"), plan: { kind: "trial", lastDay: null }, give: null },
       { gym: await withPlan({ provider_ref: "a14d_k1", current_period_end: soon }, "A14d Kind paying"), plan: { kind: "paying", state: "renews", on: day }, give: null },
@@ -591,7 +592,7 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     expect(rows.length).toBe(cases.length);
     for (const kind of ["trial", "paying", "test", "ended", "none", "closed"] as const) {
       const filtered = await list(`${encodeURIComponent(" Kind")}&plan=${kind}`);
-      expect({ kind, ids: filtered.map((b) => b.id) }).toEqual({ kind, ids: rows.filter((b) => b.plan.kind === kind).map((b) => b.id) });
+      expect({ kind, ids: filtered.map((b) => b.id) }).toEqual({ kind, ids: rows.filter((b) => (b.closure === null ? b.plan.kind : "closed") === kind).map((b) => b.id) });
     }
     expect((await asAdmin({ url: "/v1/admin/businesses?plan=rich" })).statusCode).toBe(400);
     // Each count moves by exactly the business that changed, in one moment of the database that nothing else can move.

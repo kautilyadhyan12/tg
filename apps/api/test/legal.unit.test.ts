@@ -30,6 +30,9 @@ import {
   GYM_NEVER_SEES,
   GYM_SEES_IF_YOU_ALLOW,
   adminBusinessesResponseSchema,
+  adminCloseResponseSchema,
+  adminLooksResponseSchema,
+  adminOpenResponseSchema,
   adminChangesResponseSchema,
   adminCodeResponseSchema,
   adminCodesResponseSchema,
@@ -670,7 +673,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
     // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
     // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
-    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-30", hash: "f0a9c0235e259227" });
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-30", hash: "72a5a00e7449c505" });
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
@@ -702,11 +705,13 @@ describe("what the rewrite added is the code's own (15b)", () => {
     const sent = [
       adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema, adminChangesResponseSchema,
       adminBusinessesResponseSchema, adminTrialDayResponseSchema, adminCodesResponseSchema, adminCodeResponseSchema, adminMakeCodesResponseSchema, adminSecondTrialResponseSchema,
+      adminCloseResponseSchema, adminOpenResponseSchema, adminLooksResponseSchema,
     ].flatMap((s) => fields(s, ""));
     const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
     const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
     const plan = "Subscription or plan information.";
     const blocked = "Whether KWAZO has blocked the account, with the date, the reason, and KWAZO's own note.";
+    const closed = "Whether KWAZO has closed a business they own, with the date, the reason, and KWAZO's own note.";
     // Each field, and the line of 8.5 that names it; null for what says nothing about a person (lists, pages, a day's totals).
     const LINE: Record<string, string | null> = {
       changes: null, "changes.kind": null, "changes.id": null, "changes.at": null, "changes.business": null, "changes.person": null,
@@ -730,7 +735,15 @@ describe("what the rewrite added is the code's own (15b)", () => {
       "days.costMicro": "The cost to KWAZO of each user's meal scans and route plans.",
       "people.costMicro": "The cost to KWAZO of each user's meal scans and route plans.",
     };
-    const lineOf = (field: string): string | null | undefined => {
+    const lineOf = (whole: string): string | null | undefined => {
+      // 14b: a "have a look" warning names a business and the older ones it is like, with the row of the list it is about.
+      const field = whole.replace(/^looks\.business/, "business");
+      if (/^looks(?:\.(?:gymId|name|city|trialStartedOn|clues(?:\.(?:kind|gymId|name|plan))?))?$/.test(field)) return null;
+      if (field === "looks.ownerEmail") return "Email address.";
+      if (/^(?:took|total|emailed|plan)$/.test(field) || field === "owners") return null;
+      if (/^business(?:es)?\.closure(?:\.(?:at|reason|note|told|canOpen|planCarriesOn))?$/.test(field)) return closed;
+      if (/^business(?:es)?\.owners$/.test(field)) return "Name.";
+      if (/^business(?:es)?\.ownersEmailed$/.test(field)) return "Email address.";
       if (Object.hasOwn(LINE, field)) return LINE[field];
       if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit))?$/.test(field)) return usage;
       if (/^people\.(?:own(?:\.(?:interval|from|status|renews|periodEnd|test))?)$/.test(field)) return plan;

@@ -4,27 +4,28 @@
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import type { AdminBusinessKind } from "@app/shared";
 import { GRACE_EXPIRED } from "../billing/repo.js";
+import { CANCEL_LEAD_MS } from "../billing/service.js";
 import { insertFreeTrial, lockOrgRow, trialPlanFor } from "../orgs/repo.js";
 import { likeLiteral } from "./repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
-/** Every business with its kind and its plan's facts: `live` is its one live plan, `past` what its ended plans and trials
+/** Every business with where its plan stands and its plan's facts: `live` is its one live plan, `past` what its ended plans and trials
  *  say (a payment set aside was never its plan: it has neither a trial's end nor a payment). A payment in a provider's test
  *  mode took no money, so it is never "paying" and never "paid". */
 const classified = (sql: SqlOrTx): PendingQuery<Row[]> => sql`
   SELECT g.id, g.name, g.city, g.timezone, g.created_at, g.owner_user_id,
-         live.status, live.trial_ends_at, live.current_period_end, live.cancel_at_period_end,
+         live.id AS live_id, live.status, live.trial_ends_at, live.current_period_end, live.cancel_at_period_end, live.cancel_sent_at, live.handed_over_at,
          past.ended_at, COALESCE(past.paid, false) AS paid, COALESCE(past.owes, false) AS owes,
-         CASE WHEN g.status <> 'active' THEN 'closed'
-              WHEN live.id IS NOT NULL AND live.provider IN ('none','pilot') THEN 'trial'
+         g.status <> 'active' AS closed, g.archived_at,
+         CASE WHEN live.id IS NOT NULL AND live.provider IN ('none','pilot') THEN 'trial'
               WHEN live.id IS NOT NULL AND live.sandbox THEN 'test'
               WHEN live.id IS NOT NULL THEN 'paying'
               WHEN past.had THEN 'ended'
-              ELSE 'none' END AS kind
+              ELSE 'none' END AS stands
   FROM gyms g
   LEFT JOIN LATERAL (
-    SELECT s.id, s.status, s.provider, s.sandbox, s.trial_ends_at, s.current_period_end, s.cancel_at_period_end
+    SELECT s.id, s.status, s.provider, s.sandbox, s.trial_ends_at, s.current_period_end, s.cancel_at_period_end, s.cancel_sent_at, s.handed_over_at
     FROM subscriptions s
     WHERE s.owner_type = 'gym' AND s.owner_id = g.id AND s.status IN ('trialing','active','past_due')
     LIMIT 1
@@ -38,17 +39,34 @@ const classified = (sql: SqlOrTx): PendingQuery<Row[]> => sql`
     WHERE live.id IS NULL AND s.owner_type = 'gym' AND s.owner_id = g.id AND (s.trial_ends_at IS NOT NULL OR s.paid_at IS NOT NULL)
   ) past ON true`;
 
+/** The one kind a business of `classified` is counted and filtered as: closed (14b), whatever its plan. */
+const kindOf = (sql: SqlOrTx): PendingQuery<Row[]> => sql`CASE WHEN b.closed THEN 'closed' ELSE b.stands END`;
+
 export interface BusinessRow {
   id: string;
   name: string;
   city: string | null;
+  /** Null: the owner's account was deleted. */
+  owner_id: string | null;
   owner_name: string | null;
   owner_email: string | null;
   created_at: Date;
   /** The sign-up instant in whole microseconds, for the next page's cursor. */
   created_us: string;
   members: number;
-  kind: AdminBusinessKind;
+  /** Where its plan stands, whether or not the business is closed. */
+  stands: Exclude<AdminBusinessKind, "closed">;
+  closed: boolean;
+  /** The closing (14b), and null while it is open; the reason and note are empty for one closed before they were kept. */
+  closed_at: Date | null;
+  close_reason: string | null;
+  close_note: string | null;
+  close_told: boolean;
+  /** Opened now, the plan the closing set to end would carry on. */
+  carries_on: boolean;
+  /** Everybody with the owner role, and how many of them can be emailed. */
+  owners: string[];
+  owners_emailed: number;
   /** The live plan's, and null without one. Days are the business's own, in its time zone. */
   status: "trialing" | "active" | "past_due" | null;
   trial_day: string | null;
@@ -64,15 +82,15 @@ export interface BusinessRow {
  *  businesses are picked first, and only theirs are counted for members. */
 export async function listBusinesses(
   sql: SqlOrTx,
-  opts: { search: string | null; kind: AdminBusinessKind | null; only: string | null; after: { us: string; id: string } | null; limit: number; now: Date },
+  opts: { search: string | null; kind: AdminBusinessKind | null; only: readonly string[] | null; after: { us: string; id: string } | null; limit: number; now: Date },
 ): Promise<BusinessRow[]> {
   const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
   return await sql<BusinessRow[]>`
     WITH b AS (${classified(sql)}), page AS (
-      SELECT b.*, u.display_name AS owner_name, u.email::text AS owner_email
+      SELECT b.*, u.id AS owner_id, u.display_name AS owner_name, u.email::text AS owner_email
       FROM b LEFT JOIN users u ON u.id = b.owner_user_id AND u.status = 'active'
-      WHERE (${opts.only}::uuid IS NULL OR b.id = ${opts.only}::uuid)
-        AND (${opts.kind}::text IS NULL OR b.kind = ${opts.kind}::text)
+      WHERE (${opts.only === null ? null : [...opts.only]}::uuid[] IS NULL OR b.id = ANY(${opts.only === null ? null : [...opts.only]}::uuid[]))
+        AND (${opts.kind}::text IS NULL OR ${kindOf(sql)} = ${opts.kind}::text)
         AND (${pattern}::text IS NULL OR b.name ILIKE ${pattern} ESCAPE '\\' OR b.city ILIKE ${pattern} ESCAPE '\\'
              OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
         AND (${opts.after?.us ?? null}::bigint IS NULL
@@ -80,20 +98,30 @@ export async function listBusinesses(
       ORDER BY b.created_at DESC, b.id DESC
       LIMIT ${opts.limit}
     )
-    SELECT p.id, p.name, p.city, p.owner_name, p.owner_email, p.created_at, p.kind, p.status, p.cancel_at_period_end, p.paid, p.owes,
+    SELECT p.id, p.name, p.city, p.owner_id, p.owner_name, p.owner_email, p.created_at, p.stands, p.closed, p.status, p.cancel_at_period_end, p.paid, p.owes,
+           CASE WHEN p.closed THEN COALESCE(c.closed_at, p.archived_at, p.created_at) END AS closed_at,
+           c.reason AS close_reason, c.note AS close_note, c.told_at IS NOT NULL AS close_told,
+           -- As opening again would find it (billing/closureRepo.ts): the plan that closing stopped, its cancel not yet out of our hands.
+           (c.stopped_subscription_id IS NOT NULL AND c.stopped_subscription_id = p.live_id AND p.status IN ('trialing','active') AND p.handed_over_at IS NULL
+             AND p.cancel_sent_at IS NULL AND p.current_period_end > ${opts.now}::timestamptz + ${CANCEL_LEAD_MS} * interval '1 millisecond') IS TRUE AS carries_on,
+           COALESCE((SELECT array_agg(COALESCE(NULLIF(btrim(o.display_name), ''), o.email::text, 'An owner with no name') ORDER BY st.created_at, o.id)
+             FROM gym_staff st JOIN users o ON o.id = st.user_id AND o.status = 'active' WHERE st.gym_id = p.id AND st.role = 'owner'), '{}') AS owners,
+           (SELECT count(*)::int FROM gym_staff st JOIN users o ON o.id = st.user_id AND o.status = 'active' AND o.email IS NOT NULL
+             WHERE st.gym_id = p.id AND st.role = 'owner'
+               AND EXISTS (SELECT 1 FROM one_time_tokens t WHERE t.user_id = o.id AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL)) AS owners_emailed,
            ((extract(epoch FROM p.created_at) * 1000000)::bigint)::text AS created_us,
            (SELECT count(*)::int FROM gym_members m WHERE m.gym_id = p.id AND m.removed_at IS NULL) AS members,
            (p.trial_ends_at AT TIME ZONE p.timezone)::date::text AS trial_day,
            (p.current_period_end AT TIME ZONE p.timezone)::date::text AS period_day,
            (p.ended_at AT TIME ZONE p.timezone)::date::text AS ended_day,
            (${opts.now}::timestamptz AT TIME ZONE p.timezone)::date::text AS today
-    FROM page p
+    FROM page p LEFT JOIN admin_closures c ON c.gym_id = p.id AND c.opened_at IS NULL AND p.closed
     ORDER BY p.created_at DESC, p.id DESC`;
 }
 
 /** How many businesses there are of each kind. */
 export async function countBusinesses(sql: SqlOrTx): Promise<Map<AdminBusinessKind, number>> {
-  const rows = await sql<{ kind: AdminBusinessKind; n: number }[]>`SELECT b.kind, count(*)::int AS n FROM (${classified(sql)}) b GROUP BY b.kind`;
+  const rows = await sql<{ kind: AdminBusinessKind; n: number }[]>`SELECT ${kindOf(sql)} AS kind, count(*)::int AS n FROM (${classified(sql)}) b GROUP BY 1`;
   return new Map(rows.map((r) => [r.kind, r.n]));
 }
 

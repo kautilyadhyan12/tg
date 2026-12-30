@@ -5,10 +5,12 @@ import type { Sql } from "postgres";
 import {
   ADMIN_TRIAL_DAYS_MOST,
   type AdminBusiness,
+  type AdminBusinessKind,
   type AdminBusinessesQuery,
   type AdminBusinessesResponse,
   type AdminBusinessesSummary,
   type AdminBusinessPlan,
+  closeReasonSchema,
   type AdminTrialDayRequest,
 } from "@app/shared";
 import { AdminRefusal } from "./refusal.js";
@@ -31,21 +33,20 @@ function paidState(row: repo.BusinessRow): "renews" | "ends" | "failed" | "start
 }
 
 function planOf(row: repo.BusinessRow): AdminBusinessPlan {
-  switch (row.kind) {
+  switch (row.stands) {
     case "trial":
       return { kind: "trial", lastDay: row.status === "trialing" ? row.trial_day : null };
     case "paying":
     case "test":
-      return { kind: row.kind, state: paidState(row), on: row.period_day };
+      return { kind: row.stands, state: paidState(row), on: row.period_day };
     case "ended":
       return { kind: "ended", on: row.ended_day, paid: row.owes ? "owes" : row.paid ? "before" : "never" };
     case "none":
-    case "closed":
-      return { kind: row.kind };
+      return { kind: "none" };
   }
 }
 
-function businessOf(row: repo.BusinessRow): AdminBusiness {
+export function businessOf(row: repo.BusinessRow): AdminBusiness {
   const plan = planOf(row);
   return {
     id: row.id,
@@ -56,7 +57,21 @@ function businessOf(row: repo.BusinessRow): AdminBusiness {
     signedUpAt: row.created_at.toISOString(),
     members: row.members,
     plan,
-    give: plan.kind === "trial" && plan.lastDay !== null ? "days" : plan.kind === "ended" && plan.paid === "never" ? "again" : null,
+    owners: row.owners,
+    ownersEmailed: row.owners_emailed,
+    closure:
+      row.closed_at === null
+        ? null
+        : {
+            at: row.closed_at.toISOString(),
+            reason: row.close_reason === null ? null : closeReasonSchema.parse(row.close_reason),
+            note: row.close_note ?? "",
+            told: row.close_told,
+            canOpen: row.owner_id !== null,
+            planCarriesOn: row.carries_on,
+          },
+    // Nothing is given to a closed business: Kd opens it again first.
+    give: row.closed ? null : plan.kind === "trial" && plan.lastDay !== null ? "days" : plan.kind === "ended" && plan.paid === "never" ? "again" : null,
     today: row.today,
   };
 }
@@ -75,9 +90,15 @@ export async function listBusinesses(deps: BusinessesDeps, query: AdminBusinesse
   return { businesses: page.map(businessOf), next: rows.length > BUSINESSES_PAGE && last !== undefined ? cursorOf(last) : null };
 }
 
+/** One business as the list shows it; null where there is none. */
+export async function businessRow(deps: Pick<BusinessesDeps, "sql" | "now">, gymId: string): Promise<AdminBusiness | null> {
+  const row = (await repo.listBusinesses(deps.sql, { search: null, kind: null, only: [gymId], after: null, limit: 1, now: deps.now() }))[0];
+  return row === undefined ? null : businessOf(row);
+}
+
 export async function businessesSummary(deps: Pick<BusinessesDeps, "sql" | "now">): Promise<AdminBusinessesSummary> {
   const [counts, codesUnused] = await Promise.all([repo.countBusinesses(deps.sql), countUnused(deps.sql, deps.now())]);
-  const of = (kind: repo.BusinessRow["kind"]): number => counts.get(kind) ?? 0;
+  const of = (kind: AdminBusinessKind): number => counts.get(kind) ?? 0;
   const kinds = { trial: of("trial"), paying: of("paying"), test: of("test"), ended: of("ended"), none: of("none"), closed: of("closed") };
   return { everyone: Object.values(kinds).reduce((a, b) => a + b, 0), ...kinds, codesUnused };
 }
@@ -106,8 +127,8 @@ export async function setTrialDay(deps: BusinessesDeps, adminId: string, gymId: 
     case "no_plan":
       throw new AdminRefusal(409, "no_plan_for_currency", "There are no plans in this business's currency, so its free trial can't start. Nothing was changed.");
   }
-  const row = (await repo.listBusinesses(deps.sql, { search: null, kind: null, only: gymId, after: null, limit: 1, now }))[0];
-  if (row === undefined) throw new Error("the business just changed is not in the list");
+  const business = await businessRow(deps, gymId);
+  if (business === null) throw new Error("the business just changed is not in the list");
   deps.log.info({ event: "admin.trial_day_set", gymId, lastDay: body.lastDay }, "a business's free trial was given a new last day");
-  return businessOf(row);
+  return business;
 }

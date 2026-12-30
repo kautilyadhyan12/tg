@@ -1,0 +1,105 @@
+// A CLOSED BUSINESS IS NOT CHARGED (ROADMAP Stage 2 item 14b; Kd, 2026-12-30, rulings/2026-12-30-14b.md): the plan it pays us for, at
+// Paddle or Razorpay, takes no more payments from the moment Kd closes it. The month already paid runs out, nothing is refunded for
+// it, and a payment taken after that moment goes back. Opened again before that month ends, the plan carries on as it was.
+//
+// The press asks the company at once; when it does not answer, the worker asks every minute until it does. Each step reads the
+// company's own record first, so asking twice changes nothing.
+import { OrgsError } from "../orgs/service.js";
+import * as repo from "./closureRepo.js";
+import type { PayProvider } from "./repo.js";
+import {
+  applyPaddleSubscription,
+  closeSuperseded,
+  endGymStrandedSizes,
+  endOverdueRazorpay,
+  keepLivePlan,
+  sendDueRazorpayCancels,
+  stopAtPaddle,
+  type BillingDeps,
+} from "./service.js";
+
+/** One business's fault is its own: told to us, and asked again the next minute, while the others go on. */
+async function onItsOwn<T>(deps: BillingDeps, gymId: string, act: () => Promise<T>): Promise<T | null> {
+  try {
+    return await act();
+  } catch (err) {
+    deps.log.error({ event: "billing.closed_plan_failed", gymId, errName: err instanceof Error ? err.name : typeof err }, "a closed business's plan could not be acted on; asking again");
+    deps.report?.(err instanceof Error ? err : new Error("A closed business's plan could not be acted on: find it in the log as billing.closed_plan_failed."));
+    return null;
+  }
+}
+
+/** One plan of a closed business stopped, and whether its company now says so. */
+async function stopPlan(deps: BillingDeps, plan: repo.ClosedPlan): Promise<boolean> {
+  const { gymId, rowId, subscriptionRef, closedAt } = plan;
+  if (plan.provider === "paddle") {
+    return await stopAtPaddle(deps, { gymId, subscriptionRef, since: closedAt, why: "closed" }, async () => {
+      // Opened again while Paddle was asked: its cancel is taken back.
+      if (!(await repo.planStopped(deps.sql, { gymId, rowId }))) await carryOnPlans(deps, { gymId, provider: "paddle" });
+    });
+  }
+  const razorpay = deps.razorpay ?? null;
+  if (razorpay === null) return false;
+  if (!plan.overdue) {
+    // Ours alone to say until the hours before the month's end, when the worker sends it.
+    await repo.planSetToEnd(deps.sql, { gymId, rowId });
+    return true;
+  }
+  if (!(await endOverdueRazorpay(deps, razorpay, { gymId, userId: null, rowId, subscriptionRef, since: closedAt }))) return false;
+  await repo.overdueSettled(deps.sql, { gymId, rowId });
+  return true;
+}
+
+/** The worker's minute: every closed business's plan that could still be charged. How many were stopped. */
+export async function stopClosedPlans(deps: BillingDeps, only: { provider?: PayProvider; gymId?: string } = {}): Promise<number> {
+  let stopped = 0;
+  for (const plan of await repo.closedPlansToStop(deps.sql, { provider: only.provider ?? null, gymId: only.gymId ?? null, limit: 50 })) {
+    if ((await onItsOwn(deps, plan.gymId, () => stopPlan(deps, plan))) === true) stopped += 1;
+  }
+  return stopped;
+}
+
+/** What the press on Close does at the payment companies, once the closing is written: `windows` are the payment windows it
+ *  closed. "waiting": a company has not confirmed yet, and the worker goes on asking. */
+export async function stopPlanOfClosed(deps: BillingDeps, input: { gymId: string; hadPlan: boolean; windows: readonly { provider: PayProvider; ref: string }[] }): Promise<"none" | "stopped" | "waiting"> {
+  await closeSuperseded(deps, input.windows);
+  const due = await repo.closedPlansToStop(deps.sql, { provider: null, gymId: input.gymId, limit: 10 });
+  for (const plan of due) await stopPlan(deps, plan);
+  if (input.hadPlan) {
+    // Through Razorpay: a month that ends within hours is told now, and a smaller size waiting for the next month goes with it.
+    await sendDueRazorpayCancels(deps, input.gymId);
+    await endGymStrandedSizes(deps, input.gymId);
+  }
+  if (due.length === 0) return input.hadPlan ? "stopped" : "none";
+  return (await repo.closedPlansToStop(deps.sql, { provider: null, gymId: input.gymId, limit: 1 })).length === 0 ? "stopped" : "waiting";
+}
+
+/** The plan carries on where it can: refused for good where its month is over or about to be, which is "ends". */
+async function carryOn(deps: BillingDeps, plan: repo.PlanToCarryOn): Promise<"carries_on" | "ends" | "waiting"> {
+  if (!plan.running) {
+    await repo.carriedOn(deps.sql, plan.closureId);
+    return "ends";
+  }
+  // Paddle's own record first: the closing's cancel may have reached it with its answer lost.
+  if (plan.provider === "paddle" && (await applyPaddleSubscription(deps, plan.subscriptionRef, false)) === "retry") return "waiting";
+  try {
+    await keepLivePlan(deps, { gymId: plan.gymId, userId: null }, plan.timezone);
+  } catch (err) {
+    if (!(err instanceof OrgsError)) throw err;
+    if (err.code === "payments_unavailable" || err.code === "org_archived") return "waiting";
+    deps.log.warn({ event: "billing.closed_plan_not_kept", gymId: plan.gymId, code: err.code }, "the plan of a business opened again could not carry on");
+    await repo.carriedOn(deps.sql, plan.closureId);
+    return "ends";
+  }
+  await repo.carriedOn(deps.sql, plan.closureId);
+  return "carries_on";
+}
+
+/** What Open again does at the payment company; the worker's minute does it for every business still waiting. */
+export async function carryOnPlans(deps: BillingDeps, only: { provider?: PayProvider; gymId?: string } = {}): Promise<("carries_on" | "ends" | "waiting")[]> {
+  const done: ("carries_on" | "ends" | "waiting")[] = [];
+  for (const plan of await repo.plansToCarryOn(deps.sql, { provider: only.provider ?? null, gymId: only.gymId ?? null, limit: 50 })) {
+    done.push((await onItsOwn(deps, plan.gymId, () => carryOn(deps, plan))) ?? "waiting");
+  }
+  return done;
+}

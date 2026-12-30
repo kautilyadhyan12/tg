@@ -5,6 +5,9 @@ import { timeZoneNameSchema } from "./appMinutes.js";
 import { calendarDaySchema } from "./plan.js";
 import { GYM_TRIAL_DAYS } from "./orgs.js";
 import { adminPeopleCursorSchema, adminTextSchema } from "./admin.js";
+import { CLOSE_NOTE_MOST, closeReasonSchema } from "./businessClosure.js";
+
+const howMany = z.number().int().nonnegative();
 
 /** The furthest ahead a free trial's last day or a code's last day can be set: a guard against a typing slip. */
 export const ADMIN_TRIAL_DAYS_MOST = 365;
@@ -28,9 +31,16 @@ export const adminBusinessPlanSchema = z.discriminatedUnion("kind", [
   /** `never`: it never paid us. `before`: it did. `owes`: its payment failed and its provider still tries it. */
   z.object({ kind: z.literal("ended"), on: calendarDaySchema.nullable(), paid: z.enum(["never", "before", "owes"]) }).strict(),
   z.object({ kind: z.literal("none") }).strict(),
-  z.object({ kind: z.literal("closed") }).strict(),
 ]);
 export type AdminBusinessPlan = z.infer<typeof adminBusinessPlanSchema>;
+
+/** A closed business (14b): when Kd closed it, the reason its owners were told (null: closed before reasons were kept), his own
+ *  note, whether every owner who can be emailed has been, whether it can be opened again (not once its owner has deleted their
+ *  account), and whether the plan it pays us for would then carry on, its paid month not yet over. */
+export const adminClosureSchema = z
+  .object({ at: z.iso.datetime(), reason: closeReasonSchema.nullable(), note: z.string(), told: z.boolean(), canOpen: z.boolean(), planCarriesOn: z.boolean() })
+  .strict();
+export type AdminClosure = z.infer<typeof adminClosureSchema>;
 
 export const adminBusinessSchema = z
   .object({
@@ -44,6 +54,11 @@ export const adminBusinessSchema = z
     /** Everybody in its app, its owner and staff included, as its own page counts them. */
     members: z.number().int().nonnegative(),
     plan: adminBusinessPlanSchema,
+    /** Everybody who holds the owner role, by name, and how many of them have an address they proved, so can be emailed. */
+    owners: z.array(z.string()),
+    ownersEmailed: z.number().int().nonnegative(),
+    /** Set while it is closed; `plan` is then the plan it goes back to. */
+    closure: adminClosureSchema.nullable(),
     /** What Kd may do to its free trial: move its last day, start it again (it ended and never paid), or nothing. */
     give: z.enum(["days", "again"]).nullable(),
     /** The business's own today, which the last day is picked from. */
@@ -64,7 +79,6 @@ export type AdminBusinessesQuery = z.infer<typeof adminBusinessesQuerySchema>;
 export const adminBusinessesResponseSchema = z.object({ businesses: z.array(adminBusinessSchema), next: adminPeopleCursorSchema.nullable() }).strict();
 export type AdminBusinessesResponse = z.infer<typeof adminBusinessesResponseSchema>;
 
-const howMany = z.number().int().nonnegative();
 /** How many businesses there are of each kind, which add up to `everyone`; and how many free trial codes can still be used. */
 export const adminBusinessesSummarySchema = z
   .object({ everyone: howMany, trial: howMany, paying: howMany, test: howMany, ended: howMany, none: howMany, closed: howMany, codesUnused: howMany })
@@ -77,6 +91,54 @@ export const adminTrialDayRequestSchema = z.object({ lastDay: calendarDaySchema,
 export type AdminTrialDayRequest = z.infer<typeof adminTrialDayRequestSchema>;
 export const adminTrialDayResponseSchema = z.object({ business: adminBusinessSchema }).strict();
 export type AdminTrialDayResponse = z.infer<typeof adminTrialDayResponseSchema>;
+
+// ── Close a business and open it again (14b) ─────────────────────────────────
+
+/** Close: the reason its owners are told, and a note only Kd sees. */
+export const adminCloseRequestSchema = z.object({ reason: closeReasonSchema, note: adminTextSchema.trim().max(CLOSE_NOTE_MOST) }).strict();
+export type AdminCloseRequest = z.infer<typeof adminCloseRequestSchema>;
+/** The business as it now stands; whether this press closed it (`took`; false where it was closed already); the owners who can be
+ *  emailed and those the email has reached; and its plan with Paddle or Razorpay: none to stop, stopped, or not confirmed yet, when
+ *  the server goes on asking every minute. */
+export const adminCloseResponseSchema = z
+  .object({ business: adminBusinessSchema, took: z.boolean(), owners: howMany, emailed: howMany, plan: z.enum(["none", "stopped", "waiting"]) })
+  .strict();
+export type AdminCloseResponse = z.infer<typeof adminCloseResponseSchema>;
+/** Opened again. `plan`: the plan the closing had set to end carries on, still ends (too close to its end, or over), is not
+ *  confirmed yet, or there was none to take back. */
+export const adminOpenResponseSchema = z.object({ business: adminBusinessSchema, took: z.boolean(), plan: z.enum(["none", "carries_on", "ends", "waiting"]) }).strict();
+export type AdminOpenResponse = z.infer<typeof adminOpenResponseSchema>;
+
+// ── Have a look (14b): free trials that may be an older business opening again ──
+
+/** At most this many are sent at once, newest free trial first; clearing one brings the next. */
+export const ADMIN_LOOKS_SHOWN = 50;
+/** Most of its first people came from there · the same address · the same city and a similar name. */
+export const adminClueKindSchema = z.enum(["first_people", "address", "name_city"]);
+const adminClueRef = { kind: adminClueKindSchema, gymId: z.uuid() };
+export const adminLookSchema = z
+  .object({
+    gymId: z.uuid(),
+    name: z.string(),
+    city: z.string().nullable(),
+    /** Whoever started the free trial; null where their account is gone. */
+    ownerEmail: z.string().nullable(),
+    /** The day it started, the business's own. */
+    trialStartedOn: calendarDaySchema,
+    /** The other business each clue names (null: gone since), and where it stands: it has paid, is on a free trial, had one that
+     *  ended with nothing paid, or never started. */
+    clues: z.array(z.object({ ...adminClueRef, name: z.string().nullable(), plan: z.enum(["paid", "trial", "trial_ended", "none"]) }).strict()).min(1),
+    /** The business as the list below shows it, for its Close box. */
+    business: adminBusinessSchema,
+  })
+  .strict();
+export type AdminLook = z.infer<typeof adminLookSchema>;
+export const adminLooksResponseSchema = z.object({ looks: z.array(adminLookSchema).max(ADMIN_LOOKS_SHOWN), total: howMany }).strict();
+export type AdminLooksResponse = z.infer<typeof adminLooksResponseSchema>;
+/** Clear one: the clues the page showed, so a clue found since is still shown. */
+export const adminClearLookRequestSchema = z.object({ clues: z.array(z.object(adminClueRef).strict()).min(1).max(500) }).strict();
+export type AdminClearLookRequest = z.infer<typeof adminClearLookRequestSchema>;
+export const adminClearLookResponseSchema = z.object({ cleared: z.literal(true) }).strict();
 
 // ── Free trial codes ─────────────────────────────────────────────────────────
 

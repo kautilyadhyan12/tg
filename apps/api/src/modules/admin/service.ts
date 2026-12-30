@@ -7,6 +7,7 @@ import {
   ADMIN_CHANGES_PAGE,
   authEmailSchema,
   blockReasonSchema,
+  closeReasonSchema,
   type AdminChange,
   type AdminChangesResponse,
   type AdminDayResponse,
@@ -123,6 +124,11 @@ function changeOf(row: repo.ChangeRow): AdminChange {
       return { ...base, kind, person: row.person };
     case "sign_in_unblocked":
       return { ...base, kind };
+    case "business_closed":
+      return { ...base, kind, business: row.business, reason: row.close_reason === null ? null : closeReasonSchema.parse(row.close_reason), note: row.close_note ?? "" };
+    case "business_opened":
+    case "look_cleared":
+      return { ...base, kind, business: row.business };
     case "code_cancelled":
       return { ...base, kind, firstLetters: row.code_letters, note: row.code_note ?? "" };
   }

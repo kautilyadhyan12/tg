@@ -459,6 +459,24 @@ d("check-in meets bookings (real Postgres, two api instances)", { timeout: T }, 
     expect((await seen(gym, before, spin)).mine?.status).toBe("booked");
   });
 
+  it("while Kd has the business closed nobody is called a no-show for a class they could neither come to nor cancel (14b)", async () => {
+    clock = T0;
+    const gym = await makeGym("Shut Gym");
+    const start = T0 + 3 * HOUR;
+    const end = start + LENGTH;
+    const spin = await classAt(gym, start);
+    const [came, missed] = await Promise.all(["Came Cy", "Missed Mo"].map((name) => member(gym, name)));
+    if (came === undefined || missed === undefined) throw new Error("no members");
+    for (const who of [came, missed]) await book(gym, who, spin);
+    await visitAt(gym, came, start - 10 * MIN);
+    await sql`UPDATE gyms SET status = 'archived' WHERE id = ${gym.id}`;
+    expect(await run(end + 20 * MIN, [gym])).toEqual({ gyms: 0, attended: 0, noShows: 0, left: 0 });
+    expect([await statusOf(spin, came), await statusOf(spin, missed)]).toEqual(["booked", "booked"]);
+    // The same class at a business that is open is marked: only the closing held it.
+    await sql`UPDATE gyms SET status = 'active' WHERE id = ${gym.id}`;
+    expect(await run(end + 20 * MIN, [gym])).toMatchObject({ attended: 1, noShows: 1 });
+  });
+
   it("the window is one hour before the start until the end, to the millisecond, and a second check-in that day counts", async () => {
     clock = T0;
     const gym = await makeGym("Edge Gym");

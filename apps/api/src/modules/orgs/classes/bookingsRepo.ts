@@ -1025,6 +1025,8 @@ export async function gymsWithEndedBooked(
       AND s.starts_at > ${now}::timestamptz - make_interval(hours => ${lookbackHours + 24})
       AND s.starts_at + make_interval(mins => s.minutes + ${afterMinutes}) <= ${now}::timestamptz
       AND EXISTS (SELECT 1 FROM gym_class_bookings b WHERE b.gym_id = s.gym_id AND b.session_id = s.id AND b.status = 'booked')
+      -- Nobody can come to, or cancel, a class of a business Kd has closed (14b), so nobody misses one.
+      AND EXISTS (SELECT 1 FROM gyms g WHERE g.id = s.gym_id AND g.status = 'active')
       ${only === null ? sql`` : sql`AND s.gym_id = ANY(${[...only]}::uuid[])`}
     ORDER BY s.gym_id`;
   return rows.map((r) => r.gym_id);

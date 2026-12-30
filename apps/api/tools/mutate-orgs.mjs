@@ -2371,7 +2371,7 @@ const MUTANTS = [
     target: 'service',
     why: "A CLOSED GYM STAYS WRITABLE: the console's write gate stops asking whether the gym is closed and asks only about the plan, so the day :19016's admin panel suspends a fraudulent gym that is still paying, that gym carries on issuing join codes and admitting members through every one of its twelve write doors. Every other gate in this module asks about the PLAN and not about the GYM, which is why this line is the only thing standing there",
     expect: 'a CLOSED gym refuses a console write',
-    from: '  if (authorised.org.status !== "active") {\n    throw new OrgsError(409, "org_archived", archivedMessage(authorised.org.orgType));\n  }\n',
+    from: '  if (authorised.org.status !== "active") throw new OrgsError(409, "org_archived", BUSINESS_CLOSED_MESSAGE);\n',
     to: '',
   },
   {

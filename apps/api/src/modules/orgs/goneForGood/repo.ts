@@ -173,12 +173,14 @@ export interface NoticeGym {
   slug: string;
   orgType: string;
   timezone: string;
+  /** Kd has it closed (14b): its console opens for nobody, so the list is asked for by email. */
+  closed: boolean;
 }
 
 export async function noticeGym(sql: SqlOrTx, gymId: string): Promise<NoticeGym | null> {
-  const [row] = await sql<{ name: string; slug: string; org_type: string; timezone: string }[]>`
-    SELECT name, slug, org_type, timezone FROM gyms WHERE id = ${gymId}`;
-  return row === undefined ? null : { name: row.name, slug: row.slug, orgType: row.org_type, timezone: row.timezone };
+  const [row] = await sql<{ name: string; slug: string; org_type: string; timezone: string; closed: boolean }[]>`
+    SELECT name, slug, org_type, timezone, status <> 'active' AS closed FROM gyms WHERE id = ${gymId}`;
+  return row === undefined ? null : { name: row.name, slug: row.slug, orgType: row.org_type, timezone: row.timezone, closed: row.closed };
 }
 
 /** The gym's staff whose address is proved (a sign-in code, Google or the verification
