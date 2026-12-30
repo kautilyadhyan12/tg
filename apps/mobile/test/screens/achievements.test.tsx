@@ -511,7 +511,11 @@ describe("Achievements → Badges: the Running shelf (37c-ii)", () => {
     expect(await screen.findByText("Your record")).toBeTruthy();
     expect(screen.getByText("42 seconds faster than your last best.")).toBeTruthy();
     expect(screen.getByText("Tempo Run")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open Tempo Run" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open Tempo Run" }));
+    // The run's page is asked for once the box has left, never in the press that closes it: an iPhone would not show it.
+    expect(screen.queryByText("Your record")).toBeNull();
+    expect(screen.queryByTestId("close-Run")).toBeNull();
+    expect(await screen.findByTestId("close-Run", {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it.each<[string, number, "greeknight" | "greekrun"]>([
