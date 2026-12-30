@@ -12,6 +12,11 @@
 // afresh with the rest, it took whoever it found first, a stranger beside the member after every Pause). A phone turned so
 // far that the member is no longer near their place on the picture waits for them there; before the set has counted, the
 // lock starts afresh too.
+//
+// And a phone turned onto its side, or stood up again (53q-i): the camera's picture is wide where it was tall, so whatever was
+// measured on the old one says nothing of the new. The stages start afresh as after a phone that moved, whether or not the phone could
+// say that it moved (turned while the set was paused, or a phone with no gyroscope), the count goes on, and the person's place
+// and size are carried over to the new picture (`OnePerson.reshaped`). A reference video's picture never changes shape.
 import type { ExerciseCamera, HoldMovement, Movement, MovementFrame } from "@app/shared/movement";
 import { BodyMeasures, MEASURE_LIMITS, type MeasureLimits } from "../body/measures.js";
 import { OnePerson, PERSON_LIMITS, type PersonFrame, type PersonLimits } from "../body/person.js";
@@ -53,6 +58,10 @@ export interface CameraFrame {
    *  three began, the frames' own clock, ms. Null otherwise, in a rep, and for a hold, which has no reps to take it for. */
   readonly others: number | null;
 }
+
+/** A picture this many times wider or narrower for its height than the one before it has another shape: the phone was turned. A
+ *  quarter turn of a 3 to 4 picture is 1.78. */
+const SHAPE = 1.05;
 
 /** What the set counts: a movement counted by reps, with its exercise's camera file (whose mistakes are judged in each
  *  counted rep) or none; or a hold. */
@@ -97,6 +106,8 @@ export class CameraSet {
   private carried = { reps: 0, heldMs: 0, places: 0 };
   /** The count and the time held as last given out. */
   private given = { reps: 0, heldMs: 0 };
+  /** The shape (width over height) of the last picture the stages read; null before the first. */
+  private aspect: number | null = null;
 
   constructor(counts: CameraCounts, settings: CameraSettings = CAMERA_SETTINGS) {
     this.counts = counts;
@@ -122,13 +133,18 @@ export class CameraSet {
   }
 
   next(frame: MovementFrame): CameraFrame {
-    const phone = this.phone.next(frame.t, frame.spin, frame.down);
+    const told = this.phone.next(frame.t, frame.spin, frame.down);
+    const from = this.aspect;
+    const turned = from !== null && Math.max(from, frame.aspect) / Math.min(from, frame.aspect) > SHAPE;
+    const phone = turned && !told.moving ? { ...told, again: true } : told;
     if (phone.moving) return { person: { t: frame.t, person: null, status: "moving", fresh: false, waiting: false }, match: null, hold: null, phone, others: null };
     if (phone.again) {
       this.carried = { ...this.given, places: this.carried.places + (this.stages.matcher?.place ?? 0) + 1 };
       const lock = this.stages.lock;
+      if (turned) lock.reshaped(from, frame.aspect);
       this.stages = new Stages(this.counts, this.settings, lock.confirmed ? lock : null, this.carried.reps > 0);
     }
+    this.aspect = frame.aspect;
     const s = this.stages;
     const person = s.lock.next(frame);
     const checked = s.body.check(frame.t, frame.aspect, frame.down, person.person, person.fresh);

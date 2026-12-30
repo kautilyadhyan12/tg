@@ -302,6 +302,28 @@ export class OnePerson {
     return true;
   }
 
+  /** From the next picture on the camera's picture is `to` wide for its height where it was `from`: the phone was turned onto its
+   *  side, or stood up again (53q-i). The same camera a quarter turn round takes as many pixels, its long side the other way, so
+   *  whoever stands still keeps their size in pixels and their place from the picture's middle; in picture heights, as every look
+   *  is kept, both change by a third. Unchanged, the person was 1.33 times their size and up to 0.8 m from their place, and refused
+   *  for the rest of the set. */
+  reshaped(from: number, to: number): void {
+    const k = Math.sqrt(to / from);
+    const at = <T extends { readonly middle: readonly [number, number]; readonly size: number }>(l: T): T => ({
+      ...l,
+      middle: [to / 2 + (l.middle[0] - from / 2) * k, 0.5 + (l.middle[1] - 0.5) * k],
+      size: l.size * k,
+    });
+    this.person = this.person === null ? null : at(this.person);
+    this.before = this.before === null ? null : at(this.before);
+    this.recent = this.recent.map(at);
+    this.path = this.path.map(at);
+    this.other = this.other === null ? null : { ...this.other, look: at(this.other.look) };
+    this.holds = this.holds.map((h) => ({ ...h, look: at(h.look) }));
+    this.placed = this.placed === null ? null : at(this.placed);
+    this.here = this.here === null ? null : at(this.here);
+  }
+
   next(frame: MovementFrame): PersonFrame {
     const { t } = frame;
     // A picture with the same time as the one before decides nothing new (every stage after refuses it whole).

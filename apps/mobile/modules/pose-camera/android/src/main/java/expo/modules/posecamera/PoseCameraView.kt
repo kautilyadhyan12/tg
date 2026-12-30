@@ -101,6 +101,11 @@ private const val OUT_MOST = 2
 /** A picture out this long with no answer is taken as lost (53f): more than two answers' time on the warmest phone
  *  measured, 5 a second (53a). */
 private const val LOST_MS = 500L
+/** Where the picture is cut above and below to fill the screen (a phone on its side, 53q-i), this share of what is cut is cut from
+ *  above: somebody on the floor or a bench is low on the picture, and the screen's words lie at its foot. Measured on Kd's wide
+ *  videos: the floor press lies between 0.59 and 0.83 of the picture's height, the dumbbell hip thrust 0.38 and 0.85; a phone on its
+ *  side shows about 0.6 of it, so 0.3 to 0.9. A picture cut at its sides (a phone upright) is centred, as ever. */
+private const val CUT_ABOVE = 0.75f
 
 /** Where a model's answers go: the camera opening using it, and nowhere while it waits to be used. */
 private interface PoseListener {
@@ -226,7 +231,7 @@ class BodyDrawing : Record {
 /**
  * The person the model found, drawn by the phone over the very picture it was read from, in the same moment (`answer`):
  * drawn by the app's script they reached the screen after the picture, and fell further behind as it worked (Kd at 53a's
- * run: "the lines lagging a lot again"). The picture fills the view, cut at its sides or top, and is mirrored (`shown`), so
+ * run: "the lines lagging a lot again"). The picture fills the view, cut at its sides or top (`CUT_ABOVE`), and is mirrored (`shown`), so
  * a point at x across the picture lies at the mirror of x on the screen. Nothing when it follows nobody.
  */
 private class BodyOverlay(context: Context) : View(context) {
@@ -308,11 +313,12 @@ private class BodyOverlay(context: Context) : View(context) {
     val w = width.toFloat()
     val h = height.toFloat()
     if (!(aspect > 0f) || w <= 0f || h <= 0f) return
-    // The picture as the screen shows it: as tall as the view, or as wide, whichever covers it; centred.
+    // The picture as the screen shows it: as tall as the view, or as wide, whichever covers it; centred across, and what is
+    // cut above and below by `CUT_ABOVE`, as `Picture` lays it.
     val tall = maxOf(w / aspect, h)
     val wide = tall * aspect
     val left = (w - wide) / 2f
-    val top = (h - tall) / 2f
+    val top = (h - tall) * CUT_ABOVE
     val sure = d.sure.toFloat()
     for (k in 0 until POINTS) {
       val x = p[k * 4]
@@ -413,6 +419,42 @@ private class BodyOverlay(context: Context) : View(context) {
   }
 }
 
+/** The model's own pictures, filling the view and never stretched: cut at the sides alike, or above and below by `CUT_ABOVE`. */
+private class Picture(context: Context) : ImageView(context) {
+  private val laid = Matrix()
+
+  init {
+    scaleType = ScaleType.CENTER_CROP
+  }
+
+  override fun setImageBitmap(bm: Bitmap?) {
+    super.setImageBitmap(bm)
+    lay()
+  }
+
+  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    super.onSizeChanged(w, h, oldw, oldh)
+    lay()
+  }
+
+  private fun lay() {
+    val picture = drawable ?: return
+    val across = picture.intrinsicWidth.toFloat()
+    val down = picture.intrinsicHeight.toFloat()
+    if (across <= 0f || down <= 0f || width <= 0 || height <= 0) return
+    val scale = width / across
+    // Cut at its sides, or not at all: Android's own way, as before a phone could turn.
+    if (down * scale <= height) {
+      if (scaleType != ScaleType.CENTER_CROP) scaleType = ScaleType.CENTER_CROP
+      return
+    }
+    if (scaleType != ScaleType.MATRIX) scaleType = ScaleType.MATRIX
+    laid.setScale(scale, scale)
+    laid.postTranslate(0f, (height - down * scale) * CUT_ABOVE)
+    imageMatrix = laid
+  }
+}
+
 /**
  * The selfie camera's pictures across the whole view, mirrored as every selfie camera shows a person, each the very
  * picture the pose model has just read, so the body's lines the screen draws from its answer lie on the body in it: drawn
@@ -431,9 +473,8 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   private val onPose by EventDispatcher()
   private val onProblem by EventDispatcher()
 
-  /** The model's own pictures, filling the view (cut at its sides or top, never stretched) and mirrored. */
-  private val shown = ImageView(context).apply {
-    scaleType = ImageView.ScaleType.CENTER_CROP
+  /** The model's own pictures (`Picture`), mirrored. */
+  private val shown = Picture(context).apply {
     scaleX = -1f
     setBackgroundColor(Color.BLACK)
   }
@@ -476,9 +517,9 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   private val displays = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
 
   /** The screen as the open camera was set up for it: a tablet or an opened folding phone turned, opened or closed while
-   *  the camera is on sets it up again (21h-iii-a), so the picture, the turn told with each answer and the screen never
-   *  disagree, and what the model read before the turn is never judged by the turn after it. A phone stays upright
-   *  (modules/screen-turn), and its camera is never set up again for this. */
+   *  the camera is on sets it up again (21h-iii-a), and so does a phone laid on its side or stood up again (53q-i), so the
+   *  picture, the turn told with each answer and the screen never disagree, and what the model read before the turn is never
+   *  judged by the turn after it. A phone that stays upright never has its camera set up again for this. */
   private val turns = object : DisplayManager.DisplayListener {
     override fun onDisplayAdded(displayId: Int) = Unit
     override fun onDisplayRemoved(displayId: Int) = Unit
