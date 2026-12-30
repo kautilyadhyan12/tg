@@ -145,7 +145,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     setLeaving(false);
     setAgreeing(null);
     if (picked.kind === "new" && (!canAsk || askStaff)) {
-      const may = await mayShareAiPhotos(session, me);
+      const may = await mayShareAiPhotos(session, me, "community");
       if (!live.current) return;
       if (may !== "yes") {
         setBusy(false);
@@ -190,7 +190,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     // The name went before the photo: where the photo did not go, the name is still said to be saved.
     setNameSaved(nameChanged);
     if (saved.next === "agree") {
-      turnedOffElsewhere(session, me, AI_PHOTOS_NOT_AGREED);
+      turnedOffElsewhere(session, AI_PHOTOS_NOT_AGREED);
       setAgreeing({ askStaff });
       return;
     }
@@ -320,6 +320,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
         )}
         {agreeing !== null && picked.kind === "new" ? (
           <AskAiPhotos
+            use="community"
             agree="Agree & Save"
             onAgreed={() => void save(agreeing.askStaff)}
             onCancel={() => {

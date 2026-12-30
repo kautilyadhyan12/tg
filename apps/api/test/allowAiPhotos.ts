@@ -4,10 +4,10 @@
 import type { Sql } from "postgres";
 
 export async function allowAiPhotos(sql: Sql, userId: string): Promise<void> {
-  await sql`UPDATE users SET ai_photos_allowed = true WHERE id = ${userId}`;
+  await sql`UPDATE users SET ai_food_photos_allowed = true, ai_community_photos_allowed = true WHERE id = ${userId}`;
 }
 
 /** `allowAiPhotos` for a person known by their address. */
 export async function allowAiPhotosByEmail(sql: Sql, email: string): Promise<void> {
-  await sql`UPDATE users SET ai_photos_allowed = true WHERE email = ${email}`;
+  await sql`UPDATE users SET ai_food_photos_allowed = true, ai_community_photos_allowed = true WHERE email = ${email}`;
 }

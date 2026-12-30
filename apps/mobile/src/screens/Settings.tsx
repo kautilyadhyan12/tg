@@ -67,7 +67,7 @@ import { UNIT_OPTIONS } from "./setup/SetupScreens";
 import { setupPath } from "./setup/useSetupAnswers";
 import { RobotCheck } from "./RobotCheck";
 import { NO_ANSWER } from "./SignIn";
-import { AiPhotosSwitch, useAiPhotosSetting } from "./aiPhotos";
+import { AiPhotosSwitches, useAiPhotosSetting } from "./aiPhotos";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { CopyContext } from "./ThisCopy";
 import { subscriptionCheckSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
@@ -524,7 +524,7 @@ function AiPhotosPart() {
   if (setting.now.kind === "loading") return null;
   return (
     <Part title={AI_PHOTOS_WORDS.title} icon="camera">
-      <AiPhotosSwitch {...setting} />
+      <AiPhotosSwitches {...setting} />
     </Part>
   );
 }

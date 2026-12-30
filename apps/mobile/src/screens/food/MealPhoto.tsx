@@ -289,7 +289,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
         setStage({ kind: "review" });
         return "done";
       }
-      if (answer.kind === "refused" && turnedOffElsewhere(session, me, answer.error)) return "ask";
+      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       const trouble = scanTrouble(answer, new Date());
       keepRetake(retake, trouble);
       tell(trouble);
@@ -332,7 +332,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
         setStage({ kind: "label", draft: answer.data, code });
         return "done";
       }
-      if (answer.kind === "refused" && turnedOffElsewhere(session, me, answer.error)) return "ask";
+      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       const trouble = scanTrouble(answer, new Date(), "label");
       keepRetake(retake, trouble);
       tell(trouble);
@@ -343,7 +343,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
 
   // Read as the scanner opens, so the first photo is asked about, or read, with no wait of its own.
   useEffect(() => {
-    if (open && me !== null && knownAiPhotos(session, me) === null) void mayShareAiPhotos(session, me);
+    if (open && me !== null && knownAiPhotos(session, me, "food") === null) void mayShareAiPhotos(session, me, "food");
   }, [open, me, session]);
 
   /** A photo taken, picked or agreed to. It is read only for somebody who has agreed (41n); anybody else is asked under it
@@ -352,12 +352,12 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
     if (me === null) return;
     let asking = false;
     try {
-      let may = knownAiPhotos(session, me);
+      let may = knownAiPhotos(session, me, "food");
       if (may === null) {
         setNotice(null);
         setCameraStart({ mode: photo.what, code: photo.code });
         setStage({ kind: "reading", uri: photo.uri, what: photo.what, checking: true });
-        const said = await mayShareAiPhotos(session, me);
+        const said = await mayShareAiPhotos(session, me, "food");
         const now = session.state();
         if (now.kind !== "in" || now.user.id !== me) return;
         if (said === "no_answer") {
@@ -897,7 +897,7 @@ function AgreeFirst({ uri, onAgreed, onCancel, onClose }: { uri: string; onAgree
     <View testID="photo-agree" style={styles.page}>
       <Image source={{ uri }} resizeMode="cover" style={styles.grow} accessible={false} />
       <View style={[styles.agreeFoot, { paddingBottom: insets.bottom + 16 }]}>
-        <AskAiPhotos agree="Agree & Analyse" onAgreed={onAgreed} onCancel={onCancel} />
+        <AskAiPhotos use="food" agree="Agree & Analyse" onAgreed={onAgreed} onCancel={onCancel} />
       </View>
       <View style={[styles.topBar, { top: insets.top + 12 }]}>
         <Round icon="x" say="Close" onPress={onClose} />

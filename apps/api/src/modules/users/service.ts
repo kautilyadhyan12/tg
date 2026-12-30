@@ -661,21 +661,21 @@ export async function listConsents(deps: UsersDeps, userId: string): Promise<Con
 // ── AI Photo Analysis (41n) ─────────────────────────────────────────────────
 
 export async function aiPhotos(deps: UsersDeps, userId: string): Promise<AiPhotosResponse> {
-  return { allowed: await repo.aiPhotosAllowed(deps.sql, userId) };
+  return await repo.aiPhotosAllowed(deps.sql, userId);
 }
 
-/** Agreed to, in words this app has shown, or turned off. */
+/** One use agreed to, in words this app has shown for it, or turned off. */
 export async function setAiPhotos(deps: UsersDeps, userId: string, body: SetAiPhotosRequest): Promise<AiPhotosResponse> {
-  const wording = body.allowed ? (Object.hasOwn(AI_PHOTOS_WORDINGS, body.wordingVersion) ? AI_PHOTOS_WORDINGS[body.wordingVersion] : undefined) : AI_PHOTOS_OFF_WORDING;
+  const shown = AI_PHOTOS_WORDINGS[body.use];
+  const wording = body.allowed ? (Object.hasOwn(shown, body.wordingVersion) ? shown[body.wordingVersion] : undefined) : AI_PHOTOS_OFF_WORDING[body.use];
   if (wording === undefined) throw new UsersError(400, "unknown_wording", "That wording version is not one this app has shown.");
-  const allowed = await repo.setAiPhotos(deps.sql, userId, body.allowed, {
-    purpose: body.allowed ? "ai_photos" : "ai_photos_off",
+  const now = await repo.setAiPhotos(deps.sql, userId, body.use, body.allowed, {
     wordingVersion: body.allowed ? body.wordingVersion : AI_PHOTOS_VERSION,
     wording,
     appVersion: body.appVersion,
   });
-  if (allowed === null) throw new UsersError(401, "unauthorized", "authentication required");
-  return { allowed };
+  if (now === null) throw new UsersError(401, "unauthorized", "authentication required");
+  return now;
 }
 
 /** "Iron House", "Iron House and Lotus Yoga", "Iron House, Lotus Yoga and Pulse". */

@@ -286,7 +286,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
     setTrouble(null);
     setAgreeing(null);
     if (photos.length > 0) {
-      const may = await mayShareAiPhotos(session, me);
+      const may = await mayShareAiPhotos(session, me, "community");
       if (may !== "yes") {
         pressed.current = false;
         setSending(false);
@@ -335,7 +335,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
       return;
     }
     if (!sentBefore) kept.markNotSent();
-    if (turnedOffElsewhere(session, me, answer.error)) {
+    if (turnedOffElsewhere(session, answer.error)) {
       setAgreeing({ askStaff });
       return;
     }
@@ -467,6 +467,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
         </View>
       ) : agreeing !== null && photos.length > 0 ? (
         <AskAiPhotos
+          use="community"
           agree="Agree & Post"
           onAgreed={() => void send(agreeing.askStaff)}
           onCancel={() => {

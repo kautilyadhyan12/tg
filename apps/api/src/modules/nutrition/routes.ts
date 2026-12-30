@@ -168,7 +168,7 @@ export function registerNutritionRoutes(
   const validateScan = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     // No photo goes to OpenAI unless its person agreed (41n): asked before anything else, so a refusal uses no scan and
     // no free try. Both scans come through here.
-    if (!(await aiPhotosAllowed(deps.sql, authedUserId(req)))) {
+    if (!(await aiPhotosAllowed(deps.sql, authedUserId(req))).food) {
       void reply.status(403).send({ error: AI_PHOTOS_NOT_AGREED, message: AI_PHOTOS_WORDS.updateApp, requestId: req.id });
       return;
     }

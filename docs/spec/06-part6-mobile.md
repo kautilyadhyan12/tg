@@ -444,11 +444,12 @@ KWAZO Pro in the app through Apple. Read 2026-12-16 at developer.apple.com/app-s
 **As built (ROADMAP Stage 5 41n, 2026-12-30; Kd's design, `rulings/2026-12-30-41n.md`): AI Photo Analysis.** Apple's
 5.1.2(i): *"You must clearly disclose where personal data will be shared with third parties, including with third-party AI,
 and obtain explicit permission before doing so."* The first photo a person takes or picks that would go to OpenAI stays on
-the phone, and under it stand "Photos are shared with OpenAI for food recognition and moderation.", the button that agrees
-and goes on (Agree & Analyse for a meal or a label, Agree & Save for their own photo, Agree & Post for a post) and Cancel,
-which sends nothing. Asked once; Settings' AI Photo Analysis turns it off and on. The server keeps the answer
-(`users.ai_photos_allowed`, each change in `consent_log`) and refuses every photo without it (403 `ai_photos_not_agreed`)
-before a scan is used. A camera that takes a photo asks with the phone's own box as it opens; our page is for after a no.
+the phone, and under it stand what it is shared for, the button that agrees and goes on, and Cancel, which sends nothing.
+Two uses, each with its own sentence and its own yes, asked once (Kd, 2026-12-31): a meal or a label, "Photos are shared with
+OpenAI for food recognition.", Agree & Analyse; their own photo or a post's, "Photos are shared with OpenAI for content
+moderation. Nudity and offensive content are not allowed.", Agree & Save or Agree & Post. Settings' AI Photo Analysis has a
+switch for each. The server keeps the answers (`users.ai_food_photos_allowed`, `users.ai_community_photos_allowed`, each
+change in `consent_log`) and refuses every photo without its own (403 `ai_photos_not_agreed`) before a scan is used. A camera that takes a photo asks with the phone's own box as it opens; our page is for after a no.
 
 **As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
 the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back

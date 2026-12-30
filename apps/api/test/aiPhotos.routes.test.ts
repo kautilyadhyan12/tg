@@ -3,7 +3,7 @@
 // guideline 5.1.2(i).
 //
 // The first block is the worst thing this could do to a real person: their photo reaches OpenAI though they pressed Cancel,
-// or after they turned it off. What left is counted at the network itself, so a new way of sending one is counted too.
+// after they turned it off, or for a use they never agreed to. What left is counted at the network itself, so a new way of sending one is counted too.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
@@ -22,6 +22,7 @@ import {
   aiPhotosResponseSchema,
   consentListResponseSchema,
   photoScansLeftSchema,
+  type AiPhotoUse,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
@@ -140,17 +141,21 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
     return person;
   };
 
-  const agree = (who: Person) => inject("PUT", AI_PHOTOS_PATH, who.cookies, { allowed: true, wordingVersion: AI_PHOTOS_VERSION, appVersion: APP });
-  const turnOff = (who: Person) => inject("PUT", AI_PHOTOS_PATH, who.cookies, { allowed: false, appVersion: APP });
+  const agree = (who: Person, use: AiPhotoUse) => inject("PUT", AI_PHOTOS_PATH, who.cookies, { use, allowed: true, wordingVersion: AI_PHOTOS_VERSION, appVersion: APP });
+  const turnOff = (who: Person, use: AiPhotoUse) => inject("PUT", AI_PHOTOS_PATH, who.cookies, { use, allowed: false, appVersion: APP });
+  const agreeBoth = async (who: Person) => {
+    expect((await agree(who, "food")).statusCode).toBe(200);
+    expect((await agree(who, "community")).json()).toEqual({ food: true, community: true });
+  };
   const scansLeft = async (who: Person): Promise<number | null> => photoScansLeftSchema.parse((await inject("GET", "/v1/nutrition/photo-scans", who.cookies)).json()).left;
-  /** Every way a person's photo can go to OpenAI, each sent as the phone sends it. */
-  const ways = (gym: Gym, who: Person): [string, () => ReturnType<typeof inject>][] => [
-    ["a meal's photo", () => inject("POST", "/v1/nutrition/analyze-photo", who.cookies, { imageBase64: MEAL_PHOTO, mimeType: "image/jpeg" })],
-    ["a label's photo", () => inject("POST", "/v1/nutrition/labels/read", who.cookies, { imageBase64: MEAL_PHOTO, mimeType: "image/jpeg" })],
-    ["their own photo", () => inject("PUT", MY_PICTURE_PATH, who.cookies, { pictureKey: randomUUID(), contentBase64: FACE })],
-    ["their own photo, asked of the staff", () => inject("PUT", MY_PICTURE_PATH, who.cookies, { pictureKey: randomUUID(), contentBase64: FACE, askStaff: true })],
-    ["a post's photos", () => inject("POST", `/v1/orgs/${gym.id}/posts/mine`, who.cookies, { postKey: randomUUID(), body: "Leg day", photos: [PHONE_PHOTO, PHONE_PHOTO] })],
-    ["a post's photo, asked of the staff", () => inject("POST", `/v1/orgs/${gym.id}/posts/mine`, who.cookies, { postKey: randomUUID(), body: "", photos: [PHONE_PHOTO], askStaff: true })],
+  /** Every way a person's photo can go to OpenAI, each sent as the phone sends it, with the use it needs a yes for. */
+  const ways = (gym: Gym, who: Person): [AiPhotoUse, string, () => ReturnType<typeof inject>][] => [
+    ["food", "a meal's photo", () => inject("POST", "/v1/nutrition/analyze-photo", who.cookies, { imageBase64: MEAL_PHOTO, mimeType: "image/jpeg" })],
+    ["food", "a label's photo", () => inject("POST", "/v1/nutrition/labels/read", who.cookies, { imageBase64: MEAL_PHOTO, mimeType: "image/jpeg" })],
+    ["community", "their own photo", () => inject("PUT", MY_PICTURE_PATH, who.cookies, { pictureKey: randomUUID(), contentBase64: FACE })],
+    ["community", "their own photo, asked of the staff", () => inject("PUT", MY_PICTURE_PATH, who.cookies, { pictureKey: randomUUID(), contentBase64: FACE, askStaff: true })],
+    ["community", "a post's photos", () => inject("POST", `/v1/orgs/${gym.id}/posts/mine`, who.cookies, { postKey: randomUUID(), body: "Leg day", photos: [PHONE_PHOTO, PHONE_PHOTO] })],
+    ["community", "a post's photo, asked of the staff", () => inject("POST", `/v1/orgs/${gym.id}/posts/mine`, who.cookies, { postKey: randomUUID(), body: "", photos: [PHONE_PHOTO], askStaff: true })],
   ];
   const filesUnder = async (kind: string, id: string): Promise<string[]> => {
     try {
@@ -159,10 +164,11 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
       return [];
     }
   };
-  /** Each way refused, with nothing sent, nothing kept and no scan used. */
-  const allRefused = async (gym: Gym, who: Person, when: string) => {
+  /** Each way refused (or each of one use), with nothing sent, nothing kept and no scan used. */
+  const allRefused = async (gym: Gym, who: Person, when: string, only?: AiPhotoUse) => {
     const before = await scansLeft(who);
-    for (const [what, sendIt] of ways(gym, who)) {
+    for (const [use, what, sendIt] of ways(gym, who)) {
+      if (only !== undefined && use !== only) continue;
       const res = await sendIt();
       expect(res.statusCode, `${when}: ${what}: ${res.body}`).toBe(403);
       expect(res.json(), `${when}: ${what}`).toMatchObject({ error: AI_PHOTOS_NOT_AGREED, message: AI_PHOTOS_WORDS.updateApp });
@@ -208,8 +214,8 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
       const tom = await member(gym, "Tom Baker");
       await allRefused(gym, tom, "never asked");
 
-      expect((await agree(tom)).statusCode).toBe(200);
-      for (const [what, sendIt] of ways(gym, tom)) {
+      await agreeBoth(tom);
+      for (const [, what, sendIt] of ways(gym, tom)) {
         left = [];
         const res = await sendIt();
         expect(res.statusCode, what).not.toBe(403);
@@ -221,34 +227,49 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
       await inject("DELETE", MY_PICTURE_PATH, tom.cookies);
       await sql`DELETE FROM gym_posts WHERE gym_id = ${gym.id}`;
       await rm(join(folder, "gym-post", gym.id), { recursive: true, force: true });
-      expect((await turnOff(tom)).statusCode).toBe(200);
+      for (const use of ["food", "community"] as const) expect((await turnOff(tom, use)).statusCode).toBe(200);
       left = [];
       await allRefused(gym, tom, "turned off");
+    });
+
+    it("a yes to one use is not a yes to the other: food's lets no photo of theirs out, and theirs lets no meal out", { timeout: T }, async () => {
+      const gym = await makeGym("One Use");
+      for (const [yes, no] of [["food", "community"], ["community", "food"]] as const) {
+        const tom = await member(gym, `Tom ${yes}`);
+        expect((await agree(tom, yes)).json()).toEqual({ food: yes === "food", community: yes === "community" });
+        await allRefused(gym, tom, `agreed to ${yes} alone`, no);
+        const [, , sendIt] = ways(gym, tom).find(([use]) => use === yes) ?? [];
+        expect((await sendIt?.())?.statusCode, yes).not.toBe(403);
+        expect(left.length, yes).toBe(1);
+        // Turning off the one never agreed to leaves the other as it was.
+        expect((await turnOff(tom, no)).json()).toEqual({ food: yes === "food", community: yes === "community" });
+        left = [];
+      }
     });
 
     it("one person's yes is theirs alone, at the same business and in the same house", { timeout: T }, async () => {
       const gym = await makeGym("Two People");
       const tom = await member(gym, "Tom Baker");
       const sam = await member(gym, "Sam Walker");
-      expect((await agree(sam)).statusCode).toBe(200);
+      await agreeBoth(sam);
       await allRefused(gym, tom, "somebody else agreed");
-      expect(aiPhotosResponseSchema.parse((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json())).toEqual({ allowed: false });
-      expect(aiPhotosResponseSchema.parse((await inject("GET", AI_PHOTOS_PATH, sam.cookies)).json())).toEqual({ allowed: true });
+      expect(aiPhotosResponseSchema.parse((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json())).toEqual({ food: false, community: false });
+      expect(aiPhotosResponseSchema.parse((await inject("GET", AI_PHOTOS_PATH, sam.cookies)).json())).toEqual({ food: true, community: true });
     });
 
     it("a free try the person held is still theirs after a refusal", { timeout: T }, async () => {
       const gym = await makeGym("Free Try");
       const tom = await member(gym, "Tom Baker");
       const scan = (more: object = {}) => inject("POST", "/v1/nutrition/analyze-photo", tom.cookies, { imageBase64: MEAL_PHOTO, mimeType: "image/jpeg", ...more });
-      await agree(tom);
+      await agree(tom, "food");
       const unread = await scan();
       expect(unread.statusCode, unread.body).toBe(422);
       const { retakeToken } = unread.json<{ retakeToken: string }>();
-      await turnOff(tom);
+      await turnOff(tom, "food");
       left = [];
       expect((await scan({ retakeToken })).statusCode).toBe(403);
       expect(left).toEqual([]);
-      await agree(tom);
+      await agree(tom, "food");
       // Taken now, and not before: a spent one is refused as `invalid_retake`, and nothing is sent.
       expect((await scan({ retakeToken })).json()).not.toMatchObject({ error: "invalid_retake" });
       expect(left).toHaveLength(1);
@@ -269,48 +290,61 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
   describe("the answer and its record", () => {
     const logOf = async (who: Person) =>
       (await sql<{ purpose: string; wording_version: string; wording: string; app_version: string }[]>`
-        SELECT purpose, wording_version, wording, app_version FROM consent_log WHERE user_id = ${who.userId} AND purpose LIKE 'ai_photos%' ORDER BY recorded_at, id`).map((r) => ({ ...r }));
+        SELECT purpose, wording_version, wording, app_version FROM consent_log WHERE user_id = ${who.userId} AND purpose LIKE 'ai\\_%' ORDER BY recorded_at, id`).map((r) => ({ ...r }));
 
     it("each change is kept once, in the words the person was shown, however often it is sent", { timeout: T }, async () => {
       const tom = await signedIn("Tom Baker");
-      expect((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json()).toEqual({ allowed: false });
+      const none = { food: false, community: false };
+      const food = { food: true, community: false };
+      expect((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json()).toEqual(none);
       // Off while it was never on changes nothing and records nothing.
-      expect((await turnOff(tom)).json()).toEqual({ allowed: false });
+      expect((await turnOff(tom, "food")).json()).toEqual(none);
       expect(await logOf(tom)).toEqual([]);
-      const both = await Promise.all([agree(tom), agree(tom), agree(tom)]);
-      expect(both.map((r) => r.json<{ allowed: boolean }>())).toEqual([{ allowed: true }, { allowed: true }, { allowed: true }]);
-      const yes = { purpose: "ai_photos", wording_version: AI_PHOTOS_VERSION, wording: AI_PHOTOS_WORDINGS[AI_PHOTOS_VERSION], app_version: APP };
-      const no = { purpose: "ai_photos_off", wording_version: AI_PHOTOS_VERSION, wording: AI_PHOTOS_OFF_WORDING, app_version: APP };
+      const thrice = await Promise.all([agree(tom, "food"), agree(tom, "food"), agree(tom, "food")]);
+      expect(thrice.map((r) => r.json<typeof food>())).toEqual([food, food, food]);
+      const yes = { purpose: "ai_food", wording_version: AI_PHOTOS_VERSION, wording: "Photos are shared with OpenAI for food recognition.", app_version: APP };
+      const no = { purpose: "ai_food_off", wording_version: AI_PHOTOS_VERSION, wording: AI_PHOTOS_OFF_WORDING.food, app_version: APP };
       expect(await logOf(tom)).toEqual([yes]);
-      await turnOff(tom);
-      await turnOff(tom);
-      await agree(tom);
-      expect(await logOf(tom)).toEqual([yes, no, yes]);
+      await turnOff(tom, "food");
+      await turnOff(tom, "food");
+      // The two uses at the same instant: neither undoes the other.
+      const [, last] = await Promise.all([agree(tom, "food"), agree(tom, "community")]);
+      expect(last.statusCode).toBe(200);
+      expect((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json()).toEqual({ food: true, community: true });
+      const theirs = { purpose: "ai_community", wording_version: AI_PHOTOS_VERSION, wording: "Photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.", app_version: APP };
+      const log = await logOf(tom);
+      expect(log.slice(0, 2)).toEqual([yes, no]);
+      expect(log.slice(2)).toEqual(expect.arrayContaining([yes, theirs]));
+      expect(log).toHaveLength(4);
+      // The words on the screen are the words on the record.
+      for (const use of ["food", "community"] as const) expect(AI_PHOTOS_WORDS.ask[use]).toBe(AI_PHOTOS_WORDINGS[use][AI_PHOTOS_VERSION]);
       // The person's own list, and their download, read it back.
       const list = consentListResponseSchema.parse((await inject("GET", "/v1/users/me/consents", tom.cookies)).json());
-      expect(list.consents.map((c) => c.purpose)).toEqual(["ai_photos", "ai_photos_off", "ai_photos"]);
+      expect(list.consents.map((c) => c.purpose).sort()).toEqual(["ai_community", "ai_food", "ai_food", "ai_food_off"]);
       const file = (await inject("GET", "/v1/users/me/export", tom.cookies)).json<{ data: { users?: unknown; user?: unknown } }>();
-      expect(JSON.stringify(file)).toContain('"ai_photos_allowed":true');
+      expect(JSON.stringify(file)).toContain('"ai_food_photos_allowed":true,"ai_community_photos_allowed":true');
     });
 
     it("a stranger reads and changes nobody's; words nobody was shown, and anything else, are refused and change nothing", { timeout: T }, async () => {
       expect((await inject("GET", AI_PHOTOS_PATH, {})).statusCode).toBe(401);
-      expect((await inject("PUT", AI_PHOTOS_PATH, {}, { allowed: true, wordingVersion: "v1", appVersion: APP })).statusCode).toBe(401);
+      expect((await inject("PUT", AI_PHOTOS_PATH, {}, { use: "food", allowed: true, wordingVersion: "v1", appVersion: APP })).statusCode).toBe(401);
       const tom = await signedIn("Tom Baker");
       const bad: [string, unknown][] = [
-        ["no version", { allowed: true, appVersion: APP }],
-        ["a version never shown", { allowed: true, wordingVersion: "v99", appVersion: APP }],
-        ["a name every object has", { allowed: true, wordingVersion: "constructor", appVersion: APP }],
-        ["yes in words", { allowed: "true", wordingVersion: "v1", appVersion: APP }],
-        ["no app version", { allowed: true, wordingVersion: "v1" }],
-        ["somebody named in it", { allowed: true, wordingVersion: "v1", appVersion: APP, userId: randomUUID() }],
+        ["no use", { allowed: true, wordingVersion: "v1", appVersion: APP }],
+        ["a use there is not", { use: "training", allowed: true, wordingVersion: "v1", appVersion: APP }],
+        ["no version", { use: "food", allowed: true, appVersion: APP }],
+        ["a version never shown", { use: "food", allowed: true, wordingVersion: "v99", appVersion: APP }],
+        ["a name every object has", { use: "food", allowed: true, wordingVersion: "constructor", appVersion: APP }],
+        ["yes in words", { use: "food", allowed: "true", wordingVersion: "v1", appVersion: APP }],
+        ["no app version", { use: "food", allowed: true, wordingVersion: "v1" }],
+        ["somebody named in it", { use: "food", allowed: true, wordingVersion: "v1", appVersion: APP, userId: randomUUID() }],
         ["nothing", {}],
       ];
       for (const [why, body] of bad) expect((await inject("PUT", AI_PHOTOS_PATH, tom.cookies, body)).statusCode, why).toBe(400);
       // Nor by the other doors a person's settings and agreements go through.
-      expect((await inject("PATCH", "/v1/users/me", tom.cookies, { aiPhotosAllowed: true })).statusCode).toBe(400);
-      expect((await inject("POST", "/v1/users/me/consents", tom.cookies, { purpose: "ai_photos", wordingVersion: "v1", appVersion: APP })).statusCode).toBe(400);
-      expect((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json()).toEqual({ allowed: false });
+      expect((await inject("PATCH", "/v1/users/me", tom.cookies, { aiFoodPhotosAllowed: true })).statusCode).toBe(400);
+      expect((await inject("POST", "/v1/users/me/consents", tom.cookies, { purpose: "ai_food", wordingVersion: "v1", appVersion: APP })).statusCode).toBe(400);
+      expect((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json()).toEqual({ food: false, community: false });
       expect(await logOf(tom)).toEqual([]);
     });
   });
@@ -320,11 +354,13 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
     const tom = await member(gym, "Tom Baker");
     const sam = await member(gym, "Sam Walker");
     for (const who of [tom, sam]) {
-      expect((await agree(who)).statusCode).toBe(200);
+      await agreeBoth(who);
       expect((await inject("PUT", MY_PICTURE_PATH, who.cookies, { pictureKey: randomUUID(), contentBase64: FACE })).statusCode).toBe(200);
       expect((await inject("POST", `/v1/orgs/${gym.id}/posts/mine`, who.cookies, { postKey: randomUUID(), body: "", photos: [PHONE_PHOTO] })).statusCode).toBe(201);
     }
-    await turnOff(tom);
+    await turnOff(tom, "community");
+    // Food's yes says nothing of who may be looked at.
+    await turnOff(sam, "food");
     const mine = (await photosNotAsked(sql)).filter((p) => p.storageKey.includes(gym.id) || p.storageKey.includes(tom.userId) || p.storageKey.includes(sam.userId));
     expect(mine).toHaveLength(4);
     const posts = new Map((await sql<{ id: string; author_user_id: string }[]>`SELECT id, author_user_id FROM gym_posts WHERE gym_id = ${gym.id}`).map((p) => [p.id, p.author_user_id]));

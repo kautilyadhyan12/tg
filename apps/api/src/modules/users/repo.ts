@@ -11,7 +11,7 @@ import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
 import { CURRENT_PARENT_VERSION, SIGN_UP_NOTES_KEPT } from "./schemas.js";
-import { underAgeOn } from "@app/shared";
+import { underAgeOn, type AiPhotoUse, type AiPhotosResponse } from "@app/shared";
 import { ageFacts, listUnder18Sql, listUnderSql, personToday, signerUnder18 } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
 
@@ -837,31 +837,35 @@ export async function insertConsent(
   return rows[0] === undefined ? null : toConsent(rows[0]);
 }
 
-/** Whether the person agrees, now, to their photos going to OpenAI (41n). Every photo is asked this before it is sent. */
-export async function aiPhotosAllowed(sql: SqlOrTx, userId: string): Promise<boolean> {
-  const rows = await sql`SELECT 1 FROM users WHERE id = ${userId} AND status = 'active' AND ai_photos_allowed`;
-  return rows.length > 0;
+/** Which uses of their photos by OpenAI the person agrees to now (41n): none for an account that is not active. Every photo is
+ *  asked this before it is sent. */
+export async function aiPhotosAllowed(sql: SqlOrTx, userId: string): Promise<AiPhotosResponse> {
+  const [row] = await sql<{ food: boolean; community: boolean }[]>`
+    SELECT ai_food_photos_allowed AS food, ai_community_photos_allowed AS community FROM users WHERE id = ${userId} AND status = 'active'`;
+  return { food: row?.food === true, community: row?.community === true };
 }
 
-/** AI Photo Analysis agreed to or turned off, and the row that says so, in one step with the users row held, so the same
- *  press sent twice, or two at once, change and record it once. Null = not active. */
+/** One use agreed to or turned off, and the row that says so, in one step with the users row held, so the same press sent
+ *  twice, or two at once, change and record it once. Both answers as they then are; null = not active. */
 export async function setAiPhotos(
   sql: Sql,
   userId: string,
+  use: AiPhotoUse,
   allowed: boolean,
-  record: { purpose: "ai_photos" | "ai_photos_off"; wordingVersion: string; wording: string; appVersion: string },
-): Promise<boolean | null> {
+  record: { wordingVersion: string; wording: string; appVersion: string },
+): Promise<AiPhotosResponse | null> {
   return await sql.begin(async (tx) => {
-    const [row] = await tx<{ ai_photos_allowed: boolean }[]>`
-      SELECT ai_photos_allowed FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
-    if (row === undefined) return null;
-    if (row.ai_photos_allowed === allowed) return allowed;
-    await tx`UPDATE users SET ai_photos_allowed = ${allowed} WHERE id = ${userId}`;
+    const [held] = await tx`SELECT 1 FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+    if (held === undefined) return null;
+    const was = await aiPhotosAllowed(tx, userId);
+    if (was[use] === allowed) return was;
+    const now = { ...was, [use]: allowed };
+    await tx`UPDATE users SET ai_food_photos_allowed = ${now.food}, ai_community_photos_allowed = ${now.community} WHERE id = ${userId}`;
     // The moment it was changed, not when a step that waited its turn began: the record reads in order.
     await tx`
       INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version, recorded_at)
-      VALUES (${userId}, ${record.purpose}, ${record.wordingVersion}, ${record.wording}, ${record.appVersion}, clock_timestamp())`;
-    return allowed;
+      VALUES (${userId}, ${`ai_${use}${allowed ? "" : "_off"}`}, ${record.wordingVersion}, ${record.wording}, ${record.appVersion}, clock_timestamp())`;
+    return now;
   });
 }
 

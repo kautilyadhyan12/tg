@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { Directory, Paths } from "expo-file-system";
-import { AI_PHOTOS_NOT_AGREED, AI_PHOTOS_PATH, AI_PHOTOS_WORDS, MY_PICTURE_PATH, gymPostsResponseSchema, leaderboardProfileResponseSchema, personGymPostsResponseSchema, personPicturesPath } from "@app/shared";
+import { AI_PHOTOS_NOT_AGREED, AI_PHOTOS_PATH, AI_PHOTOS_WORDS, MY_PICTURE_PATH, gymPostsResponseSchema, leaderboardProfileResponseSchema, personGymPostsResponseSchema, personPicturesPath, type AiPhotoUse } from "@app/shared";
 import { App } from "../../src/App";
 import { RAVI, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
 
@@ -31,31 +31,34 @@ const mine = {
 };
 const feed = gymPostsResponseSchema.parse({ gymId: IRON.id, gymName: IRON.name, pinned: [], posts: [mine], next: null, status: "shown", posting: "on", commenting: "on", blockedCount: 0, supportEmail: null });
 
-/** The server: the person's answer, and each photo refused without it. `also`: more routes, or others in their place. */
+/** The server: the person's two answers, and each photo refused without its own. `also`: more routes, or others in their place. */
 function serverOf(allowed: boolean, also: Record<string, Route> = {}) {
-  const held = { allowed, lost: false };
-  const needsYes = (answer: Route): Route => (body, search) => (held.allowed ? answer(body, search) : refusal(403, AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS.updateApp));
+  const held = { food: allowed, community: allowed, lost: false };
+  const needsYes = (use: AiPhotoUse, answer: Route): Route => (body, search) => (held[use] ? answer(body, search) : refusal(403, AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS.updateApp));
   const server = fakeServer({
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
     "/v1/orgs/mine": ok({ orgs: [{ ...IRON, city: null, orgType: "gym", clockFormat: "12h", slug: "iron-house", timezone: "UTC", locale: "en", currencyDisplay: "INR", status: "active", staffRole: null, isMember: true, joinedAt: "2026-10-01T00:00:00.000Z" }], formerOrgs: [] }),
     [AI_PHOTOS_PATH]: (body) => {
       if (held.lost) return lost();
-      if (body !== undefined) held.allowed = (body as { allowed: boolean }).allowed;
-      return { status: 200, body: { allowed: held.allowed } };
+      if (body !== undefined) {
+        const { use, allowed: said } = body as { use: AiPhotoUse; allowed: boolean };
+        held[use] = said;
+      }
+      return { status: 200, body: { food: held.food, community: held.community } };
     },
     // What comes back is not what is tested here: a photo that could not be read brings the camera back with its words.
-    [SCAN]: needsYes(() => refusal(422, "photo_unreadable", "Please retake the photo.")),
-    [LABEL]: needsYes(() => refusal(422, "photo_unreadable", "Please retake the photo.")),
+    [SCAN]: needsYes("food", () => refusal(422, "photo_unreadable", "Please retake the photo.")),
+    [LABEL]: needsYes("food", () => refusal(422, "photo_unreadable", "Please retake the photo.")),
     "/v1/nutrition/foods/recent": ok({ items: [] }),
     "/v1/nutrition/dishware": ok({ items: [], nextCursor: null }),
     [`/v1/orgs/${IRON.id}/posts`]: ok(feed),
     [`/v1/orgs/${IRON.id}/posts/people/${RAVI.id}`]: ok(personGymPostsResponseSchema.parse({ posts: [mine], next: null, total: 1, blocked: false, commenting: "on", blockedCount: 0 })),
     [`/v1/orgs/${IRON.id}/leaderboard/people/${RAVI.id}`]: ok(leaderboardProfileResponseSchema.parse({ userId: RAVI.id, name: "Ravi K.", initials: "R", boards: [] })),
     [personPicturesPath(IRON.id)]: ok({ pictures: [] }),
-    [MY_PICTURE_PATH]: (body, search) => (body === undefined ? { status: 200, body: { pictureId: null, mayAdd: true } } : needsYes(ok({ pictureId: MINE, mayAdd: true }))(body, search)),
+    [MY_PICTURE_PATH]: (body, search) => (body === undefined ? { status: 200, body: { pictureId: null, mayAdd: true } } : needsYes("community", ok({ pictureId: MINE, mayAdd: true }))(body, search)),
     [ADD_POST]: (body) => {
       const done: Route = () => ({ status: 201, body: { post: { ...mine, body: (body as { body: string }).body }, firstKept: true } });
-      return (body as { photos: unknown[] }).photos.length === 0 ? done(body) : needsYes(done)(body);
+      return (body as { photos: unknown[] }).photos.length === 0 ? done(body) : needsYes("community", done)(body);
     },
     ...also,
   });
@@ -67,6 +70,10 @@ function serverOf(allowed: boolean, also: Record<string, Route> = {}) {
 }
 type Server = ReturnType<typeof serverOf>;
 const YES = { allowed: true, wordingVersion: "v1", appVersion: expect.stringMatching(/^phone /) as string };
+const FOOD_YES = { use: "food", ...YES };
+const COMMUNITY_YES = { use: "community", ...YES };
+const FOOD_ASK = "Photos are shared with OpenAI for food recognition.";
+const COMMUNITY_ASK = "Photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.";
 
 const openApp = (server: Server) => render(<App extra={{ copyName: "Feature 2", apiUrl: "http://localhost:3000" }} ask={server.ask} store={memoryStore(kept(1))} wait={() => Promise.resolve()} />);
 const tabAt = async (at: number) => {
@@ -106,8 +113,7 @@ describe("the worst thing: a photo leaves the phone without its person's yes", (
     await openScanner(server);
     await press("Take photo");
     const box = within(await asked());
-    // Kd's own words, whole.
-    expect(box.getByText("Photos are shared with OpenAI for food recognition and moderation.")).toBeTruthy();
+    expect(box.getByText(FOOD_ASK)).toBeTruthy();
     expect(screen.getByTestId("photo-agree")).toBeTruthy();
     await settle();
     expect(server.photos()).toEqual([]);
@@ -124,7 +130,7 @@ describe("the worst thing: a photo leaves the phone without its person's yes", (
     await asked();
     await press("Agree & Analyse");
     expect(await screen.findByText(/Couldn’t read that photo/)).toBeTruthy();
-    expect(server.answers()).toEqual([YES]);
+    expect(server.answers()).toEqual([FOOD_YES]);
     expect(server.photos().map((a) => a.path)).toEqual([SCAN]);
 
     // And never again.
@@ -184,7 +190,9 @@ describe("the worst thing: a photo leaves the phone without its person's yes", (
     notAsked();
     await fireEvent.changeText(screen.getByLabelText("Name"), "Ravi Kumar");
     await fireEvent.press(save());
-    await asked();
+    // What this photo is shared for, and nothing about food (Kd, 2026-12-31).
+    expect(within(await asked()).getByText(COMMUNITY_ASK)).toBeTruthy();
+    expect(within(await asked()).queryByText(/food/)).toBeNull();
     await settle();
     expect(server.photos()).toEqual([]);
     expect(server.asked.filter((a) => a.method === "PATCH")).toEqual([]);
@@ -202,8 +210,35 @@ describe("the worst thing: a photo leaves the phone without its person's yes", (
     await waitFor(() => {
       expect(server.photos().map((a) => a.path)).toEqual([MY_PICTURE_PATH]);
     });
-    expect(server.answers()).toEqual([YES]);
+    expect(server.answers()).toEqual([COMMUNITY_YES]);
     expect(server.asked.filter((a) => a.method === "PATCH").map((a) => a.body)).toEqual([{ displayName: "Ravi Kumar" }]);
+
+    // One yes for their own photo and for a post's: the post goes up with nothing asked.
+    await fireEvent.press(await within(screen.getByTestId("person-profile")).findByLabelText("Back"));
+    await press("Write a post");
+    await press("Add photos");
+    await screen.findByTestId("draft-photo-1");
+    await press("Post");
+    await waitFor(() => {
+      expect(server.photos().map((a) => a.path)).toEqual([MY_PICTURE_PATH, ADD_POST]);
+    });
+    notAsked();
+    expect(server.answers()).toHaveLength(1);
+  });
+
+  it("a yes for food is not a yes for a photo others see: each is asked about in its own words, once", async () => {
+    const server = serverOf(false);
+    server.held.food = true;
+    await openApp(server);
+    await tabAt(3);
+    await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
+    await press("Write a post");
+    await press("Add photos");
+    await screen.findByTestId("draft-photo-1");
+    await press("Post");
+    expect(within(await asked()).getByText(COMMUNITY_ASK)).toBeTruthy();
+    await settle();
+    expect(server.photos()).toEqual([]);
   });
 
   it("a post: its photos wait for Agree, Cancel keeps the post, and a post of words alone is never asked about", async () => {
@@ -239,12 +274,12 @@ describe("the worst thing: a photo leaves the phone without its person's yes", (
     await press("Add photos");
     await screen.findByTestId("draft-photo-1");
     await press("Post");
-    await asked();
+    expect(within(await asked()).getByText(COMMUNITY_ASK)).toBeTruthy();
     await press("Agree & Post");
     await waitFor(() => {
       expect(server.photos().map((a) => a.path)).toEqual([ADD_POST]);
     });
-    expect(server.answers()).toEqual([YES]);
+    expect(server.answers()).toEqual([COMMUNITY_YES]);
   });
 });
 
@@ -253,7 +288,7 @@ describe("the answer the phone does not have, or no longer has", () => {
     const server = serverOf(true);
     await openScanner(server);
     await settle();
-    server.held.allowed = false;
+    server.held.food = false;
     await press("Take photo");
     await asked();
     const [refused] = server.photos();
@@ -296,20 +331,25 @@ describe("Settings", () => {
     await openApp(server);
     await tabAt(4);
     await fireEvent.press(await screen.findByLabelText("Settings"));
-    return await screen.findByTestId("switch-ai-photos");
+    return await screen.findByTestId("switch-ai-food");
   };
-  const flip = async (value: boolean) => {
-    await act(() => fireEvent(screen.getByTestId("switch-ai-photos"), "valueChange", value));
+  const flip = async (use: AiPhotoUse, value: boolean) => {
+    await act(() => fireEvent(screen.getByTestId(`switch-ai-${use}`), "valueChange", value));
   };
 
-  it("turned off, the next photo is asked about; turned on again, it is not", async () => {
+  it("has a switch for each use: food turned off, the next meal photo is asked about, and the other stays on", async () => {
     const server = serverOf(true);
     expect((await openSettings(server)).props.value).toBe(true);
     expect(screen.getByText("AI Photo Analysis")).toBeTruthy();
-    expect(screen.getByText(AI_PHOTOS_WORDS.ask)).toBeTruthy();
-    await flip(false);
+    for (const use of ["food", "community"] as const) {
+      expect(screen.getByText(AI_PHOTOS_WORDS.setting[use].label)).toBeTruthy();
+      expect(screen.getByText(AI_PHOTOS_WORDS.setting[use].on)).toBeTruthy();
+    }
+    await flip("food", false);
     expect(await screen.findByText(AI_PHOTOS_WORDS.off)).toBeTruthy();
-    expect(server.answers()).toEqual([{ allowed: false, appVersion: YES.appVersion }]);
+    expect(screen.getByTestId("switch-ai-food").props.value).toBe(false);
+    expect(screen.getByTestId("switch-ai-community").props.value).toBe(true);
+    expect(server.answers()).toEqual([{ use: "food", allowed: false, appVersion: YES.appVersion }]);
 
     await fireEvent.press(screen.getByLabelText("Close"));
     await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
@@ -324,9 +364,9 @@ describe("Settings", () => {
     const server = serverOf(true);
     await openSettings(server);
     server.held.lost = true;
-    await flip(false);
+    await flip("community", false);
     expect(await screen.findByText("Can’t connect. Check your internet and try again.")).toBeTruthy();
-    expect(screen.getByTestId("switch-ai-photos").props.value).toBe(true);
+    expect(screen.getByTestId("switch-ai-community").props.value).toBe(true);
   });
 });
 
