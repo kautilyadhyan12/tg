@@ -27,6 +27,7 @@ import { seed } from "../src/db/seed.js";
 import type { EmailMessage } from "../src/email/resend.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
+import { countBusinesses } from "../src/modules/admin/businessesRepo.js";
 import { carryOnPlans, stopClosedPlans } from "../src/modules/billing/closure.js";
 import * as closureRepo from "../src/modules/billing/closureRepo.js";
 import { claimPlanEndReminders } from "../src/modules/billing/repo.js";
@@ -47,6 +48,7 @@ import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.j
 import { FakePaddle } from "./fakePaddle.js";
 import { FakeRazorpay } from "./fakeRazorpay.js";
 import { blockedBy, connectionId } from "./heldLock.js";
+import { inOneMoment } from "./oneMoment.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -1048,13 +1050,21 @@ d("close a business and open it again (real Postgres)", () => {
   it("what the list, its filter, the counts and What you did say; a free trial, codes and days are untouched by a closing", SLOW, async () => {
     const { gym } = await onTrial();
     const before = await rowOf(gym);
-    const counted = async () => adminBusinessesSummarySchema.parse((await asAdmin({ url: "/v1/admin/businesses/summary" })).json());
-    const was = await counted();
     expect(before).toMatchObject({ closure: null, give: "days", plan: { kind: "trial" } });
     await close(gym, { reason: "second_trial", note: "Same laptop" });
     expect(await rowOf(gym)).toMatchObject({ plan: before.plan, give: null, closure: { reason: "second_trial", note: "Same laptop", canOpen: true, planCarriesOn: false } });
-    const is = await counted();
-    expect({ everyone: is.everyone - was.everyone, closed: is.closed - was.closed, trial: is.trial - was.trial }).toEqual({ everyone: 0, closed: 1, trial: -1 });
+    // Counted as closed and as nothing else: were it open, it would be one more free trial and one fewer closed.
+    const moves = await inOneMoment(sql, async (tx) => {
+      const is = await countBusinesses(tx);
+      await tx`UPDATE gyms SET status = 'active' WHERE id = ${gym.id}`;
+      const open = await countBusinesses(tx);
+      return (["trial", "paying", "test", "ended", "none", "closed"] as const).flatMap((kind) => {
+        const by = (open.get(kind) ?? 0) - (is.get(kind) ?? 0);
+        return by === 0 ? [] : [[kind, by]];
+      });
+    });
+    expect(moves).toEqual([["trial", 1], ["closed", -1]]);
+    expect(adminBusinessesSummarySchema.parse((await asAdmin({ url: "/v1/admin/businesses/summary" })).json()).closed).toBeGreaterThanOrEqual(1);
     const only = listedIn(await asAdmin({ url: "/v1/admin/businesses?plan=closed&search=A14b" }));
     expect(only.map((b) => b.id)).toContain(gym.id);
     expect(only.every((b) => b.closure !== null)).toBe(true);

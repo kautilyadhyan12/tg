@@ -24,6 +24,7 @@ import { seed } from "../src/db/seed.js";
 import type { EmailMessage } from "../src/email/resend.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { tellOnce } from "../src/modules/admin/blocksRepo.js";
+import { countPeople } from "../src/modules/admin/repo.js";
 import type { AppleIdentity, AppleVerifier } from "../src/modules/auth/apple.js";
 import { createAppleTokenBox } from "../src/modules/auth/appleTokenBox.js";
 import type { GoogleIdentity, GooglePhoneIdentity } from "../src/modules/auth/google.js";
@@ -40,6 +41,7 @@ import { liveInvite, referrerNow } from "../src/modules/orgs/referrals/repo.js";
 import { purgeDueUsers, purgeNow } from "../src/modules/privacy/purge.js";
 import { insertStoreRow } from "../src/modules/storePlans/repo.js";
 import { blockedBy, connectionId } from "./heldLock.js";
+import { inOneMoment } from "./oneMoment.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -703,7 +705,6 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     for (const [gym, who, role] of [[otherGym, sam, "owner"], [otherGym, maya, "owner"], [ownGym, sam, "owner"], [ownGym, maya, "trainer"]] as const) {
       await sql`INSERT INTO gym_staff (gym_id, user_id, role) VALUES (${gym}, ${who.userId}, ${role})`;
     }
-    const zero = adminPeopleSummarySchema.parse((await asAdmin("/v1/admin/people/summary?zone=UTC")).json()).blocked;
     const row = async (p: Person) => (await people(`search=${p.email}`)).people[0];
     expect((await row(sam))?.owns).toEqual([{ name: "A14e Alone", alone: true }, { name: "A14e Shared", alone: false }]);
     expect((await row(sam))?.staff).toBe(true);
@@ -715,7 +716,13 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     const shown = (await people(`show=blocked&search=${PREFIX}`)).people;
     expect(shown.filter((p) => p.block === null)).toEqual([]);
     expect(shown.filter((p) => [sam.userId, maya.userId, admin.userId].includes(p.id)).map((p) => p.id)).toEqual([sam.userId]);
-    expect(adminPeopleSummarySchema.parse((await asAdmin("/v1/admin/people/summary?zone=UTC")).json()).blocked).toBe(zero + 1);
+    const one = await inOneMoment(sql, async (tx) => {
+      const is = await countPeople(tx);
+      await tx`UPDATE users SET blocked_at = NULL WHERE id = ${sam.userId}`;
+      return is.blocked - (await countPeople(tx)).blocked;
+    });
+    expect(one).toBe(1);
+    expect(adminPeopleSummarySchema.parse((await asAdmin("/v1/admin/people/summary?zone=UTC")).json()).blocked).toBeGreaterThanOrEqual(1);
     // Sam cannot sign in, so Maya is now the only owner there who can.
     expect((await row(maya))?.owns).toEqual([{ name: "A14e Shared", alone: true }]);
     // The gym is not closed by it, and Sam is still its owner.

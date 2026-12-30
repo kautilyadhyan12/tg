@@ -69,7 +69,7 @@ export async function codesOfPress(sql: Sql, pressId: string, email: string | nu
 }
 
 /** How many codes a business could still use at `now`. */
-export async function countUnused(sql: Sql, now: Date): Promise<number> {
+export async function countUnused(sql: Sql | TransactionSql, now: Date): Promise<number> {
   const rows = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM second_trial_codes WHERE used_at IS NULL AND cancelled_at IS NULL AND expires_at > ${now}`;
   return rows[0]?.n ?? 0;
