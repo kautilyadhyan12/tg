@@ -31,6 +31,8 @@ export function usePageOverShell(label) {
   const [slot, setSlot] = useState(null);
   const [open, setOpen] = useState(0);
   const openNow = useRef(0);
+  // How each open page closes, the one on top last: the menu's line of the page under it closes it too.
+  const closers = useRef([]);
   const lastIdx = useRef(null);
   useEffect(() => {
     openNow.current = open;
@@ -66,12 +68,23 @@ export function usePageOverShell(label) {
   return {
     setSlot,
     hidden: anyOpen,
+    /** Closes the page on top as its own "← Members & staff" does; false where none is open. */
+    closeOver: () => {
+      const close = closers.current.at(-1);
+      if (close === undefined) return false;
+      close();
+      return true;
+    },
     pageOver: {
       slot,
       label,
-      open: () => {
+      open: (close) => {
+        closers.current.push(close);
         setOpen((n) => n + 1);
-        return () => setOpen((n) => n - 1);
+        return () => {
+          closers.current = closers.current.filter((one) => one !== close);
+          setOpen((n) => n - 1);
+        };
       },
     },
   };

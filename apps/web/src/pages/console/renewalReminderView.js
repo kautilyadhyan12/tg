@@ -1,5 +1,6 @@
 import { RENEWAL_REMINDER_DAYS, renewalReminderDaysOffered } from '@app/shared';
 import { shortDay } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // A REMINDER BEFORE A RENEWAL OR A MINIMUM TERM'S END (ROADMAP 18v-iv): a line's two picks, the box of who each
 // would email, the price list's lines and a person's page, from the server's answers.
@@ -66,7 +67,7 @@ export function renewalReminderBox(preview, when) {
   if (preview === null || preview === undefined) return null;
   const groups = GROUPS.map(([state, title]) => {
     const people = preview.people.filter((p) => p.status.state === state).map((p) => ({ entryId: p.entryId, line: personLine(p, when) }));
-    return { key: state, title: `${title} (${String(people.length)})`, people };
+    return { key: state, title: `${say(title)} (${String(people.length)})`, people };
   }).filter((g) => g.people.length > 0);
   return {
     heading: 'Who gets the reminder',
@@ -97,7 +98,7 @@ export function reminderStatusLine(status, when = 'every_renewal') {
     case 'not_sent':
       return `The ${lower} could not be delivered.`;
     case 'former_payer':
-      return `No ${lower} is emailed: whoever pays for it is a past member.`;
+      return say`No ${lower} is emailed: whoever pays for it is a past member.`;
     case 'billed_elsewhere':
       return `No ${lower} is emailed: it is paid in your other software.`;
     default:

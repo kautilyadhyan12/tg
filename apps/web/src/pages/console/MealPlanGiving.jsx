@@ -12,6 +12,7 @@ import { AskSheet } from '../../components/console/ConsoleBoxes';
 import PickField from '../../components/console/PickField';
 import { FITNESS_PLAN_WORDS, GIVE_WORDS, giveWordsFor, groupLabel, peopleCount, planPath, plansPath, throughLine, toLabel } from './mealPlansView';
 import { intoView } from '../../components/console/intoView';
+import { say } from '../../utils/ownWords';
 
 // WHO GETS A MEAL PLAN (ROADMAP Stage 2 24a-ii; spec Part 6 §16.6) OR A RUN PLAN (24c). On a plan's
 // page: who it is given to, Give to members (everybody, a membership, a tag, or members chosen on
@@ -154,7 +155,7 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
                 <p className="c-s14 c-t2">{gw.noTags}</p>
                 {membersTo !== null ? (
                   <Link to={membersTo} className="c-btn c-btn-s c-btn-sm self-start">
-                    Open Members
+                    {say('Open Members')}
                   </Link>
                 ) : null}
               </div>
@@ -344,7 +345,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
                   ) : null}
                 </div>
                 {asking === m.audienceId ? (
-                  <StopAsk why={gw.stopWhy} question={gw.stopAsk(plan.name, m.name || 'this member')} busy={busy} onStop={() => void stop([m.audienceId], m.name || 'this member')} onKeep={() => setAsking(null)} />
+                  <StopAsk why={gw.stopWhy} question={gw.stopAsk(plan.name, m.name || say('this member'))} busy={busy} onStop={() => void stop([m.audienceId], m.name || say('this member'))} onKeep={() => setAsking(null)} />
                 ) : null}
               </li>
             ))}

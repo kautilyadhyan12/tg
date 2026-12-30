@@ -1,6 +1,7 @@
 import { formatMinor, minorToPriceText } from '@app/shared';
 import { changeWords, countedSpan, csvWords, dayText, earlierDays, earlierLine, monthLong, monthShort, periodName } from './reportsView';
 import { PAST_PAYMENT_DUE_SHOW, PAYMENT_DUE_SHOW } from './weekView';
+import { say } from '../../utils/ownWords';
 
 // The Reports page's money words (spec Part 3 §16.5; ROADMAP 21b-i, 21b-ii, 21d-i). The figures come from
 // the payments and sales staff record in the app; a figure the notebook cannot give is a sentence,
@@ -219,7 +220,7 @@ const staffName = (m) => (m.kind === 'staff' && m.name !== null ? m.name : (STAF
 
 /** The line under Sales by staff; it names the rows of their own where the period has them. */
 export function moneyStaffNote(report) {
-  const apart = report.staff.some((m) => m.kind === 'app' || m.kind === 'automatic') ? ' Payments members made in the app, and autopay, have rows of their own.' : '';
+  const apart = report.staff.some((m) => m.kind === 'app' || m.kind === 'automatic') ? say(' Payments members made in the app, and autopay, have rows of their own.') : '';
   return `The membership payments and product sales each staff member recorded.${apart} Refunds are taken off Collected, not off anybody here.`;
 }
 

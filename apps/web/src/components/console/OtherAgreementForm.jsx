@@ -6,6 +6,7 @@ import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { otherDraftFrom, otherDraftState, otherSaveChanges, otherSaveLabel, otherSavedLine, otherStopWords, signedLine } from '../../pages/console/agreementView';
 import { OpenUnder } from './ConsoleBoxes';
 import PlaceLink from './PlaceLink';
+import { say } from '../../utils/ownWords';
 
 // ANOTHER OF THE BUSINESS'S AGREEMENTS (ROADMAP 18u-ii-a; the third look, V11-e; board
 // `SettingsAgreementAdd`), in Settings under its row or under Add agreement: its name, its words
@@ -28,7 +29,7 @@ function Tick({ checked, onChange, disabled, children, note }) {
 // `other`: the agreement as saved, or null for a new one. `onDone(data, line, id)`: saved or stopped.
 // `onCancel`: Add agreement's way out; null for an agreement already saved, which stays open.
 // `onStale(said)`: another member of staff moved a line since this screen loaded; Settings reads again.
-export default function OtherAgreementForm({ gymId, data, other, readOnly, membersTo = '../members', membersName = 'Members', onDone, onStale = () => {}, onCancel }) {
+export default function OtherAgreementForm({ gymId, data, other, readOnly, membersTo = '../members', membersName = say('Members'), onDone, onStale = () => {}, onCancel }) {
   const nameId = useId();
   const textId = useId();
   const turnOffButton = useRef(null);
@@ -78,7 +79,7 @@ export default function OtherAgreementForm({ gymId, data, other, readOnly, membe
     setStopError(null);
     try {
       const res = await orgService.stopOtherAgreement(gymId, other.id);
-      onDone(res.data, `${other.name} turned off. Members are not asked to sign it.`, other.id);
+      onDone(res.data, say`${other.name} turned off. Members are not asked to sign it.`, other.id);
     } catch (err) {
       // Said inside the question, which stays open.
       setStopError(errorText(err, "We couldn't stop this agreement."));
@@ -158,7 +159,7 @@ export default function OtherAgreementForm({ gymId, data, other, readOnly, membe
         <div role="group" aria-label="Who has signed" className="c-setnames">
           <p className="c-s15 c-w6 c-t1">Who has signed</p>
           <p className="c-s14 c-t1">{signedLine(other.signed)}</p>
-          <p className="c-s14 c-t2">To view a member&apos;s signed agreement, open the member on {membersName} and go to Memberships.</p>
+          <p className="c-s14 c-t2">{say("To view a member's signed agreement, open the member on")} {membersName} and go to Memberships.</p>
           <PlaceLink to={membersTo} guard={guard}>
             Open {membersName}
           </PlaceLink>

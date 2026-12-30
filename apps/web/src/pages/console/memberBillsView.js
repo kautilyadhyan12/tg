@@ -48,6 +48,7 @@ import { dayWords } from './memberListView';
 import { timeOf, writtenDay } from '../../utils/dayAndTime';
 import { cardRefundOpenLine } from './cardRefundView';
 import { chargeStopLine, chargebackLines } from './chargebackView';
+import { say } from '../../utils/ownWords';
 
 /** The tick that lets a member of staff record what a member paid. */
 export function canRecordPayments(privileges) {
@@ -816,7 +817,7 @@ export function billDayExample(billDay) {
   const startsOn = billDay < 20 ? '2026-03-20' : '2026-03-05';
   const fullFrom = fullFromOf({ kind: 'recurring', termUnit: 'month' }, startsOn, billDay);
   const to = shortDay(addDays(fullFrom, -1), false);
-  return `Somebody who joins on ${shortDay(startsOn, false)} pays for ${shortDay(startsOn, false)} to ${to} first, then the full price on the ${dayOfMonthWords(billDay)}: each month for a monthly membership, each year for a yearly one. Members who already have a membership keep their own billing day.`;
+  return say`Somebody who joins on ${shortDay(startsOn, false)} pays for ${shortDay(startsOn, false)} to ${to} first, then the full price on the ${dayOfMonthWords(billDay)}: each month for a monthly membership, each year for a yearly one. Members who already have a membership keep their own billing day.`;
 }
 
 /** The freeze fee's box as it starts: "0" for none, else the amount. */
@@ -838,7 +839,7 @@ export function freezeFeeHint(minor, currency) {
   if (minor === null || minor === 0 || !currency) {
     return 'Charged each month a membership is frozen: the first on the day it is frozen, then on that day each month until it is unfrozen. 0 means no fee.';
   }
-  return `A member frozen on 5 Mar is charged ${formatMinor(minor, currency)} that day, then on 5 Apr, and so on until they are unfrozen. Only memberships that renew automatically are charged; when freezing, you can untick the fee for one member. Members already frozen keep the fee they were frozen with.`;
+  return say`A member frozen on 5 Mar is charged ${formatMinor(minor, currency)} that day, then on 5 Apr, and so on until they are unfrozen. Only memberships that renew automatically are charged; when freezing, you can untick the fee for one member. Members already frozen keep the fee they were frozen with.`;
 }
 
 /** The setting said with a real date: a bill stays Due on its due date and for the days

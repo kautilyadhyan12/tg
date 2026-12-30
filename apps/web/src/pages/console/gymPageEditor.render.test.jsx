@@ -9,7 +9,7 @@
 // never sends them, the api's.)
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { COACH_WORDS, SECTION_WORDS, leadSchema } from '@app/shared';
 import { PUBLIC_PAGE_BACKGROUND } from '../gymPublicView';
 import { linesOf, pickLine } from '../../test-pickers';
@@ -129,7 +129,8 @@ const open = async (part) => {
   fireEvent.click(await within(await screen.findByTestId('page-frame')).findByRole('button', { name: `Change ${TITLES[part]}` }));
   return screen.getByRole('group', { name: `Change ${TITLES[part]}` });
 };
-const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const press2 = (button) => fireEvent.click(button);
+const press = (name) => press2(screen.getByRole('button', { name }));
 /** `setGymPage` answering as the server does for the coaches (Q11): each comes back with its version, 1 when added and counted
  *  up when changed, and a Save sending a coach with another version than the one last answered is refused, as another
  *  window's change is. The rest of the page is the reply `{ ...start, ...body, ...after }`. */
@@ -793,6 +794,210 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     await screen.findByTestId('page-frame');
     expect(screen.queryByTestId('page-setup')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+});
+
+// SAVE FOR LATER WHILE ANSWERING (33f-ii). The worst thing: a website half answered put in front of the public by somebody who
+// asked only to keep it; then a live website changed by a press that did not say so, or answers said to be kept that were not.
+describe('Save for later while answering the questions (33f-ii)', () => {
+  const NEW_PAGE = { ...PAGE, setUp: false };
+  const heading = () => document.querySelector('.c-h1').textContent;
+  const next = () => press('Next');
+  /** The api as the server is: what was saved last is what is read next. */
+  const server = (start) => {
+    let kept = start;
+    api.getGymPage.mockImplementation(() => Promise.resolve({ data: { page: kept } }));
+    api.setGymPage.mockImplementation((_gym, body) => {
+      kept = { ...kept, ...body, setUp: true };
+      return Promise.resolve({ data: { page: kept } });
+    });
+    return { now: () => kept };
+  };
+  /** Started, a headline typed, then on to About us with words of their own. */
+  const toAbout = async (words) => {
+    await screen.findByText("Let's build your website");
+    press('Start');
+    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Strong every day' } });
+    next();
+    press('Skip');
+    press('Skip');
+    expect(heading()).toBe('About us');
+    if (words !== undefined) fireEvent.change(screen.getByLabelText('About us'), { target: { value: words } });
+  };
+  const leaveBox = () => within(screen.getByRole('alertdialog', { name: 'Leave your website?' }));
+  const leave = () => fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => window.localStorage.clear());
+
+  it('the worst thing: saved part-way, from the question or from the box that asks, the website is never put online', async () => {
+    const held = server(NEW_PAGE);
+    drawPage();
+    await toAbout('Open late.');
+    press('Save for later');
+    await screen.findByText('Your answers are saved');
+    expect(held.now()).toMatchObject({ shown: false, headline: 'Strong every day', about: 'Open late.' });
+    press('Carry on');
+    fireEvent.change(screen.getByLabelText('About us'), { target: { value: 'Open early.' } });
+    leave();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save for later' }));
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    expect(held.now()).toMatchObject({ shown: false, about: 'Open early.' });
+    // Every save it sent, not only the last: none switched it on.
+    expect(api.setGymPage.mock.calls.length).toBeGreaterThan(1);
+    expect(api.setGymPage.mock.calls.map((call) => call[1].shown)).toEqual(api.setGymPage.mock.calls.map(() => false));
+  });
+
+  it('the answers survive leaving and coming back, and it opens at the question they stopped on', async () => {
+    server(NEW_PAGE);
+    drawPage();
+    await toAbout('Open late.');
+    leave();
+    expect(leaveBox().getByText(LEAVE_LINE)).toBeTruthy();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save for later' }));
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    cleanup();
+
+    drawPage();
+    expect(await screen.findByText('Question 4 of 14')).toBeTruthy();
+    expect(heading()).toBe('About us');
+    expect(screen.getByLabelText('About us').value).toBe('Open late.');
+    expect(within(frame()).getByRole('heading', { level: 1 }).textContent).toBe('Strong every day');
+    // Nothing typed since: leaving asks nothing.
+    leave();
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+  });
+
+  it('a suggestion they never touched is not saved as theirs: it is offered again, and Skip still leaves it out', async () => {
+    const held = server(NEW_PAGE);
+    drawPage();
+    await toAbout();
+    expect(screen.getByLabelText('About us').value).toMatch(/^We provide a well-equipped training environment/);
+    leave();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save for later' }));
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    expect(held.now()).toMatchObject({ headline: 'Strong every day', about: '' });
+    cleanup();
+
+    drawPage();
+    await screen.findByText('Question 4 of 14');
+    expect(screen.getByLabelText('About us').value).toMatch(/^We provide a well-equipped training environment/);
+    press('Skip');
+    expect(within(frame()).queryByText(/^We provide a well-equipped training environment/)).toBeNull();
+    // Nothing but the suggestion was on screen, and it was skipped: there is nothing to lose.
+    leave();
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('Leave without saving keeps nothing: coming back starts at the beginning', async () => {
+    server(NEW_PAGE);
+    drawPage();
+    await toAbout('Open late.');
+    leave();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Leave without saving' }));
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    cleanup();
+    drawPage();
+    expect(await screen.findByText("Let's build your website")).toBeTruthy();
+  });
+
+  it('a save that is refused says why, leaves nobody anywhere, and every answer is still in its box', async () => {
+    server(NEW_PAGE);
+    api.setGymPage.mockRejectedValue(Object.assign(new Error('503'), { response: { status: 503, data: { message: 'We are restarting. Try again in a minute.' } } }));
+    drawPage();
+    await toAbout('Open late.');
+    leave();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save for later' }));
+    expect(await leaveBox().findByText('We are restarting. Try again in a minute.')).toBeTruthy();
+    expect(screen.queryByText('The Leads page')).toBeNull();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Stay here' }));
+    expect(screen.getByLabelText('About us').value).toBe('Open late.');
+    press('Save for later');
+    expect(await screen.findByText('We are restarting. Try again in a minute.')).toBeTruthy();
+    expect(screen.queryByText('Your answers are saved')).toBeNull();
+    expect(screen.getByLabelText('About us').value).toBe('Open late.');
+    expect(within(frame()).getByRole('heading', { level: 1 }).textContent).toBe('Strong every day');
+  });
+
+  it('a live website answered again never says Save for later: the box says Save changes puts them on the website', async () => {
+    const held = server({ ...PAGE, shown: true, headline: 'Strong every day' });
+    drawPage();
+    press2(await screen.findByRole('button', { name: 'Answer the questions again' }));
+    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Stronger every day' } });
+    expect(screen.queryByRole('button', { name: 'Save for later' })).toBeNull();
+    leave();
+    expect(leaveBox().queryByRole('button', { name: 'Save for later' })).toBeNull();
+    expect(leaveBox().getByText('Save changes puts them on your website now.')).toBeTruthy();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    expect(held.now()).toMatchObject({ shown: true, headline: 'Stronger every day' });
+    cleanup();
+    // A live website opens on itself, never on a question.
+    drawPage();
+    await screen.findByText('Your website is live.');
+    expect(screen.queryByText(/^Question /)).toBeNull();
+  });
+
+  it('a box that cannot be saved as typed: no save is offered, and the box says so', async () => {
+    server(NEW_PAGE);
+    drawPage();
+    await toAbout('Pay your fees to ironfit@okaxis on Google Pay.');
+    leave();
+    expect(leaveBox().queryByRole('button', { name: 'Save for later' })).toBeNull();
+    expect(leaveBox().getByText("A box in About us can't be saved as it is. Stay here to fix it, or leave without saving.")).toBeTruthy();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Stay here' }));
+    expect(screen.getByRole('button', { name: 'Save for later' }).disabled).toBe(true);
+  });
+
+  it('come back to the questions, somebody who wants the whole website sees it in one press, and it stays so', async () => {
+    server(NEW_PAGE);
+    drawPage();
+    await toAbout('Open late.');
+    press('Save for later');
+    await screen.findByText('Your answers are saved');
+    cleanup();
+    drawPage();
+    await screen.findByText('Question 4 of 14');
+    press('See my website');
+    expect(heading()).toBe('Your website');
+    cleanup();
+    drawPage();
+    await screen.findByText('Not published yet. Press Publish to put it online.');
+    expect(screen.queryByText(/^Question /)).toBeNull();
+  });
+
+  it("the browser's Back asks too, and leaving from there goes to the page they came from", async () => {
+    server(NEW_PAGE);
+    current.org = ORG;
+    window.history.replaceState(null, '', '/console/canal-street/leads');
+    render(
+      <BrowserRouter>
+        <Routes>
+          <Route path="/console/:orgSlug/page" element={<ConsoleGymPage />} />
+          <Route path="*" element={<Link to="/console/canal-street/page">Open your website</Link>} />
+        </Routes>
+      </BrowserRouter>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Open your website' }));
+    await toAbout('Open late.');
+    window.history.back();
+    await screen.findByRole('alertdialog', { name: 'Leave your website?' });
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Stay here' }));
+    expect(screen.getByLabelText('About us').value).toBe('Open late.');
+    window.history.back();
+    await screen.findByRole('alertdialog', { name: 'Leave your website?' });
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save for later' }));
+    expect(await screen.findByRole('link', { name: 'Open your website' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/console/canal-street/leads');
+    // Saved, so Back asks nothing the next time, and one press of it leaves.
+    fireEvent.click(screen.getByRole('link', { name: 'Open your website' }));
+    await screen.findByText('Question 4 of 14');
+    window.history.back();
+    expect(await screen.findByRole('link', { name: 'Open your website' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });
 

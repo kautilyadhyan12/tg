@@ -1528,10 +1528,15 @@ describe('many time slots and archived classes (V8)', () => {
     expect(later()).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'View all 6 time slots' }));
     expect(later()).toHaveLength(0);
+    // What opens closes again, in the same place (33f-ii).
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(later()).toHaveLength(2);
     const rows = () => [...screen.getByTestId('archived-classes').querySelectorAll('.c-cls-later')];
     expect(rows()).toHaveLength(20);
     fireEvent.click(screen.getByRole('button', { name: 'View all 30 archived classes' }));
     expect(rows()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(rows()).toHaveLength(20);
   });
 });
 

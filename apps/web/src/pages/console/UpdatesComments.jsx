@@ -6,6 +6,8 @@ import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
+import { rowsShown } from '../../components/console/rowsShown';
+import ViewAll from '../../components/console/ViewAll';
 import { authorInitials, authorName, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import {
   canSendComment,
@@ -443,7 +445,7 @@ export function CommentsPanel({ gymId, gymName, post, words, readOnly, where = '
 }
 
 /** One reported comment: why, where, and Keep, Remove and Stop. */
-function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, onKeep, onRemove, onStop, refresh, onChanged, onCount, onStopped }) {
+function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, later, onKeep, onRemove, onStop, refresh, onChanged, onCount, onStopped }) {
   const postedText = usePostedText();
   const [asking, setAsking] = useState(null);
   const [opened, setOpened] = useState(false);
@@ -455,7 +457,7 @@ function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, on
   const canStop = comment.fromMember && comment.authorId !== null;
   const noteTitle = reportNotesTitle(item);
   return (
-    <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid="reported-comment">
+    <li className={`c-card p-4 md:p-5 flex flex-col gap-3${later ? ' c-later' : ''}`} data-testid="reported-comment">
       <p className="c-s14 c-w6 flex items-start gap-2" style={{ color: 'var(--warn)' }}>
         <Flag aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" />
         <span>{reportedLine(item)}</span>
@@ -550,7 +552,7 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
   const [busy, setBusy] = useState(null);
   /** What the last press did, said where it was pressed: `{ id, index, inRow, text, bad }`. */
   const [said, setSaid] = useState(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(null);
   const { hash } = useLocation();
   const place = useRef(null);
   const shown = reported.items.length > 0;
@@ -609,7 +611,9 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
       <SaidHere said={said} />
     </li>
   );
-  const rows = all ? reported.items : reported.items.slice(0, Math.max(REPORTED_FIRST, where.at + 1));
+  const inSight = rowsShown(all, REPORTED_FIRST, where.at);
+  // After View fewer the rest are only out of sight: a reply being typed under one of them is kept.
+  const rows = all === null ? reported.items.slice(0, inSight) : reported.items;
   return (
     <section ref={place} id="reported-comments" className="flex flex-col gap-3" aria-label="Reported comments" data-testid="reported-comments">
       {shown ? (
@@ -624,9 +628,10 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
       ) : null}
       <ul className="flex flex-col gap-3">
         {rows.map((item, i) => [
-          where.at === i ? note : null,
+          where.at === i && i < inSight ? note : null,
           <ReportedComment
             key={item.comment.id}
+            later={i >= inSight}
             gymId={gymId}
             gymName={gymName}
             item={item}
@@ -643,13 +648,17 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
             onStopped={onStopped}
           />,
         ])}
-        {where.at !== -1 && where.at >= rows.length ? note : null}
+        {where.at !== -1 && where.at >= Math.min(inSight, rows.length) ? note : null}
       </ul>
-      {!all && reported.items.length > rows.length ? (
-        <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-s self-start">
-          {`View all ${reported.items.length.toLocaleString('en')} reported comments`}
-        </button>
-      ) : null}
+      <ViewAll
+        all={all}
+        onChange={setAll}
+        count={reported.items.length}
+        first={REPORTED_FIRST}
+        shown={inSight}
+        label={`View all ${reported.items.length.toLocaleString('en')} reported comments`}
+        className="c-btn c-btn-s self-start"
+      />
     </section>
   );
 }

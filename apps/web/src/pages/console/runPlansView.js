@@ -1,6 +1,7 @@
 import {
   C25K_RUNS_A_WEEK, GYM_RUN_NOTE_MAX, GYM_RUN_PLAN_NAME_MAX, GYM_RUN_PLAN_WEEKS_MOST, RUN_LONGEST_MOST_M, c25kParts, effortOfKind, tooLongDays,
 } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // THE RUN PLANS A GYM GIVES ITS MEMBERS, the console's words and rules (ROADMAP Stage 2 24c; spec Part 6
 // §16.6). A plan is 1 to 24 weeks, Monday first; each day is undecided, a rest day or a run with its effort
@@ -165,7 +166,7 @@ export const RUN_PLAN_WORDS = {
   leaveAsk: 'Save your changes?',
   leaveWhy: (day) => `Your change to ${day} isn’t saved yet.`,
   weeksHeading: 'Weeks',
-  start: (n) => `Each member starts week 1 on the Monday after they get this plan. The plan ends after week ${String(n)}.`,
+  start: (n) => say`Each member starts week 1 on the Monday after they get this plan. The plan ends after week ${String(n)}.`,
   copyWeek: (n) => `Duplicate week ${String(n)}`,
   blankWeek: 'Add an empty week',
   removeWeek: (n) => `Remove week ${String(n)}`,

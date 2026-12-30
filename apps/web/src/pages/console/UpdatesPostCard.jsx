@@ -73,7 +73,7 @@ function ChallengeResult({ result, link, words }) {
  *  Pin; with `onPerson` a member's name opens that person's posts. `said`: what the last press on it did.
  *  A post whose photo the check refused (`photosAsked`, 44e) has its photos covered until somebody chooses to look, and
  *  Allow (`onAllow`) in place of Pin. */
-export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, onAllow = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null }) {
+export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, onAllow = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null, later = false }) {
   const postedText = usePostedText();
   /** Which box is open: null, 'remove' or 'stop'. */
   const [asking, setAsking] = useState(null);
@@ -89,7 +89,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
   const opens = onPerson !== null && canOpenPerson(post);
   const Who = opens ? 'button' : 'div';
   return (
-    <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid={asked ? 'asked-post' : report === null ? 'post' : 'reported-post'}>
+    <li className={`c-card p-4 md:p-5 flex flex-col gap-3${later ? ' c-later' : ''}`} data-testid={asked ? 'asked-post' : report === null ? 'post' : 'reported-post'}>
       {asked ? (
         <p className="c-s14 c-w6 flex items-start gap-2" style={{ color: 'var(--warn)' }}>
           <ShieldQuestion aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" />

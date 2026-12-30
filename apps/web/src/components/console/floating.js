@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { flushSync } from 'react-dom';
 
 /* What opens over a page from a field: a list, a calendar. Where it has room, and whose Escape it is. */
 
@@ -90,6 +91,22 @@ export function bringOverFoot(line, foot) {
   if (line.getBoundingClientRect().bottom <= top) return;
   line.style.scrollMarginBottom = `${String(Math.round(window.innerHeight - top) + EDGE_PX)}px`;
   line.scrollIntoView({ block: 'nearest' });
+}
+
+/** A press on a button under a list, which adds or takes away rows over it. Fewer rows would pull the button up out of the
+ *  window: it stays where it was pressed, with the end of the list over it. More rows open in sight, under the last one.
+ *  A button that goes with its own press leaves its row in its place, and the keyboard on the button still there. */
+export function heldPress(button, change) {
+  const row = button.parentElement;
+  const were = [button, row].map((el) => el.getBoundingClientRect().top);
+  flushSync(change);
+  const gone = !button.isConnected;
+  if (gone) row.querySelector('button')?.focus({ preventScroll: true });
+  const moved = gone ? row.getBoundingClientRect().top - were[1] : button.getBoundingClientRect().top - were[0];
+  if (moved >= 0) return;
+  let box = row;
+  while (box !== null && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  (box ?? window).scrollBy(0, moved);
 }
 
 const OPEN = new Set();

@@ -5,6 +5,8 @@ import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
+import { rowsShown } from '../../components/console/rowsShown';
+import ViewAll from '../../components/console/ViewAll';
 import { LOOK_FIRST, allowedPhotoNote, askedPhotoLine, askedPhotosHelp, askedPhotosTitle, photoPersonName, removeAskedBox, reportedPhotosMore } from '../../components/gym/picturesView';
 import { removeBox, stopBox } from '../../components/gym/postsView';
 import { UPDATES_ASKED } from './attentionView';
@@ -75,7 +77,7 @@ export default function AskedPhotos({ gymId, gymName, asked, words, readOnly, on
   const [busy, setBusy] = useState(null);
   /** What the last press did, said where it was pressed: `{ id, index, inRow, text, bad }`. */
   const [said, setSaid] = useState(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(null);
   const ids = asked.items.map(idOf);
 
   /** `stays`: the row is still in its place after the press (a stop), so the sentence is said on it. */
@@ -113,7 +115,8 @@ export default function AskedPhotos({ gymId, gymName, asked, words, readOnly, on
       <SaidHere said={said} />
     </li>
   );
-  const rows = all ? asked.items : asked.items.slice(0, Math.max(ASKED_FIRST, where.at + 1));
+  const shown = rowsShown(all, ASKED_FIRST, where.at);
+  const rows = asked.items.slice(0, shown);
   const waiting = reportedPhotosMore(asked);
   return (
     <section id={UPDATES_ASKED} className="flex flex-col gap-3" aria-label="Photos to check" data-testid="photos-to-check">
@@ -160,11 +163,15 @@ export default function AskedPhotos({ gymId, gymName, asked, words, readOnly, on
         })}
         {where.at !== -1 && where.at >= rows.length ? note('said-end') : null}
       </ul>
-      {!all && asked.items.length > rows.length ? (
-        <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-s self-start">
-          {`View all ${asked.items.length.toLocaleString('en')} photos to check`}
-        </button>
-      ) : null}
+      <ViewAll
+        all={all}
+        onChange={setAll}
+        count={asked.items.length}
+        first={ASKED_FIRST}
+        shown={shown}
+        label={`View all ${asked.items.length.toLocaleString('en')} photos to check`}
+        className="c-btn c-btn-s self-start"
+      />
     </section>
   );
 }

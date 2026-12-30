@@ -3,6 +3,8 @@
 // 'list' (members ticked on Your list), 'past' (past members ticked) and 'app' (people ticked
 // on In the app). Every number is the server's.
 
+import { say } from '../../utils/ownWords';
+
 const count = (n) => n.toLocaleString('en');
 
 /** "1 member", "3 members". */
@@ -83,7 +85,7 @@ const KEPT_LINES = {
   staff: () => 'Staff and the owner keep the app here. The owner can remove them from it on In the app.',
   own_record: () => "Keep the app: they're on your list with their own details.",
   shared_email: () => "Keep the app: they share an email address with someone still on your list, so we can't tell whose it is.",
-  same_record: () => 'Keep the app. They share a line on your list with someone you selected, and that line moves to past members.',
+  same_record: () => say('Keep the app. They share a line on your list with someone you selected, and that line moves to past members.'),
   not_in_app: () => "Not in the app, so there's nothing to remove.",
   in_file: () =>
     "Keep the app for now: someone in this file has the same email or phone, so we can't tell yet whose it is. You can remove them from the app afterwards.",

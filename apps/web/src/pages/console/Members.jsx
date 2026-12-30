@@ -667,7 +667,9 @@ export default function Members() {
   // Somebody with a record of their own opens the same page as on "Your list" (Kd,
   // 2026-09-27: "those personal card should be same in both"); the rest open their panel.
   const openFromRoster = (m) => (canSeeList && m.recordId ? setOpenRecord(m.recordId) : setOpenUserId(m.userId));
-  const countLabel = memberCountLabel({ items: state.items, nextCursor: state.nextCursor }, org?.orgType);
+  // Staff who cannot open the member list see only who has joined the app: every count and line here says so (33f-ii).
+  const counted = memberCountLabel({ items: state.items, nextCursor: state.nextCursor }, org?.orgType);
+  const countLabel = canSeeList ? counted : `${counted} in the app`;
   // §4.3's header meter, off the org row: null for a gym on no plan and a capless band, and for staff who cannot
   // manage the plan while there is room.
   const meter = seatMeter(org);
@@ -819,6 +821,12 @@ export default function Members() {
       ) : null}
 
       {/* Search and, with people ticked, the bar stay at the top on a computer (as on the list). */}
+      {tab === 'app' && !canSeeList ? (
+        <div className="flex flex-col gap-1 min-w-0" data-testid="in-app-only">
+          <h2 className="c-h2 m-0">{`${words.peopleCap} who use the app`}</h2>
+          <p className="c-s14 c-t2 m-0">{`${words.peopleCap} who haven't joined the app aren't listed here.`}</p>
+        </div>
+      ) : null}
       {tab === 'app' ? (
         <div className="flex flex-col gap-3 c-sticky-tools">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -864,8 +872,8 @@ export default function Members() {
         <section className="c-card p-5 md:p-6">
           <EmptyPage
             page="members"
-            words="Nobody has joined yet."
-            note={canSeeList ? `Invite ${words.people} from Your list. They appear here once they join.` : 'They appear here once they join.'}
+            words={canSeeList ? 'Nobody has joined yet.' : `No ${words.people} use the app yet.`}
+            note={canSeeList ? `Invite ${words.people} from Your list. They appear here once they join.` : 'They appear here once they join the app.'}
           >
             {canSeeList ? (
               <button type="button" onClick={() => showTab('list')} className="c-btn c-btn-p">

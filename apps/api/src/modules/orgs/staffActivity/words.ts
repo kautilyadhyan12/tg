@@ -554,8 +554,8 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   // Before they book (18u-iv): meta `unsigned` is "let_book -> stop" or the other way.
   "org.agreement_bookings_changed": (s) =>
     (text(s, "unsigned") ?? "").endsWith("stop")
-      ? "Stopped new bookings until members sign their membership agreement"
-      : "Let members book before they sign their membership agreement",
+      ? `Stopped new bookings until ${s.words.people} sign their membership agreement`
+      : `Let ${s.words.people} book before they sign their membership agreement`,
 
   // Leads
   "org.lead_added": (s) => `Added ${lead(s)}`,

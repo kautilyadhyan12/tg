@@ -8816,7 +8816,31 @@ other use and fails when one comes back, or when "organisation" is in anything a
 - **Money in a sentence** is named by the business's own country: "New prices are in US dollars ($)."
 - **A count says who it counts**: "183 members on your list", "35 of 100 members in the app".
 - **A menu line** shows its page's one-line description when it is pointed at, the words search already shows, and screen readers read it.
-- **Not done here, for 33f-ii:** Settings' own sections still say "members" to a business whose people are "clients".
+- **Not done there:** Settings' own sections said "members" to a business whose people are "clients" until 33f-ii (§17.17).
+
+### 17.17 The missing next steps (33f-ii, 2026-12-31)
+
+Where this differs from §17.11, §16.10 or the website builder's sections, this stands. No feature, button, field, route or permission is gone.
+
+- **Every sentence of the console is in the business's own word.** It is written once, for members, and goes through `say`
+  (`apps/web/src/utils/ownWords.js`), as a translation library's `t` does; the shell says whose words they are. A gym, a CrossFit box
+  and a yoga studio read "members"; a studio, a Pilates studio, a trainer and a clinic read "clients". What is put into a sentence (a
+  name, a membership called "Member Gold") is never changed; "staff member" stays, and so does "the member app", the app's name. A server's refusal goes through it too, so the
+  permission it names is the one Settings shows. `ownWords.guard.test.js` fails on a console sentence that says "member" without it.
+  A CSV file's column names, the public website's ready-made words, the legal documents and the member app keep theirs.
+- **The website builder's questions can be left and come back to.** Leaving with answers not saved offers Save for later (Save changes
+  where the website is live), Leave without saving, and Stay. Save for later keeps the answers with the website still not online, and never
+  puts one online; the same computer opens it again on the question it was left on. The browser's Back asks the same.
+- **Automatic messages is a list.** Each message is one line: its name, when it is sent, and its switch. A press opens it under the line. A
+  problem in a closed message is said on its line.
+- **What opens closes again.** A list's View all becomes View fewer in the same place, and the button stays where it was pressed
+  (`ViewAll.jsx`, `heldPress`). What was typed in a row that is put away is still there when it is opened again.
+- **Personal training's first step** leads with Add a trainer, with the only staff member already picked; Invite staff is beside it.
+- **A person's page closes from the menu.** A press on the lit menu line under it goes back to the list, and asks first over a change not saved.
+- **Failed payments in a country with no card payments** says "Card and UPI payments are coming soon." (India) or the same without UPI, with no
+  button to connect Square; with no country chosen, its button opens the country's own box.
+- **Staff who cannot open the member list** read who their Members page counts: "Members who use the app", "3 members in the app", and that
+  those who haven't joined the app aren't listed there.
 
 ## 18. Members, redesigned (5b-v)
 

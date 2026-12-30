@@ -9,6 +9,7 @@ import {
   referralMemberGiftWords,
   referralOfferLines,
 } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // REFER A FRIEND IN SETTINGS (ROADMAP 20e-ii-a): the switch and the two gifts, each typed
 // in the box itself, kept as typed until Save, and what a member and a friend will read
@@ -134,7 +135,7 @@ export function memberGiftProblem(gift, currency) {
   if (gift.give !== 'days') return giftProblem(gift, currency);
   if (daysTyped(gift.days) === null) return `Type a number of days from 1 to ${String(GIFT_DAYS_MOST)}, like 14.`;
   const backup = { give: gift.backupGive, value: gift.backupValue };
-  if (gift.backupValue.trim() === '') return 'Choose what a member with no membership gets instead.';
+  if (gift.backupValue.trim() === '') return say('Choose what a member with no membership gets instead.');
   return giftProblem(backup, currency);
 }
 
@@ -164,7 +165,7 @@ export function memberPreview(draft, settings, gymName) {
  *  with the business. The member's first name stands as "[member's first name]". */
 export function friendPreview(draft, settings, gymName) {
   const words = friendWords(draft, settings.currency, 'your');
-  return inviteLines(gymName, words === null ? null : { words }, "[member's first name]");
+  return inviteLines(gymName, words === null ? null : { words }, say("[member's first name]"));
 }
 
 /** The line under the saved friend's gift: its code, or why nobody is promised it. */
@@ -179,6 +180,6 @@ export function friendCodeLine(settings) {
 
 /** The section's line while it is closed. */
 export function referralSummary(settings) {
-  if (settings === null) return 'Members invite their friends, with a gift you choose';
+  if (settings === null) return say('Members invite their friends, with a gift you choose');
   return settings.on ? 'On' : 'Off';
 }

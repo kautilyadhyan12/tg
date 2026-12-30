@@ -6,6 +6,7 @@ import PlaceLink from '../../components/console/PlaceLink';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import { Names } from './MemberListRemove';
 import { DELETE_WHAT_HAPPENS, SQUARE_OWNER_ONLY, deleteAppGroups, deleteButton, deleteDoneLine, deleteKeptLine, deleteNobodyLine, deleteQuestion, deleteSquareGroups } from './memberListDeleteView';
+import { say } from '../../utils/ownWords';
 
 // The Delete permanently box for the past members selected (5e-ii; Kd's click-through,
 // 2026-10-16). Before anyone is deleted it names who, and who ticked is not and why; the
@@ -124,7 +125,7 @@ export default function MemberListDelete({ words, load, press, onSelectionChange
           <section className="flex flex-col gap-2" data-testid="delete-who">
             <h3 className="c-s16 c-w6 c-t1">{question}</h3>
             <Names people={preview.names.map((name, i) => ({ id: String(i), name }))} total={preview.count} testId="delete-names" />
-            <p className="c-s14 c-t2">{DELETE_WHAT_HAPPENS}</p>
+            <p className="c-s14 c-t2">{say(DELETE_WHAT_HAPPENS)}</p>
           </section>
         ) : null}
         {squareGroups.map((group) => (

@@ -4,6 +4,7 @@ import { cardReminderLine } from './cardExpiryView';
 import { autopayPayerPausedLine } from './autopayView';
 import { dayWords } from './memberListView';
 import { cardAskBoxWords } from './memberListPeople';
+import { say } from '../../utils/ownWords';
 
 // CARD ON FILE, ON A PERSON'S PAGE (ROADMAP 18d-ii): what the box says, from the server's
 // answer. Only staff holding the payments tick open it; a gym outside Square's countries shows
@@ -135,7 +136,7 @@ export function terminalOutcomeLine(save, card, name) {
  *  under it when there is more than one to tell apart. */
 export function cardTerminalName(terminal) {
   if (terminal === null) return 'Square Terminal';
-  return terminal.practice === null ? 'Square Terminal' : `Simulated Terminal · ${PRACTICE_TERMINAL_WORDS[terminal.practice] ?? terminal.practice}`;
+  return terminal.practice === null ? 'Square Terminal' : `Simulated Terminal · ${say(PRACTICE_TERMINAL_WORDS[terminal.practice] ?? terminal.practice)}`;
 }
 export const cardTerminalSerial = (terminal) => (terminal?.serial == null ? null : `Serial ${terminal.serial}`);
 

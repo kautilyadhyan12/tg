@@ -99,6 +99,7 @@ import {
   websiteNote,
   whatsappDigits,
 } from './gymPageView';
+import { say } from '../../utils/ownWords';
 
 // What the owner changes on Your website, one part at a time (ROADMAP 20c-iv-a, Q1 to Q3): the same controls in the
 // builder's questions and in the panel that opens when a part is pressed. `g` is the website's draft (`useGymPageDraft`);
@@ -318,7 +319,7 @@ export function AboutControls({ g, off, ideas = [] }) {
           value={g.draft.about}
           disabled={off}
           onChange={(e) => g.edit({ ...g.draft, about: e.target.value })}
-          placeholder="What your members like about you: the space, the coaches, the classes."
+          placeholder={say('What your members like about you: the space, the coaches, the classes.')}
           className="c-area"
           aria-invalid={g.problems?.about !== undefined}
           aria-describedby={g.problems?.about !== undefined ? 'about-problem' : undefined}
@@ -363,7 +364,7 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
             ? 'Optional. A clear photo of their face, which they agreed to. With no photo, their initials are shown.'
             : wheel
               ? `Optional. Up to ${most} photos that ${wheelWords(draft.look).do} at the top of your website. Until you add ${GYM_PAGE_WHEEL_ALONE}, our pictures fill the rest of ${where}.`
-            : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : place === 'faq' ? 'what people ask about' : 'your facilities'}. No photos? Leave this empty.`}
+            : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? say('what members get') : place === 'faq' ? 'what people ask about' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
       {wheel && mine.length > 0 && !showsWheel(draft.look) ? <span className="c-hint">Visitors don&apos;t see these photos now. They show only when your look is 3D gallery, Showroom or Drive.</span> : null}
       {mine.length > 0 ? (
@@ -674,7 +675,7 @@ export function ReachControls({ g, off, gym }) {
         {box(
           'phone',
           'Phone',
-          'Your business phone in Settings. Members also press it in the app to call you.',
+          say('Your business phone in Settings. Members also press it in the app to call you.'),
           <input aria-label="Phone" type="tel" autoComplete="off" maxLength={GYM_CONTACT_PHONE_MAX_CHARS} className="c-input" placeholder="+1 512 555 0142" {...typed('phone')} />,
         )}
         <Tick
@@ -692,7 +693,7 @@ export function ReachControls({ g, off, gym }) {
       {box(
         'email',
         'Email',
-        'Your business email in Settings. Members also see it in the app.',
+        say('Your business email in Settings. Members also see it in the app.'),
         <input aria-label="Email" type="email" autoComplete="off" maxLength={GYM_CONTACT_EMAIL_MAX_CHARS} className="c-input" placeholder="hello@yourbusiness.com" {...typed('email')} />,
       )}
       <div className="c-field">

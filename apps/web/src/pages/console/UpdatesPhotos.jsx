@@ -6,6 +6,8 @@ import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
+import { rowsShown } from '../../components/console/rowsShown';
+import ViewAll from '../../components/console/ViewAll';
 import { LOOK_FIRST, allowedPhotoNote, askedPhotoHidden, changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
 import { reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import CoveredPhoto from './CoveredPhoto';
@@ -129,7 +131,7 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
   const [busy, setBusy] = useState(null);
   /** What the last press did, said where it was pressed: `{ id, index, inRow, text, bad }`. */
   const [said, setSaid] = useState(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(null);
   const { hash } = useLocation();
   const place = useRef(null);
   const shown = reported.items.length > 0;
@@ -176,7 +178,8 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
       <SaidHere said={said} />
     </li>
   );
-  const rows = all ? reported.items : reported.items.slice(0, Math.max(REPORTED_FIRST, where.at + 1));
+  const inSight = rowsShown(all, REPORTED_FIRST, where.at);
+  const rows = reported.items.slice(0, inSight);
   return (
     <section ref={place} id="reported-photos" className="flex flex-col gap-3" aria-label="Reported photos" data-testid="reported-photos">
       {shown ? (
@@ -207,11 +210,15 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
         ])}
         {where.at !== -1 && where.at >= rows.length ? note : null}
       </ul>
-      {!all && reported.items.length > rows.length ? (
-        <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-s self-start">
-          {`View all ${reported.items.length.toLocaleString('en')} reported photos`}
-        </button>
-      ) : null}
+      <ViewAll
+        all={all}
+        onChange={setAll}
+        count={reported.items.length}
+        first={REPORTED_FIRST}
+        shown={inSight}
+        label={`View all ${reported.items.length.toLocaleString('en')} reported photos`}
+        className="c-btn c-btn-s self-start"
+      />
     </section>
   );
 }

@@ -4,6 +4,7 @@
 import { orgWords } from '@app/shared';
 import { momentLabel } from './checkinDevicesView';
 import { dayOf } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 /** Country names from the browser's own list; the two-letter code when it has none. */
 function countryNameOf(code) {
@@ -177,7 +178,7 @@ export const PRACTICE_TERMINAL_WORDS = {
 };
 
 export function terminalName(terminal) {
-  return terminal.practice === null ? 'Square Terminal' : `Simulated Terminal · ${PRACTICE_TERMINAL_WORDS[terminal.practice] ?? terminal.practice}`;
+  return terminal.practice === null ? 'Square Terminal' : `Simulated Terminal · ${say(PRACTICE_TERMINAL_WORDS[terminal.practice] ?? terminal.practice)}`;
 }
 
 /** The line under a Terminal's name: its serial number, as printed under it, and the day. */
@@ -242,10 +243,10 @@ export function reconnectWords(allowFor) {
   // Paying in the app (18k-ii-a) is asked of every gym connected before it, with whatever else it lacks.
   if (list.includes('app_payments')) {
     const parts = ['app_payments', 'chargebacks', 'subscriptions'].filter((key) => list.includes(key)).map((key) => RECONNECT_FOR[key]);
-    const so = andList(parts.map((p) => p.so));
+    const so = say(andList(parts.map((p) => p.so)));
     return {
       line: `Reconnect Square so ${so}.`,
-      hint: `Square will ask you to approve ${MORE_THINGS[parts.length - 1] ?? 'more things'}: ${andList(parts.map((p) => p.approve))}.`,
+      hint: `Square will ask you to approve ${MORE_THINGS[parts.length - 1] ?? 'more things'}: ${say(andList(parts.map((p) => p.approve)))}.`,
       others: `The owner needs to reconnect Square before ${so}.`,
     };
   }

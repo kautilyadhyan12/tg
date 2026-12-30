@@ -1,3 +1,5 @@
+import { say } from '../../utils/ownWords';
+
 /** The box for the person's own name, in the form that asks it (`useOwnName`). `onTyped`: clears what was said of the last try. */
 export default function OwnNameField({ own, disabled = false, autoFocus = false, onTyped = () => undefined }) {
   return (
@@ -16,7 +18,7 @@ export default function OwnNameField({ own, disabled = false, autoFocus = false,
           onTyped();
         }}
       />
-      <span className="c-hint">Your team and your members see it.</span>
+      <span className="c-hint">{say('Your team and your members see it.')}</span>
     </label>
   );
 }

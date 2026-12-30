@@ -265,7 +265,7 @@ describe('the page', () => {
 describe('in the console', () => {
   /** The shell's own part (`usePageOverShell`, as `ConsoleLayout` uses it), with the page under it. */
   function Shell({ entryId = ADA, close = onClose, lockFirst = false, opener = false }) {
-    const { setSlot, hidden, pageOver } = usePageOverShell('Members & staff');
+    const { setSlot, hidden, closeOver, pageOver } = usePageOverShell('Members & staff');
     const [showing, setShowing] = useState(!opener);
     // A box under the page that locked the window's scrolling, as Invite to app does.
     useEffect(() => {
@@ -277,6 +277,9 @@ describe('in the console', () => {
     }, [lockFirst]);
     return (
       <PageOverContext.Provider value={pageOver}>
+        <button type="button" onClick={() => { said.closed = closeOver(); }}>
+          The menu's line
+        </button>
         <div ref={setSlot} data-testid="slot" />
         <div data-testid="under" style={{ display: hidden ? 'none' : 'contents' }}>
           {opener ? (
@@ -291,6 +294,8 @@ describe('in the console', () => {
       </PageOverContext.Provider>
     );
   }
+  /** What `closeOver` answered: whether there was a page to close. */
+  const said = { closed: null };
   const drawShell = (props = {}) => render(<MemoryRouter><Shell {...props} /></MemoryRouter>);
   const settle = () => act(() => new Promise((r) => setTimeout(r, 5)));
 
@@ -310,6 +315,33 @@ describe('in the console', () => {
     fireEvent.click(within(page).getByRole('button', { name: 'Members & staff' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('under').style.display).toBe('contents');
+  });
+
+  it("the menu's line of the page under it closes it, as its own way back does (33f-ii)", async () => {
+    drawShell();
+    await screen.findByTestId('member-person');
+    fireEvent.click(screen.getByRole('button', { name: "The menu's line" }));
+    expect([said.closed, onClose.mock.calls.length]).toEqual([true, 1]);
+    expect(screen.getByTestId('under').style.display).toBe('contents');
+    // Nothing open any more: the press is the menu's own again.
+    fireEvent.click(screen.getByRole('button', { name: "The menu's line" }));
+    expect([said.closed, onClose.mock.calls.length]).toEqual([false, 1]);
+  });
+
+  it("the menu's line asks first while something typed in Edit is not saved, and goes to the list once told to (33f-ii)", async () => {
+    drawShell();
+    const page = await screen.findByTestId('member-person');
+    await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+    fireEvent.click(within(page).getAllByRole('button', { name: /^Edit/ })[0]);
+    const form = await screen.findByTestId('person-form-panel');
+    const name = within(form).getByLabelText(/^(Full name|Name)/);
+    fireEvent.change(name, { target: { value: 'Ada Byron' } });
+    fireEvent.click(screen.getByRole('button', { name: "The menu's line" }));
+    const asked = within(within(form).getByRole('group', { name: 'Close without saving?' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(name.value).toBe('Ada Byron');
+    fireEvent.click(asked.getByRole('button', { name: 'Close without saving' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("the browser's Back closes it", async () => {

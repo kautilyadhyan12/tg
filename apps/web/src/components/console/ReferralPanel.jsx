@@ -26,6 +26,7 @@ import {
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // REFER A FRIEND (ROADMAP 20e-ii-a; spec Part 3 §16.3; the third look, V11-c): the owner switches
 // it on and sets each gift right here: for the member who invites, money off their next membership
@@ -109,7 +110,7 @@ function GiftBox({ title, hint, gift, currency, codeLine = null, discountsTo = n
 /** The member's gift: money off a membership or products, or free days on their membership
  *  with, on a second line, the money a member with no membership gets instead. */
 function MemberGiftBox({ gift, currency, disabled, onChange }) {
-  const title = 'Gift for the member who invites';
+  const title = say('Gift for the member who invites');
   const set = (change) => onChange({ ...gift, ...change });
   const problem = memberGiftProblem(gift, currency);
   const typed = gift.give === 'days' ? gift.days !== '' || gift.backupValue !== '' : gift.value !== '';
@@ -127,7 +128,7 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
             <span className="c-s14 c-t2 c-setref-off">{`free days, up to ${String(GIFT_DAYS_MOST)}`}</span>
           </div>
           <p className="c-s14 c-t2">Their next renewal, or the last day of their membership, moves later by these days. What they owe now stays the same.</p>
-          <p className="c-s14 c-w6 c-t1">A member with no membership then gets instead:</p>
+          <p className="c-s14 c-w6 c-t1">{say('A member with no membership then gets instead:')}</p>
           <div className="c-setref-row">
             <div className="c-setref-on">
               <PickList
@@ -282,8 +283,7 @@ export default function ReferralPanel({ org, readOnly }) {
       ) : (
         <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
           <p className="c-s14 c-t2 c-setmsg-intro">
-            Your members share their own invite link from the app. A friend who opens it can send you their details, and they arrive on Leads marked with who invited them. Choose a
-            thank-you gift for the member, a welcome gift for the friend, or both.
+            {say('Your members share their own invite link from the app. A friend who opens it can send you their details, and they arrive on Leads marked with who invited them. Choose a thank-you gift for the member, a welcome gift for the friend, or both.')}
           </p>
 
           <div className="c-setref-switch">
@@ -325,7 +325,7 @@ export default function ReferralPanel({ org, readOnly }) {
           ) : null}
 
           <div className="c-setref-gift">
-            <Preview title="What your members read" lines={memberPreview(draft, settings, org.name)} />
+            <Preview title={say('What your members read')} lines={memberPreview(draft, settings, org.name)} />
             <Preview title="What their friend reads" lines={friendPreview(draft, settings, org.name)} />
           </div>
 

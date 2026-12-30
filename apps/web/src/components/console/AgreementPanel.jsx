@@ -24,6 +24,7 @@ import AgreementBookingsPart from './AgreementBookingsPart';
 import PlaceLink from './PlaceLink';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsShown, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // MEMBERSHIP AGREEMENTS (ROADMAP 18u-i; the third look, V11-e; boards `SettingsAgreement`,
 // `SettingsAgreementAdd`), on `org.manage` as the server gates it. The business writes its own
@@ -39,7 +40,7 @@ import { useInSettings, useSettingsShown, useSettingsState } from './settingsSec
 // `membersName`: what this person's menu calls the Members page (`membersPageName`).
 // `openAgreementId`: another agreement shown open at once (the price list's Open agreement);
 // `openPress`: which press of that link, so pressed again it opens again.
-export default function AgreementPanel({ org, readOnly, openAgreementId = null, openPress = null, membersTo = '../members', membersName = 'Members' }) {
+export default function AgreementPanel({ org, readOnly, openAgreementId = null, openPress = null, membersTo = '../members', membersName = say('Members') }) {
   const gymId = org.id;
   const fieldId = useId();
   const turnOffButton = useRef(null);
@@ -159,7 +160,7 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
       setData(withLists(res.data));
       setDraft(res.data.agreement?.text ?? '');
       setAsking(false);
-      setDoneLine('Agreement turned off. Members are not asked to sign it.');
+      setDoneLine(say('Agreement turned off. Members are not asked to sign it.'));
     } catch (err) {
       // Said inside the question, which stays open.
       setStopError(errorText(err, "We couldn't stop your membership agreement."));
@@ -180,7 +181,7 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
   return (
     <SettingsCard title="Membership agreements" sub={data === null ? null : agreementSummary(data)}>
       <div className="c-stack-s" style={{ paddingBottom: loadError !== null || data === null ? 16 : 0 }}>
-        <p className="c-s14 c-t1">{AGREEMENTS_ABOUT}</p>
+        <p className="c-s14 c-t1">{say(AGREEMENTS_ABOUT)}</p>
         {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
         {loadError !== null ? (
           <ConsoleFailed message={loadError} onRetry={retry} newLook />
@@ -202,8 +203,7 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
                   <span className="c-strip-words">
                     <span className="c-s15 c-w6 c-t1">{data.others.length > 0 ? 'No default agreement yet.' : 'No membership agreement yet.'}</span>
                     <span className="c-s14 c-t1">
-                      Write or paste your terms below: cancellation, refunds, freezes, fees and house rules. When you add a membership for a member, they
-                      sign the agreement on your screen and receive a copy by email.
+                      {say('Write or paste your terms below: cancellation, refunds, freezes, fees and house rules. When you add a membership for a member, they sign the agreement on your screen and receive a copy by email.')}
                     </span>
                   </span>
                 </div>
@@ -212,7 +212,7 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
               {data.agreement !== null && !data.inUse ? (
                 <div className="c-strip c-strip-plain">
                   <span className="c-strip-words">
-                    <span className="c-s14 c-t1">This agreement is turned off. Members are not asked to sign it. To turn it back on, select Use this agreement.</span>
+                    <span className="c-s14 c-t1">{say('This agreement is turned off. Members are not asked to sign it. To turn it back on, select Use this agreement.')}</span>
                   </span>
                 </div>
               ) : null}
@@ -232,7 +232,7 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
                   placeholder="Write or paste your membership terms."
                   className="c-area c-setwv-text"
                 />
-                <p className="c-s14 c-t2">We do not write or review your terms. Each member&apos;s price and dates are added above your terms automatically.</p>
+                <p className="c-s14 c-t2">{say("We do not write or review your terms. Each member's price and dates are added above your terms automatically.")}</p>
                 {state.problem !== null ? (
                   <p role="alert" className="c-err">
                     {state.problem}
@@ -245,7 +245,7 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
                 <div role="group" aria-label="Who has signed" className="c-setnames">
                   <p className="c-s15 c-w6 c-t1">Who has signed</p>
                   <p className="c-s14 c-t1">{signedLine(data.signed)}</p>
-                  <p className="c-s14 c-t2">To view a member&apos;s signed agreement, open the member on {membersName} and go to Memberships.</p>
+                  <p className="c-s14 c-t2">{say("To view a member's signed agreement, open the member on")} {membersName} and go to Memberships.</p>
                   <PlaceLink to={membersTo} guard={guard && unsaved}>
                     Open {membersName}
                   </PlaceLink>

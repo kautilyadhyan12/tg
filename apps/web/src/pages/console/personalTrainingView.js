@@ -56,16 +56,23 @@ export function setupSteps(list, { orgSlug, privileges, orgType } = {}) {
   const membershipsTo = to('memberships');
   const membersTo = to('members');
   const openMembers = membersTo === null ? null : { label: `Open ${words.peopleCap}`, to: membersTo };
+  const groups = trainerGroups(list.trainers);
+  const trainerDone = groups.setUp.some((t) => t.offers === true && Array.isArray(t.hours) && t.hours.length > 0);
 
   const steps = [
     {
       key: 'trainer',
-      done: trainerGroups(list.trainers).setUp.some((t) => t.offers === true && Array.isArray(t.hours) && t.hours.length > 0),
+      done: trainerDone,
       title: `Add ${aCoach(orgType)} and set their hours`,
       line:
         inviteTo === null
           ? `Pick somebody on your staff under Add ${aCoach(orgType)}, and set the hours they are available. The owner can invite somebody who is not on your staff yet.`
           : `Pick somebody on your staff under Add ${aCoach(orgType)}, and set the hours they are available. Invite anybody who is not on your staff yet.`,
+      // Somebody on the staff can be added: the picker further down the page, with the only one there already picked.
+      start:
+        trainerDone || groups.others.length === 0
+          ? null
+          : { label: `Add ${aCoach(orgType)}`, pick: groups.others.length === 1 ? groups.others[0].userId : '' },
       // Inviting changes the gym, so a gym with no live plan gets it greyed.
       action: inviteTo === null ? null : { label: 'Invite staff', to: inviteTo, changes: true },
     },

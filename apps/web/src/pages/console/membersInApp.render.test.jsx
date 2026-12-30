@@ -5,6 +5,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { ROLE_PRIVILEGES } from '@app/shared';
 
 vi.mock('./MemberMemberships', () => ({ default: () => null }));
 vi.mock('./MemberNotes', () => ({ default: () => null }));
@@ -93,6 +94,35 @@ beforeEach(() => {
   orgService.getMemberListEntries.mockResolvedValue({ data: { page: { total: 0, entries: [], cursor: null } } });
 });
 afterEach(cleanup);
+
+// A trainer cannot open the member list: what they see is only who has joined the app, and says so (33f-ii).
+describe('staff who see only who has joined the app', () => {
+  const TRAINER = { ...ORG, staffRole: 'trainer', privileges: [...ROLE_PRIVILEGES.trainer] };
+
+  it("nobody has joined: it is said of the app, never of the whole business", async () => {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [TRAINER] } });
+    orgService.getMembers.mockResolvedValue(page([]));
+    drawInApp();
+    expect(await screen.findByRole('heading', { name: 'Members who use the app' })).toBeTruthy();
+    expect(screen.getByText("Members who haven't joined the app aren't listed here.")).toBeTruthy();
+    expect(await screen.findByText('0 members in the app')).toBeTruthy();
+    expect(screen.getByText('No members use the app yet.')).toBeTruthy();
+    expect(screen.queryByText('0 members')).toBeNull();
+  });
+
+  it("in the business's own word; an owner, who has both lists, has no such heading", async () => {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...TRAINER, orgType: 'studio' }] } });
+    drawInApp();
+    expect(await screen.findByRole('heading', { name: 'Clients who use the app' })).toBeTruthy();
+    expect(await screen.findByText('3 clients in the app')).toBeTruthy();
+    cleanup();
+    resetConsoleOrgs();
+    orgService.getMine.mockResolvedValue({ data: { orgs: [ORG] } });
+    drawInApp();
+    expect(await screen.findByText('3 members')).toBeTruthy();
+    expect(screen.queryByTestId('in-app-only')).toBeNull();
+  });
+});
 
 describe('In the app: one person opened from the right', () => {
   it('opens the person pressed, beside two with the same family name, and Remove takes out only them', async () => {

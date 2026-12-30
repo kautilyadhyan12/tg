@@ -93,6 +93,7 @@ import { usePageOver } from '../../components/console/pageOver';
 import { isSigning } from '../../components/console/signing';
 import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
 import { avatarClass } from './personTone';
+import { say } from '../../utils/ownWords';
 
 // One person on the gym's own list (ROADMAP 5b-i, 5b-v-c; spec Part 3 §18.7): everything
 // kept about them, the one button their state calls for, and under More, Remove (One
@@ -717,7 +718,14 @@ export default function MemberListPerson({
   // After the step above, which reads what had the focus before the page took it.
   useEffect(() => {
     if (!overNow) return undefined;
-    const shut = openOver.current?.();
+    const shut = openOver.current?.(() => {
+      // A member signing on this screen: the page stays under what they sign.
+      if (isSigning()) return;
+      // Something typed in Edit is asked about first.
+      const panel = panelClose.current;
+      if (panel === null) closeNow.current();
+      else panel.leave(() => closeNow.current());
+    });
     window.scrollTo?.(0, 0);
     dialogRef.current?.focus({ preventScroll: true });
     return () => {
@@ -940,7 +948,7 @@ export default function MemberListPerson({
       // Only while the panel still has that person open: staff may have moved on meanwhile.
       const stillThere = wanted.current === res.data.entry.entryId;
       if (stillThere && res.data.outcome === 'added' && input.memberNumber === undefined && offered !== null && givenNumber !== null && givenNumber !== offered) {
-        setNotice((said) => `${said} Their member number is ${givenNumber}, as ${offered} was given to someone else a moment ago.`);
+        setNotice((said) => say`${said} Their member number is ${givenNumber}, as ${offered} was given to someone else a moment ago.`);
       }
     } catch (err) {
       if (wanted.current !== null) return;
@@ -1215,9 +1223,9 @@ export default function MemberListPerson({
     const hint = !numberBox
       ? null
       : offered !== null && form.memberNumber === offered
-        ? 'Your next member number. You can type a different one.'
+        ? say('Your next member number. You can type a different one.')
         : offered !== null && form.memberNumber.trim() === ''
-          ? 'Left empty, they are given your next member number.'
+          ? say('Left empty, they are given your next member number.')
           : null;
     const filled = hint !== null;
     const hintId = `${titleId}-${f.key}-hint`;
@@ -1393,8 +1401,9 @@ export default function MemberListPerson({
 
   // Add member asks who the person is, then their membership, then the rest (23a-ii). Edit
   // keeps the order it had, less the boxes a person's memberships answer.
-  const who = id === null ? TEXT_FIELDS.filter((f) => WHO_FIELDS.includes(f.key)) : TEXT_FIELDS;
-  const rest = id === null ? TEXT_FIELDS.filter((f) => !WHO_FIELDS.includes(f.key)) : [];
+  const texts = TEXT_FIELDS.map((f) => ({ ...f, label: say(f.label) }));
+  const who = id === null ? texts.filter((f) => WHO_FIELDS.includes(f.key)) : texts;
+  const rest = id === null ? texts.filter((f) => !WHO_FIELDS.includes(f.key)) : [];
   const days = id === null || appAnswers(shown) ? DAY_FIELDS.filter((f) => f.key !== 'endsOn') : DAY_FIELDS;
 
   const renderForm = () => (
@@ -1870,7 +1879,7 @@ export default function MemberListPerson({
     const blocked = endsFor.length > 0 && !mayEndApp;
     return (
       <Ask testId="confirm-delete" question={`Delete ${name} permanently?`}>
-        <p className="c-s14 c-t2 m-0">{DELETE_WHAT_HAPPENS}</p>
+        <p className="c-s14 c-t2 m-0">{say(DELETE_WHAT_HAPPENS)}</p>
         {app.ends !== null ? (
           <p className="c-s14 c-t2 m-0" data-testid="delete-app">
             {app.ends}
@@ -2016,7 +2025,7 @@ export default function MemberListPerson({
                   <span className="block c-s15 c-w5 c-t1">{r.fullName || 'No name'}</span>
                   <span className="block c-s14 c-t3 truncate">
                     {contactWords(r)}
-                    {r.formerAt !== null ? ' · past member' : ''}
+                    {r.formerAt !== null ? say(' · past member') : ''}
                     {picking === r.entryId ? ' · opening…' : ''}
                   </span>
                 </button>

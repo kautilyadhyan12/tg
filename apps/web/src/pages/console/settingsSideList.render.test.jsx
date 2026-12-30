@@ -96,6 +96,7 @@ const { orgService } = await import('../../api/orgsApi');
 // focus — so it survives `cleanup()` and must be emptied between tests.
 const { resetConsoleOrgs } = await import('./consoleOrgs');
 const Settings = (await import('./Settings')).default;
+const ConsoleLayout = (await import('../../components/console/ConsoleLayout')).default;
 const { leaveOr } = await import('../../components/console/leaveGuard');
 
 const ORG = {
@@ -231,6 +232,39 @@ describe('a change typed in one section is kept while staff look at another', ()
     fireEvent.click(item('Contact details'));
     expect(screen.getByRole('textbox', { name: 'Phone number' }).value).toBe('(512) 555-0142');
     expect(within(item('Contact details')).getByText('Not saved')).toBeTruthy();
+  });
+});
+
+describe("Settings in the business's own word (33f-ii)", () => {
+  /** Settings inside the console's own shell, which knows the business. Every section is on the page, shown or not. */
+  const wholePage = async (orgType) => {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, orgType }] } });
+    render(
+      <MemoryRouter initialEntries={['/console/iron-house/settings']}>
+        <Routes>
+          <Route path="/console/:orgSlug/settings" element={<ConsoleLayout><Settings /></ConsoleLayout>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('navigation', { name: 'Settings sections' });
+    await waitFor(() => expect(screen.queryAllByText(/^Loading/)).toHaveLength(0));
+    const named = [...document.body.querySelectorAll('[aria-label], [placeholder], [title]')].flatMap((el) => ['aria-label', 'placeholder', 'title'].map((a) => el.getAttribute(a) ?? ''));
+    return [document.body.textContent, ...named].join('\n');
+  };
+  const PEOPLE = /(?<!staff |team )\b(member|client)s?\b(?! of staff)/gi;
+  const said = (text) => [...new Set([...text.matchAll(PEOPLE)].map((m) => m[0].toLowerCase().replace(/s$/, '')))];
+
+  it.each([['studio', 'client'], ['pilates_studio', 'client'], ['personal_trainer', 'client'], ['clinic', 'client'], ['gym', 'member'], ['yoga_studio', 'member']])('%s: only "%s", in every section', async (orgType, word) => {
+    const text = await wholePage(orgType);
+    expect(text.match(PEOPLE).length).toBeGreaterThan(10);
+    expect(said(text)).toEqual([word]);
+  });
+
+  it('a gym opened after a studio reads members again', async () => {
+    await wholePage('studio');
+    cleanup();
+    resetConsoleOrgs();
+    expect(said(await wholePage('gym'))).toEqual(['member']);
   });
 });
 

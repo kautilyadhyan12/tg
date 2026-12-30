@@ -97,6 +97,7 @@ import {
   reminderLines,
   renewalReminderBox,
 } from '../../pages/console/renewalReminderView';
+import { say } from '../../utils/ownWords';
 
 // THE MEMBERSHIPS PAGE (spec Part 3 §13.1; ROADMAP 17a-i, a page of its own since 23c-i),
 // on `memberships.manage` as the server gates the changes. What the gym sells: a name, a
@@ -292,7 +293,7 @@ function RaiseField({ gymId, draft, setDraft, currency, problem, busy }) {
   const box = raiseBox(draft, currency);
   if (ask === null || box === null) return null;
   if (box.failed) {
-    return <p className="c-s14 c-t2 m-0">{"We couldn't load who is on it, so the members already on it keep their price. You can still save."}</p>;
+    return <p className="c-s14 c-t2 m-0">{say("We couldn't load who is on it, so the members already on it keep their price. You can still save.")}</p>;
   }
   // Once answered, the question stays while a new notice's list loads.
   if (!raiseAsked(draft, currency) && !(box.loading && draft.raiseChoice !== '')) return null;
@@ -301,15 +302,15 @@ function RaiseField({ gymId, draft, setDraft, currency, problem, busy }) {
   const tick = (membershipId, on) =>
     setDraft((d) => ({ ...d, raiseUnticked: on ? d.raiseUnticked.filter((x) => x !== membershipId) : [...d.raiseUnticked, membershipId] }));
   const choices = [
-    { value: 'keep', title: `Keep their price`, line: `They go on paying ${was}. Only members who join from now on pay the new price.` },
+    { value: 'keep', title: `Keep their price`, line: say`They go on paying ${was}. Only members who join from now on pay the new price.` },
     { value: 'raise', title: 'Move them to the new price', line: 'From each one\'s first payment after the notice, never inside a minimum term. Whoever pays is emailed first.' },
   ];
   return (
     <div className="c-field" data-testid="raise-field">
       <span className="c-label" aria-hidden="true">
-        Members already on it
+        {say('Members already on it')}
       </span>
-      <ChoiceCards stack label="Members already on it" choices={choices} value={draft.raiseChoice} onChange={pick} invalid={Boolean(problem)} />
+      <ChoiceCards stack label={say('Members already on it')} choices={choices} value={draft.raiseChoice} onChange={pick} invalid={Boolean(problem)} />
       {draft.raiseChoice === 'raise' ? (
         <>
           <Field label="Email them">
@@ -504,7 +505,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
           {problems?.tax ? <p className="c-s14 m-0" style={BAD}>{problems.tax}</p> : null}
           {addingRate ? null : (
             <p className="c-s14 c-t3 m-0 flex flex-wrap items-center gap-2">
-              {[taxRates.length === 0 ? 'You have no taxes yet.' : null, editing ? 'Members who already hold it keep the taxes they were sold with.' : null].filter((line) => line !== null).join(' ') || null}
+              {[taxRates.length === 0 ? 'You have no taxes yet.' : null, editing ? say('Members who already hold it keep the taxes they were sold with.') : null].filter((line) => line !== null).join(' ') || null}
               <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={busy} onClick={() => setAddingRate(true)}>
                 Add a tax
               </button>
@@ -585,8 +586,8 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
             ) : null}
             <p className="c-s14 c-t3 m-0">
               {[
-                draft.contract === 'fixed' ? contractHint(draft) : 'Members can cancel at any time.',
-                editing ? 'Members who already hold it keep the minimum term they joined on.' : null,
+                draft.contract === 'fixed' ? contractHint(draft) : say('Members can cancel at any time.'),
+                editing ? say('Members who already hold it keep the minimum term they joined on.') : null,
               ]
                 .filter((line) => line !== null)
                 .join(' ')}
@@ -608,8 +609,8 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
             />
             <p className="c-s14 c-t3 m-0">
               {[
-                'Added once to the bills of a member you cancel early, inside the minimum term. Members you release for a reason, such as moving away, pay none. Leave it empty for none.',
-                editing ? 'Members who already hold it keep the fee they joined on.' : null,
+                say('Added once to the bills of a member you cancel early, inside the minimum term. Members you release for a reason, such as moving away, pay none. Leave it empty for none.'),
+                editing ? say('Members who already hold it keep the fee they joined on.') : null,
               ]
                 .filter((line) => line !== null)
                 .join(' ')}
@@ -631,7 +632,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
               <span className="c-s15 c-t1">days</span>
             </div>
             <p className="c-s14 c-t3 m-0">
-              {[noticeHint(draft), editing ? 'Members who already hold it keep the notice they joined on.' : null]
+              {[noticeHint(draft), editing ? say('Members who already hold it keep the notice they joined on.') : null]
                 .filter((line) => line !== null)
                 .join(' ')}
             </p>
@@ -651,7 +652,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
             <span className="c-s15 c-t1">days</span>
           </div>
           <p className="c-s14 c-t3 m-0">
-            {[coolingOffHint(draft), editing ? 'Members who already hold it keep the cooling-off period they joined on.' : null]
+            {[coolingOffHint(draft), editing ? say('Members who already hold it keep the cooling-off period they joined on.') : null]
               .filter((line) => line !== null)
               .join(' ')}
           </p>
@@ -1120,13 +1121,13 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
     if (setUp === null || ledSetUp.current || list === null || !(namesRead || namesRefused)) return;
     ledSetUp.current = true;
     if (namesRefused) {
-      void Promise.resolve().then(() => setActionError("Your role doesn't show you the memberships on the member list. The owner can set them up."));
+      void Promise.resolve().then(() => setActionError(say("Your role doesn't show you the memberships on the member list. The owner can set them up.")));
       onBoxOpened?.();
       return;
     }
     const row = setUp.word === null ? (neverSetUp(fromList.words)[0] ?? waitingNames[0]) : waitingNames.find((w) => w.word === setUp.word);
     // Set up meanwhile, or gone from the list: said, never a page that does nothing.
-    if (row === undefined) void Promise.resolve().then(() => setActionError(setUp.word === null ? 'Every membership on your member list is set up.' : `“${setUp.word}” no longer needs setting up.`));
+    if (row === undefined) void Promise.resolve().then(() => setActionError(setUp.word === null ? say('Every membership on your member list is set up.') : `“${setUp.word}” no longer needs setting up.`));
     else {
       if (setUp.word !== null && !readOnly && row.link === null && list.types.length > 0) void Promise.resolve().then(() => setChoosing(row.word));
       const place = [...document.querySelectorAll('[data-word-row]')].find((el) => el.getAttribute('data-word-row') === row.word) ?? null;
@@ -1456,7 +1457,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
 
           {fromList.unread === 'failed' ? (
             <div role="alert" ref={setUp === null ? undefined : intoView}>
-              <ConsoleFailed message="We couldn't load the memberships on your member list." onRetry={() => void fromList.reload()} newLook />
+              <ConsoleFailed message={say("We couldn't load the memberships on your member list.")} onRetry={() => void fromList.reload()} newLook />
             </div>
           ) : null}
           <NotSetUp

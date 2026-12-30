@@ -165,16 +165,19 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
    *  again. `shown`: Publish (true) or Take offline (false) saves with the website switched so, and everything else in the
    *  draft with it. Take offline switches it off first, with the words; Publish switches it on last, after the photos and
    *  logo, so a step refused part way never leaves it live showing what the owner removed. */
-  /** `agreed`: the coaches the business has just said agreed to be on the website, ticked in this Save. */
-  const save = (shown = draft.shown, agreed = []) => saveDraft({ ...answeredCoaches(draft, page, agreed), shown });
+  /** `agreed`: the coaches the business has just said agreed to be on the website, ticked in this Save. `from`: the draft
+   *  saved, where it is not the one on screen (a suggestion nobody touched is left out of Save for later, 33f-ii). Answers with
+   *  `ok`, whether the server has all of it; why not; and the draft as it now is. */
+  const save = (shown = draft.shown, agreed = [], from = draft) => saveDraft({ ...answeredCoaches(from, page, agreed), shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
-    if (busy || page === null || !pageChanged(draft, page)) return;
+    if (busy || page === null) return { ok: false, error: null, draft };
+    if (!pageChanged(draft, page)) return { ok: true, error: null, draft };
     // Read on the business's day as it is now: an offer whose last day passed at midnight, after the page was last drawn,
     // holds Save, and the bar says which box (the page drawn again).
     if (Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) {
       redraw();
-      return;
+      return { ok: false, error: null, draft };
     }
     setBusy(true);
     setError(null);
@@ -214,8 +217,10 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       setPage(fresh);
       setDraft(pageDraft(fresh));
       setDone(doneLine(page.shown, fresh.shown, Boolean(fresh.takenDownAt)));
+      return { ok: true, error: null, draft: pageDraft(fresh) };
     } catch (err) {
-      setError(errorText(err, "We couldn't save your website. Please try again."));
+      let why = errorText(err, "We couldn't save your website. Please try again.");
+      let left = draft;
       try {
         fresh = (await orgService.getGymPage(gymId)).data.page;
         const unsent = unsentPhotos(draft, fresh);
@@ -226,13 +231,16 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
         // The sections and coaches merged with any change made in another window, so pressing Save again does only what this
         // one did.
         const merged = rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh);
-        setDraft(newPhotoReplaces(rebaseCoaches(merged, page, fresh)));
+        left = newPhotoReplaces(rebaseCoaches(merged, page, fresh));
       } catch {
         // The page could not be read again: the draft stays as it was, and Save tries all of it. A refusal over the sections
         // cannot say they now show the other window's changes: it says how to see them.
-        if (errorCode(err) === 'sections_changed') setError(SECTION_WORDS.changed_unread);
-        if (errorCode(err) === 'coaches_changed') setError(COACH_WORDS.changed_unread);
+        if (errorCode(err) === 'sections_changed') why = SECTION_WORDS.changed_unread;
+        if (errorCode(err) === 'coaches_changed') why = COACH_WORDS.changed_unread;
       }
+      setError(why);
+      setDraft(left);
+      return { ok: false, error: why, draft: left };
     } finally {
       setBusy(false);
     }

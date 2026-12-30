@@ -1,6 +1,8 @@
 // Overview's money boxes in the third look (ROADMAP V5-b; boards `OverviewMoney`, `OverviewMoneyStates`): the box,
 // its title, the count in one line and what it is for; a person's row with their name, Past member and the amount.
 
+import { say } from '../../utils/ownWords';
+
 /** The box: a title, then what must be done first (`lead`), the count and the line saying what the box is for, then
  *  whatever the box holds. */
 export function MoneyBox({ id, testId, title, lead = null, headline = null, headlineTestId, intro = null, children }) {
@@ -36,7 +38,7 @@ export function MoneyWho({ name, onOpen = null, openLabel, past = false, amount 
       ) : (
         <span className="c-ov-money-who">{name}</span>
       )}
-      {past ? <span className="c-tag c-tag-plain">Past member</span> : null}
+      {past ? <span className="c-tag c-tag-plain">{say('Past member')}</span> : null}
       {amount !== null ? <span className="c-sale-row-money c-ov-money-amt">{amount}</span> : null}
     </div>
   );

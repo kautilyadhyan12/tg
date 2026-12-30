@@ -628,7 +628,10 @@ describe('V9a, a busy day never stretches the page', () => {
       expect(rows[0].parentElement.className).toContain('c-ev-many');
       expect(rows.slice(0, 8).some((r) => r.className.includes('c-ev-later'))).toBe(false);
       expect(rows.slice(8).every((r) => r.className.includes('c-ev-later'))).toBe(true);
-      expect(list.getByRole('button', { name: 'View all 1,000' })).toBeTruthy();
+      fireEvent.click(list.getByRole('button', { name: 'View all 1,000' }));
+      expect(list.getAllByTestId('event-person').some((r) => r.className.includes('c-ev-later'))).toBe(false);
+      fireEvent.click(list.getByRole('button', { name: 'View fewer' }));
+      expect(list.getAllByTestId('event-person').filter((r) => r.className.includes('c-ev-later'))).toHaveLength(992);
     }
   });
 
@@ -643,6 +646,8 @@ describe('V9a, a busy day never stretches the page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Past events (the newest 50 of 120)' }));
     expect(screen.getByText("Showing the newest 50 of 120. Older events can't be shown here yet.")).toBeTruthy();
     expect(cards()).toHaveLength(110);
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(cards()).toHaveLength(20);
   });
 });
 

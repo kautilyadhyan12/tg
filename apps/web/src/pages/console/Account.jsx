@@ -9,6 +9,7 @@ import { errorCode, errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
 import { consoleOrgsSnapshot, ensureConsoleOrgs, refreshConsoleOrgsAfterChange, subscribeConsoleOrgs } from './consoleOrgs';
 import { handOverPath, leavesOnDelete, namesText, ownedForDelete } from '../deleteOwnerView';
+import { say } from '../../utils/ownWords';
 
 // Your account in the console (19b-ii; Kd, 2026-11-04): where a gym's owner deletes their account,
 // signed in as the person who manages the gym; the phone's Delete account sends an owner here. The
@@ -48,7 +49,7 @@ function YourName({ user, onSaved }) {
     <form className="c-card c-acct" aria-label="Your name" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={(e) => void save(e)}>
       <label className="c-field">
         <span className="c-h2">Your name</span>
-        <span className="c-hint">Your team and your members see it.</span>
+        <span className="c-hint">{say('Your team and your members see it.')}</span>
         <input
           type="text"
           className="c-input"

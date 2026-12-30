@@ -5,6 +5,7 @@ import PtSessionsEnding from '../../components/console/PtSessionsEnding';
 import { Names, Tick } from './MemberListRemove';
 import { removeChangeGroups, removeKept, removeLargeWords } from './memberListRemoveView';
 import { guardNumber, typedMatches } from './memberListView';
+import { say } from '../../utils/ownWords';
 
 // The box before an import that takes people off the list (spec Part 3 §18.6, §18.8;
 // RULINGS 2026-09-28): who moves to past members, who loses the app with them, who keeps it
@@ -95,7 +96,7 @@ export default function MemberListImportLeavers({ gym, words, answer = null, loa
         {leavers.preview.ptSessions ? <PtSessionsEnding ending={leavers.preview.ptSessions} clockFormat={gym?.clockFormat} /> : null}
         {leavers.stay > 0 ? (
           <p className="c-s15 c-t1" data-testid="leavers-stay">
-            {`${count(leavers.stay)} ${leavers.stay === 1 ? 'stays' : 'stay'} on your list: ${STAY_WHY[answer ?? 'none']}.`}
+            {`${count(leavers.stay)} ${leavers.stay === 1 ? 'stays' : 'stay'} on your list: ${say(STAY_WHY[answer ?? 'none'])}.`}
           </p>
         ) : null}
         {kept.heading !== null ? (

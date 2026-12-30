@@ -565,6 +565,14 @@ export function askDraft(key, draft, page, gym) {
   return draft;
 }
 
+/** What the box that asks before leaving offers to save (33f-ii), by whether visitors can see the website: its button and the
+ *  line that says what the button does. A website not published is only ever kept, never put online. */
+export function leaveSaveWords(page) {
+  if (!page.shown) return { button: 'Save for later', line: 'Save for later keeps them, and nobody sees your website until you press Publish.' };
+  if (page.takenDownAt) return { button: 'Save changes', line: 'Save changes keeps them. Your website stays offline until KWAZO puts it back.' };
+  return { button: 'Save changes', line: 'Save changes puts them on your website now.' };
+}
+
 // ── THE PAGE'S PARTS (Q3) ─────────────────────────────────────────────────────
 
 /** The page's parts in its order (`pageParts`, which the public page draws by). */

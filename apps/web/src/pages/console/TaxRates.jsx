@@ -31,6 +31,7 @@ import {
   taxNameHint,
 } from './sellView';
 import { TAX_NUMBER_MAX, TAX_RATES_MAX } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // TAXES (spec Part 3 §14.3 and §14.9; ROADMAP 18b-iii, 30a-i): ONE box, the same on Sell and on Memberships and nowhere
 // else (Kd, 2026-12-26), since products and memberships both charge them. First what is at the top of every receipt (the
@@ -172,7 +173,7 @@ const CHARGE_GROUPS = [
 
 /** Tick what charges one rate: the gym's products and its membership types, in one box. */
 function ChargeBox({ gymId, page, rate, onPage, onDone, onCancel }) {
-  const groups = CHARGE_GROUPS.map((g) => ({ ...g, choices: chargeChoices(page, rate, g.use) }));
+  const groups = CHARGE_GROUPS.map((g) => ({ ...g, note: g.note === null ? null : say(g.note), choices: chargeChoices(page, rate, g.use) }));
   const choices = groups.flatMap((g) => g.choices);
   const [ticked, setTicked] = useState(() => new Set(choices.filter((c) => c.on).map((c) => c.id)));
   const [state, setState] = useState({ busy: false, error: null });
@@ -281,7 +282,7 @@ function TaxMode({ gymId, page, locked, onPage }) {
           {state.saving ? 'Saving…' : 'Save'}
         </button>
         <p className="c-s14 c-t2 m-0" role="status">
-          {state.saved && !changed ? 'Saved. New sales and new memberships use this. Members who already hold a membership keep how it was sold.' : changed ? 'Not saved yet.' : 'Nothing changed yet.'}
+          {state.saved && !changed ? say('Saved. New sales and new memberships use this. Members who already hold a membership keep how it was sold.') : changed ? 'Not saved yet.' : 'Nothing changed yet.'}
         </p>
         {state.error !== null ? (
           <div className="w-full">

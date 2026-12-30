@@ -4852,12 +4852,21 @@ button.c-ov-money-who {
    switch is 44 px to press, its track 26; what a member reads sits in its own grey box. */
 .c-setmsg-intro { padding-bottom: 14px; }
 .c-setmsg-intro + .c-setmsg-intro { padding-top: 0; }
-.c-setmsg,
 .c-setref-gift,
 .c-setref-switch { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--line); }
 .c-setmsg-h { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
 .c-setmsg-h-words { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.c-setmsg-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
+/* A row View fewer has put out of sight, still there with what was typed in it. */
+li.c-later { display: none; }
+/* The ten messages, one line each (33f-ii): the switch stays at the line's end, on a phone too. */
+.c-setmsgs { padding-bottom: 16px; }
+.c-setmsg { margin: 0; }
+.c-setmsg .c-oline { flex-wrap: nowrap; }
+.c-setmsg .c-oline-words { flex: 1 1 0; }
+.c-setmsg .c-oline-side { flex: none; flex-wrap: nowrap; padding-left: 0; column-gap: 12px; }
+.c-setmsg .c-oline-side > :first-child { flex: none; }
+.c-setmsg-on { min-width: 26px; text-align: right; }
+.c-setmsg-in { gap: 12px; padding-bottom: 8px; }
 .c-set-card .c-switch { height: 44px; background: transparent; }
 .c-set-card .c-switch::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 26px; border-radius: 999px; background: var(--raise-line); }
 .c-set-card .c-switch-on::before { background: var(--accent); }

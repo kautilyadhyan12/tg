@@ -5,12 +5,13 @@ import { errorText } from '../../api/orgsApi';
 import { personOption } from '../../pages/console/sellView';
 import { Refusal } from '../../pages/console/MemberListTags';
 import PlaceLink from './PlaceLink';
+import { say } from '../../utils/ownWords';
 
 // FINDING SOMEBODY ON THE GYM'S LIST BY NAME (Sell's, 18b-i; Match's, 18d-iii-b-ii-a): the register's own
 // search (`billing.members`), a name, a member number or an email, and the people it finds as buttons.
 // `query`: what the box starts with (Square's name for the customer, on Match). `nobody`: the line where
 // nobody on the list matches.
-export default function PersonFinder({ gymId, onPick, disabled = false, addMemberTo = null, query: startWith = '', label = 'Find them by name or member number', nobody }) {
+export default function PersonFinder({ gymId, onPick, disabled = false, addMemberTo = null, query: startWith = '', label = say('Find them by name or member number'), nobody }) {
   const [query, setQuery] = useState(startWith);
   const [found, setFound] = useState({ for: '', people: null, error: null });
   const searchId = useId();
@@ -67,7 +68,7 @@ export default function PersonFinder({ gymId, onPick, disabled = false, addMembe
           <p className="c-s14 c-t2 m-0">{nobody}</p>
           {addMemberTo !== null ? (
             <PlaceLink to={addMemberTo} guard>
-              Add a member
+              {say('Add a member')}
             </PlaceLink>
           ) : null}
         </div>

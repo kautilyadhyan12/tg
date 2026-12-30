@@ -7,7 +7,7 @@ import { holdLeaving } from '../../components/console/leaveGuard';
  *  address), and closing or reloading the window asks the browser's own question. A link to this
  *  same page (another section) goes ahead: nothing is lost by it. What leaves by itself (a search
  *  result opened with Enter, Sign out) asks through `leaveGuard`. The browser's or phone's Back
- *  is not held: the app's router gives no way to stop it. */
+ *  is not held here: the website builder holds it too (`useBackAsks`). */
 export function useLeaveGuard(on, ask, here) {
   useEffect(() => {
     if (!on) return undefined;

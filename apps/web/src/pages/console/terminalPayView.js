@@ -4,6 +4,7 @@
 import { GYM_PAYMENTS_WORDS, cardName, cardOwnerOnlyLine, formatMinor } from '@app/shared';
 import { personNames } from './memberCardView';
 import { squareSetUpLine } from './membershipChangeView';
+import { say } from '../../utils/ownWords';
 
 /** Square's simulated Terminals (its test area only) by what each does with a payment: they are
  *  named for saving a card elsewhere, and the one that saves a card is the one that pays. */
@@ -19,7 +20,7 @@ const PRACTICE_PAYMENT_WORDS = {
 /** A Terminal in the payment box: Square's name, and the serial number printed on it. */
 export function payTerminalName(terminal) {
   if (terminal === null || terminal.practice === null) return 'Square Terminal';
-  return `Simulated Terminal · ${PRACTICE_PAYMENT_WORDS[terminal.practice] ?? terminal.practice}`;
+  return `Simulated Terminal · ${say(PRACTICE_PAYMENT_WORDS[terminal.practice] ?? terminal.practice)}`;
 }
 
 /** "Card on Terminal" in Payment method: the value the form sends to the Terminal, not the server. */

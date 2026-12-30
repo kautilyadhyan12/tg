@@ -134,6 +134,7 @@ import {
   feeAppCheckNotice,
   feeAppPayingNotice,
 } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // A PERSON'S MEMBERSHIPS, on their page (spec Part 3 §13.2; ROADMAP 17a-ii): what they
 // hold from the gym's price list, each with the one or two buttons its state calls for,
@@ -3066,7 +3067,7 @@ export default function MemberMemberships({
         {renderFees(m)}
         {inUse && !shown.canBill && can.markPaid !== null ? (
           <p className="c-s14 c-t2 m-0" data-testid="held-no-payments">
-            {NO_PAYMENTS_LINE}
+            {say(NO_PAYMENTS_LINE)}
           </p>
         ) : null}
         {/* A question in the middle (V2b-ii) is drawn over the page: the membership's own buttons stay behind it. */}
@@ -3310,7 +3311,7 @@ export default function MemberMemberships({
       ) : null}
       {shown.past && shown.memberships.length > 0 ? (
         <p className="c-s14 c-t2 m-0" data-testid="held-past-note">
-          {`${name.charAt(0).toUpperCase()}${name.slice(1)} is a past member, so these are not in use. Put them back on your list to use them again.`}
+          {say`${name.charAt(0).toUpperCase()}${name.slice(1)} is a past member, so these are not in use. Put them back on your list to use them again.`}
         </p>
       ) : null}
       {payPlace === null ? saidLines() : null}

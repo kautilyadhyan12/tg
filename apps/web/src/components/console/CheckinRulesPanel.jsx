@@ -23,6 +23,7 @@ import PlaceLink from './PlaceLink';
 import SettingsNames from './SettingsNames';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // WHO CAN CHECK IN (ROADMAP 16d; spec Part 3 §12.4; the third look, V11-d), on `org.manage` as
 // the server gates it. The gym picks whom its front desk checks in, what it does with an overdue
@@ -206,7 +207,7 @@ export default function CheckinRulesPanel({ org, readOnly, attendanceTo = '../at
           <p className="c-s14 c-t2 c-setmsg-intro">
             Choose who your front desk checks in when they scan a pass or key tag.
           </p>
-          <Choices legend="Who the front desk checks in" choices={WHO_CHOICES} value={draft.who} onPick={(value) => pick({ who: value })} disabled={off} wide />
+          <Choices legend="Who the front desk checks in" choices={WHO_CHOICES.map((choice) => ({ ...choice, hint: say(choice.hint) }))} value={draft.who} onPick={(value) => pick({ who: value })} disabled={off} wide />
           <Choices
             legend="Someone with an overdue payment"
             choices={OVERDUE_CHOICES}

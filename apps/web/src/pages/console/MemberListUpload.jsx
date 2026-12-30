@@ -86,6 +86,7 @@ import { canOpenPlace, membershipStepTo } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
 import MemberListImportLeavers from './MemberListImportLeavers';
 import MemberListMissing from './MemberListMissing';
+import { say } from '../../utils/ownWords';
 
 // Importing a member list (ROADMAP 5a; spec Part 3 §9.14): Upload, then Review. The
 // server reads, counts and applies; this box shows what matters and sends staff's
@@ -1359,7 +1360,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 icon={AlertTriangle}
                 tone="amber"
                 title={numbersNotGivenTitle(preview.numbers, words)}
-                sub="Your member numbers are too long to continue. Give them a number in your file."
+                sub={say('Your member numbers are too long to continue. Give them a number in your file.')}
                 testId="numbers-not-given"
               />
             ) : null}
@@ -1471,7 +1472,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
         </p>
         {onShowNoCard !== null ? (
           <button type="button" onClick={onShowNoCard} className="c-btn-link c-w6 c-s14 mt-1" data-testid="ask-cards">
-            {ASK_CARDS_WORDS}
+            {say(ASK_CARDS_WORDS)}
           </button>
         ) : null}
         {steps.length > 0 ? (

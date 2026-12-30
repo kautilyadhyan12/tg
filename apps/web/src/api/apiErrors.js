@@ -1,5 +1,6 @@
 // How an API reply that went wrong is read: its words for the person, its code, its status (moved from `orgsApi.js` for
 // Q6, so a business's website reads its replies without the console's client).
+import { sayReply } from '../utils/ownWords';
 
 /** The API's error body is `{ error, message, requestId }` and its `message` is
  *  AUTHORED FOR CLIENTS by the central mapper — "We're not open in that country
@@ -24,7 +25,8 @@ export function errorText(err, fallback) {
     return "Couldn't reach the server. Check your connection and try again.";
   }
   const message = err.response?.data?.message;
-  return typeof message === 'string' && message.trim() !== '' ? message : fallback;
+  // In the console, in the business's own word: a refusal names the same "Record clients' payments" its Settings shows.
+  return typeof message === 'string' && message.trim() !== '' ? sayReply(message) : fallback;
 }
 
 /** The machine-readable half of the same body, for the two places the console

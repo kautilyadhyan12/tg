@@ -32,6 +32,7 @@ import {
   reviewLinkSchema,
   tidyOwnLine,
 } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // SETTINGS → AUTOMATIC MESSAGES (ROADMAP 20b-i, 20b-ii, 20b-iii). Pure: the box draws what these return.
 // The rule for a gym's own line and the words of each message are the server's own, from
@@ -162,7 +163,7 @@ export function messagePreview(kind, gymName, draft) {
   const reminder = { what: 'class', title: CLASS_TOKEN, when: WHEN_TOKEN, online: false };
   const words = automaticMessage({ kind, occasion, endsOn: DAY_TOKEN, reminder }, gymName, NAME_TOKEN, null) ?? '';
   const line = tidyOwnLine(draft.lines[kind]);
-  const shown = words.split(NAME_TOKEN).join(NAME_PLACE).split(dayInWords(DAY_TOKEN)).join(DAY_PLACE).split(CLASS_TOKEN).join(CLASS_PLACE).split(WHEN_TOKEN).join(WHEN_PLACE);
+  const shown = words.split(NAME_TOKEN).join(say(NAME_PLACE)).split(dayInWords(DAY_TOKEN)).join(DAY_PLACE).split(CLASS_TOKEN).join(CLASS_PLACE).split(WHEN_TOKEN).join(WHEN_PLACE);
   return [shown, ...(line === '' ? [] : [line])].join('\n');
 }
 
@@ -212,6 +213,37 @@ export function messageWhen(kind, orgType, use = {}) {
   return `Sent once, in the morning, when a ${words.person} hasn't checked in for the number of days you pick here. It isn't sent to somebody who stopped coming more than ${String(GYM_MESSAGE_MISS_YOU_LATE_DAYS)} days before that.`;
 }
 
+const daysOf = (n) => (n === 1 ? '1 day' : `${String(n)} days`);
+const listed = (numbers) => (numbers.length < 2 ? numbers.join('') : `${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`);
+
+/** When each message is sent, in the few words its line shows (33f-ii), with the numbers as they are on screen now; the whole of
+ *  it (`messageWhen`) is inside the line. */
+export function messageWhenShort(kind, orgType, draft, use = {}) {
+  const words = orgWords(orgType);
+  switch (kind) {
+    case 'welcome':
+      return `When somebody joins your ${words.it} in the app`;
+    case 'trial_check_in':
+      return `On day ${String(draft.trialCheckInDay)} of a trial`;
+    case 'trial_ending':
+      return `${daysOf(draft.trialEndingDays)} before a trial ends`;
+    case 'membership_ending':
+      return `${daysOf(draft.membershipEndingDays)} before a membership ends`;
+    case 'payment_overdue':
+      return `${overdueAfter(use.billsOverdueDays).replace('its', "a payment's")}`;
+    case 'class_reminder':
+      return `${draft.classReminderHours === 1 ? '1 hour' : `${String(draft.classReminderHours)} hours`} before a class or session they booked`;
+    case 'birthday':
+      return `On a ${words.person}'s birthday`;
+    case 'milestone':
+      return draft.milestones.length === 0 ? 'No number of visits picked' : `At ${listed(draft.milestones.map((n) => n.toLocaleString('en')))} visits`;
+    case 'miss_you':
+      return `After ${daysOf(draft.missYouDays)} without a check-in`;
+    default:
+      return `After ${String(draft.reviewVisits)} visits`;
+  }
+}
+
 /** Where the days before a bill reads Overdue are changed, said under Payment overdue. */
 export const OVERDUE_DAYS_NOTE = 'It follows the grace period you set in Billing rules on Memberships.';
 export const OVERDUE_DAYS_ASK = 'It follows the grace period in Billing rules on Memberships, which staff who can change the price list set.';
@@ -239,7 +271,7 @@ export function messageMissing(kind, orgType, use) {
   if (kind === 'payment_overdue' && use?.payments === false) {
     return {
       place: 'members',
-      button: 'Open Members',
+      button: say('Open Members'),
       ask: 'Staff who can record payments do it on a person\'s page.',
       note: `No payment has been recorded in the app in the last ${String(GYM_MESSAGE_PAYMENTS_DAYS)} days, so nobody will get this yet. It is only sent while you record payments here, on a ${words.person}'s page: otherwise people who paid you somewhere else would be told they owe.`,
     };
@@ -268,7 +300,7 @@ export function messageSettingsSummary(kept) {
 /** Said above the messages: what these are, where they go, and what a member controls. */
 export function messageSettingsNote(orgType) {
   const words = orgWords(orgType);
-  return `The app sends these to your ${words.people} automatically. Each lands in their Inbox in the app. Nobody gets more than one a day, apart from a class reminder, and none is sent at night. A ${words.person} can switch them off for themselves, except Welcome and Payment overdue. Where you see ${NAME_PLACE} below, each ${words.person} reads their own first name: "Happy birthday, Priya!"`;
+  return `The app sends these to your ${words.people} automatically. Each lands in their Inbox in the app. Nobody gets more than one a day, apart from a class reminder, and none is sent at night. A ${words.person} can switch them off for themselves, except Welcome and Payment overdue. Where you see ${say(NAME_PLACE)} below, each ${words.person} reads their own first name: "Happy birthday, Priya!"`;
 }
 
 /** Said on the Sent messages page, which lists only what staff typed: the app sends these

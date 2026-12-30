@@ -29,6 +29,7 @@ import {
   leadProblem,
   leadSourceLine,
 } from './leadsView';
+import { say } from '../../utils/ownWords';
 
 // One lead (ROADMAP 20c-i; its follow-up emails 20c-ii): add a new one, or open one to
 // change its status in a tap,
@@ -564,7 +565,7 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
           ) : null}
           {memberGift !== null ? (
             <span className="c-s14 c-t1" data-testid="member-gift-line">
-              {memberGiftLine(memberGift.gift, memberGift.memberName ?? 'The inviting member', first, memberGift.on ?? 'membership')}
+              {memberGiftLine(memberGift.gift, memberGift.memberName ?? say('The inviting member'), first, memberGift.on ?? 'membership')}
             </span>
           ) : null}
           {memberGift !== null && memberGift.gift.state === 'waiting_no_record' ? (

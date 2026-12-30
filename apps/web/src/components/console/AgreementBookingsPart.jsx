@@ -11,6 +11,7 @@ import {
   unsignedNames,
   unsignedPeopleWords,
 } from '../../pages/console/agreementView';
+import { say } from '../../utils/ownWords';
 
 // BEFORE THEY BOOK (ROADMAP 18u-iv; the third look, V11-e), the last part of Membership
 // agreements: Let them book, or Stop new bookings until they sign, with its own Save, and who has
@@ -93,7 +94,7 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
     <form onSubmit={(event) => void save(event)} id="agreement-bookings" className="c-setbk-part c-setbk-anchor" aria-label="Before they book">
       <fieldset className="c-setbk-pick">
         <legend className="c-setbk-h">Before they book</legend>
-        <p className="c-s14 c-t2">{UNSIGNED_BOOKING_INTRO}</p>
+        <p className="c-s14 c-t2">{say(UNSIGNED_BOOKING_INTRO)}</p>
         <ChoiceCards
           stack
           label="Before they book"

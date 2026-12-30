@@ -77,6 +77,7 @@ import { sessionsAsked } from './trainerSessionsView';
 import EmptyPage from '../../components/console/EmptyPage';
 import ZoneNow from '../../components/console/ZoneNow';
 import TickLine from '../../components/console/TickLine';
+import ViewAll from '../../components/console/ViewAll';
 
 // CLASSES — the gym's timetable (Part 3 §13.3). Its words are gym software's
 // (Kd, RULINGS 2026-09-23): a class, its time slots, Cancel, Archive, Restore;
@@ -1334,15 +1335,14 @@ export default function Classes() {
                                 );
                               })}
                             </div>
-                            {entry.schedules.length > SLOTS_FIRST && !allSlots ? (
-                              <button
-                                type="button"
-                                onClick={() => setSlotsAll([...slotsAll, type.id])}
-                                className="c-btn c-btn-link c-cls-all self-start"
-                              >
-                                View all {entry.schedules.length} time slots
-                              </button>
-                            ) : null}
+                            <ViewAll
+                              all={allSlots}
+                              onChange={(all) => setSlotsAll(all ? [...slotsAll, type.id] : slotsAll.filter((id) => id !== type.id))}
+                              count={entry.schedules.length}
+                              first={SLOTS_FIRST}
+                              label={`View all ${String(entry.schedules.length)} time slots`}
+                              className="c-btn c-btn-link c-cls-all self-start"
+                            />
 
                             {locked || repeatFor === type.id ? null : (
                               <button
@@ -1413,11 +1413,14 @@ export default function Classes() {
                   </div>
                 ))}
               </div>
-              {lists.archived.length > ARCHIVED_FIRST && !archivedAll ? (
-                <button type="button" onClick={() => setArchivedAll(true)} className="c-btn c-btn-link c-cls-all self-start mx-5 md:mx-6 mt-1">
-                  View all {lists.archived.length} archived classes
-                </button>
-              ) : null}
+              <ViewAll
+                all={archivedAll}
+                onChange={setArchivedAll}
+                count={lists.archived.length}
+                first={ARCHIVED_FIRST}
+                label={`View all ${String(lists.archived.length)} archived classes`}
+                className="c-btn c-btn-link c-cls-all self-start mx-5 md:mx-6 mt-1"
+              />
               <div className="pb-3" />
             </section>
           )}

@@ -26,6 +26,7 @@ import {
 import { countText, winLine } from '../../components/gym/challengesView';
 import { dayLabel, ordinal } from '../../components/gym/leaderboardView';
 import { HIDDEN_TAG } from './leaderboardStaffView';
+import { say } from '../../utils/ownWords';
 
 // THE CONSOLE'S CHALLENGES PAGE, IN WORDS AND RULES (spec Part 3 §15.6; ROADMAP 19d-i).
 // Pure. The form's draft, what is wrong with it in a sentence staff can act on, what is
@@ -682,7 +683,7 @@ export function teamLines(challenge, numbers = null) {
  *  placed where the lowest wins. Nothing while no team has a number. */
 export function teamNotes(challenge, lines) {
   if (!lines.some((team) => team.number !== null)) return [];
-  const notes = ["A team's number leaves out people your members can't see: staff, under-18s and anyone who chose Hide me."];
+  const notes = [say("A team's number leaves out people your members can't see: staff, under-18s and anyone who chose Hide me.")];
   if (challenge.lowestWins) notes.push('The lowest total wins. A team has a place once everyone in it has a number.');
   return notes;
 }

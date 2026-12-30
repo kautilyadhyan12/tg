@@ -67,6 +67,7 @@ import {
   trendPoints,
   wholeMonthsNote,
 } from './reportsView';
+import { say } from '../../utils/ownWords';
 
 // REPORTS (spec Part 3 §16.5; ROADMAP 21a-i, 21a-ii, 21b-i, 21d-i, 21d-ii): the gym's figures about its members,
 // its leads, its visits, its classes and its money, over the period picked at the top, each with how it is worked out, and a CSV of the counts. The menu draws the line
@@ -267,7 +268,7 @@ function MembersReport({ report, org, orgSlug }) {
   const months = monthRows(report);
   const leads = leadRows(report);
   const headline = leadsHeadline(report);
-  const leadsWorked = useHow('leads that became members', leadsHow(report));
+  const leadsWorked = useHow(say('leads that became members'), leadsHow(report));
   const monthsNote = wholeMonthsNote(report.period);
 
   return (

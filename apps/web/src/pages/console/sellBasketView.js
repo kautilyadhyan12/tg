@@ -1,6 +1,7 @@
 import { MEMBER_GIFT_SALE_NAME, SALE_LINES_MAX, basketAmounts, formatMinor, memberGiftOff, taxRoundedOnceIn } from '@app/shared';
 import { applyPromoCode, discountsFor, promoCodeNote } from './sellDiscountsView';
 import { discountMinorFor, productRates, quantityMax, rateLabel, saleProblem, saleSummary } from './sellView';
+import { say } from '../../utils/ownWords';
 
 // A BASKET AT SELL (spec Part 3 §14.3; ROADMAP 18q): several products rung up as one sale, with
 // one payment and one receipt, as Square, Mindbody and Gymdesk do. Each line keeps its own
@@ -147,7 +148,7 @@ export function basketView({ page, lines, who, person, memberGift = null, giftRe
   const rows = pricedTogether(page, alone, country);
 
   let problem = rows.length === 0 ? 'Add a product.' : (rows.find((r) => r.problem !== null)?.problem ?? null);
-  if (problem === null && who === 'member' && (person === null || person === undefined)) problem = 'Find and pick the member, or choose Walk-in.';
+  if (problem === null && who === 'member' && (person === null || person === undefined)) problem = say('Find and pick the member, or choose Walk-in.');
   if (problem === null && rows.length > SALE_LINES_MAX) problem = `One sale can hold up to ${String(SALE_LINES_MAX)} products.`;
 
   const summary = basketSummary(page, rows);

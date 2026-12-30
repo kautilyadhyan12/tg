@@ -22,6 +22,7 @@ import { useCameBack } from '../../pages/console/useCameBack';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // SIGNED FORMS OF DELETED MEMBERS (ROADMAP 18u-iii; rulings/2026-10-23-18u-i.md; the third look,
 // V11-e; board `SettingsDeletedForms`). The desk waivers and membership agreements of people
@@ -173,7 +174,7 @@ export default function DeletedFormsPanel({ org, isOwner }) {
 
   if (!isOwner) {
     return (
-      <SettingsCard title="Signed forms of deleted members">
+      <SettingsCard title={say('Signed forms of deleted members')}>
         <p className="c-s14 c-t1 c-setdf-pad">{deletedFormsNotOwner(org.name)}</p>
       </SettingsCard>
     );
@@ -181,7 +182,7 @@ export default function DeletedFormsPanel({ org, isOwner }) {
 
   const shown = forms === null ? null : deletedFormsShownLine(forms.length, total);
   return (
-    <SettingsCard title="Signed forms of deleted members" sub={kept === null || kept === 0 ? null : `${signedFormsKept(kept)}.`}>
+    <SettingsCard title={say('Signed forms of deleted members')} sub={kept === null || kept === 0 ? null : `${signedFormsKept(kept)}.`}>
       <div className="c-stack-s c-setdf-pad">
         <p className="c-s14 c-t1">{deletedFormsAbout(org.name)}</p>
         {forms === null && loadError !== null ? (
@@ -204,7 +205,7 @@ export default function DeletedFormsPanel({ org, isOwner }) {
                       value={typed}
                       onChange={(event) => setTyped(event.target.value)}
                       maxLength={DELETED_FORMS_SEARCH_MAX}
-                      placeholder="Name of the member or who signed"
+                      placeholder={say('Name of the member or who signed')}
                       className="c-input c-input-icon"
                     />
                   </span>

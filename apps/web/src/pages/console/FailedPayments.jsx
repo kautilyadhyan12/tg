@@ -17,8 +17,7 @@ import { Refusal } from './MemberListTags';
 import {
   FAILED_INTRO,
   FAILED_NONE,
-  FAILED_NO_SQUARE_STAFF,
-  failedNoSquare,
+  failedNotConnected,
   canAddCard,
   canSeeFailedPayments,
   chargeButton,
@@ -29,6 +28,7 @@ import {
   tryAgainDetail,
 } from './failedPaymentsView';
 import EmptyPage from '../../components/console/EmptyPage';
+import { say } from '../../utils/ownWords';
 
 // FAILED PAYMENTS (ROADMAP 18d-iii-ii-b; spec Part 3 §14.8): every card payment that was declined
 // and is still owed, the newest first, each with Try again where the card can be charged now, Add a
@@ -304,7 +304,10 @@ export default function FailedPayments() {
   const refused = !may || mine.refused;
   const list = mine.list;
   const headline = list === null ? null : failedHeadline(list);
-  const paymentsTo = placeFor(orgSlug, privileges, 'payments');
+  const notConnected =
+    list === null || list.square
+      ? null
+      : failedNotConnected(org, { paymentsTo: placeFor(orgSlug, privileges, 'payments'), countryTo: placeFor(orgSlug, privileges, 'country') });
 
   return (
     <div className="c-page">
@@ -315,7 +318,7 @@ export default function FailedPayments() {
 
       {refused ? (
         <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2">{`Failed payments needs "Record members' payments" and "Keep the ${words.person} list and invite". Ask the owner to turn them on for you.`}</p>
+          <p className="c-s15 c-t2">{say`Failed payments needs "Record members' payments" and "Keep the ${words.person} list and invite". Ask the owner to turn them on for you.`}</p>
         </section>
       ) : list === null ? (
         mine.error !== null ? (
@@ -327,10 +330,10 @@ export default function FailedPayments() {
         <>
           {mine.error !== null ? <ConsoleFailed message={mine.error} onRetry={load} newLook /> : null}
 
-          {!list.square ? (
+          {notConnected !== null ? (
             <section className="c-card p-5 md:p-6 flex flex-col gap-3" data-testid="failed-payments-square">
-              <p className="c-s15 c-t2">{paymentsTo !== null ? failedNoSquare(org.orgType) : FAILED_NO_SQUARE_STAFF}</p>
-              {paymentsTo !== null ? <PlaceLink to={paymentsTo}>Connect Square</PlaceLink> : null}
+              <p className="c-s15 c-t2">{notConnected.line}</p>
+              {notConnected.button !== null ? <PlaceLink to={notConnected.button.to}>{notConnected.button.label}</PlaceLink> : null}
             </section>
           ) : null}
 
