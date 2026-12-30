@@ -251,6 +251,8 @@ export async function startCharge(sql: Sql, s: NewCharge): Promise<StartChargeOu
     const entry = await lockedEntry(tx, s.gymId, s.entryId);
     if (entry === null) return { kind: "entry_not_found" };
     if (s.bySchedule && entry.past) return { kind: "not_allowed" };
+    // Closed since the worker listed it (14b); the lock above is the closing's too.
+    if (s.bySchedule && (await tx`SELECT 1 FROM gyms WHERE id = ${s.gymId} AND status = 'active'`).length === 0) return { kind: "not_allowed" };
     if (!entry.past) await settle(tx, s.gymId, s.entryId, s.today, s.now);
     const row = await lockedHeld(tx, s.gymId, s.entryId, s.membershipId);
     if (row === null) return { kind: "membership_not_found" };
@@ -592,7 +594,8 @@ const gymDay = (sql: SqlOrTx, q: { environment: SquareEnvironment | null; now: D
              (${q.now}::timestamptz AT TIME ZONE g.timezone)::date AS today,
              extract(hour FROM ${q.now}::timestamptz AT TIME ZONE g.timezone) AS hour
       FROM gym_payment_connections c
-      JOIN gyms g ON g.id = c.gym_id
+      -- Never at a business Kd has closed (14b): nobody's card is charged for it by the app.
+      JOIN gyms g ON g.id = c.gym_id AND g.status = 'active'
       WHERE (${q.environment === null}::boolean OR c.environment = ${q.environment}) AND c.state = 'connected' AND c.location_id IS NOT NULL
         AND (${q.gymIds === null}::boolean OR c.gym_id = ANY(${[...(q.gymIds ?? [])]}::uuid[]))
     )`;

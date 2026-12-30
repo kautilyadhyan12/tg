@@ -297,8 +297,10 @@ export default function TrialCodes({ unused, list, onMade, onShut }) {
           <span className="c-w6">Free trial codes</span>
           {unused !== null ? <span className="c-t2">{unused === 0 ? 'None waiting to be used' : `${unused.toLocaleString('en')} not used yet`}</span> : null}
         </span>
-        <span className="c-s14 c-t2" style={{ flex: 'none' }}>{open ? 'Close' : 'Make or copy'}</span>
-        <ChevronDown size={18} aria-hidden="true" style={{ flex: 'none', transform: open ? 'rotate(180deg)' : 'none' }} />
+        <span className={`c-btn c-btn-sm ${open ? 'c-btn-s' : 'c-btn-soft'}`} style={{ flex: 'none' }}>
+          {open ? 'Hide' : 'Make a code'}
+          <ChevronDown size={18} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
+        </span>
       </button>
       {open ? (
         <div id={id} className="c-stack-s" style={{ padding: '4px 16px 16px' }}>

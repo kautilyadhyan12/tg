@@ -197,6 +197,7 @@ async function send(
           notice: decided.notice,
           gymName: gym.name,
           orgType: gym.orgType,
+          closed: gym.closed,
           timezone: gym.timezone,
           countedFrom: decided.countedFrom,
           deletesAt: decided.deletesAt,

@@ -553,7 +553,7 @@ tuning.
 CREATE TABLE streaks (
  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  current int NOT NULL DEFAULT 0, longest int NOT NULL DEFAULT 0,
- last_week date, freezes_available smallint NOT NULL DEFAULT 0, -- in weeks since 0306 (Part 7 §3)
+ last_week date, freezes_available smallint NOT NULL DEFAULT 0, -- in weeks since 0307 (Part 7 §3)
  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE achievements (                       -- seeded from badges.py

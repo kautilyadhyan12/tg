@@ -37,7 +37,7 @@ export async function businessesGiving(sql: Sql, userId: string): Promise<{ id: 
   return await sql<{ id: string; name: string }[]>`
     SELECT DISTINCT g.id, g.name
     FROM gym_members m
-    JOIN gyms g ON g.id = m.gym_id
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
     WHERE m.user_id = ${userId} AND m.removed_at IS NULL
     ORDER BY g.name, g.id

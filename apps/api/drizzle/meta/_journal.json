@@ -2141,7 +2141,14 @@
       "idx": 305,
       "version": "7",
       "when": 1791072000306,
-      "tag": "0306_rewards",
+      "tag": "0306_business_closures",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1791072000307,
+      "tag": "0307_rewards",
       "breakpoints": true
     }
   ]

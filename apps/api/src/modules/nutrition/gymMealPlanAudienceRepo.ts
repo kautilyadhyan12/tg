@@ -227,7 +227,7 @@ export interface LiveGymRow { gymId: string; name: string; orgType: string; cont
 export async function liveGymsOf(sql: SqlOrTx, userId: string): Promise<LiveGymRow[]> {
   return await sql<LiveGymRow[]>`
     SELECT g.id AS "gymId", g.name, g.org_type AS "orgType", g.contact_phone AS "contactPhone", g.contact_email AS "contactEmail"
-    FROM gym_members m JOIN gyms g ON g.id = m.gym_id
+    FROM gym_members m JOIN gyms g ON g.id = m.gym_id AND g.status = 'active' -- closed by Kd (14b): no place of theirs
     WHERE m.user_id = ${userId} AND m.removed_at IS NULL
     ORDER BY g.name, g.id`;
 }

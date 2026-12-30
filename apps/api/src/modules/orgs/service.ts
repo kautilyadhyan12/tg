@@ -3,6 +3,7 @@
 // step 3); the repo enforces tenancy in every WHERE and the routes stay thin.
 import type { Sql } from "postgres";
 import {
+  BUSINESS_CLOSED_MESSAGE,
   BUSINESS_TERMS_CHANGED_MESSAGE,
   CO_OWNER_WORDS,
   OWNER_REQUEST_WORDS,
@@ -1106,32 +1107,6 @@ function notOnPlanMessage(orgType: OrgType): string {
   return `This ${orgWords(orgType).it} needs a plan before anything here can be changed.`;
 }
 
-/** WHAT A CLOSED GYM'S STAFF ARE TOLD — Part 3 §4.2's archived state, which
- *  `archiveSweep.ts` finally writes (Kd's four months, 2026-08-31; switched off,
- *  RULINGS 2026-10-02, so only a gym closed by hand reaches it).
- *
- *  **It is `startGymTrial`'s existing sentence, hoisted rather than re-worded**,
- *  so the two doors that refuse a closed gym to its own STAFF say one thing.
- *  **`applyByCode` keeps *"That … is no longer active"* on purpose**: a
- *  different audience — somebody who is not staff of this gym and is owed the
- *  effect rather than our vocabulary (:25092 §1(d)'s boundary).
- *
- *  **`confirmApplication`'s copy of that sentence is NOT the applicant's, and
- *  the comment here said it was until T3 round 1 (2026-08-31).**
- *  `confirmOrgApplication` runs behind THIS gate holding `members.confirm`, so
- *  its caller is the front desk of this gym, not somebody at the door — half of
- *  the "different audience" justification did not hold for half of the pair it
- *  named. The branch itself is unaffected and is not reachable anyway: the plan
- *  check below answers before the repo is asked. It stays because the repo's
- *  outcome union is shared with `reject` and a door that can return a state has
- *  to say what it means; what was wrong was the reason written above it.
- *
- *  Complete without a button, like every other refusal on this console: a closed
- *  gym is re-opened by an operator (`tools/gym-restore.ts`) or by paying, and
- *  neither is a link this app can offer yet (:5807). */
-function archivedMessage(orgType: OrgType): string {
-  return `This ${orgWords(orgType).it} is archived.`;
-}
 
 /** AUTHORISE A WRITE — the privilege check above, plus Part 3 §4.2's read-only
  *  console.
@@ -1175,36 +1150,11 @@ export async function requireWritablePrivilege(
   privilege: OrgPrivilege,
 ): Promise<{ org: repo.OrgRow; role: OrgRole; privileges: readonly OrgPrivilege[] }> {
   const authorised = await requirePrivilege(deps, gymId, userId, privilege);
+  // A business Kd has closed (14b) is refused before the question of its plan, which it may still be paying for: the gate in front
+  // of its addresses (`closedGate.ts`) says so already, and this is for a caller that comes by another way.
+  if (authorised.org.status !== "active") throw new OrgsError(409, "org_archived", BUSINESS_CLOSED_MESSAGE);
   if (!(await repo.gymHasLivePlan(deps.sql, gymId))) {
     throw new OrgsError(409, "gym_not_on_plan", notOnPlanMessage(authorised.org.orgType));
-  }
-  // **A CLOSED GYM CANNOT BE CHANGED EVEN IF A PLAN SAYS OTHERWISE** — Kd's
-  // ruling of 2026-08-31 that a lapsed gym is archived after four months, and
-  // the state `archiveSweep.ts` writes (switched off, RULINGS 2026-10-02).
-  //
-  // **IT IS SECOND, AND THE ORDER IS THE ONLY REASON THIS IS INVISIBLE TODAY.**
-  // Every gym the sweep can close has no live plan, so the check above answers
-  // first and staff of a closed gym keep reading the sentence their own screen
-  // is already showing them (`READ_ONLY_NOTE`, drawn from this module's
-  // `notOnPlanMessage`). Reversed, one refusal would have two different
-  // sentences depending on which door produced it — the drift `billingView.js`
-  // warns about, bought for nothing.
-  //
-  // **SO IT IS UNREACHABLE TODAY AND IS WRITTEN ANYWAY, deliberately.** The
-  // combination it refuses — archived AND on a live plan — is one no current
-  // writer can produce, and it is exactly what :19016's first admin slice
-  // produces the day it ships: *"i will have the power of removing them or
-  // pausing their use if i find them to be fraud"* writes `archived` to a gym
-  // that may still be paying. Without this line that gym would keep a fully
-  // working console, because every other gate in this module asks about the
-  // PLAN and not about the gym. The `past_due` banner sets the precedent for
-  // writing the unreachable state now: the alternative on the day it becomes
-  // reachable is silence, and Kd ruled on silence at :12660.
-  //
-  // The 409 code and sentence are `startGymTrial`'s own, not a third variant —
-  // one state, one word for it.
-  if (authorised.org.status !== "active") {
-    throw new OrgsError(409, "org_archived", archivedMessage(authorised.org.orgType));
   }
   return authorised;
 }
@@ -1213,10 +1163,10 @@ export async function requireWritablePrivilege(
  *  of staff changing their own personal-training hours (17e-i). The caller has already
  *  answered a stranger's 404. */
 export async function requireWritableGym(deps: Pick<OrgsDeps, "sql">, org: repo.OrgRow): Promise<void> {
+  if (org.status !== "active") throw new OrgsError(409, "org_archived", BUSINESS_CLOSED_MESSAGE);
   if (!(await repo.gymHasLivePlan(deps.sql, org.id))) {
     throw new OrgsError(409, "gym_not_on_plan", notOnPlanMessage(org.orgType));
   }
-  if (org.status !== "active") throw new OrgsError(409, "org_archived", archivedMessage(org.orgType));
 }
 
 /** What is said where a payment is overdue and paying it carries on (4c): the same from Subscribe and from the trial. */
@@ -1403,7 +1353,7 @@ export async function startOrgTrial(
         "We're not open for business in your country yet, so there's no plan to start.",
       );
     case "org_archived":
-      throw new OrgsError(409, "org_archived", archivedMessage(org.orgType));
+      throw new OrgsError(409, "org_archived", BUSINESS_CLOSED_MESSAGE);
     case "not_found":
       // Unreachable in practice — `requirePrivilege` has already read the org and
       // 404'd a stranger — but a gym archived or deleted between that read and

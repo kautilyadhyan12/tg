@@ -455,7 +455,7 @@ export const gymChallenges = pgTable(
     /** 'none' alone · 'staff' the staff put people in teams · 'members' people pick (`0086`). */
     teams: text("teams").notNull().default("none"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    /** When who reached the number, or came in the first three, was written down (`0306`); null until then. */
+    /** When who reached the number, or came in the first three, was written down (`0307`); null until then. */
     finishersAt: timestamp("finishers_at", { withTimezone: true }),
     createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -543,7 +543,7 @@ export const gymChallengeScores = pgTable(
   ],
 );
 
-/** Who reached the number, or finished in the first three, of a challenge that has ended (`0306_rewards.sql`; ROADMAP 45a):
+/** Who reached the number, or finished in the first three, of a challenge that has ended (`0307_rewards.sql`; ROADMAP 45a):
  *  the person's Gym Challenges badge. About the person: deleted with their account (`DIRECT_DELETE_TABLES`). */
 export const gymChallengeFinishes = pgTable(
   "gym_challenge_finishes",

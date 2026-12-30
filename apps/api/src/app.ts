@@ -92,6 +92,7 @@ import { ExportError } from "./modules/privacy/export.js";
 import { createLiveHub, type LiveHub } from "./modules/live/hub.js";
 import { NO_NEWS, createLocalNews, createRedisNews, hearRedisNews, liveChannel, type LiveNewsSender } from "./modules/live/news.js";
 import { registerLiveRoutes } from "./modules/live/routes.js";
+import { registerClosedGate, registerClosureRoute } from "./modules/orgs/closedGate.js";
 import { safeErrorSerializer, safeRequestSerializer, scrubbedForSentry } from "./logSafety.js";
 import { sentryOptions } from "./sentry.js";
 
@@ -109,6 +110,8 @@ export interface BuildAppOverrides {
   takeDownEmailSender?: TakeDownEmailSender;
   /** The email with the reason to a person Kd has blocked (14e). */
   blockedEmailSender?: TakeDownEmailSender;
+  /** The email with the reason to the owners of a business Kd has closed (14b). */
+  closedEmailSender?: TakeDownEmailSender;
   /** A business website's report, emailed to the support address (Q6). */
   reportEmailSender?: TakeDownEmailSender;
   /** The copy of a signed membership agreement (ROADMAP 18u-i). */
@@ -393,6 +396,8 @@ export async function buildApp(
   });
 
   registerAuthenticate(app, { sql, config });
+  // Before any address of a business is added, so that it stands behind them all (14b).
+  registerClosedGate(app, { sql });
 
   // Live updates (ROADMAP Stage 4 item 18): who holds the console's open lines, and how a change
   // reaches them. With Redis every change goes on its channel and every server holding lines
@@ -497,31 +502,7 @@ export async function buildApp(
   registerGamificationRoutes(app, { sql });
   registerGoalRoutes(app, { sql, ...(overrides.goals?.now === undefined ? {} : { now: overrides.goals.now }) });
   registerEntitlementRoutes(app, { sql, redis });
-  // Kd's own admin page: only the account ADMIN_USER_ID names (ROADMAP Stage 2 item 14a-i).
-  registerAdminRoutes(app, {
-    sql,
-    redis,
-    config,
-    // Take this website down (Q6): its owners are emailed from the same sender as the other letters KWAZO writes them.
-    takeDownEmail:
-      overrides.takeDownEmailSender ??
-      (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production")),
-    blockedEmail:
-      overrides.blockedEmailSender ??
-      (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production", "person_blocked")),
-    ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
-  });
-  // The minutes the app is open each day, from the person's phone (14a-ii; the phone's part is 21f).
-  registerAppMinutesRoutes(app, { sql, redis });
-  // A person's steps each day, as Google Health Connect totalled them on their phone (Stage 5 item 40b).
-  registerStepsRoutes(app, { sql, redis });
-  // Gym workouts from a watch, through Google Health Connect (Stage 5 item 40d).
-  registerAppWorkoutRoutes(app, { sql, redis });
-  registerNutritionRoutes(app, { sql, redis, config, reportError }, overrides.nutrition ?? {});
-  registerGeoRoutes(app, { sql, redis, config }, overrides.geo ?? {});
-  const invites = inviteSettings(config);
-  // The business's own Square account (18d-i), once for every route that asks it.
-  const square = squareSettings(config, overrides.squareApi);
+  // The companies a business pays us through; the admin page stops a closed business's plan there (14b).
   const paddle = paddleSettings(config, overrides.paddleApi);
   const razorpay = razorpaySettings(config, overrides.razorpayApi);
   const billing = {
@@ -535,6 +516,36 @@ export async function buildApp(
       reportError(err, "billing");
     },
   };
+  // Kd's own admin page: only the account ADMIN_USER_ID names (ROADMAP Stage 2 item 14a-i).
+  registerAdminRoutes(app, {
+    sql,
+    redis,
+    config,
+    // Take this website down (Q6): its owners are emailed from the same sender as the other letters KWAZO writes them.
+    takeDownEmail:
+      overrides.takeDownEmailSender ??
+      (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production")),
+    blockedEmail:
+      overrides.blockedEmailSender ??
+      (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production", "person_blocked")),
+    closedEmail:
+      overrides.closedEmailSender ??
+      (transport !== null ? createResendTakeDownEmailSender(transport) : createDevTakeDownEmailSender(app.log, config.NODE_ENV === "production", "business_closed")),
+    billing,
+    news,
+    ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
+  });
+  // The minutes the app is open each day, from the person's phone (14a-ii; the phone's part is 21f).
+  registerAppMinutesRoutes(app, { sql, redis });
+  // A person's steps each day, as Google Health Connect totalled them on their phone (Stage 5 item 40b).
+  registerStepsRoutes(app, { sql, redis });
+  // Gym workouts from a watch, through Google Health Connect (Stage 5 item 40d).
+  registerAppWorkoutRoutes(app, { sql, redis });
+  registerNutritionRoutes(app, { sql, redis, config, reportError }, overrides.nutrition ?? {});
+  registerGeoRoutes(app, { sql, redis, config }, overrides.geo ?? {});
+  const invites = inviteSettings(config);
+  // The business's own Square account (18d-i), once for every route that asks it.
+  const square = squareSettings(config, overrides.squareApi);
   // Member emails come from "Iron House via KWAZO", on the invitations' mailbox where one is set.
   const memberMailbox = config.INVITE_EMAIL_FROM ?? config.EMAIL_FROM;
   const agreementEmail =
@@ -583,6 +594,7 @@ export async function buildApp(
   );
   // Check-in at the front desk (spec Part 3 §12): the member's pass, the desk devices and
   // the scan, whose device key is the one credential that is not a person's session.
+  registerClosureRoute(app, { sql, redis });
   registerCheckinRoutes(app, { sql, redis, config, news, ...(overrides.orgs?.now === undefined ? {} : { now: overrides.orgs.now }) });
   // A gym's own Square account for its members' card payments (ROADMAP 18d-i), and Square's
   // messages about it.

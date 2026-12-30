@@ -3963,15 +3963,15 @@ d("0125 empties the chat coach's leftovers (real Postgres)", () => {
       });
   });
 
-  /** MIGRATION `0306`: the streak is in weeks. "Longest 12 days" never reads as 12 weeks, a goal of 7 days is one week, no
+  /** MIGRATION `0307`: the streak is in weeks. "Longest 12 days" never reads as 12 weeks, a goal of 7 days is one week, no
    *  badge is touched, and no other goal. Run from the file itself on copies. */
-  it("0306 empties the streaks and totals counted in days, turns streak goals into weeks, and names no badge", async () => {
-    const migration = await readFile(new URL("../drizzle/0306_rewards.sql", import.meta.url), "utf8");
+  it("0307 empties the streaks and totals counted in days, turns streak goals into weeks, and names no badge", async () => {
+    const migration = await readFile(new URL("../drizzle/0307_rewards.sql", import.meta.url), "utf8");
     const statements = migration
       .split("--> statement-breakpoint")
       .map((chunk) => chunk.split("\n").filter((line) => !line.trimStart().startsWith("--")).join("\n").trim());
     expect(statements.filter((x) => /achievements/.test(x))).toEqual([]);
-    const copies = { streaks: "streaks_0306", user_xp: "xp_0306", user_goals: "goals_0306" };
+    const copies = { streaks: "streaks_0307", user_xp: "xp_0307", user_goals: "goals_0307" };
     const data = statements
       .filter((x) => /^(DELETE|UPDATE)\b/.test(x) || x.includes("RENAME COLUMN"))
       .map((x) => Object.entries(copies).reduce((sqlText, [from, to]) => sqlText.replaceAll(`"${from}"`, `"${to}"`), x));
@@ -3982,21 +3982,21 @@ d("0125 empties the chat coach's leftovers (real Postgres)", () => {
     ];
     await sql
       .begin(async (tx) => {
-        await tx`CREATE TEMP TABLE streaks_0306 (user_id int, longest int, last_activity_date date) ON COMMIT DROP`;
-        await tx`CREATE TEMP TABLE xp_0306 (user_id int, total_xp int) ON COMMIT DROP`;
-        await tx`CREATE TEMP TABLE goals_0306 (n int, kind text, target int) ON COMMIT DROP`;
-        await tx`INSERT INTO streaks_0306 VALUES (1, 12, '2026-12-29')`;
-        await tx`INSERT INTO xp_0306 VALUES (1, 5000)`;
-        for (const [n, [kind, target]] of goals.entries()) await tx`INSERT INTO goals_0306 VALUES (${n}, ${kind}, ${target})`;
+        await tx`CREATE TEMP TABLE streaks_0307 (user_id int, longest int, last_activity_date date) ON COMMIT DROP`;
+        await tx`CREATE TEMP TABLE xp_0307 (user_id int, total_xp int) ON COMMIT DROP`;
+        await tx`CREATE TEMP TABLE goals_0307 (n int, kind text, target int) ON COMMIT DROP`;
+        await tx`INSERT INTO streaks_0307 VALUES (1, 12, '2026-12-29')`;
+        await tx`INSERT INTO xp_0307 VALUES (1, 5000)`;
+        for (const [n, [kind, target]] of goals.entries()) await tx`INSERT INTO goals_0307 VALUES (${n}, ${kind}, ${target})`;
         for (const statement of data) await tx.unsafe(statement);
-        expect(await tx`SELECT last_week FROM streaks_0306`).toHaveLength(0);
-        expect(await tx`SELECT 1 FROM xp_0306`).toHaveLength(0);
-        const after = await tx<{ target: number | null }[]>`SELECT target FROM goals_0306 ORDER BY n`;
+        expect(await tx`SELECT last_week FROM streaks_0307`).toHaveLength(0);
+        expect(await tx`SELECT 1 FROM xp_0307`).toHaveLength(0);
+        const after = await tx<{ target: number | null }[]>`SELECT target FROM goals_0307 ORDER BY n`;
         expect(after.map((r) => r.target)).toEqual(goals.map(([, , want]) => want));
-        throw new Error("ROLLBACK-0306-FIXTURE");
+        throw new Error("ROLLBACK-0307-FIXTURE");
       })
       .catch((err: unknown) => {
-        if (err instanceof Error && err.message === "ROLLBACK-0306-FIXTURE") return;
+        if (err instanceof Error && err.message === "ROLLBACK-0307-FIXTURE") return;
         throw err;
       });
   });

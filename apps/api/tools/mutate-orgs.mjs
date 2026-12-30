@@ -2366,14 +2366,8 @@ const MUTANTS = [
     from: '        AND (${scope}::uuid[] IS NULL OR g.id = ANY(${scope}::uuid[]))\n',
     to: '',
   },
-  {
-    id: 'O174',
-    target: 'service',
-    why: "A CLOSED GYM STAYS WRITABLE: the console's write gate stops asking whether the gym is closed and asks only about the plan, so the day :19016's admin panel suspends a fraudulent gym that is still paying, that gym carries on issuing join codes and admitting members through every one of its twelve write doors. Every other gate in this module asks about the PLAN and not about the GYM, which is why this line is the only thing standing there",
-    expect: 'a CLOSED gym refuses a console write',
-    from: '  if (authorised.org.status !== "active") {\n    throw new OrgsError(409, "org_archived", archivedMessage(authorised.org.orgType));\n  }\n',
-    to: '',
-  },
+  // O174 and O180 went with 14b: the gate in front of every address (`closedGate.ts`) answers a closed business before the service
+  // does, and `test/admin.closures.test.ts` asks all of them.
   {
     id: 'O175',
     target: 'archiveSweep',
@@ -2389,16 +2383,8 @@ const MUTANTS = [
     suite: ARCHIVE_SWEEP_SUITE,
     why: "THE RESTORE ERASES ITS OWN MEMORY: re-opening a gym clears `archived_at` as well as the status, which looks tidier and makes the restore last exactly one night — the next run sees a gym with no live plan, a plan that ended five months ago and no record of having been closed, and closes it again. It is O172's defect reached from the other file, and it is why that column deliberately survives the restore",
     expect: 'not closed again the next night',
-    from: "      UPDATE gyms SET status = 'active'",
-    to: "      UPDATE gyms SET status = 'active', archived_at = NULL",
-  },
-  {
-    id: 'O180',
-    target: 'service',
-    why: "THE TWO REFUSALS SWAP, AND STAFF OF A CLOSED GYM ARE TOLD SOMETHING THEIR OWN SCREEN CONTRADICTS: the archived check answers first, so every gym this sweep closes — no live plan AND archived — replies `org_archived` while its console goes on showing the read-only banner built from `GYM_NOT_ON_PLAN_MESSAGE`. The order is the load-bearing half of that guard and the whole reason the new refusal is invisible today; before T3 round 1 nothing observed it, because the only test in the suite that reached the guard used a gym that was archived AND paying, which answers the same either way",
-    expect: 'cites the PLAN, not the closure',
-    from: '  const authorised = await requirePrivilege(deps, gymId, userId, privilege);\n  if (!(await repo.gymHasLivePlan(deps.sql, gymId))) {',
-    to: '  const authorised = await requirePrivilege(deps, gymId, userId, privilege);\n  if (authorised.org.status !== "active") {\n    throw new OrgsError(409, "org_archived", GYM_ARCHIVED_MESSAGE);\n  }\n  if (!(await repo.gymHasLivePlan(deps.sql, gymId))) {',
+    from: "    UPDATE gyms SET status = 'active'\n    WHERE id",
+    to: "    UPDATE gyms SET status = 'active', archived_at = NULL\n    WHERE id",
   },
   {
     id: 'O181',

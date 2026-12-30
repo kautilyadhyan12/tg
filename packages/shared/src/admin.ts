@@ -10,6 +10,7 @@ import { FRESH_CODE_MINUTES, authEmailSchema } from "./auth.js";
 import { ownSubscriptionSchema } from "./subscription.js";
 import { websiteReportReasonSchema } from "./websiteSafety.js";
 import { BLOCK_NOTE_MOST, blockReasonSchema } from "./personBlock.js";
+import { closeReasonSchema } from "./businessClosure.js";
 
 // ── BUSINESS WEBSITES (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md) ──
 //
@@ -192,6 +193,10 @@ export const adminChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("person_blocked"), ...changeBase, ...changedPerson, reason: blockReasonSchema.nullable(), note: z.string() }).strict(),
   z.object({ kind: z.literal("person_unblocked"), ...changeBase, ...changedPerson }).strict(),
   z.object({ kind: z.literal("sign_in_unblocked"), ...changeBase }).strict(),
+  /** A business closed, with the reason its owners were told and Kd's note, and opened again; a "have a look" warning cleared (14b). */
+  z.object({ kind: z.literal("business_closed"), ...changeBase, ...changedBusiness, reason: closeReasonSchema.nullable(), note: z.string() }).strict(),
+  z.object({ kind: z.literal("business_opened"), ...changeBase, ...changedBusiness }).strict(),
+  z.object({ kind: z.literal("look_cleared"), ...changeBase, ...changedBusiness }).strict(),
   z.object({ kind: z.literal("code_cancelled"), ...changeBase, firstLetters: z.string().nullable(), note: z.string() }).strict(),
 ]);
 export type AdminChange = z.infer<typeof adminChangeSchema>;

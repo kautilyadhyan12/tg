@@ -63,6 +63,7 @@ export async function getCandidates(sql: Sql | TransactionSql, userId: string): 
     SELECT p.rank, NULL, p.member_entitlements,
            s.id, s.owner_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
     FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active' -- a business Kd has closed gives nothing (14b)
     JOIN subscriptions s ON s.owner_type='gym' AND s.owner_id=m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     JOIN plans p ON p.id = s.plan_id
@@ -87,7 +88,7 @@ export async function getGymMemberDocs(sql: Sql, gymIds: readonly string[]): Pro
   const rows = await sql<RawCandidate[]>`
     SELECT DISTINCT ON (s.owner_id) p.rank, NULL::jsonb AS entitlements, p.member_entitlements,
            s.id AS sub_id, s.owner_id AS gym_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
-    FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+    FROM subscriptions s JOIN plans p ON p.id = s.plan_id JOIN gyms g ON g.id = s.owner_id AND g.status = 'active'
     WHERE s.owner_type='gym' AND s.owner_id = ANY(${[...gymIds]}::uuid[])
       AND s.status IN ('trialing','active','past_due')
     ORDER BY s.owner_id, p.rank DESC`;
@@ -124,6 +125,7 @@ export async function getCandidatesMany(sql: Sql, userIds: readonly string[]): P
     SELECT m.user_id, p.rank, NULL, p.member_entitlements,
            s.id, s.owner_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
     FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type='gym' AND s.owner_id=m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     JOIN plans p ON p.id = s.plan_id

@@ -364,6 +364,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("If you sign in with Apple, KWAZO keeps a token that Apple gives for that sign-in, stored encrypted. KWAZO sends the token back to Apple, to end KWAZO's access to that Apple sign-in, and then deletes it, when you delete your account, when a change of your email address (or undoing one) ends the Apple sign-in, when the sign-in is not completed, and when you authorize KWAZO again at Apple and a new token replaces it."),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           p("If KWAZO blocks your account for breaking the Terms of Use, KWAZO keeps the date, the reason, which is given to you, the date the block ends, and any note KWAZO makes about its decision, for as long as you have your account."),
+          p("If KWAZO closes a business for breaking the Business Terms, KWAZO keeps the date, the reason, which is given to its owners, the date the business is opened again, and any note KWAZO makes about its decision. The note is deleted with the account of the business's owner."),
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, and afterwards on the pages that first use them, we collect information used to personalize fitness and nutrition features:"),
           list(
@@ -664,6 +665,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The businesses they belong to.",
             "Their device's time zone.",
             "Whether KWAZO has blocked the account, with the date, the reason, and KWAZO's own note.",
+            "Whether KWAZO has closed a business they own, with the date, the reason, and KWAZO's own note.",
           ),
           p("The administration page does not include the content of what a user records, such as:"),
           list(

@@ -109,11 +109,13 @@ export default function ConsoleHome() {
                     {orgTypeLabel(org.orgType)}
                     {org.city ? ` · ${org.city}` : ''}
                   </span>
+                  {/* Closed by KWAZO (14b): the page behind it says when and why. */}
+                  {org.status === 'archived' ? <span className="c-tag c-tag-bad" style={{ alignSelf: 'flex-start' }}>Closed by KWAZO</span> : null}
                 </span>
                 <span className="c-org-foot">
                   <span className="c-s14 c-t2">{roleLabel(org.staffRole, org.orgType, org.coOwner)}</span>
                   <span className="c-s14 c-w6 c-lk c-org-open">
-                    Open
+                    {org.status === 'archived' ? 'See why' : 'Open'}
                     <ChevronRight size={16} aria-hidden="true" />
                   </span>
                 </span>

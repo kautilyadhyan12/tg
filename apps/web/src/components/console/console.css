@@ -4510,6 +4510,48 @@ button.c-ov-money-who {
 .c-com .c-th { font-size: 14px; line-height: 20px; }
 /* Kd's admin page: its tables' column names are words he reads (14c). */
 .c-admin .c-th { font-size: 14px; line-height: 20px; }
+/* The site's own headings are white, for its dark pages: here they are the look's. */
+.c-admin :is(h1, h2, h3, h4) { color: var(--t1); }
+
+/* Businesses on the admin page (14b): the owners in a list of their own, and beside it the one picked, each business in a box
+   of its own. The list keeps its place and scrolls inside itself while the owner beside it is read. Below 900 px it is the
+   list, or the owner with a way back. */
+.c-own { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.c-own-list { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); overflow: hidden; box-sizing: border-box; }
+.c-own-find { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
+.c-own-rows { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
+.c-own-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; box-sizing: border-box; border: 0; border-radius: 14px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
+.c-own-row[aria-current='true'] { background: var(--raise-line); }
+@media (hover: hover) and (pointer: fine) {
+  .c-own-row:not([aria-current='true']):hover { background: var(--raise); }
+}
+.c-own-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 0; }
+.c-own-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.c-own-one { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
+.c-own-back { display: none; align-self: flex-start; }
+.c-own-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 20px; background: var(--raise); }
+.c-own-name { font-size: 21px; line-height: 28px; font-weight: 700; letter-spacing: -0.012em; }
+.c-own-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.c-own-biz { overflow: hidden; }
+.c-own-biz-head { display: flex; align-items: center; gap: 14px; padding: 18px 20px 14px; }
+.c-own-icon { background: var(--raise); color: var(--t2); }
+.c-own-biz-foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 24px; padding: 14px 20px 18px; border-top: 1px solid var(--line); }
+.c-own-facts { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; }
+.c-own-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.c-own-open { container-type: inline-size; border-top: 1px solid var(--line); }
+/* The warnings and the codes, a line each side by side above the owners; one opened takes the whole width. */
+.c-own-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.c-own-tools:has(> section > button[aria-expanded='true']) { grid-template-columns: minmax(0, 1fr); }
+.c-own-tools > section > button { min-height: 100%; }
+.c-own-tools > section > button[aria-expanded='true'] { min-height: 0; }
+@media (max-width: 899px) {
+  .c-own, .c-own-tools { grid-template-columns: minmax(0, 1fr); }
+  .c-own[data-picked='false'] .c-own-row[aria-current='true'] { background: transparent; }
+  .c-own[data-picked='false'] > .c-own-one { display: none; }
+  .c-own[data-picked='true'] > .c-own-list { display: none; }
+  .c-own-list { position: static; max-height: none; }
+  .c-own-back { display: inline-flex; }
+}
 /* The question before moving people between teams, in that bar: never more than half the window; its names
    scroll inside it. */
 .c-chl-ask { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }

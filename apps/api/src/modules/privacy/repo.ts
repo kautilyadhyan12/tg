@@ -318,6 +318,9 @@ export async function deleteAddressKeyedRows(tx: TransactionSql, userId: string)
     UPDATE second_trial_codes c SET note = ''
     FROM subscriptions s
     WHERE s.id = c.subscription_id AND s.trial_started_by = ${userId}`;
+  // And on any closing of a business of theirs (14b), with their place among the owners it was emailed to.
+  await tx`UPDATE admin_closures c SET note = '' FROM gyms g WHERE g.id = c.gym_id AND g.owner_user_id = ${userId} AND c.note <> ''`;
+  await tx`UPDATE admin_closures SET told_user_ids = array_remove(told_user_ids, ${userId}::uuid) WHERE ${userId}::uuid = ANY(told_user_ids)`;
 }
 
 /** §5.2: "anonymize `users` row to a tombstone (email→null, display_name→

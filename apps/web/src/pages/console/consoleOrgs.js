@@ -55,6 +55,7 @@
 // what happens once you are in. An owner who made a gym was told it was not
 // theirs.
 import { orgService, errorText } from '../../api/orgsApi';
+import { BUSINESS_CLOSED_EVENT } from '../../api/authApi';
 import { getUserId } from '../../utils/storage';
 
 /** The shape every reader sees. `status` is the only thing that decides which
@@ -365,10 +366,17 @@ function handleVisibilityChange() {
  *
  *  Guarded for the environment: the store's own tests run in node, where there
  *  is no window to listen to. */
+/** The server refused something because KWAZO has closed the business (14b): the list is read again, and says so. A page's several
+ *  refusals at once share one read; one already on its way that began before the closing is asked again by the next refusal. */
+function businessClosedMeanwhile() {
+  if (consoleOrgsSnapshot().status === 'ready') void load({ background: true });
+}
+
 function startWatching() {
   if (watching) return;
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   window.addEventListener('focus', consoleOrgsRegainedFocus);
+  window.addEventListener(BUSINESS_CLOSED_EVENT, businessClosedMeanwhile);
   document.addEventListener('visibilitychange', handleVisibilityChange);
   watching = true;
 }
@@ -376,6 +384,7 @@ function startWatching() {
 function stopWatching() {
   if (!watching) return;
   window.removeEventListener('focus', consoleOrgsRegainedFocus);
+  window.removeEventListener(BUSINESS_CLOSED_EVENT, businessClosedMeanwhile);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   watching = false;
 }

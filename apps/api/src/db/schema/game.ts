@@ -24,7 +24,7 @@ export const streaks = pgTable("streaks", {
     .references(() => users.id, { onDelete: "cascade" }),
   current: integer("current").notNull().default(0),
   longest: integer("longest").notNull().default(0),
-  // The Monday of the last week that counted, or that a freeze covered (0306): the streak is in weeks.
+  // The Monday of the last week that counted, or that a freeze covered (0307): the streak is in weeks.
   lastWeek: date("last_week"),
   freezesAvailable: smallint("freezes_available").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -43,7 +43,7 @@ export const userXp = pgTable("user_xp", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   totalXp: integer("total_xp").notNull().default(0),
-  // The total as the person's own history gives it (0306): what they have above it was earned, and is kept.
+  // The total as the person's own history gives it (0307): what they have above it was earned, and is kept.
   workedOutXp: integer("worked_out_xp").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
@@ -126,7 +126,7 @@ export const leaderboardSnapshots = pgTable(
   (t) => [unique("leaderboard_snapshots_gym_board_period_uq").on(t.gymId, t.board, t.period)],
 );
 
-// The training days a week a person had planned, in each week they trained (migration 0306; ROADMAP 45a): a week stays
+// The training days a week a person had planned, in each week they trained (migration 0307; ROADMAP 45a): a week stays
 // perfect, or not, by the number it had.
 export const trainingWeeks = pgTable(
   "training_weeks",

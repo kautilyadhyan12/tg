@@ -94,7 +94,10 @@ export function usePages({ key, read, onShut, failed, failedMore }) {
   };
   /** One row changed by a press on it: shown as the server now has it, where it is. */
   const change = (row) => setState((s) => ({ ...s, rows: s.rows.map((r) => (r.id === row.id ? row : r)) }));
-  return { ...here, lastRead, reload: () => setAttempt((n) => n + 1), showMore, change };
+  /** Every row passed through `fn`: a press that changes something inside a row. `hereOnly`: dropped where the list has since
+   *  become another search's or filter's, for an answer that belongs to this one. */
+  const edit = (fn, { hereOnly = false } = {}) => setState((s) => (hereOnly && s.key !== key ? s : { ...s, rows: s.rows.map(fn) }));
+  return { ...here, lastRead, reload: () => setAttempt((n) => n + 1), showMore, change, edit };
 }
 
 /** Sends what is asked for with an id of its own (`pressId`), for what must be made once: the same thing asked again after a

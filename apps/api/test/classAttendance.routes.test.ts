@@ -459,6 +459,52 @@ d("check-in meets bookings (real Postgres, two api instances)", { timeout: T }, 
     expect((await seen(gym, before, spin)).mine?.status).toBe("booked");
   });
 
+  it("while Kd has the business closed nobody is called a no-show for a class they could neither come to nor cancel (14b)", async () => {
+    clock = T0;
+    const gym = await makeGym("Shut Gym");
+    const start = T0 + 3 * HOUR;
+    const end = start + LENGTH;
+    const spin = await classAt(gym, start);
+    const [came, missed] = await Promise.all(["Came Cy", "Missed Mo"].map((name) => member(gym, name)));
+    if (came === undefined || missed === undefined) throw new Error("no members");
+    for (const who of [came, missed]) await book(gym, who, spin);
+    await visitAt(gym, came, start - 10 * MIN);
+    await sql`UPDATE gyms SET status = 'archived' WHERE id = ${gym.id}`;
+    await sql`INSERT INTO admin_closures (gym_id, reason, closed_at) VALUES (${gym.id}, 'fraud', ${new Date(start + MIN)})`;
+    expect(await run(end + 20 * MIN, [gym])).toEqual({ gyms: 0, attended: 0, noShows: 0, left: 0 });
+    expect([await statusOf(spin, came), await statusOf(spin, missed)]).toEqual(["booked", "booked"]);
+    // Opened again the same day: who came is marked, and still nobody is a no-show, on that run or a later one.
+    await sql`UPDATE gyms SET status = 'active' WHERE id = ${gym.id}`;
+    await sql`UPDATE admin_closures SET opened_at = ${new Date(end + 30 * MIN)} WHERE gym_id = ${gym.id}`;
+    expect(await run(end + 40 * MIN, [gym])).toMatchObject({ attended: 1, noShows: 0, left: 1 });
+    expect(await run(end + 24 * HOUR, [gym])).toMatchObject({ attended: 0, noShows: 0, left: 1 });
+    expect([await statusOf(spin, came), await statusOf(spin, missed)]).toEqual(["attended", "booked"]);
+  });
+
+  it("after a closing, a no-show is only for a class it did not touch: from the last moment to cancel for free until its end (14b)", async () => {
+    // The class is 3 hours from T0, and is cancelled for free until 2 hours before it.
+    const START = 3 * HOUR;
+    const cases: [string, number, number, "no_show" | "booked"][] = [
+      ["opened before the last moment to cancel for free", -10 * HOUR, START - 2 * HOUR - MIN, "no_show"],
+      ["opened after that moment, before the class", -10 * HOUR, START - 90 * MIN, "booked"],
+      ["closed and opened as people arrive", START - 40 * MIN, START - 30 * MIN, "booked"],
+      ["closed as it ends", START + LENGTH - MIN, START + LENGTH + HOUR, "booked"],
+      ["closed once it was over", START + LENGTH + MIN, START + LENGTH + 5 * MIN, "no_show"],
+    ];
+    for (const [when, closed, opened, status] of cases) {
+      clock = T0;
+      const gym = await makeGym("Reopened Gym");
+      const spin = await classAt(gym, T0 + START);
+      const [came, missed] = await Promise.all(["Came Cy", "Missed Mo"].map((name) => member(gym, name)));
+      if (came === undefined || missed === undefined) throw new Error("no members");
+      for (const who of [came, missed]) await book(gym, who, spin);
+      await visitAt(gym, came, T0 + START - 10 * MIN);
+      await sql`INSERT INTO admin_closures (gym_id, reason, closed_at, opened_at) VALUES (${gym.id}, 'fraud', ${new Date(T0 + closed)}, ${new Date(T0 + opened)})`;
+      await run(T0 + START + LENGTH + 2 * HOUR, [gym]);
+      expect({ when, came: await statusOf(spin, came), missed: await statusOf(spin, missed) }).toEqual({ when, came: "attended", missed: status });
+    }
+  });
+
   it("the window is one hour before the start until the end, to the millisecond, and a second check-in that day counts", async () => {
     clock = T0;
     const gym = await makeGym("Edge Gym");
