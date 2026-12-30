@@ -3,13 +3,15 @@
 // of the three a day, none from 9:30 pm to 8 am on the person's own clock, and they give way to every
 // other notification: none within 2 hours of another reaching the phone, none on a day 3 already have.
 import { z } from "zod";
+import { TIER_NAMES, badgeStage, type BadgeStage } from "./badges.js";
 
-/** 7 pm: the streak reminder, on a day with nothing done yet. */
+/** Saturday at 7 pm: the streak reminder, in a week with no training yet (Kd, 2026-12-30). */
+export const STREAK_REMINDER_WEEKDAY = 6;
 export const STREAK_REMINDER_MINUTE = 19 * 60;
 /** Opened the app after 5 pm: they know, and the streak reminder does not go. */
 export const STREAK_SEEN_AFTER_MINUTE = 17 * 60;
-/** A streak this long or longer gets the reminder. */
-export const STREAK_REMINDER_LEAST = 3;
+/** A streak of this many weeks or more gets the reminder. */
+export const STREAK_REMINDER_LEAST = 2;
 /** Sunday at 6 pm: the summary of the week. */
 export const SUMMARY_MINUTE = 18 * 60;
 /** A notice is sent within this many minutes of its time, never late. */
@@ -57,29 +59,6 @@ export function roomForNudge(recent: readonly { at: Date; day: string }[], today
   return todays < NUDGE_DAY_MOST;
 }
 
-/** The badges' names, one name for one thing: the Dashboard's, Achievements' and the notification's. */
-export const BADGE_NAMES: Readonly<Record<string, string>> = {
-  first_workout: "First Workout",
-  ten_workouts: "10 Workouts",
-  fifty_workouts: "50 Workouts",
-  hundred_workouts: "100 Workouts",
-  streak_3: "3-Day Streak",
-  streak_7: "7-Day Streak",
-  streak_30: "30-Day Streak",
-  streak_100: "100-Day Streak",
-  form_perfect: "Perfect Form",
-  form_master: "Form Master",
-  calorie_1k: "1,000 kcal Burned",
-  calorie_10k: "10,000 kcal Burned",
-  early_bird: "Early Bird",
-  night_owl: "Night Owl",
-  variety_5: "5 Kinds of Exercise",
-  variety_all: "Every Kind of Exercise",
-  first_meal: "First Meal Logged",
-  macro_master: "Protein Target, 7 Days",
-  photo_meal: "First Meal Photo",
-};
-
 function andList(words: readonly string[]): string {
   if (words.length <= 1) return words.join("");
   return `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
@@ -87,25 +66,54 @@ function andList(words: readonly string[]): string {
 
 const count = (n: number, one: string, many: string): string => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
-/** The names of these badges that the app knows, in the order given; a code it does not know is left out. */
-const badgeNames = (codes: readonly string[]): string[] => codes.flatMap((code) => (BADGE_NAMES[code] === undefined ? [] : [BADGE_NAMES[code]]));
+/** Badges named in one notification; the rest are counted. */
+const BADGES_NAMED = 3;
+const namedFew = (words: readonly string[]): string =>
+  words.length <= BADGES_NAMED + 1 ? andList(words) : andList([...words.slice(0, BADGES_NAMED), `${(words.length - BADGES_NAMED).toLocaleString("en-US")} more`]);
 
-/** The streak reminder. `freeze`: a freeze is saved, and covers today if nothing is done. It names a run, the
- *  one thing the phone can record today besides a visit; read again when workouts can be started on it. */
-export function streakNotification(input: { days: number; freeze: boolean }): { title: string; body: string } | null {
-  const { days, freeze } = input;
-  if (!Number.isInteger(days) || days < STREAK_REMINDER_LEAST) return null;
-  const streak = `${days.toLocaleString("en-US")}-day streak`;
-  return freeze
-    ? { title: "Keep your streak going", body: `Nothing done yet today. A freeze will keep your ${streak} safe, but a short run keeps it going.` }
-    : { title: "Keep your streak going", body: `Your ${streak} ends at midnight. Even a short run counts.` };
+/** What these codes come to, one line a badge: a badge had for the first time, or one that moved up to its highest
+ *  stage here. A code the app does not know is left out. */
+function badgeNews(codes: readonly string[]): { fresh: BadgeStage[]; upgraded: BadgeStage[] } {
+  const first = new Set<string>();
+  const highest = new Map<string, BadgeStage>();
+  for (const code of codes) {
+    const stage = badgeStage(code);
+    if (stage === null) continue;
+    if (stage.at === 0) first.add(stage.badge);
+    const had = highest.get(stage.badge);
+    if (had === undefined || stage.at > had.at) highest.set(stage.badge, stage);
+  }
+  const all = [...highest.values()];
+  return { fresh: all.filter((s) => first.has(s.badge)), upgraded: all.filter((s) => !first.has(s.badge)) };
 }
 
-/** New badges, told together. None the app knows is no notification. */
+const nowAt = (s: BadgeStage): string => `${s.name} is now ${TIER_NAMES[s.tier]}`;
+
+/** The streak reminder, on a Saturday evening. `freeze`: a freeze is saved, and covers the week if nothing is done. */
+export function streakNotification(input: { weeks: number; freeze: boolean }): { title: string; body: string } | null {
+  const { weeks, freeze } = input;
+  if (!Number.isInteger(weeks) || weeks < STREAK_REMINDER_LEAST) return null;
+  const n = weeks.toLocaleString("en-US");
+  return freeze
+    ? { title: "Keep your streak going", body: `No training yet this week. One workout or run by Sunday makes it ${(weeks + 1).toLocaleString("en-US")} weeks. If you rest, a freeze keeps your ${n}-week streak.` }
+    : { title: "Keep your streak going", body: `No training yet this week. One workout or run by Sunday keeps your ${n}-week streak.` };
+}
+
+/** New badges and upgrades, told together. None the app knows is no notification. */
 export function badgeNotification(codes: readonly string[]): { title: string; body: string } | null {
-  const names = badgeNames(codes);
-  if (names.length === 0) return null;
-  return { title: names.length === 1 ? "New badge" : `${String(names.length)} new badges`, body: `You earned ${andList(names)}.` };
+  const { fresh, upgraded } = badgeNews(codes);
+  const [one] = fresh;
+  if (one === undefined) {
+    if (upgraded.length === 0) return null;
+    return { title: upgraded.length === 1 ? "Badge upgraded" : `${String(upgraded.length)} badges upgraded`, body: `${namedFew(upgraded.map(nowAt))}.` };
+  }
+  const earned =
+    fresh.length > 1 ? `You earned ${namedFew(fresh.map((s) => s.name))}.`
+    : one.at === 0 ? `You earned the ${one.name} badge.`
+    : `You earned the ${one.name} badge, already ${TIER_NAMES[one.tier]}.`;
+  const title = fresh.length === 1 ? "New badge" : `${String(fresh.length)} new badges`;
+  if (upgraded.length === 0) return { title, body: earned };
+  return { title: `${title}, ${String(upgraded.length)} upgraded`, body: `${earned} ${namedFew(upgraded.map(nowAt))}.` };
 }
 
 export interface WeekSummary {
@@ -116,6 +124,7 @@ export interface WeekSummary {
   lastWeekWorkouts: number;
   lastWeekRuns: number;
   lastWeekVisits: number;
+  /** In weeks. */
   streak: number;
   /** Badges earned and not yet told, which the summary tells. */
   badges: readonly string[];
@@ -124,7 +133,7 @@ export interface WeekSummary {
 /** Whether the summary goes at all: only for a week with something done or a new badge, so it never tells
  *  somebody a week was emptier than the one before. */
 export function summaryWorthSending(week: WeekSummary): boolean {
-  return week.workouts + week.runs + week.visits > 0 || badgeNames(week.badges).length > 0;
+  return week.workouts + week.runs + week.visits > 0 || week.badges.some((code) => badgeStage(code) !== null);
 }
 
 /** The Sunday summary: the week's workouts and visits, beside last week's only when it is more, the
@@ -142,9 +151,10 @@ export function summaryNotification(week: WeekSummary): { title: string; body: s
     const more = week.workouts - week.lastWeekWorkouts;
     if (week.workouts > 0 && more > 0 && week.lastWeekWorkouts > 0) parts.push(`That’s ${count(more, "workout", "workouts")} more than last week.`);
   }
-  if (week.streak >= 2) parts.push(`Your streak: ${count(week.streak, "day", "days")}.`);
-  const names = badgeNames(week.badges);
-  if (names.length > 0) parts.push(`${names.length === 1 ? "New badge" : "New badges"}: ${andList(names)}.`);
+  if (week.streak >= 2) parts.push(`Your streak: ${count(week.streak, "week", "weeks")}.`);
+  const { fresh, upgraded } = badgeNews(week.badges);
+  if (fresh.length > 0) parts.push(`${fresh.length === 1 ? "New badge" : "New badges"}: ${namedFew(fresh.map((s) => s.name))}.`);
+  if (upgraded.length > 0) parts.push(`${namedFew(upgraded.map(nowAt))}.`);
   return { title: "Your week", body: parts.join(" ") };
 }
 

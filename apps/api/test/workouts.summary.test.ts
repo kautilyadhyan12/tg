@@ -21,6 +21,7 @@ import { readFileSync } from "node:fs";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { mondayOf } from "../src/modules/gamification/streak.js";
 import { seed } from "../src/db/seed.js";
 import { DIET_LABEL_CAUTION, amountWords, dietAllows, workoutSummarySchema, type Diet, type WorkoutSummary } from "@app/shared";
 import { CURATED_FOODS } from "../src/modules/nutrition/foods.js";
@@ -79,7 +80,7 @@ const logOnlySet = (setIndex: number, exercise = "squat") => ({
   setIndex,
   mode: "log_only" as const,
   reps: 8,
-  durationMs: 30_000,
+  durationMs: 200_000,
   tempoMsAvg: null,
   romStats: null,
   holdMs: null,
@@ -204,15 +205,15 @@ d("GET /v1/workouts/:id/summary (real Postgres)", () => {
 
   it("serves the workout's OWN numbers, and the payload satisfies the shared contract", { timeout: 30_000 }, async () => {
     const id = crypto.randomUUID();
-    // Two squat sets of 21 s and 39 s = 60 s active; chair_squat makes it two
+    // Two squat sets of 121 s and 139 s = 260 s active; chair_squat makes it two
     // DISTINCT exercises across three sets, which is what exercisesCount counts.
     await sync(
       id,
       daysAgoIso(3),
       [
-        engineSet(1, { durationMs: 21_000 }),
-        engineSet(2, { durationMs: 39_000 }),
-        engineSet(3, { durationMs: 30_000, exercise: "chair_squat" }),
+        engineSet(1, { durationMs: 121_000 }),
+        engineSet(2, { durationMs: 139_000 }),
+        engineSet(3, { durationMs: 130_000, exercise: "chair_squat" }),
       ],
       cookieA,
     );
@@ -224,12 +225,12 @@ d("GET /v1/workouts/:id/summary (real Postgres)", () => {
     const body = workoutSummarySchema.parse(res.json());
 
     expect(body.workoutId).toBe(id);
-    expect(body.activeSeconds).toBe(90); // 21 + 39 + 30
+    expect(body.activeSeconds).toBe(390); // 121 + 139 + 130
     expect(body.exercisesCount).toBe(2); // squat, chair_squat — not 3 sets
     expect(body.formAccuracy).toBe(84);
     expect(body.caloriesBurned).not.toBeNull();
-    // 50 base + 20 excellent-form (84 ≥ 80). No continuation: it is the only day.
-    expect(body.xpEarned).toBe(70);
+    // 50 for it, 20 for its form (84 ≥ 80), and 30 for making its week count.
+    expect(body.xpEarned).toBe(100);
     expect(body.mealSuggestions.length).toBeGreaterThan(0);
     expect(body.stretches.length).toBeGreaterThan(0);
   });
@@ -260,7 +261,7 @@ d("GET /v1/workouts/:id/summary (real Postgres)", () => {
     expect(body.activeSeconds ?? 0).toBeLessThanOrEqual(body.durationSeconds ?? 0);
   });
 
-  it("an UNSCORED (all hand-counted) workout reports formAccuracy NULL and base XP only", { timeout: 30_000 }, async () => {
+  it("an UNSCORED (all hand-counted) workout reports formAccuracy NULL and no form bonus", { timeout: 30_000 }, async () => {
     const id = crypto.randomUUID();
     await sync(id, daysAgoIso(30), [logOnlySet(1), logOnlySet(2)], cookieA);
 
@@ -270,56 +271,21 @@ d("GET /v1/workouts/:id/summary (real Postgres)", () => {
     // NULL, never 0. A 0 here renders as grade D — "Keep practicing" in red —
     // on a workout nobody scored, which is :2444's defect exactly.
     expect(body.formAccuracy).toBeNull();
-    expect(body.xpEarned).toBe(50);
-    expect(body.activeSeconds).toBe(60);
+    expect(body.xpEarned).toBe(50 + 30);
+    expect(body.activeSeconds).toBe(400);
   });
 
-  it("the streak-continuation bonus lands on a workout the day after another", { timeout: 30_000 }, async () => {
-    // Two consecutive days, so the SECOND is a continuation and earns +10.
-    // Asserted end-to-end (not just in the unit test) because the day bucketing
-    // runs through the user's timezone and the DB, neither of which the pure
-    // function sees.
-    const first = crypto.randomUUID();
-    const second = crypto.randomUUID();
-    await sync(first, daysAgoIso(11), [logOnlySet(1)], cookieA);
-    await sync(second, daysAgoIso(10), [logOnlySet(1)], cookieA);
-
-    const firstBody = workoutSummarySchema.parse((await summary(first, cookieA)).json());
-    const secondBody = workoutSummarySchema.parse((await summary(second, cookieA)).json());
-    expect(firstBody.xpEarned).toBe(50); // nothing before it
-    expect(secondBody.xpEarned).toBe(60); // 50 + streak_day
-  });
-
-  it("TWO workouts on one continuation day share ONE streak bonus (T3 C/H-1)", { timeout: 40_000 }, async () => {
-    // THE DEFECT THIS PINS: the XP TOTAL credits `streak_day` once per adjacent
-    // pair of DISTINCT activity days, but the summary was adding it to every
-    // workout on that day. Two summaries printed +60 each while the total moved
-    // by 110 — the screen claiming more XP than the user was given, which is the
-    // "this number disagrees with the number beside it" defect this endpoint
-    // exists to remove, pointing the other way.
-    //
-    // The existing continuation test above CANNOT see this: it syncs one workout
-    // per day, so per-workout and per-day are the same number. That is exactly
-    // why it stayed green.
-    const prior = crypto.randomUUID();
-    const firstOfDay = crypto.randomUUID();
-    const secondOfDay = crypto.randomUUID();
-    await sync(prior, daysAgoIso(21), [logOnlySet(1)], cookieA);
-    // Same tz-day, two different instants — the earlier one owns the bonus.
-    const day = daysAgoIso(20);
-    const later = new Date(Date.parse(day) + 3_600_000).toISOString();
-    await sync(firstOfDay, day, [logOnlySet(1)], cookieA);
-    await sync(secondOfDay, later, [logOnlySet(1)], cookieA);
-
-    const a = workoutSummarySchema.parse((await summary(firstOfDay, cookieA)).json());
-    const b = workoutSummarySchema.parse((await summary(secondOfDay, cookieA)).json());
-
-    // Exactly ONE of the two carries the bonus, and it is the earlier one.
-    expect(a.xpEarned).toBe(60); // 50 base + streak_day
-    expect(b.xpEarned).toBe(50); // 50 base, no second bonus
-    // Stated as the property too, so a future change that moves the bonus to the
-    // LATER workout still fails only if the total stops adding up.
-    expect(a.xpEarned + b.xpEarned).toBe(110);
+  it("the week's 30 goes to the workout that made it count, once; a third workout in a day earns nothing", { timeout: 40_000 }, async () => {
+    // A whole week of its own, three weeks back: its Monday, then three on its Wednesday.
+    const monday = Date.parse(`${mondayOf(daysAgoIso(21).slice(0, 10))}T08:00:00Z`);
+    const at = (day: number, hour: number) => new Date(monday + day * 86_400_000 + hour * 3_600_000).toISOString();
+    const earned: number[] = [];
+    for (const when of [at(0, 0), at(2, 0), at(2, 2), at(2, 4)]) {
+      const id = crypto.randomUUID();
+      await sync(id, when, [logOnlySet(1), logOnlySet(2)], cookieA);
+      earned.push(workoutSummarySchema.parse((await summary(id, cookieA)).json()).xpEarned);
+    }
+    expect(earned).toEqual([80, 50, 50, 0]);
   });
 
   it("names a personal record the workout actually holds, and stays silent otherwise", { timeout: 30_000 }, async () => {

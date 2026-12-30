@@ -2439,14 +2439,15 @@ describe("doing a workout (64a-ii)", () => {
   const ALLERGY = "Have a food allergy? Always check the label.";
   const LABELS = "Check labels too: some breads and cheeses contain animal ingredients.";
   const yogurt = { canonical: "greek_yogurt_plain_nonfat", name: "Greek yogurt (plain, nonfat)", grams: 175, servings: 175, unit: "g", kcal: 103, proteinG: 17.9, carbsG: 6.4, fatG: 0.7 };
-  /** The server's summary of a workout, as 64a-iii's route answers it: 60 XP, a 5-day streak, the squat's most reps. */
+  /** The server's summary of a workout, as 64a-iii's route answers it: 80 XP, a 5-week streak, the squat's most reps. */
   const afterOf = (workoutId: string, over: Record<string, unknown> = {}) => ({
     workoutId,
     kcalPoint: 118,
     weightKg: 82,
     effort: null,
-    xp: { earned: 60, forWorkout: 50, forForm: 0, forStreak: 10, forBadges: 0, view: { total: 532, level: 3, xpInLevel: 184, xpForNext: 374, progressPct: 49.2, nextLevelAt: 722 } },
-    streak: { days: 5, today: true },
+    xp: { earned: 80, forWorkout: 50, forForm: 0, forWeek: 30, forPerfectWeek: 0, forChallenges: 0, challenges: 0, forBadges: 0, unpaid: null, view: { total: 532, level: 3, xpInLevel: 184, xpForNext: 374, progressPct: 49.2, nextLevelAt: 722 } },
+    badges: [],
+    streak: { weeks: 5, thisWeek: true },
     records: [{ exercise: "squat", exerciseName: "Squat", measuredIn: "reps", kind: "most_reps", position: 0, value: 2 }],
     food: { ideas: [{ when: "soon", idea: { kind: "light", items: [yogurt], totals: { kcal: 162, proteinG: 19.2, carbsG: 20.6, fatG: 1.1 } } }], caution: ALLERGY, labelCaution: LABELS },
     ...over,
@@ -2507,10 +2508,10 @@ describe("doing a workout (64a-ii)", () => {
 
   it("after it: the time, calories and sets; XP, the level and the streak; a new record; every set done", async () => {
     await finishSquat(withAfter().ask);
-    expect(await screen.findByText("+60 XP")).toBeTruthy();
-    expect(screen.getByText("50 for the workout · 10 for your streak")).toBeTruthy();
+    expect(await screen.findByText("+80 XP")).toBeTruthy();
+    expect(screen.getByText("50 for the workout · 30 for the week")).toBeTruthy();
     expect(screen.getByText("184/374 XP → Level 4")).toBeTruthy();
-    expect(screen.getByText("5-day streak")).toBeTruthy();
+    expect(screen.getByText("5-week streak")).toBeTruthy();
     expect(screen.getByText("About 118 kcal for you, at 82 kg")).toBeTruthy();
     expect(screen.getByLabelText("Kcal, about 118 calories")).toBeTruthy();
     expect(screen.getByText("New records · 1")).toBeTruthy();
@@ -2569,15 +2570,25 @@ describe("doing a workout (64a-ii)", () => {
     expect(await screen.findByText("Couldn't load your XP and records.")).toBeTruthy();
     fails = false;
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("+60 XP")).toBeTruthy();
+    expect(await screen.findByText("+80 XP")).toBeTruthy();
   });
 
   it("after it, a first workout: no records box and no streak line", async () => {
-    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { records: [], streak: { days: 0, today: false }, xp: { ...afterOf(id).xp, earned: 50, forStreak: 0 } }) })).ask);
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { records: [], streak: { weeks: 0, thisWeek: false }, xp: { ...afterOf(id).xp, earned: 50, forWeek: 0 } }) })).ask);
     expect(await screen.findByText("+50 XP")).toBeTruthy();
     expect(screen.getByText("50 for the workout")).toBeTruthy();
     expect(screen.queryByText(/^New records/)).toBeNull();
-    expect(screen.queryByText(/-day streak$/)).toBeNull();
+    expect(screen.queryByText(/-week streak$/)).toBeNull();
+  });
+
+  it.each([
+    ["two_today", "You’ve earned XP for two workouts that day. This one still counts for your badges and records."],
+    ["short", "Workouts earn XP from 5 minutes. This one is saved in your History."],
+  ])("after it, a workout that earned nothing (%s) says why", async (unpaid, words) => {
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { xp: { ...afterOf(id).xp, earned: 0, forWorkout: 0, forWeek: 0, unpaid } }) })).ask);
+    expect(await screen.findByText("+0 XP")).toBeTruthy();
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText(/for the workout/)).toBeNull();
   });
 
   it("after it: New workout opens the Library", async () => {

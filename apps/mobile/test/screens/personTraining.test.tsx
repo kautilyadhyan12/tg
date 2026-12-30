@@ -115,7 +115,7 @@ afterEach(() => {
 
 const TRAINING_OF = (id = TOM) => personTrainingPath(IRON.id, id);
 const training = (over: Partial<PersonTraining> = {}): PersonTraining =>
-  personTrainingSchema.parse({ workouts: 48, reps: 3120, runMetres: 86_400, dayStreak: 12, medals: ["streak_7", "ten_workouts", "form_master", "early_bird", "first_workout"], ...over });
+  personTrainingSchema.parse({ workouts: 48, reps: 3120, runMetres: 86_400, weekStreak: 12, medals: ["streak_7", "ten_workouts", "form_master", "early_bird", "first_workout"], ...over });
 const tomRoutes = (over: Record<string, Route> = {}) => ({ ...ROUTES, [POSTS_OF()]: ok(theirPosts([post(P1)])), [PLACES_OF()]: ok(places()), [TRAINING_OF()]: ok(training()), ...over });
 
 describe("the worst thing: training the server no longer shows stays on the screen", () => {
@@ -129,7 +129,7 @@ describe("the worst thing: training the server no longer shows stays on the scre
     expect(profilePage().queryByTestId("training-strip")).toBeNull();
     expect(profilePage().queryByTestId("badges-row")).toBeNull();
     expect(profilePage().queryByTestId("training-failed")).toBeNull();
-    expect(profilePage().queryByText(/Workout|Reps|Day streak|badge/i)).toBeNull();
+    expect(profilePage().queryByText(/Workout|Reps|Week streak|badge/i)).toBeNull();
   });
 
   it("somebody who turns Hide me on while the page is open: their training leaves at the next read", async () => {
@@ -198,21 +198,21 @@ describe("a block made on the page", () => {
 describe("the training, in words", () => {
   it("each number with its word, one and many, in kilometres and in miles", () => {
     const t = training();
-    expect(trainingCells(t, "metric").map((c) => `${c.number}${c.unit ?? ""} ${c.label}`)).toEqual(["48 Workouts", "3,120 Reps", "86.4km Run", "12 Day streak"]);
+    expect(trainingCells(t, "metric").map((c) => `${c.number}${c.unit ?? ""} ${c.label}`)).toEqual(["48 Workouts", "3,120 Reps", "86.4km Run", "12 Week streak"]);
     expect(trainingCells(t, "imperial")[2]).toMatchObject({ number: "53.6", unit: "mi" });
-    expect(trainingCells(training({ workouts: 1, reps: 1, runMetres: 0, dayStreak: 1 }), "metric").map((c) => `${c.number} ${c.label}`)).toEqual(["1 Workout", "1 Rep", "0 Run", "1 Day streak"]);
+    expect(trainingCells(training({ workouts: 1, reps: 1, runMetres: 0, weekStreak: 1 }), "metric").map((c) => `${c.number} ${c.label}`)).toEqual(["1 Workout", "1 Rep", "0 Run", "1 Week streak"]);
     // Never rounded up past what was run; whole from 100.
     expect(trainingCells(training({ runMetres: 9_990 }), "metric")[2]?.number).toBe("9.9");
     expect(trainingCells(training({ runMetres: 5_000 }), "metric")[2]?.number).toBe("5");
     expect(trainingCells(training({ runMetres: 1_234_900 }), "metric")[2]?.number).toBe("1,234");
-    expect(trainingSaid(t, "metric")).toBe("48 workouts, 3,120 reps counted by the camera, 86.4 kilometres run, 12-day streak");
+    expect(trainingSaid(t, "metric")).toBe("48 workouts, 3,120 reps counted by the camera, 86.4 kilometres run, 12-week streak");
   });
 
   it("a badge this phone cannot name or draw is left out, never shown raw, and none is shown twice", () => {
     const drawn = (code: string) => code !== "night_owl";
     const badges = profileBadges(["streak_7", "a_badge_from_next_year", "night_owl", "streak_7", "__proto__", "first_workout"], drawn);
     expect(badges.map((b) => b.code)).toEqual(["streak_7", "first_workout"]);
-    expect(badges[0]?.name).toBe("7-Day Streak");
+    expect(badges[0]?.name).toBe("7-Week Streak");
     const five = profileBadges(["streak_7", "ten_workouts", "form_master", "early_bird", "first_workout"], () => true);
     expect(badgeRow(five)).toMatchObject({ more: 1 });
     expect(badgeRow(five).shown.map((b) => b.code)).toEqual(["streak_7", "ten_workouts", "form_master", "early_bird"]);
@@ -225,7 +225,7 @@ describe("the page", () => {
     const server = fakeServer(tomRoutes());
     await openTom(server.ask);
     const strip = await profilePage().findByTestId("training-strip");
-    expect(strip.props.accessibilityLabel).toBe("48 workouts, 3,120 reps counted by the camera, 86.4 kilometres run, 12-day streak");
+    expect(strip.props.accessibilityLabel).toBe("48 workouts, 3,120 reps counted by the camera, 86.4 kilometres run, 12-week streak");
     expect(within(profilePage().getByTestId("training-run")).getByText("86.4")).toBeTruthy();
     const row = profilePage().getByTestId("badges-row");
     expect(within(row).queryByTestId("badge-first_workout")).toBeNull();
@@ -233,7 +233,7 @@ describe("the page", () => {
     await fireEvent.press(row);
     const all = within(await screen.findByTestId("badges-all"));
     expect(all.getByText("First Workout")).toBeTruthy();
-    expect(all.getByText("7-Day Streak")).toBeTruthy();
+    expect(all.getByText("7-Week Streak")).toBeTruthy();
   });
 
   it("somebody with no badges has no row at all on their page", async () => {
@@ -257,9 +257,9 @@ describe("Your profile, for somebody with no place", () => {
   const alone = (over: Record<string, Route> = {}) => ({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), ...over });
 
   it("opens from the card on the Me tab with their own numbers, and says so where there is no badge yet", async () => {
-    const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training({ workouts: 0, reps: 0, runMetres: 0, dayStreak: 0, medals: [] })) }));
+    const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training({ workouts: 0, reps: 0, runMetres: 0, weekStreak: 0, medals: [] })) }));
     const page = await openMine(server.ask);
-    expect((await page.findByTestId("training-strip")).props.accessibilityLabel).toBe("0 workouts, 0 reps counted by the camera, 0 kilometres run, 0-day streak");
+    expect((await page.findByTestId("training-strip")).props.accessibilityLabel).toBe("0 workouts, 0 reps counted by the camera, 0 kilometres run, 0-week streak");
     expect(page.getByText("No badges yet")).toBeTruthy();
     // Nobody's page but their own is asked for.
     expect(server.paths().filter((p) => p.endsWith("/training"))).toEqual([MY_TRAINING_PATH]);

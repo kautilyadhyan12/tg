@@ -25,7 +25,7 @@ async function trainingOf(deps: LeaderboardDeps, userId: string, reader: "self" 
   return personTrainingSchema.parse({
     ...totals,
     runMetres,
-    dayStreak: me.streak.current,
+    weekStreak: me.streak.current,
     medals: medals.map((a) => a.code),
   });
 }

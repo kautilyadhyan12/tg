@@ -1,62 +1,40 @@
-// P2.3 — gamification repo: the ONLY file that touches streaks /
-// user_achievements, plus the read-side stats aggregates over the workout
-// tables that the badge evaluator needs (reads only — workout writes stay in
-// the workouts repo). Every query keyed by userId (R3.2).
+// The gamification repo: the only file that writes streaks, user_xp, user_achievements, training_weeks and
+// weekly_challenges, and the reads over the person's own history that their rules need. Every query is keyed by the person.
 import type { Sql, TransactionSql } from "postgres";
 import type { StreakState } from "./streak.js";
 import { EMPTY_STREAK } from "./streak.js";
-import { RUN_COUNTS_FROM_M } from "./xp.js";
+import { RUN_COUNTS_FROM_M, STEP_XP_MOST_A_DAY, WORKOUTS_PAID_A_DAY, WORKOUT_COUNTS_FROM_MS } from "./xp.js";
 import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 
-// A pooled handle OR a transaction context — safe for plain reads. The FOR
-// UPDATE lock below is typed TransactionSql (NOT this), because on a pooled
-// handle FOR UPDATE autocommits and releases the lock immediately (the DPDP
-// round-5 lesson, DECISIONS 2026-07-23).
+// A pooled handle OR a transaction: safe for plain reads. A lock is typed TransactionSql: on a pooled handle it would be
+// released at once and hold nothing.
 type SqlOrTx = Sql | TransactionSql;
 
-interface StreakDbRow {
-  current: number;
-  longest: number;
-  last_activity_date: string | null; // date column → 'YYYY-MM-DD'
-  freezes_available: number;
+/** SQL: a workout that counts (`WORKOUT_COUNTS_FROM_MS`), of a table named `w`; and a run that counts, named `r`. */
+export const workoutCounts = (sql: SqlOrTx) => sql`coalesce(w.duration_ms, 0) >= ${WORKOUT_COUNTS_FROM_MS}`;
+const runCounts = (sql: SqlOrTx) => sql`r.distance_m >= ${RUN_COUNTS_FROM_M} AND r.run_calc_version IS NOT NULL`;
+
+/** One settling of a person at a time (`settle`): the streak, badges and XP are read and written together. Held whether
+ *  or not they have any row yet, so two first saves at once cannot lose one another's. */
+export async function lockPerson(tx: TransactionSql, userId: string): Promise<void> {
+  await tx`SELECT pg_advisory_xact_lock(hashtext(${`xp:${userId}`}))`;
 }
 
-const toState = (r: StreakDbRow | undefined): StreakState =>
-  r === undefined
-    ? EMPTY_STREAK
-    : {
-        current: r.current,
-        longest: r.longest,
-        lastActivityDate: r.last_activity_date,
-        freezesAvailable: r.freezes_available,
-      };
-
-/** Locked read inside the caller's transaction: two concurrent syncs of the
- *  same user serialize here — no lost streak increments. The advisory lock
- *  covers a first sync, when there is no row for FOR UPDATE to lock. */
-export async function getStreakForUpdate(tx: TransactionSql, userId: string): Promise<StreakState> {
-  await tx`SELECT pg_advisory_xact_lock(hashtext(${`streak:${userId}`}))`;
-  const rows = await tx<StreakDbRow[]>`
-    SELECT current, longest, last_activity_date::text, freezes_available
-    FROM streaks WHERE user_id = ${userId} FOR UPDATE`;
-  return toState(rows[0]);
+export async function getStreak(sql: SqlOrTx, userId: string): Promise<StreakState> {
+  const [r] = await sql<{ current: number; longest: number; last_week: string | null; freezes_available: number }[]>`
+    SELECT current, longest, last_week::text, freezes_available FROM streaks WHERE user_id = ${userId}`;
+  return r === undefined ? EMPTY_STREAK : { current: r.current, longest: r.longest, lastWeek: r.last_week, freezesAvailable: r.freezes_available };
 }
 
-export async function upsertStreak(
-  tx: TransactionSql,
-  userId: string,
-  state: StreakState,
-): Promise<void> {
+export async function upsertStreak(tx: TransactionSql, userId: string, state: StreakState): Promise<void> {
   await tx`
-    INSERT INTO streaks (user_id, current, longest, last_activity_date, freezes_available, updated_at)
-    VALUES (${userId}, ${state.current}, ${state.longest}, ${state.lastActivityDate},
-            ${state.freezesAvailable}, now())
+    INSERT INTO streaks (user_id, current, longest, last_week, freezes_available, updated_at)
+    VALUES (${userId}, ${state.current}, ${state.longest}, ${state.lastWeek}, ${state.freezesAvailable}, now())
     ON CONFLICT (user_id) DO UPDATE SET
-      current = EXCLUDED.current,
-      longest = EXCLUDED.longest,
-      last_activity_date = EXCLUDED.last_activity_date,
-      freezes_available = EXCLUDED.freezes_available,
-      updated_at = now()`;
+      current = EXCLUDED.current, longest = EXCLUDED.longest, last_week = EXCLUDED.last_week,
+      freezes_available = EXCLUDED.freezes_available, updated_at = now()
+    WHERE (streaks.current, streaks.longest, streaks.last_week, streaks.freezes_available)
+      IS DISTINCT FROM (EXCLUDED.current, EXCLUDED.longest, EXCLUDED.last_week, EXCLUDED.freezes_available)`;
 }
 
 export interface EarnedRow {
@@ -71,207 +49,222 @@ export async function listEarned(sql: SqlOrTx, userId: string): Promise<EarnedRo
   return rows.map((r) => ({ code: r.code, earnedAt: r.earned_at }));
 }
 
-/** Idempotent award (R3.5): a retried sync re-inserting the same codes is a
- *  no-op; earned_at keeps the FIRST earn. */
-export async function awardAchievements(sql: Sql, userId: string, codes: string[]): Promise<void> {
-  for (const code of codes) {
-    await sql`
-      INSERT INTO user_achievements (user_id, code)
-      VALUES (${userId}, ${code})
-      ON CONFLICT (user_id, code) DO NOTHING`;
-  }
-}
-
-/** Serialize XP recompute for ONE user across concurrent syncs, via an advisory
- *  TRANSACTION lock. It serializes whether or not the user_xp row exists yet —
- *  unlike `SELECT … FOR UPDATE`, which locks NOTHING on a first-ever sync (no
- *  row to lock) and let two first-syncs race to a lost update (T3 F1). The XP
- *  value is not read here: recompute derives it in full from committed rows, so
- *  the lock only has to make the read-then-upsert atomic against another sync.
- *
- *  Typed TransactionSql, NOT SqlOrTx (T3 F2). The lock is TRANSACTION-scoped:
- *  on a POOLED handle it would be taken and released inside one implicit
- *  transaction and serialize NOTHING. Round 1 of this card widened the type so
- *  a reserved-connection test could drive it and left a COMMENT in place of the
- *  guard — which is precisely the trade the DPDP round-5 review flagged as a
- *  silent footgun (DECISIONS 2026-07-23). The type makes the misuse
- *  unrepresentable instead; the test drives two real `sql.begin` transactions. */
-export async function lockXpForUser(tx: TransactionSql, userId: string): Promise<void> {
-  await tx`SELECT pg_advisory_xact_lock(hashtext(${`xp:${userId}`}))`;
-}
-
-export async function upsertXp(tx: TransactionSql, userId: string, totalXp: number): Promise<void> {
+/** Gives these stages, once each: a second time keeps the first day. A stage the table does not have yet (an update
+ *  before its seed) waits for the next save or read. */
+export async function awardAchievements(tx: TransactionSql, userId: string, codes: readonly string[]): Promise<void> {
+  if (codes.length === 0) return;
   await tx`
-    INSERT INTO user_xp (user_id, total_xp, updated_at)
-    VALUES (${userId}, ${totalXp}, now())
-    ON CONFLICT (user_id) DO UPDATE SET total_xp = EXCLUDED.total_xp, updated_at = now()`;
+    INSERT INTO user_achievements (user_id, code)
+    SELECT ${userId}, a.code FROM achievements a WHERE a.code = ANY(${[...codes]}::text[])
+    ON CONFLICT (user_id, code) DO NOTHING`;
 }
 
-/** Read total_xp (no lock) for the /me read; 0 when the user has never synced. */
-export async function getXp(sql: SqlOrTx, userId: string): Promise<number> {
-  const rows = await sql<{ total_xp: number }[]>`
-    SELECT total_xp FROM user_xp WHERE user_id = ${userId}`;
-  return rows[0]?.total_xp ?? 0;
+/** The time zone the person's total was last worked out in; null before it first was. */
+export async function workedOutZone(tx: TransactionSql, userId: string): Promise<string | null> {
+  const [row] = await tx<{ zone: string | null }[]>`SELECT worked_out_zone AS zone FROM user_xp WHERE user_id = ${userId}`;
+  return row?.zone ?? null;
 }
 
-/** Workout-side XP accrual counts (base + form bonuses), badges.py-faithful:
- *  avg_form_score >= 100 → perfect (+50), 80..99 → excellent (+20), mutually
- *  exclusive (workouts.py:222-225). A NULL score counts toward the base but
- *  earns no bonus (matches the old form_accuracy default of 0). */
-export async function getXpAccrualCounts(
-  sql: SqlOrTx,
-  userId: string,
-): Promise<{ workoutCount: number; runCount: number; perfectFormWorkouts: number; excellentFormWorkouts: number }> {
-  const [r] = await sql<{ workout_count: string; run_count: string; perfect: string; excellent: string }[]>`
-    SELECT count(*) AS workout_count,
-           (SELECT count(*) FROM runs WHERE user_id = ${userId} AND distance_m >= ${RUN_COUNTS_FROM_M} AND run_calc_version IS NOT NULL) AS run_count,
-           count(*) FILTER (WHERE avg_form_score >= 100) AS perfect,
-           count(*) FILTER (WHERE avg_form_score >= 80 AND avg_form_score < 100) AS excellent
-    FROM workouts WHERE user_id = ${userId}`;
-  return {
-    workoutCount: Number(r?.workout_count ?? 0),
-    runCount: Number(r?.run_count ?? 0),
-    perfectFormWorkouts: Number(r?.perfect ?? 0),
-    excellentFormWorkouts: Number(r?.excellent ?? 0),
-  };
+/** What a settling follows: something deleted; the person's days read on another clock; or null, a save or a read. */
+export type Change = "deleted" | "moved" | null;
+
+/** Keeps the total. `now` is the total as the person's history gives it, and `worked_out_xp` the most it has given since the
+ *  last deletion or move. What they have can differ from both, and never falls by itself:
+ *  - a save or a read adds what the history gained, and leaves a drop alone: it may be a deletion whose own settling comes next;
+ *  - a deletion takes what the history has lost since the last one, never past what the rest of it still gives;
+ *  - a move to another time zone, which puts the same history on other days, adds nothing and takes nothing. */
+export async function upsertXp(tx: TransactionSql, userId: string, now: number, timeZone: string, change: Change): Promise<number> {
+  const rows = await tx<{ total_xp: number }[]>`
+    INSERT INTO user_xp (user_id, total_xp, worked_out_xp, worked_out_zone, updated_at) VALUES (${userId}, ${now}, ${now}, ${timeZone}, now())
+    ON CONFLICT (user_id) DO UPDATE SET
+      total_xp = CASE ${change ?? "none"}::text
+        WHEN 'moved' THEN user_xp.total_xp
+        WHEN 'deleted' THEN greatest(user_xp.total_xp + EXCLUDED.worked_out_xp - user_xp.worked_out_xp, least(user_xp.total_xp, EXCLUDED.worked_out_xp))
+        ELSE user_xp.total_xp + greatest(EXCLUDED.worked_out_xp - user_xp.worked_out_xp, 0) END,
+      worked_out_xp = CASE WHEN ${change === null} THEN greatest(user_xp.worked_out_xp, EXCLUDED.worked_out_xp) ELSE EXCLUDED.worked_out_xp END,
+      worked_out_zone = EXCLUDED.worked_out_zone, updated_at = now()
+    RETURNING total_xp`;
+  return rows[0]?.total_xp ?? now;
 }
 
-/** Distinct qualifying-activity days ('YYYY-MM-DD', user TZ) — the §3.5
- *  replay input. Today: workouts; runs/F12 sessions join the UNION when
- *  their modules land. timeZone is safeTimeZone-validated, bound as a value.
- *
- *  **THIS IS THE XP LIST AND IT IS DELIBERATELY NOT THE STREAK LIST — read
- *  `getStreakDays` below before touching either.** Kd ruled on 2026-09-01
- *  (:27900 §3) that going to the gym keeps a STREAK alive; he did not rule that
- *  it pays XP, and until that day these two questions shared this one function.
- *  Merging them back would pay XP for a button tap, silently, to everybody. */
-export async function getActivityDays(
-  tx: TransactionSql,
-  userId: string,
-  timeZone: string,
-): Promise<string[]> {
-  const rows = await tx<{ day: string }[]>`
-    SELECT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day
-    FROM workouts WHERE user_id = ${userId}
-    UNION
-    SELECT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day
-    FROM runs WHERE user_id = ${userId} AND distance_m >= ${RUN_COUNTS_FROM_M} AND run_calc_version IS NOT NULL
-    ORDER BY day ASC`;
+/** SQL: everything that makes a day a training day, as (day, saved, id), `saved` being when the server got it: a workout that counts (its id), a run that counts,
+ *  a visit to any gym (Kd, 2026-09-01), and a gym workout from a watch that the screens show (Kd, 2026-12-04). A visit's
+ *  day is the day the gym wrote, as both saw it on screen; the others' are the person's own. */
+const trainingItemsSql = (sql: SqlOrTx, userId: string, timeZone: string) => sql`
+  SELECT (w.started_at AT TIME ZONE ${timeZone})::date AS day, w.created_at AS saved, w.id
+  FROM workouts w WHERE w.user_id = ${userId} AND ${workoutCounts(sql)}
+  UNION ALL
+  SELECT (r.started_at AT TIME ZONE ${timeZone})::date, r.created_at, NULL::uuid
+  FROM runs r WHERE r.user_id = ${userId} AND ${runCounts(sql)}
+  UNION ALL
+  SELECT g.day, g.created_at, NULL::uuid
+  FROM gym_attendance g WHERE g.user_id = ${userId}
+  UNION ALL
+  SELECT (a.started_at AT TIME ZONE ${timeZone})::date, a.created_at, NULL::uuid
+  FROM app_workouts a WHERE a.user_id = ${userId} AND ${shownAppWorkout(sql)}`;
+
+/** The person's training days, once each, oldest first: the streak, a perfect week and a month all read this one list.
+ *  `timeZone` is one Postgres knows, bound as a value, here and below. */
+export async function trainingDays(sql: SqlOrTx, userId: string, timeZone: string): Promise<string[]> {
+  const rows = await sql<{ day: string }[]>`SELECT DISTINCT t.day::text AS day FROM (${trainingItemsSql(sql, userId, timeZone)}) t ORDER BY 1`;
   return rows.map((r) => r.day);
 }
 
-/** DAYS THAT KEEP A STREAK ALIVE — workout days UNION gym-attendance days.
- *
- *  **KD RULED THIS AND HE RULED ONLY THIS** (:27900 §3, at the attendance card's
- *  plan gate, overruling the recommendation to defer it): coming to the gym
- *  keeps a streak alive. **He did not rule that it pays XP, and the two used to
- *  read one function** — so this exists as a SECOND reader rather than as a
- *  widened `getActivityDays`, and the difference is pinned by a test rather than
- *  by this comment. A single union would let somebody level up without
- *  training, which contradicts the distinction Kd's own manual-versus-QR ruling
- *  rests on: a tap can be sent from home.
- *
- *  **THE ATTENDANCE DAY IS TAKEN AS STORED AND IS NOT RE-BUCKETED, AND THAT IS
- *  A DELIBERATE INCONSISTENCY WITH THE WORKOUT PATH.** A workout's day is
- *  computed here in the USER's zone; an attendance's day was computed at the tap
- *  in the GYM's zone and stored (:26469 §5). Re-bucketing it would credit a day
- *  the member never saw — `users.timezone` is captured nowhere (:618, still
- *  owed) so every user buckets as UTC, and a 9pm visit in Assam is the NEXT UTC
- *  day. **"The day you went to the gym" is the day both the member and the gym
- *  saw on screen**, so `a.day` is used verbatim and no `AT TIME ZONE` touches
- *  it. That is why this cannot be one query with a shared expression.
- *
- *  The 🔥 badges become reachable by attendance as a direct consequence
- *  (`badges.ts` fires `streak_3/7/30/100` off `current_streak`). That IS the
- *  ruling, not a leak.
- *
- *  **A GYM WORKOUT FROM A WATCH KEEPS IT TOO, ON THE SAME FOOTING** (Kd, 2026-12-04,
- *  ROADMAP 40d): a day trained with the watch recording keeps the streak and its
- *  badges, as a gym visit does, and pays no XP of its own (it is not in
- *  `getActivityDays` or the XP counts). Only one the screens show counts
- *  (`shownAppWorkout`): a watch's copy of a workout recorded in KWAZO, or of a run, is
- *  the same day once already. */
-/** Whether the stored streak has reached `day`: false for a gym visit whose day the
- *  streak was never recomputed for. */
-export async function streakHasDay(sql: Sql, userId: string, day: string): Promise<boolean> {
-  const rows = await sql`SELECT 1 FROM streaks WHERE user_id = ${userId} AND last_activity_date >= ${day}::date`;
+/** The same list, from one day to another. */
+export async function trainingDaysBetween(sql: SqlOrTx, userId: string, timeZone: string, from: string, to: string): Promise<string[]> {
+  const rows = await sql<{ day: string }[]>`
+    SELECT DISTINCT t.day::text AS day FROM (${trainingItemsSql(sql, userId, timeZone)}) t WHERE t.day BETWEEN ${from}::date AND ${to}::date ORDER BY 1`;
+  return rows.map((r) => r.day);
+}
+
+/** The training days from one day to another as they stood just before this workout of the person's was saved. */
+export async function daysBeforeWorkout(sql: SqlOrTx, userId: string, timeZone: string, from: string, to: string, workoutId: string): Promise<string[]> {
+  const rows = await sql<{ day: string }[]>`
+    SELECT DISTINCT t.day::text AS day
+    FROM (${trainingItemsSql(sql, userId, timeZone)}) t
+    JOIN workouts own ON own.id = ${workoutId} AND own.user_id = ${userId}
+    WHERE t.day BETWEEN ${from}::date AND ${to}::date AND t.id IS DISTINCT FROM own.id
+      AND (t.saved, coalesce(t.id::text, '')) < (own.created_at, own.id::text)`;
+  return rows.map((r) => r.day);
+}
+
+/** Whether the stored streak has reached the week of `day`: false for a visit the streak was never worked out for. */
+export async function streakHasWeek(sql: Sql, userId: string, day: string): Promise<boolean> {
+  const rows = await sql`SELECT 1 FROM streaks WHERE user_id = ${userId} AND last_week >= date_trunc('week', ${day}::date)::date`;
   return rows.length > 0;
 }
 
-export async function getStreakDays(
-  tx: TransactionSql,
-  userId: string,
-  timeZone: string,
-): Promise<string[]> {
-  const rows = await tx<{ day: string }[]>`
-    SELECT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day
-    FROM workouts WHERE user_id = ${userId}
-    UNION
-    SELECT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day
-    FROM runs WHERE user_id = ${userId} AND distance_m >= ${RUN_COUNTS_FROM_M} AND run_calc_version IS NOT NULL
-    UNION
-    SELECT day::text AS day
-    FROM gym_attendance WHERE user_id = ${userId}
-    UNION
-    SELECT to_char(a.started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day
-    FROM app_workouts a WHERE a.user_id = ${userId} AND ${shownAppWorkout(tx)}
-    ORDER BY day ASC`;
-  return rows.map((r) => r.day);
+/** SQL: the workouts that count, each with its place among the person's of its day, the first saved first: the place never
+ *  changes when a workout is saved later, so what one was told it earned stays true. */
+const placedWorkouts = (sql: SqlOrTx, userId: string, timeZone: string) => sql`
+  SELECT w.id, w.avg_form_score, w.kcal_point, w.duration_ms, w.started_at AT TIME ZONE ${timeZone} AS local,
+         row_number() OVER (PARTITION BY (w.started_at AT TIME ZONE ${timeZone})::date ORDER BY w.created_at, w.id) AS place
+  FROM workouts w WHERE w.user_id = ${userId} AND ${workoutCounts(sql)}`;
+
+export interface WorkoutFigures {
+  workouts: number;
+  trainedMs: number;
+  kcal: number;
+  perfectForm: number;
+  form90: number;
+  morning: number;
+  night: number;
+  paid: number;
+  paidExcellent: number;
+  paidPerfect: number;
 }
 
-/** Badge-evaluator stats from PG (badges.py stats keys, SQL-derived).
- *  timeZone is a validated IANA name (safeTimeZone) — parameterized value,
- *  used only for the §3.1 user-local day/hour bucketing. */
-export async function getStats(
-  sql: Sql,
-  userId: string,
-  timeZone: string,
-): Promise<Record<string, number>> {
-  const [agg] = await sql<
-    {
-      total_workouts: string;
-      scored_workouts: string;
-      total_kcal: string;
-      perfect_form_count: string;
-      morning_workouts: string;
-      night_workouts: string;
-    }[]
-  >`
-    SELECT count(*) AS total_workouts,
-           count(*) FILTER (WHERE avg_form_score IS NOT NULL) AS scored_workouts,
-           coalesce(sum(kcal_point), 0) AS total_kcal,
-           count(*) FILTER (WHERE avg_form_score = 100) AS perfect_form_count,
-           -- badges.py:129 "before 8am" / :137 "after 9pm" (R0.4)
-           count(*) FILTER (WHERE extract(hour FROM started_at AT TIME ZONE ${timeZone}) < 8)
-             AS morning_workouts,
-           count(*) FILTER (WHERE extract(hour FROM started_at AT TIME ZONE ${timeZone}) >= 21)
-             AS night_workouts
-    FROM workouts WHERE user_id = ${userId}`;
-  const [form] = await sql<{ avg_form_last5: string | null }[]>`
-    SELECT avg(avg_form_score) AS avg_form_last5 FROM (
-      SELECT avg_form_score FROM workouts
-      WHERE user_id = ${userId} AND avg_form_score IS NOT NULL
-      ORDER BY started_at DESC LIMIT 5) last5`;
-  const [fam] = await sql<{ families_tried: string }[]>`
-    SELECT count(DISTINCT e.family) AS families_tried
-    FROM workout_sets s JOIN exercises e ON e.id = s.exercise_id
-    WHERE s.user_id = ${userId}`;
-  const [meals] = await sql<{ total_meals: string; photo_meals_logged: string }[]>`
-    SELECT count(*) AS total_meals,
-           count(*) FILTER (WHERE origin = 'photo') AS photo_meals_logged
-    FROM meal_logs WHERE user_id = ${userId}`;
+/** The person's workouts that count, added up; `paid…` are the ones that earn XP. */
+export async function workoutFigures(sql: SqlOrTx, userId: string, timeZone: string): Promise<WorkoutFigures> {
+  const [r] = await sql<Record<keyof WorkoutFigures, string>[]>`
+    SELECT count(*) AS workouts, coalesce(sum(p.duration_ms), 0) AS "trainedMs", coalesce(sum(p.kcal_point), 0) AS kcal,
+           count(*) FILTER (WHERE p.avg_form_score >= 100) AS "perfectForm",
+           count(*) FILTER (WHERE p.avg_form_score >= 90) AS form90,
+           count(*) FILTER (WHERE extract(hour FROM p.local) < 8) AS morning,
+           count(*) FILTER (WHERE extract(hour FROM p.local) >= 21) AS night,
+           count(*) FILTER (WHERE p.place <= ${WORKOUTS_PAID_A_DAY}) AS paid,
+           count(*) FILTER (WHERE p.place <= ${WORKOUTS_PAID_A_DAY} AND p.avg_form_score BETWEEN 80 AND 99) AS "paidExcellent",
+           count(*) FILTER (WHERE p.place <= ${WORKOUTS_PAID_A_DAY} AND p.avg_form_score >= 100) AS "paidPerfect"
+    FROM (${placedWorkouts(sql, userId, timeZone)}) p`;
+  const n = (key: keyof WorkoutFigures): number => Number(r?.[key] ?? 0);
   return {
-    total_workouts: Number(agg?.total_workouts ?? 0),
-    scored_workouts: Number(agg?.scored_workouts ?? 0),
-    total_kcal: Number(agg?.total_kcal ?? 0),
-    perfect_form_count: Number(agg?.perfect_form_count ?? 0),
-    morning_workouts: Number(agg?.morning_workouts ?? 0),
-    night_workouts: Number(agg?.night_workouts ?? 0),
-    avg_form_last5: form?.avg_form_last5 === null || form === undefined ? 0 : Number(form.avg_form_last5),
-    families_tried: Number(fam?.families_tried ?? 0),
-    total_meals: Number(meals?.total_meals ?? 0),
-    photo_meals_logged: Number(meals?.photo_meals_logged ?? 0),
+    workouts: n("workouts"),
+    trainedMs: n("trainedMs"),
+    kcal: n("kcal"),
+    perfectForm: n("perfectForm"),
+    form90: n("form90"),
+    morning: n("morning"),
+    night: n("night"),
+    paid: n("paid"),
+    paidExcellent: n("paidExcellent"),
+    paidPerfect: n("paidPerfect"),
   };
+}
+
+/** One workout's place among its day's, from 1; null for one that does not count, or is not theirs. */
+export async function workoutPlace(sql: SqlOrTx, userId: string, timeZone: string, workoutId: string): Promise<number | null> {
+  const [r] = await sql<{ place: string }[]>`SELECT p.place FROM (${placedWorkouts(sql, userId, timeZone)}) p WHERE p.id = ${workoutId}`;
+  return r === undefined ? null : Number(r.place);
+}
+
+export interface OtherFigures {
+  exerciseFamilies: number;
+  runs: number;
+  runMetres: number;
+  runSeconds: number;
+  meals: number;
+  photoMeals: number;
+  foodDays: number;
+  steps: number;
+  stepThousands: number;
+  classesAttended: number;
+  gymChallenges: number;
+}
+
+/** Everything else the badges and XP count, from the person's own rows. */
+export async function otherFigures(sql: SqlOrTx, userId: string, timeZone: string, now: Date): Promise<OtherFigures> {
+  const [families, runs, meals, steps, classes, challenges] = await Promise.all([
+    sql<{ n: number }[]>`
+      SELECT count(DISTINCT e.family)::int AS n
+      FROM workout_sets s JOIN exercises e ON e.id = s.exercise_id JOIN workouts w ON w.id = s.workout_id
+      WHERE s.user_id = ${userId} AND ${workoutCounts(sql)}`,
+    sql<{ n: number; metres: string; seconds: string }[]>`
+      SELECT count(*)::int AS n, coalesce(sum(r.distance_m), 0) AS metres, coalesce(sum(r.duration_s), 0) AS seconds
+      FROM runs r WHERE r.user_id = ${userId} AND ${runCounts(sql)}`,
+    sql<{ n: number; photos: number; days: number }[]>`
+      SELECT count(*)::int AS n, count(*) FILTER (WHERE origin = 'photo')::int AS photos,
+             count(DISTINCT (taken_at AT TIME ZONE ${timeZone})::date)::int AS days
+      FROM meal_logs WHERE user_id = ${userId}`,
+    sql<{ steps: string; thousands: string }[]>`
+      SELECT coalesce(sum(steps), 0) AS steps, coalesce(sum(least(steps / 1000, ${STEP_XP_MOST_A_DAY}::int)), 0) AS thousands
+      FROM step_days WHERE user_id = ${userId}`,
+    sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM gym_class_bookings b
+      JOIN gym_class_sessions s ON s.gym_id = b.gym_id AND s.id = b.session_id
+      WHERE b.user_id = ${userId} AND b.status = 'attended' AND s.starts_at <= ${now}`,
+    sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_challenge_finishes WHERE user_id = ${userId}`,
+  ]);
+  return {
+    exerciseFamilies: families[0]?.n ?? 0,
+    runs: runs[0]?.n ?? 0,
+    runMetres: Number(runs[0]?.metres ?? 0),
+    runSeconds: Number(runs[0]?.seconds ?? 0),
+    meals: meals[0]?.n ?? 0,
+    photoMeals: meals[0]?.photos ?? 0,
+    foodDays: meals[0]?.days ?? 0,
+    steps: Number(steps[0]?.steps ?? 0),
+    stepThousands: Number(steps[0]?.thousands ?? 0),
+    classesAttended: classes[0]?.n ?? 0,
+    gymChallenges: challenges[0]?.n ?? 0,
+  };
+}
+
+/** Whether the person is a member of any business now. */
+export async function atAGym(sql: SqlOrTx, userId: string): Promise<boolean> {
+  return (await sql`SELECT 1 FROM gym_members WHERE user_id = ${userId} AND removed_at IS NULL LIMIT 1`).length > 0;
+}
+
+/** The training days a week the person had planned, by the Monday of each week kept; null where they had answered none. */
+export async function keptPlannedDays(sql: SqlOrTx, userId: string): Promise<Map<string, number | null>> {
+  const rows = await sql<{ week: string; planned: number | null }[]>`
+    SELECT week_start::text AS week, planned_days AS planned FROM training_weeks WHERE user_id = ${userId}`;
+  return new Map(rows.map((r) => [r.week, r.planned]));
+}
+
+export async function keepPlannedDays(tx: TransactionSql, userId: string, weeks: readonly (readonly [week: string, planned: number | null])[]): Promise<void> {
+  if (weeks.length === 0) return;
+  await tx`
+    INSERT INTO training_weeks (user_id, week_start, planned_days)
+    SELECT ${userId}, t.week, t.planned
+    FROM jsonb_to_recordset(${tx.json(weeks.map(([week, planned]) => ({ week, planned })))}::jsonb) AS t(week date, planned smallint)
+    ON CONFLICT (user_id, week_start) DO UPDATE SET planned_days = EXCLUDED.planned_days`;
+}
+
+/** These stages are had, and never told on the phone: what Safe mode pauses, and what the switch to new rules brings. */
+export async function markTold(sql: SqlOrTx, userId: string, codes: readonly string[] | null): Promise<void> {
+  await sql`
+    UPDATE user_achievements SET told_at = now()
+    WHERE user_id = ${userId} AND told_at IS NULL ${codes === null ? sql`` : sql`AND code = ANY(${[...codes]}::text[])`}`;
 }
 
 // ── Weekly challenges (ROADMAP 35b) ─────────────────────────────────────────
@@ -355,6 +348,15 @@ export async function listWeekPicks(sql: SqlOrTx, userId: string): Promise<WeekP
   return rows.map(toWeekPicks);
 }
 
+/** The week's challenges this workout could have finished: picked before it was saved, for a week it may be in. */
+export async function weekPicksBefore(sql: SqlOrTx, userId: string, workoutId: string, weekStarts: readonly string[]): Promise<WeekPicksRow[]> {
+  const rows = await sql<WeekPicksDbRow[]>`
+    SELECT c.week_start::text AS week_start, c.time_zone, c.codes, c.held_codes
+    FROM weekly_challenges c JOIN workouts own ON own.id = ${workoutId} AND own.user_id = c.user_id
+    WHERE c.user_id = ${userId} AND c.week_start = ANY(${[...weekStarts]}::date[]) AND c.created_at <= own.created_at`;
+  return rows.map(toWeekPicks);
+}
+
 /** Whether the camera scored any of the person's workouts from `since` up to `until`. */
 export async function usedCameraBetween(sql: SqlOrTx, userId: string, since: Date, until: Date): Promise<boolean> {
   const rows = await sql`
@@ -375,7 +377,13 @@ export interface WeekFactsRow {
   foodDays: number;
 }
 
-/** Each named week's facts from the person's own workouts, sets and meals, bucketed by
+/** SQL: only the workouts, of a table named `w`, saved before this one, or up to and with it. */
+const savedUpTo = (sql: SqlOrTx, upTo: { workoutId: string; withIt: boolean } | undefined) =>
+  upTo === undefined
+    ? sql``
+    : sql`AND ((w.created_at, w.id) < (SELECT own.created_at, own.id FROM workouts own WHERE own.id = ${upTo.workoutId}) OR (${upTo.withIt} AND w.id = ${upTo.workoutId}))`;
+
+/** Each named week's facts from the person's own workouts that count, their sets, and their meals, bucketed by
  *  the Monday of the person's time zone. timeZone is a validated IANA name
  *  (safeTimeZone), bound as a value. A week with nothing in it is absent. */
 export async function weekFacts(
@@ -383,6 +391,7 @@ export async function weekFacts(
   userId: string,
   timeZone: string,
   weekStarts: readonly string[],
+  upTo?: { workoutId: string; withIt: boolean },
 ): Promise<WeekFactsRow[]> {
   if (weekStarts.length === 0) return [];
   // A range the index can use: a day either side covers every time zone. Weeks inside it
@@ -400,15 +409,15 @@ export async function weekFacts(
            coalesce(sum(duration_ms), 0) AS ms,
            count(*) FILTER (WHERE avg_form_score >= 80) AS form80,
            count(*) FILTER (WHERE avg_form_score >= 90) AS form90
-    FROM workouts
-    WHERE user_id = ${userId}
+    FROM workouts w
+    WHERE user_id = ${userId} AND ${workoutCounts(sql)} ${savedUpTo(sql, upTo)}
       AND started_at >= ${from} AND started_at < ${to}
     GROUP BY 1`;
   const families = await sql<{ week: string; families: string }[]>`
     SELECT date_trunc('week', s.started_at AT TIME ZONE ${timeZone})::date::text AS week,
            count(DISTINCT e.family) AS families
-    FROM workout_sets s JOIN exercises e ON e.id = s.exercise_id
-    WHERE s.user_id = ${userId}
+    FROM workout_sets s JOIN exercises e ON e.id = s.exercise_id JOIN workouts w ON w.id = s.workout_id
+    WHERE s.user_id = ${userId} AND ${workoutCounts(sql)} ${savedUpTo(sql, upTo)}
       AND s.started_at >= ${from} AND s.started_at < ${to}
     GROUP BY 1`;
   const food = await sql<{ week: string; days: string }[]>`

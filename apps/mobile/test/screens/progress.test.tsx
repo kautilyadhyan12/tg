@@ -143,7 +143,7 @@ describe("Me → Progress", () => {
     expect(screen.getByText("From all your workouts")).toBeTruthy();
     expect(screen.getByLabelText(/^Longest workout, 52 min, \d+ \w{3}/)).toBeTruthy();
     expect(screen.getByLabelText("Total workouts, 9")).toBeTruthy();
-    expect(screen.getByLabelText("Longest streak, 3 days")).toBeTruthy();
+    expect(screen.getByLabelText("Longest streak, 3 weeks")).toBeTruthy();
   });
 
   // The worst thing: a number under one chip counted from another stretch of days. The 30 days' reply

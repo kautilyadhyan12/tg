@@ -807,7 +807,7 @@ verification than most.
 module with a template registry and per-user **daily cap + quiet hours** —
 engagement notifications capped at 1/day; nothing erodes retention like
 notification spam.
-- Core sends: workout-streak nudge (only if streak ≥3 and about to break),
+- Core sends: workout-streak nudge (once a week, Part 7 §3.6),
 weekly recap (stats + form-score delta), PR celebration, trial-day-5
 (gyms), payment failed, monthly gym report to owners.
 

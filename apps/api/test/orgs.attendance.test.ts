@@ -41,10 +41,9 @@
 //      UNTICKED is refused. A test that only proves the refusal would pass with
 //      the default broken, which is the half Kd actually ruled.
 //
-//   6. **THE STREAK UNION MUST NOT PAY XP.** Kd ruled attendance feeds STREAKS
-//      (:27900 §3); he did not rule that it pays XP, and the two read one
-//      function until this card. An attendance-only day must extend the streak
-//      and leave the lifetime XP total where it was.
+//   6. **A TAP FROM HOME IS NO VISIT.** It keeps the streak's week (Kd, 2026-09-01),
+//      and the XP a day at the gym earns (ROADMAP 45a) is for a visit the desk or
+//      the staff saw.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { proveAddress } from "./proveAddress.js";
@@ -1998,63 +1997,30 @@ d("gym attendance (real Postgres)", () => {
   );
 
   // -------------------------------------------------------------------------
-  // KD RULING 9 (:27900 §3) — STREAKS YES, XP NO
+  // COMING TO THE GYM KEEPS A STREAK (Kd, 2026-09-01); A TAP FROM HOME IS NO VISIT
   // -------------------------------------------------------------------------
 
   it(
-    "an attendance-only day extends the STREAK and leaves the XP total alone",
+    "the member's own tap keeps the streak's week, and earns nothing a visit at the desk earns",
     async () => {
       const owner = await makeUser("st-owner");
       const member = await makeUser("st-member");
       const org = await makeOrg(owner.cookies, "Streak Gym");
       await joinAsMember(member.cookies, org, owner.cookies);
-
-      const xpBefore = await sql<{ total_xp: number }[]>`
-        SELECT total_xp FROM user_xp WHERE user_id = ${member.userId}`;
-      const streakBefore = await sql<{ current: number }[]>`
-        SELECT current FROM streaks WHERE user_id = ${member.userId}`;
-      expect(streakBefore[0]?.current ?? 0).toBe(0);
-
-      /** YESTERDAY'S VISIT, WRITTEN DIRECTLY, AND THE FIXTURE DOES NOT WORK
-       *  WITHOUT IT — the mutation sweep proved that rather than anybody
-       *  spotting it.
-       *
-       *  The first version marked ONCE and asserted the XP total had not moved.
-       *  **The mutant that unions attendance into the XP list SURVIVED it**,
-       *  because XP is not paid per activity day: `countStreakContinuationDays`
-       *  counts ADJACENT PAIRS, and one day in isolation is no pair. So the
-       *  broken and the correct code both computed zero and the assertion was
-       *  green for a reason that had nothing to do with the guarantee.
-       *
-       *  **A SECOND, CONSECUTIVE DAY IS WHAT MAKES THE TWO ANSWERS DIFFER**:
-       *  yesterday plus today is one adjacent pair, so a leaked union pays
-       *  continuation XP and this test goes red. :26812 §2(b)'s lesson, arriving
-       *  again — aim the fixture at the case the code would get WRONG. */
       const gymDay = await gymToday(org.org.id);
       await sql`
         INSERT INTO gym_attendance
           (gym_id, user_id, marked_by_user_id, day, method, hours_status, slot_key)
         VALUES (${org.org.id}, ${member.userId}, ${member.userId},
-                (${gymDay}::date - 1), 'manual', 'hours_unset', 'hours_unset')`;
-
+                (${gymDay}::date - 7), 'manual', 'hours_unset', 'hours_unset')`;
       expect((await mark(org.org.id, member.cookies)).statusCode).toBe(200);
 
-      const streakAfter = await sql<{ current: number; last_activity_date: string | null }[]>`
-        SELECT current, last_activity_date::text AS last_activity_date
-        FROM streaks WHERE user_id = ${member.userId}`;
-      // THE RULING: going to the gym keeps a streak alive — and two consecutive
-      // gym days are a streak of two, which no workout produced.
-      expect(streakAfter[0]?.current).toBe(2);
-      expect(streakAfter[0]?.last_activity_date).toBe(gymDay);
-
-      const xpAfter = await sql<{ total_xp: number }[]>`
-        SELECT total_xp FROM user_xp WHERE user_id = ${member.userId}`;
-      // AND THE LINE KD DID NOT MOVE. `recomputeXp` reads `getActivityDays`
-      // (workouts alone) while the streak reads `getStreakDays` (workouts ∪
-      // attendance). Collapse them into one function and this goes red — which
-      // is the whole reason it exists, because a single union would pay XP for a
-      // button tap, silently, to everybody.
-      expect(xpAfter[0]?.total_xp ?? 0).toBe(xpBefore[0]?.total_xp ?? 0);
+      const streak = await sql<{ current: number; this_week: boolean }[]>`
+        SELECT current, last_week = date_trunc('week', ${gymDay}::date)::date AS this_week FROM streaks WHERE user_id = ${member.userId}`;
+      expect(streak).toEqual([{ current: 2, this_week: true }]);
+      // 30 for each week that counts. A visit's 20 is for a scan or a check-in by the staff: a tap can be sent from home.
+      const xp = await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${member.userId}`;
+      expect(xp).toEqual([{ total_xp: 60 }]);
     },
     TEST_TIMEOUT_MS,
   );

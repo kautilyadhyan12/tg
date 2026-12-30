@@ -4,11 +4,12 @@
 // run date so streak reconciliation can never rot the suite.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { personalRecordsSchema, progressDistributionSchema, progressHeatmapSchema, progressOverviewSchema, progressTrendSchema } from "@app/shared";
+import { gamificationMeSchema, personalRecordsSchema, progressDistributionSchema, progressHeatmapSchema, progressOverviewSchema, progressTrendSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
-import { getStreakForUpdate, lockXpForUser } from "../src/modules/gamification/repo.js";
+import { lockPerson } from "../src/modules/gamification/repo.js";
+import { mondayOf } from "../src/modules/gamification/streak.js";
 import { givePro } from "./givePro.js";
 
 const url = process.env["DATABASE_URL"];
@@ -35,7 +36,8 @@ const daysAgoIso = (offsetDays: number): string => {
 };
 const dayOf = (iso: string): string => iso.slice(0, 10);
 
-const squatSet = (setIndex: number, durationMs = 21_000) => ({
+/** Five minutes: a workout of one set counts for the streak, badges and XP (Kd, 2026-12-30). */
+const squatSet = (setIndex: number, durationMs = 300_000) => ({
   exercise: "squat",
   setIndex,
   reps: 5,
@@ -141,14 +143,14 @@ d("workouts history + progress + gamification (real Postgres)", () => {
 
     const [w] = await sql<{ kcal_point: number; kcal_calc_version: number }[]>`
       SELECT kcal_point, kcal_calc_version FROM workouts WHERE id = ${id}`;
-    // squat met 6.0 (seed), no weight → 70 kg: 2 × (6×70×21000/3.6e6) = 4.9 → 5
-    expect(w?.kcal_point).toBe(5);
+    // squat met 6.0 (seed), no weight → 70 kg: 2 × (6×70×300000/3.6e6) = 70
+    expect(w?.kcal_point).toBe(70);
     expect(w?.kcal_calc_version).toBe(1);
 
-    const [s] = await sql<{ current: number; last_activity_date: string }[]>`
-      SELECT current, last_activity_date::text FROM streaks WHERE user_id = ${userA}`;
-    expect(s?.current).toBe(1);
-    expect(s?.last_activity_date).toBe(dayOf(startedAt)); // UTC fallback (GAP-3)
+    const [s] = await sql<{ longest: number; last_week: string }[]>`
+      SELECT longest, last_week::text FROM streaks WHERE user_id = ${userA}`;
+    expect(s?.longest).toBe(1);
+    expect(s?.last_week).toBe(mondayOf(dayOf(startedAt))); // UTC where the person has no zone (GAP-3)
 
     const earned = await sql<{ code: string }[]>`
       SELECT code FROM user_achievements WHERE user_id = ${userA}`;
@@ -163,16 +165,16 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     expect(res.json<{ status: string }>().status).toBe("duplicate");
 
     const [w] = await sql<{ kcal_point: number }[]>`SELECT kcal_point FROM workouts WHERE id = ${id}`;
-    expect(w?.kcal_point).toBe(5);
+    expect(w?.kcal_point).toBe(70);
     const [s] = await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${userA}`;
     expect(s?.current).toBe(1);
     const n = await sql<{ code: string }[]>`
       SELECT code FROM user_achievements WHERE user_id = ${userA} AND code = 'first_workout'`;
     expect(n.length).toBe(1);
-    // XP is RECOMPUTED, not $inc'd, so the retry leaves it unchanged — a naive
-    // increment would read 240. 50 base + 20 excellent-form + 50 bronze badge.
+    // XP is worked out again, never added to, so the retry leaves it unchanged. 50 for the workout, 20 for its form, 30
+    // for its week and 50 for the badge.
     const [x] = await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${userA}`;
-    expect(x?.total_xp).toBe(120);
+    expect(x?.total_xp).toBe(150);
   });
 
   it("real weight changes the kcal number (2B §2.3's accuracy lever)", { timeout: 30_000 }, async () => {
@@ -185,20 +187,20 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     expect(w?.kcal_point).toBe(600); // 6 × 100 × 1h
   });
 
-  it("streak increments across consecutive days; streak_3 lands (Part 7 §3.1)", { timeout: 30_000 }, async () => {
+  it("three days in a row are no longer a streak of three: the streak counts weeks (Part 7 §3.1)", { timeout: 30_000 }, async () => {
     for (const offset of [1, 0]) {
       const id = crypto.randomUUID();
       workoutIds.push(id);
       const res = await sync(id, daysAgoIso(offset), [squatSet(1)]);
       expect(res.statusCode).toBe(201);
     }
+    const weeks = new Set([2, 1, 0].map((n) => mondayOf(dayOf(daysAgoIso(n))))).size;
     const [s] = await sql<{ current: number; longest: number }[]>`
       SELECT current, longest FROM streaks WHERE user_id = ${userA}`;
-    expect(s?.current).toBe(3);
-    expect(s?.longest).toBe(3);
+    expect(s).toEqual({ current: weeks, longest: weeks });
     const earned = await sql<{ code: string }[]>`
       SELECT code FROM user_achievements WHERE user_id = ${userA}`;
-    expect(earned.map((e) => e.code)).toContain("streak_3");
+    expect(earned.map((e) => e.code)).not.toContain("streak_3");
   });
 
   it("GET /v1/workouts pages by cursor without dupes; foreign user sees nothing (R3.2)", { timeout: 30_000 }, async () => {
@@ -511,10 +513,10 @@ d("workouts history + progress + gamification (real Postgres)", () => {
       consistencyPct: number;
     }>();
     expect(o.totalWorkouts).toBe(4);
-    expect(o.totalKcal).toBe(5 + 600 + 4 + 4); // per-workout points, summed
+    expect(o.totalKcal).toBe(70 + 600 + 50 + 50); // per-workout points, summed
     expect(o.avgFormScore).toBe(84);
-    expect(o.currentStreak).toBe(3);
-    expect(o.longestStreak).toBe(3);
+    const weeks = new Set([2, 1, 0].map((n) => mondayOf(dayOf(daysAgoIso(n))))).size;
+    expect([o.currentStreak, o.longestStreak]).toEqual([weeks, weeks]); // in weeks
     expect(o.consistencyPct).toBe(Math.min(100, Math.round((4 / 7) * 100)));
 
     const trend = await inject({ method: "GET", url: "/v1/progress/trend?period=30d", access: cookieA });
@@ -546,7 +548,7 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     expect(r.longestWorkout?.value).toBe(3_600_000);
     expect(r.bestAvgForm?.value).toBe(84);
     expect(r.totalWorkouts).toBe(4);
-    expect(r.longestStreak).toBe(3);
+    expect(r.longestStreak).toBe(weeks);
   });
 
   it("runs come apart from workouts: the person's own, in the window, on their own day; never a stranger's", { timeout: 30_000 }, async () => {
@@ -591,119 +593,69 @@ d("workouts history + progress + gamification (real Postgres)", () => {
   });
 
   it("late offline workout RESTORES a lost streak (Part 7 §3.5 replay — T3 finding 1)", { timeout: 60_000 }, async () => {
-    // B works out on day-3 and day-1: the day-2 gap means current = 1.
-    await sync(crypto.randomUUID(), daysAgoIso(3), [squatSet(1)], cookieB);
-    await sync(crypto.randomUUID(), daysAgoIso(1), [squatSet(1)], cookieB);
-    let [s] = await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${userB}`;
-    expect(s?.current).toBe(1);
-    // The missing day arrives late from an offline queue → replay bridges it.
-    await sync(crypto.randomUUID(), daysAgoIso(2), [squatSet(1)], cookieB);
-    [s] = await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${userB}`;
-    expect(s?.current).toBe(3);
+    const streak = async () => (await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${userB}`)[0]?.current;
+    // B works out this week and two weeks ago: the week between is missed, so the streak is 1.
+    await sync(crypto.randomUUID(), daysAgoIso(14), [squatSet(1)], cookieB);
+    await sync(crypto.randomUUID(), daysAgoIso(0), [squatSet(1)], cookieB);
+    expect(await streak()).toBe(1);
+    // The missing week's workout arrives late from a phone with no signal: the streak comes back.
+    await sync(crypto.randomUUID(), daysAgoIso(7), [squatSet(1)], cookieB);
+    expect(await streak()).toBe(3);
   });
 
   it("hook failure heals on retry: erased streak state is recomputed by a duplicate sync (T3 finding 2)", { timeout: 30_000 }, async () => {
     // Simulate "workout committed, hook crashed before persisting": the
     // workout rows exist but the streak row does not.
+    const read = async () => (await sql<{ current: number; longest: number }[]>`SELECT current, longest FROM streaks WHERE user_id = ${userA}`)[0];
+    const before = await read();
     await sql`DELETE FROM streaks WHERE user_id = ${userA}`;
     const id = workoutIds[0];
     if (id === undefined) throw new Error("fixture ordering");
     const res = await sync(id, daysAgoIso(2), [squatSet(1), squatSet(2)]);
     expect(res.json<{ status: string }>().status).toBe("duplicate"); // retry path
-    const [s] = await sql<{ current: number; longest: number }[]>`
-      SELECT current, longest FROM streaks WHERE user_id = ${userA}`;
-    expect(s?.current).toBe(3); // fully recomputed from history
-    expect(s?.longest).toBe(3);
+    expect(before?.current).toBeGreaterThan(0);
+    expect(await read()).toEqual(before); // fully recomputed from history
   });
 
-  it("GET /v1/gamification/me: streak + earned achievements; lazy freeze reconciliation runs (GAP-5)", { timeout: 30_000 }, async () => {
-    const me = await inject({ method: "GET", url: "/v1/gamification/me", access: cookieA });
-    expect(me.statusCode).toBe(200);
-    const body = me.json<{
-      streak: { current: number; longest: number; freezesAvailable: number };
-      xp: {
-        total: number;
-        level: number;
-        xpInLevel: number;
-        xpForNext: number;
-        progressPct: number;
-        nextLevelAt: number;
-      };
-      achievements: { code: string }[];
-    }>();
-    expect(body.streak.current).toBe(3);
-    const codes = body.achievements.map((a) => a.code);
-    expect(codes).toEqual(expect.arrayContaining(["first_workout", "streak_3"]));
-    // 4 workouts (all excellent form) + 2 streak-continuation days + 2 bronze
-    // badges = 200 + 80 + 20 + 100 = 400 → level 3 (base 348, next 722).
-    expect(body.xp).toEqual({
-      total: 400,
-      level: 3,
-      xpInLevel: 52,
-      xpForNext: 374,
-      progressPct: 13.9,
-      nextLevelAt: 722,
-    });
-
-    // E2E of the lazy sweep: user B is handed a streak with a missed day and
-    // one banked freeze — reading /me must spend it and keep the streak.
-    const missedFrom = dayOf(daysAgoIso(2));
-    await sql`
-      INSERT INTO streaks (user_id, current, longest, last_activity_date, freezes_available)
-      VALUES (${userB}, 5, 5, ${missedFrom}, 1)
-      ON CONFLICT (user_id) DO UPDATE SET current = 5, longest = 5,
-        last_activity_date = ${missedFrom}, freezes_available = 1`;
-    const bMe = await inject({ method: "GET", url: "/v1/gamification/me", access: cookieB });
-    const b = bMe.json<{
-      streak: { current: number; freezesAvailable: number; lastActivityDate: string };
-      xp: { total: number; level: number };
-    }>();
-    expect(b.streak.current).toBe(5);
-    expect(b.streak.freezesAvailable).toBe(0);
-    expect(b.streak.lastActivityDate).toBe(dayOf(daysAgoIso(1)));
-    // Cross-user isolation: B's XP is B's own (3 workouts + 2 continuations +
-    // 2 bronze badges = 150 + 60 + 20 + 100 = 330 → level 2), never A's 400.
-    expect(b.xp.total).toBe(330);
-    expect(b.xp.level).toBe(2);
+  it("GET /v1/gamification/me: the streak in weeks, XP and badges, each person's own", { timeout: 30_000 }, async () => {
+    const read = async (access: string) => {
+      const res = await inject({ method: "GET", url: "/v1/gamification/me", access });
+      expect(res.statusCode, res.body).toBe(200);
+      return gamificationMeSchema.parse(res.json());
+    };
+    const [a, b] = [await read(cookieA), await read(cookieB)];
+    const weeks = new Set([2, 1, 0].map((n) => mondayOf(dayOf(daysAgoIso(n))))).size;
+    expect(a.streak).toEqual({ current: weeks, longest: weeks, freezesAvailable: 0, thisWeek: true, freezeLastWeek: false });
+    // Two workouts of the four were on one day; each of the four scored 84. No days planned, so no perfect week.
+    expect(a.week).toEqual({ trainingDays: new Set([2, 1, 0].filter((n) => mondayOf(dayOf(daysAgoIso(n))) === mondayOf(dayOf(daysAgoIso(0))))).size, plannedDays: null, perfect: false });
+    const fromBadges = a.achievements.length * 50;
+    expect(a.xp.total).toBe(4 * 50 + 4 * 20 + weeks * 30 + fromBadges);
+    expect(a.achievements.map((x) => x.code)).toContain("first_workout");
+    // B: three workouts in three weeks, and the badge for them.
+    expect(b.streak.current).toBe(3);
+    expect(b.achievements.map((x) => x.code).sort()).toEqual(["first_workout", "streak_3"]);
+    expect(b.xp.total).toBe(3 * 50 + 3 * 20 + 3 * 30 + 2 * 50);
   });
 
-  it("GET /me READS stored XP — it does not recompute on read", { timeout: 30_000 }, async () => {
-    // T3 F1: round 1 claimed the streaks override above proved this. It did
-    // NOT — recomputeXp never reads `streaks` (it derives from workouts +
-    // activity days + user_achievements), so a recompute-on-read would have
-    // returned 330 just the same. The assertion could not fail for the reason
-    // it named. This one CAN: poison the stored value with a number no
-    // recompute could ever produce; a recompute-on-read clobbers it back to 330.
-    // Capture the real value rather than hard-coding the restore (T3 round 3):
-    // writing back a literal 330 would duplicate a number the system DERIVES —
-    // the same copy-of-a-derived-value shape as the F4 cleanup list.
-    const [before] = await sql<{ total_xp: number }[]>`
-      SELECT total_xp FROM user_xp WHERE user_id = ${userB}`;
-    const stored = before?.total_xp ?? 0;
-    try {
-      await sql`UPDATE user_xp SET total_xp = 999 WHERE user_id = ${userB}`;
-      const me = await inject({ method: "GET", url: "/v1/gamification/me", access: cookieB });
-      expect(me.statusCode).toBe(200);
-      const body = me.json<{ xp: { total: number; level: number } }>();
-      expect(body.xp.total).toBe(999); // stored value served verbatim
-      expect(body.xp.level).toBe(4); // …and the level is DERIVED from it (999 ≥ 722)
-      // The stored row is untouched by the read (no write-on-read).
-      const [row] = await sql<{ total_xp: number }[]>`
-        SELECT total_xp FROM user_xp WHERE user_id = ${userB}`;
-      expect(row?.total_xp).toBe(999);
-    } finally {
-      // Restore in a finally so a failed assertion cannot strand the poison.
-      await sql`UPDATE user_xp SET total_xp = ${stored} WHERE user_id = ${userB}`;
-    }
+  it("GET /me works the rewards out on the read, and never lowers a total by itself", { timeout: 30_000 }, async () => {
+    const total = async () => (await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${userB}`)[0]?.total_xp ?? 0;
+    const read = async () => gamificationMeSchema.parse((await inject({ method: "GET", url: "/v1/gamification/me", access: cookieB })).json()).xp.total;
+    const real = await total();
+    await sql`UPDATE user_xp SET total_xp = 1, worked_out_xp = 1 WHERE user_id = ${userB}`; // a save whose own work failed after it
+    expect(await read()).toBe(real);
+    expect(await total()).toBe(real);
+    await sql`UPDATE user_xp SET total_xp = 999 WHERE user_id = ${userB}`;
+    expect(await read()).toBe(999);
+    await sql`UPDATE user_xp SET total_xp = ${real} WHERE user_id = ${userB}`;
   });
 
   it("XP recompute serializes concurrent syncs even before the user_xp row exists (T3 F1)", { timeout: 30_000 }, async () => {
     // The first-ever-sync case: no user_xp row yet, so a `SELECT … FOR UPDATE`
     // would lock NOTHING and let two syncs race to a lost update. The advisory
-    // lock serializes regardless — proven by driving the REAL lockXpForUser on
+    // lock serializes regardless — proven by driving the REAL lockPerson on
     // two LIVE transactions (the DPDP concurrency-test precedent, not a
     // sequential stand-in). A random id needs no row: the lock is keyed by user
-    // id, not by a row. MUTATION CHECK: emptying lockXpForUser makes B acquire
+    // id, not by a row. MUTATION CHECK: emptying lockPerson makes B acquire
     // immediately, so the `toBe(false)` below fails.
     const uid = crypto.randomUUID();
     let releaseA = (): void => {};
@@ -711,10 +663,10 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     let aLocked = (): void => {};
     const aReady = new Promise<void>((r) => (aLocked = r));
 
-    // A opens a REAL transaction (repo.lockXpForUser only accepts one — T3 F2)
+    // A opens a REAL transaction (repo.lockPerson only accepts one — T3 F2)
     // and holds the lock until we let go.
     const aP = sql.begin(async (tx) => {
-      await lockXpForUser(tx, uid);
+      await lockPerson(tx, uid);
       aLocked();
       await aHolds;
     });
@@ -738,7 +690,7 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     let bAcquired = false;
     const bP = sql.begin(async (tx) => {
       bEntered(); // inside the tx: `begin` has already round-tripped
-      await lockXpForUser(tx, uid); // BLOCKS until A commits
+      await lockPerson(tx, uid); // BLOCKS until A commits
       bAcquired = true;
     });
 
@@ -757,44 +709,9 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     }
   });
 
-  it("a first streak is locked before its row exists: a second sync waits for the first", { timeout: 30_000 }, async () => {
-    const uid = crypto.randomUUID();
-    let releaseA = (): void => {};
-    const aHolds = new Promise<void>((r) => (releaseA = r));
-    let aLocked = (): void => {};
-    const aReady = new Promise<void>((r) => (aLocked = r));
-    const aP = sql.begin(async (tx) => {
-      await getStreakForUpdate(tx, uid);
-      aLocked();
-      await aHolds;
-    });
-    await Promise.race([aReady, aP]);
-
-    let bEntered = (): void => {};
-    const bInTx = new Promise<void>((r) => (bEntered = r));
-    let bRead = false;
-    const bP = sql.begin(async (tx) => {
-      bEntered();
-      await getStreakForUpdate(tx, uid);
-      bRead = true;
-    });
-    try {
-      await bInTx;
-      await new Promise((r) => setTimeout(r, 400));
-      expect(bRead).toBe(false);
-      releaseA();
-      await aP;
-      await bP;
-      expect(bRead).toBe(true);
-    } finally {
-      releaseA();
-      await Promise.allSettled([aP, bP]);
-    }
-  });
-
   it("the SYNC PATH actually takes that lock — the call site, not just the primitive", { timeout: 60_000 }, async () => {
-    // T3 round 3: the test above drives lockXpForUser DIRECTLY on a synthetic
-    // id, so deleting the call in service.recomputeXp left the whole suite
+    // T3 round 3: the test above drives lockPerson DIRECTLY on a synthetic
+    // id, so deleting the call in service.settle left the whole suite
     // green — a serial recompute is bit-identical with or without a lock. The
     // type only stops the wrong ARGUMENT; it cannot see a DELETED CALL. This
     // test covers the wiring: hold the lock for a REAL user, then drive a real
@@ -819,7 +736,7 @@ d("workouts history + progress + gamification (real Postgres)", () => {
     const holderP = sql.begin(async (tx) => {
       const [me] = await tx<{ pid: number }[]>`SELECT pg_backend_pid()::int AS pid`;
       holderPid = me?.pid ?? 0;
-      await lockXpForUser(tx, userB); // a REAL user, the one the sync will use
+      await lockPerson(tx, userB); // a REAL user, the one the sync will use
       holderLocked();
       await holderHolds;
     });

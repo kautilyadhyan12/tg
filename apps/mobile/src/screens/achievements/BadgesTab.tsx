@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
-import type { Badge, BadgeList, RunRecords } from "@app/shared";
+import type { BadgeList, RunRecords } from "@app/shared";
 import { colours, medal, medalShades } from "../../look/colours";
 import { medalPicture } from "../../look/medals";
 import { bandFor } from "../../look/bands";
@@ -145,7 +145,7 @@ function BadgeBox({ b, now }: { b: ShownBadge; now: Date }) {
         </View>
       </View>
       <View style={styles.stats}>
-        <Stat big={earned ? "Done" : count(progressFigure(b.badge))} small={earned ? "earned" : ofWords(b)} />
+        <Stat big={earned ? "Done" : count(b.badge.current)} small={earned ? "earned" : ofWords(b)} />
         <Stat big={`+${count(b.badge.xp)}`} small={earned ? "XP earned" : "XP when earned"} orange />
         <Stat big={TIER_LABEL[b.badge.tier]} small="medal" />
       </View>
@@ -157,11 +157,6 @@ function BadgeBox({ b, now }: { b: ShownBadge; now: Date }) {
       )}
     </View>
   );
-}
-
-/** The figure in the first box: the workouts first where they are still owed, else how far along. */
-function progressFigure(b: Badge): number {
-  return b.workoutsFirst !== null && b.workoutsFirst.current < b.workoutsFirst.target ? b.workoutsFirst.current : b.current;
 }
 
 function Stat({ big, small, orange = false }: { big: string; small: string; orange?: boolean }) {

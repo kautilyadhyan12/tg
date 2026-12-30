@@ -176,6 +176,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM food_day_targets WHERE user_id = ${userId}`;
   // The weekly challenges picked for the person (tables.ts, 0111).
   await tx`DELETE FROM weekly_challenges WHERE user_id = ${userId}`;
+  await tx`DELETE FROM training_weeks WHERE user_id = ${userId}`;
   await holdPostsAndComments(tx, userId);
   // The person's reactions to their gym's posts (tables.ts, 0071).
   await tx`DELETE FROM gym_post_reactions WHERE user_id = ${userId}`;
@@ -222,6 +223,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   // The challenges they joined (tables.ts, 0082).
   await tx`DELETE FROM gym_challenge_people WHERE user_id = ${userId}`;
   await tx`DELETE FROM gym_challenge_scores WHERE user_id = ${userId}`;
+  await tx`DELETE FROM gym_challenge_finishes WHERE user_id = ${userId}`;
   await tx`DELETE FROM gym_challenge_team_people WHERE user_id = ${userId}`;
   // The messages their gyms sent them (tables.ts, 0088).
   await tx`DELETE FROM gym_member_messages WHERE user_id = ${userId}`;

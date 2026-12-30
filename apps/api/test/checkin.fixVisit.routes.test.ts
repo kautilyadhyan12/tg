@@ -365,9 +365,9 @@ d("fixing a visit (real Postgres)", () => {
       expect(dayList.statusCode).toBe(200);
       expect(dayList.body).toContain('"hoursStatus":"added_later"');
 
-      // The person's app streak has the day.
+      // The person's app streak has the day's week.
       const streak = await sql<{ n: number }[]>`
-        SELECT count(*)::int AS n FROM streaks WHERE user_id = ${member.userId} AND last_activity_date >= ${ago(5)}::date`;
+        SELECT count(*)::int AS n FROM streaks WHERE user_id = ${member.userId} AND last_week >= date_trunc('week', ${ago(5)}::date)::date`;
       expect(streak[0]?.n).toBe(1);
     },
     T,
@@ -649,18 +649,21 @@ d("fixing a visit (real Postgres)", () => {
   );
 
   it(
-    "the person's app streak loses a removed day",
+    "the person's app streak loses the week of a removed visit, and the XP goes with it",
     async () => {
       const gym = await makeGym("Streak House");
       const member = await signedIn("Sana Streak");
       await join(gym.id, member.userId);
       const has = async (day: string): Promise<boolean> =>
-        ((await sql`SELECT 1 FROM streaks WHERE user_id = ${member.userId} AND last_activity_date >= ${day}::date`).length) > 0;
+        ((await sql`SELECT 1 FROM streaks WHERE user_id = ${member.userId} AND last_week >= date_trunc('week', ${day}::date)::date`).length) > 0;
+      const xp = async (): Promise<number> => (await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${member.userId}`)[0]?.total_xp ?? 0;
       expect((await add(gym, gym.owner.cookies, { userId: member.userId }, ago(1))).statusCode).toBe(200);
       expect(await has(ago(1))).toBe(true);
+      expect(await xp()).toBe(20 + 30);
       const row = await sql<{ id: string }[]>`SELECT id FROM gym_attendance WHERE gym_id = ${gym.id}`;
       expect((await remove(gym.id, gym.owner.cookies, row[0]?.id ?? "")).statusCode).toBe(200);
       expect(await has(ago(1))).toBe(false);
+      expect(await xp()).toBe(0);
     },
     T,
   );

@@ -103,10 +103,11 @@ const TARGETS = {
   seed: { file: resolve(ROOT, 'apps/api/src/db/seed.ts') },
   // THE STREAK'S DAY LIST. Outside `modules/orgs` like `seed` above, and here
   // for the same kind of reason: Kd's attendance ruling lives half in this file.
-  // `getStreakDays` (workouts UNION attendance) and `getActivityDays` (workouts
-  // alone) are deliberately two functions, and nothing but a mutant can observe
-  // that they still are. Rows aimed here carry `suite: GAMIFICATION_SUITE`.
+  // `trainingDays` unions the visits in, and a visit's XP is for one the desk or
+  // the staff saw. Rows aimed here carry `suite: GAMIFICATION_SUITE`.
   gamification: { file: resolve(ROOT, 'apps/api/src/modules/gamification/repo.ts') },
+  // A person's own visit days, by the leaderboard's rule: their badge and XP.
+  visits: { file: resolve(ROOT, 'apps/api/src/modules/orgs/leaderboard/visits.ts') },
   // THE GYM'S DAY. The nightly rollup is the only place Kd's :29961 ruling 2
   // exists in code (a workout counts for a gym when its owner was a member
   // that day AND was present in the gym), and it writes numbers an owner
@@ -204,9 +205,8 @@ const NUDGES_SUITE = 'test/orgs.nudges.test.ts';
 
 /** The gamification module is not `modules/orgs`, and one row aims there
  *  deliberately: Kd ruled on 2026-09-01 that going to the gym keeps a STREAK
- *  alive and did NOT rule that it pays XP (:27900 §3), and until that card the
- *  two questions read one function. The mutant that collapses them back is the
- *  only observer of the split — a comment cannot be one. */
+ *  alive (:27900 §3), and on 2026-12-30 that a day there earns XP (45a), for a
+ *  visit the desk or the staff saw and never for a tap. */
 const GAMIFICATION_SUITE = 'test/orgs.attendance.test.ts';
 /** Written ONCE and referenced everywhere, because it is used in two different
  *  KINDS of place: as the `expect` filter on seven mutants, and as the filter
@@ -2789,19 +2789,19 @@ const MUTANTS = [
     id: 'O215',
     target: 'gamification',
     suite: GAMIFICATION_SUITE,
-    why: "KD RULED STREAKS AND THIS UNDOES IT: `getStreakDays` becomes the workouts-only list, so going to the gym stops keeping a streak alive. The ruling of 2026-09-01 (:27900 s3) is reversed by deleting a UNION nothing else observes",
-    expect: 'extends the STREAK',
-    from: "    UNION\n    SELECT day::text AS day\n    FROM gym_attendance WHERE user_id = ${userId}\n",
-    to: "\n",
+    why: "KD RULED STREAKS AND THIS UNDOES IT: `trainingDays` loses the visits, so going to the gym stops keeping a streak alive. The ruling of 2026-09-01 (:27900 s3) is reversed by deleting a UNION nothing else observes",
+    expect: "keeps the streak's week",
+    from: "  UNION ALL\n  SELECT g.day, g.marked_at, NULL::uuid\n  FROM gym_attendance g WHERE g.user_id = ${userId}\n",
+    to: "",
   },
   {
     id: 'O216',
-    target: 'gamification',
+    target: 'visits',
     suite: GAMIFICATION_SUITE,
-    why: "THE OTHER DIRECTION, AND IT IS THE DANGEROUS ONE: `getActivityDays` - the XP list - gains the attendance UNION, so a button tap starts paying XP and anybody can level up without training. Kd ruled streaks and said nothing about XP; a single shared list is how that distinction disappears silently, to everybody at once",
-    expect: 'leaves the XP total alone',
-    from: "    SELECT DISTINCT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day\n    FROM workouts WHERE user_id = ${userId} ORDER BY day ASC`;",
-    to: "    SELECT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day\n    FROM workouts WHERE user_id = ${userId}\n    UNION\n    SELECT day::text AS day FROM gym_attendance WHERE user_id = ${userId}\n    ORDER BY day ASC`;",
+    why: "A TAP FROM HOME EARNS WHAT A VISIT EARNS: the methods are dropped from a person's own visit days, so the old 'I'm here' button pays XP and the Gym Visits badge without anybody coming in, and the badge no longer agrees with the leaderboard's Gym days (ROADMAP 45a)",
+    expect: 'earns nothing a visit at the desk earns',
+    from: "      WHERE a.user_id = ${userId} AND a.method IN ('pass','key_tag','staff')\n",
+    to: "      WHERE a.user_id = ${userId}\n",
   },
   // ── THE GYM'S NUMBERS (Kd :26469 and :29961) ───────────────────────────────
   //

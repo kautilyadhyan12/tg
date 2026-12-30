@@ -7,7 +7,7 @@ import {
   NO_FACTS,
   SAFE_MODE_CHALLENGES,
   challengeOf,
-  challengeXp,
+  challengesDone,
   codesToHold,
   measureChallenge,
   pausedBySafeMode,
@@ -80,7 +80,7 @@ describe("THE WORST THING: somebody in Safe mode is told to push harder", () => 
         { weekStart: "2026-10-12", codes: [c.code], heldCodes: [] },
       ];
       const facts = new Map([["2026-10-05", all(7)], ["2026-10-12", all(7)]]);
-      expect(challengeXp(paused, facts), c.code).toBe(c.xp);
+      expect(challengesDone(paused, facts), c.code).toEqual({ done: 1, xp: c.xp });
     }
   });
 });
@@ -135,11 +135,27 @@ describe("picking the week's three", () => {
   });
 });
 
+describe("the points and the seven-day challenge (Kd, 2026-12-23 and 2026-12-30)", () => {
+  it("easy 100, medium 150, hard 250", () => {
+    for (const c of CHALLENGES) expect(c.xp, c.code).toBe({ easy: 100, medium: 150, hard: 250 }[c.difficulty]);
+  });
+  it("nobody is asked to train on all seven days: six is the most a week is given, and an old week keeps its seven", () => {
+    const seen = new Set<string>();
+    for (const input of everyInput()) for (const code of pickChallenges(input)) seen.add(code);
+    expect(seen.has("train_days_7")).toBe(false);
+    expect(seen.has("train_days_6")).toBe(true);
+    expect(Math.max(...CHALLENGES.filter((c) => c.measure === "training_days").map((c) => c.target))).toBe(6);
+    expect(measureChallenge("train_days_7", { ...NO_FACTS, trainingDays: 7 }, false)).toMatchObject({ target: 7, done: true, xp: 250 });
+  });
+});
+
 describe("how far along a challenge is", () => {
   const facts = (over: Partial<WeekFacts>): WeekFacts => ({ ...NO_FACTS, ...over });
   const table: [WeeklyChallengeCode, Partial<WeekFacts>, number, boolean][] = [
     ["train_days_3", { trainingDays: 2 }, 2, false],
     ["train_days_3", { trainingDays: 3 }, 3, true],
+    ["train_days_6", { trainingDays: 5 }, 5, false],
+    ["train_days_6", { trainingDays: 6 }, 6, true],
     ["train_days_7", { trainingDays: 6 }, 6, false],
     ["burn_kcal_1500", { kcalBurned: 1499 }, 1499, false],
     ["burn_kcal_1500", { kcalBurned: 1500 }, 1500, true],
@@ -172,8 +188,8 @@ describe("XP from challenges", () => {
   it("a done challenge pays its XP once; one not done pays nothing", () => {
     const weeks = [{ weekStart: "2026-10-05", codes: ["train_days_3", "food_days_5", "families_3"] as WeeklyChallengeCode[], heldCodes: [] }];
     const facts = new Map([["2026-10-05", done({ trainingDays: 4, foodDays: 2, families: 3 })]]);
-    expect(challengeXp(weeks, facts)).toBe(200 + 250);
-    expect(challengeXp(weeks, facts)).toBe(200 + 250);
+    expect(challengesDone(weeks, facts)).toEqual({ done: 2, xp: 100 + 100 });
+    expect(challengesDone(weeks, facts)).toEqual({ done: 2, xp: 100 + 100 });
   });
 
   it("weeks add up, and a week with no workouts or meals pays nothing", () => {
@@ -186,16 +202,16 @@ describe("XP from challenges", () => {
       ["2026-09-28", done({ trainingDays: 7 })],
       ["2026-10-05", done({ trainingDays: 7 })],
     ]);
-    expect(challengeXp(weeks, facts)).toBe(1400);
+    expect(challengesDone(weeks, facts)).toEqual({ done: 2, xp: 500 });
   });
 
   it("one week's facts never count for another week", () => {
     const weeks = [{ weekStart: "2026-10-12", codes: ["food_days_5"] as WeeklyChallengeCode[], heldCodes: [] }];
-    expect(challengeXp(weeks, new Map([["2026-10-05", done({ foodDays: 7 })]]))).toBe(0);
+    expect(challengesDone(weeks, new Map([["2026-10-05", done({ foodDays: 7 })]]))).toEqual({ done: 0, xp: 0 });
   });
 
   it("no weeks, no XP", () => {
-    expect(challengeXp([], new Map())).toBe(0);
+    expect(challengesDone([], new Map())).toEqual({ done: 0, xp: 0 });
   });
 });
 

@@ -16,6 +16,8 @@ import {
 /** A figure within this share of its target, either way, is "on" target. */
 export const ON_TARGET_SHARE = 0.1;
 
+const round1 = (v: number): number => Math.round(v * 10) / 10;
+
 /** Under, on or over: within 10 % either way is on, the edges included. Compared in
  *  tenths of a gram, so 90 % of a target is on and a hair under it is under. */
 export function bandOf(eaten: number, target: number): FoodBand {
@@ -25,6 +27,15 @@ export function bandOf(eaten: number, target: number): FoodBand {
   if (tenths < low) return "under";
   if (tenths > high) return "over";
   return "on";
+}
+
+/** How many days reached their protein target, on it or over (the Protein Target badge, ROADMAP 45a): each day as
+ *  `foodWeek` below judges it, so the badge and Your week in food give one answer about a day. */
+export function daysOnProtein(logged: readonly { day: string; proteinG: number }[], kept: ReadonlyMap<string, FoodDayTargets>, current: FoodDayTargets | null, today: string): number {
+  return logged.filter((d) => {
+    const targets = (d.day === today ? undefined : kept.get(d.day)) ?? current;
+    return targets !== null && bandOf(round1(d.proteinG), targets.proteinG) !== "under";
+  }).length;
 }
 
 /** The `span` days ending on `today`, oldest first, as YYYY-MM-DD. */
@@ -62,8 +73,6 @@ export interface WeekInput {
   /** Today's targets, the rings' own; null while the plan has no numbers. */
   current: FoodDayTargets | null;
 }
-
-const round1 = (v: number): number => Math.round(v * 10) / 10;
 
 export function foodWeek(input: WeekInput): FoodWeekResponse {
   const byDay = new Map(input.logged.map((d) => [d.day, d]));

@@ -1,22 +1,19 @@
-// P2.3 — gamification service (v1 §6.1; Part 7 §3). Called by the workouts
-// module at sync (service interface, R7.1) and by its own /me route. All
-// mutations are retry-safe: streak transitions are day-idempotent and awards
-// upsert (R3.5).
+// The gamification service (Part 7 §3; ROADMAP 45a). One step, `settle`, works out a person's streak, badges and XP
+// together from what the server already holds, at every save and at every read, so no two screens can give two answers and
+// a save sent twice changes nothing.
 import type { Sql, TransactionSql } from "postgres";
 import * as repo from "./repo.js";
-import { badgeList, badgeXpForCodes, earnedCodes, proteinRun } from "./badges.js";
-import {
-  computeTotalXp,
-  countStreakContinuationDays,
-  isStreakContinuationDay,
-  xpProgress,
-} from "./xp.js";
-import { dayInTz, reconcile, replayActivityDays, safeTimeZone, type StreakState } from "./streak.js";
-import { weeklyChallengeCodeSchema, type BadgeList, type GamificationMe, type WeeklyChallengeCode, type WeeklyChallenges } from "@app/shared";
-import { getPlanHealth, getUserFitnessLevel, getUserSyncContext } from "../users/service.js";
+import { badgeList, badgeXpForCodes, reachedCodes, stageShown, type BadgeStats } from "./badges.js";
+import { XP_REWARDS, WORKOUTS_PAID_A_DAY, computeTotalXp, formBonusXp, xpProgress } from "./xp.js";
+import { EMPTY_STREAK, addDays, dayInTz, mondayOf, onNewClock, safeTimeZone, streakOn, type StreakNow } from "./streak.js";
+import { daysByWeek, madeWeek, monthsEarned, perfectAt, perfectWeeks, plannedByWeek } from "./weeks.js";
+import { weeklyChallengeCodeSchema, type BadgeList, type GamificationMe, type TrainingWeek, type WeeklyChallengeCode, type WeeklyChallenges } from "@app/shared";
+import { personVisitDays } from "../orgs/leaderboard/visits.js";
+import { knownTimeZone } from "../timeZones/repo.js";
+import { getPlanHealth, getUserFitnessLevel, getUserSyncContext, getUserTrainingDays } from "../users/service.js";
 import {
   NO_FACTS,
-  challengeXp,
+  challengesDone,
   codesToHold,
   measureChallenge,
   pausedBySafeMode,
@@ -25,219 +22,235 @@ import {
   type WeekFacts,
 } from "./challenges.js";
 
-// Part of this module's service interface (R7.1) — other modules import the
-// tz helper from here, never from the internal streak.ts (T3 P2.3 nit).
+// Part of this module's service interface (R7.1): other modules import these from here.
 export { dayInTz, safeTimeZone } from "./streak.js";
-// The streak as it stands today, and the run that counts, for the streak reminder and the summary (19e-ii).
-export { reconcile } from "./streak.js";
+// The streak as it stands this week, and what counts, for the streak reminder and the summary (19e-ii).
+export { mondayOf, reconcile } from "./streak.js";
 export { RUN_COUNTS_FROM_M } from "./xp.js";
+export { trainingDaysBetween as trainingDaysIn } from "./repo.js";
 
 export interface GamificationDeps {
   sql: Sql;
 }
 
-/** Sync-time hook, run on EVERY sync including retries (T3 P2.3 finding 2:
- *  gating on 'created' lost the streak forever if this threw after the
- *  workout committed — now a retry heals). Part 7 §3.5: streak state is
- *  RECOMPUTED from the full qualifying-day history (replay), so late
- *  offline workouts retroactively restore a lost streak, and the whole
- *  operation is idempotent by construction (R3.5). */
-export async function onWorkoutSynced(
-  deps: GamificationDeps,
-  userId: string,
-  timezone: string | null,
-): Promise<StreakState> {
-  const tz = safeTimeZone(timezone);
-  const state = await deps.sql.begin(async (tx) => {
-    const stored = await repo.getStreakForUpdate(tx, userId); // serializes concurrent syncs
-    // `getStreakDays`, NOT `getActivityDays` — Kd ruled gym attendance keeps a
-    // streak alive (:27900 §3). `recomputeXp` below deliberately still reads the
-    // workouts-only list; a reviewer should mutate one into the other and watch
-    // an XP test go red.
-    const days = await repo.getStreakDays(tx, userId, tz);
-    const replayed = replayActivityDays(days);
-    const after: StreakState = {
-      ...replayed,
-      // §3.3: longest is displayed forever — never shrunk by a replay over a
-      // history that may have been pruned (retention sweeps, DPDP).
-      longest: Math.max(replayed.longest, stored.longest),
-    };
-    await repo.upsertStreak(tx, userId, after);
-    return after;
-  });
-  const stats = await badgeStats(deps, userId, tz, new Date(), "skip");
-  const codes = earnedCodes({ ...stats, current_streak: state.current });
-  await repo.awardAchievements(deps.sql, userId, codes);
-  await recomputeXp(deps, userId, tz); // AFTER awards — badge XP is part of the total
-  return state;
+/** The zone a person's days are read in: one Postgres knows, else UTC. */
+const zoneFor = async (sql: Sql, timezone: string | null): Promise<string> => (await knownTimeZone(sql, timezone)) ?? "UTC";
+
+interface SettleOptions {
+  now?: Date;
+  /** Some training or some food was deleted, or moved to another day. A total falls only for that, and a streak is worked out
+   *  afresh only once training was. */
+  deleted?: "training" | "food";
+  /** Your week in food could not be read: `skip`, a save or a page's read goes on and Protein Target waits for the next
+   *  one; `throw`, the badge list says it could not load rather than show 0. */
+  foodFails?: "skip" | "throw";
 }
 
-/** Recompute lifetime XP from committed history and upsert it (idempotent,
- *  retry-safe — never an $inc; see xp.ts). Runs AFTER awardAchievements
- *  because badge XP is part of the total. An advisory lock (lockXpForUser)
- *  serializes concurrent syncs for the user — INCLUDING the first sync, when no
- *  user_xp row exists yet (T3 F1: a SELECT … FOR UPDATE would lock nothing there
- *  and let two first-syncs lose an update). Since the total is a pure function
- *  of committed rows, serialized recompute is exactly correct. */
-async function recomputeXp(deps: GamificationDeps, userId: string, tz: string, now: Date = new Date()): Promise<number> {
-  // NOT exported (T3 F5): every caller is in this file, and an external caller
-  // could not know the ordering rule that XP must be recomputed AFTER awards.
-  // safeTimeZone is re-applied here rather than trusted from the caller —
-  // getActivityDays' contract requires a validated zone, and the guard is
-  // idempotent, so being self-contained costs nothing.
-  const zone = safeTimeZone(tz);
-  // Safe mode on now pauses this week's challenges not yet done, for the rest of the week (35b).
-  const safeMode = (await getPlanHealth(deps.sql, userId))?.safeMode === true;
-  const thisWeek = weekOf(dayInTz(now, zone)).weekStart;
+interface Settled {
+  streak: StreakNow;
+  week: TrainingWeek;
+  stats: BadgeStats;
+  earned: repo.EarnedRow[];
+  totalXp: number;
+  safeMode: boolean;
+}
+
+/** Loaded when called: nutrition's service calls this module at a meal's save. */
+async function proteinDays(sql: Sql, userId: string, now: Date, foodFails: "skip" | "throw"): Promise<number | null> {
+  const { proteinDaysHit } = await import("../nutrition/service.js");
+  try {
+    return await proteinDaysHit({ sql }, userId, now);
+  } catch (err) {
+    if (foodFails === "throw") throw err;
+    return null;
+  }
+}
+
+/** Works out the person's streak, badges and XP from their own history and keeps them, under one lock for the person. After a
+ *  move to another time zone, first as the old one had it, so that what was just saved or deleted counts for exactly that, and
+ *  then in the new one, where the same history on other days adds nothing and takes nothing. */
+async function settle(deps: GamificationDeps, userId: string, timezone: string | null, options: SettleOptions = {}): Promise<Settled> {
+  const now = options.now ?? new Date();
+  const tz = await zoneFor(deps.sql, timezone);
+  const protein = await proteinDays(deps.sql, userId, now, options.foodFails ?? "skip");
   return await deps.sql.begin(async (tx) => {
-    await repo.lockXpForUser(tx, userId); // serialize concurrent recompute (T3 F1)
-    if (safeMode) await holdThisWeek(tx, userId, thisWeek);
-    const counts = await repo.getXpAccrualCounts(tx, userId);
-    const days = await repo.getActivityDays(tx, userId, zone);
-    const earned = await repo.listEarned(tx, userId);
-    const total =
-      computeTotalXp({
-        workoutCount: counts.workoutCount,
-        runCount: counts.runCount,
-        perfectFormWorkouts: counts.perfectFormWorkouts,
-        excellentFormWorkouts: counts.excellentFormWorkouts,
-        streakContinuationDays: countStreakContinuationDays(days),
-        badgeXp: badgeXpForCodes(earned.map((e) => e.code)),
-      }) + (await weeklyChallengeXp(tx, userId));
-    await repo.upsertXp(tx, userId, total);
-    return total;
+    await repo.lockPerson(tx, userId);
+    const before = await repo.workedOutZone(tx, userId);
+    const moved = before !== null && before !== tz;
+    if (moved) await settleIn(tx, userId, before, { now, protein, deleted: options.deleted, moved: false });
+    return await settleIn(tx, userId, tz, { now, protein, deleted: options.deleted, moved });
   });
 }
 
-/** P2.6a meal hook: meal stats now come from meal_logs (origin is a real
- * column, never JSONB-filtered). Awards are idempotent upserts. */
-export async function onMealLogged(
-  deps: GamificationDeps,
-  userId: string,
-  timezone: string | null,
-): Promise<void> {
-  const tz = safeTimeZone(timezone);
-  const stats = await badgeStats(deps, userId, tz, new Date(), "skip");
-  const streak = await reconciledStreak(deps, userId, timezone);
-  const codes = earnedCodes({ ...stats, current_streak: streak.current });
-  await repo.awardAchievements(deps.sql, userId, codes);
-  // A meal can earn a badge (first_meal, macro_master, photo_meal), whose tier
-  // XP is part of the total — recompute so XP stays consistent with awards.
-  await recomputeXp(deps, userId, tz);
+interface SettleInOptions {
+  now: Date;
+  protein: number | null;
+  deleted: SettleOptions["deleted"];
+  /** The history was just worked out in another time zone. */
+  moved: boolean;
 }
 
-/** GOING TO THE GYM KEEPS A STREAK ALIVE — Kd, 2026-09-01 (:27900 §3), at the
- *  attendance card's plan gate, overruling the recommendation to defer it.
- *
- *  **A SERVICE INTERFACE, CALLED BY THE ORGS MODULE (R7.1)** — the same seam
- *  `workouts` and `nutrition` already use. Nothing outside this module reaches
- *  into gamification's repo or its streak internals.
- *
- *  **IT REPLAYS THE STREAK AND AWARDS BADGES, AND IT PAYS NO PER-DAY XP.** The
- *  replay reads `getStreakDays` (workouts ∪ attendance); `recomputeXp` below
- *  reads `getActivityDays` (workouts alone), so an attendance-only day extends a
- *  streak and adds no continuation XP. **The XP that CAN move here is a badge's
- *  own tier XP** — `streak_3/7/30/100` are reachable by attendance now, which is
- *  the ruling and not a leak (Kd answered "streaks and badges", and a badge's XP
- *  is part of the badge). `recomputeXp` runs AFTER the awards for the reason
- *  every other hook in this file runs it there: badge XP is part of the total.
- *
- *  **THE CALLER ONLY CALLS THIS FOR A NEW ROW.** A repeated tap in the same slot
- *  is idempotent at the database and changes no day, so re-running this would be
- *  work with no possible effect — and `recomputeXp` takes an advisory lock per
- *  user, which a member hammering a button should not be able to queue behind.
- *
- *  **A FAILURE HERE MUST NOT LOSE THE ATTENDANCE**, which is why the orgs
- *  service calls it after its own transaction has committed and swallows the
- *  error the way `nutrition` does: the row is the record, and a streak is
- *  recomputed from committed history on the next read anyway. */
-export async function onAttendanceMarked(
-  deps: GamificationDeps,
-  userId: string,
-  timezone: string | null,
-): Promise<void> {
-  const tz = safeTimeZone(timezone);
-  const state = await deps.sql.begin(async (tx) => {
-    const stored = await repo.getStreakForUpdate(tx, userId);
-    const days = await repo.getStreakDays(tx, userId, tz);
-    const replayed = replayActivityDays(days);
-    const after: StreakState = {
-      ...replayed,
-      // §3.3: longest is displayed for ever and is never shrunk by a replay over
-      // a history that may have been pruned (retention sweeps, DPDP).
-      longest: Math.max(replayed.longest, stored.longest),
-    };
-    await repo.upsertStreak(tx, userId, after);
-    return after;
-  });
-  const stats = await badgeStats(deps, userId, tz, new Date(), "skip");
-  const codes = earnedCodes({ ...stats, current_streak: state.current });
-  await repo.awardAchievements(deps.sql, userId, codes);
-  await recomputeXp(deps, userId, tz); // AFTER awards — badge XP is part of the total
-}
-
-/** Read-side lazy reconciliation (DECISIONS GAP-5): freezes owed for missed
- *  days are spent NOW so the user always reads post-sweep truth; persisted
- *  only when something changed. */
-export async function reconciledStreak(
-  deps: GamificationDeps,
-  userId: string,
-  timezone: string | null,
-  now: Date = new Date(),
-): Promise<StreakState> {
-  const tz = safeTimeZone(timezone);
+/** One working-out, in one time zone, inside settle's lock. */
+async function settleIn(tx: TransactionSql, userId: string, tz: string, { now, protein, deleted, moved }: SettleInOptions): Promise<Settled> {
   const today = dayInTz(now, tz);
-  return await deps.sql.begin(async (tx) => {
-    const before = await repo.getStreakForUpdate(tx, userId);
-    const after = reconcile(before, today);
-    if (
-      after.current !== before.current ||
-      after.freezesAvailable !== before.freezesAvailable ||
-      after.lastActivityDate !== before.lastActivityDate
-    ) {
-      await repo.upsertStreak(tx, userId, after);
-    }
-    return after;
-  });
+  const thisWeek = mondayOf(today);
+  const [health, planned, stored, days, kept, workouts, other, visitDays] = await Promise.all([
+    getPlanHealth(tx, userId),
+    getUserTrainingDays(tx, userId),
+    repo.getStreak(tx, userId),
+    repo.trainingDays(tx, userId, tz),
+    repo.keptPlannedDays(tx, userId),
+    repo.workoutFigures(tx, userId, tz),
+    repo.otherFigures(tx, userId, tz, now),
+    personVisitDays(tx, userId),
+  ]);
+  const safeMode = health?.safeMode === true;
+
+  const on = streakOn(days, today, deleted === "training" ? EMPTY_STREAK : moved ? onNewClock(stored, days) : stored);
+  // The longest is shown for ever (Part 7 §3.2), whatever is deleted since.
+  const streak: StreakNow = { ...on, state: { ...on.state, longest: Math.max(on.state.longest, stored.longest) } };
+  await repo.upsertStreak(tx, userId, streak.state);
+
+  const byWeek = daysByWeek(days);
+  const plan = plannedByWeek(byWeek, kept, planned, thisWeek);
+  await repo.keepPlannedDays(tx, userId, [...plan].filter(([week, n]) => !kept.has(week) || kept.get(week) !== n));
+  const perfect = perfectWeeks(byWeek, plan);
+
+  if (safeMode) await holdThisWeek(tx, userId, thisWeek);
+  const challenges = await weeklyChallengesDone(tx, userId);
+
+  const stats: BadgeStats = {
+    workouts: workouts.workouts,
+    longestStreak: streak.state.longest,
+    currentStreak: streak.state.current,
+    perfectWeeks: perfect.length,
+    hoursTrained: (workouts.trainedMs / 1000 + other.runSeconds) / 3600,
+    kcalBurned: workouts.kcal,
+    perfectFormWorkouts: workouts.perfectForm,
+    form90Workouts: workouts.form90,
+    exerciseFamilies: other.exerciseFamilies,
+    morningWorkouts: workouts.morning,
+    nightWorkouts: workouts.night,
+    kmRun: other.runMetres / 1000,
+    meals: other.meals,
+    photoMeals: other.photoMeals,
+    foodDays: other.foodDays,
+    proteinDays: protein,
+    steps: other.steps,
+    gymVisitDays: visitDays,
+    classesAttended: other.classesAttended,
+    gymChallenges: other.gymChallenges,
+    weeklyChallenges: challenges.done,
+    monthsEarned: monthsEarned(days),
+  };
+  await repo.awardAchievements(tx, userId, reachedCodes(stats, safeMode));
+  const earned = await repo.listEarned(tx, userId);
+  // A stage Safe mode pauses is not named on the phone either.
+  const hidden = earned.filter((e) => !stageShown(e.code, safeMode)).map((e) => e.code);
+  if (hidden.length > 0) await repo.markTold(tx, userId, hidden);
+
+  const totalXp = await repo.upsertXp(
+    tx,
+    userId,
+    computeTotalXp({
+      paidWorkouts: workouts.paid,
+      excellentForm: workouts.paidExcellent,
+      perfectForm: workouts.paidPerfect,
+      runs: other.runs,
+      weeksCounted: byWeek.size,
+      perfectWeeks: perfect.length,
+      foodDays: other.foodDays,
+      stepThousands: other.stepThousands,
+      gymVisitDays: visitDays,
+      classesAttended: other.classesAttended,
+      gymChallenges: other.gymChallenges,
+      weeklyChallengeXp: challenges.xp,
+      badgeXp: badgeXpForCodes(earned.map((e) => e.code)),
+    }),
+    tz,
+    moved ? "moved" : deleted === undefined ? null : "deleted",
+  );
+  const plannedNow = plan.get(thisWeek) ?? planned;
+  return {
+    streak,
+    week: {
+      trainingDays: byWeek.get(thisWeek) ?? 0,
+      plannedDays: plannedNow,
+      perfect: plannedNow !== null && (byWeek.get(thisWeek) ?? 0) >= perfectAt(plannedNow),
+    },
+    stats,
+    earned,
+    totalXp,
+    safeMode,
+  };
 }
 
-/** Did the workout that happened at `when` land on the day after another
- *  activity day? Part of this module's service interface (R7.1) — the workouts
- *  module needs it for the post-workout summary's XP figure and must not reach
- *  into gamification's repo or its streak internals to get it.
- *
- *  The day is bucketed in the USER'S timezone, like every other day boundary in
- *  this system (Part 7 §3.1; playbook trap #8). Wrapped in `begin` because
- *  `getActivityDays` takes a transaction handle; the read needs no isolation of
- *  its own, so this is a type obligation rather than a correctness one. */
-export async function isContinuationDay(
-  deps: GamificationDeps,
-  userId: string,
-  timezone: string | null,
-  when: Date,
-): Promise<boolean> {
-  const tz = safeTimeZone(timezone);
-  const days = await deps.sql.begin(async (tx) => repo.getActivityDays(tx, userId, tz));
-  return isStreakContinuationDay(days, dayInTz(when, tz));
+interface Removed {
+  removed?: boolean;
 }
 
-export async function getMe(
-  deps: GamificationDeps,
-  userId: string,
-  timezone: string | null,
-): Promise<GamificationMe> {
-  const streak = await reconciledStreak(deps, userId, timezone);
-  const earned = await repo.listEarned(deps.sql, userId);
-  // XP is a plain read: it is recomputed + stored at every workout sync / meal
-  // log, so the stored value is already current here (no write-on-read).
-  const p = xpProgress(await repo.getXp(deps.sql, userId));
+/** After a workout, a run or a watch's workout is saved, on every send, so a send whose first try failed here heals on
+ *  the next; or after one is deleted (`removed`). */
+export async function onWorkoutSynced(deps: GamificationDeps, userId: string, timezone: string | null, { removed = false }: Removed = {}): Promise<void> {
+  await settle(deps, userId, timezone, removed ? { deleted: "training" } : {});
+}
+
+/** After a meal is saved or its foods changed; or deleted, or moved to another day, which can leave a day with none (`removed`). */
+export async function onMealLogged(deps: GamificationDeps, userId: string, timezone: string | null, { removed = false }: Removed = {}): Promise<void> {
+  await settle(deps, userId, timezone, removed ? { deleted: "food" } : {});
+}
+
+/** After a visit is written or removed. The caller has saved the visit already, and a failure here never loses it. */
+export async function onAttendanceMarked(deps: GamificationDeps, userId: string, timezone: string | null, { removed = false }: Removed = {}): Promise<void> {
+  await settle(deps, userId, timezone, removed ? { deleted: "training" } : {});
+}
+
+/** The person's time zone changed, and with it which day their old meals and workouts fall on. Settled at once, so that the
+ *  next save is told, and adds, what it earned on the new clock. */
+export async function onTimeZoneChanged(deps: GamificationDeps, userId: string): Promise<void> {
+  await settle(deps, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+}
+
+/** Works a person's rewards out with nothing told on their phone: for the switch to new rules, which can bring many
+ *  badges at once that no workout of theirs earned that day (`tools/settle-rewards.ts`). */
+export async function settleQuietly(deps: GamificationDeps, userId: string): Promise<void> {
+  await settle(deps, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+  await repo.markTold(deps.sql, userId, null);
+}
+
+/** After a business's challenge the person reached or came in the first three of was written down. */
+export async function onChallengeFinished(deps: GamificationDeps, userId: string, timezone: string | null): Promise<void> {
+  await settle(deps, userId, timezone);
+}
+
+/** The health answer was saved (ROADMAP 35b): if Safe mode is on now, this week's challenges but the gentle two are
+ *  paused, so a paused one pays nothing. */
+export async function onHealthAnswered(deps: GamificationDeps, userId: string): Promise<void> {
+  await settle(deps, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+}
+
+/** The person's training days from one day to another: the one list the streak and the perfect week read. */
+export async function trainingDaysBetween(deps: GamificationDeps, userId: string, timezone: string | null, from: string, to: string): Promise<string[]> {
+  return await repo.trainingDaysBetween(deps.sql, userId, await zoneFor(deps.sql, timezone), from, to);
+}
+
+/** The person's streak now, in weeks. */
+export async function currentStreak(deps: GamificationDeps, userId: string, timezone: string | null): Promise<{ current: number; longest: number }> {
+  return (await settle(deps, userId, timezone)).streak.state;
+}
+
+export async function getMe(deps: GamificationDeps, userId: string, timezone: string | null, now: Date = new Date()): Promise<GamificationMe> {
+  const { streak, week, earned, totalXp, safeMode } = await settle(deps, userId, timezone, { now });
+  const p = xpProgress(totalXp);
   return {
     streak: {
-      current: streak.current,
-      longest: streak.longest,
-      lastActivityDate: streak.lastActivityDate,
-      freezesAvailable: streak.freezesAvailable,
+      current: streak.state.current,
+      longest: streak.state.longest,
+      freezesAvailable: streak.state.freezesAvailable,
+      thisWeek: streak.thisWeek,
+      freezeLastWeek: streak.freezeLastWeek,
     },
+    week,
     xp: {
       total: p.xp,
       level: p.level,
@@ -246,51 +259,71 @@ export async function getMe(
       progressPct: p.progressPct,
       nextLevelAt: p.nextLevelAt,
     },
-    achievements: earned.map((e) => ({ code: e.code, earnedAt: e.earnedAt.toISOString() })),
+    // What Safe mode pauses is held and counted, and not shown until it is off.
+    achievements: earned.filter((e) => stageShown(e.code, safeMode)).map((e) => ({ code: e.code, earnedAt: e.earnedAt.toISOString() })),
   };
 }
 
-/** The figures the badges are judged on: the workouts' and meals' counts, and the days in a
- *  row the person hit their protein target (Macro Master, ROADMAP 35c-iii), read from Your
- *  week in food itself so the two screens give one answer about a day. Its last 30 days are
- *  more than the badge's 7 in a row ending today or yesterday need. Loaded when called:
- *  nutrition's service calls this module at a meal's save. */
-async function badgeStats(
-  deps: GamificationDeps,
-  userId: string,
-  tz: string,
-  now: Date = new Date(),
-  foodFails: "skip" | "throw" = "throw",
-): Promise<Record<string, number>> {
-  const { getFoodWeek } = await import("../nutrition/service.js");
-  const stats = await repo.getStats(deps.sql, userId, tz);
-  try {
-    const week = await getFoodWeek({ sql: deps.sql }, userId, 30, null, now);
-    return { ...stats, protein_target_streak: proteinRun(week.days) };
-  } catch (err) {
-    // A workout's, a meal's or a visit's save never fails on Your week in food: Macro Master is judged at the
-    // next save or read. The badge list itself says it could not load rather than show a run of 0.
-    if (foodFails === "throw") throw err;
-    return { ...stats };
-  }
+/** Every badge's stages for the person, held or not, with how far along they are (ROADMAP 35c-iii). */
+export async function getBadges(deps: GamificationDeps, userId: string, timezone: string | null, now: Date = new Date()): Promise<BadgeList> {
+  const { stats, earned, safeMode } = await settle(deps, userId, timezone, { now, foodFails: "throw" });
+  const atAGym = await repo.atAGym(deps.sql, userId);
+  return { badges: badgeList(stats, new Map(earned.map((e) => [e.code, e.earnedAt])), { safeMode, atAGym }) };
 }
 
-/** Every badge for the person, earned or not, with how far along they are (ROADMAP 35c-iii).
- *  A badge the figures already reach but that no workout, meal or visit has awarded yet (a
- *  badge newer than the person's last one) is awarded here first, the way those do, so the
- *  list never shows a badge as reached and not earned, and XP follows the award. */
-export async function getBadges(deps: GamificationDeps, userId: string, timezone: string | null, now: Date = new Date()): Promise<BadgeList> {
-  const tz = safeTimeZone(timezone);
-  const streak = await reconciledStreak(deps, userId, timezone, now);
-  const stats = { ...(await badgeStats(deps, userId, tz, now)), current_streak: streak.current };
-  let earned = await repo.listEarned(deps.sql, userId);
-  const owed = earnedCodes(stats).filter((code) => !earned.some((e) => e.code === code));
-  if (owed.length > 0) {
-    await repo.awardAchievements(deps.sql, userId, owed);
-    await recomputeXp(deps, userId, tz, now);
-    earned = await repo.listEarned(deps.sql, userId);
+export interface WorkoutXp {
+  forWorkout: number;
+  forForm: number;
+  forWeek: number;
+  forPerfectWeek: number;
+  forChallenges: number;
+  /** How many weekly challenges it finished. */
+  challenges: number;
+  unpaid: "two_today" | "short" | null;
+}
+
+const NOTHING_EARNED: WorkoutXp = { forWorkout: 0, forForm: 0, forWeek: 0, forPerfectWeek: 0, forChallenges: 0, challenges: 0, unpaid: "short" };
+
+/** What one of the person's workouts earned: exactly what the total gained when it was saved, badges apart, so everything
+ *  here reads the week as it stood at that moment. A workout that is not theirs earned nothing. */
+export async function workoutXp(deps: GamificationDeps, userId: string, timezone: string | null, workout: { id: string; startedAt: Date; avgFormScore: number | null }): Promise<WorkoutXp> {
+  const tz = await zoneFor(deps.sql, timezone);
+  const day = dayInTz(workout.startedAt, tz);
+  const week = weekOf(day);
+  const [place, before, kept, finished] = await Promise.all([
+    repo.workoutPlace(deps.sql, userId, tz, workout.id),
+    repo.daysBeforeWorkout(deps.sql, userId, tz, week.weekStart, week.weekEnd, workout.id),
+    repo.keptPlannedDays(deps.sql, userId),
+    challengesFinishedBy(deps.sql, userId, workout, week.weekStart),
+  ]);
+  if (place === null) return NOTHING_EARNED;
+  const made = madeWeek(before, day, kept.get(week.weekStart) ?? null);
+  const paid = place <= WORKOUTS_PAID_A_DAY;
+  return {
+    forWorkout: paid ? XP_REWARDS.workout : 0,
+    forForm: paid ? formBonusXp(workout.avgFormScore) : 0,
+    forWeek: made.counted ? XP_REWARDS.week_counted : 0,
+    forPerfectWeek: made.perfect ? XP_REWARDS.perfect_week : 0,
+    forChallenges: finished.xp,
+    challenges: finished.done,
+    unpaid: paid ? null : "two_today",
+  };
+}
+
+/** The weekly challenges this workout finished: not done by what was saved before it, and done with it. */
+async function challengesFinishedBy(sql: Sql, userId: string, workout: { id: string; startedAt: Date }, monday: string): Promise<{ done: number; xp: number }> {
+  const total = { done: 0, xp: 0 };
+  // A week is read in the zone it was picked in, where the workout can fall in the week beside.
+  for (const pick of await repo.weekPicksBefore(sql, userId, workout.id, [addDays(monday, -7), monday, addDays(monday, 7)])) {
+    const zone = safeTimeZone(pick.timeZone);
+    if (weekOf(dayInTz(workout.startedAt, zone)).weekStart !== pick.weekStart) continue;
+    const [without, withIt] = await Promise.all([false, true].map((it) => repo.weekFacts(sql, userId, zone, [pick.weekStart], { workoutId: workout.id, withIt: it })));
+    const week = { weekStart: pick.weekStart, codes: codesOf(pick.codes), heldCodes: codesOf(pick.heldCodes) };
+    const [was, is] = [without, withIt].map((facts) => challengesDone([week], new Map((facts ?? []).map((f) => [f.weekStart, f]))));
+    total.done += (is?.done ?? 0) - (was?.done ?? 0);
+    total.xp += (is?.xp ?? 0) - (was?.xp ?? 0);
   }
-  return { badges: badgeList(stats, new Map(earned.map((e) => [e.code, e.earnedAt]))) };
+  return total;
 }
 
 /** The week's codes as kept, minus any the app no longer has. */
@@ -301,7 +334,7 @@ const codesOf = (stored: readonly string[]): WeeklyChallengeCode[] =>
   });
 
 /** Safe mode is on: this week's challenges not yet done are paused for the rest of the
- *  week, and one already done keeps its XP (35b). Inside recomputeXp's lock. */
+ *  week, and one already done keeps its XP (35b). Inside settle's lock. */
 async function holdThisWeek(tx: TransactionSql, userId: string, weekStart: string): Promise<void> {
   const week = await repo.getWeekPicks(tx, userId, weekStart);
   if (week === null) return;
@@ -310,28 +343,19 @@ async function holdThisWeek(tx: TransactionSql, userId: string, weekStart: strin
   if (held.length !== week.heldCodes.length) await repo.setHeldCodes(tx, userId, weekStart, held);
 }
 
-/** XP from every week's done challenges (ROADMAP 35b), worked out again from the person's
- *  own workouts and meals, so a workout sent twice never pays twice. Each week is read in
- *  the zone it was picked in. Inside recomputeXp's lock. */
-async function weeklyChallengeXp(tx: TransactionSql, userId: string): Promise<number> {
+/** Every week's done challenges and their XP (ROADMAP 35b), worked out again from the person's own workouts and meals,
+ *  so a workout sent twice never pays twice. Each week is read in the zone it was picked in. Inside settle's lock. */
+async function weeklyChallengesDone(tx: TransactionSql, userId: string): Promise<{ done: number; xp: number }> {
   const weeks = await repo.listWeekPicks(tx, userId);
   const facts = new Map<string, WeekFacts>();
   for (const zone of new Set(weeks.map((w) => w.timeZone))) {
     const inZone = weeks.filter((w) => w.timeZone === zone).map((w) => w.weekStart);
     for (const f of await repo.weekFacts(tx, userId, safeTimeZone(zone), inZone)) facts.set(f.weekStart, f);
   }
-  return challengeXp(
+  return challengesDone(
     weeks.map((w) => ({ weekStart: w.weekStart, codes: codesOf(w.codes), heldCodes: codesOf(w.heldCodes) })),
     facts,
   );
-}
-
-/** The health answer was saved (ROADMAP 35b): if Safe mode is on now, this week's
- *  challenges but the gentle two are paused, and the XP is worked out again so a paused
- *  one pays nothing. */
-export async function onHealthAnswered(deps: GamificationDeps, userId: string): Promise<void> {
-  const ctx = await getUserSyncContext(deps.sql, userId);
-  await recomputeXp(deps, userId, safeTimeZone(ctx.timezone));
 }
 
 const CAMERA_LOOKBACK_MS = 28 * 86_400_000;
@@ -372,7 +396,7 @@ export async function getWeeklyChallenges(
     const held = codesOf(kept.heldCodes);
     changed = codesToHold(codesOf(kept.codes), held, before ?? NO_FACTS).length !== held.length;
   }
-  if (changed) await recomputeXp(deps, userId, tz, now);
+  if (changed) await settle(deps, userId, ctx.timezone, { now });
   const week = await repo.getWeekPicks(deps.sql, userId, weekStart);
   if (week === null) throw new Error("the week's challenges were not kept");
 

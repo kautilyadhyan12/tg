@@ -350,7 +350,7 @@ export async function deleteRun(deps: ReadDeps & { log: Pick<FastifyBaseLogger, 
   const removed = await repo.removeRun(deps.sql, userId, id);
   if (!removed && !(await repo.wasRunRemoved(deps.sql, userId, id))) return false;
   try {
-    await onWorkoutSynced({ sql: deps.sql }, userId, await zoneOf(deps, userId));
+    await onWorkoutSynced({ sql: deps.sql }, userId, await zoneOf(deps, userId), { removed: true });
   } catch (err) {
     deps.log.error({ event: "geo.run_delete_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
   }

@@ -141,6 +141,9 @@ export const DIRECT_DELETE_TABLES = [
   // The weekly challenges picked for a person (migration 0111; ROADMAP 35b): game state
   // like streaks and user_xp, deleted at Day 14 and exported.
   "weekly_challenges",
+  // The training days a week they had planned in each week they trained (migration 0307; ROADMAP 45a): as the
+  // challenges above, deleted at Day 14 and exported.
+  "training_weeks",
   // A member's reactions to their gym's posts (migration 0071; ROADMAP 19b-i): the
   // person's own taps, deleted at Day 14 and exported.
   "gym_post_reactions",
@@ -180,6 +183,9 @@ export const DIRECT_DELETE_TABLES = [
   // A person's number in a challenge of the gym's own count, typed by staff (0082): about
   // the person, deleted at Day 14 and exported.
   "gym_challenge_scores",
+  // The challenges they reached the number of, or finished in the first three (migration 0307; ROADMAP 45a): about the
+  // person, deleted at Day 14 and exported.
+  "gym_challenge_finishes",
   // Which team of a challenge a person is in (migration 0086; ROADMAP 19d-ii-a): about
   // the person, deleted at Day 14 and exported.
   "gym_challenge_team_people",

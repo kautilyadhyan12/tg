@@ -1,5 +1,5 @@
 // Post-workout summary — the PURE pieces: the meal/stretch/record tables and
-// the per-workout XP figure. No DB, so these run everywhere.
+// the record labels. No DB, so these run everywhere.
 //
 // These assertions are the proof. The stretches and the record labels are ported
 // from `backend-ml/app/routers/workouts.py:562-639`, and each such expectation is
@@ -14,7 +14,6 @@ import {
   primaryMusclesFor,
   stretchesFor,
 } from "../src/modules/workouts/summaryContent.js";
-import { isStreakContinuationDay, xpEarnedForWorkout } from "../src/modules/gamification/xp.js";
 
 describe("the meal ideas in the card's words (34d-ii; the rule itself is nutrition.suggest.unit.test.ts)", () => {
   const ideas = suggestAfterWorkout({ seed: "person-1|workout-1", diet: "vegan", kcalBurned: 450, day: null, weightKg: null });
@@ -154,51 +153,5 @@ describe("personal records (workouts.py:562-586)", () => {
 
   it("no records at all is an empty list, which is a FACT and not a failed read", () => {
     expect(personalRecordsFor("w1", none)).toEqual([]);
-  });
-});
-
-describe("xpEarnedForWorkout (badges.py constants via XP_REWARDS)", () => {
-  it("base 50, with no bonuses", () => {
-    expect(xpEarnedForWorkout({ avgFormScore: 79, isStreakContinuation: false })).toBe(50);
-  });
-
-  it("+20 at exactly 80, +50 at exactly 100 — the thresholds are INCLUSIVE", () => {
-    expect(xpEarnedForWorkout({ avgFormScore: 80, isStreakContinuation: false })).toBe(70);
-    expect(xpEarnedForWorkout({ avgFormScore: 99, isStreakContinuation: false })).toBe(70);
-    expect(xpEarnedForWorkout({ avgFormScore: 100, isStreakContinuation: false })).toBe(100);
-  });
-
-  it("an UNSCORED workout earns the base only — never a bonus from a null", () => {
-    expect(xpEarnedForWorkout({ avgFormScore: null, isStreakContinuation: false })).toBe(50);
-  });
-
-  it("+10 for a streak continuation, and it stacks with the form bonus", () => {
-    // This is the deliberate departure from the old SUMMARY endpoint, which
-    // omitted the streak bonus its own COMPLETE endpoint awarded. Kd approved
-    // including it; pinned here so a later "port fidelity" fix cannot silently
-    // reintroduce a figure that disagrees with the XP total beside it.
-    expect(xpEarnedForWorkout({ avgFormScore: null, isStreakContinuation: true })).toBe(60);
-    expect(xpEarnedForWorkout({ avgFormScore: 100, isStreakContinuation: true })).toBe(110);
-  });
-});
-
-describe("isStreakContinuationDay", () => {
-  it("true only when the IMMEDIATELY preceding day is an activity day", () => {
-    expect(isStreakContinuationDay(["2026-08-04", "2026-08-05"], "2026-08-05")).toBe(true);
-    expect(isStreakContinuationDay(["2026-08-03", "2026-08-05"], "2026-08-05")).toBe(false);
-  });
-
-  it("a lone first workout is not a continuation of itself", () => {
-    expect(isStreakContinuationDay(["2026-08-05"], "2026-08-05")).toBe(false);
-  });
-
-  it("a LATER day does not make an earlier one a continuation", () => {
-    // Direction matters: `dayDiff(prev, cur) === 1` is not symmetric, and a
-    // symmetric test would award +10 to the first workout of every streak.
-    expect(isStreakContinuationDay(["2026-08-06"], "2026-08-05")).toBe(false);
-  });
-
-  it("crosses a month boundary", () => {
-    expect(isStreakContinuationDay(["2026-07-31"], "2026-08-01")).toBe(true);
   });
 });

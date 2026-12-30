@@ -1,7 +1,7 @@
 // Gym workouts from a watch through Google Health Connect (ROADMAP Stage 5 job 40d), against REAL Postgres.
 // DATABASE_URL-gated. The phone sends each gym workout it read (POST /v1/training/app-workouts); it shows on Today
 // (GET /v1/training/app-workouts), in Progress's Calendar (GET /v1/training/days, /v1/training/days/:day) and on its own
-// page, keeps the streak alive and earns no XP of its own (Kd, 2026-12-04).
+// page, keeps the streak alive and earns no XP of its own (Kd, 2026-12-04): only its week's, as the streak does (45a).
 // The first block is the job's worst thing: one workout shown twice (two apps' copies, KWAZO's own and the watch's, a run
 // and the watch's). Then XP and the streak, a delete that holds, a stranger, and what is refused.
 import { randomUUID } from "node:crypto";
@@ -312,7 +312,7 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       const start = Date.now() - 3 * HOUR;
       expect(await send(asha.cookies, workout(start, HOUR))).toBe("added");
       expect(await streakOf(asha.id)).toBe(1);
-      expect(await xpOf(asha.id)).toBe(0);
+      expect(await xpOf(asha.id)).toBe(30); // the week that counts, and nothing for the workout
       // Beside a KWAZO workout, the watch's adds nothing to its XP: deleted again, the XP worked out without it is the same.
       const ravi = await makeUser();
       await kwazoWorkout(ravi.id, start - 6 * HOUR, HOUR);
@@ -324,18 +324,15 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(await xpOf(ravi.id)).toBe(withWatch);
     });
 
-    // XP pays a bonus for each day trained the day after another (`countStreakContinuationDays`): a watch workout the day
-    // after a KWAZO workout makes a two-day streak and pays no bonus.
-    it("a watch workout the day after a KWAZO workout makes a two-day streak, and the day-after XP bonus is not paid for it", async () => {
+    it("a watch workout in the week after a KWAZO workout makes a two-week streak, and its week's 30 goes when it is deleted", async () => {
       const asha = await makeUser();
-      await kwazoWorkout(asha.id, yesterday10() - 24 * HOUR, HOUR);
+      await kwazoWorkout(asha.id, yesterday10() - 7 * 24 * HOUR, HOUR);
       const watch = workout(yesterday10(), HOUR);
       expect(await send(asha.cookies, watch)).toBe("added");
       expect(await streakOf(asha.id)).toBe(2);
       const withWatch = await xpOf(asha.id);
       expect((await inject({ method: "DELETE", url: `/v1/training/app-workouts/${watch.workoutId}`, cookies: asha.cookies })).statusCode).toBe(204);
-      expect(await streakOf(asha.id)).toBe(1);
-      expect(await xpOf(asha.id)).toBe(withWatch);
+      expect(await xpOf(asha.id)).toBe(withWatch - 30);
     });
 
     it("deleting the day's only workout takes the day out of the streak", async () => {

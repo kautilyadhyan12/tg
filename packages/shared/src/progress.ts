@@ -38,6 +38,7 @@ export const progressOverviewSchema = z.object({
   totalKcal: z.number().int(),
   totalDurationMs: z.number().int(),
   avgFormScore: z.number().int().nullable(),
+  /** Both in weeks, as Achievements counts them. */
   currentStreak: z.number().int(),
   longestStreak: z.number().int(),
   consistencyPct: z.number().int(),
@@ -98,6 +99,7 @@ export const personalRecordsSchema = z.object({
   longestWorkout: recordRefSchema, // value = durationMs
   bestAvgForm: recordRefSchema, // value = avg_form_score
   totalWorkouts: z.number().int(),
+  /** In weeks. */
   longestStreak: z.number().int(),
   limitedToDays,
 });

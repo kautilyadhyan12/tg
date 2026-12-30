@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { leaderboardResponseSchema } from "@app/shared";
+import { badgeStage, leaderboardResponseSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { pictures } from "../../src/look/pictures";
 import type { Ask } from "../../src/session/calls";
@@ -13,18 +13,20 @@ const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const ok = (body: unknown) => (): Reply => ({ status: 200, body });
 
 const ME = {
-  streak: { current: 2, longest: 3, lastActivityDate: null, freezesAvailable: 1 },
+  streak: { current: 2, longest: 3, freezesAvailable: 1, thisWeek: false, freezeLastWeek: false },
+  week: { trainingDays: 0, plannedDays: null, perfect: false },
   xp: { total: 1240, level: 4, xpInLevel: 140, xpForNext: 300, progressPct: 46.7, nextLevelAt: 1400 },
   achievements: [{ code: "first_workout", earnedAt: "2026-10-14T12:00:00.000Z" }],
 };
-const badge = (code: string, tier: string, target: number, current: number, earnedAt: string | null = null, workoutsFirst: { current: number; target: number } | null = null) => ({
+const badge = (code: string, tier: string, target: number, current: number, earnedAt: string | null = null) => ({
   code,
+  badge: badgeStage(code)?.badge ?? code,
   tier,
-  xp: { bronze: 50, silver: 150, gold: 400, platinum: 1000 }[tier] ?? 50,
+  xp: { bronze: 50, silver: 100, gold: 200, platinum: 400 }[tier] ?? 50,
   earnedAt,
   current,
   target,
-  workoutsFirst,
+  count: current,
 });
 const BADGES = {
   badges: [
@@ -33,7 +35,7 @@ const BADGES = {
     // Reached, not awarded: the server awards on its read, but a phone shown this must still not say earned.
     badge("fifty_workouts", "gold", 50, 50),
     badge("streak_3", "bronze", 3, 2),
-    badge("form_master", "gold", 90, 95, null, { current: 3, target: 5 }),
+    badge("form_master", "bronze", 5, 3),
     badge("moon_landing", "gold", 1, 0),
   ],
 };
@@ -107,8 +109,8 @@ describe("Me → Achievements", () => {
     expect(await screen.findByLabelText("First Workout, Bronze. Earned 14 Oct.")).toBeTruthy();
     expect(screen.getByLabelText("10 Workouts, Silver. Not earned yet, 8 of 10 workouts.")).toBeTruthy();
     expect(screen.getByLabelText("50 Workouts, Gold. Not earned yet, 50 of 50 workouts.")).toBeTruthy();
-    expect(screen.getByLabelText("3-Day Streak, Bronze. Not earned yet, 2 of 3 days.")).toBeTruthy();
-    expect(screen.getByLabelText("Form Master, Gold. Not earned yet, 3 of 5 scored workouts first.")).toBeTruthy();
+    expect(screen.getByLabelText("3-Week Streak, Bronze. Not earned yet, 2 of 3 weeks.")).toBeTruthy();
+    expect(screen.getByLabelText("Form Master, Bronze. Not earned yet, 3 of 5 workouts.")).toBeTruthy();
     expect(screen.queryAllByLabelText(/Earned/)).toHaveLength(1);
     // A code this phone does not know is left out, never shown raw, and is not counted.
     expect(screen.queryByText(/moon/i)).toBeNull();
@@ -141,9 +143,9 @@ describe("Me → Achievements", () => {
     await openAchievements(server().ask);
     await fireEvent.press(await screen.findByLabelText("10 Workouts, Silver. Not earned yet, 8 of 10 workouts."));
     expect(await screen.findByText("Not earned yet")).toBeTruthy();
-    expect(screen.getByText("Finish 10 workouts.")).toBeTruthy();
+    expect(screen.getByText("Finish 10 workouts of 5 minutes or longer.")).toBeTruthy();
     expect(screen.getByText("of 10 workouts")).toBeTruthy();
-    expect(screen.getByText("+150")).toBeTruthy();
+    expect(screen.getByText("+100")).toBeTruthy();
     expect(screen.getByText("XP when earned")).toBeTruthy();
     expect(screen.getByText("2 more workouts to go.")).toBeTruthy();
   });
@@ -160,6 +162,9 @@ describe("Me → Achievements", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Challenges" }));
     expect(await screen.findByText("2 – 8 Nov · new ones on Monday")).toBeTruthy();
     expect(screen.getByText("of 600 XP")).toBeTruthy();
+    // Found on 45a's walk: "Any workout counts" stood over a rule that leaves out one under five minutes.
+    expect(screen.getAllByText("Workouts of 5 minutes or longer.").length).toBe(2);
+    expect(screen.queryByText(/Any workout counts/)).toBeNull();
     expect(screen.getByLabelText("1 of 3 done")).toBeTruthy();
     expect(screen.getByLabelText("3 of 3, done")).toBeTruthy();
     expect(screen.getByText("Done")).toBeTruthy();

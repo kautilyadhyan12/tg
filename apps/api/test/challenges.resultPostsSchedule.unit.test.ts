@@ -44,6 +44,6 @@ describe("the challenge results job", () => {
     expect(worker).toContain("await scheduleChallengeResults(queue);");
     // The list of names the worker accepts, and the branch that runs this one.
     expect(worker).toContain("job.name !== ORGS_CHALLENGE_RESULTS_JOB &&");
-    expect(worker).toMatch(/if \(job\.name === ORGS_CHALLENGE_RESULTS_JOB\) \{\s+const posted = await postChallengeResults\(\{ sql, log \}\);/);
+    expect(worker).toMatch(/if \(job\.name === ORGS_CHALLENGE_RESULTS_JOB\) \{\s+const done = await runChallengeResults\(\{ sql, log, now: \(\) => new Date\(\) \}\);/);
   });
 });

@@ -169,6 +169,12 @@ export async function getUserFitnessLevel(sql: Sql, userId: string): Promise<"be
   return fitnessLevelSchema.nullable().parse(profile?.fitnessLevel ?? null);
 }
 
+/** The training days a week the person chose in setup, for the perfect week (45a): null until answered. */
+export async function getUserTrainingDays(sql: repo.SqlOrTx, userId: string): Promise<number | null> {
+  const days = (await repo.getFitnessProfile(sql, userId))?.exerciseFrequency ?? null;
+  return days !== null && days >= 1 && days <= 7 ? days : null;
+}
+
 /** Typed failure for the central error mapper (R8.1); message client-safe. */
 export class UsersError extends Error {
   readonly statusCode: number;

@@ -19,7 +19,7 @@
 // sentence built from the wrong field, which is exactly how C155 passed under
 // its own mutant on this screen one card ago (:30399 §6).
 //
-// **AND THE MEMBER'S OWN STREAK IS NOT THESE NUMBERS.** `getStreakDays` unions
+// **AND THE MEMBER'S OWN STREAK IS NOT THESE NUMBERS.** `trainingDays` unions
 // workouts from every gym and from home (:26469 §1.3's one forbidden thing) and
 // spends Part 7 §3.2 freezes, so it reports days nobody attended. A member may
 // legitimately see a LONGER streak in their own app than their gym shows. That

@@ -93,9 +93,9 @@ export function consistencyPct(t: Totals, w: Window): number {
   return w.days <= 0 ? 0 : Math.min(100, Math.round((t.daysTrained / w.days) * 100));
 }
 
-/** The streak's box: "3 days" and the longest ever beside it. */
-export function streakWords(days: number): string {
-  return `${count(days)} ${days === 1 ? "day" : "days"}`;
+/** The longest streak, in weeks: "3 weeks". */
+export function streakWords(weeks: number): string {
+  return `${count(weeks)} ${weeks === 1 ? "week" : "weeks"}`;
 }
 
 export type Step = "day" | "week" | "month" | "year";
