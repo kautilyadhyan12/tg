@@ -88,7 +88,7 @@ describe("Settings' Subscription part", () => {
     expect(subscriptionLines(v)).toEqual(expected);
   });
 
-  it("the line about a business that includes it: two, three, bought elsewhere, a payment not taken; never for a plan already cancelled or a business on its free trial", () => {
+  it("the line about a business that includes it: two, three, bought elsewhere, a payment not taken; never for a plan already cancelled or a business whose own may end", () => {
     const note = (v: SubscriptionView) => subscriptionLines(v).note;
     const RENEWS = "Your own plan renews until you cancel it.";
     expect(note(view(own(), ["Iron Temple", "FitHub"]))).toBe(`Iron Temple and FitHub include KWAZO for their members. ${RENEWS}`);
@@ -98,8 +98,8 @@ describe("Settings' Subscription part", () => {
     expect(note(view(own({ renews: false }), ["Iron Temple"]))).toBeNull();
     const [iron, fit] = view(own(), ["Iron Temple", "FitHub"]).businesses;
     if (iron === undefined || fit === undefined) throw new Error("two businesses");
-    expect(note({ own: own(), businesses: [{ ...iron, onTrial: true }] })).toBeNull();
-    expect(note({ own: own(), businesses: [{ ...iron, onTrial: true }, fit] })).toBe(`FitHub includes KWAZO for its members. ${RENEWS}`);
+    expect(note({ own: own(), businesses: [{ ...iron, mayEnd: true }] })).toBeNull();
+    expect(note({ own: own(), businesses: [{ ...iron, mayEnd: true }, fit] })).toBe(`FitHub includes KWAZO for its members. ${RENEWS}`);
   });
 
   it("a business's member is never told about KWAZO Pro, nor about scans (Kd, 2026-12-13)", () => {

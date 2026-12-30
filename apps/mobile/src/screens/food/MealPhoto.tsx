@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { CAMERA_OFF } from "../../look/cameraWords";
@@ -289,9 +289,9 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
         setStage({ kind: "review" });
         return "done";
       }
-      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       const trouble = scanTrouble(answer, new Date());
       keepRetake(retake, trouble);
+      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       tell(trouble);
       return "done";
     },
@@ -332,14 +332,20 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
         setStage({ kind: "label", draft: answer.data, code });
         return "done";
       }
-      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       const trouble = scanTrouble(answer, new Date(), "label");
       keepRetake(retake, trouble);
+      if (answer.kind === "refused" && turnedOffElsewhere(session, answer.error)) return "ask";
       tell(trouble);
       return "done";
     },
     [session, me, tell],
   );
+
+  // The phone's own camera question, once for each opening: the camera is drawn again after each photo (41n, round one L3).
+  const cameraAsked = useRef(false);
+  useEffect(() => {
+    if (!open) cameraAsked.current = false;
+  }, [open]);
 
   // Read as the scanner opens, so the first photo is asked about, or read, with no wait of its own.
   useEffect(() => {
@@ -352,8 +358,8 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
     if (me === null) return;
     let asking = false;
     try {
-      let may = knownAiPhotos(session, me, "food");
-      if (may === null) {
+      let may = knownAiPhotos(session, me, "food") === true;
+      if (!may) {
         setNotice(null);
         setCameraStart({ mode: photo.what, code: photo.code });
         setStage({ kind: "reading", uri: photo.uri, what: photo.what, checking: true });
@@ -389,6 +395,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       <View style={styles.page} testID="meal-photo">
         {stage.kind === "camera" ? (
           <Camera
+            asked={cameraAsked}
             startMode={cameraStart?.mode ?? (barcode ? "barcode" : "meal")}
             startCode={cameraStart?.code ?? null}
             onLabelPhoto={(uri, code) => { void handle({ uri, what: "label", code }); }}
@@ -485,6 +492,7 @@ type Look = { kind: "idle" } | { kind: "looking" } | { kind: "found"; product: F
 /** The live camera, filling the screen. Meal: the shutter in the middle at the foot, the gallery beside
  *  it. Barcode (33b-iii-b): a pack in view opens by itself; free, and uses none of a person's scans. */
 function Camera({
+  asked,
   startMode,
   startCode,
   onLabelPhoto,
@@ -500,6 +508,8 @@ function Camera({
   packSold,
   onPackSold,
 }: {
+  /** The phone's own camera question has been asked since the scanner opened. */
+  asked: RefObject<boolean>;
   startMode: CameraMode;
   startCode: string | null;
   onLabelPhoto: (uri: string, code: string | null) => void;
@@ -544,7 +554,7 @@ function Camera({
   const packStillInView = () => { reads.current = { ...reads.current, lookedSeen: Date.now() }; };
   const insets = useSafeAreaInsets();
   const [permission, ask] = useCameraPermissions();
-  const prompting = usePhonesQuestion(permission, ask);
+  const prompting = usePhonesQuestion(permission, ask, asked);
   const camera = useRef<CameraView | null>(null);
   const [ready, setReady] = useState(false);
   const [taking, setTaking] = useState(false);

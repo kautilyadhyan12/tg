@@ -67,6 +67,8 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
   const [leaving, setLeaving] = useState(false);
   /** The photo waits for Agree (41n): the Save it goes on with, as it was pressed. */
   const [agreeing, setAgreeing] = useState<{ askStaff: boolean } | null>(null);
+  /** Their yes is being saved: the box is held as it is, as while it is saved. */
+  const [agreeBusy, setAgreeBusy] = useState(false);
   const live = useRef(false);
   useEffect(() => {
     live.current = open;
@@ -204,7 +206,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
   };
 
   const close = () => {
-    if (busy) return;
+    if (busy || agreeBusy) return;
     // The keyboard goes, so the three answers are not under it.
     Keyboard.dismiss();
     setAgreeing(null);
@@ -238,12 +240,12 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
               label={shows === null ? "Add a photo" : "Change photo"}
               kind="link"
               style={styles.centred}
-              disabled={busy}
+              disabled={busy || agreeBusy}
               onPress={() => {
                 setChoosing((was) => !was);
               }}
             />
-            {!choosing ? null : (
+            {!choosing || agreeBusy ? null : (
               <View testID="photo-options" style={styles.options}>
                 <OptionRow
                   first
@@ -281,7 +283,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
           }}
           name
           maxLength={100}
-          disabled={busy}
+          disabled={busy || agreeBusy}
         />
         {typed.success ? null : (
           <Txt kind="small" colour="badText">
@@ -322,6 +324,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
           <AskAiPhotos
             use="community"
             agree="Agree & Save"
+            onBusy={setAgreeBusy}
             onAgreed={() => void save(agreeing.askStaff)}
             onCancel={() => {
               // Their photo is as it was; a name they typed is still here to save.

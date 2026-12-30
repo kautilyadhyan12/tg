@@ -16,12 +16,20 @@ export const AI_PHOTOS_PATH = "/v1/users/me/ai-photos";
 /** The refusal of a photo whose person has not agreed. Nothing was sent, kept or counted. */
 export const AI_PHOTOS_NOT_AGREED = "ai_photos_not_agreed";
 
-/** Every sentence a person was asked with, by use and version. NEVER edit one in place once the app has shown it: add the next. */
+/** Every sentence a person said yes to, by use and version: `v1` under a photo, `v2` beside Settings' switch while it is off.
+ *  NEVER edit one in place once the app has shown it: add the next. */
 export const AI_PHOTOS_WORDINGS: Readonly<Record<AiPhotoUse, Readonly<Record<string, string>>>> = {
-  food: { v1: "Photos are shared with OpenAI for food recognition." },
-  community: { v1: "Photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed." },
+  food: {
+    v1: "Photos are shared with OpenAI for food recognition.",
+    v2: "When on, photos are shared with OpenAI for food recognition.",
+  },
+  community: {
+    v1: "Photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.",
+    v2: "When on, photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.",
+  },
 };
-export const AI_PHOTOS_VERSION = "v1";
+/** Which of them each place shows today. */
+export const AI_PHOTOS_VERSION = { photo: "v1", settings: "v2" } as const;
 /** What the record says of turning one off. */
 export const AI_PHOTOS_OFF_WORDING: Readonly<Record<AiPhotoUse, string>> = {
   food: "AI Photo Analysis turned off for food photos.",
@@ -34,12 +42,15 @@ export const AI_PHOTOS_WORDS = {
     food: "Photos are shared with OpenAI for food recognition.",
     community: "Photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.",
   },
-  /** Settings' two switches. */
+  /** Settings' two switches: what each says while on, and while off, which is what turning it on agrees to. */
   setting: {
-    food: { label: "Food photos", on: "Shared with OpenAI for food recognition." },
-    community: { label: "Profile and post photos", on: "Shared with OpenAI for content moderation." },
+    food: { label: "Food photos", on: "Shared with OpenAI for food recognition.", off: "Off. When on, photos are shared with OpenAI for food recognition." },
+    community: {
+      label: "Profile and post photos",
+      on: "Shared with OpenAI for content moderation.",
+      off: "Off. When on, photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.",
+    },
   },
-  off: "Off. Not shared with OpenAI.",
   /** Read only on a copy of the app built before it asks. */
   updateApp: "Update the KWAZO app to add photos.",
 } as const;

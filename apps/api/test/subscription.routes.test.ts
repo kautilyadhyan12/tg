@@ -331,7 +331,15 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
       SELECT 'user', ${maya.id}, id, 'active', 'pilot' FROM plans WHERE code = 'pro_us_m'`;
     const both = await view(maya.access);
     expect(both.own).not.toBeNull();
-    expect(both.businesses).toEqual([{ id: iron, name: "Iron Temple" }, { id: trial, name: "New Yoga", onTrial: true }]);
+    expect(both.businesses).toEqual([{ id: iron, name: "Iron Temple" }, { id: trial, name: "New Yoga", mayEnd: true }]);
+    // Nor is one that pays but is ending: cancelled and running out, or its payment not taken (round one, L2).
+    const ironIs = async () => (await view(maya.access)).businesses.find((b) => b.id === iron);
+    await sql`UPDATE subscriptions SET cancel_at_period_end = true, current_period_end = now() + interval '3 days' WHERE owner_type = 'gym' AND owner_id = ${iron}`;
+    expect(await ironIs()).toEqual({ id: iron, name: "Iron Temple", mayEnd: true });
+    await sql`UPDATE subscriptions SET cancel_at_period_end = false, status = 'past_due' WHERE owner_type = 'gym' AND owner_id = ${iron}`;
+    expect(await ironIs()).toEqual({ id: iron, name: "Iron Temple", mayEnd: true });
+    await sql`UPDATE subscriptions SET status = 'active' WHERE owner_type = 'gym' AND owner_id = ${iron}`;
+    expect(await ironIs()).toEqual({ id: iron, name: "Iron Temple" });
   });
 
   it("RevenueCat out of reach: the check says so and changes nothing", async () => {

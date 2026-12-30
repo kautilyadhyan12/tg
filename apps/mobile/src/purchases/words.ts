@@ -124,9 +124,9 @@ export interface SubscriptionLines {
 }
 
 /** For somebody paying for themselves whose business pays for its members too (41n; Kd, 2026-12-31): said, so that nobody goes
- *  on paying unaware. Not for a plan already cancelled, nor for a business on its free trial, which may end. */
+ *  on paying unaware. Not for a plan already cancelled, nor for a business whose own may end (`mayEnd`). */
 export function alsoIncludedLine(view: SubscriptionView): string | null {
-  const paying = view.businesses.filter((b) => b.onTrial !== true).map((b) => b.name);
+  const paying = view.businesses.filter((b) => b.mayEnd !== true).map((b) => b.name);
   if (view.own?.renews !== true || paying.length === 0) return null;
   return `${namesLine(paying)} ${paying.length === 1 ? "includes KWAZO for its" : "include KWAZO for their"} members. Your own plan renews until you cancel it.`;
 }

@@ -210,6 +210,8 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
   };
   /** The post waits for Agree (41n): the press it goes on with. */
   const [agreeing, setAgreeing] = useState<{ askStaff: boolean } | null>(null);
+  /** Their yes is being saved: the post is held as it is, as while it is sent. */
+  const [agreeBusy, setAgreeBusy] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const [discarding, setDiscarding] = useState(false);
   const pressed = useRef(false);
@@ -345,7 +347,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
 
   // Closing waits for the answer: the post's fate is said here. Its wait has an end, and it is kept meanwhile.
   const close = () => {
-    if (!sending) onClose();
+    if (!sending && !agreeBusy) onClose();
   };
 
   return (
@@ -361,10 +363,11 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
           if (refused !== null) scroll.current?.scrollToEnd({ animated: true });
         }}
       >
-        <View pointerEvents={sending ? "none" : "auto"} style={styles.box}>
+        <View pointerEvents={sending || agreeBusy ? "none" : "auto"} style={styles.box}>
           <Field
             label="Your post"
             bare
+            disabled={sending || agreeBusy}
             value={body}
             onChange={(next) => {
               refuse(null);
@@ -469,6 +472,8 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
         <AskAiPhotos
           use="community"
           agree="Agree & Post"
+          disabled={adding}
+          onBusy={setAgreeBusy}
           onAgreed={() => void send(agreeing.askStaff)}
           onCancel={() => {
             setAgreeing(null);

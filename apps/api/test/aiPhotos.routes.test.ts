@@ -3,7 +3,8 @@
 // guideline 5.1.2(i).
 //
 // The first block is the worst thing this could do to a real person: their photo reaches OpenAI though they pressed Cancel,
-// after they turned it off, or for a use they never agreed to. What left is counted at the network itself, so a new way of sending one is counted too.
+// after they turned it off, even a moment after, or for a use they never agreed to. What left is counted at the network
+// itself. The ways a photo can be sent are the list below (`ways`): a new one is added to it.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
@@ -29,7 +30,8 @@ import { loadConfig } from "../src/config.js";
 import { createOpenAiLabelReader, createOpenAiMatchChecker, createOpenAiVisionProvider } from "../src/modules/nutrition/vision.adapter.js";
 import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js";
 import { createOpenAiPhotoCheck } from "../src/modules/orgs/photoCheck/openai.adapter.js";
-import { photosNotAsked } from "../src/modules/orgs/photoCheck/repo.js";
+import { checkOldPhotos } from "../src/modules/orgs/photoCheck/oldPhotos.js";
+import { aiPhotosAllowed } from "../src/modules/users/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
@@ -82,10 +84,16 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
   };
   /** Every request that left for OpenAI, whatever asked for it. */
   let left: { url: string; body: string }[] = [];
-  const openAi: typeof fetch = (input, init) => {
+  /** What happens while OpenAI has a photo, and then fails to answer: an outage. Null: it answers. */
+  let whileItHasIt: (() => Promise<void>) | null = null;
+  const openAi: typeof fetch = async (input, init) => {
     const to = input instanceof Request ? input.url : String(input);
     left.push({ url: to, body: typeof init?.body === "string" ? init.body : "" });
-    return Promise.resolve(
+    if (whileItHasIt !== null) {
+      await whileItHasIt();
+      return new Response("upstream error", { status: 500 });
+    }
+    return await Promise.resolve(
       to.endsWith("/moderations")
         ? Response.json({ id: "modr-1", model: "omni-moderation-latest", results: [{ flagged: false, categories: { sexual: false }, category_scores: { sexual: 0.0001, violence: 0.00001 }, category_applied_input_types: { sexual: ["image"], violence: ["image"] } }] })
         : // An answer nothing can be read from: what is tested here is whether the photo left, not what came back.
@@ -94,6 +102,7 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
   };
   beforeEach(() => {
     left = [];
+    whileItHasIt = null;
   });
 
   const people = () => sql`SELECT id FROM users WHERE email LIKE 'aiph-t-%@example.com'`;
@@ -141,8 +150,12 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
     return person;
   };
 
-  const agree = (who: Person, use: AiPhotoUse) => inject("PUT", AI_PHOTOS_PATH, who.cookies, { use, allowed: true, wordingVersion: AI_PHOTOS_VERSION, appVersion: APP });
+  const agree = (who: Person, use: AiPhotoUse) => inject("PUT", AI_PHOTOS_PATH, who.cookies, { use, allowed: true, wordingVersion: AI_PHOTOS_VERSION.photo, appVersion: APP });
   const turnOff = (who: Person, use: AiPhotoUse) => inject("PUT", AI_PHOTOS_PATH, who.cookies, { use, allowed: false, appVersion: APP });
+  /** Turned off at the database, as the server's own step leaves it: for the moments between two of a request's own steps. */
+  const offNow = async (who: Person): Promise<void> => {
+    await sql`UPDATE users SET ai_food_photos_allowed = false, ai_community_photos_allowed = false WHERE id = ${who.userId}`;
+  };
   const agreeBoth = async (who: Person) => {
     expect((await agree(who, "food")).statusCode).toBe(200);
     expect((await agree(who, "community")).json()).toEqual({ food: true, community: true });
@@ -247,6 +260,82 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
       }
     });
 
+    it("turned off while OpenAI has it: no second try is made, for their own photo or a post's, and nothing is kept", { timeout: T }, async () => {
+      const gym = await makeGym("Mid Check");
+      const tom = await member(gym, "Tom Baker");
+      const sends: [string, number, () => ReturnType<typeof inject>][] = [
+        ["their own photo", 1, () => inject("PUT", MY_PICTURE_PATH, tom.cookies, { pictureKey: randomUUID(), contentBase64: FACE })],
+        ["their own, asked of the staff", 1, () => inject("PUT", MY_PICTURE_PATH, tom.cookies, { pictureKey: randomUUID(), contentBase64: FACE, askStaff: true })],
+        ["a post's two", 2, () => inject("POST", `/v1/orgs/${gym.id}/posts/mine`, tom.cookies, { postKey: randomUUID(), body: "Leg day", photos: [PHONE_PHOTO, PHONE_PHOTO] })],
+      ];
+      for (const [what, photos, sendIt] of sends) {
+        await agreeBoth(tom);
+        left = [];
+        whileItHasIt = async () => { await offNow(tom); };
+        const res = await sendIt();
+        whileItHasIt = null;
+        expect(res.statusCode, `${what}: ${res.body}`).toBe(403);
+        expect(res.json(), what).toMatchObject({ error: AI_PHOTOS_NOT_AGREED });
+        // The first try of each, sent while they agreed, and no more.
+        expect(left.length, what).toBe(photos);
+      }
+      expect(await sql`SELECT 1 FROM user_pictures WHERE user_id = ${tom.userId}`).toHaveLength(0);
+      expect(await sql`SELECT 1 FROM gym_posts WHERE gym_id = ${gym.id}`).toHaveLength(0);
+    });
+
+    it("turned off as a scan is on its way through: a meal and a label are not sent, and the scan, or the free try, is given back", { timeout: T }, async () => {
+      const gym = await makeGym("Mid Scan");
+      const tom = await member(gym, "Tom Baker");
+      const scan = (path: string, more: object = {}) => inject("POST", path, tom.cookies, { imageBase64: MEAL_PHOTO, mimeType: "image/jpeg", ...more });
+      const incrWithTtl = redis.incrWithTtl.bind(redis);
+      const take = redis.take.bind(redis);
+      try {
+        for (const path of ["/v1/nutrition/analyze-photo", "/v1/nutrition/labels/read"]) {
+          await agreeBoth(tom);
+          const before = await scansLeft(tom);
+          // As the scan is counted, which is after the permission was first read and before the photo goes.
+          redis.incrWithTtl = async (key, seconds) => {
+            if (key.includes("meal_scan")) await offNow(tom);
+            return await incrWithTtl(key, seconds);
+          };
+          const res = await scan(path);
+          redis.incrWithTtl = incrWithTtl;
+          expect(res.statusCode, `${path}: ${res.body}`).toBe(403);
+          expect(res.json(), path).toMatchObject({ error: AI_PHOTOS_NOT_AGREED });
+          expect(left, path).toEqual([]);
+          expect(await scansLeft(tom), path).toBe(before);
+        }
+        // A free try, taken from the person before the photo goes, comes back as a new one that works.
+        await agree(tom, "food");
+        const { retakeToken } = (await scan("/v1/nutrition/analyze-photo")).json<{ retakeToken: string }>();
+        left = [];
+        redis.take = async (key) => {
+          await offNow(tom);
+          return await take(key);
+        };
+        const res = await scan("/v1/nutrition/analyze-photo", { retakeToken });
+        redis.take = take;
+        expect(res.statusCode, res.body).toBe(403);
+        expect(left).toEqual([]);
+        const again = res.json<{ retakeToken: string }>().retakeToken;
+        expect(again).not.toBe(retakeToken);
+        await agree(tom, "food");
+        expect((await scan("/v1/nutrition/analyze-photo", { retakeToken: again })).json()).not.toMatchObject({ error: "invalid_retake" });
+        expect(left).toHaveLength(1);
+      } finally {
+        redis.incrWithTtl = incrWithTtl;
+        redis.take = take;
+      }
+    });
+
+    it("an account that is deleted agrees to nothing, whatever it said before", { timeout: T }, async () => {
+      const tom = await signedIn("Tom Baker");
+      await agreeBoth(tom);
+      expect(await aiPhotosAllowed(sql, tom.userId)).toEqual({ food: true, community: true });
+      await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${tom.userId}`;
+      expect(await aiPhotosAllowed(sql, tom.userId)).toEqual({ food: false, community: false });
+    });
+
     it("one person's yes is theirs alone, at the same business and in the same house", { timeout: T }, async () => {
       const gym = await makeGym("Two People");
       const tom = await member(gym, "Tom Baker");
@@ -302,8 +391,8 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
       expect(await logOf(tom)).toEqual([]);
       const thrice = await Promise.all([agree(tom, "food"), agree(tom, "food"), agree(tom, "food")]);
       expect(thrice.map((r) => r.json<typeof food>())).toEqual([food, food, food]);
-      const yes = { purpose: "ai_food", wording_version: AI_PHOTOS_VERSION, wording: "Photos are shared with OpenAI for food recognition.", app_version: APP };
-      const no = { purpose: "ai_food_off", wording_version: AI_PHOTOS_VERSION, wording: AI_PHOTOS_OFF_WORDING.food, app_version: APP };
+      const yes = { purpose: "ai_food", wording_version: AI_PHOTOS_VERSION.photo, wording: "Photos are shared with OpenAI for food recognition.", app_version: APP };
+      const no = { purpose: "ai_food_off", wording_version: AI_PHOTOS_VERSION.photo, wording: AI_PHOTOS_OFF_WORDING.food, app_version: APP };
       expect(await logOf(tom)).toEqual([yes]);
       await turnOff(tom, "food");
       await turnOff(tom, "food");
@@ -311,16 +400,22 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
       const [, last] = await Promise.all([agree(tom, "food"), agree(tom, "community")]);
       expect(last.statusCode).toBe(200);
       expect((await inject("GET", AI_PHOTOS_PATH, tom.cookies)).json()).toEqual({ food: true, community: true });
-      const theirs = { purpose: "ai_community", wording_version: AI_PHOTOS_VERSION, wording: "Photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.", app_version: APP };
+      const theirs = { purpose: "ai_community", wording_version: AI_PHOTOS_VERSION.photo, wording: "Photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.", app_version: APP };
       const log = await logOf(tom);
       expect(log.slice(0, 2)).toEqual([yes, no]);
       expect(log.slice(2)).toEqual(expect.arrayContaining([yes, theirs]));
       expect(log).toHaveLength(4);
-      // The words on the screen are the words on the record.
-      for (const use of ["food", "community"] as const) expect(AI_PHOTOS_WORDS.ask[use]).toBe(AI_PHOTOS_WORDINGS[use][AI_PHOTOS_VERSION]);
+      // The words on the screen are the words on the record: under a photo, and beside Settings' switch while it is off.
+      for (const use of ["food", "community"] as const) {
+        expect(AI_PHOTOS_WORDS.ask[use]).toBe(AI_PHOTOS_WORDINGS[use][AI_PHOTOS_VERSION.photo]);
+        expect(AI_PHOTOS_WORDS.setting[use].off).toBe(`Off. ${AI_PHOTOS_WORDINGS[use][AI_PHOTOS_VERSION.settings] ?? ""}`);
+      }
+      await turnOff(tom, "food");
+      expect((await inject("PUT", AI_PHOTOS_PATH, tom.cookies, { use: "food", allowed: true, wordingVersion: AI_PHOTOS_VERSION.settings, appVersion: APP })).statusCode).toBe(200);
+      expect((await logOf(tom)).at(-1)).toMatchObject({ purpose: "ai_food", wording_version: "v2", wording: "When on, photos are shared with OpenAI for food recognition." });
       // The person's own list, and their download, read it back.
       const list = consentListResponseSchema.parse((await inject("GET", "/v1/users/me/consents", tom.cookies)).json());
-      expect(list.consents.map((c) => c.purpose).sort()).toEqual(["ai_community", "ai_food", "ai_food", "ai_food_off"]);
+      expect(list.consents.map((c) => c.purpose).sort()).toEqual(["ai_community", "ai_food", "ai_food", "ai_food", "ai_food_off", "ai_food_off"]);
       const file = (await inject("GET", "/v1/users/me/export", tom.cookies)).json<{ data: { users?: unknown; user?: unknown } }>();
       expect(JSON.stringify(file)).toContain('"ai_food_photos_allowed":true,"ai_community_photos_allowed":true');
     });
@@ -349,11 +444,13 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
     });
   });
 
-  it("the one-time look at photos added before the check knows whose may be sent", { timeout: T }, async () => {
+  it("the one-time look at photos added before the check sends only those whose person agrees as each is about to go", { timeout: T }, async () => {
+    // The photos the tests above left, whose people may have agreed.
+    await sql`DELETE FROM user_pictures WHERE user_id IN (${people()})`;
+    await sql`DELETE FROM gym_posts WHERE gym_id IN (${gyms()})`;
     const gym = await makeGym("Old Photos");
-    const tom = await member(gym, "Tom Baker");
-    const sam = await member(gym, "Sam Walker");
-    for (const who of [tom, sam]) {
+    const [tom, sam, dee] = [await member(gym, "Tom Baker"), await member(gym, "Sam Walker"), await member(gym, "Dee Gone")];
+    for (const who of [tom, sam, dee]) {
       await agreeBoth(who);
       expect((await inject("PUT", MY_PICTURE_PATH, who.cookies, { pictureKey: randomUUID(), contentBase64: FACE })).statusCode).toBe(200);
       expect((await inject("POST", `/v1/orgs/${gym.id}/posts/mine`, who.cookies, { postKey: randomUUID(), body: "", photos: [PHONE_PHOTO] })).statusCode).toBe(201);
@@ -361,13 +458,37 @@ d("no photo goes to OpenAI unless its person agreed (real Postgres, real disk, r
     await turnOff(tom, "community");
     // Food's yes says nothing of who may be looked at.
     await turnOff(sam, "food");
-    const mine = (await photosNotAsked(sql)).filter((p) => p.storageKey.includes(gym.id) || p.storageKey.includes(tom.userId) || p.storageKey.includes(sam.userId));
-    expect(mine).toHaveLength(4);
-    const posts = new Map((await sql<{ id: string; author_user_id: string }[]>`SELECT id, author_user_id FROM gym_posts WHERE gym_id = ${gym.id}`).map((p) => [p.id, p.author_user_id]));
-    for (const photo of mine) {
-      const post = [...posts].find(([id]) => photo.where.includes(id));
-      const whose = post === undefined ? (photo.where.includes(tom.userId) ? tom.userId : sam.userId) : post[1];
-      expect(photo.agreed, photo.where).toBe(whose === sam.userId);
-    }
+    // An account deleted and not yet purged: its photos are still kept, and are nobody's to send.
+    await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${dee.userId}`;
+    const posts = new Map((await sql<{ id: string; author_user_id: string }[]>`SELECT id, author_user_id FROM gym_posts WHERE gym_id = ${gym.id}`).map((p) => [p.author_user_id, p.id]));
+    const both = (who: Person) => [`not agreed: a photo on post ${posts.get(who.userId) ?? "?"} at business ${gym.id}`, `not agreed: the own photo of person ${who.userId}`];
+    const look = async (): Promise<string[]> => {
+      left = [];
+      const named: string[] = [];
+      // Every photo on this database is listed; only this test's are in its folder, so no other suite's is sent.
+      await checkOldPhotos({
+        sql,
+        photos: createDiskPhotoStore(folder),
+        check: createOpenAiPhotoCheck("sk-test", { redis, log: { warn: () => undefined, error: () => undefined }, reportError: () => undefined }, openAi),
+        name: (line) => named.push(line),
+      });
+      return named.filter((line) => [gym.id, tom.userId, sam.userId, dee.userId].some((id) => line.includes(id))).sort();
+    };
+    expect(await look()).toEqual([...both(tom), ...both(dee)].sort());
+    expect(left).toHaveLength(2);
+
+    // Sam turns it off while the first is being looked at: that one is not tried again, and the next never goes.
+    whileItHasIt = async () => { await offNow(sam); };
+    expect(await look()).toEqual([...both(tom), ...both(dee), ...both(sam)].sort());
+    expect(left).toHaveLength(1);
+  });
+
+  it("turning it off is never refused, however often it was turned on (round one, L1)", { timeout: T }, async () => {
+    const tom = await signedIn("Tom Baker");
+    const codes: number[] = [];
+    for (let i = 0; i < 31; i++) codes.push((await agree(tom, "food")).statusCode);
+    expect(codes.slice(0, 30).every((code) => code === 200)).toBe(true);
+    expect(codes[30]).toBe(429);
+    expect((await turnOff(tom, "food")).json()).toEqual({ food: false, community: false });
   });
 });

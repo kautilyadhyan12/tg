@@ -376,7 +376,8 @@ export function registerUserRoutes(
   });
 
   // AI Photo Analysis (41n): the person's own answer, read before a photo is sent and changed by nobody else. Each change
-  // adds to the consent log, so it has a ceiling of its own.
+  // adds to the consent log, so a yes has a ceiling of its own. Turning it off is never refused (round one, L1): it writes
+  // only after a yes, so the ceiling on those holds it too.
   const aiPhotosLimit = createDualRateLimit({
     name: "ai_photos",
     max: 30,
@@ -386,7 +387,12 @@ export function registerUserRoutes(
     redis: deps.redis,
   });
   app.get(AI_PHOTOS_PATH, { preHandler: [app.authenticate] }, async (req, reply) => reply.status(200).send(await service.aiPhotos(usersDeps, authedUserId(req))));
-  app.put(AI_PHOTOS_PATH, { preHandler: [app.authenticate, aiPhotosLimit] }, async (req, reply) => {
+  const limitYes = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    const off = setAiPhotosRequestSchema.safeParse(req.body);
+    if (off.success && !off.data.allowed) return;
+    await aiPhotosLimit(req, reply);
+  };
+  app.put(AI_PHOTOS_PATH, { preHandler: [app.authenticate, limitYes] }, async (req, reply) => {
     const body = parseBody(setAiPhotosRequestSchema, req, reply);
     if (body === null) return;
     return reply.status(200).send(await service.setAiPhotos(usersDeps, authedUserId(req), body));

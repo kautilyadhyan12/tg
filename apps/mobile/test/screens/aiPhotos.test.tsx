@@ -7,11 +7,13 @@ import { act, configure, fireEvent, render, screen, waitFor, within } from "@tes
 import { Directory, Paths } from "expo-file-system";
 import { AI_PHOTOS_NOT_AGREED, AI_PHOTOS_PATH, AI_PHOTOS_WORDS, MY_PICTURE_PATH, gymPostsResponseSchema, leaderboardProfileResponseSchema, personGymPostsResponseSchema, personPicturesPath, type AiPhotoUse } from "@app/shared";
 import { App } from "../../src/App";
+import { knownAiPhotos, mayShareAiPhotos } from "../../src/screens/aiPhotos";
+import type { Session } from "../../src/session/session";
 import { RAVI, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
 
-const { camera } = jest.requireMock<{ camera: { permission: object; afterAsk: object; asked: number; pictures: number; fails: boolean } }>("expo-camera");
+const { camera } = jest.requireMock<{ camera: { permission: object; afterAsk: object; asked: number; pictures: number; fails: boolean; box: Promise<void> | null } }>("expo-camera");
 const { picker } = jest.requireMock<{ picker: { next: object; opened: number } }>("expo-image-picker");
-const { drawing } = jest.requireMock<{ drawing: { base64: string; fails: boolean; queue?: unknown[] } }>("expo-image-manipulator");
+const { drawing } = jest.requireMock<{ drawing: { base64: string; fails: boolean; held: Promise<void> | null } }>("expo-image-manipulator");
 const realPhoto = (name: string) => readFileSync(join(__dirname, "../../../api/test/fixtures/photos", name)).toString("base64");
 
 configure({ defaultIncludeHiddenElements: true });
@@ -33,13 +35,14 @@ const feed = gymPostsResponseSchema.parse({ gymId: IRON.id, gymName: IRON.name, 
 
 /** The server: the person's two answers, and each photo refused without its own. `also`: more routes, or others in their place. */
 function serverOf(allowed: boolean, also: Record<string, Route> = {}) {
-  const held = { food: allowed, community: allowed, lost: false };
+  const held: { food: boolean; community: boolean; lost: boolean; saving: Promise<void> | null } = { food: allowed, community: allowed, lost: false, saving: null };
   const needsYes = (use: AiPhotoUse, answer: Route): Route => (body, search) => (held[use] ? answer(body, search) : refusal(403, AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS.updateApp));
   const server = fakeServer({
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
     "/v1/orgs/mine": ok({ orgs: [{ ...IRON, city: null, orgType: "gym", clockFormat: "12h", slug: "iron-house", timezone: "UTC", locale: "en", currencyDisplay: "INR", status: "active", staffRole: null, isMember: true, joinedAt: "2026-10-01T00:00:00.000Z" }], formerOrgs: [] }),
-    [AI_PHOTOS_PATH]: (body) => {
+    [AI_PHOTOS_PATH]: async (body) => {
       if (held.lost) return lost();
+      if (body !== undefined && held.saving !== null) await held.saving;
       if (body !== undefined) {
         const { use, allowed: said } = body as { use: AiPhotoUse; allowed: boolean };
         held[use] = said;
@@ -91,6 +94,22 @@ const asked = () => screen.findByTestId("ai-photos-ask");
 const notAsked = () => {
   expect(screen.queryByTestId("ai-photos-ask")).toBeNull();
 };
+/** A thing under way, and what lets it end. */
+function waiting(): { until: Promise<void>; go: () => Promise<void> } {
+  let end = (): void => undefined;
+  const until = new Promise<void>((resolve) => {
+    end = resolve;
+  });
+  return {
+    until,
+    go: async () => {
+      await act(async () => {
+        end();
+        await until;
+      });
+    },
+  };
+}
 /** Everything the phone had under way has settled. */
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
 
@@ -101,6 +120,8 @@ beforeEach(() => {
   camera.asked = 0;
   camera.pictures = 0;
   camera.fails = false;
+  camera.box = null;
+  drawing.held = null;
   picker.next = { canceled: false, assets: [{ uri: "file:///gallery/one.jpg", width: 3000, height: 4000 }] };
   picker.opened = 0;
   drawing.fails = false;
@@ -300,6 +321,156 @@ describe("the answer the phone does not have, or no longer has", () => {
     expect(camera.pictures).toBe(1);
   });
 
+  it("turned off on another phone, a label, a post and their own photo are asked about again, each under itself; nobody is told to update the app", async () => {
+    const server = serverOf(true, { "/v1/users/me/leaderboard": ok({ hidden: false, hideMe: false, under18: false }) });
+    await openScanner(server);
+    await settle();
+    server.held.food = false;
+    await fireEvent.press(await screen.findByRole("radio", { name: "Label" }));
+    await press("Take photo");
+    expect(within(await asked()).getByText(FOOD_ASK)).toBeTruthy();
+    await press("Cancel");
+    await press("Close");
+
+    // The Food page has tabs of its own, so this one is found by its name.
+    await fireEvent.press(await screen.findByRole("tab", { name: "Gym" }));
+    await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
+    const writeAndPost = async () => {
+      await press("Write a post");
+      await press("Add photos");
+      await screen.findByTestId("draft-photo-1");
+      await press("Post");
+    };
+    // Up at once, on the yes this phone then knows.
+    await writeAndPost();
+    expect(await screen.findByText("Your post is up.")).toBeTruthy();
+    server.held.community = false;
+    await writeAndPost();
+    expect(within(await asked()).getByText(COMMUNITY_ASK)).toBeTruthy();
+    expect(screen.queryByText(AI_PHOTOS_WORDS.updateApp)).toBeNull();
+    await press("Agree & Post");
+    await waitFor(() => {
+      expect(server.photos().filter((a) => a.path === ADD_POST)).toHaveLength(3);
+    });
+    notAsked();
+
+    server.held.community = false;
+    await fireEvent.press(await screen.findByLabelText("See Ravi K.'s profile"));
+    await fireEvent.press(await within(await screen.findByTestId("person-profile")).findByLabelText("Edit profile"));
+    await fireEvent.press(await screen.findByLabelText("Add a photo"));
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    await screen.findByTestId("edit-picture");
+    await fireEvent.press(within(screen.getByTestId("edit-profile")).getByLabelText("Save"));
+    expect(within(await asked()).getByText(COMMUNITY_ASK)).toBeTruthy();
+    expect(screen.queryByText(AI_PHOTOS_WORDS.updateApp)).toBeNull();
+    await press("Agree & Save");
+    await waitFor(() => {
+      expect(server.photos().filter((a) => a.path === MY_PICTURE_PATH)).toHaveLength(2);
+    });
+  });
+
+  it("agreed on another phone since this one last heard: nothing is asked again (round one, L4)", async () => {
+    const server = serverOf(false);
+    await openScanner(server);
+    await settle();
+    server.held.food = true;
+    await press("Take photo");
+    await waitFor(() => {
+      expect(server.photos()).toHaveLength(1);
+    });
+    notAsked();
+  });
+
+  it("is one person's alone on a shared phone, and an older answer that arrives late never replaces a newer one", async () => {
+    const replies: ((now: { food: boolean; community: boolean }) => void)[] = [];
+    const session = { signedIn: () => new Promise((resolve) => { replies.push((data) => { resolve({ kind: "ok", data }); }); }) } as unknown as Session;
+    const ravi = mayShareAiPhotos(session, "ravi", "food");
+    replies[0]?.({ food: true, community: true });
+    expect(await ravi).toBe("yes");
+    expect(knownAiPhotos(session, "ravi", "food")).toBe(true);
+    // Whoever signs in next on it: not known, and the server is asked.
+    expect(knownAiPhotos(session, "maya", "food")).toBeNull();
+    const maya = mayShareAiPhotos(session, "maya", "food");
+    expect(replies).toHaveLength(2);
+    const newer = mayShareAiPhotos(session, "maya", "food");
+    replies[2]?.({ food: true, community: false });
+    expect(await newer).toBe("yes");
+    replies[1]?.({ food: false, community: false });
+    expect(await maya).toBe("yes");
+    expect(knownAiPhotos(session, "maya", "food")).toBe(true);
+  });
+
+  it("while a yes is saved the page is held still: what is on it is what goes, and nothing typed is lost (round one, H3)", async () => {
+    const server = serverOf(false, { "/v1/users/me/leaderboard": ok({ hidden: false, hideMe: false, under18: false }) });
+    await openApp(server);
+    await tabAt(3);
+    await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
+    await press("Write a post");
+    await fireEvent.changeText(await screen.findByLabelText("Your post"), "Leg day, new best of 140 kg");
+    await press("Add photos");
+    await screen.findByTestId("draft-photo-1");
+    await press("Post");
+    await asked();
+    // Words can still be changed while it is only asked.
+    await fireEvent.changeText(screen.getByLabelText("Your post"), "Leg day, new best of 142 kg");
+    const save = waiting();
+    server.held.saving = save.until;
+    await press("Agree & Post");
+    expect(screen.getByLabelText("Your post").props.editable).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText("Your post"), "typed too late");
+    await press("Close");
+    expect(screen.getByLabelText("Your post").props.value).toBe("Leg day, new best of 142 kg");
+    await save.go();
+    server.held.saving = null;
+    await waitFor(() => {
+      expect(server.photos()).toHaveLength(1);
+    });
+    expect((server.photos()[0]?.body as { body: string }).body).toBe("Leg day, new best of 142 kg");
+
+    // The profile's name and photo, the same.
+    server.held.community = false;
+    await fireEvent.press(await screen.findByLabelText("See Ravi K.'s profile"));
+    await fireEvent.press(await within(await screen.findByTestId("person-profile")).findByLabelText("Edit profile"));
+    await fireEvent.press(await screen.findByLabelText("Add a photo"));
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    await screen.findByTestId("edit-picture");
+    await fireEvent.press(within(screen.getByTestId("edit-profile")).getByLabelText("Save"));
+    await asked();
+    const again = waiting();
+    server.held.saving = again.until;
+    await press("Agree & Save");
+    expect(screen.getByLabelText("Name").props.editable).toBe(false);
+    expect(screen.getByLabelText("Change photo").props.accessibilityState).toMatchObject({ disabled: true });
+    await again.go();
+    await waitFor(() => {
+      expect(server.asked.filter((a) => a.path === MY_PICTURE_PATH && a.method === "PUT").length).toBeGreaterThan(1);
+    });
+  });
+
+  it("a post waits for a photo still being added before it can be agreed to (round one, L6)", async () => {
+    const server = serverOf(false);
+    await openApp(server);
+    await tabAt(3);
+    await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
+    await press("Write a post");
+    await press("Add photos");
+    await screen.findByTestId("draft-photo-1");
+    await press("Post");
+    await asked();
+    const draws = waiting();
+    drawing.held = draws.until;
+    await press("Add photos");
+    expect(await screen.findByRole("button", { name: "Adding…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Agree & Post" })).toBeDisabled();
+    await draws.go();
+    await screen.findByTestId("draft-photo-2");
+    expect(screen.getByRole("button", { name: "Agree & Post" })).toBeEnabled();
+    await press("Agree & Post");
+    await waitFor(() => {
+      expect((server.photos()[0]?.body as { photos: unknown[] } | undefined)?.photos).toHaveLength(2);
+    });
+  });
+
   it("no connection: Agree says so under the photo and sends nothing; pressed again when it is back, it goes on", async () => {
     const server = serverOf(false);
     await openScanner(server);
@@ -346,7 +517,8 @@ describe("Settings", () => {
       expect(screen.getByText(AI_PHOTOS_WORDS.setting[use].on)).toBeTruthy();
     }
     await flip("food", false);
-    expect(await screen.findByText(AI_PHOTOS_WORDS.off)).toBeTruthy();
+    // What turning it on would agree to is there to read before it is pressed (round one, H2).
+    expect(await screen.findByText("Off. When on, photos are shared with OpenAI for food recognition.")).toBeTruthy();
     expect(screen.getByTestId("switch-ai-food").props.value).toBe(false);
     expect(screen.getByTestId("switch-ai-community").props.value).toBe(true);
     expect(server.answers()).toEqual([{ use: "food", allowed: false, appVersion: YES.appVersion }]);
@@ -358,6 +530,15 @@ describe("Settings", () => {
     await asked();
     await settle();
     expect(server.photos()).toEqual([]);
+  });
+
+  it("a yes given here is kept in the words that stood beside the switch, not those under a photo", async () => {
+    const server = serverOf(false);
+    await openSettings(server);
+    expect(screen.getByText("Off. When on, photos are shared with OpenAI for content moderation. Nudity and offensive content are not allowed.")).toBeTruthy();
+    await flip("community", true);
+    expect(await screen.findByText(AI_PHOTOS_WORDS.setting.community.on)).toBeTruthy();
+    expect(server.answers()).toEqual([{ ...COMMUNITY_YES, wordingVersion: "v2" }]);
   });
 
   it("a change that did not reach the server is not shown as made", async () => {
@@ -373,12 +554,38 @@ describe("Settings", () => {
 describe("the phone's own camera question (Kd, 2026-12-30)", () => {
   it("is asked as the camera opens, with no page of ours before it, and the first photo is then asked about once", async () => {
     camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    const box = waiting();
+    camera.box = box.until;
     const server = serverOf(false);
     await openScanner(server);
-    expect(await screen.findByTestId("camera-view")).toBeTruthy();
-    expect(camera.asked).toBe(1);
+    await waitFor(() => {
+      expect(camera.asked).toBe(1);
+    });
+    // While the phone's box is up nothing of ours is behind it.
     expect(screen.queryByText("Allow camera access")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Allow camera" })).toBeNull();
+    await box.go();
+    expect(await screen.findByTestId("camera-view")).toBeTruthy();
     await press("Take photo");
     await asked();
+  });
+
+  it("after a no it is not asked again by itself in the same opening, whatever photo is picked meanwhile; the next opening asks (round one, L3)", async () => {
+    camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    camera.afterAsk = { granted: false, canAskAgain: true, status: "denied", expires: "never" };
+    const server = serverOf(false);
+    await openScanner(server);
+    expect(await screen.findByText("Allow camera access")).toBeTruthy();
+    await press("Choose from gallery");
+    await asked();
+    await press("Cancel");
+    expect(await screen.findByText("Allow camera access")).toBeTruthy();
+    await settle();
+    expect(camera.asked).toBe(1);
+    await press("Close");
+    await press("Scan food");
+    await waitFor(() => {
+      expect(camera.asked).toBe(2);
+    });
   });
 });

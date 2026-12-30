@@ -10,10 +10,9 @@
 // It prints ids only: no name, no address, no photo. It ends with 1 where a photo was refused or could not be checked.
 import postgres from "postgres";
 import { z } from "zod";
-import { cleanPhoto } from "@app/shared";
 import { createDiskPhotoStore } from "../gymPage/photoStore.js";
 import { createOpenAiPhotoCheck } from "./openai.adapter.js";
-import { photosNotAsked } from "./repo.js";
+import { checkOldPhotos } from "./oldPhotos.js";
 
 const env = z.object({ DATABASE_URL: z.string().min(1), PHOTO_DIR: z.string().min(1), OPENAI_API_KEY: z.string().min(1) }).safeParse(process.env);
 if (!env.success) {
@@ -26,15 +25,16 @@ const say = (data: object, message: string): void => {
 const sql = postgres(env.data.DATABASE_URL, { prepare: false, max: 1 });
 const store = createDiskPhotoStore(env.data.PHOTO_DIR);
 const check = createOpenAiPhotoCheck(env.data.OPENAI_API_KEY, { redis: { setNx: () => Promise.resolve(false) }, log: { warn: say, error: say }, reportError: () => undefined });
-const counts = new Map<string, number>();
+let counts = new Map<string, number>();
 try {
-  for (const photo of await photosNotAsked(sql)) {
-    const bytes = await store.get(photo.storageKey);
-    const solid = bytes === null ? null : cleanPhoto(bytes, { solid: true });
-    const answer = !photo.agreed ? "not agreed" : solid === null ? "no file" : !solid.ok ? "see-through or damaged" : await check.check({ bytes: solid.bytes, contentType: solid.type });
-    counts.set(answer, (counts.get(answer) ?? 0) + 1);
-    if (answer !== "fine") console.log(`${answer}: ${photo.where}`);
-  }
+  counts = await checkOldPhotos({
+    sql,
+    photos: store,
+    check,
+    name: (line) => {
+      console.log(line);
+    },
+  });
 } finally {
   await sql.end({ timeout: 5 });
 }

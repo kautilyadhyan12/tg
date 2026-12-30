@@ -32,10 +32,11 @@ export async function ownLivePlan(sql: Sql, userId: string): Promise<OwnPlanRow 
 }
 
 /** The businesses whose live plan gives this person the app: the same two joins the entitlements read
- *  (`entitlements/repo.ts` `getCandidates`), so what Settings says is what the person gets. `on_trial`: on no plan it pays for. */
-export async function businessesGiving(sql: Sql, userId: string): Promise<{ id: string; name: string; on_trial: boolean }[]> {
-  return await sql<{ id: string; name: string; on_trial: boolean }[]>`
-    SELECT g.id, g.name, bool_and(s.status = 'trialing') AS on_trial
+ *  (`entitlements/repo.ts` `getCandidates`), so what Settings says is what the person gets. `may_end`: on its free trial,
+ *  cancelled and running out, or with a payment not taken. */
+export async function businessesGiving(sql: Sql, userId: string): Promise<{ id: string; name: string; may_end: boolean }[]> {
+  return await sql<{ id: string; name: string; may_end: boolean }[]>`
+    SELECT g.id, g.name, bool_and(s.status <> 'active' OR s.cancel_at_period_end) AS may_end
     FROM gym_members m
     JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')

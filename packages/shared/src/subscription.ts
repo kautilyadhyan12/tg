@@ -36,10 +36,10 @@ export const subscriptionViewSchema = z
   .object({
     /** The person's own live plan; null when they have none. */
     own: ownSubscriptionSchema.nullable(),
-    /** The businesses whose live plan gives this person the app, by name. `onTrial`: the business is on its free trial, which
-     *  may end, so nobody is told to rely on it in place of their own plan. Sent only beside an own plan (41n), so a phone built
+    /** The businesses whose live plan gives this person the app, by name. `mayEnd`: the business is on its free trial, has
+     *  cancelled, or has a payment not taken, so nobody is told to rely on it in place of their own plan. Sent only beside an own plan (41n), so a phone built
      *  before it, on which nobody could buy one yet, reads the answer as it did. */
-    businesses: z.array(z.object({ id: z.uuid(), name: z.string().min(1).max(200), onTrial: z.literal(true).optional() }).strict()).max(50),
+    businesses: z.array(z.object({ id: z.uuid(), name: z.string().min(1).max(200), mayEnd: z.literal(true).optional() }).strict()).max(50),
   })
   .strict();
 export type SubscriptionView = z.infer<typeof subscriptionViewSchema>;

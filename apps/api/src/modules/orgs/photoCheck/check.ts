@@ -15,11 +15,12 @@ export interface PhotoToCheck {
 }
 
 /** `refused`: it is very sure the photo shows nudity. `unreadable`: it could not open this photo. `unavailable`: it could
- *  not be asked, or what it said could not be read. */
-export type PhotoAnswer = "fine" | "refused" | "unreadable" | "unavailable";
+ *  not be asked, or what it said could not be read. `not_agreed`: its person does not agree to it being sent, and it was not. */
+export type PhotoAnswer = "fine" | "refused" | "unreadable" | "unavailable" | "not_agreed";
 
 export interface PhotoCheck {
-  check(photo: PhotoToCheck): Promise<PhotoAnswer>;
+  /** `mayStill`: whether its person agrees now, asked before every time the photo leaves, a second try too (41n, round one H1). */
+  check(photo: PhotoToCheck, mayStill: () => Promise<boolean>): Promise<PhotoAnswer>;
 }
 
 export interface CheckDeps {
@@ -38,7 +39,9 @@ const DAY_SECONDS = 24 * 60 * 60;
  *  asked about, so that many sent at once are held to the day's too. */
 async function ask({ sql, photoCheck, redis }: CheckDeps, userId: string, photos: readonly PhotoToCheck[]): Promise<PhotoAnswer[]> {
   if (photos.length === 0) return [];
-  if (!(await aiPhotosAllowed(sql, userId)).community) throw new OrgsError(403, AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS.updateApp);
+  const notAgreed = (): OrgsError => new OrgsError(403, AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS.updateApp);
+  const mayStill = async (): Promise<boolean> => (await aiPhotosAllowed(sql, userId)).community;
+  if (!(await mayStill())) throw notAgreed();
   const key = `photo-check-refused:${userId}`;
   const giveBack = async (n: number): Promise<void> => {
     for (let i = 0; i < n; i++) await redis.decrIfPositive(key);
@@ -49,8 +52,10 @@ async function ask({ sql, photoCheck, redis }: CheckDeps, userId: string, photos
     await giveBack(photos.length);
     throw new OrgsError(429, PHOTOS_DAY_FULL, PHOTO_CHECK_WORDS.day_full);
   }
-  const answers = await Promise.all(photos.map((photo) => photoCheck.check(photo)));
-  await giveBack(answers.filter((answer) => answer === "fine" || answer === "unavailable").length);
+  const answers = await Promise.all(photos.map((photo) => photoCheck.check(photo, mayStill)));
+  await giveBack(answers.filter((answer) => answer === "fine" || answer === "unavailable" || answer === "not_agreed").length);
+  // Turned off while the photos were being checked: none of them is kept.
+  if (answers.includes("not_agreed")) throw notAgreed();
   return answers;
 }
 

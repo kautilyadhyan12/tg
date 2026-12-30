@@ -398,7 +398,7 @@ never writes entitlements (Part 5 §10).
 
 **As built (ROADMAP Stage 5 21e-ii, 2026-12-13; `apps/mobile/src/purchases`, `src/screens/pro`, `apps/api/src/modules/subscription`).**
 Settings' **Subscription** part (under the person's name) reads `GET /v1/subscription`: Free with See KWAZO Pro; KWAZO Pro
-Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); a member of a business only "Included with {business}", never set against KWAZO Pro; somebody with a renewing plan of their own at a business that pays also reads "{business} includes KWAZO for its members. Your own plan renews until you cancel it." (41n). The KWAZO Pro page lists
+Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); a member of a business only "Included with {business}", never set against KWAZO Pro; somebody with a renewing plan of their own at a business whose own plan is not ending also reads "{business} includes KWAZO for its members. Your own plan renews until you cancel it." (41n). The KWAZO Pro page lists
 Kd's seven lines, Monthly and Yearly (the store's own prices; nothing picked until one is tapped), Continue through Google
 Play's box and Restore purchases, on one screen. RevenueCat's package (react-native-purchases 11.1.0) is started only for
 a person who opened the page on that phone, by their store id (21e-v: a random one the server makes for RevenueCat alone,
@@ -448,8 +448,8 @@ the phone, and under it stand what it is shared for, the button that agrees and 
 Two uses, each with its own sentence and its own yes, asked once (Kd, 2026-12-31): a meal or a label, "Photos are shared with
 OpenAI for food recognition.", Agree & Analyse; their own photo or a post's, "Photos are shared with OpenAI for content
 moderation. Nudity and offensive content are not allowed.", Agree & Save or Agree & Post. Settings' AI Photo Analysis has a
-switch for each. The server keeps the answers (`users.ai_food_photos_allowed`, `users.ai_community_photos_allowed`, each
-change in `consent_log`) and refuses every photo without its own (403 `ai_photos_not_agreed`) before a scan is used. A camera that takes a photo asks with the phone's own box as it opens; our page is for after a no.
+switch for each, which says while off what turning it on shares. The server keeps the answers (`users.ai_food_photos_allowed`, `users.ai_community_photos_allowed`, each
+change in `consent_log`) and refuses every photo without its own (403 `ai_photos_not_agreed`) before a scan is used, and asks again just before each photo goes. A camera that takes a photo asks with the phone's own box as it opens; our page is for after a no.
 
 **As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
 the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back

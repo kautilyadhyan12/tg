@@ -670,7 +670,7 @@ export async function setAiPhotos(deps: UsersDeps, userId: string, body: SetAiPh
   const wording = body.allowed ? (Object.hasOwn(shown, body.wordingVersion) ? shown[body.wordingVersion] : undefined) : AI_PHOTOS_OFF_WORDING[body.use];
   if (wording === undefined) throw new UsersError(400, "unknown_wording", "That wording version is not one this app has shown.");
   const now = await repo.setAiPhotos(deps.sql, userId, body.use, body.allowed, {
-    wordingVersion: body.allowed ? body.wordingVersion : AI_PHOTOS_VERSION,
+    wordingVersion: body.allowed ? body.wordingVersion : AI_PHOTOS_VERSION.photo,
     wording,
     appVersion: body.appVersion,
   });

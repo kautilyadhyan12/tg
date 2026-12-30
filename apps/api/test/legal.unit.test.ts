@@ -633,7 +633,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     const meals = clauseText(privacyPolicy(), "3.8");
     expect(meals).toContain("KWAZO shares your photographs with OpenAI only with your permission. The Application asks you the first time, under the photograph, before it is sent, and asks separately");
     expect(meals).toContain("asks separately for photographs of meals and food labels and for the photographs described in Section 3.14");
-    expect(meals).toContain(`You can withdraw either permission at any time under ${AI_PHOTOS_WORDS.title} in Settings.`);
+    expect(meals).toContain(`You can also give either permission, and withdraw it at any time, under ${AI_PHOTOS_WORDS.title} in Settings.`);
     expect(clauseText(privacyPolicy(), "3.14")).toContain("If you have not given the permission for these photographs described in Section 3.8, the photo is not checked and is not added.");
     expect(clauseText(privacyPolicy(), "3.16")).toContain("give or withdraw a permission described in Section 3.8");
     expect(clauseText(privacyPolicy(), "4.2")).toContain(`turning off ${AI_PHOTOS_WORDS.title} in Settings`);
@@ -687,7 +687,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
     // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
     // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
-    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-31", hash: "7f31db2dbd9969fb" });
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-31", hash: "ee893fd22d6473db" });
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
