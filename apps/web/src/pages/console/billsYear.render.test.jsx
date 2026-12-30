@@ -116,6 +116,40 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+// Kd, 2026-12-30: two memberships "are mixed visually for human eyes".
+describe('two memberships are two boxes', () => {
+  const cards = () => [...screen.getByTestId('held-memberships').parentElement.querySelectorAll('.c-card')];
+
+  it('each has a box of its own, with its name as the title, and its bills say whose they are', async () => {
+    const [week, gold] = [weekly(54), held(2, GOLD, '2026-03-04', 8, (i) => (i > 9 ? '2027-01-04' : `2026-${String(3 + i).padStart(2, '0')}-04`))];
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(week), sent(gold)]));
+    draw();
+    await screen.findAllByTestId('held-membership');
+    const rows = screen.getAllByTestId('held-membership');
+    expect(rows).toHaveLength(2);
+    // The heading's box, then one for each: neither is inside another.
+    expect(cards()).toHaveLength(3);
+    expect(within(cards()[0]).getByRole('button', { name: 'Add membership' })).toBeTruthy();
+    expect(cards().slice(1)).toEqual(rows);
+    expect(cards().some((c) => c.parentElement.closest('.c-card') !== null)).toBe(false);
+    for (const [row, m] of [[rows[0], week], [rows[1], gold]]) {
+      expect(within(row).getByRole('heading', { level: 4, name: m.typeName }).className).toContain('c-h2');
+      expect(within(row).getByRole('heading', { level: 5, name: `Bills for ${m.typeName}` })).toBeTruthy();
+      expect(within(row).getByRole('group', { name: `Bills for ${m.typeName} in 2026` })).toBeTruthy();
+      expect(within(row).getByRole('button', { name: 'Cancel membership' })).toBeTruthy();
+    }
+  });
+
+  it('one membership is one box with its heading, as it was', async () => {
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(weekly(54))]));
+    draw();
+    const row = await rowSoon();
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0].contains(row)).toBe(true);
+    expect(within(row).getByRole('heading', { level: 5, name: 'Bills' })).toBeTruthy();
+  });
+});
+
 describe('a bill still owed is never hidden', () => {
   it('the worst thing: a month with one week owed among its paid ones says so, never Paid, and the page opens on that bill with its Record payment', async () => {
     const m = weekly(54);

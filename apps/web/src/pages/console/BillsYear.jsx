@@ -7,10 +7,10 @@ const breaks = (words) => words.replace(/chargeback/i, (word) => `${word.slice(0
 /** The heading of a membership's bills, with the year on view and an arrow each way; and that year's twelve months, each a
  *  button saying what its bills say, a month with no bill an outline (ROADMAP 33e-ii; spec Part 3 §17.15). A dot on an arrow:
  *  a bill that way is still to be paid. `month`: the one whose bills are drawn under this; `onMonth` opens another. */
-export default function BillsYear({ months, month, onMonth }) {
+export default function BillsYear({ title, months, month, onMonth }) {
   const view = yearOnView(months, month);
   const arrow = (side, Icon, none) => {
-    const label = side === null ? none : `Bills in ${side.year}${side.owes ? ', payment due' : ''}`;
+    const label = side === null ? none : `${title} in ${side.year}${side.owes ? ', payment due' : ''}`;
     // Never `disabled`: at the last year the arrow pressed would drop the keyboard's place on the page.
     return (
       <button type="button" className="c-icon-btn c-bills-step" aria-disabled={side === null ? 'true' : undefined} aria-label={label} title={label} onClick={() => (side === null ? undefined : onMonth(side.month))}>
@@ -22,7 +22,7 @@ export default function BillsYear({ months, month, onMonth }) {
   return (
     <>
       <div className="c-bills-head">
-        <h5 className="c-h3">Bills</h5>
+        <h5 className="c-h3 min-w-0 break-words">{title}</h5>
         <div className="c-bills-steps">
           {arrow(view.before, ChevronLeft, 'No earlier bills')}
           <span className="c-bills-name c-s16 c-w6 c-t1 c-num" aria-live="polite">
@@ -32,7 +32,7 @@ export default function BillsYear({ months, month, onMonth }) {
         </div>
       </div>
       <div className="c-bills-year">
-        <div className="c-bills-months" role="group" aria-label={`Bills in ${view.year}`}>
+        <div className="c-bills-months" role="group" aria-label={`${title} in ${view.year}`}>
           {view.months.map((m) =>
             m.says === null ? (
               <div key={m.month} className="c-bills-m c-bills-m-none" aria-hidden="true">

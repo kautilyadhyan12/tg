@@ -173,6 +173,7 @@ const TONE_COLOURS = { green: 'var(--good)', blue: 'var(--info)', orange: 'var(-
 const MAIN = 'c-btn c-btn-p';
 const PLAIN = 'c-btn c-btn-s';
 const REFUND_NOT_SHOWN = "This payment isn't on this page. It may be too old, or it may have changed.";
+const CARD = 'c-card px-4 py-3 md:px-5 md:py-4';
 const SMALL = 'c-btn c-btn-s c-btn-sm';
 
 /** A gym with no memberships set up yet: what a person's page says, and for staff who cannot set
@@ -742,6 +743,8 @@ export default function MemberMemberships({
   const live = [...shown.memberships, ...(signingGone ? [signingOn] : [])].filter(staysPut);
   const over = shown.memberships.filter((m) => !staysPut(m));
   const canAct = !readOnly && !shown.past;
+  // Two or more, earlier ones counted: each has a box of its own, or one reads as part of the one above it (Kd, 2026-12-30).
+  const apart = live.length + over.length > 1;
 
   // Where Record payment's box stands, and what it said (33e). A membership folded away once it is paid says it at the top.
   const payOn = payAt === null ? undefined : (payAt.strip && paySlot !== null) || showPast ? shown.memberships.find((x) => x.id === payAt.id) : live.find((x) => x.id === payAt.id);
@@ -2140,12 +2143,14 @@ export default function MemberMemberships({
     const voidingId = here !== null && here.what === 'undo' && voidForm?.undo?.kind === 'payment' ? voidForm.undo.paymentId : null;
     const boxUnderPayment = (paymentId) => (voidingId !== null && voidingId === paymentId ? renderAsk(m) : refundBoxUnder(m, paymentId));
     const SPLIT = { borderTop: '1px solid var(--line)' };
+    // Its name may be off the screen by the time its bills are on it, so with two or more the bills say whose they are.
+    const title = apart ? `Bills for ${m.typeName}` : 'Bills';
     return (
       <div className="flex flex-col gap-2 pt-2" data-testid="held-bills">
         {view.month === null ? (
-          <h5 className="c-h3">Bills</h5>
+          <h5 className="c-h3 break-words">{title}</h5>
         ) : (
-          <BillsYear months={billing.months} month={view.month} onMonth={(month) => lookAt(m.id, { month, period: null })} />
+          <BillsYear title={title} months={billing.months} month={view.month} onMonth={(month) => lookAt(m.id, { month, period: null })} />
         )}
         {asksElsewhere(m, view).map(({ bill, line }) => (
           <div key={bill.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="held-bills-elsewhere">
@@ -2853,9 +2858,15 @@ export default function MemberMemberships({
     const BAR = 'flex flex-wrap gap-2 pt-3 mt-1';
     const BAR_LINE = { borderTop: '1px solid var(--line)' };
     return (
-      <li key={m.id} className="py-3 flex flex-col gap-1.5" style={{ borderTop: '1px solid var(--line)' }} data-testid="held-membership" data-held-id={m.id}>
+      <li
+        key={m.id}
+        className={apart ? `${CARD} flex flex-col gap-1.5` : 'py-3 flex flex-col gap-1.5'}
+        style={apart ? undefined : { borderTop: '1px solid var(--line)' }}
+        data-testid="held-membership"
+        data-held-id={m.id}
+      >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h4 className="m-0 c-s16 c-w6 c-t1 tracking-normal break-words min-w-0">{m.typeName}</h4>
+          <h4 className={apart ? 'c-h2 break-words min-w-0' : 'm-0 c-s16 c-w6 c-t1 tracking-normal break-words min-w-0'}>{m.typeName}</h4>
           <span className={`c-tag ${TAG_TONES[tag.tone]} whitespace-nowrap`}>{tag.tag}</span>
         </div>
         {/* Its price, its dates and its payment, side by side where they fit (the Person board). */}
@@ -3200,8 +3211,10 @@ export default function MemberMemberships({
     (open !== null && open.what === 'add' && form !== null && types.length > 0) ||
     (changing !== null && changeChoice(changing, types, changeDraft, shown.taxIncluded, today, name).blocked === null);
 
+  const LIST = apart ? 'm-0 p-0 list-none flex flex-col gap-4' : 'm-0 p-0 list-none flex flex-col';
   return (
-    <section className="c-card px-4 py-3 md:px-5 md:py-4 flex flex-col gap-2" data-testid="held-memberships">
+    <section className={apart ? 'flex flex-col gap-4' : `${CARD} flex flex-col gap-2`} data-testid="held-memberships">
+      <div className={apart ? `${CARD} flex flex-col gap-2` : 'contents'}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="c-h2 flex-1 min-w-0">Memberships</h3>
         {canAct && open === null && !nothingToSell ? (
@@ -3274,21 +3287,22 @@ export default function MemberMemberships({
           {`No membership now. ${nothingNow}`}
         </p>
       ) : null}
-      {live.length > 0 ? <ul className="m-0 p-0 list-none flex flex-col">{live.map(renderOne)}</ul> : null}
+      </div>
+      {live.length > 0 ? <ul className={LIST}>{live.map(renderOne)}</ul> : null}
       {over.length > 0 ? (
-        <div className="flex flex-col">
+        <div className={apart ? 'flex flex-col gap-4' : 'flex flex-col'}>
           <button
             type="button"
-            className="c-btn c-btn-link c-btn-sm self-start"
+            className={apart ? 'c-btn c-btn-link c-btn-sm self-start ml-4 md:ml-5' : 'c-btn c-btn-link c-btn-sm self-start'}
             aria-expanded={showPast}
             onClick={() => setShowPast((v) => !v)}
           >
             {showPast ? 'Hide' : 'Show'}{' '}
             {over.length + shown.earlierNotShown === 1 ? '1 earlier membership' : `${String(over.length + shown.earlierNotShown)} earlier memberships`}
           </button>
-          {showPast ? <ul className="m-0 p-0 list-none flex flex-col">{over.map(renderOne)}</ul> : null}
+          {showPast ? <ul className={LIST}>{over.map(renderOne)}</ul> : null}
           {showPast && shown.earlierNotShown > 0 ? (
-            <p className="c-s14 c-t3 m-0" data-testid="held-older">
+            <p className={apart ? 'c-s14 c-t3 m-0 px-4 md:px-5' : 'c-s14 c-t3 m-0'} data-testid="held-older">
               {shown.earlierNotShown === 1 ? '1 older one is not shown.' : `${String(shown.earlierNotShown)} older ones are not shown.`}
             </p>
           ) : null}

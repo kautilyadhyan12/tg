@@ -202,7 +202,7 @@ describe('whose membership is on screen', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, pack]));
     render(draw(ADA, 'Ada Lovelace'));
     const rows = await screen.findAllByTestId('held-membership');
-    expect(rows.map((r) => within(r).getByText(/Monthly|classes$/).textContent)).toEqual(['Gold Monthly', '10 classes']);
+    expect(rows.map((r) => within(r).getByRole('heading', { level: 4 }).textContent)).toEqual(['Gold Monthly', '10 classes']);
 
     // The pack owes its one payment, ten days late with no days of grace: Overdue (17i-ii). Gold is paid up to 4 Nov.
     const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
