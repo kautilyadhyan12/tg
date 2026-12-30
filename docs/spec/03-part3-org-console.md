@@ -8681,7 +8681,7 @@ Where this differs from §13.3, §13.5, §17.5 and §18, this stands. Nothing a 
   description or its coach. It asks the server nothing.
 - **Classes.** A class's line has its colour, name, how many time slots it has and its next day; opened, everything its card had. One just
   added or restored is open and says to add its time slots. With no tab in the address the page opens on **Calendar** once a class has a
-  day on it, else on Classes, decided once a visit (`openingView`); `?view=list` and `?view=week` are the two tabs. A class whose time
+  day it can show, else on Classes, decided once a visit (`openingView`); `?view=list` and `?view=week` are the two tabs. A class whose time
   slots all start later than the Calendar shows says "Starts 8 Apr 2027" on its line. "Archive this class?" stays in sight while the line
   is closed; a time slot's own question is inside, and the closed line says it waits.
 - **The Calendar.** Its two steps are "Previous week" and "Next week" in words. A week with nothing on it has "Next class: Mon 4 Jan", which

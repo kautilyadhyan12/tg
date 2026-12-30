@@ -689,7 +689,19 @@ describe('which tab Classes opens on, and what a class’s line says (33d-ii)', 
       ['one like it beside a class with a day', { entries: [cls(slotOf({ startsOn: '2027-04-08', nextDates: [] })), cls(slotOf())], archived: [] }, 'week'],
       ['one with and one without', { entries: [cls(), cls(over, slotOf())], archived: [] }, 'week'],
     ];
-    for (const [what, lists, view] of cases) expect(openingView(lists), what).toBe(view);
+    for (const [what, lists, view] of cases) expect(openingView({ horizonDays: 56, ...lists }, '2026-12-30'), what).toBe(view);
+  });
+
+  it('counts only a day the Calendar can show: up to the Sunday of its last whole week', () => {
+    const at = (day, today) => openingView({ horizonDays: 56, entries: [cls(slotOf({ startsOn: day, nextDates: [day] }))], archived: [] }, today);
+    // Written to Mon 22 Feb from Tue 29 Dec, and the last week shown is 15 to 21 Feb.
+    expect(at('2027-02-21', '2026-12-29')).toBe('week');
+    expect(at('2027-02-22', '2026-12-29')).toBe('list');
+    // From a Monday the days written end on a Sunday, which is shown; from the Sunday before, on a Saturday.
+    expect(at('2027-02-21', '2026-12-28')).toBe('week');
+    expect(at('2027-02-14', '2026-12-27')).toBe('week');
+    expect(at('2027-02-15', '2026-12-27')).toBe('list');
+    expect(at('2027-02-20', '2026-12-27')).toBe('list');
   });
 
   it('says how many time slots run and the next day of any of them, or that it is not on the calendar', () => {

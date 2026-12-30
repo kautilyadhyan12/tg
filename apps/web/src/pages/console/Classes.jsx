@@ -420,7 +420,8 @@ export default function Classes() {
       .then((res) => {
         if (!live) return;
         setTimetable(res.data);
-        setFirstView((was) => was ?? openingView(timetableLists(res.data)));
+        const read = timetableLists(res.data);
+        setFirstView((was) => was ?? openingView(read, gymToday(read.timezone)));
         setFailed(null);
         setLoading(false);
       })

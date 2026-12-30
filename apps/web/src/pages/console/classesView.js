@@ -655,11 +655,20 @@ function shortDate(day) {
 /** A class's days written on the calendar, soonest first; an ended time slot has none. */
 const daysAhead = (schedules) => schedules.flatMap((s) => (s.finished !== true && Array.isArray(s.nextDates) ? s.nextDates : [])).sort();
 
+/** The last day the Calendar can show: the last Sunday inside the days written, as the server's
+ *  `lastWeekStart` has it. '' with no day to count from. */
+function lastDayShown(today, horizonDays) {
+  if (!isDay(today)) return '';
+  const edge = addDays(today, horizonDays - 1);
+  return addDays(edge, -(isoWeekdayOfDay(edge) % 7));
+}
+
 /** WHICH TAB CLASSES OPENS ON with none asked for in the address (33d-ii): the Calendar once a class
- *  has a day on it, else Classes. A time slot that starts past the last week the Calendar shows has
- *  none yet: its line on Classes says when it starts. */
-export function openingView(lists) {
-  return lists.entries.some((entry) => daysAhead(entry.schedules).length > 0) ? 'week' : 'list';
+ *  has a day it can show, else Classes, where a class that starts later says when. `today` is the
+ *  business's own day. */
+export function openingView(lists, today) {
+  const last = lastDayShown(today, lists.horizonDays);
+  return lists.entries.some((entry) => daysAhead(entry.schedules).some((day) => last === '' || day <= last)) ? 'week' : 'list';
 }
 
 /** What a class's line says before it is opened: `3 time slots · Next: Mon 4 Jan`, or `1 time slot ·

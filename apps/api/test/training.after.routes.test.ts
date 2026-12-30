@@ -211,7 +211,10 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
 
     it("a workout done today counts today for the streak", async () => {
       const a = await person();
-      const id = await save(a, workout(new Date(Date.now() - 40 * 60_000), [set()]));
+      // Forty minutes ago, but never yesterday: just after midnight it began as the day did.
+      const now = Date.now();
+      const began = new Date(Math.max(now - 40 * 60_000, Math.floor(now / DAY_MS) * DAY_MS));
+      const id = await save(a, { ...workout(began, [set()]), endedAt: new Date(now).toISOString() });
       expect((await read(a, id)).streak).toEqual({ days: 1, today: true });
     });
 

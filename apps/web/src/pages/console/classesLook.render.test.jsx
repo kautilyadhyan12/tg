@@ -25,6 +25,7 @@ vi.mock('../../context/AuthContext', () => ({
 
 const Classes = (await import('./Classes')).default;
 const { resetConsoleOrgs } = await import('./consoleOrgs');
+const { addDays, gymToday } = await import('./hoursView');
 
 const ORG = {
   id: 'g1',
@@ -298,7 +299,19 @@ describe('several classes are a line each, and each opens for everything its car
 });
 
 describe('which tab Classes opens on, with none in the address', () => {
-  it('the Calendar once a class has a time slot, and the tab pressed is the one shown', async () => {
+  const startsOn = (day) => api.getClasses.mockResolvedValue({ data: { ...timetable.data, entries: [{ type: YOGA, schedules: [slot({ startsOn: day, nextDates: [day] })] }] } });
+
+  it('Classes while the only day is past the last week the Calendar shows, and its line says the day', async () => {
+    // The last day written: 55 days on. Shown only where that is a Sunday, so one more is never.
+    startsOn(addDays(gymToday('Europe/London'), 56));
+    draw('');
+    await screen.findByRole('heading', { name: 'Sunrise Yoga' });
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText(/^1 time slot · Next: /)).toBeTruthy();
+  });
+
+  it('the Calendar once a class has a day on it, and the tab pressed is the one shown', async () => {
+    startsOn(addDays(gymToday('Europe/London'), 1));
     draw('');
     await screen.findByText('Changed');
     expect(screen.getByRole('tab', { name: 'Calendar' }).getAttribute('aria-selected')).toBe('true');
