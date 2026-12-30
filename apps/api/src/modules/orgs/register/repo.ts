@@ -177,7 +177,7 @@ interface RawSale {
 }
 
 /** A record with no name typed is still somebody: the row says so. */
-export const NO_NAME = "No name on their record";
+export const NO_NAME = "No name";
 
 const sale = (r: RawSale): SaleRow => ({
   id: r.id,

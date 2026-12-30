@@ -189,7 +189,8 @@ export function ownerView(person, viewerIsOwner, staff, paidPlan) {
 }
 
 /** The line in Make owner's box about the owner's own Paddle plan (4b-iii-a): it stops renewing
- *  on Accept. `planStops` is the server's `{ until, trial }`, or null when there is nothing to say. */
+ *  on Accept. `planStops` is the server's `{ until, trial }`, or null when there is nothing to say. Its day is on the reader's
+ *  own clock, as every date of a paid plan is (`freeTrialZone`). */
 export function planStopsLine(planStops, name) {
   if (!planStops) return null;
   const until = planStops.until ? formatJoinedAt(planStops.until) : null;
@@ -260,8 +261,8 @@ export function staffCountLabel(staff, orgType) {
 /** WHAT BECOMING STAFF COSTS A GYM, in one sentence the screen can print (spec Part 3
  *  §10.4): a staff login is free; using the member app takes a place, whoever uses it.
  *  An appointment changes no join-code number either, so the sentence names none. */
-export function staffSeatsNote() {
-  return 'Staff use the console free. Using the member app here takes one of your places.';
+export function staffSeatsNote(orgType) {
+  return `Staff use the console free. Anyone who also uses the member app here counts towards your plan's ${orgWords(orgType).person} limit.`;
 }
 
 // ── THE TICK BOXES (Kd ruling :11429, settled :15381) ───────────────────────
@@ -284,13 +285,13 @@ function privilegeCopy(orgType) {
   return [
     {
       value: 'members.read',
-      label: "See who's in the app",
+      label: "View who's in the app",
       hint: `Who has joined your ${words.it}, and when.`,
     },
     {
       value: 'codes.invite',
       label: 'Share the join code',
-      hint: 'See the code and hand it out to new people.',
+      hint: 'View the code and hand it out to new people.',
     },
     {
       // KD'S RULING 18's SECOND HALF, AND IT LIVES HERE AND NOWHERE ELSE
@@ -302,7 +303,7 @@ function privilegeCopy(orgType) {
       // A READ, so it sits high in the least-powerful-first order: seeing who
       // came in is a smaller thing than letting somebody into the gym.
       value: 'attendance.read',
-      label: 'See who came in',
+      label: 'View who came in',
       hint: 'Who checked in each day, and the live list on Attendance.',
     },
     {
@@ -316,7 +317,7 @@ function privilegeCopy(orgType) {
       // Spec Part 3 §15.5 (19a-iii): owner and manager by default.
       value: 'leaderboard.manage',
       label: 'Run the leaderboard',
-      hint: `See everyone on the boards and what counted, take somebody off, and choose which boards ${words.people} see.`,
+      hint: `View everyone on the boards and what counted, take somebody off, and choose which boards ${words.people} see.`,
     },
     {
       // Spec Part 3 §15.2 (19b-i): owner and manager by default.
@@ -340,7 +341,7 @@ function privilegeCopy(orgType) {
     {
       // Spec Part 3 §16.5 (21a-i): owner and manager by default.
       value: 'reports.read',
-      label: 'See reports',
+      label: 'View reports',
       hint: `The Reports page: how many ${words.people} you have, who is new, who left, and your leads. Numbers only.`,
     },
     {
@@ -377,7 +378,7 @@ function privilegeCopy(orgType) {
       // The owner's by default: drawn on the owner's own row (`OWNER_ROW_ONLY`).
       value: 'org.manage',
       label: `Change ${words.it} details`,
-      hint: "The name, address and time zone, when you're open, the front desk's devices and follow-up emails to leads.",
+      hint: "The name, address, time zone and opening hours, the front desk's devices and follow-up emails to leads.",
     },
     {
       value: 'billing.manage',
@@ -610,22 +611,22 @@ const BLOCKED_REASONS = ['bounced', 'refused', 'complained', 'unsubscribed'];
 
 /** One invitation's line on Members → Staff: who, as what, and where it stands, and
  *  whether Send again is offered (4a-ii) or, when it is not, why. */
-export function staffInviteView(invite, orgType, now = Date.now()) {
+export function staffInviteView(invite, orgType, timeZone, now = Date.now()) {
   // An invitation for `owner` is a co-owner's (4b-i): the gym's own owner is never invited.
   const role = invite.roleName || roleLabel(invite.role, orgType, invite.role === 'owner');
   const status =
     invite.state === 'declined'
-      ? `Said no thanks${invite.declinedAt ? ` · ${formatJoinedAt(invite.declinedAt)}` : ''}`
+      ? `Said no thanks${invite.declinedAt ? ` · ${formatJoinedAt(invite.declinedAt, timeZone)}` : ''}`
       : invite.state === 'ended'
-        ? `Ended ${formatJoinedAt(invite.expiresAt)} · not accepted`
-        : `Waiting for them to accept · until ${formatJoinedAt(invite.expiresAt)}`;
+        ? `Ended ${formatJoinedAt(invite.expiresAt, timeZone)} · not accepted`
+        : `Waiting for them to accept · until ${formatJoinedAt(invite.expiresAt, timeZone)}`;
   const sentAgain = invite.lastSentAt !== undefined && invite.lastSentAt !== invite.invitedAt;
   const email =
     invite.state !== 'waiting'
       ? null
       : invite.emailStatus === 'sent'
         ? sentAgain
-          ? `Email sent again · ${formatJoinedAt(invite.lastSentAt)}`
+          ? `Email sent again · ${formatJoinedAt(invite.lastSentAt, timeZone)}`
           : 'Email sent'
         : invite.emailStatus === 'sending'
           ? 'Sending the email…'
@@ -648,12 +649,12 @@ export function staffInviteView(invite, orgType, now = Date.now()) {
       left === 0 && !blocked
         ? `Sent ${STAFF_INVITE_RESENDS_MAX + 1} times, so it can't be sent again. Remove it and invite them again if they still need it.`
         : waitWeek && !blocked
-          ? `3 emails went to this address this week. You can send it again on ${formatJoinedAt(invite.sendAgainFrom)}.`
+          ? `3 emails went to this address this week. You can send it again on ${formatJoinedAt(invite.sendAgainFrom, timeZone)}.`
           : null,
   };
 }
 
 /** What the owner is told once Send again has worked. */
-export function sentAgainNotice(invite) {
-  return `Sent again to ${invite.email}. The invitation now works until ${formatJoinedAt(invite.expiresAt)}.`;
+export function sentAgainNotice(invite, timeZone) {
+  return `Sent again to ${invite.email}. The invitation now works until ${formatJoinedAt(invite.expiresAt, timeZone)}.`;
 }

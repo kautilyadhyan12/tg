@@ -1229,8 +1229,8 @@ describe('the coaches and the classes (Q11)', () => {
     draw();
     const part = (await screen.findByRole('heading', { name: 'Classes', level: 2 })).closest('section');
     const days = within(part).getByRole('group', { name: 'Pick a day' });
-    // The date in the visitor's own order (the day or the month first), as the day's heading has it.
-    const short = (d) => (/^Today, Monday 11 January$/.test(within(part).getAllByRole('heading', { level: 3 })[0].textContent) ? `${d} Jan` : `Jan ${d}`);
+    // The day first, whatever the visitor's own computer writes: this business is not in the US, Canada or Japan.
+    const short = (d) => `${d} Jan`;
     expect(within(days).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
       [`Today${short(11)}`, 'true'],
       [`Tomorrow${short(12)}`, 'false'],
@@ -1241,11 +1241,11 @@ describe('the coaches and the classes (Q11)', () => {
       [`Sun${short(17)}`, 'false'],
     ]);
     const rows = () => within(part).getAllByRole('listitem').filter((li) => li.classList.contains('pg-class')).map((li) => li.textContent);
-    expect(rows()).toEqual(['07:00–07:45Spin45 min · with Sam O.', '18:00–18:45Boxing45 minCancelled', '19:00–20:00Yoga online1 hrOnline']);
+    expect(rows()).toEqual(['07:00 – 07:45Spin45 min · with Sam O.', '18:00 – 18:45Boxing45 minCancelled', '19:00 – 20:00Yoga online1 hrOnline']);
     expect(within(part).getByText('Forty-five minutes on the bike, to music.')).toBeTruthy();
     expect(within(part).queryByText(/more classes than are shown/)).toBeNull();
     fireEvent.click(within(days).getByRole('button', { name: /^Tomorrow/ }));
-    expect(rows()).toEqual(['10:00–10:45Pilates45 min']);
+    expect(rows()).toEqual(['10:00 – 10:45Pilates45 min']);
     // A day with more classes than the page lists says so.
     expect(within(part).getByText('This day has more classes than are shown here. Get in touch to ask about the rest.')).toBeTruthy();
     fireEvent.click(within(days).getByRole('button', { name: /^Wednesday/ }));

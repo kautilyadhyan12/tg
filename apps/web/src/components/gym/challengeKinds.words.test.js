@@ -234,7 +234,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 visits',
       rowSummary: 'Most visits wins · Everyone in the app · 143 people',
-      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   gymTarget: {
@@ -282,7 +282,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 visits',
       rowSummary: 'Reach 5 visits · Everyone in the app · 143 people',
-      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   gymTooFew: {
@@ -330,7 +330,7 @@ const SAID = {
       teamLines: [],
       rowLeader: null,
       rowSummary: 'Most visits wins · Everyone in the app · 143 people',
-      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   gymEndedNothing: {
@@ -424,7 +424,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 visits',
       rowSummary: 'Most visits wins · Everyone in the app · 143 people',
-      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   workMostEnded: {
@@ -518,7 +518,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 workout days',
       rowSummary: 'Most workout days wins · Everyone in the app · 143 people',
-      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   workTargetEnded: {
@@ -601,7 +601,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 workout days',
       rowSummary: 'Reach 2 workout days · Everyone in the app · 143 people',
-      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   workJoinComing: {
@@ -642,7 +642,7 @@ const SAID = {
       teamLines: [],
       rowLeader: null,
       rowSummary: 'Most workout days wins · Members who join · 3 people have joined',
-      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   workJoinRunning: {
@@ -683,7 +683,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 workout days',
       rowSummary: 'Most workout days wins · Members who join · 1 person has joined',
-      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's workout days and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   ownMostWaiting: {
@@ -731,7 +731,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 push-ups',
       rowSummary: 'Most push-ups wins · Everyone in the app · 143 people',
-      help: "Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   ownTargetEnded: {
@@ -825,7 +825,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 boxes',
       rowSummary: 'Reach 50 boxes · Everyone in the app · 143 people',
-      help: "Type each person's boxes and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's boxes and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   ownLowestRunning: {
@@ -873,7 +873,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 seconds',
       rowSummary: 'Fastest time wins · Members who join · 4 people have joined',
-      help: "Type each person's seconds and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's seconds and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   ownEndedComing: {
@@ -933,7 +933,7 @@ const SAID = {
       teamLines: [],
       rowLeader: 'Asha Rao · 3 kg lifted',
       rowSummary: 'Most kg lifted wins · Everyone in the app · 143 people',
-      help: "Type each person's kg lifted and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's kg lifted and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   gymTeamsRunning: {
@@ -1007,7 +1007,7 @@ const SAID = {
       ],
       rowLeader: 'Reds · 4 visits',
       rowSummary: 'The team with the most visits wins · Everyone in the app · 143 people',
-      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's visits and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
   ownTeamsLowestEnded: {
@@ -1109,7 +1109,7 @@ const SAID = {
       ],
       rowLeader: 'Reds · 780 metres',
       rowSummary: 'The fastest team wins · Everyone in the app · 143 people',
-      help: "Type each person's metres and press Save numbers. An empty box is no number. Your members see a saved number straight away.",
+      help: "Type each person's metres and press Save numbers. An empty box is no number. Your members see a saved number right away.",
     },
   },
 };

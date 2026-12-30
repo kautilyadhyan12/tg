@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, FileText, Loader2 } from 'lucide-react';
-import { businessAgreedNow } from '@app/shared';
+import { businessAgreedNow, orgWords } from '@app/shared';
 import { LegalDocumentBody } from '../../pages/LegalPage';
 import { errorCode, errorText, orgService } from '../../api/orgsApi';
 import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
@@ -202,7 +202,7 @@ export function BusinessTermsPanel({ org }) {
   const [ticked, setTicked] = useState(false);
   useSettingsState({ line: termsSideLine(state.terms), attention: state.failed !== null && state.terms === null });
   const title = "KWAZO's Business Terms";
-  const sub = `The agreement between ${org.name} and KWAZO, and how KWAZO looks after your members' information. Only owners can see and accept it.`;
+  const sub = `The agreement between ${org.name} and KWAZO, and how KWAZO looks after your ${orgWords(org.orgType).people}' information. Only owners can see and accept it.`;
   if (state.terms === null) {
     return (
       <SettingsCard title={title} sub={sub}>

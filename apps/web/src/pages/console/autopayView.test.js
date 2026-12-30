@@ -25,7 +25,7 @@ describe('Pause', () => {
   });
 
   it('the lines', () => {
-    expect(autopayPausedLine('2026-11-02')).toBe('Autopay paused on 2 November 2026.');
+    expect(autopayPausedLine('2026-11-02')).toBe('Autopay paused on 2 Nov 2026.');
     expect(autopayPayerPausedLine('Priya Sharma')).toBe("Autopay is paused on Priya Sharma's card.");
   });
 });

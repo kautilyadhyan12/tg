@@ -12,8 +12,8 @@ export default function BringMembersInCard({ orgSlug, orgType, readOnly = false 
     { open: 'add', label: `Add ${words.person}`, Icon: UserPlus, cls: 'c-btn c-btn-p' },
   ];
   return (
-    <section className="c-card p-5 flex flex-col gap-3" data-testid="bring-members-in" aria-label={`Bring your ${words.people} in`}>
-      <h2 className="c-h2">Bring your {words.people} in</h2>
+    <section className="c-card p-5 flex flex-col gap-3" data-testid="bring-members-in" aria-label={`Add your ${words.people}`}>
+      <h2 className="c-h2">Add your {words.people}</h2>
       <p className="c-s14 c-t2">
         Import your {words.person} list from a spreadsheet or your old software, or add people one at a
         time. Then tick them and press Invite: each person gets an email and joins the app with that

@@ -336,7 +336,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
         <p className="c-s14 c-t2 m-0">
           We&apos;ll email them an invitation. They sign in with this address and press Accept, and they can open your{' '}
           {words.it}&apos;s console. If they&apos;re already a {words.person} of your {words.it}, they get these permissions
-          straight away. You can change what they can do at any time. Managing staff stays with you.
+          right away. You can change what they can do at any time. Managing staff stays with you.
         </p>
       ) : null}
     </SidePanel>
@@ -573,7 +573,7 @@ function RemoveSection({ person, words, viewerIsOwner, off, error, onRemove }) {
 /** Make co-owner (ROADMAP 4b-i): the owner asks this person, who answers on their own
  *  Overview. Asks first, naming who changes and what stays; once sent, says it is waiting
  *  and when it ends, with Cancel request. What happened is said here, in one sentence. */
-function CoOwnerSection({ person, gymName, view, off, note, error, onAsk, onCancel }) {
+function CoOwnerSection({ person, gymName, timeZone, view, off, note, error, onAsk, onCancel }) {
   const [asking, setAsking] = useState(false);
   const question = useInView(asking);
   const name = person.displayName;
@@ -583,7 +583,7 @@ function CoOwnerSection({ person, gymName, view, off, note, error, onAsk, onCanc
       {view.kind === 'waiting' ? (
         <div className="flex flex-col gap-3">
           <p className="c-s14 c-t1 m-0">
-            You asked {name} to be a co-owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until)}.
+            You asked {name} to be a co-owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until, timeZone)}.
           </p>
           <button type="button" onClick={onCancel} disabled={off} className="c-btn c-btn-s c-btn-sm self-start">
             Cancel request
@@ -635,7 +635,7 @@ function CoOwnerSection({ person, gymName, view, off, note, error, onAsk, onCanc
  *  answer on their own Overview. Asks first, naming who changes and how; once sent, says it
  *  is waiting and when it ends, with Cancel request. A plan paid through Paddle (4b-iii-a): the
  *  box says it stops renewing (`planStops`), and that the new owner then chooses one. */
-function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planStops = null, squareConnected = false, off, note, error, onAsk, onCancel, onOpen }) {
+function OwnerSection({ person, gymName, timeZone, words, view, paidPlanNote = null, planStops = null, squareConnected = false, off, note, error, onAsk, onCancel, onOpen }) {
   const [asking, setAsking] = useState(false);
   const question = useInView(asking);
   const name = person.displayName;
@@ -645,7 +645,7 @@ function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planS
       {view.kind === 'waiting' ? (
         <div className="flex flex-col gap-3">
           <p className="c-s14 c-t1 m-0">
-            You asked {name} to be the owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until)}.
+            You asked {name} to be the owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until, timeZone)}.
           </p>
           <button type="button" onClick={onCancel} disabled={off} className="c-btn c-btn-s c-btn-sm self-start">
             Cancel request
@@ -715,12 +715,12 @@ function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planS
   );
 }
 
-export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null }) {
+export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', timeZone = undefined, viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null }) {
   const coOwner = coOwnerView(person, viewerIsOwner);
   const owner = ownerView(person, viewerIsOwner, staff, paidPlan);
   const off = busy || readOnly;
   const perms = usePermissions(person, orgType, onSavePrivileges);
-  // A way out of the panel other than its X (See activity, Open another person) asks first too.
+  // A way out of the panel other than its X (View activity, Open another person) asks first too.
   const closeRef = useRef(null);
   const leave = (then) => (closeRef.current === null ? then() : closeRef.current.leave(then));
   return (
@@ -742,14 +742,14 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         </span>
         <p className="c-s14 c-t2 m-0" data-testid="staff-place-line">
           {person.isMember
-            ? `Uses the member app here, which takes one of your places, like any ${words.person}.`
+            ? `Also uses the member app here, so they count towards your plan's ${words.person} limit.`
             : 'Uses the console only, which is free. Not in the member app here.'}
         </p>
-        <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since)}</p>
+        <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since, timeZone)}</p>
         {/* What they did, on Staff activity, already showing them alone (4d). */}
         {onSeeActivity !== null ? (
           <button type="button" onClick={() => leave(onSeeActivity)} className="c-btn c-btn-s c-btn-sm self-start">
-            See activity
+            View activity
           </button>
         ) : null}
         {/* The gym was handed over a moment before the owner's Cancel: said here, where the
@@ -767,6 +767,7 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         <CoOwnerSection
           person={person}
           gymName={gymName}
+          timeZone={timeZone}
           view={coOwner}
           off={off}
           note={coOwnerNote}
@@ -779,6 +780,7 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         <OwnerSection
           person={person}
           gymName={gymName}
+          timeZone={timeZone}
           words={words}
           view={owner}
           paidPlanNote={paidPlanNote}

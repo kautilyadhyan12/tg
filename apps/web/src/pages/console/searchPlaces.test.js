@@ -119,7 +119,7 @@ describe('what people type finds the place', () => {
     ['contract', 'setting', 'Membership agreements'],
     ['cancellation', 'setting', 'Booking rules'],
     ['no show', 'setting', 'Booking rules'],
-    ['opening hours', 'setting', "When we're open"],
+    ['opening hours', 'setting', "Opening hours"],
     ['kiosk', 'setting', 'Check-in devices'],
     ['pos', 'page', 'Sell'],
     ['point of sale', 'page', 'Sell'],
@@ -162,7 +162,7 @@ describe('what people type finds the place', () => {
   it('the group with the best line comes first: "tax" the Tax setting, "check in" the action', () => {
     expect(found(owner, 'tax')[0].lines[0].title).toBe('Tax');
     expect(found(owner, 'check in')[0].lines[0].title).toBe('Check in');
-    expect(found(owner, 'opening hours')[0].lines[0].title).toBe("When we're open");
+    expect(found(owner, 'opening hours')[0].lines[0].title).toBe("Opening hours");
     expect(found(owner, 'sell')[0].lines[0].title).toBe('Sell');
   });
 

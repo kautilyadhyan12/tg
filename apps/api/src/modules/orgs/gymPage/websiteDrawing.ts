@@ -78,27 +78,3 @@ export function withDrawing(html: string, drawing: string): string {
   if (place === null) return html;
   return `${html.slice(0, place.index)}${drawing}${html.slice(place.index + place[0].length)}`;
 }
-
-/** The language days are written in until the visitor's own browser writes them: the first one it asks for that we can
- *  write, else English. */
-export function visitorLocale(header: string | undefined): string {
-  const asked = (header ?? "")
-    .slice(0, 500)
-    .split(",")
-    .map((one) => {
-      const [tag = "", ...rest] = one.trim().split(";");
-      const q = /^\s*q=([01](?:\.\d{1,3})?)\s*$/.exec(rest.join(";"))?.[1];
-      return { tag: tag.trim(), q: q === undefined ? 1 : Number(q) };
-    })
-    .filter(({ tag, q }) => /^[a-z]{2,3}(-[a-z0-9]{1,8}){0,3}$/i.test(tag) && q > 0)
-    .sort((a, b) => b.q - a.q);
-  for (const { tag } of asked) {
-    try {
-      const [known] = Intl.DateTimeFormat.supportedLocalesOf([tag]);
-      if (known !== undefined) return known;
-    } catch {
-      // Not a language's name: the next one.
-    }
-  }
-  return "en";
-}

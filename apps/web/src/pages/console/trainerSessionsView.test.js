@@ -63,13 +63,13 @@ describe('a class over personal training sessions, in words', () => {
 
   it('a session reads as the person, the day and the whole time, on the gym s clock', () => {
     const one = sessions(1, [session(1)]);
-    expect(overSessionLine(session(1), '24h', one)).toEqual({ name: 'Maya Lopez', detail: 'Fri 9 Oct · 10:00–11:00' });
-    expect(overSessionLine(session(1, { localStartMinute: 1020, minutes: 45 }), '12h', one).detail).toBe('Fri 9 Oct · 5:00 PM–5:45 PM');
+    expect(overSessionLine(session(1), '24h', one)).toEqual({ name: 'Maya Lopez', detail: 'Fri 9 Oct · 10:00 – 11:00' });
+    expect(overSessionLine(session(1, { localStartMinute: 1020, minutes: 45 }), '12h', one).detail).toBe('Fri 9 Oct · 5:00 PM – 5:45 PM');
     // A record that has gone still has a line.
     expect(overSessionLine(session(1, { name: null }), '24h', one).name).toBe('No name');
     // With two trainers in the box, each line says whose it is.
     const two = sessions(2, [session(1), session(2, { trainerName: 'Ana Diaz' })]);
-    expect(overSessionLine(two.shown[1], '24h', two).detail).toBe('Fri 9 Oct · 10:00–11:00 · with Ana Diaz');
+    expect(overSessionLine(two.shown[1], '24h', two).detail).toBe('Fri 9 Oct · 10:00 – 11:00 · with Ana Diaz');
   });
 
   it('counts what is not listed', () => {

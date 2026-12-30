@@ -7,7 +7,7 @@ import { shortDay } from './memberBillsView';
 /** The notice choices, as the form lists them. */
 export const RAISE_NOTICE_OPTIONS = PRICE_RAISE_NOTICE_DAYS.map((d) => ({ value: String(d), label: `${String(d)} days before` }));
 
-/** The names shown before See all. */
+/** The names shown before View all. */
 export const RAISE_FEW = 3;
 
 /** The draft's own fields for the question; a new draft and a changed one start with them. */

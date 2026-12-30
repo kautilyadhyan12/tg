@@ -356,7 +356,7 @@ describe('tidying up members whose membership is over', () => {
   it('a gym that can only read is shown who, and no button that changes anybody', async () => {
     draw({ readOnly: true });
     await screen.findByText('Paula Paid');
-    fireEvent.click(sign().getByRole('button', { name: 'See who' }));
+    fireEvent.click(sign().getByRole('button', { name: 'View list' }));
     await waitFor(() => expect(screen.queryByText('Paula Paid')).toBeNull());
     await screen.findByText('Cal Cancelled');
     expect(screen.queryAllByTestId('over-actions')).toEqual([]);

@@ -45,6 +45,7 @@ const ORG = {
   staffRole: 'owner',
   privileges: ['members.read', 'members.confirm', 'billing.members', 'org.manage'],
   timezone: 'America/Chicago',
+  clockFormat: '12h',
   country: 'US',
   orgType: 'gym',
   subscription: { status: 'trialing', trialEndsAt: '2099-01-01T00:00:00.000Z' },

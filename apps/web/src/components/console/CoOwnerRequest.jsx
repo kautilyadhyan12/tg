@@ -37,7 +37,7 @@ const KINDS = {
   },
 };
 
-export default function CoOwnerRequest({ gymId, gymName, onAccepted, kind = 'co-owner' }) {
+export default function CoOwnerRequest({ gymId, gymName, timeZone, onAccepted, kind = 'co-owner' }) {
   const words = KINDS[kind];
   const [request, setRequest] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -96,7 +96,7 @@ export default function CoOwnerRequest({ gymId, gymName, onAccepted, kind = 'co-
         </div>
       </div>
       <p className="c-s14 c-t2">
-        {words.what(request.ownerName || 'The owner', request)} The request works until {formatJoinedAt(request.expiresAt)}.
+        {words.what(request.ownerName || 'The owner', request)} The request works until {formatJoinedAt(request.expiresAt, timeZone)}.
       </p>
       {problem !== null ? (
         <p role="alert" className="c-err">

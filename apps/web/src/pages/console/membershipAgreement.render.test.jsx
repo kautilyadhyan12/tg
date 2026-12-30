@@ -26,7 +26,7 @@ const FACTS = [
 ];
 const BOX = { gymName: 'Iron House', personName: 'Maya Patel', timezone: 'America/Chicago', minor: false, agreement: AGREEMENT, facts: FACTS, factsKey: KEY, signed: null, hasEmail: true };
 const SIGNED = { name: 'Maya Patel', signer: 'person', at: '2026-10-15T17:00:00.000Z', by: 'Ana Owner', version: 2, text: AGREEMENT.text, facts: FACTS, emailedAt: '2026-10-15T17:00:01.000Z' };
-const when = () => '15 October 2026';
+const when = () => '15 Oct 2026';
 
 function draw(props = {}) {
   const handlers = { onOpen: vi.fn(), onClose: vi.fn(), onSigned: vi.fn() };
@@ -57,7 +57,7 @@ describe('the line under a membership', () => {
   it('says when it was signed, with View', () => {
     draw({ membership: { ...GOLD, agreement: { at: SIGNED.at } } });
     expect(screen.getByText('Agreement signed')).toBeTruthy();
-    expect(screen.getByText('on 15 October 2026')).toBeTruthy();
+    expect(screen.getByText('on 15 Oct 2026')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'View' })).toBeTruthy();
   });
 
@@ -129,7 +129,7 @@ describe('signing at the desk', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'I have read this agreement and I agree to it.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
     await waitFor(() => expect(orgService.signMembershipAgreement).toHaveBeenLastCalledWith(GYM, MAYA, GOLD.id, expect.objectContaining({ factsKey: newKey })));
-    expect((await screen.findByRole('status')).textContent).toBe('Signed. There is no email address on their record, so no copy was emailed.');
+    expect((await screen.findByRole('status')).textContent).toBe('Signed. They have no email address, so no copy was emailed.');
   });
 
   it('closed by the page and opened again on new words: the name and the tick given to the old ones are gone, and Sign waits', async () => {
@@ -183,7 +183,7 @@ describe('what was signed', () => {
     orgService.getMembershipAgreement.mockResolvedValue({ data: { ...BOX, signed: { ...SIGNED, emailedAt: null } } });
     orgService.emailAgreementCopy.mockResolvedValue({ data: { emailed: 'sent', emailedAt: '2026-10-16T10:00:00.000Z' } });
     draw({ membership: { ...GOLD, agreement: { at: SIGNED.at } }, open: true });
-    expect(await screen.findByText('Signed by Maya Patel on 15 October 2026.')).toBeTruthy();
+    expect(await screen.findByText('Signed by Maya Patel on 15 Oct 2026.')).toBeTruthy();
     expect(screen.getByText('Gold Monthly')).toBeTruthy();
     expect(screen.getByText('No copy has been emailed yet.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sign' })).toBeNull();
@@ -201,7 +201,7 @@ describe('what was signed', () => {
   it('a record with no email address has no Email a copy, and says why', async () => {
     orgService.getMembershipAgreement.mockResolvedValue({ data: { ...BOX, hasEmail: false, signed: { ...SIGNED, emailedAt: null } } });
     draw({ membership: { ...GOLD, agreement: { at: SIGNED.at } }, open: true });
-    expect(await screen.findByText('There is no email address on their record, so no copy was emailed.')).toBeTruthy();
+    expect(await screen.findByText('They have no email address, so no copy was emailed.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Email a copy' })).toBeNull();
   });
 });
@@ -221,7 +221,7 @@ describe('the emailed link to sign (18u-ii-b)', () => {
 
   it('says a link went, with Send link again; no button for a record with no email address, or a reader who cannot change anything', () => {
     draw({ hasEmail: true, membership: { ...GOLD, agreementLink: LINK } });
-    expect(screen.getByText('Link to sign emailed on 15 October 2026')).toBeTruthy();
+    expect(screen.getByText('Link to sign emailed on 15 Oct 2026')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send link again' })).toBeTruthy();
     cleanup();
     draw({ hasEmail: false });
@@ -275,6 +275,6 @@ describe('the emailed link to sign (18u-ii-b)', () => {
   it('says a signature came from the emailed link', async () => {
     orgService.getMembershipAgreement.mockResolvedValue({ data: { ...BOX, signed: { ...SIGNED, by: null, via: 'link' } } });
     draw({ open: true, membership: { ...GOLD, agreement: { at: SIGNED.at } } });
-    expect(await screen.findByText('Signed by Maya Patel on 15 October 2026, from the emailed link.')).toBeTruthy();
+    expect(await screen.findByText('Signed by Maya Patel on 15 Oct 2026, from the emailed link.')).toBeTruthy();
   });
 });

@@ -369,7 +369,7 @@ describe('opened from search (V1-e-ii)', () => {
     expect(await screen.findByRole('dialog', { name: 'Zoë Lambert' })).toBeTruthy();
   });
 
-  it('"See all in Members" ("?search=") fills the list\'s search box and asks the list for it', async () => {
+  it('"View all in Members" ("?search=") fills the list\'s search box and asks the list for it', async () => {
     orgService.getMemberList.mockResolvedValue({
       data: { list: { hasList: true, version: 1, lastConfirmedAt: '2026-11-01T09:00:00.000Z', counts: { entries: 1, inApp: 0, canBeInvited: 0, noEmail: 0, former: 0 }, statuses: [], membershipTypes: [], paymentStatuses: [], fields: [], appWords: [] } },
     });

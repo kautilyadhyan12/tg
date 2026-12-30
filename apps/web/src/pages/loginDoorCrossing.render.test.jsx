@@ -44,7 +44,7 @@ const drawConsole = (path = '/console/iron-house') =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/console" element={<ConsoleLayout><p>YOUR ORGANISATIONS</p></ConsoleLayout>} />
+        <Route path="/console" element={<ConsoleLayout><p>YOUR BUSINESSES</p></ConsoleLayout>} />
         <Route path="/console/:orgSlug" element={<ConsoleLayout><p>GYM CONSOLE</p></ConsoleLayout>} />
         <Route path="/console/:orgSlug/more" element={<ConsoleLayout><More /></ConsoleLayout>} />
         <Route path="/login" element={<p>THE LOGIN PAGE</p>} />

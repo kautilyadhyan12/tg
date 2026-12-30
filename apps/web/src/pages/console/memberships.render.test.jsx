@@ -147,7 +147,7 @@ describe('staff who may not change prices', () => {
 
   it('an address that is not one of their gyms is said, and nothing is read', async () => {
     draw([gym()], '/console/somebody-elses/memberships');
-    expect(await screen.findByText("We couldn't find an organisation you run at this address.")).toBeTruthy();
+    expect(await screen.findByText("We couldn't find a business you own or work for at this address.")).toBeTruthy();
     expect(orgService.getMembershipTypes).not.toHaveBeenCalled();
     expect(orgService.getMembershipWords).not.toHaveBeenCalled();
   });
@@ -336,7 +336,7 @@ describe('tax on memberships (18b-iii)', () => {
     draw([gym()]);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
     const form = within(screen.getByRole('form', { name: 'Edit membership type' }));
-    fireEvent.change(form.getByLabelText('Price (USD)'), { target: { value: '800000' } });
+    fireEvent.change(form.getByLabelText('Price ($)'), { target: { value: '800000' } });
     fireEvent.click(form.getByRole('button', { name: 'Save changes' }));
     expect(await form.findByText('A price with tax can be at most $769,230.76. Lower the price, or untick the taxes.')).toBeTruthy();
     expect(orgService.updateMembershipType).not.toHaveBeenCalled();
@@ -487,7 +487,7 @@ describe('staff who may', () => {
   it('a gym with no country: the owner gets a button to the country box in Settings, and somebody who cannot change the details is told to ask', async () => {
     orgService.getMembershipTypes.mockResolvedValue({ data: listOf({ currency: null }) });
     draw([gym({ staffRole: 'owner', privileges: [...ROLE_PRIVILEGES.owner] })]);
-    expect(await screen.findByText("Set your country in Gym details before adding a membership type. Prices are in your country's own money.")).toBeTruthy();
+    expect(await screen.findByText("Set your country in Gym details before adding a membership type. Prices are in your country's currency.")).toBeTruthy();
     // Settings with Gym details open, at the country box (23d): not Settings with every box closed.
     expect(screen.getByRole('link', { name: 'Set your country' }).getAttribute('href')).toBe('/console/iron-house/settings#country');
     cleanup();
@@ -530,7 +530,7 @@ describe('staff who may', () => {
     drawAt('/console/iron-house/memberships');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
     expect(screen.getByTestId('at').textContent).toBe('?page=membership-type');
-    fireEvent.change(screen.getByLabelText('Price (USD)'), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('Price ($)'), { target: { value: '60' } });
     fireEvent.click(screen.getByRole('button', { name: 'browser back' }));
     await waitFor(() => expect(screen.queryByRole('form')).toBeNull());
     expect(screen.getByTestId('at').textContent).toBe('');
@@ -552,7 +552,7 @@ describe('staff who may', () => {
     orgService.updateMembershipType.mockResolvedValue({ data: listOf({ types: [type({ priceMinor: 6000 })] }) });
     drawAt('/console/iron-house/memberships');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
-    fireEvent.change(screen.getByLabelText('Price (USD)'), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('Price ($)'), { target: { value: '60' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('at').textContent).toBe(''));

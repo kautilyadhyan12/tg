@@ -96,16 +96,16 @@ describe('ready-made messages in Send message', () => {
     expect(press(box).disabled).toBe(true);
     fireEvent.click(press(box));
     // Half filled in: only what is left is named, and still nothing can go.
-    type(box, "We're closed on Monday 9 November for Diwali. We open again on [next day] at 6am.");
+    type(box, "We're closed on Monday 9 Nov for Diwali. We open again on [next day] at 6am.");
     expect(box.getByTestId('message-blanks').textContent).toBe('Replace [next day] with your own words, then send.');
     expect(press(box).disabled).toBe(true);
     // A bracket left behind is named too.
-    type(box, "We're closed on Monday 9 November for Diwali. We open again on [Tuesday at 6am.");
+    type(box, "We're closed on Monday 9 Nov for Diwali. We open again on [Tuesday at 6am.");
     expect(box.getByTestId('message-blanks').textContent).toBe('Take the [ out of your message, then send.');
     expect(press(box).disabled).toBe(true);
     expect(orgService.sendGroupMessage).not.toHaveBeenCalled();
 
-    type(box, "We're closed on Monday 9 November for Diwali. We open again on Tuesday at 6am.");
+    type(box, "We're closed on Monday 9 Nov for Diwali. We open again on Tuesday at 6am.");
     expect(box.queryByTestId('message-blanks')).toBeNull();
     // Its words changed, it is still a notice: the box does not ask.
     expect(box.queryByTestId('message-kind-ask')).toBeNull();
@@ -118,7 +118,7 @@ describe('ready-made messages in Send message', () => {
         {
           selection: TICKED,
           kind: 'notice',
-          body: "We're closed on Monday 9 November for Diwali. We open again on Tuesday at 6am.",
+          body: "We're closed on Monday 9 Nov for Diwali. We open again on Tuesday at 6am.",
           sendCount: 2,
           sendDigest: 'box-notice',
           key: expect.stringMatching(/^[0-9a-f-]{36}$/),

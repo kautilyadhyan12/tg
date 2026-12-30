@@ -17,8 +17,8 @@ import { Refusal } from './MemberListTags';
 import {
   FAILED_INTRO,
   FAILED_NONE,
-  FAILED_NO_SQUARE,
   FAILED_NO_SQUARE_STAFF,
+  failedNoSquare,
   canAddCard,
   canSeeFailedPayments,
   chargeButton,
@@ -101,7 +101,7 @@ function Row({ row, read, readsBegun, org, readOnly, onOpenPerson, onTakePayment
           <p className="c-s14 c-t2">{rowWhat(row)}</p>
           {!state.done ? (
             <dl className="grid gap-x-4 gap-y-1 m-0 mt-1" style={{ gridTemplateColumns: 'minmax(96px, max-content) 1fr' }} data-testid="failed-payment-facts">
-              {rowFacts(row, org.timezone, org.country).map((fact) => (
+              {rowFacts(row, org.timezone, org.clockFormat).map((fact) => (
                 <Fragment key={fact.label}>
                   <dt className="c-s13 c-t3">{fact.label}</dt>
                   <dd className="c-s14 c-t1 m-0">{fact.value}</dd>
@@ -273,7 +273,7 @@ export default function FailedPayments() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -288,9 +288,9 @@ export default function FailedPayments() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -329,7 +329,7 @@ export default function FailedPayments() {
 
           {!list.square ? (
             <section className="c-card p-5 md:p-6 flex flex-col gap-3" data-testid="failed-payments-square">
-              <p className="c-s15 c-t2">{paymentsTo !== null ? FAILED_NO_SQUARE : FAILED_NO_SQUARE_STAFF}</p>
+              <p className="c-s15 c-t2">{paymentsTo !== null ? failedNoSquare(org.orgType) : FAILED_NO_SQUARE_STAFF}</p>
               {paymentsTo !== null ? <PlaceLink to={paymentsTo}>Connect Square</PlaceLink> : null}
             </section>
           ) : null}

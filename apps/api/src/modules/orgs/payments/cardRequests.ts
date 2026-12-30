@@ -119,7 +119,7 @@ async function emailsFor(sql: Sql | TransactionSql, deps: CardRequestDeps, ask: 
   return new Map(typed.filter((t) => !blocked.has(t.hmac)).map((t) => [t.entryId, t.email]));
 }
 
-const gymNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const gymNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const notOffered = (): OrgsError => new OrgsError(409, "card_request_not_offered", CARD_REQUEST_WORDS.not_offered);
 const againSinceOf = (now: Date): Date => new Date(now.getTime() - CARD_REQUEST_AGAIN_DAYS * DAY_MS);
 

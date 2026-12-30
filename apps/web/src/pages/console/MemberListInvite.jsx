@@ -399,7 +399,7 @@ export default function MemberListInvite({
             </div>
             <ul>
               {shown.people.map((p, i) => {
-                const why = tab === 'reach' ? null : inviteWhyNot(p, today, inviteAge);
+                const why = tab === 'reach' ? null : inviteWhyNot(p, today, inviteAge, gym?.timezone);
                 const gymWords = [p.status, p.membershipType].filter((w) => w !== null && w !== '').join(' · ');
                 return (
                   <li key={p.entryId} className={i > 0 ? 'border-t' : 'md:border-t'} style={{ borderColor: 'var(--line)' }}>

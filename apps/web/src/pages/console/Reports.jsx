@@ -335,7 +335,7 @@ function MembersReport({ report, org, orgSlug }) {
             ask={`Staff who keep the ${words.person} list can add leads.`}
           />
         ) : (
-          <section className="c-card overflow-hidden" aria-label="Leads by where they heard of you" data-testid="leads-report">
+          <section className="c-card overflow-hidden" aria-label="Leads by source" data-testid="leads-report">
             <div className="px-4 md:px-5 pt-4 pb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex flex-col gap-1">
                 {headline.value !== null ? <p className="c-big-sm c-t1">{headline.value}</p> : <p className="c-s14 c-t2">{headline.line}</p>}
@@ -650,7 +650,7 @@ function StaffActivityLine({ orgSlug }) {
     <section id="reports-staff" className="c-rep-part flex flex-col gap-4" aria-label="Staff activity">
       <h2 className="c-h2">Staff activity</h2>
       <section className="c-card p-4 md:p-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <p className="c-s15 c-t2 m-0">Which worker did what in the console, and when.</p>
+        <p className="c-s15 c-t2 m-0">What each member of staff did in the console, and when.</p>
         <Link to={`/console/${orgSlug}/members?view=activity`} className="c-btn c-btn-s self-start md:self-auto">
           View staff activity
         </Link>
@@ -758,7 +758,7 @@ export default function Reports() {
   if (orgLoading) {
     return (
       <div className="c-page c-rep">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -773,9 +773,9 @@ export default function Reports() {
     return (
       <div className="c-page c-rep">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>

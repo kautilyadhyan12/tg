@@ -1763,7 +1763,7 @@ d("Refund to card (real Postgres)", { timeout: T }, () => {
       expect(await refundsOf({ ...p, paymentId })).toHaveLength(0);
     });
 
-    it("Note a refund on a fee taken through Square: it counts, and Void refund takes it back", async () => {
+    it("Record a refund on a fee taken through Square: it counts, and Void refund takes it back", async () => {
       const maya = await feePaid(gym, "Fee Noted");
       const at = `${entryUrl(gym, maya.entryId)}/memberships/${maya.membershipId}/payments/${maya.paymentId}/refunds`;
       const noted = await send("POST", at, gym.owner.cookies, { requestKey: randomUUID(), amountMinor: 1000, method: "cash", reason: "other" });

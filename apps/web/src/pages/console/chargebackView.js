@@ -19,7 +19,7 @@ export const CHARGEBACK_REASON_WORDS = {
 };
 
 const HOLD = 'Square may hold this money until the bank decides.';
-const STOPPED = "The app won't charge this card by itself.";
+const STOPPED = "The app won't charge this card automatically.";
 const STOPPED_LOST = 'Autopay is paused until you resume it.';
 const OVER_IN_YOUR_FAVOUR = ['WON', 'INQUIRY_CLOSED'];
 const ASKING = ['EVIDENCE_REQUIRED', 'INQUIRY_EVIDENCE_REQUIRED'];
@@ -85,9 +85,9 @@ export function chargeStopLine(stop) {
     const on = stop.heldBy === null ? '' : ` on ${stop.heldBy.name}'s card`;
     return `Not charged automatically because autopay is paused${on}. You can still charge the card here.`;
   }
-  if (stop.kind === 'paused_missed') return 'Not charged automatically while autopay was paused. Charge the card here, oldest first. Autopay carries on once the missed bills are paid.';
-  if (stop.kind === 'missed') return 'Not charged automatically while a chargeback was open. Charge the card here, oldest first. Automatic charges carry on once the missed bills are paid.';
-  if (stop.kind === 'behind') return 'Not charged automatically because the bill before it was paid late. Charge the card here, oldest first. Automatic charges carry on once the older bills are paid.';
+  if (stop.kind === 'paused_missed') return 'Not charged automatically while autopay was paused. Charge the card here, oldest first. Autopay continues once the missed bills are paid.';
+  if (stop.kind === 'missed') return 'Not charged automatically while a chargeback was open. Charge the card here, oldest first. Automatic charges continue once the missed bills are paid.';
+  if (stop.kind === 'behind') return 'Not charged automatically because the bill before it was paid late. Charge the card here, oldest first. Automatic charges continue once the older bills are paid.';
   const whose = stop.heldBy === null ? 'a chargeback' : `a chargeback on ${stop.heldBy.name}'s payment`;
   return `Not charged automatically because of ${whose}. You can still charge the card here.`;
 }

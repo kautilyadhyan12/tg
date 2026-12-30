@@ -7,7 +7,7 @@ import { Names } from './MemberListRemove';
 import { deleteGoneLine, deleteLine, deleteTitle, deletedLine } from './leadsView';
 
 // The Delete box for the leads selected (ROADMAP 20c-vii): before anything goes, it names
-// every lead that will be deleted — a few names, "and N more", See all — and says what goes
+// every lead that will be deleted — a few names, "and N more", View all — and says what goes
 // with them. The press sends back the box's digest; if any lead selected changed since, the
 // server deletes nothing and answers with the new box, which is shown here instead. In the
 // middle on a computer, from the bottom on a phone, as Members' Delete box (the board `Leads`).

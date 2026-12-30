@@ -28,7 +28,7 @@ function Row({ to, icon: Icon, label, count, setup = false }) {
   );
 }
 
-/** The pages under More in the menu's groups, with Your organisations and Your account at
+/** The pages under More in the menu's groups, with Your businesses and Your account at
  *  the end of Manage, which is drawn for them even when it holds no page of the gym's. */
 function moreGroups(menu, orgSlug) {
   const groups = menuGroups(menu.more).map((g) => ({ ...g, rows: g.pages.map((p) => ({ key: p.key, to: p.to, icon: PAGE_ICONS[p.key], label: p.label })) }));
@@ -39,7 +39,7 @@ function moreGroups(menu, orgSlug) {
     groups.push(manage);
   }
   manage.rows.push(
-    { key: 'orgs', to: '/console', icon: Building2, label: 'Your organisations' },
+    { key: 'orgs', to: '/console', icon: Building2, label: 'Your businesses' },
     { key: 'account', to: `/console/${orgSlug}/account`, icon: UserRound, label: 'Your account' },
   );
   return groups;

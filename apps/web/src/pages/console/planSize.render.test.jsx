@@ -138,11 +138,11 @@ describe('paying during the free trial', () => {
     });
     renderOverview();
     expect(
-      await screen.findByText('Your free trial carries on until it ends. To have more members now, choose a plan: you pay today and get its full size at once.'),
+      await screen.findByText('Your free trial continues until it ends. To have more members now, choose a plan. You pay today, and its full limit applies right away.'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Choose a plan' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('You pay today and get the size you choose at once. Your free trial ends then.')).toBeTruthy();
+    expect(within(dialog).getByText('You pay today and get the size you choose right away. Your free trial ends then.')).toBeTruthy();
     expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(within(dialog).queryAllByRole('button', { name: 'Subscribe' })).toHaveLength(0);
     const rows = await within(dialog).findAllByRole('button', { name: 'Subscribe and pay today' });
@@ -384,7 +384,7 @@ describe('Change size', () => {
     const fit = screen.getByTestId('pending-fit');
     expect(fit.textContent).toMatch(/^You have 620 members\. Remove 120 by .+ to move to 500\. If not, you stay on .+ members \(\$199 a month\)\. Go to members$/);
     expect(within(fit).getByRole('link', { name: 'Go to members' }).getAttribute('href')).toBe('/console/iron-house/members');
-    expect(screen.getAllByText(`620 of ${(1000).toLocaleString()} members.`).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(`620 of ${(1000).toLocaleString()} members in the app.`).length).toBeGreaterThan(0);
 
     // It asks first (Kd at 1d-iii-b's click-through): Keep the change cancels nothing.
     fireEvent.click(screen.getByRole('button', { name: 'Cancel this change' }));

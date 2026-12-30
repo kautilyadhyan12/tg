@@ -221,7 +221,7 @@ describe('the plan card', () => {
     try {
       orgService.getMine.mockResolvedValue(mineIs({ ...ORG, ownerTrialUsed: true, subscription: { status: 'trialing', trialEndsAt: lastSecond, seatCap: 2000 }, seatsUsed: 12 }));
       renderConsole(Overview);
-      const on = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      const on = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       const card = await screen.findByRole('region', { name: 'Plan' });
       expect(card.textContent).toContain(`Ends ${on('2027-01-28')}`);
       expect(card.textContent).not.toContain(on('2027-01-29'));
@@ -301,7 +301,7 @@ describe('the plan card', () => {
     renderConsole(Overview);
 
     expect(await screen.findByText('Up to 500 members · $129 a month')).toBeTruthy();
-    const renews = new Date('2026-11-01T12:00:00.000Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const renews = new Date('2026-11-01T12:00:00.000Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     expect(screen.getByText(`Next payment $129 on ${renews}`)).toBeTruthy();
     expect(screen.queryByText(/^Ends /)).toBeNull();
   });
@@ -451,7 +451,7 @@ describe('the banner above every console screen', () => {
     );
     renderConsole(Overview);
     const banner = within(await screen.findByTestId('console-banner'));
-    expect(banner.getByText(/your gym is full, so nobody else can join yet\. To have more than 2,000 members, write to us\./)).toBeTruthy();
+    expect(banner.getByText(/your gym is full, so nobody else can join\. Write to us to add more members\./)).toBeTruthy();
     expect(banner.getByRole('link', { name: 'Write to us' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
     expect(banner.queryByRole('link', { name: 'Open Plan' })).toBeNull();
   });

@@ -86,7 +86,7 @@ export default function StartHereCard({ view, orgType, readOnly = false, onHide,
           <p className="c-s14 c-t2 px-5 pb-3">
             {view.allDone
               ? 'Every step is done. Each button still opens its page.'
-              : `Do these in any order. Each one is ticked by itself once it's done. Leave out anything your ${words.it} doesn't use.`}
+              : `Do these in any order. Each one is ticked automatically once it's done. Leave out anything your ${words.it} doesn't use.`}
           </p>
           <ol className="c-ov-steps">
             {view.rows.map((row) => (

@@ -69,7 +69,7 @@ export const PAYMENTS_DOWNLOAD_WORDS = {
   no_payments: "Your role doesn't allow you to download payments.",
   walk_in: "Walk-in",
   deleted: "A deleted member",
-  no_name: "No name on their record",
+  no_name: "No name",
   voided: "Voided",
   refunded: "Refunded",
   part_refunded: "Part refunded",

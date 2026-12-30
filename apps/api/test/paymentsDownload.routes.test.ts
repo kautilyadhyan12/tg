@@ -434,7 +434,7 @@ d("download payments (real Postgres)", () => {
       const { sheets } = await download(gymId, owner.cookies);
       expect(sheetOf(sheets, "Payments").slice(1).map((r) => [r[1], r[2], r[9], r[11], r[12]])).toEqual([
         [1, "Membership payment", 50, 0, "Voided · Wrong person"],
-        [2, "Membership refund", -10, 0, "Voided · Noted by mistake"],
+        [2, "Membership refund", -10, 0, "Voided · Recorded by mistake"],
         [3, "Product sale", 2.5, 2.5, null],
       ]);
       const res = await get(`/v1/orgs/${gymId}/reports/money?period=4w`, owner.cookies);

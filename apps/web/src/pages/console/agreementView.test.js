@@ -21,7 +21,7 @@ const agreement = (text = 'Cancel at the desk.', version = 1) => ({ id: 'a', ver
 const NONE = { agreement: null, inUse: false, signed: 0 };
 const IN_USE = { agreement: agreement(), inUse: true, signed: 2 };
 const STOPPED = { agreement: agreement(), inUse: false, signed: 2 };
-const when = () => '23 October 2026';
+const when = () => '23 Oct 2026';
 
 describe('Settings', () => {
   it.each([
@@ -67,8 +67,8 @@ describe('under a membership', () => {
   });
 
   it('who signed, a parent or guardian named as one', () => {
-    expect(agreementSignedBy({ name: 'Maya Patel', signer: 'person', at: 'x' }, when)).toBe('Signed by Maya Patel on 23 October 2026.');
-    expect(agreementSignedBy({ name: 'Rosa Reyes', signer: 'guardian', at: 'x' }, when)).toBe('Signed by Rosa Reyes, parent or guardian, on 23 October 2026.');
+    expect(agreementSignedBy({ name: 'Maya Patel', signer: 'person', at: 'x' }, when)).toBe('Signed by Maya Patel on 23 Oct 2026.');
+    expect(agreementSignedBy({ name: 'Rosa Reyes', signer: 'guardian', at: 'x' }, when)).toBe('Signed by Rosa Reyes, parent or guardian, on 23 Oct 2026.');
   });
 });
 

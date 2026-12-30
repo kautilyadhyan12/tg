@@ -130,7 +130,7 @@ describe('the worst thing: a card for another website, or saying what the websit
     await waitFor(() => expect(lastCard()).toBeDefined());
     expect(lastCard()).toMatchObject({ address: ADDRESS, slug: 'iron-house', design: 'calm', size: 'print', name: 'Iron House', colour: 'teal', country: 'GB' });
     expect(lastCard().words).toEqual({
-      hook: { title: 'First month half price', sub: expect.stringMatching(/January 31/) },
+      hook: { title: 'First month half price', sub: expect.stringMatching(/31 January/) },
       scan: 'Scan to visit',
       highlights: ['Open 24/7', 'Free parking', 'Personal training'],
       place: '12 Mill Road, Leeds',

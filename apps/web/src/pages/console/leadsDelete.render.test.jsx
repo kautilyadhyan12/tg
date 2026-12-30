@@ -227,7 +227,7 @@ describe('when Select all moves', () => {
 });
 
 describe('the box and the bar', () => {
-  it('names a few, then "and N more", and See all shows the rest', async () => {
+  it('names a few, then "and N more", and View all shows the rest', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ id: `cccccccc-cccc-4ccc-8ccc-${String(i).padStart(12, '0')}`, name: `Spam ${String(i + 1)}` }));
     api.previewDeleteLeads.mockResolvedValue(box(many));
     draw();
@@ -238,7 +238,7 @@ describe('the box and the bar', () => {
     expect(within(dialog()).getByRole('heading', { name: 'Delete 12 leads?' })).toBeTruthy();
     expect(within(dialog()).queryByText('Spam 6')).toBeNull();
     expect(within(dialog()).getByText(/and 7 more/)).toBeTruthy();
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'See all' }));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'View all' }));
     expect(within(dialog()).getByText('Spam 12')).toBeTruthy();
   });
 
@@ -264,5 +264,21 @@ describe('the box and the bar', () => {
     draw();
     await screen.findAllByTestId('lead-row');
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  });
+});
+
+// 33f-i: the day a lead was added is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says the day a lead was added on the business's own calendar, in the list and on their page", async () => {
+    const samir = lead(ARJUN, 'Samir Khan', { createdAt: '2026-11-19T03:49:00.000Z', statusChangedAt: '2026-11-19T03:49:00.000Z' });
+    useOrg({ ...ORG, timezone: 'America/Chicago' });
+    api.getLeads.mockResolvedValue({ data: { leads: [samir], total: 1, cursor: null, counts: { ...COUNTS, all: 1, new: 1 } } });
+    api.getLead.mockResolvedValue({ data: { lead: samir, candidates: [] } });
+    draw();
+    const row = await screen.findByTestId('lead-row');
+    expect(row.textContent).toMatch(/18 Nov.*Added 18 Nov/);
+    expect(row.textContent).not.toContain('19 Nov');
+    fireEvent.click(within(row).getByText('Samir Khan'));
+    expect(within(await screen.findByRole('dialog', { name: 'Samir Khan' })).getByText(/^Added 18 Nov/)).toBeTruthy();
   });
 });

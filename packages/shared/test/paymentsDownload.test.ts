@@ -51,8 +51,8 @@ describe("a line of the file", () => {
     ["a payment voided, with its reason", row({ voided: true, voidReason: "wrong_person" }), "Membership payment", "Maya Patel", "Gold Monthly · 1 Oct – 31 Oct 2026", 236_000, 0, 0, "Voided · Wrong person"],
     ["a payment voided before reasons were kept", row({ voided: true }), "Membership payment", "Maya Patel", "Gold Monthly · 1 Oct – 31 Oct 2026", 236_000, 0, 0, "Voided"],
     ["a payment of somebody deleted for good", row({ name: null, personDeleted: true }), "Membership payment", "A deleted member", "Gold Monthly · 1 Oct – 31 Oct 2026", 236_000, 36_000, 236_000, ""],
-    ["a record with no name typed", row({ name: "  " }), "Membership payment", "No name on their record", "Gold Monthly · 1 Oct – 31 Oct 2026", 236_000, 36_000, 236_000, ""],
-    ["a record whose name is null", row({ name: null }), "Membership payment", "No name on their record", "Gold Monthly · 1 Oct – 31 Oct 2026", 236_000, 36_000, 236_000, ""],
+    ["a record with no name typed", row({ name: "  " }), "Membership payment", "No name", "Gold Monthly · 1 Oct – 31 Oct 2026", 236_000, 36_000, 236_000, ""],
+    ["a record whose name is null", row({ name: null }), "Membership payment", "No name", "Gold Monthly · 1 Oct – 31 Oct 2026", 236_000, 36_000, 236_000, ""],
     [
       "a membership refund: minus, with the tax's share",
       row({ kind: "refund", amountMinor: 1000, forReceipt: 41, refundReason: "paid_twice", receipt: 44 }),
@@ -64,7 +64,7 @@ describe("a line of the file", () => {
       -1000,
       "",
     ],
-    ["a refund voided", row({ kind: "refund", amountMinor: 1000, forReceipt: 41, refundReason: "other", voided: true, voidReason: "mistake" }), "Membership refund", "Maya Patel", "Gold Monthly · 1 Oct – 31 Oct 2026", -1000, 0, 0, "Voided · Noted by mistake"],
+    ["a refund voided", row({ kind: "refund", amountMinor: 1000, forReceipt: 41, refundReason: "other", voided: true, voidReason: "mistake" }), "Membership refund", "Maya Patel", "Gold Monthly · 1 Oct – 31 Oct 2026", -1000, 0, 0, "Voided · Recorded by mistake"],
     ["a refund voided with its payment", row({ kind: "refund", amountMinor: 1000, forReceipt: 41, refundReason: "other", voided: true }), "Membership refund", "Maya Patel", "Gold Monthly · 1 Oct – 31 Oct 2026", -1000, 0, 0, "Voided"],
     [
       "a product sale to a walk-in",
@@ -142,7 +142,7 @@ describe("a line of the file", () => {
   it("Paid by names who paid for somebody another person pays for (18i), and is empty otherwise", () => {
     expect(paymentLine(row({ paidBy: "Priya Sharma" }))).toMatchObject({ person: "Maya Patel", paidBy: "Priya Sharma" });
     expect(paymentLine(row({ kind: "refund", amountMinor: 1000, forReceipt: 41, refundReason: "paid_twice", paidBy: "Priya Sharma" })).paidBy).toBe("Priya Sharma");
-    expect(paymentLine(row({ paidBy: "  " })).paidBy).toBe("No name on their record");
+    expect(paymentLine(row({ paidBy: "  " })).paidBy).toBe("No name");
     expect(paymentLine(row({ paidByDeleted: true })).paidBy).toBe("A deleted member");
     expect(paymentLine(row({})).paidBy).toBe("");
     expect(paymentLine(row({ kind: "sale", item: "Water", quantity: 1 })).paidBy).toBe("");

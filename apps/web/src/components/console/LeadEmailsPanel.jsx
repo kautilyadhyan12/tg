@@ -165,7 +165,7 @@ export default function LeadEmailsPanel({ org, readOnly }) {
                 disabled={readOnly || saving}
                 note={
                   <>
-                    They come from &ldquo;{org.name} via KWAZO&rdquo;, from 8 in the morning by your clock. Up to {settings.perMonth} new leads a month; after that, the rest wait for
+                    They come from &ldquo;{org.name} via KWAZO&rdquo;, from 8 in the morning, your time. Up to {settings.perMonth} new leads a month; after that, the rest wait for
                     you on the Leads page as they do now.
                   </>
                 }

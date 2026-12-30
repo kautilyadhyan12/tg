@@ -191,9 +191,9 @@ describe('adding an event', () => {
     fillOpenDay();
     // The end day came with the start day.
     expect(form().getByRole('button', { name: 'Ends on' }).textContent).toContain(closureDateLabel('2026-10-17'));
-    type('Place (optional)', 'Main hall');
+    type('Location (optional)', 'Main hall');
     fireEvent.click(form().getByRole('checkbox', { name: 'No limit' }));
-    type('Places', '40');
+    type('Capacity', '40');
     type(/^Details/, 'Bring a friend.');
     svc.add.mockResolvedValue(event('a', 'Saturday Open Day'));
     svc.list.mockResolvedValue(listOf([event('a', 'Saturday Open Day')]));
@@ -332,7 +332,7 @@ describe('changing an event', () => {
     expect(form().getByRole('heading', { name: 'Edit event' })).toBeTruthy();
     expect(form().getByText('Saturday Open Day')).toBeTruthy();
     expect(form().getByLabelText('Event name').value).toBe('Saturday Open Day');
-    expect(form().getByLabelText('Places').value).toBe('40');
+    expect(form().getByLabelText('Capacity').value).toBe('40');
     expect(form().getByLabelText('Start time').value).toBe('10:00');
     expect(form().getByAltText("The event's poster").getAttribute('src')).toBe('http://api.test/v1/orgs/g1/events/a/poster/p1');
     // The other event stays a card behind the panel, which is the one box open.
@@ -458,7 +458,7 @@ describe('changing an event', () => {
     expect(form().getByText("4 people are coming, so places can't be fewer than 4.")).toBeTruthy();
     expect(form().getByText("People have said they're coming. The app doesn't tell them about changes yet, so let them know yourself.")).toBeTruthy();
     // The server's own refusal of fewer places is what the form says.
-    fireEvent.change(form().getByLabelText('Places'), { target: { value: '3' } });
+    fireEvent.change(form().getByLabelText('Capacity'), { target: { value: '3' } });
     svc.change.mockRejectedValue(refusal(409, "4 people are coming, so the places can't be fewer than 4."));
     fireEvent.click(form().getByRole('button', { name: 'Save changes' }));
     expect(await form().findByText("4 people are coming, so the places can't be fewer than 4.")).toBeTruthy();

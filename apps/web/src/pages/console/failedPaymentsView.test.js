@@ -55,7 +55,7 @@ describe('Failed payments, in words', () => {
   });
 
   it("the next step says when it can be retried, in the gym's own time, or what to do instead", () => {
-    expect(nextStep(row({ retry: { kind: 'wait', from: '2026-10-24T19:15:00.000Z' } }), 'America/Chicago', 'US')).toBe(
+    expect(nextStep(row({ retry: { kind: 'wait', from: '2026-10-24T19:15:00.000Z' } }), 'America/Chicago', '12h')).toBe(
       'This card can be tried again from 2:15 PM on 24 Oct (Square recommends waiting 24 hours). Or add a new card, or take payment another way.',
     );
     expect(nextStep(row({ retry: { kind: 'no', why: 'new_card' } }), 'America/Chicago', 'US')).toMatch(/^The bank declined this card permanently\. Add a new card/);

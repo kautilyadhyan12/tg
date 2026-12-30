@@ -279,14 +279,14 @@ describe('a failed payment', () => {
       renderOverview();
 
       expect(await screen.findByRole('heading', { name: 'Update payment method' })).toBeTruthy();
-      expect(screen.getByText(/pays what's owed and opens everything again\. paddle also tries your card again by itself/i)).toBeTruthy();
+      expect(screen.getByText(/pays what's owed and opens everything again\. paddle also tries your card again automatically/i)).toBeTruthy();
       // No plans, no Subscribe: a second plan would charge the gym twice.
       expect(orgService.getPlans).not.toHaveBeenCalled();
       expect(screen.queryByRole('button', { name: /subscribe|free trial/i })).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Update payment method' }));
       await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(`${PORTAL}?action=update_subscription_payment_method`));
-      expect(await screen.findByText(/opens again by itself/i)).toBeTruthy();
+      expect(await screen.findByText(/opens again automatically/i)).toBeTruthy();
 
       // Paddle takes the payment; the next read of the gym finds it on a plan again.
       await vi.advanceTimersByTimeAsync(10_000);
@@ -460,7 +460,7 @@ describe('a plan paid through Razorpay (an Indian gym, 1d-i and 1d-ii)', () => {
     renderOverview();
     expect(await screen.findByRole('heading', { name: 'A payment is overdue' })).toBeTruthy();
     expect(screen.getByTestId('overdue-razorpay').textContent).toBe(
-      "Pay the bill that's owed and everything opens again by itself. To have your next payments go through, update your payment method too.",
+      "Pay the bill that's owed and everything opens again automatically. To have your next payments go through, update your payment method too.",
     );
     const modal = screen.getByTestId('plan-modal');
     expect(within(modal).getByRole('button', { name: 'Update payment method' })).toBeTruthy();

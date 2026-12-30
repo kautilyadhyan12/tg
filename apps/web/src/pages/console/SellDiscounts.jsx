@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { DISCOUNTS_MAX, DISCOUNT_USES_MAX, promoCodeFrom } from '@app/shared';
+import { DISCOUNTS_MAX, DISCOUNT_USES_MAX, promoCodeFrom, currencySymbol } from '@app/shared';
 import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
@@ -97,7 +97,7 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
       ) : (
         <div className="c-field" data-bad={bad(problems.value)}>
           <label className="c-label" htmlFor={`${id}-amount`}>
-            {page.currency === null ? 'Amount off' : `Amount off, in ${page.currency}`}
+            {page.currency === null ? 'Amount off' : `Amount off (${currencySymbol(page.currency)})`}
           </label>
           <input
             id={`${id}-amount`}

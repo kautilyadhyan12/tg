@@ -67,8 +67,8 @@ function DetailsForm({ draft, setDraft, disabled }) {
         </label>
       </div>
       <div className="c-field">
-        <span className="c-label">Heard of you from</span>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Heard of you from">
+        <span className="c-label">Source</span>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Source">
           {SOURCE_CHOICES.map((s) => (
             <Choice key={s.key} pressed={draft.source === s.key} disabled={disabled} onClick={() => setDraft((d) => ({ ...d, source: s.key }))}>
               {s.label}
@@ -105,7 +105,7 @@ function MayEmailTick({ checked, hasEmail, disabled, onChange }) {
 
 /** What the person sent through the gym's own page (20c-iv-a), newest first. Read when
  *  the panel opens a lead who has sent one. */
-function PageMessages({ gymId, lead }) {
+function PageMessages({ gymId, gym, lead }) {
   const [state, setState] = useState({ loading: true, enquiries: [], error: null });
   const leadId = lead.id;
   const sentAt = lead.enquiredAt;
@@ -134,7 +134,7 @@ function PageMessages({ gymId, lead }) {
       ) : null}
       {state.error !== null ? <p className="c-s14 c-t2">{state.error}</p> : null}
       {state.enquiries.map((enquiry) => {
-        const lines = enquiryLines(enquiry);
+        const lines = enquiryLines(enquiry, gym?.timezone);
         return (
           <div key={enquiry.id} className="c-callout c-callout-plain flex-col gap-1.5">
             <span className="c-s14 c-t2">{lines.when}</span>
@@ -175,7 +175,7 @@ function NotesBox({ value, onChange, disabled }) {
  *  for me" on (20c-v) it says when the app sends it instead, and has no buttons; when
  *  the app could not send one, it says why and the buttons come back. */
 function FollowUpBox({ lead, gym, readOnly, busy, working, unsaved, onMark }) {
-  const state = followUpState(lead);
+  const state = followUpState(lead, gym?.timezone);
   if (state === null) return null;
   const email = state.next === null ? null : followUpEmail(state.next, lead, gym);
   const first = lead.fullName.trim().split(/\s+/)[0] ?? lead.fullName;
@@ -243,7 +243,7 @@ function ChooseRecord({ name, choice, busy, onPick, onNew, onCancel, words }) {
         <button type="button" disabled={busy} onClick={onNew} className="c-btn c-btn-sm c-btn-soft">
           {`Add ${name} as someone new`}
         </button>
-        <button type="button" disabled={busy} onClick={onCancel} aria-label="Cancel choosing a record" className="c-btn c-btn-sm c-btn-s">
+        <button type="button" disabled={busy} onClick={onCancel} aria-label="Cancel choosing a person" className="c-btn c-btn-sm c-btn-s">
           Cancel
         </button>
       </div>
@@ -530,7 +530,7 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
   return (
     <SidePanel
       title={title}
-      sub={lead !== null ? `${addedWords(lead.createdAt)} · ${leadSourceLine(lead)}` : null}
+      sub={lead !== null ? `${addedWords(lead.createdAt, gym?.timezone)} · ${leadSourceLine(lead)}` : null}
       avatar={lead !== null ? initialsOf(lead.fullName) : null}
       avatarName={lead?.fullName ?? null}
       ask={{
@@ -672,8 +672,8 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
                 {lead.onList
                   ? `On your list of ${words.people}.`
                   : lead.entryId !== null
-                    ? `Their record was taken off your list of ${words.people}.`
-                    : `Their record has since been deleted from your list.`}
+                    ? `They were moved off your list of ${words.people}.`
+                    : `They have since been deleted from your list.`}
               </span>
               <Link
                 to={`/console/${orgSlug}/members`}
@@ -706,7 +706,7 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
 
       {lead !== null ? (
         <>
-          {lead.enquiredAt ? <PageMessages gymId={gymId} lead={lead} /> : null}
+          {lead.enquiredAt ? <PageMessages gymId={gymId} gym={gym} lead={lead} /> : null}
           <FollowUpBox lead={lead} gym={gym} readOnly={readOnly} busy={busy} working={working} unsaved={unsaved} onMark={markSent} />
           <DetailsForm draft={draft} setDraft={setLeadDraft} disabled={off} />
           <MayEmailTick

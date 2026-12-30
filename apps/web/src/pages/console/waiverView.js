@@ -170,5 +170,5 @@ export function deskBoxWords(personName, signer, minor) {
 
 /** What the card says once the box has signed. */
 export function deskSignedLine(personName) {
-  return `Signed. ${personName === '' ? 'The' : `${personName}'s`} waiver is kept with ${personName === '' ? 'this' : 'their'} record.`;
+  return `Signed. ${personName === '' ? 'The' : `${personName}'s`} waiver is kept on ${personName === '' ? 'this' : 'their'} page.`;
 }

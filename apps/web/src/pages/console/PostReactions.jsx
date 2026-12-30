@@ -47,8 +47,8 @@ export default function PostReactions({ thing, readWho, quiet = false }) {
               key={r.id}
               type="button"
               aria-expanded={open === r.id}
-              aria-label={`${r.label}. See who`}
-              title={`${r.word}: see who`}
+              aria-label={`${r.label}. View who reacted`}
+              title={`${r.word}: view who reacted`}
               onClick={() => show(r.id)}
               className={open === r.id ? 'c-chip c-chip-on' : 'c-chip'}
             >

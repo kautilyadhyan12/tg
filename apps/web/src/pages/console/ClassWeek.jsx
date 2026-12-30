@@ -28,6 +28,7 @@ import {
   dayProblem,
   dayRequest,
   filterWeek,
+  keepTimesWhole,
   peopleLine,
   replaceQuestion,
   replacesAsked,
@@ -618,7 +619,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
                         className={later ? 'c-week-card c-week-later' : 'c-week-card'}
                         style={{ borderLeftColor: classSwatch(s.colour) ?? 'var(--ctl-line)' }}
                       >
-                        <span className={cancelled ? 'c-t2 c-num' : 'c-t1 c-num'}>{sessionTimeLine(s, lists.clockFormat)}</span>
+                        <span className={cancelled ? 'c-t2 c-num' : 'c-t1 c-num'}>{keepTimesWhole(sessionTimeLine(s, lists.clockFormat))}</span>
                         <span className={cancelled ? 'c-w6 c-t2 line-through' : 'c-w6 c-t1'}>{s.name}</span>
                         <span className="c-t2">{peopleLine(s)}</span>
                         {s.online === true && !cancelled ? <span className="c-w6 c-lk">Online</span> : null}

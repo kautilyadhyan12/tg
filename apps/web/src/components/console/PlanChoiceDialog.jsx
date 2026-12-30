@@ -267,7 +267,7 @@ export default function PlanChoiceDialog({ org, mode, onClose }) {
                 : `Bigger sizes start today: you pay the difference for this month. Smaller sizes start${firstPaymentOn === null ? ' with your next payment' : ` on ${firstPaymentOn}`}.`
               : mode === 'next'
                 ? nextIntroText(sub, words)
-                : `You pay today and get the size you choose at once. Your free trial ends then.`}
+                : `You pay today and get the size you choose right away. Your free trial ends then.`}
           </p>
 
           {plans.loading ? (

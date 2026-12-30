@@ -216,7 +216,7 @@ describe('the tables and their CSV', () => {
       { key: 'friend', source: 'A friend', percent: 100, text: '1 of 1 joined · 100%' },
     ]);
     expect(leadsCsv(r)).toBe(
-      ['"Where they heard of you","Leads","Joined","Share %"', '"Walked in","3","1","33.3"', '"A friend","1","1","100"', '"All leads","4","2","50"', ''].join('\r\n'),
+      ['"Source","Leads","Joined","Share %"', '"Walked in","3","1","33.3"', '"A friend","1","1","100"', '"All leads","4","2","50"', ''].join('\r\n'),
     );
   });
 
@@ -236,7 +236,7 @@ describe('the tables and their CSV', () => {
       { key: 'other', source: 'Other', percent: 0, text: '1 lead' },
     ]);
     expect(leadsCsv(r)).toBe(
-      ['"Where they heard of you","Leads","Joined","Share %"', '"Walked in","3","",""', '"Other","1","",""', '"All leads","4","",""', ''].join('\r\n'),
+      ['"Source","Leads","Joined","Share %"', '"Walked in","3","",""', '"Other","1","",""', '"All leads","4","",""', ''].join('\r\n'),
     );
     // One Joined anywhere and every source has its share, a true 0% among them.
     const one = report({ leads: [{ source: 'walk_in', leads: 3, joined: 0 }, { source: 'other', leads: 1, joined: 1 }] });
@@ -333,7 +333,7 @@ describe('the period', () => {
   it('leads are the period’s: the headline says the days, and no lead in them is not "no leads yet"', () => {
     const r = report({ period: '4w' });
     expect(leadsHeadline(r)).toEqual({ value: '50%', line: null, note: '2 of 4 leads joined · added 13 Sep 2026 to 10 Oct 2026' });
-    expect(leadsHow(r)).toBe('Leads added from 13 Sep 2026 to today that are marked Joined, out of every lead added in those days, by where they heard of you. Leads you deleted are not counted.');
+    expect(leadsHow(r)).toBe('Leads added from 13 Sep 2026 to today that are marked Joined, out of every lead added in those days, by source. Leads you deleted are not counted.');
     expect(leadsMissing(r)).toBeNull();
     // Leads from before the period, and none in it.
     const quiet = report({ period: '4w', leads: [], anyLead: true });

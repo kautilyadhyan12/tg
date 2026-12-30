@@ -207,8 +207,8 @@ describe('whose membership is on screen', () => {
     // The pack owes its one payment, ten days late with no days of grace: Overdue (17i-ii). Gold is paid up to 4 Nov.
     const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
-    expect(within(packRow).getByTestId('held-payment').textContent).toBe('Overdue since 10 October 2026');
-    expect(within(goldRow).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 November 2026');
+    expect(within(packRow).getByTestId('held-payment').textContent).toBe('Overdue since 10 Oct 2026');
+    expect(within(goldRow).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 Nov 2026');
     // The panel's colour says it too: red for overdue, plain for paid.
     expect([...within(packRow).getByTestId('held-payment').parentElement.classList].filter((c) => c.startsWith('c-held-fact-'))).toEqual(['c-held-fact-bad']);
     expect([...within(goldRow).getByTestId('held-payment').parentElement.classList].filter((c) => c.startsWith('c-held-fact-'))).toEqual([]);
@@ -224,7 +224,7 @@ describe('whose membership is on screen', () => {
     // Gold is paid up to 4 November: its next payment can be recorded, and the button says it is early.
     expect(within(goldRow).getByRole('button', { name: 'Record payment early' })).toBeTruthy();
     // The amount starts at what is left; how they paid is not guessed.
-    expect(within(form).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
+    expect(within(form).getByLabelText('Amount paid (£)').value).toBe('90.00');
     fireEvent.click(within(form).getByRole('button', { name: 'Record payment' }));
     expect(within(form).getByRole('alert').textContent).toBe('Choose a payment method.');
     // Said with the buttons, which stay in sight: over the form's fields it was behind them.
@@ -280,7 +280,7 @@ describe('cancelling a membership that classes are booked with', () => {
     expect(ending.getByText("The app doesn't tell them yet. Let them know yourself.")).toBeTruthy();
     // No error sentence: it is a question, not a failure.
     expect(screen.queryByRole('alert')).toBeNull();
-    fireEvent.click(ending.getByRole('button', { name: 'See all' }));
+    fireEvent.click(ending.getByRole('button', { name: 'View all' }));
     expect(ending.getAllByRole('listitem')).toHaveLength(4);
     expect(ending.getByText('Boxing · Sat 24 Oct · 10:00 AM')).toBeTruthy();
     expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1);
@@ -324,12 +324,12 @@ describe('cancelling a membership that classes are booked with', () => {
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
-    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 November 2026' }));
+    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 Nov 2026' }));
     const ending = within(await screen.findByTestId('held-ending'));
-    expect(ending.getByText('Ada Lovelace has 1 class booked with Gold Monthly after 3 November 2026')).toBeTruthy();
-    expect(ending.getByText('Classes up to 3 November 2026 stay booked. So do classes booked with another membership or a pack.')).toBeTruthy();
+    expect(ending.getByText('Ada Lovelace has 1 class booked with Gold Monthly after 3 Nov 2026')).toBeTruthy();
+    expect(ending.getByText('Classes up to 3 Nov 2026 stay booked. So do classes booked with another membership or a pack.')).toBeTruthy();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([gold]));
-    fireEvent.click(ending.getByRole('button', { name: 'Cancel on 3 November 2026 and end 1 booking' }));
+    fireEvent.click(ending.getByRole('button', { name: 'Cancel on 3 Nov 2026 and end 1 booking' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'period_end', confirmBookings: 'd'.repeat(64) }));
   });
 });
@@ -383,7 +383,7 @@ describe('what the box draws', () => {
     const row = within(b.getByTestId('held-listed'));
     expect(row.getByText('Gold Plus')).toBeTruthy();
     expect(row.getByText('Not set up')).toBeTruthy();
-    expect(row.getByText('From your member list · Renews 13 October 2026')).toBeTruthy();
+    expect(row.getByText('From your member list · Renews 13 Oct 2026')).toBeTruthy();
     expect(row.getByText('This membership is not on your price list. Set it up in Memberships, and Leo Grant gets it.')).toBeTruthy();
     expect(b.queryByText('No membership yet.')).toBeNull();
     // It is not a membership held here: nothing to mark paid, freeze or cancel.
@@ -440,7 +440,7 @@ describe('what the box draws', () => {
     const row = within(b.getByTestId('held-listed'));
     expect(row.getByText(GOLD.name)).toBeTruthy();
     expect(row.getByText('Not added')).toBeTruthy();
-    expect(row.getByText('Your member list says “Gold” · Renews 14 September 2026')).toBeTruthy();
+    expect(row.getByText('Your member list says “Gold” · Renews 14 Sep 2026')).toBeTruthy();
     expect(row.getByText("Zara Ali doesn't have it here yet. Add it with Add membership, or go to Memberships to give it to everyone on your list who is missing it.")).toBeTruthy();
     expect(b.queryByText('No membership yet.')).toBeNull();
   });
@@ -470,7 +470,7 @@ describe('what the box draws', () => {
     const row = await screen.findByTestId('held-membership');
     expect(within(row).getByText('Frozen')).toBeTruthy();
     expect(within(row).getByText('£49.99 every month')).toBeTruthy();
-    expect(within(row).getByText('Started 4 October 2026 · Frozen since 10 October 2026')).toBeTruthy();
+    expect(within(row).getByText('Started 4 Oct 2026 · Frozen since 10 Oct 2026')).toBeTruthy();
     expect(actsIn(within(row))).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
 
     // The cancelled one is behind one line: what was paid for it can be refunded, and nothing else.
@@ -478,7 +478,7 @@ describe('what the box draws', () => {
     expect(box().getByTestId('held-older').textContent).toBe('4 older ones are not shown.');
     const rows = screen.getAllByTestId('held-membership');
     expect(rows).toHaveLength(2);
-    expect(within(rows[1]).getByText('Started 1 June 2026 · Cancelled 1 July 2026')).toBeTruthy();
+    expect(within(rows[1]).getByText('Started 1 Jun 2026 · Cancelled 1 Jul 2026')).toBeTruthy();
     expect(actsIn(within(rows[1]))).toEqual(['View receipt', 'More for the payment of £49.99']);
   });
 
@@ -683,7 +683,7 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     const box = await boxSoon();
     expect((await box.findByTestId('member-gift-waiting')).textContent).toBe(
-      'Refer a friend gift, £10.00 off a membership, for inviting Tara Shah. It comes off their next bill by itself, or is filled in when you add a membership.',
+      'Refer a friend gift, £10.00 off a membership, for inviting Tara Shah. It comes off their next bill automatically, or is filled in when you add a membership.',
     );
     fireEvent.click(await box.findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
@@ -728,7 +728,7 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     box = await boxSoon();
     expect((await box.findAllByTestId('member-gift-waiting')).map((x) => x.textContent)).toEqual([
-      'Refer a friend gift, £5.00 off a membership, for inviting Leo Grant. It comes off their next bill by itself, or is filled in when you add a membership.',
+      'Refer a friend gift, £5.00 off a membership, for inviting Leo Grant. It comes off their next bill automatically, or is filled in when you add a membership.',
       'Refer a friend gift, £10.00 off products, for inviting Tara Shah. It is filled in when you sell to them at Sell.',
     ]);
     fireEvent.click(await box.findByRole('button', { name: 'Add membership' }));
@@ -859,7 +859,7 @@ describe('adding a membership', () => {
     ]);
 
     pickLine('Membership type', /^Gold Monthly/, form);
-    expect(form.getByTestId('held-add-line').textContent).toBe('Started 20 October 2026 · Renews 20 November 2026');
+    expect(form.getByTestId('held-add-line').textContent).toBe('Started 20 Oct 2026 · Renews 20 Nov 2026');
     // Given owed: no paid tick and no way of paying is asked; its bill takes the payment (Kd, 2026-11-04).
     expect(form.queryByRole('checkbox')).toBeNull();
     expect(form.queryByLabelText('Payment method')).toBeNull();
@@ -916,7 +916,7 @@ describe('changing a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Cancel membership' }));
     const ask = within(screen.getByTestId('held-ask-cancel'));
     expect(ask.getByText("Cancel Ada Lovelace's Gold Monthly?")).toBeTruthy();
-    expect(ask.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel on 3 November 2026', 'Cancel today', 'Keep it']);
+    expect(ask.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel on 3 Nov 2026', 'Cancel today', 'Keep it']);
 
     // Keep it: nothing is sent.
     fireEvent.click(ask.getByRole('button', { name: 'Keep it' }));
@@ -924,10 +924,10 @@ describe('changing a membership', () => {
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
 
     fireEvent.click(box().getByRole('button', { name: 'Cancel membership' }));
-    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 November 2026' }));
+    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 Nov 2026' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'period_end' }));
     expect(await (await boxSoon()).findByText("Gold Monthly will end and won't renew.")).toBeTruthy();
-    expect(box().getByText("Started 4 October 2026 · Ends 3 November 2026, won't renew")).toBeTruthy();
+    expect(box().getByText("Started 4 Oct 2026 · Ends 3 Nov 2026, won't renew")).toBeTruthy();
   });
 
   it('Freeze, Unfreeze and Void payment each send their own step', async () => {
@@ -953,7 +953,7 @@ describe('changing a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'More for the payment of £49.99' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /^Void payment/ }));
     const ask = within(screen.getByTestId('held-void-payment'));
-    expect(ask.getByText("Void the £49.99 payment recorded on 4 October 2026 for Ada Lovelace's Gold Monthly?")).toBeTruthy();
+    expect(ask.getByText("Void the £49.99 payment recorded on 4 Oct 2026 for Ada Lovelace's Gold Monthly?")).toBeTruthy();
     pickLine('Why are you voiding it?', 'Recorded by mistake', ask);
     fireEvent.click(ask.getByRole('button', { name: 'Void payment' }));
     const paymentId = gold.billing.bills[0].payments[0].id;
@@ -1084,7 +1084,7 @@ describe('changing a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Freeze' }));
     expect(
       within(screen.getByTestId('held-ask-freeze')).getByText(
-        "No freeze fee today: this month's is already on Ada Lovelace's bills. Then £10.00 from 20 November 2026, on the 20th of each month until it is unfrozen.",
+        "No freeze fee today: this month's is already on Ada Lovelace's bills. Then £10.00 from 20 Nov 2026, on the 20th of each month until it is unfrozen.",
       ),
     ).toBeTruthy();
   });
@@ -1772,8 +1772,8 @@ describe('cancelling a membership that personal training is booked with', () => 
     expect(ending.getByText('Ada Lovelace has personal training booked with Gold Monthly')).toBeTruthy();
     expect(ending.getByRole('heading', { name: '2 personal training sessions will be cancelled' })).toBeTruthy();
     expect(ending.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Wed 21 Oct · 10:00 AM–11:00 AMwith Sam Trainer',
-      'Fri 23 Oct · 9:00 AM–10:00 AMwith Sam Trainer',
+      'Wed 21 Oct · 10:00 AM – 11:00 AMwith Sam Trainer',
+      'Fri 23 Oct · 9:00 AM – 10:00 AMwith Sam Trainer',
     ]);
     expect(ending.getByText('Sessions booked with another membership or a pack stay booked.')).toBeTruthy();
     expect(ending.getByText("The app doesn't tell anybody yet. Let them know yourself.")).toBeTruthy();
@@ -2155,7 +2155,7 @@ describe('Take payment on Failed payments (18d-iii-ii-b)', () => {
     const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
     const form = await within(packRow).findByTestId('held-pay');
     expect(within(form).getByText("Record a payment for Ada Lovelace's 10 classes")).toBeTruthy();
-    expect(within(form).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
+    expect(within(form).getByLabelText('Amount paid (£)').value).toBe('90.00');
     expect(within(goldRow).queryByTestId('held-pay')).toBeNull();
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
   });
@@ -2359,17 +2359,17 @@ describe('cancelling a membership still in its contract', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
-    expect(b.getByTestId('held-contract-line').textContent).toBe('Minimum term: 12 months, until 3 October 2027');
+    expect(b.getByTestId('held-contract-line').textContent).toBe('Minimum term: 12 months, until 3 Oct 2027');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText('Ada Lovelace is in their minimum term until 3 October 2027. End it then, and they keep paying until then; or release them early.')).toBeTruthy();
+    expect(box.getByText('Ada Lovelace is in their minimum term until 3 Oct 2027. End it then, and they keep paying until then; or release them early.')).toBeTruthy();
     expect(box.queryByRole('button', { name: 'Cancel today' })).toBeNull();
     const ended = inContract([[{ type: 'cancel', when: 'contract_end' }, TODAY]]);
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([ended]));
-    fireEvent.click(box.getByRole('button', { name: 'End on 3 October 2027' }));
+    fireEvent.click(box.getByRole('button', { name: 'End on 3 Oct 2027' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'contract_end' });
-    expect(await b.findByText('Gold 12 months ends on 3 October 2027, at the end of its minimum term.')).toBeTruthy();
+    expect(await b.findByText('Gold 12 months ends on 3 Oct 2027, at the end of its minimum term.')).toBeTruthy();
   });
 
   it('releases nobody until a reason is picked, then sends that reason', async () => {
@@ -2412,9 +2412,9 @@ it('paid past the minimum term: End stops it at the end of what is paid, sending
     const b = await boxSoon();
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText(/has paid until 3 November 2027, past their minimum term/)).toBeTruthy();
+    expect(box.getByText(/has paid until 3 Nov 2027, past their minimum term/)).toBeTruthy();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([paidAhead]));
-    fireEvent.click(box.getByRole('button', { name: 'End on 3 November 2027' }));
+    fireEvent.click(box.getByRole('button', { name: 'End on 3 Nov 2027' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, paidAhead.id, 'cancel', { when: 'period_end' });
   });
@@ -2453,14 +2453,14 @@ describe('cancelling a membership with a notice to cancel', () => {
     expect(b.getByTestId('held-notice-line').textContent).toBe('Notice to cancel: 30 days');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText("Ada Lovelace gives 30 days' notice. End it on 3 December 2026, and they keep paying until then; or end it sooner without notice.")).toBeTruthy();
+    expect(box.getByText("Ada Lovelace gives 30 days' notice. End it on 3 Dec 2026, and they keep paying until then; or end it sooner without notice.")).toBeTruthy();
     expect(box.queryByRole('button', { name: 'Cancel today' })).toBeNull();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([withNotice([[{ type: 'cancel', when: 'notice' }, TODAY]])]));
-    fireEvent.click(box.getByRole('button', { name: 'End on 3 December 2026' }));
+    fireEvent.click(box.getByRole('button', { name: 'End on 3 Dec 2026' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'notice' });
-    expect(await b.findByText('Gold 30 days ends on 3 December 2026, after the notice.')).toBeTruthy();
-    expect(b.getByTestId('held-notice-line').textContent).toBe('Notice given: it ends on 3 December 2026');
+    expect(await b.findByText('Gold 30 days ends on 3 Dec 2026, after the notice.')).toBeTruthy();
+    expect(b.getByTestId('held-notice-line').textContent).toBe('Notice given: it ends on 3 Dec 2026');
   });
 
   it('ends it sooner only once a reason is picked, and sends that reason', async () => {
@@ -2502,7 +2502,7 @@ describe('cancelling early with the early cancellation fee', () => {
     expect(b.getByTestId('held-leave-fee-line').textContent).toBe('Early cancellation fee: £99.00');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText('Or cancel early: Ada Lovelace pays the early cancellation fee of £99.00, and it ends on 3 November 2026. A release has no fee.')).toBeTruthy();
+    expect(box.getByText('Or cancel early: Ada Lovelace pays the early cancellation fee of £99.00, and it ends on 3 Nov 2026. A release has no fee.')).toBeTruthy();
     // What the server sends back: paid to its last day, so nothing but the fee is owed.
     const left = inTerm([[{ type: 'cancel', when: 'leave_early' }, TODAY]]);
     const fee = {
@@ -2574,10 +2574,10 @@ describe('cancelling with a full refund in the cooling-off period', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
-    expect(b.getByTestId('held-cooling-off-line').textContent).toBe('Cooling-off period: until 21 October 2026');
+    expect(b.getByTestId('held-cooling-off-line').textContent).toBe('Cooling-off period: until 21 Oct 2026');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const ask = within(screen.getByTestId('held-ask-cancel'));
-    expect(within(screen.getByTestId('held-cooling-off')).getByText('Ada Lovelace is in their cooling-off period until 21 October 2026. Cancel today and refund the £49.99 they paid.')).toBeTruthy();
+    expect(within(screen.getByTestId('held-cooling-off')).getByText('Ada Lovelace is in their cooling-off period until 21 Oct 2026. Cancel today and refund the £49.99 they paid.')).toBeTruthy();
     // Cancel today is still there, under it, for staff who mean that instead.
     expect(ask.getByRole('button', { name: 'Cancel today' })).toBeTruthy();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([cooling('2026-10-18', [[COOL, TODAY]])]));
@@ -2590,7 +2590,7 @@ describe('cancelling with a full refund in the cooling-off period', () => {
     expect(line.getByText('Cancelled in its cooling-off period: £49.99 to refund')).toBeTruthy();
     expect(b.queryByRole('button', { name: /earlier membership/ })).toBeNull();
     expect(b.queryByTestId('held-cooling-off-line')).toBeNull();
-    // Refund opens Note a refund under the payment, the whole amount and its reason filled in.
+    // Refund opens Record a refund under the payment, the whole amount and its reason filled in.
     fireEvent.click(line.getByRole('button', { name: 'Refund' }));
     const form = within(screen.getByTestId('held-refund-form'));
     expect(form.getByDisplayValue('49.99')).toBeTruthy();
@@ -2617,7 +2617,7 @@ describe('cancelling with a full refund in the cooling-off period', () => {
     expect(line.queryByRole('button', { name: 'Refund' })).toBeNull();
   });
 
-  it("Refund on Overview's Refunds to review opens Note a refund for a payment taken by hand", async () => {
+  it("Refund on Overview's Refunds to review opens Record a refund for a payment taken by hand", async () => {
     const gold = cooling('2026-10-18', [[COOL, TODAY]]);
     orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw(ADA, 'Ada Lovelace', { refundNow: { membershipId: gold.id, paymentId: gold.billing.coolingOffRefund.paymentId, voidFeeId: null } }));
@@ -2691,7 +2691,7 @@ describe('a renewal reminder (18v-iv)', () => {
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
     const lines = b.getAllByTestId('held-renewal-reminder').map((el) => el.textContent);
-    expect(lines.sort()).toEqual(['No renewal reminder can be emailed: whoever pays for it has no email address on their record.', 'Renewal reminder emailed on 18 Oct.', 'Minimum term reminder will be emailed on 25 Oct.'].sort());
+    expect(lines.sort()).toEqual(['No renewal reminder can be emailed: whoever pays for it has no email address.', 'Renewal reminder emailed on 18 Oct.', 'Minimum term reminder will be emailed on 25 Oct.'].sort());
   });
 });
 

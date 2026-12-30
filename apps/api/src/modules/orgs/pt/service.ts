@@ -98,7 +98,7 @@ export interface PtDeps {
 /** The route's rate limit, asked after standing: false when it has already answered 429. */
 export type Limit = () => Promise<boolean>;
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const forbidden = (): OrgsError => new OrgsError(403, "forbidden", "Your role doesn't allow that.");
 const appointmentNotFound = (): OrgsError => new OrgsError(404, "appointment_not_found", PT_WORDS.appointment_not_found);
 

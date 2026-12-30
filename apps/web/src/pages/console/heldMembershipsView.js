@@ -456,7 +456,7 @@ export const ENDING_MOVED = 'The classes changed while this was open. Check them
 /** The same, for a box that also names personal training sessions (17e-iv-a). */
 export const ENDING_MOVED_WITH_SESSIONS = 'What is booked changed while this was open. Check it and press again.';
 
-/** How many of the classes the box lists before "See all". */
+/** How many of the classes the box lists before "View all". */
 export const ENDING_CLASSES_SHOWN = 3;
 
 /** The box that asks before a cancel ends the classes booked on the membership: who

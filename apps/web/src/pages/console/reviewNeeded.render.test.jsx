@@ -1,6 +1,6 @@
 // Review needed (ROADMAP 5b-v-d-iv; RULINGS 2026-09-29): an import's problems stay marked on
 // the person. One tag on their Members row, what is wrong on their page with It's correct,
-// a glowing sign atop Members whose See who opens the review page (Kd at the click-through:
+// a glowing sign atop Members whose View list opens the review page (Kd at the click-through:
 // "make a separate page"), and a glowing dot beside Members in the menu.
 //
 // The worst thing on these screens is somebody else's problem on a person's page, or a
@@ -176,13 +176,13 @@ describe('the Members list', () => {
     expect(within(rows[0]).getByTestId('review-tag').textContent).toBe('Review needed');
   });
 
-  it('the sign says how many, names nobody, and See who goes to the review page', async () => {
+  it('the sign says how many, names nobody, and View list goes to the review page', async () => {
     drawPanel();
     const sign = within(await screen.findByTestId('review-sign'));
     expect(sign.getByText('2 members need review')).toBeTruthy();
     // However many there are, the sign itself holds no names: they would pile up.
     expect(sign.queryByText('Ada Lovelace')).toBeNull();
-    const link = sign.getByRole('link', { name: 'See who' });
+    const link = sign.getByRole('link', { name: 'View list' });
     expect(link.getAttribute('href')).toBe('/console/iron-house/members/review');
     fireEvent.click(link);
     expect(await screen.findByText('the review page')).toBeTruthy();

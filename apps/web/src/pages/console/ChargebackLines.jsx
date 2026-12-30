@@ -59,7 +59,7 @@ function StartCharges({ gymId, id, onStarted }) {
       ))}
       {more > 0 ? (
         <button type="button" className="c-s14 c-w6 c-t1 self-start" style={{ textDecoration: 'underline' }} onClick={() => setAll(true)}>
-          {`and ${String(more)} more. See all`}
+          {`and ${String(more)} more. View all`}
         </button>
       ) : null}
       {box.note !== null ? <span className="c-s14 c-t2">{box.note}</span> : null}

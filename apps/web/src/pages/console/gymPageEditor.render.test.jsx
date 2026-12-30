@@ -368,7 +368,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     drawPage();
     await screen.findByRole('button', { name: 'Start' });
     press('Start');
-    while (heading() !== 'How people reach you') press('Skip');
+    while (heading() !== 'Contact details') press('Skip');
     expect(screen.getByText('Question 13 of 14')).toBeTruthy();
     const asked = within(screen.getByTestId('page-setup'));
     expect([asked.getByLabelText('Address').value, asked.getByLabelText('Phone').value, asked.getByLabelText('Email').value]).toEqual([CONTACT.address, CONTACT.phone, CONTACT.email]);
@@ -376,7 +376,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
     expect(whatsapp().getAttribute('aria-checked')).toBe('false');
     for (const detail of Object.values(CONTACT)) expect(frame().textContent).not.toContain(detail);
     press('Next');
-    press('See my website');
+    press('View my website');
     for (const detail of Object.values(CONTACT)) expect(frame().textContent).not.toContain(detail);
     press('Publish');
     await screen.findByText('Published. Your website is live.');
@@ -651,14 +651,14 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     next();
 
     // 13. How people reach you: nothing ticked, nothing typed; Next.
-    expect(heading()).toBe('How people reach you');
+    expect(heading()).toBe('Contact details');
     next();
 
     // 14. The look.
     expect(heading()).toBe('Pick a look');
     fireEvent.click(within(screen.getByTestId('page-setup')).getByRole('radio', { name: /^Bold/ }));
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
-    press('See my website');
+    press('View my website');
 
     // The whole website, to press any part of; nothing sent yet.
     expect(screen.queryByTestId('page-setup')).toBeNull();
@@ -2069,7 +2069,7 @@ describe("a lead's messages from the page", () => {
     await within(box).findByText('Still thinking');
     expect(api.getLeadEnquiries).toHaveBeenCalledWith(GYM, LEAD);
     expect(within(box).getByText('M Park · someone.else@example.com · +447700900456')).toBeTruthy();
-    expect(within(box).getByText('Heard of you from: Social media')).toBeTruthy();
+    expect(within(box).getByText('Source: Social media')).toBeTruthy();
     expect(within(box).getByText('Happy to hear from you by email')).toBeTruthy();
   });
 
@@ -2297,7 +2297,7 @@ describe('the coaches and the classes (Q11)', () => {
     drawPage({ privileges: ['org.manage', 'schedule.manage'] });
     await screen.findByTestId('page-frame');
     const box = await open('classes');
-    expect(within(box).getByText('Your website shows your classes for the next 7 days, as Classes has them, and moves on by itself each day.')).toBeTruthy();
+    expect(within(box).getByText('Your website shows your classes for the next 7 days, as Classes has them, and moves on automatically each day.')).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'Open Classes' }).getAttribute('href')).toBe('/console/canal-street/classes');
     cleanup();
     api.getGymPage.mockResolvedValue({ data: { page: { ...SAVED, timetable: { ...SAVED.timetable, classes: [] } } } });
@@ -2324,7 +2324,7 @@ describe('the website on its own address, safe (Q6)', () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, shown: true, address: 'https://kwazo.fyi/canal-street-gym', takenDownAt: '2026-12-12T10:00:00.000Z' } } });
     drawPage({ timezone: 'Asia/Kolkata' });
     const note = await screen.findByTestId('website-taken-down');
-    expect(note.textContent).toContain("KWAZO took your website offline on 12 December 2026. Visitors who open its link read that the page isn't available.");
+    expect(note.textContent).toContain("KWAZO took your website offline on 12 Dec 2026. Visitors who open its link read that the page isn't available.");
     expect(note.textContent).toContain('To find out why, or to ask for it back, email support@getkwazo.com.');
     expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
     // Never called Live while visitors see nothing.

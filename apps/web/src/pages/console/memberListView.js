@@ -2,6 +2,7 @@
 // which column holds what, what the review shows, and its short words. No React
 // here, so each rule is tested on its own.
 import { MEMBER_LIST_FIELD_LABELS, MEMBER_LIST_FIELD_WORDS, memberListFieldSchema } from '@app/shared';
+import { writtenDay } from '../../utils/dayAndTime';
 
 export const FIELDS = memberListFieldSchema.options;
 const LIST_FIELDS = ['email', 'phone'];
@@ -85,13 +86,8 @@ export function neverKeptLines(columns) {
   return [...byReason].map(([reason, names]) => ({ reason, title: NEVER_KEPT_TITLES[reason], columns: names.join(', ') }));
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** "2026-04-03" → "3 April 2026". */
-export function dayWords(day) {
-  const [y, m, d] = day.split('-').map(Number);
-  return `${String(d)} ${MONTHS[m - 1]} ${String(y)}`;
-}
+/** "2026-04-03" → "3 Apr 2026". */
+export const dayWords = (day) => writtenDay(day);
 
 /** The same written date read the other way round: '2024-04-03' → '2024-03-04'; null
  *  where the day is over 12, so that reading is no date. */

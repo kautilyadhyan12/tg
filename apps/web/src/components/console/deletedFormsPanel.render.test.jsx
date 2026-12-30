@@ -90,11 +90,11 @@ describe('the owner', () => {
     expect(await screen.findByText('5 signed forms kept.')).toBeTruthy();
     const rows = within(screen.getByRole('list', { name: 'Signed forms' })).getAllByRole('listitem');
     expect(rows.map((row) => [...row.querySelectorAll('p')].map((p) => p.textContent))).toEqual([
-      ['Maya Patel', 'Waiver. Signed on 2 March 2026.', 'Deleted on 15 October 2026. Kept until 15 October 2032.'],
-      ['Maya Patel', 'Membership agreement. Signed on 2 March 2026.', 'Deleted on 15 October 2026. Kept until 15 October 2032.'],
-      ['Mia Patel', 'Membership agreement: Kids classes. Signed by Asha Patel, parent or guardian, on 2 March 2026.', 'Deleted on 15 October 2026. Kept until 15 October 2032.'],
-      ['Mia Patel', 'Waiver. Signed by Asha Patel, parent or guardian, on 2 March 2026.', 'Deleted on 15 October 2026. Kept until 15 October 2032.'],
-      ['A child (name not kept)', 'Waiver. Signed by Asha Patel, parent or guardian, on 2 March 2026.', 'Deleted on 15 October 2026. Kept until 15 October 2032.'],
+      ['Maya Patel', 'Waiver. Signed on 2 Mar 2026.', 'Deleted on 15 Oct 2026. Kept until 15 Oct 2032.'],
+      ['Maya Patel', 'Membership agreement. Signed on 2 Mar 2026.', 'Deleted on 15 Oct 2026. Kept until 15 Oct 2032.'],
+      ['Mia Patel', 'Membership agreement: Kids classes. Signed by Asha Patel, parent or guardian, on 2 Mar 2026.', 'Deleted on 15 Oct 2026. Kept until 15 Oct 2032.'],
+      ['Mia Patel', 'Waiver. Signed by Asha Patel, parent or guardian, on 2 Mar 2026.', 'Deleted on 15 Oct 2026. Kept until 15 Oct 2032.'],
+      ['A child (name not kept)', 'Waiver. Signed by Asha Patel, parent or guardian, on 2 Mar 2026.', 'Deleted on 15 Oct 2026. Kept until 15 Oct 2032.'],
     ]);
     expect(orgService.getDeletedForms).toHaveBeenCalledWith(ORG.id, { q: '', after: null });
   });
@@ -129,7 +129,7 @@ describe('the owner', () => {
     const rows = within(await screen.findByRole('list', { name: 'Signed forms' })).getAllByRole('listitem');
     fireEvent.click(within(rows[2]).getByRole('button', { name: 'View' }));
     const box = await within(rows[2]).findByRole('group', { name: 'Membership agreement: Kids classes signed for Mia Patel' });
-    expect(await within(box).findByText('Signed by Asha Patel, parent or guardian, on 2 March 2026.')).toBeTruthy();
+    expect(await within(box).findByText('Signed by Asha Patel, parent or guardian, on 2 Mar 2026.')).toBeTruthy();
     expect(within(box).getByText('Signed at the front desk with Sam Lee.')).toBeTruthy();
     expect(within(box).getByText('$30.00 every month')).toBeTruthy();
     expect(within(box).getByRole('region', { name: "Iron House's terms, as signed" }).textContent).toBe('Cancel with 30 days notice.');

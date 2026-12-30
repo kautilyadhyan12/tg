@@ -58,7 +58,7 @@ export interface MyMembershipDeps {
   now: () => Date;
 }
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 
 type Limit = () => Promise<boolean>;
 

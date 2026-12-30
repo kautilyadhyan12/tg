@@ -244,11 +244,11 @@ describe('check someone in', () => {
     api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, staffRole: 'trainer', privileges: ['members.read', 'attendance.read'] }], formerOrgs: [] } });
     drawScreen();
     await screen.findByRole('heading', { name: "Today's check-ins" });
-    expect(screen.queryByRole('heading', { name: 'Check someone in' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Check in' })).toBeNull();
     expect(screen.queryByLabelText('Find someone to check in')).toBeNull();
     // The page's first line promises only what this person can do.
-    expect(screen.getByText(/^Who came in, by day\./)).toBeTruthy();
-    expect(screen.queryByText(/Check people in/)).toBeNull();
+    expect(screen.getByText(/^View each day's visits\./)).toBeTruthy();
+    expect(screen.queryByText(/Check members in/)).toBeNull();
   });
 });
 

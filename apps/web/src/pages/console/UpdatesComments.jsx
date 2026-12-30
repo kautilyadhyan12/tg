@@ -4,8 +4,9 @@ import { Check, EyeOff, Flag, MessageCircle, Reply, Trash2, UserCheck, UserX } f
 import { staffCommentsService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
-import { authorInitials, authorName, postedText, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
+import { authorInitials, authorName, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import {
   canSendComment,
   commentCharsLine,
@@ -107,6 +108,7 @@ function Composer({ gymId, post, replyTo, words, onSent, onCancel = null }) {
 
 /** One comment or reply, and under it whatever was pressed. */
 function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, where, onLeave, parentHidden = false, open, onToggleReplies, onRemove, onStop, onReplySent, said = null, children }) {
+  const postedText = usePostedText();
   const { orgSlug } = useParams();
   /** Which box is open: null, 'remove', 'stop' or 'reply'. */
   const [asking, setAsking] = useState(null);
@@ -442,6 +444,7 @@ export function CommentsPanel({ gymId, gymName, post, words, readOnly, where = '
 
 /** One reported comment: why, where, and Keep, Remove and Stop. */
 function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, onKeep, onRemove, onStop, refresh, onChanged, onCount, onStopped }) {
+  const postedText = usePostedText();
   const [asking, setAsking] = useState(null);
   const [opened, setOpened] = useState(false);
   const { comment } = item;

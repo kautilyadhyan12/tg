@@ -312,7 +312,7 @@ export default function MessageSettingsPanel({ org, readOnly }) {
             </button>
             {saved ? (
               <span className="c-s14 c-t2" role="status">
-                Saved. It holds from the next message sent.
+                Saved. It applies from the next message sent.
               </span>
             ) : changed ? (
               <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>

@@ -1,6 +1,6 @@
 // A business's website drawn by the server before it is sent (Q14-a), beside what draws it (`apps/web/src/websiteDraw.test.jsx`):
-// a website is never stopped by its drawing, a failure tells the log nothing a business typed, and the visitor's language is
-// read from what browsers really send.
+// a website is never stopped by its drawing, and a failure tells the log nothing a business typed. How its days are written is
+// `apps/web/src/pages/gymPublicView.test.js`.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import type { WrittenWebsitePage } from "@app/shared";
-import { drawnWebsite, readDrawing, visitorLocale, withDrawing } from "../src/modules/orgs/gymPage/websiteDrawing.js";
+import { drawnWebsite, readDrawing, withDrawing } from "../src/modules/orgs/gymPage/websiteDrawing.js";
 
 const folder = mkdtempSync(join(tmpdir(), "q14a-drawing-"));
 afterAll(() => {
@@ -20,7 +20,7 @@ const made = (file: string, code: string): string => {
   writeFileSync(join(folder, file), code);
   return naming(file);
 };
-const WRITTEN: WrittenWebsitePage = { slug: "iron-house", page: null, drawn: { at: "2026-12-22T10:00:00.000Z", locale: "en", embedded: false } };
+const WRITTEN: WrittenWebsitePage = { slug: "iron-house", page: null, drawn: { at: "2026-12-22T10:00:00.000Z", embedded: false } };
 const logged = () => {
   const said: string[] = [];
   return { said, log: { error: (obj: object, msg: string) => void said.push(`${JSON.stringify(obj)} ${msg}`) } };
@@ -29,8 +29,8 @@ const logged = () => {
 describe("a website drawn by the server", () => {
   it("is drawn by the file its own page names, given what the page carries", async () => {
     const { said, log } = logged();
-    const template = made("website-draw-good.mjs", "export const drawWebsite = (given) => `<p>${given.slug} ${given.drawn.locale}</p>`;");
-    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBe("<p>iron-house en</p>");
+    const template = made("website-draw-good.mjs", "export const drawWebsite = (given) => `<p>${given.slug} ${given.drawn.at}</p>`;");
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBe("<p>iron-house 2026-12-22T10:00:00.000Z</p>");
     expect(said).toEqual([]);
   });
 
@@ -117,30 +117,5 @@ describe("a website drawn by the server", () => {
   it("is put in its place as it was drawn, a \"$\" only a \"$\", and nothing else of the page moves", () => {
     expect(withDrawing(`a${naming("website-draw-x1.mjs")}b`, "<p>$& $' $` $1 $$</p>")).toBe(`a<body><div id="root"><p>$& $' $\` $1 $$</p></div></body>b`);
     expect(withDrawing("<div id=\"root\"></div>", "<p>x</p>")).toBe("<div id=\"root\"></div>");
-  });
-});
-
-// The headers browsers send (MDN, "Accept-Language"; Chrome's, Safari's and Firefox's defaults), a link's preview reader, which
-// sends none, and what no browser sends.
-describe("the visitor's language", () => {
-  it.each([
-    ["en-US,en;q=0.9", "en-US"],
-    ["en-GB,en-US;q=0.9,en;q=0.8", "en-GB"],
-    ["en-IN,en-GB;q=0.9,en-US;q=0.8,en;q=0.7,hi;q=0.6", "en-IN"],
-    ["fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5", "fr-CH"],
-    ["de", "de"],
-    ["zh-Hant-TW,zh;q=0.9", "zh-Hant-TW"],
-    ["en;q=0.5, pt-BR", "pt-BR"],
-    ["*", "en"],
-    ["de;q=0, fr", "fr"],
-    [undefined, "en"],
-    ["", "en"],
-    ["qq-QQ", "en"],
-    ["en_US", "en"],
-    [`"><script>alert(1)</script>`, "en"],
-    ["../../etc", "en"],
-    [`${"x".repeat(5000)},de`, "en"],
-  ])("%s", (header, locale) => {
-    expect(visitorLocale(header)).toBe(locale);
   });
 });

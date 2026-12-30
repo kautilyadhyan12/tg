@@ -62,7 +62,7 @@ describe('bought at the desk', () => {
     open();
     const box = await screen.findByRole('region', { name: 'Purchases' });
     expect(svc.purchases).toHaveBeenCalledWith('g1', 'e1');
-    expect(within(box).getAllByTestId('purchase-row').map((r) => r.textContent)).toEqual(['2 × Water12 Oct 2026 · Cash · $0.33 tax$4.31View receipt', '1 × Water12 Oct 2026 · Cash · $0.16 taxVoided 12 October 2026 by Priya Desk · Brought back$2.15View receipt']);
+    expect(within(box).getAllByTestId('purchase-row').map((r) => r.textContent)).toEqual(['2 × Water12 Oct 2026 · Cash · $0.33 tax$4.31View receipt', '1 × Water12 Oct 2026 · Cash · $0.16 taxVoided 12 Oct 2026 by Priya Desk · Brought back$2.15View receipt']);
     expect(within(box).getByText('Showing the newest 2.')).toBeTruthy();
     fireEvent.click(within(box).getByRole('link', { name: 'Sell a product to Maya Patel' }));
     expect(screen.getByText('The Sell page for {"sellTo":{"entryId":"e1","name":"Maya Patel","past":false}}')).toBeTruthy();
@@ -110,9 +110,9 @@ describe("refund a sale from the person's page (18p)", () => {
     expect(box.contains(form)).toBe(false);
     pickLine('Why it was refunded', 'Charged too much', within(form));
     svc.purchases.mockResolvedValue({ sales: [sale({ canUndo: false, canRefund: false, refundedMinor: 431, refunds: [] })], notShown: 0 });
-    fireEvent.click(within(form).getByRole("button", { name: "Note refund" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Record refund" }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledWith("g1", "s1", { requestKey: expect.any(String), amountMinor: 431, method: "cash", reason: "charged_too_much", restock: 0 }));
-    expect((await within(box).findByRole("status")).textContent).toBe("Refund noted: $4.31 back on the sale of 2 × Water. Its receipt is #9.");
+    expect((await within(box).findByRole("status")).textContent).toBe("Refund recorded: $4.31 back on the sale of 2 × Water. Its receipt is #9.");
     await waitFor(() => expect(svc.purchases).toHaveBeenCalledTimes(2));
     expect(await within(box).findByText("Refunded")).toBeTruthy();
   });
@@ -127,7 +127,7 @@ describe("refund a sale from the person's page (18p)", () => {
     fireEvent.click(within(box).getByRole("menuitem", { name: /^Refund sale/ }));
     const form = screen.getByTestId("sale-refund-form");
     pickLine('Why it was refunded', 'Charged too much', within(form));
-    fireEvent.click(within(form).getByRole("button", { name: "Note refund" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Record refund" }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledTimes(1));
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByTestId("box-outside"));

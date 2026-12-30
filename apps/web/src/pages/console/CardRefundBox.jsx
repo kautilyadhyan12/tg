@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Loader2, RotateCcw } from 'lucide-react';
-import { CARD_REFUND_TERMINAL_WORDS, cardName, cardRefundEndedLine, cardRefundSentLine } from '@app/shared';
+import { CARD_REFUND_TERMINAL_WORDS, cardName, cardRefundEndedLine, cardRefundSentLine, currencySymbol } from '@app/shared';
 import { errorCode, errorText, orgService } from '../../api/orgsApi';
 import PickField from '../../components/console/PickField';
 import PlaceLink from '../../components/console/PlaceLink';
@@ -21,7 +21,7 @@ const NOTHING_SENT = ['card_refund_refused', 'card_refund_failed', 'card_connect
 const newKey = () => globalThis.crypto.randomUUID();
 
 /** The box under a member's payment. `paymentsTo`: the place to connect Square, for whoever may; null for everybody else.
- *  `onNote`: opens Note a refund. `fee`: the fee this payment paid (`feeRefundWords`); null for a period's. */
+ *  `onNote`: opens Record a refund. `fee`: the fee this payment paid (`feeRefundWords`); null for a period's. */
 export default function CardRefundBox({ gymId, entryId, m, payment, fee = null, name, live, paymentsTo, onDone, onNote, onStopped, onClose, onSending }) {
   return (
     <RefundToCardBox
@@ -93,7 +93,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
   );
   const note = (
     <button type="button" className={PLAIN} disabled={busy} onClick={() => onNote(check?.block ?? null)}>
-      Note a refund
+      Record a refund
     </button>
   );
 
@@ -242,7 +242,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
       ) : null}
       {allLeft ? null : (
         <label className="c-field">
-          <span className="c-label">{`Amount to refund (${currency})`}</span>
+          <span className="c-label">{`Amount to refund (${currencySymbol(currency)})`}</span>
           <input className="c-input" type="text" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value.slice(0, 12) }))} />
         </label>
       )}

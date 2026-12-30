@@ -31,10 +31,10 @@ describe('the sessions a refused removal names', () => {
 
 describe('one session’s line', () => {
   it.each([
-    ['12h', session(1), 'Ada Lovelace', 'Fri 9 Oct · 10:00 AM–11:00 AM · with Sam Trainer'],
-    ['24h', session(1, { localStartMinute: 1020, minutes: 45 }), 'Ada Lovelace', 'Fri 9 Oct · 17:00–17:45 · with Sam Trainer'],
-    ['12h', session(1, { trainerName: null }), 'Ada Lovelace', 'Fri 9 Oct · 10:00 AM–11:00 AM'],
-    ['12h', session(1, { personName: '' }), 'No name', 'Fri 9 Oct · 10:00 AM–11:00 AM · with Sam Trainer'],
+    ['12h', session(1), 'Ada Lovelace', 'Fri 9 Oct · 10:00 AM – 11:00 AM · with Sam Trainer'],
+    ['24h', session(1, { localStartMinute: 1020, minutes: 45 }), 'Ada Lovelace', 'Fri 9 Oct · 17:00 – 17:45 · with Sam Trainer'],
+    ['12h', session(1, { trainerName: null }), 'Ada Lovelace', 'Fri 9 Oct · 10:00 AM – 11:00 AM'],
+    ['12h', session(1, { personName: '' }), 'No name', 'Fri 9 Oct · 10:00 AM – 11:00 AM · with Sam Trainer'],
   ])('%s', (clock, row, name, detail) => {
     expect(ptEndingRow(row, clock)).toEqual({ id: row.id, name, detail });
   });
@@ -46,9 +46,9 @@ describe('one session’s line', () => {
   });
 
   it('in a box about one person it leads with when, then with whom, and never repeats their name', () => {
-    expect(ptEndingRow(session(1), '12h', true)).toEqual({ id: session(1).id, name: 'Fri 9 Oct · 10:00 AM–11:00 AM', detail: 'with Sam Trainer' });
-    expect(ptEndingRow(session(1, { trainerName: null }), '24h', true)).toEqual({ id: session(1).id, name: 'Fri 9 Oct · 10:00–11:00', detail: '' });
-    expect(ptEndingWords({ count: 1, packSessions: 0, mark: MARK, sessions: [session(1)] }, '12h', true).rows[0].name).toBe('Fri 9 Oct · 10:00 AM–11:00 AM');
+    expect(ptEndingRow(session(1), '12h', true)).toEqual({ id: session(1).id, name: 'Fri 9 Oct · 10:00 AM – 11:00 AM', detail: 'with Sam Trainer' });
+    expect(ptEndingRow(session(1, { trainerName: null }), '24h', true)).toEqual({ id: session(1).id, name: 'Fri 9 Oct · 10:00 – 11:00', detail: '' });
+    expect(ptEndingWords({ count: 1, packSessions: 0, mark: MARK, sessions: [session(1)] }, '12h', true).rows[0].name).toBe('Fri 9 Oct · 10:00 AM – 11:00 AM');
   });
 });
 

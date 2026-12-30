@@ -401,8 +401,8 @@ describe('an older month, whose bills the page is not sent', () => {
     const line = bills().find((b) => b.textContent.startsWith('6 Apr'));
     fireEvent.click(within(line).getByRole('button', { name: '6 Apr – 12 Apr 2026' }));
     fireEvent.click(within(line).getByRole('button', { name: /^More for the payment/ }));
-    fireEvent.click(within(line).getByRole('menuitem', { name: /^Note a refund/ }));
-    expect(screen.getByTestId('held-refund-form').textContent).toContain('£12.00 paid on 6 April 2026');
+    fireEvent.click(within(line).getByRole('menuitem', { name: /^Record a refund/ }));
+    expect(screen.getByTestId('held-refund-form').textContent).toContain('£12.00 paid on 6 Apr 2026');
     pickWay(screen.getByLabelText('How you gave it back'), 'cash');
     expect(april.payments).toHaveLength(1);
   });
@@ -457,12 +457,12 @@ describe('an older month, whose bills the page is not sent', () => {
     const first = () => bills().find((b) => b.textContent.startsWith('2 Mar'));
     fireEvent.click(within(first()).getByRole('button', { name: '2 Mar – 8 Mar 2026' }));
     fireEvent.click(within(first()).getByRole('button', { name: /^More for the payment/ }));
-    fireEvent.click(within(first()).getByRole('menuitem', { name: /^Note a refund/ }));
+    fireEvent.click(within(first()).getByRole('menuitem', { name: /^Record a refund/ }));
     pickWay(screen.getByLabelText('How you gave it back'), 'cash');
     pickLine('Why it was refunded', 'Something else');
     orgService.changeHeldMembership.mockResolvedValue(answer([sent(m)]));
     orgService.getMembershipBillsOfYear.mockRejectedValue(new Error('offline'));
-    fireEvent.click(within(screen.getByTestId('held-refund-form')).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(screen.getByTestId('held-refund-form')).getByRole('button', { name: 'Record refund' }));
     expect(await screen.findByTestId('held-bills-failed')).toBeTruthy();
     expect(bills()).toHaveLength(1);
     expect(within(first()).getByTestId('held-payment-said').textContent).toContain('£12.00');
@@ -617,7 +617,7 @@ describe('a link from another page opens the right month', () => {
     serveYears(m);
     orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
     draw({ refundNow: { membershipId: m.id, paymentId: old.payments[0].id, voidFeeId: null } });
-    expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 November 2025');
+    expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 Nov 2025');
     expect(orgService.getMembershipBillsOfYear.mock.calls[0]).toEqual([GYM, ADA, m.id, { paymentId: old.payments[0].id }]);
     expect(pressed()).toEqual(['2025-11']);
     expect(openLines()).toEqual([]);
@@ -648,7 +648,7 @@ describe('a link from another page opens the right month', () => {
     expect(orgService.getMembershipBillsOfYear).toHaveBeenCalledTimes(1);
     serveYears(m);
     fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
-    expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 November 2025');
+    expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 Nov 2025');
     expect(screen.queryByTestId('held-refund-failed')).toBeNull();
   });
 
@@ -677,7 +677,7 @@ describe('a link from another page opens the right month', () => {
       expect(screen.queryByTestId('held-refund-form')).toBeNull();
       expect(pressed()).toEqual(['2025-11']);
       fireEvent.click(within(screen.getByTestId('held-refund-failed')).getByRole('button', { name: 'Try again' }));
-      expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 November 2025');
+      expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 Nov 2025');
       expect(screen.queryByTestId('held-refund-failed')).toBeNull();
     });
 
@@ -690,7 +690,7 @@ describe('a link from another page opens the right month', () => {
       const paid = () => bills().find((b) => b.textContent.startsWith('10 Nov'));
       fireEvent.click(within(paid()).getByRole('button', { name: '10 Nov – 16 Nov 2025' }));
       fireEvent.click(within(paid()).getByRole('button', { name: /^More for the payment/ }));
-      fireEvent.click(within(paid()).getByRole('menuitem', { name: /^Note a refund/ }));
+      fireEvent.click(within(paid()).getByRole('menuitem', { name: /^Record a refund/ }));
       expect(screen.getByTestId('held-refund-form')).toBeTruthy();
       expect(screen.queryByTestId('held-refund-failed')).toBeNull();
     });

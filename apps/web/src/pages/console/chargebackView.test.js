@@ -20,7 +20,7 @@ describe('a lost chargeback (18d-iv-e-ii-a)', () => {
 
   it('says when they were started again, and no longer offers it', () => {
     const line = chargebackLine({ ...lost, stops: false, chargesStartedOn: '2026-11-02' }, true);
-    expect(line.detail).toContain('Autopay resumed on 2 November 2026.');
+    expect(line.detail).toContain('Autopay resumed on 2 Nov 2026.');
     expect(line.canStart).toBe(false);
   });
 
@@ -68,7 +68,7 @@ describe('a bill not charged automatically because of a pause (18d-iv-f)', () =>
   it("says so, naming whoever pays where it is somebody else, and what to press after weeks paused", () => {
     expect(chargeStopLine({ kind: 'paused', heldBy: null })).toBe('Not charged automatically because autopay is paused. You can still charge the card here.');
     expect(chargeStopLine({ kind: 'paused', heldBy: { entryId: 'x', name: 'Priya Sharma' } })).toBe("Not charged automatically because autopay is paused on Priya Sharma's card. You can still charge the card here.");
-    expect(chargeStopLine({ kind: 'paused_missed', heldBy: null })).toBe('Not charged automatically while autopay was paused. Charge the card here, oldest first. Autopay carries on once the missed bills are paid.');
+    expect(chargeStopLine({ kind: 'paused_missed', heldBy: null })).toBe('Not charged automatically while autopay was paused. Charge the card here, oldest first. Autopay continues once the missed bills are paid.');
   });
 });
 
@@ -77,7 +77,7 @@ describe('chargebackLine', () => {
     expect(chargebackLine(c())).toEqual({
       id: 'x',
       title: 'Chargeback · $20.00 · Visa ending 1111',
-      detail: 'The cardholder says they did not make this payment. Square may hold this money until the bank decides. Respond in Square by 14 November 2026.',
+      detail: 'The cardholder says they did not make this payment. Square may hold this money until the bank decides. Respond in Square by 14 Nov 2026.',
       button: 'Respond in Square',
       over: false,
       canStart: false,
@@ -118,7 +118,7 @@ describe('chargebackLine', () => {
   });
 
   it("says the card is not charged only where that is true", () => {
-    const words = "The app won't charge this card by itself.";
+    const words = "The app won't charge this card automatically.";
     expect(chargebackLine(c(), true).detail).toContain(words);
     expect(chargebackLine(c({ state: 'LOST' }), true).detail).toContain('Autopay is paused until you resume it.');
     expect(chargebackLine(c()).detail).not.toContain(words);
@@ -141,6 +141,6 @@ describe('Overview', () => {
     expect(chargebacksHeadline(3)).toBe('3 chargebacks need a response');
   });
   it("a row names Square's date", () => {
-    expect(chargebackRowDetail(c())).toBe('The cardholder says they did not make this payment. Respond in Square by 14 November 2026.');
+    expect(chargebackRowDetail(c())).toBe('The cardholder says they did not make this payment. Respond in Square by 14 Nov 2026.');
   });
 });

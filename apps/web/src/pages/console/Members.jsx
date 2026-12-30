@@ -57,10 +57,10 @@ import EmptyPage from '../../components/console/EmptyPage';
 /** One person in the app, as Leads shows a lead: their name, since when, and one tag.
  *  Everything to do with them is on their panel (`RosterSheet`). `picked` is null where
  *  staff can't tick people (a trainer, a read-only gym). */
-function RosterRow({ member, words, onOpen, picked = null, onTick }) {
+function RosterRow({ member, words, timeZone, onOpen, picked = null, onTick }) {
   // An app member the gym's list does not hold (3a-vi-b). Only staff who may see the
   // list are sent it.
-  const off = offListView(member.offList);
+  const off = offListView(member.offList, timeZone);
   return (
     <li
       className={`c-lit flex items-center border-t first:border-t-0 ${picked === null ? '' : 'pl-1'} ${picked ? 'c-picked' : ''}`}
@@ -81,7 +81,7 @@ function RosterRow({ member, words, onOpen, picked = null, onTick }) {
           </span>
           <span className="flex flex-col gap-0.5 min-w-0">
             <span className="c-s15 c-w6 c-t1 c-ell">{member.displayName}</span>
-            <span className="c-s14 c-t2 c-ell">In the app since {shortWhen(member.joinedAt)}</span>
+            <span className="c-s14 c-t2 c-ell">In the app since {shortWhen(member.joinedAt, null, timeZone)}</span>
           </span>
         </span>
         <span>
@@ -106,10 +106,10 @@ function RosterRow({ member, words, onOpen, picked = null, onTick }) {
  *  them on the list, or Remove (One Remove, RULINGS 2026-09-27: someone on the list moves
  *  to past members AND leaves the app in the same step). A side panel on a computer, the
  *  whole screen on a phone, as a lead's panel is. */
-function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer, readOnly, busy, onClose, onRemove, onPutOnList, onOpenRecord, onOpenStaff }) {
+function RosterSheet({ member, words, timeZone, seesList, canRemove, managesStaff, viewer, readOnly, busy, onClose, onRemove, onPutOnList, onOpenRecord, onOpenStaff }) {
   const [asking, setAsking] = useState(false);
   const [alsoStaff, setAlsoStaff] = useState(false);
-  const off = offListView(member.offList);
+  const off = offListView(member.offList, timeZone);
   const free = seatIsFree(member);
   // Staff and the owner are removed here too since 4a-ii, by the owner alone.
   const staff = staffRemoveView(member, words, viewer);
@@ -127,7 +127,7 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
   return (
     <SidePanel
       title={member.displayName}
-      sub={`In the app since ${shortWhen(member.joinedAt)}${groupLabelText(member) === '—' ? '' : ` · ${groupLabelText(member)}`}`}
+      sub={`In the app since ${shortWhen(member.joinedAt, null, timeZone)}${groupLabelText(member) === '—' ? '' : ` · ${groupLabelText(member)}`}`}
       onClose={onClose}
       busy={busy}
       saveLabel={null}
@@ -138,8 +138,8 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
             <>
               <p className="c-s14 c-t2">
                 <span className="c-tag c-tag-soft mr-2">{staffTag(member, words)}</span>
-                {member.staff.role === 'owner' ? `Runs this ${words.it}.` : 'Also works here.'} Their place in the app counts in
-                your plan, like any {words.person}&apos;s.
+                {member.staff.role === 'owner' ? `Runs this ${words.it}.` : 'Also works here.'} They count towards
+                your plan&apos;s {words.person} limit.
                 {managesStaff ? ' Their role and what they can do are on the Staff tab.' : ''}
               </p>
               {/* The Staff tab is the owner's: nobody else is sent to it. */}
@@ -152,7 +152,7 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
           ) : free ? (
             <p className="c-s14 c-t2">
               <span className="c-tag c-tag-soft mr-2">Complimentary</span>
-              This place in the app is free and isn&apos;t counted in your plan.
+              Their app access is free and doesn&apos;t count towards your plan&apos;s {words.person} limit.
             </p>
           ) : null}
           {/* The name on the gym's own list, beside the name they gave the app. The email on
@@ -245,7 +245,7 @@ const NOTHING = () => undefined;
 
 /** "Already in the app · 3" under an empty list (`MembersEmpty`). Each name opens that
  *  person's panel on "In the app", as a row there does (4a-ii click-through). */
-function AlreadyInApp({ items, words, onOpen }) {
+function AlreadyInApp({ items, words, timeZone, onOpen }) {
   if (items.length === 0) return null;
   return (
     <section className="c-card overflow-hidden" aria-labelledby="already-title">
@@ -261,7 +261,7 @@ function AlreadyInApp({ items, words, onOpen }) {
               className="w-full text-left flex flex-col md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-1 md:gap-4 md:items-center min-h-11 px-5 py-3.5"
             >
               <span className="c-s15 c-w6 c-t1 c-ell">{m.displayName}</span>
-              <span className="c-s14 c-t2">In the app since {shortWhen(m.joinedAt)}</span>
+              <span className="c-s14 c-t2">In the app since {shortWhen(m.joinedAt, null, timeZone)}</span>
               <span>
                 {staffTag(m, words) !== null ? (
                   <span className="c-tag c-tag-soft">{staffTag(m, words)}</span>
@@ -549,7 +549,7 @@ export default function Members() {
     return undefined;
   }, [personParam, org, canSeeList, setSearchParams, location.state]);
 
-  // Search's "See all in Members" (`?search=`) fills the list's box, and a staff member picked
+  // Search's "View all in Members" (`?search=`) fills the list's box, and a staff member picked
   // in search (`?staff=`) opens their panel on the Staff tab, once each.
   const searchParam = searchParams.get('search');
   const staffParam = searchParams.get('staff');
@@ -591,7 +591,7 @@ export default function Members() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -608,9 +608,9 @@ export default function Members() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -768,6 +768,7 @@ export default function Members() {
             <AlreadyInApp
               items={state.items}
               words={words}
+              timeZone={org.timezone}
               onOpen={(m) => {
                 showTab('app');
                 openFromRoster(m);
@@ -895,6 +896,7 @@ export default function Members() {
                 key={m.userId}
                 member={m}
                 words={words}
+                timeZone={org.timezone}
                 onOpen={() => openFromRoster(m)}
                 picked={canTick ? rosterTicked.has(m.userId) : null}
                 onTick={() => tickRosterRow(m.userId)}
@@ -946,6 +948,7 @@ export default function Members() {
           key={openMember.userId}
           member={openMember}
           words={words}
+          timeZone={org.timezone}
           seesList={canSeeList}
           canRemove={canRemove}
           managesStaff={managesStaff}

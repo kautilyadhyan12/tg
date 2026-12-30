@@ -84,7 +84,7 @@ describe('the lines in the side list', () => {
     [{ mode: 'scheduled', week: [day(1)] }, false, 'Set for 1 day a week'],
     [{ mode: 'scheduled', week: [1, 2, 3, 4, 5].map(day) }, false, 'Set for 5 days a week'],
     [{ mode: 'scheduled', week: [1, 2, 3, 4, 5, 6, 7].map(day) }, false, 'Set for every day'],
-  ])("When we're open %j", (hours, loading, line) => {
+  ])("Opening hours %j", (hours, loading, line) => {
     expect(hoursLine(hours, loading)).toBe(line);
   });
 

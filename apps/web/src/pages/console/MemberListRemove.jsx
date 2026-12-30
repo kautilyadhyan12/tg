@@ -22,12 +22,12 @@ import {
 
 // The Remove box (spec Part 3 §18.6; ROADMAP 5b-v-b-ii): before anyone is removed, it names
 // who moves to past members, who loses the app, and who won't change and why — a few names,
-// "and N more", See all. The press sends back the box's digest; if anyone changed since, the
+// "and N more", View all. The press sends back the box's digest; if anyone changed since, the
 // server removes nobody and answers with the new box, which is shown here instead. In the
 // middle on a computer, from the bottom on a phone. `load` reads the box, `press(digest,
 // tick)` removes; the parent gives both for its own door ('list', 'past' or 'app').
 
-/** One group's names: the first few, "and N more · See all", then 100 at a time. `total`
+/** One group's names: the first few, "and N more · View all", then 100 at a time. `total`
  *  is how many the group holds when that is more than the names sent: N counts them all. */
 export function Names({ people, testId, total = people.length }) {
   const [shown, setShown] = useState(REMOVE_NAMES_SHOWN);
@@ -54,7 +54,7 @@ export function Names({ people, testId, total = people.length }) {
                 onClick={() => setShown((n) => (n <= REMOVE_NAMES_SHOWN ? REMOVE_NAMES_PAGE : n + REMOVE_NAMES_PAGE))}
                 className="c-btn-link c-w6"
               >
-                {shown <= REMOVE_NAMES_SHOWN && hidden === more ? 'See all' : 'Show more'}
+                {shown <= REMOVE_NAMES_SHOWN && hidden === more ? 'View all' : 'Show more'}
               </button>
             </>
           ) : null}
@@ -163,7 +163,7 @@ export default function MemberListRemove({ door, gym, words, load, press, onSele
       <div className="flex flex-wrap gap-2 md:justify-end">
         {onSeePast !== null && door === 'list' && removed.moved > 0 ? (
           <button type="button" onClick={onSeePast} data-testid="remove-see-past" className="c-btn c-btn-s c-btn-lg">
-            {`See past ${words.people}`}
+            {`View past ${words.people}`}
           </button>
         ) : null}
         <button type="button" onClick={onClose} className="c-btn c-btn-p c-btn-lg">

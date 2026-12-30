@@ -3,9 +3,10 @@ import { Check, ShieldQuestion, Trash2, UserX } from 'lucide-react';
 import { askedPhotosService, staffPicturesService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
 import { LOOK_FIRST, allowedPhotoNote, askedPhotoLine, askedPhotosHelp, askedPhotosTitle, photoPersonName, removeAskedBox, reportedPhotosMore } from '../../components/gym/picturesView';
-import { postedText, removeBox, stopBox } from '../../components/gym/postsView';
+import { removeBox, stopBox } from '../../components/gym/postsView';
 import { UPDATES_ASKED } from './attentionView';
 import CoveredPhoto from './CoveredPhoto';
 import SaidHere from './SaidHere';
@@ -22,6 +23,7 @@ const idOf = (item) => (item.kind === 'post' ? item.post.id : item.pictureId);
 
 /** One person's own photo: whose, and Allow, Remove and Stop. */
 function OwnPhoto({ gymId, item, readOnly, busy, said, onAllow, onRemove, onStop }) {
+  const postedText = usePostedText();
   const [looked, setLooked] = useState(false);
   /** Which box is open: null, 'remove' or 'stop'. */
   const [asking, setAsking] = useState(null);

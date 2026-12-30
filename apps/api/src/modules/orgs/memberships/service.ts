@@ -66,7 +66,7 @@ function toResponse(row: repo.PriceListRow): GymMembershipTypesResponse {
 
 async function readOr404(deps: MembershipsDeps, gymId: string): Promise<GymMembershipTypesResponse> {
   const row = await repo.readPriceList(deps.sql, gymId);
-  if (row === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (row === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   return toResponse(row);
 }
 
@@ -75,7 +75,7 @@ function throwOnFailure(outcome: repo.MembershipWriteOutcome): void {
     case "ok":
       return;
     case "raise_not_allowed":
-      throw new OrgsError(409, "price_raise_not_allowed", "Members can only be moved to a higher price of a repeating membership.");
+      throw new OrgsError(409, "price_raise_not_allowed", "Members can only be moved to a higher price of a recurring membership.");
     case "being_bought":
       throw new OrgsError(409, "type_being_bought", APP_PURCHASE_STAFF_WORDS.type_buying);
     case "not_found":

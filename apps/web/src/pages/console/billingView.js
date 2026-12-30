@@ -50,6 +50,7 @@
 // Unreachable today only because nothing leaves `trialing`; pinned by a test.
 import { GYM_TRIAL_DAYS, LEGAL_FACTS, orgWords, PAID_PLAN_GRACE_DAYS, PLAN_CANCEL_DECIDE_HOURS, SMALLER_SIZE_DECIDE_HOURS } from '@app/shared';
 import { calendarDaysBetween } from '../../utils/joinClock';
+import { dayOf, timeOf } from '../../utils/dayAndTime';
 import { getItem, setItem } from '../../utils/storage';
 import { viewerPrivileges } from './consoleView';
 
@@ -267,7 +268,7 @@ export function planEndingText(org, now = Date.now()) {
   const sub = org?.subscription;
   if (sub?.paidThrough == null || sub?.cancelAtPeriodEnd !== true || sub?.handedOverBy != null || isFollowingPlan(sub)) return null;
   // Set to end by Cancel plan, or by a hand-over and then handed back: said without saying who.
-  if (canKeepPlan(org, now)) return `This plan is set to end. You can keep it until ${momentLabel(sub.keepUntil)}.`;
+  if (canKeepPlan(org, now)) return `This plan is set to end. You can keep it until ${momentLabel(sub.keepUntil, org)}.`;
   return "This plan is set to end and can't be kept now. You can choose a plan again once it ends.";
 }
 
@@ -299,7 +300,7 @@ export function cancelBox(org, now = Date.now()) {
   const deadline = Number.isFinite(end) ? end - PLAN_CANCEL_DECIDE_HOURS * 60 * 60 * 1000 : null;
   const mind =
     deadline !== null && deadline > now
-      ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString())}.`
+      ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString(), org)}.`
       : "It's too close to the end to change your mind after this.";
   if (sub.status === 'trialing') {
     return {
@@ -390,7 +391,7 @@ export function followingText(org, now = Date.now()) {
   const date = trialEndDateLabel(sub.currentPeriodEnd) ?? 'its first day';
   if (sub.cancelAtPeriodEnd === true) {
     return canKeepPlan(org, now)
-      ? `This plan was cancelled before it started, so nothing is charged. To keep it, press Keep my plan before ${momentLabel(sub.keepUntil)}.`
+      ? `This plan was cancelled before it started, so nothing is charged. To keep it, press Keep my plan before ${momentLabel(sub.keepUntil, org)}.`
       : `This plan was cancelled before it started, so nothing is charged. You can choose a plan again once the current one ends on ${date}.`;
   }
   // Razorpay's window took a small card or UPI check, given back: never "nothing is charged".
@@ -434,7 +435,7 @@ export function followingCancelBox(org, now = Date.now()) {
       "It won't start, and nothing is charged.",
       `${people} ${one ? 'keeps' : 'keep'} everything until ${date}, when ${followedPlanName(sub)} ends. Then they get the free app only.`,
       deadline !== null && deadline > now
-        ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString())}.`
+        ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString(), org)}.`
         : "It's too close to the start to change your mind after this.",
     ],
     confirm: 'Cancel new plan',
@@ -527,11 +528,11 @@ function paidSeatCap(sub) {
   return Number.isFinite(sub?.planSeatCap) ? sub.planSeatCap : (sub?.seatCap ?? null);
 }
 
-/** "25 Oct, 10:07 pm" in the viewer's own locale, or null. */
-function momentLabel(iso) {
-  const at = new Date(iso ?? '');
-  if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+/** "25 Oct, 22:07": an instant in the viewer's own time zone, as every date of the plan they pay KWAZO for is
+ *  (`freeTrialZone`; spec Part 3 §17.16), written 12-hour or 24-hour as the business chose; null for one that can't be read. */
+function momentLabel(iso, org) {
+  const day = dayOf(iso, undefined, false);
+  return day === '' ? null : `${day}, ${timeOf(iso, undefined, org?.clockFormat)}`;
 }
 
 /** A PAID PLAN'S HEADLINE: "Up to 1,000 members · $199 a month". */
@@ -608,16 +609,17 @@ export function pendingFit(org, now = Date.now()) {
   if (pending == null || !Number.isFinite(used)) return null;
   if (used <= pending.seatCap) return { tooMany: false, text: `Your ${orgWords(org?.orgType).people} fit.` };
   const otherwise = isPaidThroughRazorpay(org) ? null : (pending.ifTooMany ?? null);
-  return { tooMany: true, text: tooManyWarning(used, pending.seatCap, pending.decideAt, sub, otherwise, org?.orgType, now) };
+  return { tooMany: true, text: tooManyWarning(used, pending.seatCap, pending.decideAt, sub, otherwise, org, now) };
 }
 
 /** "You have 250 members. Remove 50 by 24 Oct, 11:30 pm to move to 200. If not, you move to 500
  *  members ($129 a month)." — or stay on the gym's own size when nothing smaller fits. */
-function tooManyWarning(used, targetCap, decideAt, sub, fallback, orgType, now = Date.now()) {
+function tooManyWarning(used, targetCap, decideAt, sub, fallback, org, now = Date.now()) {
+  const orgType = org?.orgType;
   // Once the time has passed (an attempt at Paddle failed and is tried again), none is named:
   // the next attempt counts again.
   const at = new Date(decideAt ?? '').getTime();
-  const by = Number.isNaN(at) || at <= now ? null : momentLabel(decideAt);
+  const by = Number.isNaN(at) || at <= now ? null : momentLabel(decideAt, org);
   const stayCap = paidSeatCap(sub);
   const otherwise =
     fallback != null
@@ -749,7 +751,7 @@ export function sizeRows(plans, org) {
       kind: 'smaller',
       note: nextOn === null ? 'From your next payment' : `From ${nextOn}`,
       // Through Razorpay a gym with too many members on the day stays on its size (1d-iii-b).
-      warning: over ? tooManyWarning(used, cap, decideAt, sub, razorpay ? null : fallbackPlan(plans, used, onSize), org?.orgType) : null,
+      warning: over ? tooManyWarning(used, cap, decideAt, sub, razorpay ? null : fallbackPlan(plans, used, onSize), org) : null,
       disabled: false,
     };
   });
@@ -855,22 +857,9 @@ export function trialDaysLeft(trialEndsAt, now = Date.now(), timeZone = undefine
  *  than the one given. A trial paid for ends at a payment, an instant on the viewer's clock as every payment's date is. */
 export const freeTrialZone = (org) => (isSubscribed(org) ? undefined : org?.timezone);
 
-/** The date the trial runs out, in the VIEWER's own locale, on `timeZone`'s clock (the viewer's own where none is given).
- *
- *  The locale argument is left `undefined` deliberately, exactly as
- *  `formatJoinedAt` leaves it: four sites in this app force `'en-IN'` or
- *  `'en-US'` on every user on earth and have their own owed line naming each of
- *  them. This is not the place to add a fifth. */
+/** The date the trial runs out, "28 Jan", on `timeZone`'s clock (the viewer's own where none is given); null for none. */
 export function trialEndDateLabel(trialEndsAt, timeZone = undefined) {
-  const at = new Date(trialEndsAt ?? '');
-  if (Number.isNaN(at.getTime())) return null;
-  const asked = { day: 'numeric', month: 'short' };
-  try {
-    return at.toLocaleDateString(undefined, { ...asked, timeZone });
-  } catch {
-    // A zone this browser cannot read.
-    return at.toLocaleDateString(undefined, asked);
-  }
+  return dayOf(trialEndsAt, timeZone, false) || null;
 }
 
 /** §4.2's own threshold, quoted not recalled: *"Seat pressure | members ≥ 90 %
@@ -932,13 +921,11 @@ export function seatMeter(org) {
  *
  *  **The trailing full stop now appears on all three surfaces.** Two of them
  *  had none; unifying the sentence is what makes one owner possible, and a
- *  meter that reads "42 of 300 members." on the roster and in the banner
+ *  meter that reads "42 of 300 members in the app." on the roster and in the banner
  *  is the same true sentence in both places. */
 export function seatLineText(meter, orgType) {
   if (meter === null || meter === undefined) return null;
-  return meter.full
-    ? `${meter.used.toLocaleString()} of ${meter.cap.toLocaleString()} ${orgWords(orgType).people} — your ${orgWords(orgType).it} is full, so nobody else can join yet.`
-    : `${meter.used.toLocaleString()} of ${meter.cap.toLocaleString()} ${orgWords(orgType).people}.`;
+  return meter.full ? memberMeterText(meter, orgType) : `${memberMeterText(meter, orgType)}.`;
 }
 
 /** Members' own meter line (spec Part 3 §18.2): "146 of 500 members in the app", and
@@ -947,7 +934,7 @@ export function memberMeterText(meter, orgType) {
   if (meter === null || meter === undefined) return null;
   const w = orgWords(orgType);
   const line = `${meter.used.toLocaleString()} of ${meter.cap.toLocaleString()} ${w.people} in the app`;
-  return meter.full ? `${line} — your ${w.it} is full, so nobody else can join yet.` : line;
+  return meter.full ? `${line} — your ${w.it} is full, so nobody else can join.` : line;
 }
 
 /** The plan's size under Members' title: for whoever manages the plan, and for everybody once the app is full, since
@@ -1063,9 +1050,9 @@ export function bannerFor(org, now = Date.now()) {
       // the direction that costs a gym its members' trust.
       const text =
         days < 0
-          ? `Your trial is past its end date. Your ${words.people} keep your ${words.it}'s features while it is still running.`
+          ? `Your free trial's last day has passed. Your ${words.people} keep your ${words.it}'s features until it is switched off.`
           : canPayDuringTrial(org)
-            ? `Trial ends ${date ?? 'soon'}. Choose a plan so your ${words.people} keep your ${words.it}'s features. You pay today, and it starts at once.`
+            ? `Trial ends ${date ?? 'soon'}. Choose a plan so your ${words.people} keep your ${words.it}'s features. You pay today, and it starts right away.`
             : `Trial ends ${date ?? 'soon'}. Your ${words.people} keep your ${words.it}'s features only while a plan is active.`;
       return { key: 'trial_urgent', tone: 'warn', text, dismissible: false, ...(days >= 0 && canPayDuringTrial(org) ? { place: 'plan' } : {}) };
     }
@@ -1090,7 +1077,7 @@ export function bannerFor(org, now = Date.now()) {
         (makeRoom
           ? ' Press Change size under Plan on the Overview.'
           : contact !== null
-            ? ` To have more than ${meter.cap.toLocaleString()} ${words.people}, write to us.`
+            ? ` Write to us to add more ${words.people}.`
             : ''),
       ...(makeRoom ? { place: 'plan' } : {}),
       ...(contact !== null ? { mailto: contact } : {}),

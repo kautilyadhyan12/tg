@@ -60,10 +60,10 @@ describe('what Save sends', () => {
 
 describe('the words', () => {
   it("are in the organisation's own words", () => {
-    expect(memberContactTitle('gym')).toBe('How members reach you');
-    expect(memberContactTitle('studio')).toBe('How clients reach you');
+    expect(memberContactTitle('gym')).toBe('Contact details');
+    expect(memberContactTitle('studio')).toBe('Contact details');
     expect(memberContactNote('gym')).toBe(
-      'Your members see these in the app: in their Inbox, under "Contact the gym". They can\'t reply to your messages there, so this is how they call or write to you. Add one or both.',
+      'Your members see these in the app: in their Inbox, under "Contact the gym". They can\'t reply to your messages there, so this is how they contact you. Add one or both.',
     );
     expect(memberContactNote('studio')).toMatch(/Your clients see these .* "Contact the studio"/);
     // The button a trainer's clients press says "trainer", so this line does too.

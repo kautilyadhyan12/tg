@@ -314,7 +314,7 @@ export const OVERDUE_BOOKING_CHOICES = [
 export const OVERDUE_BOOKING_HINT =
   'Members cannot book classes, join waitlists or book personal training in the app until they pay. Existing bookings are kept, and staff can still book sessions for them.';
 
-/** How many names the box shows before See all. */
+/** How many names the box shows before View all. */
 export const OVERDUE_NAMES_SHOWN = 3;
 
 /** The box's sentences about who has an overdue payment today, under the choice picked
@@ -330,7 +330,7 @@ export function overduePeopleWords(stopped, rule, changed) {
   return { title, rest: changed ? 'Once you save, they can book in the app again.' : 'They can still book in the app.' };
 }
 
-/** The names to draw: the first few, or every one sent once See all is pressed. */
+/** The names to draw: the first few, or every one sent once View all is pressed. */
 export function overdueNames(stopped, all) {
   const list = Array.isArray(stopped?.people) ? stopped.people : [];
   const shown = all ? list : list.slice(0, OVERDUE_NAMES_SHOWN);

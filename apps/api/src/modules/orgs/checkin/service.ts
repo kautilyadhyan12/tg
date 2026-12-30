@@ -963,7 +963,7 @@ export async function staffCheckIn(
 // ── WHO CAN CHECK IN, THE GYM'S OWN CHOICE (16d; Settings, `org.manage`) ──
 
 const RULES_TICK = "org.manage";
-const orgNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "We couldn't find that organisation.");
+const orgNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "We couldn't find that business.");
 
 export async function getRules(deps: CheckinDeps, userId: string, gymId: string, limit: Limit): Promise<CheckinRulesResponse | null> {
   await requirePrivilege(deps, gymId, userId, RULES_TICK);
@@ -1070,7 +1070,7 @@ export async function addVisit(
   await requireWritablePrivilege(deps, gymId, staffId, FIX_TICK);
   if (!(await limit())) return null;
   const window = await repo.addWindow(deps.sql, gymId, VISIT_ADD_DAYS_BACK);
-  if (window === null) throw new OrgsError(404, "org_not_found", "We couldn't find that organisation.");
+  if (window === null) throw new OrgsError(404, "org_not_found", "We couldn't find that business.");
   const { pick, day } = request;
   if (day >= window.today || day < window.earliest) throw new OrgsError(400, "day_not_allowed", VISIT_FIX_WORDS.day_not_allowed);
 
@@ -1167,7 +1167,7 @@ export async function readLog(
   // The status and payment words, as the desk shows them, for staff who check people in.
   const withWords = privileges.includes("attendance.mark");
   const log = await repo.logVisits(deps.sql, gymId, since === undefined ? null : new Date(since), CHECKIN_LOG_LIMIT);
-  if (log === null) throw new OrgsError(404, "org_not_found", "We couldn't find that organisation.");
+  if (log === null) throw new OrgsError(404, "org_not_found", "We couldn't find that business.");
   const records = withWords ? [...new Set(log.visits.flatMap((visit) => (visit.entryId === null ? [] : [visit.entryId])))] : [];
   const held = await heldWords(deps, gymId, records, log.timezone);
   return checkinLogResponseSchema.parse({

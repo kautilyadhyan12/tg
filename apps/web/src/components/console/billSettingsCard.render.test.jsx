@@ -82,7 +82,7 @@ describe('the billing day in Billing rules', () => {
     expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
 
     fireEvent.change(box, { target: { value: '10' } });
-    expect(screen.getByText(/^A member frozen on 5 March is charged \$10\.00 that day, then on 5 April, and so on until they are unfrozen\./)).toBeTruthy();
+    expect(screen.getByText(/^A member frozen on 5 Mar is charged \$10\.00 that day, then on 5 Apr, and so on until they are unfrozen\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { freezeFeeMinor: 1000 }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
@@ -116,9 +116,9 @@ describe('the billing day in Billing rules', () => {
     expect(screen.getByText('Will be emailed once you save (4)')).toBeTruthy();
     expect(screen.getByText('Person 1 · Visa ending 1111')).toBeTruthy();
     expect(screen.queryByText('Person 4 · Visa ending 1111')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'and 1 more · See all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'and 1 more · View all' }));
     expect(screen.getByText('Person 4 · Visa ending 1111')).toBeTruthy();
-    expect(screen.getByText('Not emailed: no email address on their record (1)')).toBeTruthy();
+    expect(screen.getByText('Not emailed: no email address (1)')).toBeTruthy();
     expect(screen.getByText('Not emailed: their card pays for no membership that renews (1)')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

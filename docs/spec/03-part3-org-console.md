@@ -7866,8 +7866,8 @@ begins to arrive. When the page's code comes it takes over what is on the screen
   tidied only once the page has finished loading); words typed in Get in touch are kept, and Send waits.
 - *Photos wait for the code*, each in a place of its own shape in the look's line colour: the top's first, the others as the
   visitor nears them.
-- *Days* are written in the language the visitor's browser asks for (`Accept-Language`), for the whole visit; it is read for
-  that and kept nowhere.
+- *Days* follow the business's country, never the visitor's browser (33f-i, 2026-12-30): "December 27" for the United States,
+  Canada and Japan, "27 December" for every other. `Accept-Language` is no longer read.
 - *When it cannot be drawn* (no drawing file, or it fails) the page goes out as in the first half, and the browser draws it.
 - No script is written into the page: its rule (`contentSecurityPolicy.js`) is unchanged.
 - *The worst thing:* a wrong price shown, or a business's typed words running. Risky.
@@ -8529,7 +8529,7 @@ one stands; anything it does not mention stays as §17 says.
   waits (new leads, members at risk, failed payments, a reported post; Overview's is the number
   of kinds waiting) · a group folds when its heading is pressed and stays as that person left
   it on that device; nothing is ever folded for them · a line is 32 px tall with a mouse and
-  44 on touch (§17.13) · the foot is the person's name, which opens Your account, Your organisations,
+  44 on touch (§17.13) · the foot is the person's name, which opens Your account, Your businesses,
   the Light · Dark · Auto switch once it is on (§17.7), and Sign out · **Payments overview** is
   the first line under Money, with a "Set up" tag until a payment provider is connected. The
   counts come from one route (V1-d), whose plan names its size and measures its cost at 20
@@ -8583,7 +8583,7 @@ one stands; anything it does not mention stays as §17 says.
   | Needs you | Needs attention |
   | Taken today | Revenue today |
   | Who came today | Today's check-ins |
-  | Who's turning up · different people | Attendance · unique members |
+  | Who's turning up · different people | Attendance · unique visitors |
   | On a roll | Streaks |
   | left to pay · was due | due · due date |
   | owed | outstanding |
@@ -8596,6 +8596,26 @@ one stands; anything it does not mention stays as §17 says.
   | Ask members to add their card | Request cards on file |
   | See · Open (a page) | View |
   | Quick picks | Quick filters |
+  | Your organisations · organisation | Your businesses · business, or the kind's own word |
+  | Organisation console (before a business is known) | Business console |
+  | What is it? · About it | Type of business · Business details |
+  | ticked by itself · by itself | ticked automatically · automatically |
+  | When we're open | Opening hours |
+  | How members reach you | Contact details |
+  | What you sell | Price list |
+  | Nothing taken yet today | No sales yet today |
+  | How many (a sale) | Quantity |
+  | Note a refund | Record a refund |
+  | Heard of you from | Source |
+  | Place · Places (an event) | Location · Capacity |
+  | Make it online | Add a video link |
+  | Get started. (sign-in page) | Sign in or create an account |
+  | Timezone | Time zone |
+  | at once (straight away) | right away |
+  | your Members list | your list |
+  | INR, USD (a sentence) | Indian rupees (₹), US dollars ($) |
+  | repeating membership | recurring membership |
+  | seat, place (a plan's limit) | counts towards your plan's member limit |
 
   Kept as they are: Payment due, Overdue, Active, Paid, Frozen, Ended, Your list, In the app,
   Staff, Past members, Card on file, and every page's name in the menu.
@@ -8777,6 +8797,26 @@ or a signature keeps is unchanged.
 - **"Member added. Add their membership now."** goes once they have a membership.
 - **Attendance**: the box is "Check someone in"; its day's line runs under both fields, so the people found stand higher, each with a
   full-size Check in.
+
+### 17.16 The words, and one way to write a day and a time (33f-i, 2026-12-30)
+
+The words are the table in §17.11, which gains this job's lines. `standardWords.test.js` holds the table's old words that have no
+other use and fails when one comes back, or when "organisation" is in anything a person reads. The legal documents keep their own words. No feature, button, field or permission changed.
+
+- **A day** is written "3 Jan 2027" on every console page, and "3 Jan" where the year is this one. **A time** follows the business's own
+  choice in Settings, Opening hours: "18:00" or "6:00 PM", never "6:00 pm"; a start and an end have a space each side of the dash. Both come
+  from `apps/web/src/utils/dayAndTime.js`, never from the browser's language. A page under a business reads its time zone and clock from
+  `businessClock.js`, so an instant is read on the business's clock and not on the computer's. `daysAndTimes.test.js` holds midnight,
+  noon and late evening in both clocks and several time zones, and fails when a page writes a day or a time without naming the time
+  zone. Read on the reader's own clock instead: the plan the business pays KWAZO for (its trial's end, its dates and deadlines, for
+  whoever pays, in the 12 or 24 hours the business chose); a join code's end date, picked on that computer and saved as the end of
+  that day there; and a staff invitation as the invited person reads it, before the business is open to them. Overview's heading
+  keeps its weekday, and a message or an email to a member
+  keeps its long date, as does a Refer a friend gift ("until 31 December 2026"), whose sentence the member and the friend read too.
+- **Money in a sentence** is named by the business's own country: "New prices are in US dollars ($)."
+- **A count says who it counts**: "183 members on your list", "35 of 100 members in the app".
+- **A menu line** shows its page's one-line description when it is pointed at, the words search already shows, and screen readers read it.
+- **Not done here, for 33f-ii:** Settings' own sections still say "members" to a business whose people are "clients".
 
 ## 18. Members, redesigned (5b-v)
 

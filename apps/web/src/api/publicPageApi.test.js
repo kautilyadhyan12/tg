@@ -46,7 +46,7 @@ describe('the page’s data inside the page (Q14-a)', () => {
   it('is read for this business’s own address, a page nobody sees as null', () => {
     expect(writtenPage('iron-house', holding(JSON.stringify({ slug: 'iron-house', page: PAGE }))).page).toMatchObject({ name: 'Iron House', city: 'Leeds' });
     expect(writtenPage('iron-house', holding('{"slug":"iron-house","page":null}'))).toEqual({ page: null, drawn: null });
-    const drawn = { at: '2026-12-22T10:00:00.000Z', locale: 'en-GB', embedded: false };
+    const drawn = { at: '2026-12-22T10:00:00.000Z', embedded: false };
     expect(writtenPage('iron-house', holding(JSON.stringify({ slug: 'iron-house', page: null, drawn })))).toEqual({ page: null, drawn });
   });
 

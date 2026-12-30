@@ -191,14 +191,14 @@ describe('counts are bounded rather than guessed', () => {
     expect(memberCountLabel(one)).toBe('1 member');
   });
 
-  it('says “1 client (you)” to a studio’s owner about their own seat', () => {
+  it('says “1 client in the app (you)” to a studio’s owner about their own seat', () => {
     // The whole point of `memberCountLine`, in the studio's word: the single
     // membership is the owner's own complimentary seat.
     const page = { items: [{ ...member('u1', true), userId: 'u1' }], nextCursor: null };
-    expect(memberCountLine(page, 'u1', 'studio')).toBe('1 client (you)');
-    expect(memberCountLine(page, 'u1', 'gym')).toBe('1 member (you)');
+    expect(memberCountLine(page, 'u1', 'studio')).toBe('1 client in the app (you)');
+    expect(memberCountLine(page, 'u1', 'gym')).toBe('1 member in the app (you)');
     // Somebody else's seat is still just the count, in the same word.
-    expect(memberCountLine(page, 'someone-else', 'studio')).toBe('1 client');
+    expect(memberCountLine(page, 'someone-else', 'studio')).toBe('1 client in the app');
   });
 
   it('does not count the owner’s complimentary seat as somebody who joined', () => {
@@ -284,7 +284,7 @@ describe('the member-count line stops contradicting itself (T3 L-5)', () => {
     // "1 member" directly above "nobody has joined yet" is two TRUE sentences
     // that read as a contradiction. Neither number changes; the line says whose.
     expect(memberCountLine({ items: [member('owner', true)], nextCursor: null }, 'owner')).toBe(
-      '1 member (you)',
+      '1 member in the app (you)',
     );
   });
 
@@ -294,22 +294,22 @@ describe('the member-count line stops contradicting itself (T3 L-5)', () => {
     // member. The day a manager can open this screen, that inference tells them
     // somebody else's seat is theirs.
     const page = { items: [member('owner', true)], nextCursor: null };
-    expect(memberCountLine(page, 'a-manager-who-is-not-the-owner')).toBe('1 member');
+    expect(memberCountLine(page, 'a-manager-who-is-not-the-owner')).toBe('1 member in the app');
     // An unknown viewer says LESS, never more — "1 member" is true for everyone.
-    expect(memberCountLine(page, null)).toBe('1 member');
-    expect(memberCountLine(page)).toBe('1 member');
+    expect(memberCountLine(page, null)).toBe('1 member in the app');
+    expect(memberCountLine(page)).toBe('1 member in the app');
   });
 
   it('leaves every other case exactly as it was', () => {
     // The viewer's own seat is theirs whether or not it is complimentary: an owner who
     // trains here holds an ordinary seat since §10.4.
-    expect(memberCountLine({ items: [member('a')], nextCursor: null }, 'a')).toBe('1 member (you)');
-    expect(memberCountLine({ items: [member('a')], nextCursor: null }, 'b')).toBe('1 member');
+    expect(memberCountLine({ items: [member('a')], nextCursor: null }, 'a')).toBe('1 member in the app (you)');
+    expect(memberCountLine({ items: [member('a')], nextCursor: null }, 'b')).toBe('1 member in the app');
     expect(
       memberCountLine({ items: [member('owner', true), member('b')], nextCursor: null }, 'owner'),
-    ).toBe('2 members');
+    ).toBe('2 members in the app');
     expect(memberCountLine({ items: [member('owner', true)], nextCursor: 'x|y' }, 'owner')).toBe(
-      '1+ members',
+      '1+ members in the app',
     );
     expect(memberCountLine(null, 'owner')).toBeNull();
   });

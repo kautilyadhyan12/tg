@@ -108,7 +108,7 @@ export default function Leads() {
     if (opening === 'add' && mayKeep && !readOnly) setOpenId(null);
   }, [opening, org, mayKeep, readOnly, setSearchParams]);
 
-  // A lead picked in search (`?lead=`) opens their page, and "See all in Leads" (`?search=`)
+  // A lead picked in search (`?lead=`) opens their page, and "View all in Leads" (`?search=`)
   // fills the search box, once each.
   const leadParam = searchParams.get('lead');
   const searchParam = searchParams.get('search');
@@ -264,7 +264,7 @@ export default function Leads() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -279,9 +279,9 @@ export default function Leads() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -511,7 +511,7 @@ export default function Leads() {
                 {canTick ? <Tick state={headState} label={pageTicked ? 'Clear the selection' : 'Select every lead shown'} onClick={tickPage} /> : null}
                 <div className={`c-lead-grid c-th grid flex-grow py-3 ${canTick ? 'pr-5' : 'px-5'}`}>
                   <span style={{ gridArea: 'who' }}>Name</span>
-                  <span style={{ gridArea: 'src' }}>Heard of you from</span>
+                  <span style={{ gridArea: 'src' }}>Source</span>
                   <span style={{ gridArea: 'added' }}>Added</span>
                   <span style={{ gridArea: 'tag' }}>Status</span>
                 </div>
@@ -551,10 +551,10 @@ export default function Leads() {
                         {leadSourceLine(lead)}
                       </span>
                       <span className="hidden md:block c-s14 c-t2 c-ell" style={{ gridArea: 'added' }}>
-                        {addedDay(lead.createdAt)}
+                        {addedDay(lead.createdAt, org.timezone)}
                       </span>
                       <span className="md:hidden c-s14 c-t2 c-ell" style={{ gridArea: 'meta' }}>
-                        {leadSourceLine(lead)} · {addedWords(lead.createdAt)}
+                        {leadSourceLine(lead)} · {addedWords(lead.createdAt, org.timezone)}
                       </span>
                       <span
                         className="self-start md:self-center justify-self-end md:justify-self-start flex flex-wrap justify-end md:justify-start gap-1.5"

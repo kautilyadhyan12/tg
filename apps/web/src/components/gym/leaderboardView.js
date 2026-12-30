@@ -1,6 +1,7 @@
 // THE LEADERBOARD'S WORDS (spec Part 3 §15.5). Pure, so every sentence is tested without a
 // browser. Dates arrive as the gym's own calendar days ("2026-10-05") and are printed as
 // they are; times are printed in the gym's zone.
+import { timeOf } from '../../utils/dayAndTime';
 
 export const BOARD_TABS = [
   { id: 'gym_days', label: 'Visits' },
@@ -142,16 +143,14 @@ export function nextPlaceText(me, boardId) {
   return `${plural(me.toNextPlace, `more ${UNIT[boardId]}`)} to reach ${ordinal(me.nextPlace)}`;
 }
 
-/** "Updated 10:42 am", in the gym's zone. */
-export function updatedText(asOf, timezone) {
-  const time = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: timezone })
-    .format(new Date(asOf))
-    .replace(/\s?([ap])m$/i, (_, p) => ` ${p.toLowerCase()}m`);
-  return `Updated ${time}`;
+/** "Updated 10:42 am", in the gym's zone; on the console, on the business's own clock ("Updated 10:42"). */
+export function updatedText(asOf, timezone, clockFormat = null) {
+  return `Updated ${timeText(asOf, timezone, clockFormat)}`;
 }
 
-/** A visit's time, in the gym's zone. */
-export function timeText(at, timezone) {
+/** A visit's time, in the gym's zone: "2:05 pm", or as the console writes it on the business's own clock. */
+export function timeText(at, timezone, clockFormat = null) {
+  if (clockFormat !== null) return timeOf(at, timezone, clockFormat);
   return new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: timezone })
     .format(new Date(at))
     .replace(/\s?([ap])m$/i, (_, p) => ` ${p.toLowerCase()}m`);
@@ -162,9 +161,9 @@ const staffWords = (by) => (typeof by === 'string' && by.trim() !== '' ? `${by.t
 
 /** One counted visit, in words. A visit staff added on a later day has no time of its own:
  *  it says who added it and when. */
-export function visitText(visit, timezone) {
+export function visitText(visit, timezone, clockFormat = null) {
   if (typeof visit.addedOn === 'string') return `Added by ${staffWords(visit.by)} on ${shortDay(visit.addedOn)}`;
-  const when = timeText(visit.at, timezone);
+  const when = timeText(visit.at, timezone, clockFormat);
   if (visit.how === 'staff') return `${when} · checked in by ${visit.by ?? 'staff'}`;
   return `${when} · scanned at ${visit.by ?? 'the front desk'}`;
 }

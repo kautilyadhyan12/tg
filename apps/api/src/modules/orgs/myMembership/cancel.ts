@@ -99,7 +99,7 @@ export interface Whose {
 /** Whose it is, or 404; a member somebody else pays for is told who can cancel it (409). Asked again under the locks. */
 export async function whoseOf(sql: Sql | TransactionSql, gymId: string, userId: string, membershipId: string): Promise<Whose> {
   const reader = await repo.readerOf(sql, gymId, userId);
-  if (reader === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (reader === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   const own = reader.entryId !== null && reader.holders === 1 ? reader.entryId : null;
   const entryId = await cancels.recordOfMembership(sql, gymId, membershipId);
   if (own === null || entryId === null) throw notFound();
@@ -376,7 +376,7 @@ export async function cancelInApp(deps: CancelDeps, userId: string, gymId: strin
 /** Why they are leaving, once the cancel is done: theirs alone to answer, once. */
 export async function setCancelReason(deps: CancelDeps, userId: string, gymId: string, cancelId: string, reason: MyCancelReason, limit: Limit): Promise<MyCancelReasonResponse | null> {
   const reader = await repo.readerOf(deps.sql, gymId, userId);
-  if (reader === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (reader === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   if (!(await limit())) return null;
   const stands = await cancels.setReason(deps.sql, gymId, cancelId, userId, reason, deps.now());
   if (stands === null) throw new OrgsError(404, "cancel_not_found", "Cancel not found.");

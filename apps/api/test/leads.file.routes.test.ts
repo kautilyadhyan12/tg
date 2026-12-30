@@ -440,8 +440,8 @@ d("leads from a file (real Postgres, real worker)", () => {
       expect(byName.get("Jo Lane")).toMatchObject({ notes: "Called twice", source: "walk_in", status: "new" });
       expect(byName.get("Kate Moss")).toBeUndefined();
       expect(byName.get("Max Moss")).toMatchObject({ source: "friend", notes: "Kate's son" });
-      expect(byName.get("Lee Nash")).toMatchObject({ source: "website", notes: "Used to train here\nHeard of you from: Google Ads" });
-      expect(byName.get("Nia Obi")).toMatchObject({ source: "social", phone_e164: "+447700900111", notes: "Evenings only\nHeard of you from: Instagram" });
+      expect(byName.get("Lee Nash")).toMatchObject({ source: "website", notes: "Used to train here\nSource: Google Ads" });
+      expect(byName.get("Nia Obi")).toMatchObject({ source: "social", phone_e164: "+447700900111", notes: "Evenings only\nSource: Instagram" });
       // One of ours is kept as it is, with no note added.
       expect(byName.get("Pat Quinn")).toMatchObject({ source: "social", notes: "" });
       expect(stored).toHaveLength(5);

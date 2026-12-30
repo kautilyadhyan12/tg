@@ -34,7 +34,7 @@ export interface MessagesDeps {
 /** The route's rate limit, asked after who is asking: false when it has already answered 429. */
 export type Limit = () => Promise<boolean>;
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 
 interface Reader {
   name: string;

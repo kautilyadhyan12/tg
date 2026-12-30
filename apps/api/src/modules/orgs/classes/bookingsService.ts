@@ -77,7 +77,7 @@ export interface BookingsDeps {
 /** The route's rate limit, asked after membership: false when it has already answered 429. */
 export type Limit = () => Promise<boolean>;
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const classNotFound = (): OrgsError => new OrgsError(404, "class_not_found", CLASS_BOOKING_WORDS.class_not_found);
 
 /** A live app member of a gym on a live plan; 404 for everybody else. */

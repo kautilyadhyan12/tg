@@ -224,7 +224,7 @@ export function receiptPayer(receipt) {
   const label = receipt.kind === 'refund' ? 'Given back to' : 'Paid by';
   if (receipt.paidByDeleted === true) return { label, name: 'A deleted member' };
   if (receipt.paidBy === null || receipt.paidBy === undefined) return null;
-  const name = receipt.paidBy.trim() === '' ? 'No name on their record' : receipt.paidBy;
+  const name = receipt.paidBy.trim() === '' ? 'No name' : receipt.paidBy;
   return { label, name };
 }
 

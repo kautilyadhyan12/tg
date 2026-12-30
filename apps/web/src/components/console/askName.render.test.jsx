@@ -50,7 +50,7 @@ describe('the name is asked, never guessed from the email', () => {
     user = { ...user, displayName: 'kd.square1' };
   });
 
-  it('the front page and Create your organisation open without it: an invitation and that form ask it themselves', () => {
+  it('the front page and Create your business open without it: an invitation and that form ask it themselves', () => {
     for (const path of ['/console', '/console/new']) {
       open(path);
       expect(screen.getByText('The page')).toBeTruthy();

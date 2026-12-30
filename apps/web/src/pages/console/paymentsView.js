@@ -3,6 +3,7 @@
 // connects Square) and the connection; nothing here decides either.
 import { orgWords } from '@app/shared';
 import { momentLabel } from './checkinDevicesView';
+import { dayOf } from '../../utils/dayAndTime';
 
 /** Country names from the browser's own list; the two-letter code when it has none. */
 function countryNameOf(code) {
@@ -14,15 +15,7 @@ function countryNameOf(code) {
 }
 
 /** "19 Oct 2026", on the gym's own calendar. */
-export function paymentsDay(iso, timeZone) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  try {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(date);
-  } catch {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
-  }
-}
+export const paymentsDay = (iso, timeZone) => dayOf(iso, timeZone);
 
 /** The box's one line while it is closed. */
 export function paymentsSummary(payments) {

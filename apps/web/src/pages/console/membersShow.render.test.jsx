@@ -1,4 +1,4 @@
-// Members opened from Overview's Last 7 days box (ROADMAP 20d-ii): "See who" beside
+// Members opened from Overview's Last 7 days box (ROADMAP 20d-ii): "View list" beside
 // Payment due lands on the list already showing them, and the address stops asking.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react';

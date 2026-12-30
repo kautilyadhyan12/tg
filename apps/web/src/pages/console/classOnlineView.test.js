@@ -43,7 +43,7 @@ describe('the Online class tick and its link', () => {
   });
 
   it('the button names what it will do', () => {
-    expect(onlineButton({ online: false, onlineLink: null })).toBe('Make it online');
+    expect(onlineButton({ online: false, onlineLink: null })).toBe('Add a video link');
     expect(onlineButton({ online: true, onlineLink: null })).toBe('Add the link');
     expect(onlineButton({ online: true, onlineLink: LINK })).toBe('Change link');
   });

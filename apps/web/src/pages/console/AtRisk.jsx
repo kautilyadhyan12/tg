@@ -73,8 +73,8 @@ function Numbers({ gymId, settings, locked, lockedNote, onSaved }) {
     <section className="c-card p-5 flex flex-col gap-4" aria-label="Who is listed">
       <h2 className="c-h3">Who is listed</h2>
       <div className="flex flex-col gap-4">
-        <PickField label="Not come in for" options={QUIET_CHOICES} value={draft.quietDays} disabled={locked || state.saving} onChange={pick('quietDays')} />
-        <PickField label="After coming in at least" options={WEEKS_CHOICES} value={draft.weeksCame} disabled={locked || state.saving} onChange={pick('weeksCame')} />
+        <PickField label="No visit in the last" options={QUIET_CHOICES} value={draft.quietDays} disabled={locked || state.saving} onChange={pick('quietDays')} />
+        <PickField label="Before that, came in at least" options={WEEKS_CHOICES} value={draft.weeksCame} disabled={locked || state.saving} onChange={pick('weeksCame')} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="c-btn c-btn-p" disabled={locked || !changed || state.saving} onClick={() => void save()}>
@@ -259,7 +259,7 @@ export default function AtRisk() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -274,9 +274,9 @@ export default function AtRisk() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>

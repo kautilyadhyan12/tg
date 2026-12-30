@@ -14,6 +14,8 @@ import {
   formatMinor,
   pcmToTaxRateText,
   orgWords,
+  currencySymbol,
+  currencyWords,
 } from '@app/shared';
 import { Loader2, Plus } from 'lucide-react';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
@@ -152,12 +154,12 @@ function typeFormTitle(editing, forWord) {
 function typeFormHint(editing, forWord) {
   if (forWord?.hint) return forWord.hint;
   return editing
-    ? 'Make it your own: give it your name and price, then say how it is paid and what it includes.'
-    : 'Give it your name and price, then say how it is paid and what it includes.';
+    ? 'Change its name, its price and what it includes.'
+    : 'Give it a name and a price, then say how it is paid and what it includes.';
 }
 const formKey = (draft) => JSON.stringify({ ...draft, raiseOffer: null });
 
-/** One group of the reminder's box: a few names, then See all. */
+/** One group of the reminder's box: a few names, then View all. */
 function ReminderGroup({ group }) {
   const [all, setAll] = useState(false);
   const shown = all ? group.people : group.people.slice(0, REMINDER_FEW);
@@ -172,7 +174,7 @@ function ReminderGroup({ group }) {
       </ul>
       {more > 0 ? (
         <button type="button" className="c-btn c-btn-link c-s14 self-start" onClick={() => setAll(true)}>
-          {`and ${String(more)} more · See all`}
+          {`and ${String(more)} more · View all`}
         </button>
       ) : null}
     </div>
@@ -226,7 +228,7 @@ function ReminderField({ gymId, draft, set, problem, when }) {
   );
 }
 
-/** One group of the raise's box: a few names, then See all; those who pay the new price each with a tick. */
+/** One group of the raise's box: a few names, then View all; those who pay the new price each with a tick. */
 function RaiseGroup({ group, busy, onTick }) {
   const [all, setAll] = useState(false);
   const shown = all ? group.people : group.people.slice(0, RAISE_FEW);
@@ -253,7 +255,7 @@ function RaiseGroup({ group, busy, onTick }) {
       )}
       {more > 0 ? (
         <button type="button" className="c-btn c-btn-link c-s14 self-start" onClick={() => setAll(true)}>
-          {`and ${String(more)} more · See all`}
+          {`and ${String(more)} more · View all`}
         </button>
       ) : null}
     </div>
@@ -414,7 +416,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
         summaryTitle={editing ? "You're changing" : "You're adding"}
         summary={summary.lines.map((line) => ({ label: line.label, value: Array.isArray(line.value) ? line.value.map((text) => <span key={text} className="block">{text}</span>) : line.value }))}
         parts={[
-          { key: 'name', title: 'Name it', children: (<>
+          { key: 'name', title: 'Name and description', children: (<>
       <Field id={id('name')} label="Name" problem={problems?.name}>
         <input
           id={id('name')}
@@ -459,7 +461,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
           ) },
           { key: 'price', title: 'Price and payment', children: (<>
 
-        <Field id={id('price')} label={`Price (${currency})`} problem={problems?.price}>
+        <Field id={id('price')} label={`Price (${currencySymbol(currency)})`} problem={problems?.price}>
           <input
             id={id('price')}
             aria-invalid={problems?.price ? 'true' : undefined}
@@ -475,7 +477,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
         {editing ? <RaiseField gymId={gymId} draft={draft} setDraft={setDraft} currency={currency} problem={problems?.raise} busy={busy} /> : null}
 
         {usesJoiningFee(choice) ? (
-          <Field id={id('joining-fee')} label={`Joining fee (${currency})`} problem={problems?.joiningFee}>
+          <Field id={id('joining-fee')} label={`Joining fee (${currencySymbol(currency)})`} problem={problems?.joiningFee}>
             <input
               id={id('joining-fee')}
               aria-invalid={problems?.joiningFee ? 'true' : undefined}
@@ -593,7 +595,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
         ) : null}
 
         {choice === 'recurring' && draft.contract === 'fixed' ? (
-          <Field id={id('leave-fee')} label={`Early cancellation fee (${currency})`} problem={problems?.leaveFee}>
+          <Field id={id('leave-fee')} label={`Early cancellation fee (${currencySymbol(currency)})`} problem={problems?.leaveFee}>
             <input
               id={id('leave-fee')}
               aria-invalid={problems?.leaveFee ? 'true' : undefined}
@@ -899,7 +901,7 @@ function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLin
       {note !== null ? <RowNote error={note.error} done={note.done} /> : null}
       {asking ? (
         <ConfirmInline
-          question={`Archive ${type.name}? It leaves your list of what you sell. Nothing is deleted, and you can put it back.`}
+          question={`Archive ${type.name}? It leaves your price list. Nothing is deleted, and you can put it back.`}
           confirmLabel="Archive"
           busy={busy}
           onConfirm={() => {
@@ -1329,9 +1331,9 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
             {org.name ? <p className="c-sub">{org.name}</p> : null}
           </div>
           <p className="c-s15 c-t2 m-0" style={{ maxWidth: 640 }}>
-            Your own list of what you sell. You name each one, set its price, and choose how it is paid and what it
+            The memberships and class packs you sell. Name each one, set its price, and choose how it is paid and what it
             includes.
-            {list?.currency ? ` New prices are in ${list.currency}.` : ''}
+            {list?.currency ? ` New prices are in ${currencyWords(list.currency)}.` : ''}
           </p>
         </div>
         {list !== null && loadError === null && list.currency !== null && canAddType(list) ? (
@@ -1388,8 +1390,8 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
             <div className="c-callout flex-col items-start">
               <p className="c-s15 m-0">
                 {canSetCountry
-                  ? `Set your country in ${details} before adding a membership type. Prices are in your country's own money.`
-                  : `A membership type can't be added until your country is set. Ask the owner to set it in ${details}. Prices are in your country's own money.`}
+                  ? `Set your country in ${details} before adding a membership type. Prices are in your country's currency.`
+                  : `A membership type can't be added until your country is set. Ask the owner to set it in ${details}. Prices are in your country's currency.`}
               </p>
               <PlaceLink to={countryTo} className="c-btn c-btn-s">
                 Set your country
@@ -1399,9 +1401,9 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, se
             <p className="c-s15 c-t2 m-0">{TOO_MANY_TYPES}</p>
           )}
 
-          <section className="c-card overflow-clip" aria-label="What you sell">
+          <section className="c-card overflow-clip" aria-label="Price list">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5 pb-4 md:px-6">
-              <h2 className="c-h2">What you sell</h2>
+              <h2 className="c-h2">Price list</h2>
               {summary ? <span className="c-s14 c-t3">{summary}</span> : null}
             </div>
             <WebsiteNotShowing website={list.website ?? 'live'} ticked={list.types.some((t) => t.shownOnPage === true)} to={websiteTo} />

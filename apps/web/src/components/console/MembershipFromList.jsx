@@ -50,7 +50,7 @@ const BAD = { color: 'var(--bad)' };
 const LINE = { borderTop: '1px solid var(--line)' };
 
 /** One group's people as a list, a row each with the day they will read: the first few,
- *  "and N more · See all", then a page at a time. The list sits in a frame of its own;
+ *  "and N more · View all", then a page at a time. The list sits in a frame of its own;
  *  opened, a long group scrolls inside it, so the box keeps its buttons in reach. */
 function Names({ preview, group }) {
   const [shown, setShown] = useState(NAMES_SHOWN);
@@ -84,13 +84,13 @@ function Names({ preview, group }) {
               onClick={() => setShown((n) => (n <= NAMES_SHOWN ? NAMES_PAGE : n + NAMES_PAGE))}
               className="c-btn c-btn-link"
             >
-              {opened ? 'Show more' : 'See all'}
+              {opened ? 'Show more' : 'View all'}
             </button>
           ) : null}
           {more > 0 && waiting === 0 ? <span>To see everyone, filter Members by this membership.</span> : null}
           {opened ? (
             <button type="button" onClick={() => setShown(NAMES_SHOWN)} className="c-btn c-btn-link">
-              Show fewer
+              View fewer
             </button>
           ) : null}
         </p>

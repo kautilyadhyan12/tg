@@ -33,7 +33,7 @@ describe('Card on file on a person’s page', () => {
     expect(cardBoxView(view({ canAsk: true }), 'Maya Fernandes').ask).toBe('Ask Maya to add a card');
     expect(cardBoxView(view({ canAsk: false }), 'Maya Fernandes').ask).toBeNull();
     expect(cardBoxView(view({ canAsk: true, canChange: false }), 'Maya Fernandes').ask).toBeNull();
-    expect(cardBoxView(view({ cardAskedOn: '2026-11-12' }), 'Maya Fernandes').askedLine).toBe('Asked to add a card in the app on 12 November 2026.');
+    expect(cardBoxView(view({ cardAskedOn: '2026-11-12' }), 'Maya Fernandes').askedLine).toBe('Asked to add a card in the app on 12 Nov 2026.');
     // Somebody else pays: their card is the one, and nothing about asking this person shows.
     const paid = cardBoxView(view({ canAsk: true, cardAskedOn: '2026-11-12', paidBy: { entryId: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', name: 'Pat Lee' } }), 'Sam Lee');
     expect(paid.ask).toBeNull();

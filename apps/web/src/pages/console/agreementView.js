@@ -140,7 +140,7 @@ export function membershipAddedLine(personName, inApp) {
 export function agreementLinkSentLine(emailed, days) {
   if (emailed === 'sent') return `A link to sign was emailed to them. It works for ${String(days)} days.`;
   if (emailed === 'recent') return "A link to sign was emailed to them less than a minute ago. If it hasn't arrived, try again in a minute.";
-  if (emailed === 'no_email') return 'There is no email address on their record. Add one to their details, then try again.';
+  if (emailed === 'no_email') return 'They have no email address. Add one to their details, then try again.';
   if (emailed === 'blocked') return "Their email address can't receive our emails. Check it in their details.";
   return "The link didn't send. Try again later.";
 }
@@ -168,7 +168,7 @@ export function agreementBoxWords(personName, signer, minor) {
 /** What the box says once it has signed, by what became of the copy. */
 export function agreementSignedLine(emailed) {
   if (emailed === 'sent') return 'Signed. A copy was emailed to them.';
-  if (emailed === 'no_email') return 'Signed. There is no email address on their record, so no copy was emailed.';
+  if (emailed === 'no_email') return 'Signed. They have no email address, so no copy was emailed.';
   if (emailed === 'blocked') return "Signed. Their email address can't receive our emails, so no copy was sent. Check it in their details.";
   return "Signed, but the copy didn't send. Press View, then Email a copy to try again.";
 }
@@ -193,13 +193,13 @@ export function agreementCopyLine(signed, hasEmail, when) {
     const day = when(signed.emailedAt);
     return day === '' ? 'A copy was emailed to them.' : `A copy was emailed to them on ${day}.`;
   }
-  return hasEmail ? 'No copy has been emailed yet.' : 'There is no email address on their record, so no copy was emailed.';
+  return hasEmail ? 'No copy has been emailed yet.' : 'They have no email address, so no copy was emailed.';
 }
 
 /** What Email a copy did. */
 export function agreementResentLine(emailed) {
   if (emailed === 'sent') return 'A copy was emailed to them.';
-  if (emailed === 'no_email') return 'There is no email address on their record. Add one to their details, then try again.';
+  if (emailed === 'no_email') return 'They have no email address. Add one to their details, then try again.';
   if (emailed === 'blocked') return "Their email address can't receive our emails. Check it in their details.";
   return "The copy didn't send. Try again later.";
 }

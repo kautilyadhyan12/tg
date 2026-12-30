@@ -312,7 +312,7 @@ function ListNotices({ notices }) {
       </ul>
       {folds ? (
         <button type="button" className="c-btn c-btn-link c-s14 c-w6 c-signs-fold" aria-expanded={open} onClick={() => setAll(!open)}>
-          {open ? 'Show fewer notices' : `Show all ${count(notices.length)} notices`}
+          {open ? 'View fewer notices' : `View all ${count(notices.length)} notices`}
         </button>
       ) : null}
     </section>
@@ -320,7 +320,7 @@ function ListNotices({ notices }) {
 }
 
 /** THE SIGN ATOP MEMBERS WHILE AN IMPORT LEFT ANYBODY TO REVIEW (5b-v-d-iv; RULINGS
- *  2026-09-29): it glows until nobody is left. See who opens the review page (Kd at the
+ *  2026-09-29): it glows until nobody is left. View list opens the review page (Kd at the
  *  click-through: names in the sign would pile up), and the list tags every one. */
 function ReviewSign({ review, words }) {
   const { orgSlug } = useParams();
@@ -331,7 +331,7 @@ function ReviewSign({ review, words }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{reviewSignWords(review.count, words)}</span>
           <Link to={`/console/${orgSlug}/members/review`} className="c-s14 c-w6 c-lk" data-testid="review-see-who">
-            See who
+            View list
           </Link>
         </div>
         <span className="c-s14 c-t2">An import found something to check on each. They&apos;re tagged Review needed in the list.</span>
@@ -433,7 +433,7 @@ function DuplicatesSign({ duplicates }) {
             Review
           </Link>
         </div>
-        <span className="c-s14 c-t2">Each is two records that share a name, a phone or a member number. Merge them, or mark them as different people.</span>
+        <span className="c-s14 c-t2">Each is two profiles that share a name, a phone or a member number. Merge them, or mark them as different people.</span>
       </div>
     </li>
   );
@@ -476,7 +476,7 @@ export default function MemberListPanel({
 }) {
   const [list, setList] = useState(null);
   const [listError, setListError] = useState(null);
-  // Overview's "See who" beside Payment due opens the list already showing them, or the
+  // Overview's "View list" beside Payment due opens the list already showing them, or the
   // past members who still owe (20d-ii).
   const [filters, setFilters] = useState(() => startFilters(startShow));
   // Said once, when the list is first drawn: the filter is the list's own from then on.
@@ -487,7 +487,7 @@ export default function MemberListPanel({
     onStartTaken();
   }, [onStartTaken]);
   const [typed, setTyped] = useState('');
-  // "See all in Members" from search (`?search=`): the same words in this list's box, once.
+  // "View all in Members" from search (`?search=`): the same words in this list's box, once.
   useEffect(() => {
     if (startSearch === null) return;
     setTyped(startSearch);
@@ -986,7 +986,7 @@ export default function MemberListPanel({
 
   const totalWords = !current
     ? `${count(page.total)} past ${page.total === 1 ? words.person : words.people}`
-    : `${count(page.total)} ${page.total === 1 ? words.person : words.people}${empty ? '' : ' match'}`;
+    : `${count(page.total)} ${page.total === 1 ? words.person : words.people}${empty ? ' on your list' : ' match'}`;
 
   /** "12 members", "1 past member". */
   const peopleWords = (k) => `${count(k)} ${current ? '' : 'past '}${k === 1 ? words.person : words.people}`;
@@ -1453,7 +1453,7 @@ export default function MemberListPanel({
           ) : null}
           <ul>
             {page.entries.map((e, i) => {
-              const app = appView(e.app, today);
+              const app = appView(e.app, today, gym?.timezone);
               const past = e.formerAt !== null;
               // What the membership they hold says, or the gym's own words (23a-i).
               const cells = rowCells(e, today);
@@ -1462,7 +1462,7 @@ export default function MemberListPanel({
               const { status, pay } = memberStatus(cells, past, (e.held ?? null) !== null);
               // A phone's one line ends with the payment; one that is owed is its pill there too.
               const owed = !past && cells.owes ? pay : null;
-              const line = rowWords(e, today, words.person);
+              const line = rowWords(e, today, words.person, gym?.timezone);
               return (
                 <li
                   key={e.entryId}
@@ -1538,7 +1538,7 @@ export default function MemberListPanel({
                     </span>
                     {past ? (
                       <span className="hidden md:block c-s14 c-t2 c-ell" style={{ gridArea: 'ends' }}>
-                        {pastSince(e)}
+                        {pastSince(e, gym?.timezone)}
                       </span>
                     ) : null}
                     {phone ? null : (

@@ -218,7 +218,7 @@ describe('Remove from the bar', () => {
     expect(dialog.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
-  it('many names: the first five, "and N more", then See all', async () => {
+  it('many names: the first five, "and N more", then View all', async () => {
     draw();
     await screen.findByText('Ben Carter');
     fireEvent.click(tickOf('Ada Lovelace'));
@@ -229,8 +229,8 @@ describe('Remove from the bar', () => {
     const names = () => within(dialog.getByTestId('remove-names-move')).getAllByRole('listitem');
     await dialog.findByTestId('remove-names-move');
     expect(names()).toHaveLength(5);
-    expect(dialog.getByTestId('remove-move').textContent).toContain('and 7 more · See all');
-    fireEvent.click(dialog.getByRole('button', { name: 'See all' }));
+    expect(dialog.getByTestId('remove-move').textContent).toContain('and 7 more · View all');
+    fireEvent.click(dialog.getByRole('button', { name: 'View all' }));
     expect(names()).toHaveLength(12);
   });
 
@@ -400,12 +400,12 @@ describe('Remove names the personal training sessions it cancels', () => {
     const part = within(await dialog.findByTestId('pt-sessions-ending'));
     expect(part.getByRole('heading', { name: '4 personal training sessions will be cancelled' })).toBeTruthy();
     expect(part.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Ben CarterFri 9 Oct · 10:00 AM–11:00 AM · with Sam Trainer',
-      'Ben CarterMon 12 Oct · 9:00 AM–10:00 AM · with Sam Trainer',
-      'Cara DiazTue 13 Oct · 5:00 PM–6:00 PM · with Sam Trainer',
+      'Ben CarterFri 9 Oct · 10:00 AM – 11:00 AM · with Sam Trainer',
+      'Ben CarterMon 12 Oct · 9:00 AM – 10:00 AM · with Sam Trainer',
+      'Cara DiazTue 13 Oct · 5:00 PM – 6:00 PM · with Sam Trainer',
     ]);
     expect(part.getByText(/and 1 more/)).toBeTruthy();
-    fireEvent.click(part.getByRole('button', { name: 'See all' }));
+    fireEvent.click(part.getByRole('button', { name: 'View all' }));
     expect(part.getAllByRole('listitem')).toHaveLength(4);
     expect(part.getByText("Those times are free again. 1 session goes back to its pack. A session that has already started stays as it is.")).toBeTruthy();
     expect(part.getByText("The app doesn't tell anybody yet. Let them know yourself.")).toBeTruthy();

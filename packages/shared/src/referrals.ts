@@ -14,6 +14,7 @@ import { MEMBER_LIST_MAX_EMAIL_CHARS, MEMBER_LIST_MAX_NAME_CHARS, MEMBER_LIST_MA
 import { formatMinor, MEMBERSHIP_PRICE_MINOR_MAX } from "./memberships.js";
 import { GIFT_DAYS_MAX, giftDaysWords, memberGiftOnSchema, type MemberGiftOn } from "./memberGift.js";
 import { orgTypeSchema } from "./orgs.js";
+import { dayWords } from "./paymentsDownload.js";
 import { GYM_ENQUIRY_MAX_MESSAGE_CHARS } from "./gymPage.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
 import { settingsVersionSchema } from "./gymMessageSettings.js";
@@ -45,13 +46,6 @@ export interface ReferralGiftTerms {
   code: string | null;
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "2026-10-14" as "14 October 2026". */
-function fullDay(day: string): string {
-  const month = MONTHS[Number(day.slice(5, 7)) - 1] ?? "";
-  return `${String(Number(day.slice(8, 10)))} ${month} ${day.slice(0, 4)}`;
-}
-
 /** "10% off" or "₹500.00 off". */
 function amountOff(d: ReferralGiftTerms): string {
   if (d.kind === "percent") return `${bpToPercentText(d.percentBp ?? 0)}% off`;
@@ -72,9 +66,17 @@ function offWhat(d: ReferralGiftTerms, whose: GiftReader): string {
   return first ? `${whose} first payment on some memberships` : "every payment on some memberships";
 }
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2026-12-31" as "31 December 2026": the gift's own sentence is a member's and a friend's to read, on the phone and on the
+ *  invite page, so its day is long there and in the console alike (spec Part 3 §17.16). */
+function giftDay(day: string): string {
+  return `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
+}
+
 /** A gift in one phrase: "10% off their first membership payment, until 31 December 2026"; "your" where the friend reads it. */
 export function referralGiftWords(d: ReferralGiftTerms, whose: GiftReader = "their"): string {
-  const until = d.endsOn === null ? "" : `, until ${fullDay(d.endsOn)}`;
+  const until = d.endsOn === null ? "" : `, until ${giftDay(d.endsOn)}`;
   return `${amountOff(d)} ${offWhat(d, whose)}${until}`;
 }
 
@@ -89,9 +91,9 @@ export function referralGiftProblem(d: ReferralGiftTerms, today: string): string
   if (d.code === null) return "It has no promo code.";
   const status = discountStatus(d, today);
   if (status === "archived") return "It was archived.";
-  if (status === "expired") return `It ended on ${fullDay(d.endsOn ?? today)}.`;
+  if (status === "expired") return `It ended on ${dayWords(d.endsOn ?? today)}.`;
   if (status === "used_up") return "It has been used as many times as it allows.";
-  if (status === "scheduled") return `It starts on ${fullDay(d.startsOn ?? today)}.`;
+  if (status === "scheduled") return `It starts on ${dayWords(d.startsOn ?? today)}.`;
   return null;
 }
 

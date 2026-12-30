@@ -27,7 +27,7 @@ import RailTip from './RailTip';
 import SetupTag from './SetupTag';
 import { usePaymentSetup } from '../../pages/console/usePaymentSetup';
 import SearchField from './ConsoleSearch';
-import { opensSearch, searchCatalogue, searchKeysLabel } from '../../pages/console/searchPlaces';
+import { opensSearch, pageNote, searchCatalogue, searchKeysLabel } from '../../pages/console/searchPlaces';
 import { searchFindsPeople, searchPlaceholder } from '../../pages/console/searchPeople';
 import { initialsOf } from '../../pages/console/memberListPeople';
 import { orgTypeLabel, roleLabel, viewerPrivileges } from '../../pages/console/consoleView';
@@ -48,11 +48,11 @@ import { avatarClass, withTone } from '../../pages/console/personTone';
 // The role comes from the same kept list of gyms the screen inside reads
 // (`pages/console/consoleOrgs.js`), so the shell asks the server nothing of its own.
 
-/** The gym's name at the top of a phone: tapping it opens "Your organisations". With no gym to name
+/** The gym's name at the top of a phone: tapping it opens "Your businesses". With no gym to name
  *  (still loading, or an address that is not one of the person's gyms) it says whose console this is. */
 function GymSwitcher({ org, fallback }) {
   const title = org?.name ?? fallback;
-  const label = `${title}${org?.city ? `, ${org.city}` : ''}. Switch to another organisation`;
+  const label = `${title}${org?.city ? `, ${org.city}` : ''}. Switch to another business`;
   return (
     <Link to="/console" aria-label={label} className="c-topbar-gym">
       <span className="c-gymicon">
@@ -67,7 +67,7 @@ function GymSwitcher({ org, fallback }) {
 }
 
 /** The gym's name at the top of the menu: pressing it makes the menu slim, and wide again (Kd, 33d-i's
- *  click-through). Your organisations is under your name at the menu's foot. */
+ *  click-through). Your businesses is under your name at the menu's foot. */
 function MenuTop({ org, fallback, slim, onPress }) {
   const place = org ? [org.city, orgTypeLabel(org.orgType)].filter(Boolean).join(' · ') : '';
   const title = org?.name ?? fallback;
@@ -106,12 +106,14 @@ function RailTitle({ name, slim }) {
   );
 }
 
-/** One line of the menu on a computer. */
-function RailLink({ page, dot }) {
+/** One line of the menu on a computer. What the page is for is said when it is pointed at, and to a screen reader after
+ *  its name. */
+function RailLink({ page, dot, orgType, slim }) {
   const Icon = PAGE_ICONS[page.key];
-  const tip = dot?.type === SetupTag ? `${page.label} · Set up` : page.label;
+  const note = pageNote(page.key, orgType);
+  const tip = [page.label, note, dot?.type === SetupTag ? 'Set up' : null].filter(Boolean).join(' · ');
   return (
-    <NavLink to={page.to} end={page.end} data-tip={tip} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
+    <NavLink to={page.to} end={page.end} data-tip={tip} title={slim ? undefined : (note ?? undefined)} aria-description={slim ? (note ?? undefined) : undefined} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
       <Icon size={18} />
       <span className="c-ell">{page.label}</span>
       {dot}
@@ -141,7 +143,7 @@ function deviceStore() {
 /** One of the menu's five groups. Pressing its heading folds it; a folded group keeps its
  *  heading, so it is one press from open again, and a dot of a page inside it (Review needed
  *  on Members) moves to the heading, so nothing waiting is folded out of sight. */
-function RailGroup({ group, folded, onToggle, dot }) {
+function RailGroup({ group, folded, onToggle, dot, orgType, slim }) {
   const listId = `rail-list-${group.key}`;
   const waiting = folded ? (group.pages.map((page) => dot(page)).find((d) => d !== null) ?? null) : null;
   return (
@@ -164,7 +166,7 @@ function RailGroup({ group, folded, onToggle, dot }) {
       </p>
       <div id={listId} className="c-rail-list" hidden={folded}>
         {group.pages.map((page) => (
-          <RailLink key={page.key} page={page} dot={dot(page)} />
+          <RailLink key={page.key} page={page} dot={dot(page)} orgType={orgType} slim={slim} />
         ))}
       </div>
     </div>
@@ -244,7 +246,7 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
             {withOrganisations ? (
               <Link to="/console" className="c-menu-row" onClick={close}>
                 <Building2 size={18} aria-hidden="true" />
-                Your organisations
+                Your businesses
               </Link>
             ) : null}
             <SwitchPersonButton className="c-menu-row" onPress={switchPerson} busy={signingOut} />
@@ -393,7 +395,8 @@ function ConsoleShell({ look, children }) {
   const { signingOut, signOut, switchPerson } = useConsoleSignOut();
 
   const words = orgWords(org?.orgType);
-  const consoleName = `${words.itCap} console`;
+  // Before a business is chosen, or while it is being read, its kind is not known.
+  const consoleName = org?.orgType == null ? 'Business console' : `${words.itCap} console`;
   const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType) : null;
   // Members glows while an import left anybody to review (5b-v-d-iv; Kd: "if gym dont see
   // them they will forget"). The server counts it only for staff who may see the list.
@@ -504,7 +507,7 @@ function ConsoleShell({ look, children }) {
   }, [showLitLine, pathname, pageCount, slim]);
 
   // You, at the menu's foot: your name opens Your account (Delete account is in it, 19b-ii),
-  // Your organisations, Switch person and Sign out.
+  // Your businesses, Switch person and Sign out.
   const you = (
     <YouMenu
       name={name}
@@ -528,7 +531,7 @@ function ConsoleShell({ look, children }) {
           <nav aria-label="Console" className="c-rail-box">
             {/* Overview on top, then the five groups (spec Part 3 §17.10 rule 7). */}
             <div ref={navRef} className="c-rail-nav">
-              <RailLink page={menu.pages[0]} dot={mark(menu.pages[0])} />
+              <RailLink page={menu.pages[0]} dot={mark(menu.pages[0])} orgType={org?.orgType} slim={slim} />
               {menuGroups(listed).map((group) => (
                 <RailGroup
                   key={group.key}
@@ -536,13 +539,15 @@ function ConsoleShell({ look, children }) {
                   folded={!slim && isFolded(group.key)}
                   onToggle={() => toggleGroup(group.key)}
                   dot={mark}
+                  orgType={org?.orgType}
+                  slim={slim}
                 />
               ))}
             </div>
             {/* Always on screen, however short the window: the list above scrolls on its own. */}
             <div ref={footRef} className="c-rail-foot">
               <RailMore railRef={railRef} listRef={navRef} footRef={footRef} pages={listed.map((p) => p.key).join(' ')} onShown={showLitLine} />
-              {settings ? <RailLink page={settings} dot={mark(settings)} /> : null}
+              {settings ? <RailLink page={settings} dot={mark(settings)} orgType={org?.orgType} slim={slim} /> : null}
               {you}
             </div>
           </nav>

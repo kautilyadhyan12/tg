@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, Loader2, Search } from 'lucide-react';
+import { currencySymbol } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { registerService } from '../../api/registerApi';
 import ReceiptBox from '../../components/console/ReceiptBox';
@@ -163,7 +164,7 @@ function PayForm({ gymId, country, item, person, payerName, today, onDone, onBac
       <p className="c-s14 c-t2 m-0">{`${words === null ? '' : `${words.detail} `}The receipt says ${payerName} paid.`}</p>
       {item.kind === 'bill' ? (
         <label className="c-field">
-          <span className="c-label">{`Amount paid (${m.currency})`}</span>
+          <span className="c-label">{`Amount paid (${currencySymbol(m.currency)})`}</span>
           <input className="c-input" type="text" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value.slice(0, 12) }))} />
         </label>
       ) : null}
@@ -214,7 +215,7 @@ function PaidForRow({ gymId, gym, person, payerName, canBill, canChange, members
     <li className="py-2 flex flex-col gap-2" data-testid="paid-for-row" style={{ borderTop: '1px solid var(--line)' }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 min-w-0">
-          <PersonLink to={membersTo} entryId={person.entryId} name={person.name || 'No name on their record'} />
+          <PersonLink to={membersTo} entryId={person.entryId} name={person.name || 'No name'} />
           {person.past ? <span className="c-tag c-tag-plain">Past member</span> : null}
         </span>
         {canChange ? (
@@ -357,7 +358,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
     );
   }
   const canChange = answer.canChange && !readOnly && !consoleIsReadOnly(gym);
-  const payerName = answer.paidBy?.name || 'No name on their record';
+  const payerName = answer.paidBy?.name || 'No name';
 
   return (
     <section className="c-card px-4 py-3 md:px-5 md:py-4 flex flex-col gap-2" aria-label="Payer" data-testid="who-pays">

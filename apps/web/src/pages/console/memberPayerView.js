@@ -4,7 +4,7 @@
 import { MEMBER_FEE_WORDS, formatMinor } from '@app/shared';
 import { billDays, feesOwed, shortDay } from './memberBillsView';
 
-const nameOf = (name) => (typeof name === 'string' && name.trim() !== '' ? name : 'No name on their record');
+const nameOf = (name) => (typeof name === 'string' && name.trim() !== '' ? name : 'No name');
 
 /** The line at the top of the box: who pays for this person, whom they pay for, or neither. */
 export function payerLine(answer, name) {

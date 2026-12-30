@@ -153,7 +153,7 @@ describe('the worst thing: the way recorded is the way that is marked', () => {
     draw(country);
     const m = await row();
     fireEvent.click(m.getByRole('button', { name: /^More for the payment/ }));
-    fireEvent.click(m.getByRole('menuitem', { name: /^Note a refund/ }));
+    fireEvent.click(m.getByRole('menuitem', { name: /^Record a refund/ }));
     const form = within(screen.getByTestId('held-refund-form'));
     const back = form.getByLabelText('How you gave it back');
     expect(wayValues(back)).toEqual(BY_HAND[country]);
@@ -167,10 +167,10 @@ describe('the worst thing: the way recorded is the way that is marked', () => {
 
   // Kd's own refund in the click-through was saved as "Paid twice" where the sheet said "Charged too much": every reason, then.
   it.each([
-    ['Note a refund', 'Why it was refunded', 'Paid twice', 'paid_twice'],
-    ['Note a refund', 'Why it was refunded', 'Charged too much', 'charged_too_much'],
-    ['Note a refund', 'Why it was refunded', 'Leaving or cancelled', 'leaving'],
-    ['Note a refund', 'Why it was refunded', 'Something else', 'other'],
+    ['Record a refund', 'Why it was refunded', 'Paid twice', 'paid_twice'],
+    ['Record a refund', 'Why it was refunded', 'Charged too much', 'charged_too_much'],
+    ['Record a refund', 'Why it was refunded', 'Leaving or cancelled', 'leaving'],
+    ['Record a refund', 'Why it was refunded', 'Something else', 'other'],
     ['Void payment', 'Why are you voiding it?', 'Recorded by mistake', 'mistake'],
     ['Void payment', 'Why are you voiding it?', 'Wrong amount', 'wrong_amount'],
     ['Void payment', 'Why are you voiding it?', 'Wrong person', 'wrong_person'],
@@ -181,16 +181,16 @@ describe('the worst thing: the way recorded is the way that is marked', () => {
     const m = await row();
     fireEvent.click(m.getByRole('button', { name: /^More for the payment/ }));
     fireEvent.click(m.getByRole('menuitem', { name: new RegExp(`^${item}`) }));
-    const refund = item === 'Note a refund';
+    const refund = item === 'Record a refund';
     if (refund) {
-      fireEvent.change(screen.getByLabelText('Amount given back (USD)'), { target: { value: '2' } });
+      fireEvent.change(screen.getByLabelText('Amount given back ($)'), { target: { value: '2' } });
       pickWay(screen.getByLabelText('How you gave it back'), 'cash');
     }
     // Every other reason first, so the last one pressed is the one that must be saved.
     for (const other of linesOf(question)) if (other !== words) pickLine(question, other);
     pickLine(question, words);
     expect(pickedLine(question)).toBe(words);
-    fireEvent.click(screen.getByRole('button', { name: refund ? 'Note refund' : 'Void payment' }));
+    fireEvent.click(screen.getByRole('button', { name: refund ? 'Record refund' : 'Void payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership.mock.calls[0][4]).toMatchObject(refund ? { reason, method: 'cash', amountMinor: 200 } : { reason });
   });
@@ -341,7 +341,7 @@ describe('the keys', () => {
     draw();
     const m = await row();
     fireEvent.click(m.getByRole('button', { name: /^More for the payment/ }));
-    fireEvent.click(m.getByRole('menuitem', { name: /^Note a refund/ }));
+    fireEvent.click(m.getByRole('menuitem', { name: /^Record a refund/ }));
     const form = within(screen.getByTestId('held-refund-form'));
     expect(fireEvent.keyDown(form.getByLabelText('Charged too much'), { key: 'Enter' })).toBe(false);
     expect(form.getByLabelText('Charged too much').checked).toBe(true);
@@ -357,7 +357,7 @@ describe('the ⋯ beside a payment', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: buttonTop, bottom: buttonTop + 40, left: 500, right: 540, width: 40, height: 40, x: 500, y: buttonTop });
   };
   const openMenu = () => {
-    render(<MoreMenu label={null} ariaLabel="More for the payment" items={[{ label: 'Note a refund', onPick: () => undefined }, { label: 'Void payment', onPick: () => undefined }]} />);
+    render(<MoreMenu label={null} ariaLabel="More for the payment" items={[{ label: 'Record a refund', onPick: () => undefined }, { label: 'Void payment', onPick: () => undefined }]} />);
     fireEvent.click(screen.getByRole('button', { name: 'More for the payment' }));
     return screen.getByRole('menu');
   };

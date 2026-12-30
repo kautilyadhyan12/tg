@@ -76,7 +76,7 @@ describe('Automatic messages', () => {
     expect(theSwitch('Welcome').className.split(' ').includes('c-switch-on')).toBe(false);
     expect(updateMessageSettings).not.toHaveBeenCalled();
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledTimes(1);
     expect(updateMessageSettings.mock.calls[0][1].messages).toEqual(KINDS.map((kind) => ({ kind, on: kind !== 'welcome' && !offs.has(kind), ownLine: null })));
     expect(screen.getByText('6 of 10 on')).toBeTruthy();
@@ -116,10 +116,10 @@ describe('Automatic messages', () => {
     expect(pickedLine('Days before a membership ends', within(box('Membership ending')))).toBe('7 days');
     expect(within(box('Payment overdue')).getByText(/^Sent in the morning, 3 days after its due date: by then the bill reads Overdue on a member's page, and it never goes sooner than 3 days after\. One message covers every bill of theirs that is overdue that morning\./)).toBeTruthy();
     expect(within(box('Payment overdue')).getByText(/Never for a bill that is paid, cancelled or refunded, a membership that is frozen, cancelled or over, a membership taken from your own list with no payment recorded for it here, or a bill more than 30 days past that day\./)).toBeTruthy();
-    expect(within(box('Membership ending')).getByText(/One shorter than twice the notice you pick here is told halfway through instead: a month with 30 days picked is told 15 days before\./)).toBeTruthy();
-    expect(within(box('Trial ending')).getByText(/A trial shorter than twice the notice you pick here is told halfway through instead\./)).toBeTruthy();
+    expect(within(box('Membership ending')).getByText(/For a membership shorter than twice this notice, it is sent halfway through instead: with 30 days picked, a one-month membership gets it 15 days before\./)).toBeTruthy();
+    expect(within(box('Trial ending')).getByText(/For a trial shorter than twice this notice, it is sent halfway through instead\./)).toBeTruthy();
     expect(within(box('Payment overdue')).getByText(/No amount is shown\. A member cannot switch this one off\./)).toBeTruthy();
-    expect(within(box('Membership ending')).getByText(/A membership that renews by itself has no last day\./)).toBeTruthy();
+    expect(within(box('Membership ending')).getByText(/A membership that renews automatically has no last day\./)).toBeTruthy();
     expect(screen.getByText(/A member can switch them off for themselves, except Welcome and Payment overdue\./)).toBeTruthy();
     // Nothing is missing at this gym, so no row says nobody will get it.
     expect(screen.queryByText(/nobody will get (this|it) yet/)).toBeNull();
@@ -127,9 +127,9 @@ describe('Automatic messages', () => {
     expect(preview('birthday')).toBe("Happy birthday, [member's first name]! Wishing you a great day from all of us at Iron House.");
     expect(preview('milestone')).toBe("Congratulations, [member's first name]! You've now made 50 visits to Iron House. Well done.");
     expect(preview('miss_you')).toBe("Hi [member's first name], we haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.");
-    expect(within(box('Birthday')).getByText(/when the date of birth is already on your Members list\. Nobody gets one for 1 January or 31 December, or for a date that makes them under 18/)).toBeTruthy();
-    expect(within(box('Welcome')).getByText('Sent when somebody joins your gym in the app: within a quarter of an hour by day, and the next morning if they join at night. Not sent to your own staff.')).toBeTruthy();
-    expect(within(box('We miss you')).getByText(/Somebody who stopped coming more than 30 days before that gets none\./)).toBeTruthy();
+    expect(within(box('Birthday')).getByText(/when their date of birth is on your member list\. It isn't sent for 1 Jan or 31 Dec, or for a date that makes them under 18/)).toBeTruthy();
+    expect(within(box('Welcome')).getByText("Sent when somebody joins your gym in the app, within 15 minutes. If they join at night, it is sent the next morning. It isn't sent to your own staff.")).toBeTruthy();
+    expect(within(box('We miss you')).getByText(/It isn't sent to somebody who stopped coming more than 30 days before that\./)).toBeTruthy();
     expect(within(box('Visit milestone')).getByText(/A visit is a day the front desk or staff checked them in\./)).toBeTruthy();
     expect(screen.getByText(/Nobody gets more than one a day, apart from a class reminder, and none is sent at night\./)).toBeTruthy();
     expect(screen.getByText(/Where you see \[member's first name\] below, each member reads their own first name: "Happy birthday, Priya!"/)).toBeTruthy();
@@ -166,7 +166,7 @@ describe('Automatic messages', () => {
     expect(updateMessageSettings).not.toHaveBeenCalled();
 
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledTimes(1);
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', {
       messages: KINDS.map((kind) => ({ kind, on: kind !== 'birthday' && kind !== 'review', ownLine: kind === 'miss_you' ? 'Your first class back is on us.' : null })),
@@ -316,7 +316,7 @@ describe('Automatic messages', () => {
     expect(within(box('Ask for a review')).getByLabelText('Your review link').disabled).toBe(true);
     expect(line('Welcome').disabled).toBe(true);
     expect(save().disabled).toBe(true);
-    expect(within(box('Welcome')).getByText(/^Sent when somebody joins your studio in the app: within a quarter of an hour by day/)).toBeTruthy();
+    expect(within(box('Welcome')).getByText(/^Sent when somebody joins your studio in the app, within 15 minutes\./)).toBeTruthy();
     expect(within(box('Birthday')).getByText(/^Sent on a client's birthday, in the morning/)).toBeTruthy();
   });
 });
@@ -330,8 +330,8 @@ describe('the class reminder', () => {
     const row = within(box('Class reminder'));
     const WHEN =
       'Sent before a class or a personal training session a member has booked, as long before it starts as you pick here. It names the class and its time, like "Yoga today at 18:00"; for personal training it names the trainer. None is sent at night, between 21:00 and 08:00. One whose time falls late in the evening goes at 18:00 that evening; one whose time falls after midnight goes at 08:00 that morning, or at 18:00 the evening before for a class before 09:00. ';
-    const REST = ' Nobody still waiting for a place gets it. It is sent as well as any other message that day.';
-    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last 2 hours before it starts gets none.${REST}`)).toBeTruthy();
+    const REST = " It isn't sent to people on the waitlist. It is sent as well as any other message that day.";
+    expect(row.getByText(`${WHEN}It isn't sent to somebody who books, or gets a place from the waitlist, in the last 2 hours before it starts.${REST}`)).toBeTruthy();
     expect(pickedLine('Hours before it starts', row)).toBe('2 hours');
     expect(linesOf('Hours before it starts', row)).toEqual(['1 hour', '2 hours', '3 hours', '12 hours', '24 hours']);
     expect(screen.queryByTestId('missing-class_reminder')).toBeNull();
@@ -341,15 +341,15 @@ describe('the class reminder', () => {
     expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
     // What a late booking gets follows the hours picked, as the sender's rule has it.
     pickLine('Hours before it starts', '1 hour', row);
-    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last hour before it starts gets none.${REST}`)).toBeTruthy();
+    expect(row.getByText(`${WHEN}It isn't sent to somebody who books, or gets a place from the waitlist, in the last hour before it starts.${REST}`)).toBeTruthy();
     pickLine('Hours before it starts', '24 hours', row);
-    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded 2 hours before instead; in the last 2 hours, they get none.${REST}`)).toBeTruthy();
+    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded 2 hours before instead. In the last 2 hours, no reminder is sent.${REST}`)).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
     expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
     expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
     updateMessageSettings.mockResolvedValue({ data: { ...START, classReminderHours: 24 } });
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', { messages: START.messages, ...NUMBERS, classReminderHours: 24, version: 'v1' });
     expect(within(box('Class reminder')).getByLabelText('Hours before it starts').value).toBe('24');
     // "Saved." is said where Save was pressed.
@@ -375,9 +375,9 @@ describe('the class reminder', () => {
     expect(bar().getByRole('alert').textContent).toBe(`Welcome: ${GYM_MESSAGE_OWN_LINE_WORDS.link}`);
     fireEvent.change(line('Welcome'), { target: { value: 'See you at the desk.' } });
     expect(bar().queryByRole('alert')).toBeNull();
-    updateMessageSettings.mockRejectedValue({ response: { data: { message: 'This organisation is read-only right now.' } } });
+    updateMessageSettings.mockRejectedValue({ response: { data: { message: 'This business is read-only right now.' } } });
     fireEvent.click(save());
-    expect(await bar().findByText('This organisation is read-only right now.')).toBeTruthy();
+    expect(await bar().findByText('This business is read-only right now.')).toBeTruthy();
     expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
   });
 
@@ -457,7 +457,7 @@ describe('ask for a review', () => {
     pickLine('Visits before asking', '20 visits', reviewBox());
     expect(reviewBox().queryByRole('alert')).toBeNull();
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', { messages: after.messages, ...NUMBERS, reviewVisits: 20, reviewLink: LINK, version: 'v1' });
     expect(screen.getByText('All 10 on')).toBeTruthy();
     expect(link().value).toBe(LINK);

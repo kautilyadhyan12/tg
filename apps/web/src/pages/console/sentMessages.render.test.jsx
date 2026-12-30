@@ -78,20 +78,25 @@ const box = () => within(screen.getByTestId('sent-to-box'));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // A day carries its year only when it is not this one, so today is fixed (the clock alone; the timers are real).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });
   resetConsoleOrgs();
   orgService.getMine.mockResolvedValue({ data: { orgs: [gymRow(), otherRow] } });
   orgService.getMemberList.mockRejectedValue(failed());
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('the words of a sent message', () => {
   it("when it was sent, on the gym's own calendar and clock", () => {
     // 17:05 UTC is 12:05 in Chicago; 23:30 UTC on the 9th is the 10th in Kolkata.
-    expect(sentWhen('2026-10-09T17:05:00.000Z', 'America/Chicago', '12h')).toBe('9 October 2026, 12:05 PM');
-    expect(sentWhen('2026-10-09T17:05:00.000Z', 'America/Chicago', '24h')).toBe('9 October 2026, 12:05');
-    expect(sentWhen('2026-10-09T14:05:00.000Z', 'America/Chicago', '12h')).toBe('9 October 2026, 9:05 AM');
-    expect(sentWhen('2026-10-09T23:30:00.000Z', 'Asia/Kolkata', '24h')).toBe('10 October 2026, 05:00');
-    expect(sentWhen('2026-10-09T05:00:00.000Z', 'America/Chicago', '24h')).toBe('9 October 2026, 00:00');
+    expect(sentWhen('2026-10-09T17:05:00.000Z', 'America/Chicago', '12h')).toBe('9 Oct 2026, 12:05 PM');
+    expect(sentWhen('2026-10-09T17:05:00.000Z', 'America/Chicago', '24h')).toBe('9 Oct 2026, 12:05');
+    expect(sentWhen('2026-10-09T14:05:00.000Z', 'America/Chicago', '12h')).toBe('9 Oct 2026, 9:05 AM');
+    expect(sentWhen('2026-10-09T23:30:00.000Z', 'Asia/Kolkata', '24h')).toBe('10 Oct 2026, 05:00');
+    expect(sentWhen('2026-10-09T05:00:00.000Z', 'America/Chicago', '24h')).toBe('9 Oct 2026, 00:00');
     expect(sentWhen('not a time', 'Asia/Kolkata', '24h')).toBe('');
     expect(sentTime('2026-10-09T17:05:00.000Z', 'America/Chicago', '12h')).toBe('12:05 PM');
     expect(sentTime('2026-10-09T23:30:00.000Z', 'Asia/Kolkata', '24h')).toBe('05:00');
@@ -112,13 +117,13 @@ describe('the words of a sent message', () => {
     expect(shape('America/Chicago')).toEqual([
       ['Today', ['Notice 5', 'Notice 4']],
       ['Yesterday', ['Notice 3', 'Notice 2']],
-      ['31 December 2025', ['Notice 1']],
+      ['31 Dec 2025', ['Notice 1']],
     ]);
     expect(shape('Asia/Kolkata')).toEqual([
       ['Today', ['Notice 5']],
       ['Yesterday', ['Notice 4']],
-      ['8 October', ['Notice 3', 'Notice 2']],
-      ['31 December 2025', ['Notice 1']],
+      ['8 Oct', ['Notice 3', 'Notice 2']],
+      ['31 Dec 2025', ['Notice 1']],
     ]);
     expect(sentByDay([], 'Asia/Kolkata', now)).toEqual([]);
   });
@@ -145,7 +150,7 @@ describe('the Sent messages page', () => {
     orgService.getSentMessages.mockResolvedValue(answer([]));
     draw();
     const card = await screen.findByTestId('sent-automatic');
-    expect(card.textContent).toContain('The app also sends 10 messages by itself, like Welcome, Membership ending and Birthday. Those are not listed here.');
+    expect(card.textContent).toContain('The app also sends 10 messages automatically, like Welcome, Membership ending and Birthday. Those are not listed here.');
     expect(within(card).getByRole('link', { name: 'Automatic messages' }).getAttribute('href')).toBe('/console/iron-house/settings#automatic-messages');
   });
 
@@ -182,7 +187,7 @@ describe('the Sent messages page', () => {
     expect(within(list[1]).getByTestId('sent-message-by').textContent).toBe('Someone no longer here9:05 AMNotice');
     expect(peopleButton(list[1]).textContent).toBe('Sent to 1,200 people');
     // A heading for each day.
-    expect(screen.getAllByTestId('sent-day-heading').map((h) => h.textContent)).toEqual(['9 March', '8 March']);
+    expect(screen.getAllByTestId('sent-day-heading').map((h) => h.textContent)).toEqual(['9 Mar', '8 Mar']);
     // How long it is kept, and how many more can go today, with the way to send one.
     expect(screen.getByText((text) => text.includes(GYM_SENT_MESSAGES_KEPT_WORDS))).toBeTruthy();
     expect(screen.getByTestId('sent-today').textContent).toBe(

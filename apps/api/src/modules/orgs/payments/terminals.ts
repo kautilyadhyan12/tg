@@ -210,7 +210,7 @@ export async function checkPairing(deps: PaymentsDeps, userId: string, gymId: st
 export async function addSimulatedTerminal(deps: PaymentsDeps, gymId: string, practice: SquarePracticeTerminal): Promise<boolean> {
   if (squareOrThrow(deps).environment !== "sandbox") throw new Error("simulated Terminals are for Square's sandbox only");
   const gym = await repo.readGym(deps.sql, gymId);
-  if (gym === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (gym === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   const { square, row } = await readyOrThrow(deps, gymId);
   const deviceId = SQUARE_PRACTICE_DEVICES[practice];
   const added = await deps.sql.begin(async (tx) => {

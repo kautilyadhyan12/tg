@@ -220,11 +220,11 @@ const KEPT = "Nobody else's visits change.";
 
 /** The box before a visit is removed. `day` is the counted day it is on and `counted` the
  *  person's visits for the period on screen. */
-export function removeVisitBox(name, visit, day, counted) {
+export function removeVisitBox(name, visit, day, counted, clockFormat) {
   const what =
     typeof visit.addedOn === 'string'
       ? `the visit added for ${dayLabel(day.day)}`
-      : `the ${timeText(visit.at, counted.timezone)} visit on ${dayLabel(day.day)}`;
+      : `the ${timeText(visit.at, counted.timezone, clockFormat)} visit on ${dayLabel(day.day)}`;
   const period = periodWords(counted.period);
   const number =
     day.visits.length === 1

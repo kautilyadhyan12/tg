@@ -2326,7 +2326,7 @@ export type RemoveOrgStaffResponse = z.infer<typeof removeOrgStaffResponseSchema
 /** THE THIRD STATE IS THE WHOLE FEATURE'S FAILURE MODE, so it is in the type.
  *
  *  `unset` — nobody has said anything, and members are told NOTHING about
- *  opening times. `open_24h` — Kd's *"or 24 hour open"*, a flag rather than a
+ *  opening hours. `open_24h` — Kd's *"or 24 hour open"*, a flag rather than a
  *  fake 00:00–23:59 row. `scheduled` — the week below is the answer, and only
  *  now does a weekday with no sessions mean CLOSED.
  *
