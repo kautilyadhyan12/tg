@@ -324,6 +324,24 @@ days, then archived (restorable by reactivating). Member-side, each ex-gym
 member gets the win-back Pro prompt — the B2B→B2C funnel firing exactly
 where v1 designed it.
 
+**A business KWAZO has closed, as built** (ROADMAP Stage 2 item 14b; `rulings/2026-12-30-14b.md`). Nothing
+closes a business by the clock (RULINGS 2026-10-02): only Kd does, on his admin page's Businesses, with a
+reason picked from five, and he opens it again there. `gyms.status` is `archived` while it is closed.
+
+- **Its staff** see one page on every address of its console: when it was closed, why, that nothing is
+  deleted, and support's address. Every owner with an address they proved is emailed the reason once. One gate
+  stands behind the checks of every address that begins `/v1/orgs/:gymId`: staff read 409 `org_archived`,
+  anybody else 404, and `GET /v1/orgs/:gymId/closure` alone still answers its staff.
+- **Its members** no longer have it among their places, get nothing from its plan from that moment, and keep
+  their account, their history and any plan of their own. No message, notification, missed class or
+  scheduled card charge comes from it. Its website, its front desk's devices and joining it stop.
+- **Its plan with KWAZO** takes no more payments. A running one is set to end with the month paid for, at
+  Paddle at once or at Razorpay in the hours before; one whose payment failed ends now; a payment window left
+  open is closed; a payment taken after the closing is refunded. Opened again while that month still runs, the
+  plan carries on, unless the business had asked for the cancel itself or its end is too close to keep it. What
+  a payment company does not answer, the worker asks again every minute.
+- **Opening** is refused once the owner's account is deleted. Nothing of the business is deleted by a closing.
+
 ### 4.3 Members
 
 *(AMENDED 2026-09-19: the gym's own member list — upload, reconcile, invites, the

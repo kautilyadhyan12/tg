@@ -1,7 +1,7 @@
 // The "have a look" warnings (Stage 3 item 2e-ii) from the database: the gyms on our free
-// trial now, the older gyms they are compared with, and what each other gym's plan is. Kd's
-// command prints them; his admin page (Stage 2 item 14) will read the same. Nothing is kept:
-// a gym leaves the list when its free trial ends or it pays.
+// trial now, the older gyms they are compared with, and what each other gym's plan is. The
+// worker works them out once an hour and keeps them for Kd's admin page (`keep.ts`, 14b): a gym
+// leaves the list when its free trial ends or it pays.
 import type { Sql, TransactionSql } from "postgres";
 import { trialClues, type ClueKind, type LookGym, type TrialGym } from "./clues.js";
 

@@ -391,8 +391,8 @@ d("close a business and open it again (real Postgres)", () => {
     await join(member, gym);
     const all = addressesOf(must()).filter((a) => a.url === "/v1/orgs/:gymId" || a.url.startsWith("/v1/orgs/:gymId/"));
     const mine = all.filter((a) => a.method !== "HEAD" && a.method !== "OPTIONS");
-    // As many as the source writes, less a few written with a name for part of the address: none is missed by how they are listed.
-    expect(mine.length).toBeGreaterThan(330);
+    // 483 on the day this was written: a list read wrongly would be short.
+    expect(mine.length).toBeGreaterThan(450);
     const CLOSURE = "/v1/orgs/:gymId/closure";
     await close(gym);
     const wrong: unknown[] = [];
