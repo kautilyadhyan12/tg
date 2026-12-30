@@ -6,9 +6,10 @@ import { z } from "zod";
 import { shownMeterSchema } from "./entitlements.js";
 import { timeZoneNameSchema } from "./appMinutes.js";
 import { calendarDaySchema } from "./plan.js";
-import { FRESH_CODE_MINUTES } from "./auth.js";
+import { FRESH_CODE_MINUTES, authEmailSchema } from "./auth.js";
 import { ownSubscriptionSchema } from "./subscription.js";
 import { websiteReportReasonSchema } from "./websiteSafety.js";
+import { BLOCK_NOTE_MOST, blockReasonSchema } from "./personBlock.js";
 
 // ── BUSINESS WEBSITES (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md) ──
 //
@@ -76,10 +77,14 @@ export const adminPeopleCursorSchema = z.string().regex(/^\d{1,17}_[0-9a-f]{8}-[
 export const adminPlanKindSchema = z.enum(["paying", "test", "business", "free"]);
 export type AdminPlanKind = z.infer<typeof adminPlanKindSchema>;
 
+/** What the list can be narrowed to: how somebody has the app, or the people Kd has blocked (14e). */
+export const adminPeopleShowSchema = z.enum([...adminPlanKindSchema.options, "blocked"]);
+export type AdminPeopleShow = z.infer<typeof adminPeopleShowSchema>;
+
 export const adminPeopleQuerySchema = z
   .object({
     search: adminTextSchema.trim().min(1).max(100).optional(),
-    plan: adminPlanKindSchema.optional(),
+    show: adminPeopleShowSchema.optional(),
     after: adminPeopleCursorSchema.optional(),
   })
   .strict();
@@ -100,14 +105,45 @@ export const adminPersonSchema = z
     /** What their plan gives them of each. */
     mealScans: shownMeterSchema,
     routePlans: shownMeterSchema,
+    /** Set while Kd has them blocked (14e): when, the reason they are told, his own note, and whether the email with the reason
+     *  went. */
+    block: z.object({ at: z.iso.datetime(), reason: blockReasonSchema, note: z.string(), told: z.boolean() }).strict().nullable(),
+    /** They work at an open business, as its owner or its staff: what they posted for it stays. */
+    staff: z.boolean(),
+    /** Their other accounts at the same mailbox, spelled another way, that a block of this one leaves open. */
+    sameMailbox: z.array(z.string()),
+    /** The open businesses they are an owner of, and whether nobody else who can sign in is one: a block closes none of them. */
+    owns: z.array(z.object({ name: z.string(), alone: z.boolean() }).strict()),
+    /** Whether they have proved their address, so the reason for a block can be emailed to it. */
+    emailProved: z.boolean(),
+    /** The admin's own account, which cannot be blocked. */
+    you: z.boolean(),
   })
   .strict();
 export type AdminPerson = z.infer<typeof adminPersonSchema>;
 
+/** The address searched for was a blocked person's and no account uses it now, theirs being deleted or moved off it: it stays
+ *  blocked until this day (14e). */
+export const adminKeptBlockSchema = z.object({ email: z.string(), reason: blockReasonSchema, until: z.iso.datetime() }).strict();
+export type AdminKeptBlock = z.infer<typeof adminKeptBlockSchema>;
+
 export const adminPeopleResponseSchema = z
-  .object({ people: z.array(adminPersonSchema), next: adminPeopleCursorSchema.nullable() })
+  .object({ people: z.array(adminPersonSchema), next: adminPeopleCursorSchema.nullable(), kept: adminKeptBlockSchema.nullable() })
   .strict();
 export type AdminPeopleResponse = z.infer<typeof adminPeopleResponseSchema>;
+
+/** Block a person (14e): the reason they are told, and a note only Kd sees. */
+export const adminBlockRequestSchema = z.object({ reason: blockReasonSchema, note: adminTextSchema.trim().max(BLOCK_NOTE_MOST) }).strict();
+export type AdminBlockRequest = z.infer<typeof adminBlockRequestSchema>;
+/** The person as they now stand; whether this press blocked them (`took`; false where they were blocked already), and whether
+ *  the email with the reason went: for the press that blocked them, whichever press sent it; for a later one, whether it did. */
+export const adminBlockResponseSchema = z.object({ person: adminPersonSchema, took: z.boolean(), emailed: z.boolean() }).strict();
+export type AdminBlockResponse = z.infer<typeof adminBlockResponseSchema>;
+export const adminUnblockResponseSchema = z.object({ person: adminPersonSchema }).strict();
+export type AdminUnblockResponse = z.infer<typeof adminUnblockResponseSchema>;
+/** Lets back in an address of a blocked person's that no account uses, with the Google or Apple account it had. */
+export const adminLiftKeptRequestSchema = z.object({ email: authEmailSchema }).strict();
+export type AdminLiftKeptRequest = z.infer<typeof adminLiftKeptRequestSchema>;
 
 /** How many people have the app each way, and what AI has cost since the month began in the admin's own zone (14c).
  *  Somebody who pays and is covered too is counted under both, so the kinds can add up to more than `everyone`. */
@@ -120,6 +156,7 @@ export const adminPeopleSummarySchema = z
     test: z.number().int().nonnegative(),
     business: z.number().int().nonnegative(),
     free: z.number().int().nonnegative(),
+    blocked: z.number().int().nonnegative(),
     aiCostMicro: z.number().int().nonnegative(),
   })
   .strict();
@@ -132,7 +169,7 @@ export const adminChangesQuerySchema = z.object({ before: z.string().regex(/^\d{
 export type AdminChangesQuery = z.infer<typeof adminChangesQuerySchema>;
 
 const changeBase = { id: z.string(), at: z.iso.datetime() };
-/** Null: the account was deleted. Only a limit Kd set for a person before 14c has one. */
+/** Null: the account was deleted. A limit Kd set for a person before 14c has one, and a block (14e). */
 const changedPerson = { person: z.object({ name: z.string(), email: z.string().nullable() }).strict().nullable() };
 /** Null: the business is gone. */
 const changedBusiness = { business: z.string().nullable() };
@@ -150,6 +187,11 @@ export const adminChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("trial_again"), ...changeBase, ...changedBusiness, to: calendarDaySchema }).strict(),
   /** Free trial codes made (`days` null: one owner's second free trial), and one cancelled, by its first letters. */
   z.object({ kind: z.literal("codes_made"), ...changeBase, count: z.number().int().positive(), days: z.number().int().nullable(), note: z.string() }).strict(),
+  /** A person blocked, with the reason they were told and Kd's note (both gone with the account), and unblocked;
+   *  `sign_in_unblocked`: an address of a blocked person's that no account uses, let back in (14e). */
+  z.object({ kind: z.literal("person_blocked"), ...changeBase, ...changedPerson, reason: blockReasonSchema.nullable(), note: z.string() }).strict(),
+  z.object({ kind: z.literal("person_unblocked"), ...changeBase, ...changedPerson }).strict(),
+  z.object({ kind: z.literal("sign_in_unblocked"), ...changeBase }).strict(),
   z.object({ kind: z.literal("code_cancelled"), ...changeBase, firstLetters: z.string().nullable(), note: z.string() }).strict(),
 ]);
 export type AdminChange = z.infer<typeof adminChangeSchema>;

@@ -217,12 +217,16 @@ d("how each person has the app (real Postgres)", () => {
       }
     };
     walk(new URL("../src/", import.meta.url));
-    // The four of 14d are for businesses alone: a business's own free trial, and codes a business types for one.
+    // The four of 14d are for businesses alone: a business's own free trial, and codes a business types for one. The three of
+    // 14e take the app away from somebody and give it back as it was: a plan is never read or written by them.
     expect([...writes].sort()).toEqual([
+      "post /v1/admin/blocked-sign-ins/lift",
       "post /v1/admin/businesses/:id/trial-day",
       "post /v1/admin/door/lock",
       "post /v1/admin/door/open",
       "post /v1/admin/door/password",
+      "post /v1/admin/people/:id/block",
+      "post /v1/admin/people/:id/unblock",
       "post /v1/admin/reports/:id/done",
       "post /v1/admin/trial-codes",
       "post /v1/admin/trial-codes/:id/cancel",
@@ -271,10 +275,10 @@ d("how each person has the app (real Postgres)", () => {
     expect(said.get(leo.userId)).toEqual(["test"]);
     expect(said.get(ria.userId)).toEqual(["paying", "business"]);
     for (const kind of ["paying", "test", "business", "free"] as const) {
-      const filtered = await list(`&plan=${kind}`);
+      const filtered = await list(`&show=${kind}`);
       expect({ kind, ids: filtered.map((p) => p.id) }).toEqual({ kind, ids: everyone.filter((p) => said.get(p.id)?.includes(kind)).map((p) => p.id) });
     }
-    for (const none of ["rich", "gift"]) expect((await asAdmin({ url: `/v1/admin/people?plan=${none}` })).statusCode).toBe(400);
+    for (const none of ["rich", "gift"]) expect((await asAdmin({ url: `/v1/admin/people?show=${none}` })).statusCode).toBe(400);
   });
 
   it("the counts move by exactly the person who changed", { timeout: 30_000 }, async () => {

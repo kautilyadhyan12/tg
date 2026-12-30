@@ -85,6 +85,9 @@ export interface PurgeResult {
   /** Run-level: free trial codes nobody used whose note was emptied, UNUSED_CODE_NOTE_KEEP_DAYS after they were cancelled or ran
    *  out (14d). Zero on a dry run. */
   codeNotesEmptied: number;
+  /** Run-level: a deleted blocked person's sign-ins let go (14e), BLOCKED_SIGN_IN_KEEP_DAYS after the deletion. Zero on a dry
+   *  run. */
+  blockedSignInsExpired: number;
   /** Run-level: the six-year expiry (the consent log, then the waivers) threw this run. Kept OUT of `errors` (it is
    *  not a user's transaction) and still a shortfall — both entrypoints fail
    *  the run on it, and the next run retries: the delete is idempotent. */
@@ -144,6 +147,9 @@ export async function purgeUser(
   await repo.takePurgeTurn(tx);
   const proceed = await repo.lockDueUserForPurge(tx, userId, cutoff);
   if (!proceed) return "skipped";
+  // A blocked person's sign-ins stay blocked for the year after they deleted their account (14e): written while the address
+  // and the links are still there to read.
+  await repo.keepBlockedSignIns(tx, userId);
   // Before the rows go: the files are found by them.
   await repo.queueMemberPostPhotoFiles(tx, userId);
   // A plan bought in the app ends with the account, and the person's record at RevenueCat is deleted once this
@@ -232,6 +238,7 @@ export async function purgeDueUsers(
     cardAgreementsExpired: 0,
     websiteReportsExpired: 0,
     codeNotesEmptied: 0,
+    blockedSignInsExpired: 0,
     consentProofExpiryFailed: false,
     photoFilesLeft: 0,
     dryRun,
@@ -322,6 +329,7 @@ export async function purgeDueUsers(
     result.cardAgreementsExpired = await repo.deleteExpiredCardAgreements(deps.sql, now);
     result.websiteReportsExpired = await repo.deleteExpiredWebsiteReports(deps.sql, now);
     result.codeNotesEmptied = await repo.emptyOldCodeNotes(deps.sql, now);
+    result.blockedSignInsExpired = await repo.deleteExpiredBlockedSignIns(deps.sql, now);
   } catch (err) {
     // NOT result.errors: that counter is "a user's transaction threw", and the
     // worker interpolates it into the message an operator wakes up to. One

@@ -42,6 +42,13 @@ const DAY_MS = 86_400_000;
 /** Ten in the morning UTC, `n` days before today. */
 const daysAgo = (n: number) => new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS - n * DAY_MS + 10 * 3_600_000);
 
+/** A time zone in which it is about midday now, so that an hour ago is today whatever the hour here: in UTC a workout of 40
+ *  minutes ago is yesterday's just after midnight. `Etc/GMT-5` is five hours AHEAD of UTC. */
+const middayZone = (): string => {
+  const ahead = 12 - new Date().getUTCHours();
+  return ahead === 0 ? "UTC" : `Etc/GMT${ahead > 0 ? "-" : "+"}${String(Math.abs(ahead))}`;
+};
+
 const set = (over: Partial<SavedSet> = {}): SavedSet => ({
   exercise: "squat",
   position: 0,
@@ -211,10 +218,8 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
 
     it("a workout done today counts today for the streak", async () => {
       const a = await person();
-      // Forty minutes ago, but never yesterday: just after midnight it began as the day did.
-      const now = Date.now();
-      const began = new Date(Math.max(now - 40 * 60_000, Math.floor(now / DAY_MS) * DAY_MS));
-      const id = await save(a, { ...workout(began, [set()]), endedAt: new Date(now).toISOString() });
+      await sql`UPDATE users SET timezone = ${middayZone()} WHERE id = ${a.id}`;
+      const id = await save(a, workout(new Date(Date.now() - 40 * 60_000), [set()]));
       expect((await read(a, id)).streak).toEqual({ days: 1, today: true });
     });
 

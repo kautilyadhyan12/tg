@@ -1,4 +1,5 @@
 import {
+  adminBlockResponseSchema,
   adminBusinessesResponseSchema,
   adminBusinessesSummarySchema,
   adminChangesResponseSchema,
@@ -16,6 +17,7 @@ import {
   adminSecondTrialResponseSchema,
   adminTakeDownResponseSchema,
   adminTrialDayResponseSchema,
+  adminUnblockResponseSchema,
 } from '@app/shared';
 import authApi, { refreshSession } from './authApi';
 
@@ -90,15 +92,25 @@ export const adminService = {
   putBack: async (gymId) =>
     read(adminPageResponseSchema, (await ask('post', `/v1/admin/websites/${encodeURIComponent(gymId)}/put-back`)).data, 'the business website'),
 
-  /** One page of the people using the app, all of them or those who have it one way (`plan`, 14c); `after` is the last
-   *  page's `next`. */
-  people: async ({ search = '', plan = null, after = null } = {}) => {
+  /** One page of the people using the app, all of them, those who have it one way (14c) or those blocked (14e), by `show`;
+   *  `after` is the last page's `next`. */
+  people: async ({ search = '', show = null, after = null } = {}) => {
     const params = {};
     if (search.trim() !== '') params.search = search.trim();
-    if (plan !== null) params.plan = plan;
+    if (show !== null) params.show = show;
     if (after !== null) params.after = after;
     const res = await ask('get', '/v1/admin/people', { params });
     return read(adminPeopleResponseSchema, res.data, 'the people list');
+  },
+
+  /** Block one person (14e): the reason they are told, and a note only Kd sees. */
+  blockPerson: async (personId, { reason, note }) =>
+    read(adminBlockResponseSchema, (await ask('post', `/v1/admin/people/${encodeURIComponent(personId)}/block`, { reason, note })).data, 'the person'),
+  unblockPerson: async (personId) =>
+    read(adminUnblockResponseSchema, (await ask('post', `/v1/admin/people/${encodeURIComponent(personId)}/unblock`)).data, 'the person').person,
+  /** The address of a blocked person whose account is deleted, let back in. */
+  liftKeptBlock: async (email) => {
+    await ask('post', '/v1/admin/blocked-sign-ins/lift', { email });
   },
 
   /** How many people have the app each way, and what AI has cost this month in the admin's own zone (14c). */

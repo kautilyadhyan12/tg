@@ -9,10 +9,12 @@ import type { IncomingMessage } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import {
+  adminBlockRequestSchema,
   adminBusinessesQuerySchema,
   adminChangesQuerySchema,
   adminCodesQuerySchema,
   adminDayQuerySchema,
+  adminLiftKeptRequestSchema,
   adminMakeCodesRequestSchema,
   adminPagesQuerySchema,
   adminPasswordRequestSchema,
@@ -33,6 +35,7 @@ import { argon2idHasher, type PasswordHasher } from "../auth/service.js";
 import { ACCESS_COOKIE, verifyAccessTokenClaims } from "../auth/tokens.js";
 import { DoorError, doorState, lock, makePassword, requireOpenDoor, UNAVAILABLE, unlock } from "./door.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
+import * as blocks from "./blocks.js";
 import * as businesses from "./businesses.js";
 import { createCodeBox } from "./codeBox.js";
 import { AdminRefusal } from "./refusal.js";
@@ -50,6 +53,8 @@ export interface AdminRouteDeps {
   now?: () => Date;
   /** The email to a business's owners when its website is taken down (Q6). */
   takeDownEmail: websites.TakeDownEmailSender;
+  /** The email with the reason to a person Kd has blocked (14e). */
+  blockedEmail: blocks.BlocksDeps["email"];
 }
 
 /** The access token a raw request carries, as `accessClaimsOf` reads it: the Bearer header, else the cookie. */
@@ -226,7 +231,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   app.get("/v1/admin/people", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
     const query = parseOr400(adminPeopleQuerySchema, req.query, req, reply);
     if (query === null) return;
-    return noStore(reply).status(200).send(await service.listPeople(deps, query));
+    return noStore(reply).status(200).send(await service.listPeople(deps, adminUserId(req), query));
   });
 
   /** The admin's own zone, from the browser, by today's name (item 42); one the database cannot read days in is read
@@ -239,6 +244,16 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     if (query === null) return;
     return noStore(reply).status(200).send(await service.peopleSummary(deps, await readableZone(query.zone)));
   });
+
+  /** A change's answer, or the words of the one the server would not make. */
+  const changeReply = async (reply: FastifyReply, run: () => Promise<unknown>) => {
+    try {
+      return await noStore(reply).status(200).send(await run());
+    } catch (err) {
+      if (err instanceof AdminRefusal) return await noStore(reply).status(err.statusCode).send({ error: err.code, message: err.message, requestId: reply.request.id });
+      throw err;
+    }
+  };
 
   const notFound = async (req: FastifyRequest, reply: FastifyReply) =>
     await reply.status(404).send({ error: "not_found", message: "Person not found", requestId: req.id });
@@ -266,6 +281,33 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     const query = parseOr400(adminDayQuerySchema, req.query, req, reply);
     if (query === null) return;
     return noStore(reply).status(200).send(await service.dayPeople(deps, { day, zone: await readableZone(query.zone), from: Number(query.from ?? "0") }));
+  });
+
+  // ── BLOCK A PERSON, AND LET THEM BACK IN (14e) ──
+  const blockDeps: blocks.BlocksDeps = {
+    sql: deps.sql,
+    log: app.log,
+    email: deps.blockedEmail,
+    webOrigin: deps.config.WEB_ORIGIN,
+    now: deps.now ?? (() => new Date()),
+  };
+  app.post<{ Params: { id: string } }>("/v1/admin/people/:id/block", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return notFound(req, reply);
+    const body = parseOr400(adminBlockRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => blocks.blockPerson(blockDeps, adminUserId(req), req.params.id, body));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/people/:id/unblock", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return notFound(req, reply);
+    return changeReply(reply, () => blocks.unblockPerson(blockDeps, adminUserId(req), req.params.id));
+  });
+
+  /** A blocked person who deleted their account: their address, let back in. */
+  app.post("/v1/admin/blocked-sign-ins/lift", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminLiftKeptRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => blocks.liftKeptBlock(blockDeps, adminUserId(req), body.email));
   });
 
   // ── BUSINESS WEBSITES (Q6): find one, take it down, put it back ──
@@ -310,15 +352,6 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   const now = deps.now ?? (() => new Date());
   const businessDeps: businesses.BusinessesDeps = { sql: deps.sql, log: app.log, now };
   const codeDeps: trialCodes.CodesDeps = { sql: deps.sql, now, box: createCodeBox(deps.config.JWT_SECRET) };
-  /** A change's answer, or the words of the one the server would not make. */
-  const changeReply = async (reply: FastifyReply, run: () => Promise<unknown>) => {
-    try {
-      return await noStore(reply).status(200).send(await run());
-    } catch (err) {
-      if (err instanceof AdminRefusal) return await noStore(reply).status(err.statusCode).send({ error: err.code, message: err.message, requestId: reply.request.id });
-      throw err;
-    }
-  };
   const noSuch = async (req: FastifyRequest, reply: FastifyReply, what: string) =>
     await reply.status(404).send({ error: "not_found", message: `${what} not found`, requestId: req.id });
 

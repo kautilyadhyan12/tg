@@ -90,16 +90,18 @@ try {
       const own = (used.user + used.system) / 1000 / READS;
       console.log(`${said}: ${what}; whole median ${median(whole)} ms; the server's own work (answering nobody) ${own.toFixed(1)} ms each`);
     };
-    const first = await listPeople(deps, {});
+    const first = await listPeople(deps, actor, {});
     const cases = [
       { said: "first page", query: {} },
       { said: "a search (\"person 99\")", query: { search: "person 99" } },
       { said: "a later page", query: first.next === null ? {} : { after: first.next } },
-      { said: "paying", query: { plan: "paying" as const } },
-      { said: "covered by a business", query: { plan: "business" as const } },
-      { said: "free", query: { plan: "free" as const } },
+      { said: "paying", query: { show: "paying" as const } },
+      { said: "covered by a business", query: { show: "business" as const } },
+      { said: "free", query: { show: "free" as const } },
+      { said: "blocked", query: { show: "blocked" as const } },
+      { said: "a whole address searched for", query: { search: "measure-nobody@example.com" } },
     ];
-    for (const c of cases) await measure(c.said, async () => `${String((await listPeople(deps, c.query)).people.length)} people`);
+    for (const c of cases) await measure(c.said, async () => `${String((await listPeople(deps, actor, c.query)).people.length)} people`);
     await measure("the counts above the list", async () => JSON.stringify(await peopleSummary(deps, "Asia/Kolkata")));
     await measure("a page of What you did", async () => `${String((await changes(deps, actor, undefined)).changes.length)} changes`);
   }

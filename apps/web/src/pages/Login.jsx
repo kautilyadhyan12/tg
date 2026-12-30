@@ -4,10 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { useTransition } from '../context/TransitionContext';
 import { Dumbbell, ArrowRight, Loader2, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/shared';
+import { ACCOUNT_BLOCKED, LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/shared';
 import { afterSignIn } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
 import { useConsoleLook } from '../components/console/useConsoleLook';
+import { authService } from '../api/authApi';
+import { readBlockedNotice } from '../context/blockedNotice';
 import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
 // ONE "GET STARTED" SCREEN (Kd, 2026-09-07). Sign-up and sign-in are the same
@@ -57,11 +59,23 @@ export default function Login() {
   const { triggerTransition } = useTransition();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // KWAZO has blocked this person (14e): their sign-in was ended, or Google's was refused. It stays on the page, unlike the
+  // passing word below, until they ask for a code.
+  const [blocked, setBlocked] = useState(() => readBlockedNotice());
+  const askedWhy = useRef(null);
+
   // Surface a Google sign-in error passed back by the OAuth callback, once.
   useEffect(() => {
     const error = searchParams.get('error');
     if (!error) return;
-    toast.error(GOOGLE_ERROR_MESSAGES[error] ?? 'Sign-in failed. Please try again.');
+    const failed = () => toast.error(GOOGLE_ERROR_MESSAGES[error] ?? 'Sign-in failed. Please try again.');
+    const why = searchParams.get('why');
+    if (error !== ACCOUNT_BLOCKED || !why) failed();
+    else if (askedWhy.current !== why) {
+      // Only the server says somebody is blocked, never the address: anybody can write an address.
+      askedWhy.current = why;
+      authService.googleRefused(why).then(setBlocked, failed);
+    }
     setSearchParams({}, { replace: true }); // clear so a refresh won't re-toast
   }, [searchParams, setSearchParams]);
 
@@ -261,6 +275,12 @@ export default function Login() {
           {signedOutUnused && (
             <p role="status" className="c-s15 c-w6 c-t1 c-door-p" data-testid="signed-out-unused">
               {SIGNED_OUT_UNUSED}
+            </p>
+          )}
+
+          {blocked !== null && step === 'email' && (
+            <p role="alert" className="c-s15 c-w6 c-door-p" style={{ color: 'var(--bad)' }} data-testid="account-blocked">
+              {blocked}
             </p>
           )}
 

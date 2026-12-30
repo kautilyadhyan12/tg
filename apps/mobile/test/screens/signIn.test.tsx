@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { ACCOUNT_BLOCKED, accountBlockedWords } from "@app/shared";
 import { AppState, Keyboard, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { App } from "../../src/App";
 import { DONE_SAYS } from "../../src/look/DoneBar";
@@ -163,6 +164,21 @@ describe("the worst thing, on the screen", () => {
     expect(
       await screen.findByText("You were signed out because your account was signed in on another phone."),
     ).toBeTruthy();
+    expect(screen.getByText("Get started.")).toBeTruthy();
+    expect(screen.queryByText(/ravi/i)).toBeNull();
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(store.value).toBeNull();
+  });
+});
+
+describe("a person KWAZO has blocked (Stage 2 item 14e)", () => {
+  const words = accountBlockedWords("abuse");
+
+  it("a phone already signed in opens on the sign-in screen with the reason, and nothing of the person", async () => {
+    const { store } = await openApp({ "/v1/auth/refresh": () => refusal(401, ACCOUNT_BLOCKED, words) }, kept(1));
+    // As it stands, its new line too: the address is never cut in two.
+    expect(await screen.findByText(words, { normalizer: (text) => text })).toBeTruthy();
+    expect(words).toMatch(/\n\S+@\S+$/);
     expect(screen.getByText("Get started.")).toBeTruthy();
     expect(screen.queryByText(/ravi/i)).toBeNull();
     expect(screen.queryAllByRole("tab")).toEqual([]);

@@ -38,6 +38,9 @@ const toast = (await import('react-hot-toast')).default;
 const Login = (await import('./Login')).default;
 const { PublicRoute } = await import('../components/common/ProtectedRoute');
 const { rememberReturn } = await import('./landingRoute');
+const { authService } = await import('../api/authApi');
+const { NOTICE_LASTS_MS, noteIfBlocked } = await import('../context/blockedNotice');
+const { accountBlockedWords } = await import('@app/shared');
 const { noteSignedOutUnused, readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
 
 /** A refusal shaped the way axios hands it back — the server's words are the
@@ -48,9 +51,9 @@ const refusal = (status, error, message, extra = {}) =>
 // Landing markers. Asserting on these rather than on a spied `useNavigate` means
 // the real router resolves the real path — a destination that does not exist as
 // a route would fail here rather than pass as a string comparison.
-const drawLogin = () =>
+const drawLogin = (path = '/login') =>
   render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/dashboard" element={<p>MEMBER APP</p>} />
@@ -555,8 +558,63 @@ describe('Shared computer, on the sign-in page', () => {
     expect(screen.queryByTestId('signed-out-unused')).toBeNull();
   });
 
+  it("a person KWAZO has blocked reads why, whether their sign-in was ended or Google's was refused, and not on the next visit (14e)", async () => {
+    const words = accountBlockedWords('abuse');
+    noteIfBlocked({ error: 'account_blocked', message: words });
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      drawLogin();
+      expect(screen.getByTestId('account-blocked').textContent).toBe(words);
+      // The page that was open draws this one, then the browser loads it afresh: it still says why.
+      cleanup();
+      drawLogin();
+      expect(screen.getByTestId('account-blocked').textContent).toBe(words);
+      cleanup();
+      // Half a minute on, whoever opens it is not told it of themselves.
+      clock.mockReturnValue(Date.now() + NOTICE_LASTS_MS);
+      drawLogin();
+      expect(screen.queryByTestId('account-blocked')).toBeNull();
+    } finally {
+      clock.mockRestore();
+      window.sessionStorage.clear();
+    }
+    cleanup();
+    // Google's: the page asks the server, by the word the server put in the address.
+    const why = 'a'.repeat(64);
+    const asked = vi.spyOn(authService, 'googleRefused').mockResolvedValueOnce(accountBlockedWords('spam'));
+    drawLogin(`/login?error=account_blocked&why=${why}`);
+    expect((await screen.findByTestId('account-blocked')).textContent).toBe(accountBlockedWords('spam'));
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveBeenCalledWith(why);
+    // It stays on the page: never the passing word as well.
+    expect(toast.error).not.toHaveBeenCalled();
+    asked.mockRestore();
+  });
+
+  it('a link somebody else made never says an account is blocked (14e)', async () => {
+    const asked = vi.spyOn(authService, 'googleRefused').mockRejectedValue(refusal(404, 'not_found', 'Sign-in failed. Please try again.'));
+    for (const [address, asks] of [['reason=illegal', 0], [`why=${'b'.repeat(64)}`, 1]]) {
+      vi.mocked(toast.error).mockClear();
+      asked.mockClear();
+      drawLogin(`/login?error=account_blocked&${address}`);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sign-in failed. Please try again.'));
+      expect(asked).toHaveBeenCalledTimes(asks);
+      expect(screen.queryByTestId('account-blocked')).toBeNull();
+      cleanup();
+    }
+    asked.mockRestore();
+  });
+
+  it('a sign-in that ended for anything else keeps nothing of the kind', () => {
+    noteIfBlocked({ error: 'invalid_refresh', message: 'Invalid refresh token' });
+    noteIfBlocked(undefined);
+    drawLogin();
+    expect(screen.queryByTestId('account-blocked')).toBeNull();
+  });
+
   it('says nothing of the kind on an ordinary visit', () => {
     drawLogin();
     expect(screen.queryByTestId('signed-out-unused')).toBeNull();
+    expect(screen.queryByTestId('account-blocked')).toBeNull();
   });
 });

@@ -145,7 +145,7 @@ export async function liveInvite(sql: SqlOrTx, code: string): Promise<InviteRow 
     JOIN gym_referral_settings s ON s.gym_id = l.gym_id AND s.switched_on
     WHERE l.code = ${code}
       AND EXISTS (
-        SELECT 1 FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active'
+        SELECT 1 FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
         WHERE m.gym_id = l.gym_id AND m.user_id = l.user_id AND m.removed_at IS NULL
       )`;
   const r = rows[0];
@@ -182,7 +182,7 @@ export async function referrerNow(
   const rows = await tx<{ email: string | null; stated_phone_e164: string | null }[]>`
     SELECT u.email::text AS email, m.stated_phone_e164
     FROM gym_members m
-    JOIN users u ON u.id = m.user_id AND u.status = 'active'
+    JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     JOIN gym_referral_settings s ON s.gym_id = m.gym_id AND s.switched_on
     WHERE m.gym_id = ${gymId} AND m.user_id = ${userId} AND m.removed_at IS NULL`;
   const r = rows[0];

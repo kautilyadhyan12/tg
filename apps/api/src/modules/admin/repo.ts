@@ -2,7 +2,7 @@
 // read here, and only what running the app needs: no health answer, weight, meal or run. What a
 // person saved is counted (14a-iii), never read: what a meal was, what they weighed, where they ran.
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
-import type { AdminPlanKind } from "@app/shared";
+import type { AdminPeopleShow, BlockReason } from "@app/shared";
 import type { OwnPlanRow } from "../subscription/repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -17,15 +17,29 @@ export interface PersonRow {
   last_active_at: Date | null;
   own: (OwnPlanRow & { sandbox: boolean }) | null;
   gyms: string[];
+  blocked_at: Date | null;
+  block_reason: BlockReason | null;
+  block_note: string | null;
+  block_told: boolean | null;
+  /** They work at an open business, as its owner or its staff. */
+  staff: boolean;
+  /** Other accounts at the same mailbox, spelled another way, that are not blocked. */
+  same_mailbox: string[];
+  /** The open businesses they are an owner of; `alone`: nobody else who can sign in is one. */
+  owns: { name: string; alone: boolean }[];
+  /** Their address was proved: a sign-in code, Google, Apple or the verification link (`auth/repo.ts` `isEmailVerified`). */
+  email_proved: boolean;
 }
 
 /** `%`, `_` and the escape itself, taken literally in a search. */
 export const likeLiteral = (text: string): string => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** The one rule for how somebody has the app (14c; a store's test purchase is never "paying"), for the list's filter and the counts above it: `u` is the person. The
+/** The one rule for how somebody has the app (14c; a store's test purchase is never "paying"), and for who is blocked (14e), for the list's filter and the counts above it: `u` is the person. The
  *  list's rows say the same from the same rows (`own`, `gyms`); `admin.plans.test.ts` holds the three to one answer. */
-const isKind = (sql: SqlOrTx, kind: AdminPlanKind): PendingQuery<Row[]> => {
+const isKind = (sql: SqlOrTx, kind: AdminPeopleShow): PendingQuery<Row[]> => {
   switch (kind) {
+    case "blocked":
+      return sql`u.blocked_at IS NOT NULL`;
     case "paying":
     case "test":
       return sql`
@@ -40,26 +54,32 @@ const isKind = (sql: SqlOrTx, kind: AdminPlanKind): PendingQuery<Row[]> => {
   }
 };
 
-/** One page of the people using the app, newest sign-up first, all of them or one kind (14c). A deleted account is not one.
+/** One page of the people using the app, newest sign-up first, all of them or one kind (14c). `mailbox`: the search, where it is a
+ *  whole address, which finds that mailbox's accounts however they are spelled (14e). A deleted account is not one.
  *  The page's people are picked first and only theirs is read of the plans, the same live rows the plan check reads
  *  (`entitlements/repo.ts`) and the phone's Settings (`subscription/repo.ts`). */
 export async function listPeople(
   sql: Sql,
-  opts: { search: string | null; plan: AdminPlanKind | null; after: { us: string; id: string } | null; limit: number },
+  opts: { search: string | null; mailbox: string | null; show: AdminPeopleShow | null; only: string | null; after: { us: string; id: string } | null; limit: number },
 ): Promise<PersonRow[]> {
   const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
   const rows = await sql<(Omit<PersonRow, "own"> & { own: (Omit<NonNullable<PersonRow["own"]>, "periodEnd"> & { periodEnd: string | null }) | null })[]>`
     WITH page AS (
-      SELECT u.id, u.display_name, u.email, u.created_at, u.last_active_at FROM users u
+      SELECT u.id, u.display_name, u.email, u.created_at, u.last_active_at, u.blocked_at, u.trial_person_key FROM users u
       WHERE u.status = 'active'
-        AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
+        AND (${opts.only}::uuid IS NULL OR u.id = ${opts.only}::uuid)
+        AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\'
+             OR u.trial_person_key = trial_person_key(${opts.mailbox}::text))
         AND (${opts.after?.us ?? null}::bigint IS NULL
              OR (u.created_at, u.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
-        ${opts.plan === null ? sql`` : sql`AND ${isKind(sql, opts.plan)}`}
+        ${opts.show === null ? sql`` : sql`AND ${isKind(sql, opts.show)}`}
       ORDER BY u.created_at DESC, u.id DESC
       LIMIT ${opts.limit}
     )
-    SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at,
+    SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at, u.blocked_at, b.reason AS block_reason, b.note AS block_note, b.told_at IS NOT NULL AS block_told,
+           EXISTS (SELECT 1 FROM gym_staff st JOIN gyms g ON g.id = st.gym_id AND g.status = 'active' WHERE st.user_id = u.id) AS staff,
+           COALESCE((SELECT json_agg(o.email::text ORDER BY o.created_at, o.id) FROM users o
+             WHERE o.trial_person_key = u.trial_person_key AND o.id <> u.id AND o.status = 'active' AND o.blocked_at IS NULL), '[]') AS same_mailbox,
            ((extract(epoch FROM u.created_at) * 1000000)::bigint)::text AS created_us,
            (SELECT json_build_object('provider', s.provider, 'interval', p.interval, 'status', s.status, 'periodEnd', s.current_period_end,
                                      'cancelAtPeriodEnd', s.cancel_at_period_end, 'store', s.store, 'sandbox', s.sandbox)
@@ -70,8 +90,16 @@ export async function listPeople(
              FROM gym_members m JOIN gyms g ON g.id = m.gym_id
              WHERE m.user_id = u.id AND m.removed_at IS NULL
                AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = m.gym_id
-                             AND s.status IN ('trialing','active','past_due'))), '{}') AS gyms
+                             AND s.status IN ('trialing','active','past_due'))), '{}') AS gyms,
+           COALESCE((SELECT json_agg(json_build_object('name', g.name, 'alone', NOT EXISTS (
+                                      SELECT 1 FROM gym_staff o JOIN users ou ON ou.id = o.user_id AND ou.status = 'active' AND ou.blocked_at IS NULL
+                                      WHERE o.gym_id = g.id AND o.role = 'owner' AND o.user_id <> u.id)) ORDER BY g.name, g.id)
+             FROM gym_staff st JOIN gyms g ON g.id = st.gym_id AND g.status = 'active'
+             WHERE st.user_id = u.id AND st.role = 'owner'), '[]') AS owns,
+           u.email IS NOT NULL AND EXISTS (SELECT 1 FROM one_time_tokens t
+             WHERE t.user_id = u.id AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL) AS email_proved
     FROM page u
+    LEFT JOIN person_blocks b ON b.user_id = u.id AND b.ended_at IS NULL AND u.blocked_at IS NOT NULL
     ORDER BY u.created_at DESC, u.id DESC`;
   return rows.map((r) => ({ ...r, own: r.own === null ? null : { ...r.own, periodEnd: r.own.periodEnd === null ? null : new Date(r.own.periodEnd) } }));
 }
@@ -82,6 +110,7 @@ export interface PeopleSummary {
   test: number;
   business: number;
   free: number;
+  blocked: number;
 }
 
 /** How many people using the app are of each kind; somebody whom a business covers too is counted under both. */
@@ -89,12 +118,13 @@ export async function countPeople(sql: SqlOrTx): Promise<PeopleSummary> {
   // Each person's three answers are worked out once (MATERIALIZED), then counted.
   const rows = await sql<PeopleSummary[]>`
     WITH k AS MATERIALIZED (
-      SELECT ${isKind(sql, "paying")} AS paying, ${isKind(sql, "test")} AS test, ${isKind(sql, "business")} AS business
+      SELECT ${isKind(sql, "paying")} AS paying, ${isKind(sql, "test")} AS test, ${isKind(sql, "business")} AS business, ${isKind(sql, "blocked")} AS blocked
       FROM users u WHERE u.status = 'active'
     )
     SELECT count(*)::int AS everyone, count(*) FILTER (WHERE k.paying)::int AS paying,
            count(*) FILTER (WHERE k.test)::int AS test, count(*) FILTER (WHERE k.business)::int AS business,
-           count(*) FILTER (WHERE NOT (k.paying OR k.test OR k.business))::int AS free
+           count(*) FILTER (WHERE NOT (k.paying OR k.test OR k.business))::int AS free,
+           count(*) FILTER (WHERE k.blocked)::int AS blocked
     FROM k`;
   const row = rows[0];
   if (row === undefined) throw new Error("the count of people returned no row");
@@ -121,6 +151,9 @@ export const CHANGE_KINDS = {
   "admin.trial_started_again": "trial_again",
   "admin.trial_codes_made": "codes_made",
   "admin.trial_code_cancelled": "code_cancelled",
+  "admin.person_blocked": "person_blocked",
+  "admin.person_unblocked": "person_unblocked",
+  "admin.sign_in_unblocked": "sign_in_unblocked",
 } as const;
 export type ChangeAction = keyof typeof CHANGE_KINDS;
 
@@ -141,6 +174,9 @@ export interface ChangeRow {
   code_days: number | null;
   code_letters: string | null;
   code_note: string | null;
+  /** The reason a person was blocked for, and Kd's note, which go with their account (14e). */
+  block_reason: string | null;
+  block_note: string | null;
 }
 
 /** The changes this admin made on the admin page, newest first, before the row `before`. */
@@ -160,10 +196,12 @@ export async function listChanges(sql: Sql, opts: { actorUserId: string; before:
            g.name AS business, a.meta->>'feature' AS feature,
            CASE WHEN a.action = 'admin.usage_limit_set' THEN (a.meta->>'to')::int END AS per_day,
            CASE WHEN a.target_type = 'gym' THEN a.meta->>'from' END AS day_from, CASE WHEN a.target_type = 'gym' THEN a.meta->>'to' END AS day_to,
-           (a.meta->>'count')::int AS code_count, c.trial_days AS code_days, c.first_letters AS code_letters, c.note AS code_note
+           (a.meta->>'count')::int AS code_count, c.trial_days AS code_days, c.first_letters AS code_letters, c.note AS code_note,
+           b.reason AS block_reason, b.note AS block_note
     FROM page a
     LEFT JOIN users u ON u.id = CASE WHEN a.target_type = 'user' THEN a.target_id::uuid END AND u.status = 'active'
     LEFT JOIN gyms g ON g.id = CASE WHEN a.target_type = 'gym' THEN a.target_id::uuid END
+    LEFT JOIN person_blocks b ON b.id = CASE WHEN a.action = 'admin.person_blocked' THEN (a.meta->>'block')::uuid END
     -- A press's codes are alike but for their letters, so its first says what they are; a cancelled code is named itself.
     LEFT JOIN second_trial_codes c ON c.id = CASE WHEN a.target_type = 'trial_code' THEN a.target_id::uuid END
       OR (c.batch_id = CASE WHEN a.target_type = 'trial_codes' THEN a.target_id::uuid END AND c.batch_number = 1)
