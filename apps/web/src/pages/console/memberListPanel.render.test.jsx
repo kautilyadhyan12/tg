@@ -209,7 +209,7 @@ describe('the sign while a renewal waits', () => {
     drawFor(OWNER);
     const sign = within(await screen.findByTestId('renewals-sign'));
     expect(sign.getByText("These members' 3 Months memberships have ended, and your member list shows a later end date for them. The same box also lists 1 member who has never had 3 Months.")).toBeTruthy();
-    expect(sign.getByRole('link', { name: 'See who can get it' })).toBeTruthy();
+    expect(sign.getByRole('link', { name: 'View who can get it' })).toBeTruthy();
   });
 
   it('staff the server does not give the names to are never asked for them, and a refused read draws nothing', async () => {
@@ -315,7 +315,7 @@ describe('the notices over the list', () => {
     // Each still has its own button, and they scroll inside the box.
     expect(within(screen.getByTestId('list-notices')).getAllByRole('link')).toHaveLength(40);
     expect(screen.getByTestId('list-notices').querySelector('ul').className).toContain('c-signs-all');
-    fireEvent.click(screen.getByRole('button', { name: 'Show fewer notices' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer notices' }));
     expect(screen.getAllByTestId('renewals-sign')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Show all 40 notices' })).toBeTruthy();
   });
@@ -646,7 +646,7 @@ describe("the gym's own list", () => {
     expect(rows[1].textContent).not.toContain('In the app');
   });
 
-  it("offers 'Check these' only when somebody needs checking, and See who shows them", async () => {
+  it("offers 'Check these' only when somebody needs checking, and View list shows them", async () => {
     draw();
     await screen.findAllByTestId('list-row');
     expect(screen.queryByTestId('check-these')).toBeNull();
@@ -917,7 +917,7 @@ describe('a row says what the person holds in the app (23a-i)', () => {
   });
 });
 
-// 20d-ii: Overview's "See who" beside Payment due opens the list already showing them.
+// 20d-ii: Overview's "View list" beside Payment due opens the list already showing them.
 describe('opened from Overview on who has a payment due', () => {
   it('asks only for them, lights Payment due in the quick filters, and tells the page once', async () => {
     const onStartTaken = vi.fn();
@@ -934,7 +934,7 @@ describe('opened from Overview on who has a payment due', () => {
     await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, 'records=former&paymentStatus=Payment+due'));
   });
 
-  it("opens on who has a membership agreement to sign, from Membership agreements' See all (18u-iv)", async () => {
+  it("opens on who has a membership agreement to sign, from Membership agreements' View all (18u-iv)", async () => {
     draw({ startShow: 'agreement-not-signed' });
     await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, 'agreement=not_signed'));
     expect(within(await screen.findByTestId('showing')).getByRole('button', { name: 'Stop showing only Agreement not signed' })).toBeTruthy();

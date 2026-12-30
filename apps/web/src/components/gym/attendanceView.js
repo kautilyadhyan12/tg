@@ -116,7 +116,7 @@ export function markedSentence(
   }
   if (status === 'open_24h') return `${opener}. Your ${it} is open 24 hours.`;
   if (status === 'outside_hours') {
-    return `${opener} — that's outside your ${it}'s opening times.`;
+    return `${opener} — that's outside your ${it}'s opening hours.`;
   }
   if (status === 'closed_day') {
     return `${opener} — your ${it} said it's closed today.`;

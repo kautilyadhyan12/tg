@@ -596,6 +596,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
           roles={roles}
           orgType={orgType}
           words={words}
+          timeZone={gym?.timezone}
           gymName={gym?.name ?? ''}
           viewerIsOwner={viewerIsOwner}
           readOnly={readOnly}

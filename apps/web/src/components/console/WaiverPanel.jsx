@@ -176,7 +176,7 @@ export default function WaiverPanel({ org, readOnly, membersTo = '../members', m
                 <p className="c-s15 c-w6 c-t1">Who has signed</p>
                 <p className="c-s14 c-t1">{signedCount(data).replace(/^./, (first) => first.toUpperCase())}.</p>
                 <p className="c-s14 c-t2">
-                  To see whether a member has signed, open the member on {membersName} and go to App.
+                  To check whether a member has signed, open their page from {membersName}.
                 </p>
                 <PlaceLink to={membersTo} guard={guard}>
                   Open {membersName}

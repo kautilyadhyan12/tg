@@ -34,10 +34,8 @@ export function memberContactPatch(draft, kept) {
   return Object.keys(patch).length === 0 ? null : patch;
 }
 
-/** The section's heading, in the organisation's own word for its people. */
-export function memberContactTitle(orgType) {
-  return `How ${orgWords(orgType).people} reach you`;
-}
+/** The section's heading. */
+export const memberContactTitle = () => 'Contact details';
 
 /** The line beside the heading while the section is shut: what is kept, or that nothing is. */
 export function memberContactSummary(kept, orgType) {
@@ -48,5 +46,5 @@ export function memberContactSummary(kept, orgType) {
 /** Said above the boxes: who sees these, and where. */
 export function memberContactNote(orgType) {
   const words = orgWords(orgType);
-  return `Your ${words.people} see these in the app: in their Inbox, under "Contact the ${words.itToMembers}". They can't reply to your messages there, so this is how they call or write to you. Add one or both.`;
+  return `Your ${words.people} see these in the app: in their Inbox, under "Contact the ${words.itToMembers}". They can't reply to your messages there, so this is how they contact you. Add one or both.`;
 }

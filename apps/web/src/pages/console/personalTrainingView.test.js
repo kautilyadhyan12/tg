@@ -234,7 +234,7 @@ describe('the week', () => {
   });
 
   it('says how far ahead it goes, by the day', () => {
-    expect(bookableUntil(week)).toBe('Sessions can be booked up to Tue 1 Dec.');
+    expect(bookableUntil(week)).toBe('Staff can book sessions up to Tue 1 Dec.');
   });
 
   it('a class the trainer coaches reads its time and its name, and a session booked into it says so', () => {
@@ -331,7 +331,7 @@ describe('picking the person', () => {
     [undefined, 'a trainer', 'trainer', 'members'],
   ])('the page and its steps say a %s business’s own words', (orgType, a, one, people) => {
     expect(ptIntroManager(orgType)).toBe(`One-to-one sessions with ${a}. Set when each ${one} is available, then book ${people} into their available times.`);
-    expect(hoursRepeat(orgType)).toBe(`These hours repeat every week. A class ${a} coaches is taken off their available times by itself.`);
+    expect(hoursRepeat(orgType)).toBe(`These hours repeat every week. A class ${a} coaches is taken off their available times automatically.`);
     expect(peopleHeading({ gymHasTypes: true, people: [maya] }, '', orgType)).toBe(`Your ${people}, people with personal training first`);
     const steps = setupSteps(
       { canManage: true, gymHasTypes: true, trainers: [], setup: { typeIncludesPt: false, somebodyHoldsIt: false, listHasPeople: false, sessionBooked: false } },
@@ -724,13 +724,13 @@ describe('the steps to a first session, with a tick on each one done', () => {
     const lines = (privileges) => Object.fromEntries(steps(list(), privileges).rows.map((r) => [r.key, r.line]));
     expect(lines(OWNER)).toEqual({
       trainer: 'Pick somebody on your staff under Add a trainer, and set the hours they are available. Invite anybody who is not on your staff yet.',
-      type: 'On Memberships, tick "Includes personal training" on a membership or pack you sell. A session is booked on it.',
+      type: 'On Memberships, tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.',
       held: 'Open the person on Members and press Add membership. They can then be booked.',
       book: "Press one of a trainer's available times below, and pick the person.",
     });
     expect(lines(SCHEDULER)).toMatchObject({
       trainer: 'Pick somebody on your staff under Add a trainer, and set the hours they are available. The owner can invite somebody who is not on your staff yet.',
-      type: 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. A session is booked on it.',
+      type: 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.',
     });
     expect(lines(SCHEDULER).type).not.toContain('On Memberships');
   });
@@ -800,7 +800,7 @@ describe('came or no-show (17e-iv-b)', () => {
     // Marked Came while its fee was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): that fee
     // waits for Square, so nothing is added.
     expect(markRow(started({ status: 'attended', fees, fee: { kind: 'no_show', amountMinor: 800, state: 'held' } }), 'GBP').note).toBe(
-      'Their £8.00 no-show fee comes off by itself if the payment being taken now does not go through.',
+      'Their £8.00 no-show fee comes off automatically if the payment being taken now does not go through.',
     );
     expect(markRow(started({ status: 'attended', fees, fee: { kind: 'no_show', amountMinor: 800, state: 'check' } }), 'GBP').note).toBe(
       'Their £8.00 no-show fee may have been paid. Check Square, then waive it on their page.',

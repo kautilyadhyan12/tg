@@ -33,6 +33,7 @@ import {
   takeOffBox,
 } from './leaderboardStaffView';
 import PersonPosts from './PersonPosts';
+import { BusinessClockContext } from '../../components/console/businessClock';
 
 // One person on the console's leaderboard (ROADMAP 19a-iii): their place and number on all
 // three boards, what counted for each, and Take off the board / Put back. Before either
@@ -40,7 +41,7 @@ import PersonPosts from './PersonPosts';
 // person. Staff who check people in also fix a visit here
 // (19a-iv): Remove beside each visit and Add a visit under Visits, each behind its own box.
 
-function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
+function Counted({ gymId, userId, boardId, period, clockFormat, canFix, onRemove, onAdd }) {
   const [state, setState] = useState({ loading: true, error: null, data: null });
   useEffect(() => {
     let live = true;
@@ -83,12 +84,12 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
                 </span>
                 {day.visits.map((v) => (
                   <span key={v.id} className="c-s14 c-t2 flex items-center justify-between gap-3">
-                    <span>{visitText(v, d.timezone)}</span>
+                    <span>{visitText(v, d.timezone, clockFormat)}</span>
                     {canFix ? (
                       <button
                         type="button"
                         onClick={() => onRemove(v, day, d)}
-                        aria-label={`Remove the visit on ${dayLabel(day.day)}: ${visitText(v, d.timezone)}`}
+                        aria-label={`Remove the visit on ${dayLabel(day.day)}: ${visitText(v, d.timezone, clockFormat)}`}
                         className="c-btn c-btn-d c-btn-sm flex-shrink-0"
                       >
                         Remove
@@ -178,6 +179,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     load();
   }, [load]);
 
+  const clockFormat = gym.clockFormat === '12h' ? '12h' : '24h';
   const profile = state.profile;
   const person = profile ?? row;
   const periodLabel = PERIODS.find((p) => p.id === period)?.label.toLowerCase() ?? '';
@@ -186,7 +188,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     fix === null
       ? null
       : fix.kind === 'remove'
-        ? { ...removeVisitBox(nameOf(person), fix.visit, fix.day, fix.counted), ready: true }
+        ? { ...removeVisitBox(nameOf(person), fix.visit, fix.day, fix.counted, clockFormat), ready: true }
         : addVisitBox(nameOf(person), fixDay, fix.counted);
   const box = fixBox ?? (asking === null || profile === null ? null : takeOffBox(profile, asking, gym.name, words));
   const addWindow = addVisitWindow(gymToday(gym.timezone));
@@ -340,6 +342,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
                       key={countedRead}
                       gymId={gymId}
                       userId={row.userId}
+                      clockFormat={clockFormat}
                       boardId={b.board}
                       period={period}
                       canFix={canFix === true && !readOnly}
@@ -353,7 +356,11 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
           })}
         </section>
 
-        {canSeePosts ? <PersonPosts gymId={gymId} gymName={gym.name} person={{ userId: row.userId, name: profile.name }} words={words} readOnly={readOnly} /> : null}
+        {canSeePosts ? (
+          <BusinessClockContext.Provider value={gym}>
+            <PersonPosts gymId={gymId} gymName={gym.name} person={{ userId: row.userId, name: profile.name }} words={words} readOnly={readOnly} />
+          </BusinessClockContext.Provider>
+        ) : null}
 
         <p className="c-s14 c-t2">
           <Link to={`/console/${orgSlug}/members?view=app`} className="c-lk c-w6">

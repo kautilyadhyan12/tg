@@ -58,7 +58,7 @@ export interface MemberPtDeps extends PtDeps {
 }
 
 const DAY_MS = 24 * 60 * 60_000;
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const sessionNotFound = (): OrgsError => new OrgsError(404, "appointment_not_found", PT_WORDS.appointment_not_found);
 
 /** What a late cancel and a no-show would cost the reader, in the gym's money (18h-ii). */

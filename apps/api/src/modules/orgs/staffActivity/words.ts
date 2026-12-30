@@ -246,7 +246,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.member_note_added": (s) => `Added a note to ${person(s)}`,
   "org.member_note_deleted": (s) => `Deleted a note on ${person(s)}`,
   "org.member_tag_added": (s) => `Added a tag to ${person(s)}`,
-  "org.member_tag_removed": (s) => `Took a tag off ${person(s)}`,
+  "org.member_tag_removed": (s) => `Removed a tag from ${person(s)}`,
   "org.member_tag_added_to_selected": (s) => `Added the tag${quoted(s.about)} to ${people(count(s, "people"), s.words)}`,
   "org.member_tag_removed_from_selected": (s) => `Took the tag${quoted(s.about)} off ${people(count(s, "people"), s.words)}`,
   "org.member_tag_renamed": (s) => `Renamed a tag${s.about === null ? "" : ` to “${s.about}”`}`,
@@ -354,7 +354,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   },
   "org.sale_refund_replaced": (s) => {
     const amount = money(s, "amountMinor");
-    return `A noted refund${amount === null ? "" : ` of ${amount}`} on a sale of ${text(s, "product") ?? "a product"} was replaced by Square's own record`;
+    return `A recorded refund${amount === null ? "" : ` of ${amount}`} on a sale of ${text(s, "product") ?? "a product"} was replaced by Square's own record`;
   },
   "org.member_refund_in_square": (s) => {
     const amount = money(s, "amountMinor");
@@ -392,7 +392,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.autopay_pause_ended_by_payer": (s) => `The pause of automatic payments for ${person(s)} ended, as somebody else now pays for them`,
   "org.member_refund_replaced": (s) => {
     const amount = money(s, "amountMinor");
-    return `A noted refund${amount === null ? "" : ` of ${amount}`} for ${person(s)} was replaced by Square's own record`;
+    return `A recorded refund${amount === null ? "" : ` of ${amount}`} for ${person(s)} was replaced by Square's own record`;
   },
   "org.member_refund_failed": (s) => {
     const amount = money(s, "amountMinor");

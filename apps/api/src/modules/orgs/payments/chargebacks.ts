@@ -135,7 +135,7 @@ export async function processChargebacks(deps: PaymentsDeps, square: SquareSetti
 export async function readChargebacks(deps: PaymentsDeps, userId: string, gymId: string, from: number): Promise<ChargebacksResponse> {
   const { privileges } = await requirePrivilege(deps, gymId, userId, BILLING);
   const gym = await connections.readGym(deps.sql, gymId);
-  if (gym === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (gym === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   const row = deps.square === null ? null : await connections.readConnection(deps.sql, gymId, deps.square.environment);
   const { count, lostCount, rows } = await repo.chargebacksToAnswer(deps.sql, gymId, privileges.includes(MEMBERS), deps.now(), from, CHARGEBACKS_PAGE);
   return chargebacksResponseSchema.parse({

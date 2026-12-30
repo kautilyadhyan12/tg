@@ -4,9 +4,10 @@ import { Check, EyeOff, Flag, Trash2, UserCheck, UserX } from 'lucide-react';
 import { askedPhotosService, personPhotoUrl, staffPicturesService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
 import { LOOK_FIRST, allowedPhotoNote, askedPhotoHidden, changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
-import { postedText, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
+import { reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import CoveredPhoto from './CoveredPhoto';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
@@ -53,6 +54,7 @@ function RemoveAsk({ name, busy, onConfirm, onCancel }) {
 
 /** One reported photo: why, whose, and Keep, Remove and Stop. */
 function ReportedPhoto({ gymId, item, words, readOnly, busy, said, onKeep, onRemove, onStop }) {
+  const postedText = usePostedText();
   const [asking, setAsking] = useState(null);
   const { person } = item;
   const stop = stopBox(person.name);

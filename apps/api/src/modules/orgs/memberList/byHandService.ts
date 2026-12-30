@@ -840,7 +840,7 @@ export async function deleteFormer(
 }
 
 /** Join two records of one person (PushPress's way): `goneId` is the record NOT
- *  kept, `keepId` the one that stays. The kept record keeps its own values and fills
+ *  kept, `keepId` the one that stays. The kept profile keeps its own values and fills
  *  only its empty ones from the other; it is on the list if either was. */
 export async function mergeEntries(
   deps: MemberListDeps,
@@ -860,7 +860,7 @@ export async function mergeEntries(
     await repo.lockEntries(tx, gymId, [goneId, keepId]);
     const [gone, keep] = await Promise.all([repo.entryFor(tx, gymId, goneId), repo.entryFor(tx, gymId, keepId)]);
     if (gone === null || keep === null) throw notFound();
-    // The kept record keeps its own address and phone, so a member only the other
+    // The kept profile keeps its own address and phone, so a member only the other
     // record reaches would be left off the list; asked after the write, below.
     const reached = await membersOf(tx, gymId, gone);
     const { values, filled } = mergeValues(keep.values, gone.values);

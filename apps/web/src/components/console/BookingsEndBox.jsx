@@ -19,7 +19,7 @@ import {
 // and who does not change. In the middle, over the page and over a panel it was asked from
 // (V8; the boards `ClassSessionEdit`, `ClassSlotEdit`): from the bottom on a phone.
 //
-// `ending` is the server's answer (409 `class_has_bookings`); `scope` is what See all
+// `ending` is the server's answer (409 `class_has_bookings`); `scope` is what View all
 // asks for: `{ by: 'session' | 'slot' | 'class', id, from? }`. `kind` is the change:
 // 'cancel' (one class), 'slot' (a time slot cancelled), 'class' (archived) or 'move'.
 // `sub`: which class or time slot, under the box's title.
@@ -32,7 +32,7 @@ const TITLES = {
 };
 
 export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat, sub = null, busy = false, cancelLabel = 'Keep it', onConfirm, onCancel }) {
-  // The whole list once See all is pressed: the pages read so far, and the next cursor.
+  // The whole list once View all is pressed: the pages read so far, and the next cursor.
   const [all, setAll] = useState(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(null);

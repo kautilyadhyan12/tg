@@ -237,7 +237,7 @@ async function readOr404(deps: ClassesDeps, gymId: string): Promise<GymClassesRe
   // Unreachable in practice — the gate above every caller has already read the
   // org — but a gym deleted between that read and this one must not surface as
   // a 500.
-  if (row === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (row === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   return toResponse(row);
 }
 
@@ -611,7 +611,7 @@ async function readWeekOr404(
   week: string | null,
 ): Promise<GymClassWeekResponse> {
   const row = await repo.readWeek(deps.sql, gymId, { week, now: deps.now() });
-  if (row === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (row === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   return gymClassWeekResponseSchema.parse({
     timezone: row.timezone,
     clockFormat: row.clockFormat,

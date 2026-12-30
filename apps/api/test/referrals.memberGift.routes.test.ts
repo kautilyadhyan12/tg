@@ -805,7 +805,7 @@ d("Refer a friend: the member's gift (real Postgres)", () => {
         const gifts = async () => (await giftsOf(gymA.org.id)).filter((g) => g.friend_entry_id === friend.entryId);
         expect(await gifts()).toMatchObject([{ taken_back_why: "refunded" }]);
 
-        /** A no-show fee of theirs, taken through Square, with a refund noted on all of it. */
+        /** A no-show fee of theirs, taken through Square, with a refund recorded on all of it. */
         const feeRefunded = async (): Promise<{ paymentId: string; refundId: string }> => {
           const [bill] = await sql<{ id: string; currency: string }[]>`
             INSERT INTO gym_member_bills (gym_id, held_membership_id, amount_minor, currency, due_on, covers_from, covers_to, fee, fee_for)

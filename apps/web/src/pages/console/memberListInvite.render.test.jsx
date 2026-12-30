@@ -477,7 +477,7 @@ describe("a person's page", () => {
     expect(page().getByTestId('under-age-note').textContent).toBe("This member is under 18. The app is for ages 18 and over, so they can't be invited yet.");
     // When they can be, and what to do if the date is wrong (Kd, 2026-09-27).
     expect(page().getByTestId('under-age-when').textContent).toBe(
-      'They can be invited from 14 March 2028, when they turn 18. If the date of birth is incorrect, select Edit to update it.',
+      'They can be invited from 14 Mar 2028, when they turn 18. If the date of birth is incorrect, select Edit to update it.',
     );
     expect(page().getByText('Under 18')).toBeTruthy();
     expect(page().queryByRole('button', { name: 'Invite to app' })).toBeNull();
@@ -505,7 +505,7 @@ describe("a person's page", () => {
     openPerson(person({ dateOfBirth: '2014-03-14', app: { word: 'not_in_app', tone: 'grey', at: null, line: 'Under 16', lineTone: 'plain' } }), US);
     expect((await page().findByTestId('under-age-note')).textContent).toBe("This member is under 16. The app is for ages 16 and over, so they can't be invited yet.");
     expect(page().getByTestId('under-age-when').textContent).toBe(
-      'They can be invited from 14 March 2030, when they turn 16. If the date of birth is incorrect, select Edit to update it.',
+      'They can be invited from 14 Mar 2030, when they turn 16. If the date of birth is incorrect, select Edit to update it.',
     );
     expect(page().getByText('Under 16')).toBeTruthy();
     expect(page().queryByRole('button', { name: 'Invite to app' })).toBeNull();

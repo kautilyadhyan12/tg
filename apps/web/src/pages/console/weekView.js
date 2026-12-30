@@ -8,11 +8,11 @@ import { shortDay } from './atRiskView';
  *  still owe (`Members.jsx` reads them). */
 export const PAYMENT_DUE_SHOW = 'payment-due';
 export const PAST_PAYMENT_DUE_SHOW = 'past-payment-due';
-/** Members opened showing who has a membership agreement to sign (Membership agreements' See all, 18u-iv). */
+/** Members opened showing who has a membership agreement to sign (Membership agreements' View all, 18u-iv). */
 export const AGREEMENT_NOT_SIGNED_SHOW = 'agreement-not-signed';
 /** Members opened showing who pays for a membership that renews and has no card on file (18d-vii). */
 export const NO_CARD_SHOW = 'no-card';
-/** Members opened on past members (search's "See all past members", V1-e-ii). */
+/** Members opened on past members (search's "View all past members", V1-e-ii). */
 export const PAST_SHOW = 'past';
 
 const n = (count) => count.toLocaleString('en');
@@ -46,7 +46,7 @@ export function weekRows(week, orgSlug, orgType) {
       label: 'At risk',
       value: count === 0 ? 'Nobody has stopped coming' : `${people(count)} ${count === 1 ? 'has' : 'have'} stopped coming`,
       note: 'Today',
-      links: [{ to: `${base}/at-risk`, button: count === 0 ? 'Open At risk' : 'See who' }],
+      links: [{ to: `${base}/at-risk`, button: count === 0 ? 'Open At risk' : 'View list' }],
     });
   }
   if (week.visits !== null) {
@@ -63,16 +63,16 @@ export function weekRows(week, orgSlug, orgType) {
     const { count, past } = week.paymentDue;
     const owe = (k, who) => `${who} ${k === 1 ? 'has' : 'have'} a payment due`;
     const pastPeople = past === 1 ? `1 past ${words.person}` : `${n(past)} past ${words.people}`;
-    const current = { to: `${base}/members?show=${PAYMENT_DUE_SHOW}`, button: 'See who' };
-    const former = { to: `${base}/members?show=${PAST_PAYMENT_DUE_SHOW}`, button: `See past ${words.people}` };
+    const current = { to: `${base}/members?show=${PAYMENT_DUE_SHOW}`, button: 'View list' };
+    const former = { to: `${base}/members?show=${PAST_PAYMENT_DUE_SHOW}`, button: `View past ${words.people}` };
     rows.push({
       key: 'payment-due',
       label: 'Payment due',
       value: count > 0 ? owe(count, people(count)) : past > 0 ? owe(past, pastPeople) : 'Nobody has a payment due',
       // Both kinds owing: the second is said under the first.
-      note: count > 0 && past > 0 ? `Today. ${owe(past, pastPeople)} too.` : 'Today',
+      note: count > 0 && past > 0 ? `On your ${words.person} list today. ${owe(past, pastPeople)} too.` : count > 0 ? `On your ${words.person} list today` : 'Today',
       // With nobody owing there is nobody to see.
-      links: [...(count > 0 ? [current] : []), ...(past > 0 ? [count > 0 ? former : { ...former, button: 'See who' }] : [])],
+      links: [...(count > 0 ? [current] : []), ...(past > 0 ? [count > 0 ? former : { ...former, button: 'View list' }] : [])],
     });
   }
   return rows;

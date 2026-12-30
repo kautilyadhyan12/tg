@@ -1,7 +1,8 @@
 // The words of KWAZO's Business Terms on Overview and in Settings (ROADMAP Stage 4 item 15c; what changes and the
 // business's own day, 15d), every case.
 import { describe, expect, it } from 'vitest';
-import { BUSINESS_DOCUMENTS, legalDayText } from '@app/shared';
+import { BUSINESS_DOCUMENTS } from '@app/shared';
+import { writtenDay } from '../../utils/dayAndTime';
 import { docStatusLine, docTag, docVersionLine, isAnOwner, readerTitle, termsAsk, termsSideLine, tickWords, todayIn } from './businessTermsView';
 
 const BT = BUSINESS_DOCUMENTS.businessTerms;
@@ -56,8 +57,8 @@ describe('what waits to be agreed to', () => {
     expect(termsAsk(one, 'Iron House', '2026-12-10')).toEqual({
       keys: ['dataAgreement'],
       renewed: true,
-      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Cloudflare will also store your business's photos. The new version takes effect for Iron House on 6 January 2027.",
-      banner: "KWAZO's Data Processing Agreement has changed. The new version takes effect for Iron House on 6 January 2027.",
+      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Cloudflare will also store your business's photos. The new version takes effect for Iron House on 6 Jan 2027.",
+      banner: "KWAZO's Data Processing Agreement has changed. The new version takes effect for Iron House on 6 Jan 2027.",
     });
   });
 
@@ -82,8 +83,8 @@ describe('what waits to be agreed to', () => {
     expect(termsAsk(both, 'Iron House', '2026-12-10')).toEqual({
       keys: ['businessTerms', 'dataAgreement'],
       renewed: true,
-      line: "KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them. Fees are billed on the first of the month. Cloudflare will also store your business's photos. The new versions take effect for Iron House on 10 January 2027.",
-      banner: "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect for Iron House on 10 January 2027.",
+      line: "KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them. Fees are billed on the first of the month. Cloudflare will also store your business's photos. The new versions take effect for Iron House on 10 Jan 2027.",
+      banner: "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect for Iron House on 10 Jan 2027.",
     });
   });
 
@@ -93,30 +94,30 @@ describe('what waits to be agreed to', () => {
       true,
     );
     expect(termsAsk(both, 'Iron House', '2026-12-10')?.banner).toBe(
-      "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect for Iron House from 5 January 2027.",
+      "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect for Iron House from 5 Jan 2027.",
     );
   });
 
   it('the day has come and nobody accepted: it applies, and is still asked', () => {
     const one = terms([doc('businessTerms', '1', '2026-12-03', OLD), doc('dataAgreement', '2', '2027-01-03', OLD, { takesEffectOn: '2027-01-06' })], true);
-    expect(termsAsk(one, 'Iron House', '2027-01-06')?.banner).toBe("KWAZO's Data Processing Agreement has changed. The new version has applied to Iron House since 6 January 2027.");
+    expect(termsAsk(one, 'Iron House', '2027-01-06')?.banner).toBe("KWAZO's Data Processing Agreement has changed. The new version has applied to Iron House since 6 Jan 2027.");
   });
 });
 
 describe("Settings' lines", () => {
   it.each([
     ['none accepted', null, 'Not accepted yet.'],
-    ['this version, by a person', { version: '1', at: AT, by: 'Kd Baruah' }, 'Accepted by Kd Baruah on 4 December 2026.'],
-    ['this version, by an account since deleted', { version: '1', at: AT, by: null }, 'Accepted by a deleted account on 4 December 2026.'],
-    ['an earlier version', { version: '0', at: AT, by: 'Kd Baruah' }, 'Version 0 accepted by Kd Baruah on 4 December 2026. Version 1 is waiting to be accepted.'],
+    ['this version, by a person', { version: '1', at: AT, by: 'Kd Baruah' }, 'Accepted by Kd Baruah on 4 Dec 2026.'],
+    ['this version, by an account since deleted', { version: '1', at: AT, by: null }, 'Accepted by a deleted account on 4 Dec 2026.'],
+    ['an earlier version', { version: '0', at: AT, by: 'Kd Baruah' }, 'Version 0 accepted by Kd Baruah on 4 Dec 2026. Version 1 is waiting to be accepted.'],
   ])('%s', (_case, accepted, line) => {
     expect(docStatusLine(doc('businessTerms', '1', '2026-12-03', accepted), 'Europe/London')).toBe(line);
   });
 
   it.each([
-    ['emailed, the day ahead', '2027-01-06', 'Version 0 accepted by Kd on 4 December 2026. Version 1 takes effect on 6 January 2027 and is waiting to be accepted.'],
-    ['emailed, the day come', '2026-12-10', 'Version 0 accepted by Kd on 4 December 2026. Version 1 has applied since 10 December 2026 and is waiting to be accepted.'],
-    ['not emailed yet', null, 'Version 0 accepted by Kd on 4 December 2026. Version 1 is waiting to be accepted.'],
+    ['emailed, the day ahead', '2027-01-06', 'Version 0 accepted by Kd on 4 Dec 2026. Version 1 takes effect on 6 Jan 2027 and is waiting to be accepted.'],
+    ['emailed, the day come', '2026-12-10', 'Version 0 accepted by Kd on 4 Dec 2026. Version 1 has applied since 10 Dec 2026 and is waiting to be accepted.'],
+    ['not emailed yet', null, 'Version 0 accepted by Kd on 4 Dec 2026. Version 1 is waiting to be accepted.'],
   ])('a new version: %s', (_case, takesEffectOn, line) => {
     expect(docStatusLine(doc('businessTerms', '1', '2026-12-03', { version: '0', at: AT, by: 'Kd' }, { takesEffectOn }), 'Europe/London', '2026-12-10')).toBe(line);
   });
@@ -124,7 +125,7 @@ describe("Settings' lines", () => {
   it('the day is the business’s own', () => {
     // 23:30 on 3 December in London is already 4 December in Kolkata.
     expect(docStatusLine(doc('businessTerms', '1', '2026-12-03', { version: '1', at: '2026-12-03T23:30:00.000Z', by: 'Kd' }), 'Asia/Kolkata')).toBe(
-      'Accepted by Kd on 4 December 2026.',
+      'Accepted by Kd on 4 Dec 2026.',
     );
   });
 
@@ -154,8 +155,8 @@ describe("Settings' lines", () => {
     expect(termsSideLine(null)).toBeUndefined();
     expect(termsSideLine({ toAccept: true })).toBe('Waiting to be accepted');
     expect(termsSideLine({ toAccept: false })).toBe('Accepted');
-    expect(docVersionLine('businessTerms')).toBe(`Version ${BT.version} · Last updated ${legalDayText(BT.updatedOn)}`);
-    expect(docVersionLine('dataAgreement')).toBe(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`);
+    expect(docVersionLine('businessTerms')).toBe(`Version ${BT.version} · Last updated ${writtenDay(BT.updatedOn)}`);
+    expect(docVersionLine('dataAgreement')).toBe(`Version ${DPA.version} · Last updated ${writtenDay(DPA.updatedOn)}`);
   });
 
   it('today in the business’s own time zone', () => {

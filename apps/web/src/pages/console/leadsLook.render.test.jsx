@@ -190,7 +190,7 @@ describe('the list keeps every control', () => {
     expect(api.getLead).not.toHaveBeenCalled();
   });
 
-  it('"See all in Leads" from search ("?search=") fills the search box and asks the list for it', async () => {
+  it('"View all in Leads" from search ("?search=") fills the search box and asks the list for it', async () => {
     draw('/console/iron-house/leads?search=arjun');
     await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Search your leads' }).value).toBe('arjun'));
     await waitFor(() => expect(api.getLeads).toHaveBeenLastCalledWith('g1', 'q=arjun'));
@@ -288,10 +288,10 @@ describe('an opened lead keeps every control', () => {
     const p = panel();
     await within(p).findByRole('heading', { name: 'Arjun Shah' });
     for (const name of LEAD_CONTROLS) expect(within(p).getByRole('button', { name }), name).toBeTruthy();
-    expect(within(p).getByText(/Added 20 Sept · A friend/)).toBeTruthy();
+    expect(within(p).getByText(/Added 20 Sep · A friend/)).toBeTruthy();
     expect(within(p).getByLabelText('Name').value).toBe('Arjun Shah');
     expect(within(p).getByLabelText('Phone').value).toBe('+447700900004');
-    expect(within(p).getByRole('group', { name: 'Heard of you from' })).toBeTruthy();
+    expect(within(p).getByRole('group', { name: 'Source' })).toBeTruthy();
     expect(within(p).getByRole('checkbox', { name: 'Happy to hear from us by email' })).toBeTruthy();
     expect(within(p).getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(within(p).getByLabelText('Notes')).toBeTruthy();
@@ -307,11 +307,11 @@ describe('the new look (spec Part 3 §17)', () => {
     expect(within(header).getByRole('button', { name: 'Add lead' }).className).toContain('c-btn-p');
   });
 
-  it('on a computer the leads are a table with Heard of you from, Added and Status', async () => {
+  it('on a computer the leads are a table with Source, Added and Status', async () => {
     draw();
     await screen.findAllByTestId('lead-row');
     const head = screen.getByTestId('leads-head');
-    expect(head.textContent).toBe('NameHeard of you fromAddedStatus');
+    expect(head.textContent).toBe('NameSourceAddedStatus');
   });
 
   it('a status is plain words, never a tag: quiet for normal (spec Part 3 §17.11, rule 5)', async () => {

@@ -89,7 +89,7 @@ export default function RazorpayPlanActions({ org, cancel = false, openTab = () 
       } else {
         window.location.assign(res.data.url);
       }
-      setNote("Razorpay's page for the bill is open in a new tab. Once it's paid, this page updates by itself; it can take a minute.");
+      setNote("Razorpay's page for the bill is open in a new tab. Once it's paid, this page updates automatically; it can take a minute.");
       watch();
     } catch (err) {
       tab?.close();

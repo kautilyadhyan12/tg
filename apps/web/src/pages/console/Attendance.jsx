@@ -240,7 +240,7 @@ export default function ConsoleAttendance() {
   if (loading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -257,7 +257,7 @@ export default function ConsoleAttendance() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2">We couldn&apos;t find that organisation.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find that business.</p>
         </section>
       </div>
     );
@@ -551,8 +551,7 @@ function AttendanceDay({ org }) {
         <p className="c-eyebrow">Today</p>
         <h1 className="c-h1">Attendance</h1>
         <p className="c-sub">
-          {mayCheckIn ? 'Check people in, and see who came in, by day.' : 'Who came in, by day.'} Times are your{' '}
-          {words.it}&apos;s own.
+          {mayCheckIn ? `Check ${words.people} in and view each day's visits.` : "View each day's visits."} Times are in your {words.it}&apos;s time zone.
         </p>
       </div>
 

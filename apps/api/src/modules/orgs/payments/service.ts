@@ -123,7 +123,7 @@ async function requireFreshCodeAfterFirst(deps: PaymentsDeps, who: Caller, gymId
 export async function requireGymOwner(deps: PaymentsDeps, gymId: string, userId: string, words: string = GYM_PAYMENTS_WORDS.owner_only) {
   const { org } = await requireStaff(deps, gymId, userId);
   const gym = await repo.readGym(deps.sql, gymId);
-  if (gym === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (gym === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   if (gym.ownerUserId !== userId) throw new OrgsError(403, "owner_only", words);
   return { org, gym };
 }
@@ -187,7 +187,7 @@ function connectionView(row: repo.ConnectionRow | null, isOwner: boolean): Squar
 export async function readPayments(deps: PaymentsDeps, userId: string, gymId: string): Promise<GymPaymentsResponse> {
   await requireStaff(deps, gymId, userId);
   const gym = await repo.readGym(deps.sql, gymId);
-  if (gym === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (gym === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   const isOwner = gym.ownerUserId === userId;
   const row = deps.square === null ? null : await repo.readConnection(deps.sql, gymId, deps.square.environment);
   return gymPaymentsResponseSchema.parse({

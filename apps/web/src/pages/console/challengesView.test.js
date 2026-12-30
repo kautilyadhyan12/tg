@@ -567,10 +567,10 @@ describe('every number with its word, and every choice in plain words', () => {
   });
 
   it('who counts it: two choices where the app can count it, The app switched off with its reason where it cannot, one line where only the staff can', () => {
-    const app = { id: 'app', title: 'The app', sub: "It counts visits by itself. Your staff don't enter any numbers." };
+    const app = { id: 'app', title: 'The app', sub: "It counts visits automatically. Your staff don't enter any numbers." };
     const staff = { id: 'staff', title: 'Your staff', sub: "Your staff enter each member's number." };
     expect(countedByChoices(draft(), OFFERED, WORDS)).toEqual({ line: null, choices: [app, staff] });
-    expect(countedByChoices(draft({ counts: 'workout_days' }), OFFERED, WORDS).choices[0].sub).toBe("It counts workout days by itself. Your staff don't enter any numbers.");
+    expect(countedByChoices(draft({ counts: 'workout_days' }), OFFERED, WORDS).choices[0].sub).toBe("It counts workout days automatically. Your staff don't enter any numbers.");
     const squats = withExercise(withSubject(draft(), 'exercise', OFFERED), 'squat', OFFERED);
     expect(countedByChoices(squats, OFFERED, WORDS)).toEqual({ line: null, choices: [{ id: 'app', title: 'The app', sub: "The camera can't count Squats yet, so your staff count it.", off: true }, staff] });
     expect(countedByChoices(withSubject(draft(), 'exercise', OFFERED), OFFERED, WORDS).choices[0]).toEqual({ id: 'app', title: 'The app', sub: "The camera can't count exercises for challenges yet, so your staff count them.", off: true });
@@ -583,7 +583,7 @@ describe('every number with its word, and every choice in plain words', () => {
     const ex = withSubject(draft(), 'exercise', counted);
     expect(countedByChoices(ex, counted, WORDS).choices[0].sub).toBe('Pick an exercise first.');
     const camera = withExercise(ex, 'squat', counted);
-    expect(countedByChoices(camera, counted, WORDS).choices[0]).toEqual({ id: 'app', title: 'The app', sub: "It counts reps by itself. Your staff don't enter any numbers." });
+    expect(countedByChoices(camera, counted, WORDS).choices[0]).toEqual({ id: 'app', title: 'The app', sub: "It counts reps automatically. Your staff don't enter any numbers." });
     expect(withCountedBy(camera, 'app', counted)).toMatchObject({ countedBy: 'app', measure: 'reps', unit: '' });
     expect(countedByChoices(withExercise(ex, 'push_up', counted), counted, WORDS).choices[0].off).toBe(true);
     expect(countedByChoices(draft({ counts: 'own' }), OFFERED, WORDS)).toEqual({ line: 'Counted by your staff.', choices: [] });

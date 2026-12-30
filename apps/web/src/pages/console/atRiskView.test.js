@@ -181,7 +181,7 @@ describe('one row', () => {
     });
     expect(rowAction(person({ app: 'shared', userId: null }), opts)).toEqual({
       kind: 'shared',
-      line: 'More than one person uses this record in the app, so a message cannot go to one of them. Their phone and email are on their page.',
+      line: "More than one person in the app shares these details, so a message can't go to just one of them. Their phone and email are on their page.",
     });
     expect(rowAction(person({ app: 'one', userId: null }), opts).kind).toBe('shared');
   });
@@ -196,7 +196,8 @@ describe('days and messages', () => {
   it('a moment is a day on the gym’s own calendar', () => {
     expect(dayAt('2026-10-16T20:00:00Z', 'Asia/Kolkata')).toBe('17 Oct');
     expect(dayAt('2026-10-16T20:00:00Z', 'Europe/London')).toBe('16 Oct');
-    expect(dayAt('2026-10-16T20:00:00Z', 'Not/AZone')).toBe('16 Oct');
+    // A zone this browser does not know: the reader's own, as on every page.
+    expect(dayAt('2026-10-16T20:00:00Z', 'Not/AZone')).toBe('17 Oct');
     expect(dayAt('never', 'Europe/London')).toBeNull();
   });
 

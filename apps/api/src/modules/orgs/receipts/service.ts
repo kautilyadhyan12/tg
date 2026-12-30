@@ -27,7 +27,7 @@ export async function getReceipt(deps: ReceiptDeps, gymId: string, number: numbe
 }
 
 /** THE PAPERS THIS ONE NAMES, each with the business as it was on its own day, so each is called what its own paper is
- *  headed: for a refund the sale or payment it gives back for, for a sale or a payment each refund noted on it. */
+ *  headed: for a refund the sale or payment it gives back for, for a sale or a payment each refund recorded on it. */
 async function linksOf(sql: Sql, gymId: string, row: repo.ReceiptRow): Promise<ReceiptLinks> {
   const paper = async (number: number) => {
     const [linked, tax] = await Promise.all([repo.readReceipt(sql, gymId, number), taxDetailsOnReceipt(sql, gymId, number)]);

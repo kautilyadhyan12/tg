@@ -146,7 +146,7 @@ describe("who doesn't change", () => {
     expect(kept.groups.map((g) => [g.key, g.line, g.people.length, g.count])).toEqual([
       ['staff', 'Staff and the owner keep the app here. The owner can remove them from it on In the app.', 1, 1],
       ['shared_email', "Keep the app: they share an email address with someone still on your list, so we can't tell whose it is.", 1, 1],
-      ['same_record', 'Keep the app: their record is the same as someone you selected, so it moves to past members with them.', 1, 1],
+      ['same_record', 'Keep the app: they are the same person as someone you selected, and move to past members with them.', 1, 1],
       ['gone', 'No longer on your list.', 0, 2],
     ]);
     expect(removeKept(preview({ kept: [{ reason: 'gone', people: [p('', 3)] }] }), GYM, 'app').groups[0].line).toBe('No longer in the app.');

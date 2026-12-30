@@ -300,6 +300,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         "city",
         "coaches",
         "colour",
+        "country",
         "facilities",
         "headline",
         "highlights",

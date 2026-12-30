@@ -38,11 +38,14 @@ import {
   cardDeclineReasonOf,
   cardExpired,
   cardName,
+  dayWords,
   formatMinor,
   MEMBER_FEE_WORDS,
   memberFeeKindSchema,
+  reminderClock,
   type CardCharge,
   type CardChargeRequest,
+  type GymClockFormat,
   type CardChargeResponse,
   type CardFeeChargeRequest,
   type CardOnFile,
@@ -376,7 +379,7 @@ async function chargeByStaff(
     case "fee_changed":
       throw new OrgsError(409, "member_fee_changed", "This fee has changed since you opened it. Nothing was charged: check it and try again.");
     case "card_wait":
-      throw new OrgsError(409, "card_charge_wait", cardWaitWords(written, gym.timezone, gym.country));
+      throw new OrgsError(409, "card_charge_wait", cardWaitWords(written, gym.timezone, gym.clockFormat));
     case "card_stopped":
       throw new OrgsError(409, "card_charge_stopped", CARD_CHARGE_WORDS.stopped);
     case "card_tried_out":
@@ -390,11 +393,12 @@ async function chargeByStaff(
 
 /** "Visa ending 1111 was declined less than a day ago…", with the gym's own time it may be charged
  *  again from. Square: "Wait at least 24 hours before retrying." */
-function cardWaitWords(w: { from: Date; brand: string; last4: string }, timezone: string, country: string | null): string {
-  const locale = `en-${country ?? "US"}`;
-  const time = new Intl.DateTimeFormat(locale, { timeZone: timezone, hour: "numeric", minute: "2-digit" }).format(w.from);
+export function cardWaitWords(w: { from: Date; brand: string; last4: string }, timezone: string, clock: GymClockFormat): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(w.from);
+  const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find((p) => p.type === type)?.value ?? "";
+  const time = reminderClock(Number(part("hour")) * 60 + Number(part("minute")), clock) ?? "";
   // "24 Oct", as every console page writes a day.
-  const day = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "numeric", month: "short" }).format(w.from);
+  const day = dayWords(`${part("year")}-${part("month")}-${part("day")}`).slice(0, -5);
   return `${cardName(w)} was declined less than a day ago. Square recommends waiting 24 hours before retrying. It can be charged from ${time} on ${day}. Nothing was charged.`;
 }
 

@@ -88,7 +88,7 @@ export const SQUARE_CARD_EVENTS: readonly string[] = ["card.automatically_update
  *  longer the person's here (seen 2026-10-20: Square keeps the card itself, marked enabled). */
 export const SQUARE_CUSTOMER_DELETED_EVENT = "customer.deleted";
 
-export const orgNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+export const orgNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 export const entryNotFound = (): OrgsError => new OrgsError(404, "entry_not_found", MEMBER_LIST_BY_HAND_WORDS.entry_not_found);
 export const unavailable = (): OrgsError => new OrgsError(503, "square_unavailable", MEMBER_CARD_WORDS.square_unavailable);
 export const notReady = (): OrgsError => new OrgsError(409, "card_not_ready", MEMBER_CARD_WORDS.not_ready);

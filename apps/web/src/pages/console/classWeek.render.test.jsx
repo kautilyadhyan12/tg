@@ -976,7 +976,7 @@ describe('an online class on the Calendar', () => {
     expect(usBox.queryByTestId('online-iphone')).toBeNull();
   });
 
-  it('with no link yet it says so and the button adds it; a class at the gym offers Make it online', async () => {
+  it('with no link yet it says so and the button adds it; a class at the gym offers Add a video link', async () => {
     api.getClassWeek.mockResolvedValue(week({ sessions: [online({ onlineLink: null }), day({ id: 'x3', localDate: '2026-09-25' })] }));
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
@@ -988,7 +988,7 @@ describe('an online class on the Calendar', () => {
     expect(screen.queryByTestId('class-online')).toBeNull();
     // The count that cannot be read leaves the box as it is, with its other lines.
     api.getClassDayOnline.mockRejectedValue(new Error('offline'));
-    fireEvent.click(screen.getByRole('button', { name: 'Make it online' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a video link' }));
     expect(screen.getByText("The app doesn't tell people who are already booked yet. Tell them yourself if this changes for them.")).toBeTruthy();
     expect(screen.queryByTestId('online-affected')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -1024,7 +1024,7 @@ describe('an online class on the Calendar', () => {
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
     const list = within(await screen.findByTestId('class-bookings'));
-    expect(list.getByText('This is an online class, so the app marks nobody by itself. Mark each person Came or No-show here.')).toBeTruthy();
+    expect(list.getByText('This is an online class, so the app marks nobody automatically. Mark each person Came or No-show here.')).toBeTruthy();
     expect(list.queryByText(/Anyone who checks in from 1 hour/)).toBeNull();
   });
 });

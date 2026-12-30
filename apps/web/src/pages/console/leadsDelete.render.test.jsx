@@ -227,7 +227,7 @@ describe('when Select all moves', () => {
 });
 
 describe('the box and the bar', () => {
-  it('names a few, then "and N more", and See all shows the rest', async () => {
+  it('names a few, then "and N more", and View all shows the rest', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ id: `cccccccc-cccc-4ccc-8ccc-${String(i).padStart(12, '0')}`, name: `Spam ${String(i + 1)}` }));
     api.previewDeleteLeads.mockResolvedValue(box(many));
     draw();
@@ -238,7 +238,7 @@ describe('the box and the bar', () => {
     expect(within(dialog()).getByRole('heading', { name: 'Delete 12 leads?' })).toBeTruthy();
     expect(within(dialog()).queryByText('Spam 6')).toBeNull();
     expect(within(dialog()).getByText(/and 7 more/)).toBeTruthy();
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'See all' }));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'View all' }));
     expect(within(dialog()).getByText('Spam 12')).toBeTruthy();
   });
 

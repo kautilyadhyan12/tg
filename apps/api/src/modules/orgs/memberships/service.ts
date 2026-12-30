@@ -66,7 +66,7 @@ function toResponse(row: repo.PriceListRow): GymMembershipTypesResponse {
 
 async function readOr404(deps: MembershipsDeps, gymId: string): Promise<GymMembershipTypesResponse> {
   const row = await repo.readPriceList(deps.sql, gymId);
-  if (row === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (row === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   return toResponse(row);
 }
 

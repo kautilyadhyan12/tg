@@ -290,9 +290,9 @@ function beginRefusal(
       deps.log.error({ event: "billing.price_not_set_up", plan: planCode }, "a plan has no price at its payment company");
       return new OrgsError(503, "payments_unavailable", UNAVAILABLE);
     case "org_archived":
-      return new OrgsError(409, "org_archived", "This organisation is archived.");
+      return new OrgsError(409, "org_archived", "This business is closed.");
     case "not_found":
-      return new OrgsError(404, "org_not_found", "Organisation not found.");
+      return new OrgsError(404, "org_not_found", "Business not found.");
   }
 }
 
@@ -673,7 +673,7 @@ export async function openBillingPortal(
 /** Why Paddle's page can't be opened here, naming the owner when they can open it. */
 async function sharedPayerMessage(deps: BillingDeps, gymId: string, otherGyms: readonly string[]): Promise<string> {
   // "organisation": the other one may be a studio or a trainer, whatever this one is.
-  const refusal = "This payment account also pays for another organisation whose billing you don't manage, so it can't be opened here.";
+  const refusal = "This payment account also pays for another business whose billing you don't manage, so it can't be opened here.";
   const owner = await repo.gymOwner(deps.sql, gymId);
   if (owner === null || owner.displayName.trim() === "") return `${refusal} The person who pays can open it.`;
   for (const otherGymId of otherGyms) {
@@ -842,9 +842,9 @@ export async function changeSize(
     case "in_progress":
       throw new OrgsError(409, "change_in_progress", "Your size is being changed. Try again in a moment.");
     case "org_archived":
-      throw new OrgsError(409, "org_archived", "This organisation is archived.");
+      throw new OrgsError(409, "org_archived", "This business is closed.");
     case "not_found":
-      throw new OrgsError(404, "org_not_found", "Organisation not found.");
+      throw new OrgsError(404, "org_not_found", "Business not found.");
     case "refused":
       if (begun.outcome.kind === "not_set_up") deps.log.error({ event: "billing.price_not_set_up", plan: input.planCode }, "a plan has no Paddle price");
       throw refusalFor(begun.outcome);
@@ -918,9 +918,9 @@ export async function keepSize(deps: BillingDeps, input: { userId: string; gymId
     case "in_progress":
       throw new OrgsError(409, "change_in_progress", "Your size is being changed. Try again in a moment.");
     case "org_archived":
-      throw new OrgsError(409, "org_archived", "This organisation is archived.");
+      throw new OrgsError(409, "org_archived", "This business is closed.");
     case "not_found":
-      throw new OrgsError(404, "org_not_found", "Organisation not found.");
+      throw new OrgsError(404, "org_not_found", "Business not found.");
   }
 }
 
@@ -2384,9 +2384,9 @@ export async function cancelPlan(deps: BillingDeps, input: { userId: string; gym
   const outcome = await repo.requestCancel(deps.sql, { ...input, now: deps.now(), leadMs: CANCEL_LEAD_MS });
   switch (outcome.kind) {
     case "not_found":
-      throw new OrgsError(404, "org_not_found", "Organisation not found.");
+      throw new OrgsError(404, "org_not_found", "Business not found.");
     case "org_archived":
-      throw new OrgsError(409, "org_archived", "This organisation is archived.");
+      throw new OrgsError(409, "org_archived", "This business is closed.");
     case "no_paid_plan":
       throw new OrgsError(404, "no_paid_plan", NOT_RAZORPAY);
     case "not_razorpay":
@@ -2493,9 +2493,9 @@ export async function keepLivePlan(deps: BillingDeps, input: { userId: string | 
     case "not_paddle":
       return await keepRazorpayPlan(deps, input, timezone);
     case "not_found":
-      throw new OrgsError(404, "org_not_found", "Organisation not found.");
+      throw new OrgsError(404, "org_not_found", "Business not found.");
     case "org_archived":
-      throw new OrgsError(409, "org_archived", "This organisation is archived.");
+      throw new OrgsError(409, "org_archived", "This business is closed.");
     case "no_paid_plan":
       throw new OrgsError(404, "no_paid_plan", "There's no paid plan to keep.");
     case "handed_over":
@@ -2561,9 +2561,9 @@ async function keepRazorpayPlan(deps: BillingDeps, input: { userId: string | nul
   const outcome = await repo.keepPlan(deps.sql, { ...input, now: deps.now(), leadMs: CANCEL_LEAD_MS });
   switch (outcome.kind) {
     case "not_found":
-      throw new OrgsError(404, "org_not_found", "Organisation not found.");
+      throw new OrgsError(404, "org_not_found", "Business not found.");
     case "org_archived":
-      throw new OrgsError(409, "org_archived", "This organisation is archived.");
+      throw new OrgsError(409, "org_archived", "This business is closed.");
     case "no_paid_plan":
       throw new OrgsError(404, "no_paid_plan", NOT_RAZORPAY);
     case "handed_over":
@@ -2809,9 +2809,9 @@ export async function startRazorpaySizeChange(
     case "plan_changed_meanwhile":
       throw CHANGED_MEANWHILE();
     case "org_archived":
-      throw new OrgsError(409, "org_archived", "This organisation is archived.");
+      throw new OrgsError(409, "org_archived", "This business is closed.");
     case "not_found":
-      throw new OrgsError(404, "org_not_found", "Organisation not found.");
+      throw new OrgsError(404, "org_not_found", "Business not found.");
     case "created":
       break;
   }

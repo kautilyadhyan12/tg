@@ -4,7 +4,7 @@
 // whose name it shows, or closing it throws away typed details without asking. So the first
 // tests: the panel names the person whose page it opened from and Save sends their record and
 // no other, also after the page has moved to a second person; and every way out (the X, Cancel,
-// Escape, the browser's Back, Open that record) asks first while something typed is not saved,
+// Escape, the browser's Back, Open that profile) asks first while something typed is not saved,
 // keeps it on "Keep editing", and sends nothing on "Close without saving".
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
@@ -132,12 +132,12 @@ describe('the worst thing: the panel saves somebody else, or loses what was type
     fireEvent.change(panel().getByLabelText('Email'), { target: { value: 'bea@members.example' } });
     fireEvent.click(panel().getByRole('button', { name: 'Save' }));
     // The refusal is said inside the panel, where the form is, never behind it.
-    fireEvent.click(await panel().findByRole('button', { name: 'Open that record' }));
+    fireEvent.click(await panel().findByRole('button', { name: 'Open that profile' }));
     // The change typed is asked about first, as at every way out; Keep editing keeps it, on Ada.
     fireEvent.click(panel().getByRole('button', { name: 'Keep editing' }));
     expect(panel().getByLabelText('Email').value).toBe('bea@members.example');
     expect(page().getByRole('heading', { name: 'Ada Lovelace' })).toBeTruthy();
-    fireEvent.click(panel().getByRole('button', { name: 'Open that record' }));
+    fireEvent.click(panel().getByRole('button', { name: 'Open that profile' }));
     fireEvent.click(panel().getByRole('button', { name: 'Close without saving' }));
     expect(await page().findByRole('heading', { name: 'Bea Hart' })).toBeTruthy();
     expect(orgService.changeMemberListEntry).toHaveBeenCalledTimes(1);

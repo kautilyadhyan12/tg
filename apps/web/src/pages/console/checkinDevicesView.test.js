@@ -56,7 +56,7 @@ describe('deviceState', () => {
     expect(deviceState(device({ state: 'on', lastSeenAt: '2026-10-02T12:31:00.000Z' }), LONDON, NOW, 'gym')).toEqual({
       tag: 'Paused',
       tone: 'plain',
-      line: 'Not checking anybody in while this gym has no plan. It starts again by itself once the gym has one.',
+      line: 'Not checking anybody in while this gym has no plan. It starts again automatically once the gym has one.',
     });
     expect(deviceState(device({ state: 'off' }), LONDON, NOW, 'gym')).toMatchObject({ tag: 'Off' });
     expect(deviceState(device({ state: 'waiting', linkExpiresAt: null }), LONDON, NOW, 'gym')).toMatchObject({ tag: 'Waiting' });

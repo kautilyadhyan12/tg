@@ -45,13 +45,14 @@ function withQuery(to, params) {
 
 /** A member's line: "Member 195 · Gold Monthly", their email or phone where there is no
  *  number; on the right Past member, Payment due or Overdue, or their status. */
-export function memberLine(person, orgSlug, orgType, today = null) {
+export function memberLine(person, orgSlug, orgType, today = null, timeZone = undefined) {
   const w = orgWords(orgType);
   // The search sends no end day: the line says none.
   const cells = rowCells({ ...person, endsOn: null, endsOnKind: null }, today);
   const past = person.formerAt !== null;
   const who = person.memberNumber ? `${w.personCap} ${person.memberNumber}` : (person.email ?? person.phone ?? w.personCap);
-  const about = past ? (pastSince(person) === null ? null : `Left ${pastSince(person)}`) : cells.membership;
+  const left = past ? pastSince(person, timeZone) : null;
+  const about = past ? (left === null ? null : `Left ${left}`) : cells.membership;
   let tag = null;
   if (past) tag = { text: `Past ${w.person}`, tone: 'c-tag-plain' };
   else if (cells.owes) tag = { text: cells.payment, tone: cells.overdue ? 'c-tag-bad' : 'c-tag-warn' };
@@ -68,8 +69,8 @@ export function memberLine(person, orgSlug, orgType, today = null) {
 }
 
 /** A lead's line: "Lead · added 12 Nov" and their status. */
-export function leadLine(lead, orgSlug, today = null) {
-  const added = shortWhen(lead.createdAt, today);
+export function leadLine(lead, orgSlug, today = null, timeZone = undefined) {
+  const added = shortWhen(lead.createdAt, today, timeZone);
   return {
     key: `person:lead:${lead.id}`,
     kind: 'person',
@@ -98,23 +99,23 @@ export function staffLine(person, orgSlug, orgType, typed = '') {
   };
 }
 
-/** "See all in Members" where there are more than were shown: the list opens with the same
+/** "View all in Members" where there are more than were shown: the list opens with the same
  *  words in its search box. `extra`: more of the address (`show=past` for past members). */
 function moreLine(kind, title, to, typed, extra = {}) {
   return { key: `person:more:${kind}`, kind: 'person', title, where: `Opens the list with “${typed}” in its search`, initials: null, tag: null, to: withQuery(to, { ...extra, search: typed }) };
 }
 
 /** The People group for what the server found, or null where it found nobody. Members (current,
- *  then past), then leads, then staff, each with its "See all" line where there are more: current
+ *  then past), then leads, then staff, each with its "View all" line where there are more: current
  *  members open Members as it opens, past members open its Past members, so the list shows the
  *  people search did. */
-export function peopleGroup(found, { orgSlug, orgType, privileges, typed, membersName, today = null }) {
+export function peopleGroup(found, { orgSlug, orgType, privileges, typed, membersName, today = null, timeZone = undefined }) {
   if (found === null || found === undefined) return null;
   const asked = String(typed ?? '').trim();
   const lines = [];
   const kinds = [
-    { list: found.members, line: (p) => memberLine(p, orgSlug, orgType, today), more: () => moreLine('members', `See all in ${membersName}`, placeTo(orgSlug, 'members'), asked) },
-    { list: found.leads, line: (p) => leadLine(p, orgSlug, today), more: () => moreLine('leads', 'See all in Leads', placeTo(orgSlug, 'leads'), asked) },
+    { list: found.members, line: (p) => memberLine(p, orgSlug, orgType, today, timeZone), more: () => moreLine('members', `View all in ${membersName}`, placeTo(orgSlug, 'members'), asked) },
+    { list: found.leads, line: (p) => leadLine(p, orgSlug, today, timeZone), more: () => moreLine('leads', 'View all in Leads', placeTo(orgSlug, 'leads'), asked) },
     { list: found.staff, line: (p) => staffLine(p, orgSlug, orgType, asked), more: null },
   ];
   for (const kind of kinds) {
@@ -128,7 +129,7 @@ export function peopleGroup(found, { orgSlug, orgType, privileges, typed, member
       if (more.to !== null) lines.push(more);
     }
     if (kind.list === found.members && kind.list.morePast === true) {
-      const past = moreLine('past', `See all past ${orgWords(orgType).people}`, placeTo(orgSlug, 'members'), asked, { show: PAST_SHOW });
+      const past = moreLine('past', `View all past ${orgWords(orgType).people}`, placeTo(orgSlug, 'members'), asked, { show: PAST_SHOW });
       if (past.to !== null) lines.push(past);
     }
   }

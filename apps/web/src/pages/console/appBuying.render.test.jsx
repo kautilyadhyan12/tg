@@ -26,7 +26,7 @@ describe('a member buying in the app, on their page', () => {
   it('says who is buying what until when, and Close payment page closes that page and says how it ended', async () => {
     orgService.closeAppPurchase.mockResolvedValue({ data: { outcome: 'closed' } });
     const onChanged = vi.fn();
-    render(<AppBuying gymId={GYM} entryId={TARA} shown={shown({ appBuying: buying })} timezone="America/Chicago" canAct onChanged={onChanged} />);
+    render(<AppBuying gymId={GYM} entryId={TARA} shown={shown({ appBuying: buying })} timezone="America/Chicago" clockFormat="12h" canAct onChanged={onChanged} />);
     expect(screen.getByText("Tara Singh is buying 10-class pack in the app. The payment page closes at 10:42 AM if it isn't paid.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close payment page' }));
     await waitFor(() => expect(orgService.closeAppPurchase).toHaveBeenCalledWith(GYM, TARA, OPEN));
@@ -43,12 +43,12 @@ describe('a member buying in the app, on their page', () => {
     render(<AppBuying gymId={GYM} entryId={TARA} shown={shown({ appBuyChecks: checks })} timezone="America/Chicago" canAct />);
     expect(
       screen.getByText(
-        "Square charged Tara Singh $50.00 in the app for 5-class pack on 7 November 2026, but the purchase wasn't completed. Review it in your Square Dashboard, then refund it there or add it with Add membership.",
+        "Square charged Tara Singh $50.00 in the app for 5-class pack on 7 Nov 2026, but the purchase wasn't completed. Review it in your Square Dashboard, then refund it there or add it with Add membership.",
       ),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Square didn't confirm the member's purchase of Day pass in the app on 6 November 2026, so they may have been charged. Review it in your Square Dashboard, then refund it there or add it with Add membership.",
+        "Square didn't confirm the member's purchase of Day pass in the app on 6 Nov 2026, so they may have been charged. Review it in your Square Dashboard, then refund it there or add it with Add membership.",
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Mark as resolved' })[1]);

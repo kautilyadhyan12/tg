@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { SUPPORTED_COUNTRIES, memberCurrencyForCountry } from '@app/shared';
 import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -93,6 +94,32 @@ describe('the list says what is there', () => {
   });
 });
 
+// Kd, 2026-12-30: "New prices are in Indian rupees (₹) it will show to outside india ?". Each business reads its own
+// country's money, for every country a business can be in.
+describe('the money new prices are in', () => {
+  it.each([
+    ['US', 'US dollars ($)'],
+    ['IN', 'Indian rupees (₹)'],
+    ['CA', 'Canadian dollars ($)'],
+    ['GB', 'British pounds (£)'],
+    ['IE', 'euros (€)'],
+    ['FR', 'euros (€)'],
+    ['ES', 'euros (€)'],
+    ['AU', 'Australian dollars ($)'],
+    ['JP', 'Japanese yen (¥)'],
+  ])('a business in %s reads %s', async (country, money) => {
+    expect(SUPPORTED_COUNTRIES).toHaveLength(9);
+    open(listOf({ currency: memberCurrencyForCountry(country), types: [type({})] }));
+    expect((await screen.findByText(/New prices are in/)).textContent).toContain(`New prices are in ${money}.`);
+  });
+
+  it('says nothing about money while the business has no country', async () => {
+    open(listOf({ currency: null, types: [type({})] }));
+    expect(await screen.findAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByText(/New prices are in/)).toBeNull();
+  });
+});
+
 describe('the list', () => {
   it('shows each type with its kind, its price in its own money, and what it includes', async () => {
     open(
@@ -104,7 +131,7 @@ describe('the list', () => {
         ],
       }),
     );
-    expect(await screen.findByText('New prices are in GBP.', { exact: false })).toBeTruthy();
+    expect(await screen.findByText('New prices are in British pounds (£).', { exact: false })).toBeTruthy();
     const rows = screen.getAllByRole('listitem');
     expect(within(rows[0]).getByText('Day pass', { selector: 'span.c-w6' })).toBeTruthy();
     expect(within(rows[0]).getByText('£15.00')).toBeTruthy();
@@ -140,7 +167,7 @@ describe('the list', () => {
     expect(screen.getByRole('button', { name: 'Silver' }).getAttribute('aria-expanded')).toBe('false');
     // Archive asks on the line, open or closed.
     fireEvent.click(screen.getByRole('button', { name: 'Archive Silver' }));
-    expect(screen.getByText(/^Archive Silver\? It leaves your list/)).toBeTruthy();
+    expect(screen.getByText(/^Archive Silver\? It leaves your price list/)).toBeTruthy();
   });
 
   it('a list of one starts open; past ten there is a search by name, words or kind, and ten have none', async () => {
@@ -274,7 +301,7 @@ describe('adding a type', () => {
       open(listOf());
       fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
       type_('Name', 'Gold Monthly');
-      type_('Price (GBP)', '49.99');
+      type_('Price (£)', '49.99');
       bring();
       type_(name, typed);
       fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
@@ -293,7 +320,7 @@ describe('adding a type', () => {
     open(listOf());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Gold Monthly');
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     expect(screen.getByText('Leave empty for no notice: members can stop at the end of what they have paid.')).toBeTruthy();
     type_('Notice to cancel', '30');
     expect(screen.getByText("Members who cancel give 30 days' notice: they stay, and pay, to the end of the payment period it ends in.")).toBeTruthy();
@@ -308,14 +335,14 @@ describe('adding a type', () => {
     open(listOf());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Gold Monthly');
-    type_('Price (GBP)', '0');
+    type_('Price (£)', '0');
     expect(screen.getByText('Days after they sign in which members can cancel with a full refund. Weekends count. Leave empty for none.')).toBeTruthy();
     type_('Cooling-off period', '3');
     expect(screen.getByText('For 3 days after they sign, members can cancel with a full refund. Weekends count.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     expect(await screen.findByText('A free membership has no cooling-off period. Leave it empty.')).toBeTruthy();
     expect(orgService.createMembershipType).not.toHaveBeenCalled();
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     await waitFor(() => expect(orgService.createMembershipType).toHaveBeenCalledTimes(1));
     expect(orgService.createMembershipType.mock.calls[0][1]).toMatchObject({ kind: 'recurring', priceMinor: 4999, coolingOffDays: 3 });
@@ -327,7 +354,7 @@ describe('adding a type', () => {
     open(listOf());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Gold 12 months');
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     expect(screen.getByText('Members can cancel at any time.')).toBeTruthy();
     pickLine('Minimum term', 'A minimum term');
     pickLine('After the minimum term', 'it ends');
@@ -343,17 +370,17 @@ describe('adding a type', () => {
     open(listOf());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Gold 12 months');
-    type_('Price (GBP)', '49.99');
-    expect(screen.queryByLabelText('Early cancellation fee (GBP)')).toBeNull();
+    type_('Price (£)', '49.99');
+    expect(screen.queryByLabelText('Early cancellation fee (£)')).toBeNull();
     pickLine('Minimum term', 'A minimum term');
     expect(
       screen.getByText('Added once to the bills of a member you cancel early, inside the minimum term. Members you release for a reason, such as moving away, pay none. Leave it empty for none.'),
     ).toBeTruthy();
-    type_('Early cancellation fee (GBP)', '0');
+    type_('Early cancellation fee (£)', '0');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     expect(await screen.findByText('Type the early cancellation fee as a number, like 25.00, or leave it empty.')).toBeTruthy();
     expect(orgService.createMembershipType).not.toHaveBeenCalled();
-    type_('Early cancellation fee (GBP)', '99');
+    type_('Early cancellation fee (£)', '99');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     await waitFor(() => expect(orgService.createMembershipType).toHaveBeenCalledTimes(1));
     expect(orgService.createMembershipType.mock.calls[0][1]).toMatchObject({ contractPeriods: 12, contractThen: 'renews', leaveFeeMinor: 9900 });
@@ -366,7 +393,7 @@ describe('adding a type', () => {
     open(listOf());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', '  Gold Monthly ');
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     await waitFor(() => expect(orgService.createMembershipType).toHaveBeenCalledTimes(1));
     expect(orgService.createMembershipType).toHaveBeenCalledWith(ORG.id, {
@@ -405,19 +432,19 @@ describe('adding a type', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Gold');
     for (const typed of ['49,99', '£49.99', '']) {
-      type_('Price (GBP)', typed);
+      type_('Price (£)', typed);
       fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
       expect(screen.getByText('Type the price as a number, like 49.99. Type 0 for free.')).toBeTruthy();
       // Beside the button too, and the wrong box takes the keyboard: the sentence under
       // it may be off the screen on a long form.
       expect(screen.getByRole('alert').textContent).toBe('Not saved yet. Fix what is marked in red above.');
-      expect(document.activeElement).toBe(screen.getByLabelText('Price (GBP)'));
+      expect(document.activeElement).toBe(screen.getByLabelText('Price (£)'));
     }
     // Typing does not pull the keyboard back, and a right price clears both sentences.
     screen.getByLabelText('Name').focus();
     type_('Name', 'Gold Monthly');
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(/Type the price as a number/)).toBeNull();
     expect(orgService.createMembershipType).not.toHaveBeenCalled();
@@ -440,7 +467,7 @@ describe('adding a type', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^Day pass/ }));
     expect(screen.queryByLabelText('Classes in the pack')).toBeNull();
     type_('Name', 'Day pass');
-    type_('Price (GBP)', '15');
+    type_('Price (£)', '15');
     pickLine('Which classes', 'Only the classes I tick');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     expect(screen.getByText('Tick at least one class, or choose Every class.')).toBeTruthy();
@@ -465,11 +492,11 @@ describe('adding a type', () => {
     open(listOf());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Gold');
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     expect((await screen.findByRole('alert')).textContent).toBe('You already have a membership type with this name. Pick another name.');
     expect(screen.getByLabelText('Name').value).toBe('Gold');
-    expect(screen.getByLabelText('Price (GBP)').value).toBe('49.99');
+    expect(screen.getByLabelText('Price (£)').value).toBe('49.99');
   });
 
   it('a gym with no country is told to set it, and is offered no form', async () => {
@@ -494,7 +521,7 @@ describe('the gym\x27s own options', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Twice a week');
     type_('Description (optional)', ' Two classes a week, any time ');
-    type_('Price (GBP)', '35');
+    type_('Price (£)', '35');
     pickLine('Classes', 'A limit on classes');
     type_('How many classes', '2');
     pickLine('How many classes: a week or a month', 'a week');
@@ -522,7 +549,7 @@ describe('a limit on personal training sessions', () => {
     open(listOf());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Gold');
-    type_('Price (GBP)', '99');
+    type_('Price (£)', '99');
     // Nothing about a limit until the type includes personal training.
     expect(screen.queryByLabelText('Personal training sessions')).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: /Includes personal training/ }));
@@ -605,7 +632,7 @@ describe('a renewal reminder (18v-iv)', () => {
     const box = await screen.findByTestId('reminder-box-every_renewal');
     expect(within(box).getByText('Will be emailed (1)')).toBeTruthy();
     expect(within(box).getByText('Ana Ruiz · to be emailed 7 Nov · renews 7 Dec')).toBeTruthy();
-    expect(within(box).getByText('Not emailed: no email address on the record of whoever pays (1)')).toBeTruthy();
+    expect(within(box).getByText('Not emailed: whoever pays has no email address (1)')).toBeTruthy();
     expect(orgService.previewRenewalReminder).toHaveBeenLastCalledWith(ORG.id, gold.id, { when: 'every_renewal', days: 30 });
     expect(orgService.updateMembershipType).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -658,9 +685,9 @@ describe('a higher price for members already on it (18w)', () => {
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
     // A lower price asks nothing.
-    type_('Price (GBP)', '45.00');
+    type_('Price (£)', '45.00');
     expect(screen.queryByTestId('raise-field')).toBeNull();
-    type_('Price (GBP)', '54.99');
+    type_('Price (£)', '54.99');
     const field = await screen.findByTestId('raise-field');
     expect(orgService.previewPriceRaise).toHaveBeenLastCalledWith(ORG.id, gold.id, { priceMinor: 5499, noticeDays: 30 });
     expect(within(field).getByText('They go on paying £49.99. Only members who join from now on pay the new price.')).toBeTruthy();
@@ -692,7 +719,7 @@ describe('a higher price for members already on it (18w)', () => {
     orgService.updateMembershipType.mockResolvedValue({ data: listOf({ types: [{ ...gold, priceMinor: 5499 }] }) });
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
-    type_('Price (GBP)', '54.99');
+    type_('Price (£)', '54.99');
     const field = await screen.findByTestId('raise-field');
     fireEvent.click(within(field).getByRole('radio', { name: /^Move them to the new price/ }));
     pickLine('Email them', '7 days before');
@@ -706,7 +733,7 @@ describe('a higher price for members already on it (18w)', () => {
     orgService.previewPriceRaise.mockResolvedValue({ data: { currency: 'GBP', people: [] } });
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
-    type_('Price (GBP)', '54.99');
+    type_('Price (£)', '54.99');
     await waitFor(() => expect(orgService.previewPriceRaise).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByTestId('raise-field')).toBeNull();
@@ -737,11 +764,11 @@ describe('a membership type on a page of its own (V4b-ii)', () => {
     // A page of its own: its title, the way back, and nothing of the price list under it.
     expect(screen.getByRole('heading', { level: 1, name: 'Edit membership type' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'You are here' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'What you sell' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Price list' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit Gold Monthly' })).toBeNull();
     expect(screen.getByLabelText('Name').value).toBe('Silver Monthly');
 
-    type_('Price (GBP)', '34.99');
+    type_('Price (£)', '34.99');
     const field = await screen.findByTestId('raise-field');
     fireEvent.click(within(field).getByRole('radio', { name: /^Move them to the new price/ }));
     const box = await screen.findByTestId('raise-box');
@@ -770,13 +797,13 @@ describe('changing, archiving and putting back', () => {
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
     expect(screen.getByLabelText('Name').value).toBe('Gold Monthly');
-    expect(screen.getByLabelText('Price (JPY)').value).toBe('4999');
+    expect(screen.getByLabelText('Price (¥)').value).toBe('4999');
     expect(screen.getByLabelText('Charged every').value).toBe('3');
     for (const radio of within(screen.getByRole('radiogroup', { name: 'How is it paid?' })).getAllByRole('radio')) expect(radio.disabled).toBe(true);
     expect(screen.getByRole('radio', { name: /^Recurring/ }).checked).toBe(true);
     expect(screen.getByText(/How it is paid can't be changed once it is saved/)).toBeTruthy();
 
-    type_('Price (JPY)', '55');
+    type_('Price (¥)', '55');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateMembershipType).toHaveBeenCalledTimes(1));
     expect(orgService.updateMembershipType.mock.calls[0][1]).toBe(gold.id);
@@ -807,11 +834,11 @@ describe('changing, archiving and putting back', () => {
   it("while a type's page is open, no row can be changed or archived, so nothing typed is thrown away", async () => {
     open(listOf({ types: [type(), type({ name: 'Silver' })] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
-    type_('Price (GBP)', '60');
+    type_('Price (£)', '60');
     for (const name of ['Edit Silver', 'Archive Silver', 'Edit Gold Monthly', 'Archive Gold Monthly']) {
       expect(screen.queryByRole('button', { name }), name).toBeNull();
     }
-    expect(screen.getByLabelText('Price (GBP)').value).toBe('60');
+    expect(screen.getByLabelText('Price (£)').value).toBe('60');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: 'Edit Silver' }).disabled).toBe(false);
   });
@@ -820,7 +847,7 @@ describe('changing, archiving and putting back', () => {
     const gold = type();
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
-    type_('Price (GBP)', '1');
+    type_('Price (£)', '1');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByLabelText('Name')).toBeNull();
     expect(orgService.updateMembershipType).not.toHaveBeenCalled();
@@ -832,7 +859,7 @@ describe('changing, archiving and putting back', () => {
     orgService.archiveMembershipType.mockResolvedValue({ data: listOf({ archived: [{ ...gold, archivedAt: '2026-10-04T10:00:00.000Z' }], archivedTotal: 1 }) });
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Archive Gold Monthly' }));
-    expect(screen.getByText('Archive Gold Monthly? It leaves your list of what you sell. Nothing is deleted, and you can put it back.')).toBeTruthy();
+    expect(screen.getByText('Archive Gold Monthly? It leaves your price list. Nothing is deleted, and you can put it back.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
     expect(orgService.archiveMembershipType).not.toHaveBeenCalled();
 
@@ -861,21 +888,21 @@ describe('where the form opens', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     const form = screen.getByRole('form', { name: 'Add a membership type' });
     expect(screen.getByRole('heading', { level: 1, name: 'Add a membership type' })).toBeTruthy();
-    expect(screen.getByText('Give it your name and price, then say how it is paid and what it includes.')).toBeTruthy();
+    expect(screen.getByText('Give it a name and a price, then say how it is paid and what it includes.')).toBeTruthy();
     expect(within(form).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'Name it', 'How is it paid?', 'Price and payment', 'What it includes', 'In the app', "You're adding",
+      'Name and description', 'How is it paid?', 'Price and payment', 'What it includes', 'In the app', "You're adding",
     ]);
     // While there is still a choice to make, the form says it is made once.
     expect(
       within(form).getByText("How it is paid can't be changed once it is saved. To sell it another way later, archive this one and add a new one."),
     ).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'What you sell' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Price list' })).toBeNull();
     expect(screen.queryByRole('tablist', { name: 'Memberships' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a membership type' })).toBeNull();
     // The trail at the top goes back as Cancel does.
     fireEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('button', { name: 'Price list' }));
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.getByRole('region', { name: 'What you sell' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Price list' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add a membership type' }).disabled).toBe(false);
   });
 
@@ -918,7 +945,7 @@ describe('where the form opens', () => {
     expect(line('How it is paid')).toBe('Recurring');
     type_('Name', 'Gold 12');
     fireEvent.click(screen.getByRole('radio', { name: /^Recurring/ }));
-    type_('Price (GBP)', '45');
+    type_('Price (£)', '45');
     fireEvent.click(screen.getByRole('checkbox', { name: 'VAT 20%' }));
     expect(within(sum).getByText('Gold 12')).toBeTruthy();
     expect(within(sum).getByText('Recurring')).toBeTruthy();
@@ -928,7 +955,7 @@ describe('where the form opens', () => {
     // The same in one line in the save bar, for a screen where the summary is under the parts.
     expect(within(screen.getByTestId('type-form-save')).getByText("You're adding: Gold 12 · Recurring · £45.00 every month")).toBeTruthy();
     // A price that is not a price is never summed up as one.
-    type_('Price (GBP)', 'abc');
+    type_('Price (£)', 'abc');
     expect(line('Price')).toBe('Not set yet');
     expect(line('Name')).toBe('Gold 12');
     expect(within(sum).queryByText(/every month/)).toBeNull();
@@ -941,7 +968,7 @@ describe('where the form opens', () => {
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     type_('Name', 'Click Gold');
-    type_('Price (GBP)', '45');
+    type_('Price (£)', '45');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     const rowOf = (name) => screen.getByRole('button', { name: `Edit ${name}` }).closest('li');
     await waitFor(() => expect(within(rowOf('Click Gold')).getByText('Added to your price list.')).toBeTruthy());
@@ -949,7 +976,7 @@ describe('where the form opens', () => {
 
     orgService.updateMembershipType.mockResolvedValue({ data: listOf({ types: [{ ...gold, priceMinor: 3999 }, made] }) });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Gold Monthly' }));
-    type_('Price (GBP)', '39.99');
+    type_('Price (£)', '39.99');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(within(rowOf('Gold Monthly')).getByText('Saved.')).toBeTruthy());
     expect(within(rowOf('Click Gold')).queryByText('Added to your price list.')).toBeNull();
@@ -960,9 +987,9 @@ describe('where the form opens', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
     const bar = screen.getByTestId('type-form-save');
     expect(within(bar).queryByText("You have changes that aren't saved.")).toBeNull();
-    type_('Price (GBP)', '60');
+    type_('Price (£)', '60');
     expect(within(bar).getByText("You have changes that aren't saved.")).toBeTruthy();
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     expect(within(bar).queryByText("You have changes that aren't saved.")).toBeNull();
   });
 
@@ -971,10 +998,10 @@ describe('where the form opens', () => {
     open(listOf({ types: [type()] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
     const bar = screen.getByTestId('type-form-save');
-    type_('Price (GBP)', '59.99');
+    type_('Price (£)', '59.99');
     await waitFor(() => expect(orgService.previewPriceRaise).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 50));
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     expect(within(bar).queryByText("You have changes that aren't saved.")).toBeNull();
     orgService.previewPriceRaise.mockImplementation(() => Promise.resolve({ data: { currency: 'GBP', people: [] } }));
   });
@@ -985,7 +1012,7 @@ describe('where the form opens', () => {
     });
     open(listOf({ types: [type(), type({ name: 'Silver' })] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Silver' }));
-    type_('Price (GBP)', '30');
+    type_('Price (£)', '30');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     const said = await screen.findByText('Somebody else changed this membership type. Open it again to see it as it is now.');
     expect(screen.queryByRole('form')).toBeNull();
@@ -1073,7 +1100,7 @@ describe('sell in the app (18k-i)', () => {
     openWith(listOf(), box());
     await addPaidOnce();
     type_('Name', 'Quarter');
-    type_('Price (GBP)', '120');
+    type_('Price (£)', '120');
     const tick = await screen.findByRole('checkbox', { name: /Sell in the app/ });
     await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay through Square.')).toBeTruthy());
     expect(tick.disabled).toBe(false);
@@ -1118,7 +1145,7 @@ describe('sell in the app (18k-i)', () => {
     expect(within(row).queryByText('Sold in the app')).toBeNull();
     expect(within(row).getByRole('link', { name: 'Connect Square' }).getAttribute('href')).toBe('/console/iron-house/settings#payments');
     await addPaidOnce();
-    type_('Price (GBP)', '49.99');
+    type_('Price (£)', '49.99');
     expect(screen.getByRole('checkbox', { name: /Sell in the app/ }).disabled).toBe(true);
     expect(screen.getByText('Connect Square to sell in the app.')).toBeTruthy();
     // Inside the form the button asks first: what was typed would be lost.
@@ -1182,7 +1209,7 @@ describe('sell in the app (18k-i)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
     fireEvent.click(screen.getByRole('radio', { name: /Day pass/ }));
     type_('Name', 'Drop-in');
-    type_('Price (GBP)', '0');
+    type_('Price (£)', '0');
     await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay through Square.')).toBeTruthy());
     fireEvent.click(screen.getByRole('checkbox', { name: /Sell in the app/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));

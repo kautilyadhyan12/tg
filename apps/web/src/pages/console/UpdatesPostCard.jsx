@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, EyeOff, Flag, MessageCircle, Pin, PinOff, ShieldQuestion, Trash2, Trophy, UserCheck, UserX } from 'lucide-react';
 import { postPhotoUrl, staffPostsService } from '../../api/postsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
 import {
   authorInitials,
@@ -11,7 +12,6 @@ import {
   hiddenStaffNote,
   personLink,
   pinNote,
-  postedText,
   removeBox,
   reportNotesTitle,
   reportedLine,
@@ -56,7 +56,7 @@ function ChallengeResult({ result, link, words }) {
       ) : null}
       <p className="c-s14 c-t2 break-words">{result.facts}</p>
       {result.prize !== null ? <p className="c-s14 c-t1 break-words">{result.prize}</p> : null}
-      <p className="c-s14 c-t2">{`This is what your ${words.people} see. It changes by itself if a number changes, or if someone is hidden from boards or leaves.`}</p>
+      <p className="c-s14 c-t2">{`This is what your ${words.people} see. It changes automatically if a number changes, or if someone is hidden from boards or leaves.`}</p>
       {link !== null ? (
         <Link to={link} className="c-btn c-btn-s c-btn-sm self-start">
           View challenge
@@ -74,6 +74,7 @@ function ChallengeResult({ result, link, words }) {
  *  A post whose photo the check refused (`photosAsked`, 44e) has its photos covered until somebody chooses to look, and
  *  Allow (`onAllow`) in place of Pin. */
 export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, onAllow = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null }) {
+  const postedText = usePostedText();
   /** Which box is open: null, 'remove' or 'stop'. */
   const [asking, setAsking] = useState(null);
   const [commentsOpen, setCommentsOpen] = useState(false);

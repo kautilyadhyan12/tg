@@ -84,7 +84,7 @@ describe('what the screen says after a tap', () => {
   it('states an odd arrival without blaming anybody for it', () => {
     const outside = markedSentence(visit({ hoursStatus: 'outside_hours' }));
     const closed = markedSentence(visit({ hoursStatus: 'closed_day' }));
-    expect(outside).toBe("You're marked in — that's outside your gym's opening times.");
+    expect(outside).toBe("You're marked in — that's outside your gym's opening hours.");
     expect(closed).toBe("You're marked in — your gym said it's closed today.");
     for (const sentence of [outside, closed]) {
       expect(sentence).toMatch(/^You're marked in/);
@@ -98,7 +98,7 @@ describe('what the screen says after a tap', () => {
     );
     expect(
       markedSentence(visit({ hoursStatus: 'outside_hours' }), { orgType: 'personal_trainer' }),
-    ).toBe("You're marked in — that's outside your trainer's opening times.");
+    ).toBe("You're marked in — that's outside your trainer's opening hours.");
     expect(markedSentence(visit({ hoursStatus: 'closed_day' }), { orgType: 'studio' })).toBe(
       "You're marked in — your studio said it's closed today.",
     );

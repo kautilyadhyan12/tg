@@ -285,8 +285,8 @@ export default function Login() {
           )}
 
           <div className="c-stack-xs">
-            <h1 className="c-h1">Get started.</h1>
-            <p className="c-sub">Sign in to manage your gym, studio or fitness business.</p>
+            <h1 className="c-h1">Sign in or create an account</h1>
+            <p className="c-sub">Manage your gym, studio or fitness business.</p>
           </div>
 
           {/* ── Shared computer: for email and Google alike ─────────────────── */}

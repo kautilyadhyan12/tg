@@ -75,7 +75,7 @@ export function stoppedLine(person) {
 
 const people = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`;
 
-/** How many names the box shows before "See all". */
+/** How many names the box shows before "View all". */
 export const PREVIEW_NAMES_SHOWN = 3;
 
 /** What the box says about today under the choices picked. `changed`: they are not saved
@@ -116,7 +116,7 @@ export function notListedLine(preview, changed) {
   return `${who} ${changed ? 'would also be' : n === 1 ? 'is also' : 'are also'} sent to staff.`;
 }
 
-/** The names to draw: the first few, or every one sent once See all is pressed. */
+/** The names to draw: the first few, or every one sent once View all is pressed. */
 export function previewNames(preview, all) {
   const list = Array.isArray(preview?.people) ? preview.people : [];
   const shown = all ? list : list.slice(0, PREVIEW_NAMES_SHOWN);
@@ -124,7 +124,7 @@ export function previewNames(preview, all) {
   return {
     shown: shown.map((person) => ({ entryId: person.entryId, name: person.name === '' ? 'No name' : person.name, reason: CHECKIN_STOP_WORDS[person.reason] ?? '' })),
     more: stopped - shown.length,
-    /** Whether See all has more to show than is on screen. */
+    /** Whether View all has more to show than is on screen. */
     canSeeAll: !all && list.length > shown.length,
     /** How many of the people stopped were not sent by name (a very long list). */
     notSent: stopped - list.length,

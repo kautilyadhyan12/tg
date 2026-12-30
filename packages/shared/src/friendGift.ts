@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { gymDiscountSchema } from "./discounts.js";
 import { memberGiftSchema } from "./memberGift.js";
+import { dayWords } from "./paymentsDownload.js";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -49,15 +50,12 @@ export function friendGiftState(f: FriendGiftFacts): LeadFriendGift {
   return { state: "to_give", words: f.gift.words, forMemberships: f.gift.forMemberships, forProducts: f.gift.forProducts, skipped: f.skipped };
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const fullDay = (day: string): string => `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
-
 /** The lead's line about the friend's gift, for staff: what was given, or why not, or where
  *  it will be filled in. `name` is the lead's first name. */
 export function friendGiftLine(g: LeadFriendGift, name: string): string {
   switch (g.state) {
     case "given":
-      return `Friend's gift given on ${g.on}, ${fullDay(g.day)}.`;
+      return `Friend's gift given on ${g.on}, ${dayWords(g.day)}.`;
     case "member_before":
       return `No friend's gift: ${name} was already on your Members list before they were invited.`;
     case "no_gift":
@@ -66,7 +64,7 @@ export function friendGiftLine(g: LeadFriendGift, name: string): string {
       if (g.skipped !== null && g.forMemberships) {
         const when = g.skipped.by === null ? `${name}'s ${g.skipped.on} was added` : `${g.skipped.by} added ${name}'s ${g.skipped.on}`;
         const next = g.forProducts ? `${name}'s next membership is added or they buy at Sell` : `${name}'s next membership is added`;
-        return `${name} has not had the friend's gift yet (${g.words}). It was not used when ${when} on ${fullDay(g.skipped.day)}. It will be filled in again when ${next}.`;
+        return `${name} has not had the friend's gift yet (${g.words}). It was not used when ${when} on ${dayWords(g.skipped.day)}. It will be filled in again when ${next}.`;
       }
       const where =
         g.forMemberships && g.forProducts

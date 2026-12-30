@@ -153,7 +153,7 @@ const newSale = () => {
 };
 const today = () => {
   showTab('Register');
-  return screen.getByRole('region', { name: "Today's takings" });
+  return screen.getByRole('region', { name: "Today's sales" });
 };
 const products = () => {
   showTab('Products');
@@ -227,10 +227,10 @@ describe('the till (V4a-i)', () => {
     expect(within(newSale()).getByText('Who is buying?').compareDocumentPosition(within(newSale()).getByText('Nothing in this sale yet. Press a product to add it.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(newSale()).queryByRole('button', { name: 'More below' })).toBeNull();
     pick('Add a product', 'p-water');
-    expect(screen.getByLabelText('How many').value).toBe('1');
+    expect(screen.getByLabelText('Quantity').value).toBe('1');
     expect(tile('p-water').getAttribute('aria-label')).toBe('Add Water · $1.99 · 8 left · plus tax, 1 in sale');
     pick('Add a product', 'p-water');
-    expect(screen.getByLabelText('How many').value).toBe('2');
+    expect(screen.getByLabelText('Quantity').value).toBe('2');
     expect(tile('p-water').textContent).toBe('Water$1.99 · 8 left · plus tax2 in sale');
     pick('Add a product', 'p-towel');
     expect(within(newSale()).getAllByTestId('basket-line')).toHaveLength(2);
@@ -280,7 +280,7 @@ describe('the till (V4a-i)', () => {
     expect(screen.queryByRole('region', { name: 'New sale' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Products' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Register' }));
-    expect(screen.getByLabelText('How many').value).toBe('1');
+    expect(screen.getByLabelText('Quantity').value).toBe('1');
     fireEvent.click(within(pickBox()).getByRole('button', { name: 'Add a product' }));
     expect(screen.getByRole('tab', { name: /^Products/ }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('form', { name: 'Add a product' })).toBeTruthy();
@@ -296,7 +296,7 @@ describe('the till (V4a-i)', () => {
     const back = { id: 'rf1', amountMinor: 431, method: 'cash', reason: 'faulty', restocked: 0, refundedOn: '2026-10-12', by: 'Priya Desk', receiptNumber: 43, voided: null, square: { inSquare: true, shelfAsked: false, state: 'completed', card: null } };
     svc.get.mockResolvedValue(withSale(sale({ productId: 'p-water', canRefund: false, canUndo: false, stockCounted: true, refundedMinor: 431, refunds: [back] })));
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     fireEvent.click(within(row).getByRole('button', { name: 'Change stock count' }));
     expect(screen.getByRole('tab', { name: /^Products/ }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByRole('region', { name: 'New sale' })).toBeNull();
@@ -314,7 +314,7 @@ describe('the till (V4a-i)', () => {
     svc.get.mockResolvedValue(withSale());
     try {
       open();
-      const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+      const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
       fireEvent.click(within(row).getByRole('button', { name: 'More for the sale of 2 × Water' }));
       expect(within(row).getAllByRole('menuitem').map((m) => m.textContent.split('.')[0])).toEqual(['View receipt', expect.stringMatching(/^Void sale/)]);
       fireEvent.click(within(row).getByRole('menuitem', { name: /^Void sale/ }));
@@ -332,7 +332,7 @@ describe('the till (V4a-i)', () => {
     svc.receipt.mockReturnValue(new Promise(() => undefined));
     try {
       open();
-      const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+      const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
       expect(within(row).queryByRole('button', { name: "Open Maya Patel's page" })).toBeNull();
       expect(within(row).queryByRole('button', { name: /^View receipt/ })).toBeNull();
       fireEvent.click(within(row).getByRole('button', { name: 'More for the sale of 1 Month (membership)' }));
@@ -388,7 +388,7 @@ describe('a sale (V4a-ii)', () => {
     svc.voidSale.mockResolvedValue(twoSales());
     svc.refundSale.mockResolvedValue({ receiptNumber: 50 });
     open();
-    await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
 
     // Void on the Towel's row: the question in the middle, over the page, names the Towel and never the Water.
     const towelRow = rowOf('1 × Towel');
@@ -411,9 +411,9 @@ describe('a sale (V4a-ii)', () => {
     expect(rowOf('1 × Towel').contains(box)).toBe(false);
     expect(screen.getByTestId('sale-refund-middle').contains(box)).toBe(true);
     expect(within(box).getByText('Refund sale: 1 × Towel')).toBeTruthy();
-    expect(within(box).getByLabelText('Amount given back (USD)').value).toBe('5.00');
+    expect(within(box).getByLabelText('Amount given back ($)').value).toBe('5.00');
     pickLine('Why it was refunded', 'Brought back', within(box));
-    fireEvent.click(within(box).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Record refund' }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledTimes(1));
     expect(svc.refundSale).toHaveBeenCalledWith('g1', 's2', { requestKey: expect.any(String), amountMinor: 500, method: 'cash', reason: 'returned', restock: 0 });
     // What it did is said on the Towel's own row, and never on the Water's.
@@ -425,7 +425,7 @@ describe('a sale (V4a-ii)', () => {
     svc.get.mockResolvedValue(twoSales());
     svc.voidSale.mockRejectedValue(refusal(409, 'This sale was already voided.'));
     open();
-    await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
     menuOf(rowOf('2 × Water'), '2 × Water');
     fireEvent.click(within(rowOf('2 × Water')).getByRole('menuitem', { name: /^Void sale/ }));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -449,12 +449,12 @@ describe('a sale (V4a-ii)', () => {
     let answer;
     svc.refundSale.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     open();
-    await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
     menuOf(rowOf('1 × Towel'), '1 × Towel');
     fireEvent.click(within(rowOf('1 × Towel')).getByRole('menuitem', { name: /^Refund sale/ }));
     const box = screen.getByTestId('sale-refund-form');
     pickLine('Why it was refunded', 'Brought back', within(box));
-    fireEvent.click(within(box).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Record refund' }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledTimes(1));
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(screen.getByTestId('box-outside'));
@@ -476,12 +476,12 @@ describe('a sale (V4a-ii)', () => {
     svc.get.mockResolvedValue(both);
     svc.voidSaleRefund.mockResolvedValue({ voided: true });
     open();
-    await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
     const line = within(rowOf('1 × Towel')).getByTestId('sale-refund');
     fireEvent.click(within(line).getByRole('button', { name: 'More for the refund of $5.00, receipt #62' }));
     fireEvent.click(within(line).getByRole('menuitem', { name: /^Void refund/ }));
     const ask = within(middle());
-    expect(ask.getByText('Void the $5.00 refund of 1 × Towel noted on 12 Oct 2026?')).toBeTruthy();
+    expect(ask.getByText('Void the $5.00 refund of 1 × Towel recorded on 12 Oct 2026?')).toBeTruthy();
     expect(middle().textContent).not.toContain('Water');
     pickLine('Why are you voiding it?', 'Wrong amount', ask);
     fireEvent.click(ask.getByRole('button', { name: 'Void refund' }));
@@ -508,7 +508,7 @@ describe('a sale (V4a-ii)', () => {
     expect(ways.getByText('Cash').nextSibling.textContent).toBe('$4.31');
     expect(ways.getByText('Card at the desk').nextSibling.textContent).toBe('$100.00');
     expect(ways.getByText('Bank transfer').nextSibling.textContent).toBe('$0.00');
-    expect(within(card).getByText('Refunds noted today: $2.15. They are not taken off the total above.')).toBeTruthy();
+    expect(within(card).getByText('Refunds recorded today: $2.15. They are not taken off the total above.')).toBeTruthy();
   });
 
   it('View another day at the top of the page reads that day into the Revenue card and the list, and Back to today returns', async () => {
@@ -569,7 +569,7 @@ describe('a product sale', () => {
     expect(tiles().map((b) => b.textContent)).toEqual(['Towel$5.00 · plus tax', 'Water$1.99 · 8 left · plus tax']);
 
     pick('Add a product', 'p-water');
-    fireEvent.change(screen.getByLabelText('How many'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
     pick('Payment method', 'card_at_desk');
     expect(within(newSale()).getByTestId('sale-summary').textContent).toBe('Price$3.98Sales tax 8.25%$0.33Total$4.31');
     expect(takeButton().textContent).toBe('Take payment · $4.31 · Card at the desk');
@@ -596,14 +596,14 @@ describe('a product sale', () => {
     expect(done.textContent).toBe("Sale recordedSold: 2 × Water to a walk-in. $4.31, card at the desk.It is in today's list below. If it was a mistake, press ⋯ on its row, then Void sale.New saleView receipt");
     // The form is gone: there is nothing to press a second time by mistake.
     expect(within(newSale()).queryByRole('button', { name: /^Take payment/ })).toBeNull();
-    expect(within(newSale()).queryByLabelText('How many')).toBeNull();
+    expect(within(newSale()).queryByLabelText('Quantity')).toBeNull();
     expect(taken()).toBe('$4.31 From 1 sale');
     expect(within(today()).getAllByTestId('takings-row').map((r) => r.textContent)).toEqual([expect.stringMatching(/^2 × Water.*\$4\.31/)]);
     // New sale brings back an empty form: no product picked, so nothing can be sold yet.
     fireEvent.click(within(newSale()).getByRole('button', { name: 'New sale' }));
     expect(within(newSale()).queryByTestId('sale-done')).toBeNull();
     expect(tile('p-water').getAttribute('aria-label')).toBe('Add Water · $1.99 · 8 left · plus tax');
-    expect(screen.queryByLabelText('How many')).toBeNull();
+    expect(screen.queryByLabelText('Quantity')).toBeNull();
     expect(takeButton().disabled).toBe(true);
     fireEvent.click(takeButton());
     expect(svc.sell).toHaveBeenCalledTimes(1);
@@ -741,7 +741,7 @@ describe('a product sale', () => {
     expect((await within(newSale()).findByRole('alert')).textContent).toBe('The price or the tax changed while this was open. Nothing was sold: check the total and press again.');
     expect(within(newSale()).queryByTestId('sale-done')).toBeNull();
     await waitFor(() => expect(takeButton().textContent).toBe('Take payment · $1.99 · Cash'));
-    expect(taken()).toBe('$0.00 Nothing taken yet today.');
+    expect(taken()).toBe('$0.00 No sales yet today.');
   });
 
   it('what is out of stock, or more than is left, cannot be pressed and says why', async () => {
@@ -756,7 +756,7 @@ describe('a product sale', () => {
     expect(screen.getByRole('tab', { name: /^Products/ }).getAttribute('aria-selected')).toBe('true');
     pick('Add a product', 'p-bar');
     // Each product is a line of its own, with its own How many.
-    fireEvent.change(screen.getAllByLabelText('How many')[1], { target: { value: '3' } });
+    fireEvent.change(screen.getAllByLabelText('Quantity')[1], { target: { value: '3' } });
     expect(takeButton().disabled).toBe(true);
     expect(within(newSale()).getByText('Only 2 left in stock.')).toBeTruthy();
     expect(svc.sell).not.toHaveBeenCalled();
@@ -767,13 +767,13 @@ describe('today', () => {
   it('is read again when the tab is looked at again: a page left open overnight does not go on saying yesterday', async () => {
     svc.get.mockResolvedValue(withSale());
     open();
-    await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
     expect(taken()).toBe('$4.31 From 1 sale');
     expect(svc.get).toHaveBeenCalledTimes(1);
     // The next morning: the server's day has moved on, and nothing was taken yet.
     svc.get.mockResolvedValue(page({ today: '2026-10-13' }));
     document.dispatchEvent(new Event('visibilitychange'));
-    await waitFor(() => expect(taken()).toBe('$0.00 Nothing taken yet today.'));
+    await waitFor(() => expect(taken()).toBe('$0.00 No sales yet today.'));
     expect(within(today()).queryAllByTestId('takings-row')).toHaveLength(0);
     expect(svc.get).toHaveBeenCalledTimes(2);
   });
@@ -781,14 +781,14 @@ describe('today', () => {
   it('what was taken in another currency is said and never added to the total', async () => {
     svc.get.mockResolvedValue(page({ currency: 'GBP', sales: [sale()], products: [product({ currency: 'USD' })], totals: totals({ otherCurrency: 1 }) }));
     open();
-    await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
     expect(taken()).toBe('£0.00');
     expect(within(screen.getByTestId('revenue-card')).getByText('1 sale or payment today was taken in another currency. It is listed below and not added to the total above.')).toBeTruthy();
     // The product still priced in the old money cannot be sold, and its row says what to do.
     pick('Add a product', 'p-water');
     expect(takeButton().disabled).toBe(true);
-    expect(within(newSale()).getByText('Water is priced in USD, and you now sell in GBP. Open Water under Products and save its price in GBP.')).toBeTruthy();
-    expect(within(products()).getByTestId('product-row').textContent).toContain('priced in USD: save its price in GBP to sell it');
+    expect(within(newSale()).getByText('Water is priced in US dollars, and you now sell in British pounds. Open Water under Products and save its price in British pounds.')).toBeTruthy();
+    expect(within(products()).getByTestId('product-row').textContent).toContain('priced in US dollars: save its price in British pounds to sell it');
     expect(svc.sell).not.toHaveBeenCalled();
   });
 
@@ -796,7 +796,7 @@ describe('today', () => {
     svc.get.mockResolvedValue(withSale(sale({ person: { entryId: 'e-maya', name: 'Maya Patel' } })));
     svc.voidSale.mockResolvedValue(page({ sales: [sale({ undone: true, voided: { reason: 'returned', on: '2026-10-12', by: 'Sam Desk' }, canUndo: false })] }));
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     expect(row.textContent).toContain('Maya Patel · Cash · 9:05 AM · by Sam Desk');
     openVoid(row);
     expect(
@@ -819,10 +819,10 @@ describe('today', () => {
     fireEvent.click(within(middle()).getByRole('button', { name: 'Void sale' }));
     await waitFor(() => expect(svc.voidSale).toHaveBeenCalledWith('g1', 's1', { reason: 'returned' }));
     expect(await within(today()).findByText("Sale voided: 2 × Water. It no longer counts in today's total.")).toBeTruthy();
-    expect(taken()).toBe('$0.00 Nothing taken yet today.');
+    expect(taken()).toBe('$0.00 No sales yet today.');
     const after = within(today()).getAllByTestId('takings-row')[0];
     expect(after.textContent).toContain('Voided');
-    expect(after.textContent).toContain('Voided 12 October 2026 by Sam Desk · Brought back');
+    expect(after.textContent).toContain('Voided 12 Oct 2026 by Sam Desk · Brought back');
     expect(within(after).queryByRole('button', { name: /Void sale/ })).toBeNull();
   });
 
@@ -830,7 +830,7 @@ describe('today', () => {
     const many = Array.from({ length: 23 }, (_, n) => sale({ id: `s${String(n)}`, quantity: 1, totalMinor: 215, taxMinor: 16, soldAt: `2026-10-12T14:${String(59 - n).padStart(2, '0')}:00.000Z` }));
     svc.get.mockResolvedValue(page({ sales: many, totals: totals({ count: 23, totalMinor: 23 * 215, taxMinor: 23 * 16, cash: 23 * 215 }) }));
     open();
-    await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
     expect(within(today()).getAllByTestId('takings-row')).toHaveLength(10);
     expect(taken()).toBe('$49.45 From 23 sales');
     fireEvent.click(within(today()).getByRole('button', { name: 'Show all 23' }));
@@ -843,7 +843,7 @@ describe('today', () => {
     const payment = { id: 'm1', typeName: '1 Month', amountMinor: 4999, currency: 'USD', method: 'card_at_desk', paidAt: '2026-10-12T15:30:00.000Z', by: 'Sam Desk', person: { entryId: 'e-maya', name: 'Maya Patel' }, receiptNumber: 40 };
     svc.get.mockResolvedValue(page({ payments: [payment], totals: totals({ payments: 1, totalMinor: 4999, card_at_desk: 4999 }) }));
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     expect(row.textContent).toContain('1 Month (membership)');
     expect(row.textContent).toContain('$49.99');
     expect(within(row).queryByRole('button', { name: /Void/ })).toBeNull();
@@ -876,7 +876,7 @@ describe('receipts (18g-i)', () => {
     open();
     await screen.findByRole('region', { name: 'New sale' });
     pick('Add a product', 'p-water');
-    fireEvent.change(screen.getByLabelText('How many'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
     pick('Payment method', 'card_at_desk');
     svc.sell.mockResolvedValue({ saleId: 's1', receiptNumber: 41, register: withSale(sale({ method: 'card_at_desk' })) });
     fireEvent.click(takeButton());
@@ -894,7 +894,7 @@ describe('receipts (18g-i)', () => {
     svc.get.mockResolvedValue(page({ sales: [sale()], payments: [payment], totals: totals({ count: 1, payments: 1, totalMinor: 5430, cash: 5430 }) }));
     svc.receipt.mockResolvedValue(paper({ kind: 'payment', number: 40, person: 'Maya Patel', item: { name: '1 Month', covers: { from: '2026-10-12', to: '2026-11-11' } }, amounts: { listedMinor: 4999, discount: null, taxes: [], totalMinor: 4999 }, paidMinor: 4999, method: 'cash', balance: null, refunds: [] }));
     open();
-    const rows = await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row');
+    const rows = await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row');
     const paid = rows.find((r) => r.textContent.includes('1 Month'));
     const sold = rows.find((r) => r.textContent.includes('Water'));
     fireEvent.click(within(paid).getByRole('button', { name: 'View receipt #40 for 1 Month (membership)' }));
@@ -919,7 +919,7 @@ describe("today's takings by kind (18q-ii)", () => {
       }),
     );
     open();
-    const box = await screen.findByRole('region', { name: "Today's takings" });
+    const box = await screen.findByRole('region', { name: "Today's sales" });
     const tabs = within(box).getByRole('group', { name: 'Kind of sale' });
     expect(within(tabs).getAllByRole('button').map((t) => t.textContent)).toEqual(['All$69.30', 'Products$4.31', 'Memberships$49.99', 'Fees$15.00']);
     expect(within(tabs).getByRole('button', { name: /^All/ }).getAttribute('aria-pressed')).toBe('true');
@@ -940,7 +940,7 @@ describe("today's takings by kind (18q-ii)", () => {
   it('a tab with nothing in it says so and lists nothing', async () => {
     svc.get.mockResolvedValue(page({ sales: [sale()], totals: totals({ count: 1, totalMinor: 431, cash: 431 }), kinds: { products: kind({ count: 1, totalMinor: 431, cash: 431 }), memberships: kind(), fees: kind() } }));
     open();
-    const box = await screen.findByRole('region', { name: "Today's takings" });
+    const box = await screen.findByRole('region', { name: "Today's sales" });
     fireEvent.click(within(within(box).getByRole('group', { name: 'Kind of sale' })).getByRole('button', { name: /^Fees/ }));
     expect(within(box).getByTestId('takings-line').textContent).toBe('No fees taken yet today.');
     expect(within(box).queryAllByTestId('takings-row')).toHaveLength(0);
@@ -967,7 +967,7 @@ describe('a membership', () => {
   it('a name opened from today\'s list opens their page as it is, with nothing open', async () => {
     svc.get.mockResolvedValue(page({ payments: [{ id: 'm1', typeName: '1 Month', amountMinor: 4999, currency: 'USD', method: 'cash', paidAt: '2026-10-12T15:30:00.000Z', by: 'Sam Desk', person: { entryId: 'e-maya', name: 'Maya Patel' } }], totals: totals({ payments: 1, totalMinor: 4999, cash: 4999 }) }));
     open();
-    fireEvent.click(await within(await screen.findByRole('region', { name: "Today's takings" })).findByRole('button', { name: "Open Maya Patel's page" }));
+    fireEvent.click(await within(await screen.findByRole('region', { name: "Today's sales" })).findByRole('button', { name: "Open Maya Patel's page" }));
     expect(screen.getByRole('dialog', { name: 'person e-maya' }).getAttribute('data-add-membership')).toBe('no');
   });
 
@@ -983,8 +983,8 @@ describe('products and tax', () => {
     open();
     await screen.findByRole('region', { name: 'New sale' });
     pick('Add a product', 'p-water');
-    fireEvent.change(screen.getByLabelText('How many'), { target: { value: typed } });
-    expect(screen.getByLabelText('How many').value).toBe(typed);
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: typed } });
+    expect(screen.getByLabelText('Quantity').value).toBe(typed);
     expect(takeButton().disabled).toBe(true);
     fireEvent.click(takeButton());
     expect(svc.sell).not.toHaveBeenCalled();
@@ -997,7 +997,7 @@ describe('products and tax', () => {
     fireEvent.click(within(pickBox()).getByRole('button', { name: 'Add your first product' }));
     const form = screen.getByRole('form', { name: 'Add a product' });
     fireEvent.change(within(form).getByLabelText('Product name'), { target: { value: 'Water' } });
-    fireEvent.change(within(form).getByLabelText('Price in USD'), { target: { value: '1.99' } });
+    fireEvent.change(within(form).getByLabelText('Price ($)'), { target: { value: '1.99' } });
     fireEvent.click(within(form).getByLabelText(/^Count how many are in stock/));
     fireEvent.change(within(form).getByLabelText('How many you have now'), { target: { value: typed } });
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
@@ -1023,7 +1023,7 @@ describe('products and tax', () => {
     expect(within(form).getByText('Enter the price as a number above 0, like 9.99.')).toBeTruthy();
     expect(svc.addProduct).not.toHaveBeenCalled();
     fireEvent.change(within(form).getByLabelText('Product name'), { target: { value: ' Water ' } });
-    fireEvent.change(within(form).getByLabelText('Price in USD'), { target: { value: '1.99' } });
+    fireEvent.change(within(form).getByLabelText('Price ($)'), { target: { value: '1.99' } });
     fireEvent.click(within(form).getByLabelText(/^Count how many are in stock/));
     fireEvent.change(within(form).getByLabelText('How many you have now'), { target: { value: '24' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
@@ -1627,7 +1627,7 @@ describe('products and tax', () => {
     fireEvent.click(taxes.getByRole('checkbox', { name: 'Sales tax 8.25%' }));
     expect(taxes.queryByText(/^Together/)).toBeNull();
     fireEvent.change(form.getByLabelText('Product name'), { target: { value: 'Shake' } });
-    fireEvent.change(form.getByLabelText('Price in USD'), { target: { value: '4' } });
+    fireEvent.change(form.getByLabelText('Price ($)'), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
     await waitFor(() => expect(svc.addProduct).toHaveBeenCalledWith('g1', { name: 'Shake', priceMinor: 400, taxRateIds: ['r2'], stock: null }));
   });
@@ -1646,7 +1646,7 @@ describe('products and tax', () => {
     // Several rates: none ticked to start with.
     expect(taxes.getAllByRole('checkbox').filter((c) => c.checked)).toHaveLength(0);
     fireEvent.change(form.getByLabelText('Product name'), { target: { value: 'Day pass' } });
-    fireEvent.change(form.getByLabelText('Price in USD'), { target: { value: '100' } });
+    fireEvent.change(form.getByLabelText('Price ($)'), { target: { value: '100' } });
     fireEvent.click(taxes.getByRole('checkbox', { name: 'QST 9.975%' }));
     fireEvent.click(taxes.getByRole('checkbox', { name: 'State tax 25%' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
@@ -1664,7 +1664,7 @@ describe('products and tax', () => {
     svc.get.mockResolvedValue(page({ currency: null, products: [] }));
     open();
     await screen.findByRole('tab', { name: /^Products/ });
-    expect(within(products()).getByText('Set your country before adding a product. It decides the money your prices are in.')).toBeTruthy();
+    expect(within(products()).getByText('Set your country before adding a product. It decides the currency of your prices.')).toBeTruthy();
     expect(within(products()).queryByRole('button', { name: 'Add a product' })).toBeNull();
     fireEvent.click(within(products()).getByRole('link', { name: 'Set your country' }));
     expect(screen.getByText('The Settings page')).toBeTruthy();
@@ -1696,7 +1696,7 @@ describe('who sees what', () => {
     open(PRICER);
     await screen.findByRole('tab', { name: /^Products/ });
     expect(screen.queryByRole('region', { name: 'New sale' })).toBeNull();
-    expect(screen.queryByRole('region', { name: "Today's takings" })).toBeNull();
+    expect(screen.queryByRole('region', { name: "Today's sales" })).toBeNull();
     expect(screen.getByText('You can change products and tax here, but you can\'t record a sale. Ask the owner to turn on "Record members\' payments" for you.')).toBeTruthy();
     expect(within(products()).getByRole('button', { name: 'Add a product' })).toBeTruthy();
   });
@@ -1735,7 +1735,7 @@ describe('refund a sale (18p)', () => {
     const given = async (org) => {
       resetConsoleOrgs();
       open(org);
-      const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+      const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
       fireEvent.click(moreOf(row));
       fireEvent.click(within(row).getByRole('menuitem', { name: /^Refund sale/ }));
       const shown = wayWords(within(within(middle()).getByTestId('sale-refund-form')).getByLabelText('How you gave it back'));
@@ -1751,7 +1751,7 @@ describe('refund a sale (18p)', () => {
     svc.get.mockResolvedValue(withSale(onTerminal));
     svc.getCardRefund.mockResolvedValue({ card: { brand: 'VISA', last4: '1111' }, leftMinor: 431, refundedInSquareMinor: 0, block: null });
     open(ORG, { refundSale: { saleId: onTerminal.id, day: '2026-10-12', open: true } });
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     // In the middle, over the page, and for that sale.
     expect(row.contains(await screen.findByTestId('card-refund-box'))).toBe(false);
     expect(await within(middle()).findByText('Refund 2 × Water to the card')).toBeTruthy();
@@ -1777,10 +1777,10 @@ describe('refund a sale (18p)', () => {
     svc.getCardRefund.mockResolvedValue({ card, leftMinor: 431, refundedInSquareMinor: 0, block: null });
     svc.refundToCard.mockResolvedValue({ step: 'pending', amountMinor: 431, currency: 'USD', card, pressId: press });
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     expect(within(row).queryByRole('button', { name: 'More for the sale of 2 × Water' })).toBeNull();
     fireEvent.click(within(row).getByRole('button', { name: 'Refund the sale of 2 × Water' }));
-    expect(within(row).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Refund to cardSquare sends the money back to the card that paid.', 'Note a refundYou gave it back another way, such as cash.']);
+    expect(within(row).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Refund to cardSquare sends the money back to the card that paid.', 'Record a refundYou gave it back another way, such as cash.']);
     fireEvent.click(within(row).getByRole('menuitem', { name: /^Refund to card/ }));
     await screen.findByText('Refund 2 × Water to the card');
     const box = within(within(middle()).getByTestId('card-refund-box'));
@@ -1801,14 +1801,14 @@ describe('refund a sale (18p)', () => {
     svc.get.mockResolvedValue(withSale(sold()));
     svc.refundSale.mockResolvedValue({ receiptNumber: 42 });
     open({ ...ORG, country: 'IN' });
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     fireEvent.click(moreOf(row));
     fireEvent.click(within(row).getByRole('menuitem', { name: /^Refund sale/ }));
     const box = within(within(middle()).getByTestId('sale-refund-form'));
     pickWay(box.getByLabelText('How you gave it back'), way);
     expect(pickedWay(box.getByLabelText('How you gave it back'))).toBe(way);
     pickLine('Why it was refunded', 'Something else', box);
-    fireEvent.click(box.getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(box.getByRole('button', { name: 'Record refund' }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledTimes(1));
     expect(svc.refundSale.mock.calls[0][2]).toMatchObject({ method: way, reason: 'other' });
   });
@@ -1817,7 +1817,7 @@ describe('refund a sale (18p)', () => {
     svc.get.mockResolvedValue(withSale(sold()));
     svc.refundSale.mockResolvedValue({ receiptNumber: 42 });
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     fireEvent.click(moreOf(row));
     // Void sale is not offered: this sale's own Void is over (the server said so).
     expect(within(row).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Refund saleYou gave some or all of the money back.']);
@@ -1825,7 +1825,7 @@ describe('refund a sale (18p)', () => {
     const box = within(middle()).getByTestId('sale-refund-form');
     expect(within(box).getByText('Refund sale: 2 × Water')).toBeTruthy();
     expect(within(box).getByText('Sold on 12 Oct 2026 to Maya Patel for $4.31. This only writes the refund in your records: give the money back yourself.')).toBeTruthy();
-    expect(within(box).getByLabelText('Amount given back (USD)').value).toBe('4.31');
+    expect(within(box).getByLabelText('Amount given back ($)').value).toBe('4.31');
     expect(pickedWay(within(box).getByLabelText('How you gave it back'))).toBe('cash');
     expect(linesOf('How many went back on the shelf', within(box))).toEqual(['None', '1', '2']);
     expect(linesOf('Why it was refunded', within(box))).toEqual([
@@ -1835,22 +1835,22 @@ describe('refund a sale (18p)', () => {
       'Something else',
     ]);
 
-    fireEvent.click(within(box).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Record refund' }));
     expect(within(box).getByRole('alert').textContent).toBe('Pick why it was refunded.');
-    fireEvent.change(within(box).getByLabelText('Amount given back (USD)'), { target: { value: '5' } });
+    fireEvent.change(within(box).getByLabelText('Amount given back ($)'), { target: { value: '5' } });
     pickLine('Why it was refunded', 'Brought back', within(box));
-    fireEvent.click(within(box).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Record refund' }));
     expect(within(box).getByRole('alert').textContent).toBe('That is more than can be refunded. $4.31 is the most.');
     expect(svc.refundSale).not.toHaveBeenCalled();
 
-    fireEvent.change(within(box).getByLabelText('Amount given back (USD)'), { target: { value: '2.15' } });
+    fireEvent.change(within(box).getByLabelText('Amount given back ($)'), { target: { value: '2.15' } });
     pickLine('How many went back on the shelf', '1', within(box));
     svc.get.mockResolvedValue(withSale(sold({ refundedMinor: 215 })));
-    fireEvent.click(within(box).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Record refund' }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledTimes(1));
     expect(svc.refundSale).toHaveBeenCalledWith('g1', 's1', { requestKey: expect.any(String), amountMinor: 215, method: 'cash', reason: 'returned', restock: 1 });
     const after = (await within(today()).findAllByTestId('takings-row'))[0];
-    expect((await within(after).findByRole('status')).textContent).toBe('Refund noted: $2.15 back on the sale of 2 × Water. 1 went back on the shelf. Its receipt is #42.');
+    expect((await within(after).findByRole('status')).textContent).toBe('Refund recorded: $2.15 back on the sale of 2 × Water. 1 went back on the shelf. Its receipt is #42.');
     expect(within(after).getByText('Part refunded')).toBeTruthy();
     expect(svc.get).toHaveBeenCalledTimes(2);
   });
@@ -1858,7 +1858,7 @@ describe('refund a sale (18p)', () => {
   it('a sale whose stock is not counted is never asked about the shelf, and Back sends nothing', async () => {
     svc.get.mockResolvedValue(withSale(sold({ stockCounted: false })));
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     fireEvent.click(moreOf(row));
     fireEvent.click(within(row).getByRole('menuitem', { name: /^Refund sale/ }));
     expect(within(middle()).queryByLabelText('How many went back on the shelf')).toBeNull();
@@ -1872,7 +1872,7 @@ describe('refund a sale (18p)', () => {
     svc.get.mockResolvedValue(withSale(sold({ canRefund: false, refundedMinor: 431, refunds: [refund] })));
     svc.voidSaleRefund.mockResolvedValue({ voided: true });
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     expect(within(row).getByText('Refunded')).toBeTruthy();
     // Everything went back: nothing is left to refund, so the sale has no ⋯.
     expect(within(row).queryByRole('button', { name: 'More for the sale of 2 × Water' })).toBeNull();
@@ -1882,7 +1882,7 @@ describe('refund a sale (18p)', () => {
     fireEvent.click(within(line).getByRole('button', { name: 'More for the refund of $4.31, receipt #43' }));
     fireEvent.click(within(line).getByRole('menuitem', { name: /^Void refund/ }));
     const box = within(middle()).getByTestId('sale-void-refund');
-    expect(within(box).getByText('Void the $4.31 refund of 2 × Water noted on 12 Oct 2026?')).toBeTruthy();
+    expect(within(box).getByText('Void the $4.31 refund of 2 × Water recorded on 12 Oct 2026?')).toBeTruthy();
     expect(within(box).getByText('It will no longer count, and the sale counts that much again. It stays in the list crossed out.')).toBeTruthy();
     fireEvent.click(within(box).getByRole('button', { name: 'Void refund' }));
     expect(within(box).getByRole('alert').textContent).toBe('Pick why you are voiding it.');
@@ -1894,7 +1894,7 @@ describe('refund a sale (18p)', () => {
     const after = (await within(today()).findAllByTestId('takings-row'))[0];
     expect((await within(after).findByRole('status')).textContent).toBe('Refund voided. The sale counts $4.31 again.');
     const voided = await within(after).findByTestId('sale-voided-refund');
-    expect(voided.textContent).toContain('Voided 12 October 2026 by Sam Desk · Wrong amount');
+    expect(voided.textContent).toContain('Voided 12 Oct 2026 by Sam Desk · Wrong amount');
     expect(within(voided).queryByRole('button', { name: /^More for the refund/ })).toBeNull();
   });
 
@@ -1907,12 +1907,12 @@ describe('refund a sale (18p)', () => {
       ),
     );
     open();
-    await screen.findByRole('region', { name: "Today's takings" });
+    await screen.findByRole('region', { name: "Today's sales" });
     const card = screen.getByTestId('revenue-card');
     fireEvent.click(within(card).getByRole('button', { name: 'View another day' }));
     expect(within(card).getByRole('button', { name: 'Tue 13 Oct 2026' }).disabled).toBe(true);
     fireEvent.click(within(card).getByRole('button', { name: 'Fri 9 Oct 2026' }));
-    const region = await screen.findByRole('region', { name: 'Takings on another day' });
+    const region = await screen.findByRole('region', { name: 'Sales on another day' });
     expect(svc.get).toHaveBeenCalledWith('g1', '2026-10-09');
     await waitFor(() => expect(taken()).toBe('$4.31 From 1 sale'));
     expect(within(region).getByRole('heading', { name: 'Sales on 9 Oct 2026' })).toBeTruthy();
@@ -1922,12 +1922,12 @@ describe('refund a sale (18p)', () => {
     pickLine('Why it was refunded', 'Brought back', within(middle()));
     svc.refundSale.mockResolvedValue({ receiptNumber: 50 });
     const asked = svc.get.mock.calls.length;
-    fireEvent.click(within(middle()).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(middle()).getByRole('button', { name: 'Record refund' }));
     // A refund of an earlier day's sale is noted today: both lists are read again.
     await waitFor(() => expect(svc.get.mock.calls.slice(asked).map((c) => c[1] ?? null).sort()).toEqual(['2026-10-09', null]));
     fireEvent.click(within(screen.getByTestId('revenue-card')).getByRole('button', { name: 'Back to today' }));
-    expect(await screen.findByRole('region', { name: "Today's takings" })).toBeTruthy();
-    expect(taken()).toBe('$0.00 Nothing taken yet today.');
+    expect(await screen.findByRole('region', { name: "Today's sales" })).toBeTruthy();
+    expect(taken()).toBe('$0.00 No sales yet today.');
   });
 });
 
@@ -1948,7 +1948,7 @@ describe('a basket (18q)', () => {
     // The same product again is one more on its line, not a second line.
     pick('Add a product', 'p-water');
     const lines = within(newSale()).getAllByTestId('basket-line');
-    expect(lines.map((l) => within(l).getByLabelText('How many').value)).toEqual(['2', '1']);
+    expect(lines.map((l) => within(l).getByLabelText('Quantity').value)).toEqual(['2', '1']);
     expect(lines.map((l) => l.textContent)).toEqual([expect.stringContaining('Water$1.99 each$3.98'), expect.stringContaining('Towel$5.00 each$5.00')]);
     expect(within(newSale()).getByTestId('sale-summary').textContent).toBe('Subtotal$8.98Sales tax 8.25%$0.74Total$9.72');
     expect(takeButton().textContent).toBe('Take payment · $9.72 · Cash');
@@ -1982,7 +1982,7 @@ describe('a basket (18q)', () => {
     svc.get.mockResolvedValue(basketPage({ canRefund: true, canUndo: true, refunds: [], refundedMinor: 0, stockCounted: false }));
     svc.refundSale.mockResolvedValue({ receiptNumber: 42 });
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     const more = () => within(row).getByRole('button', { name: 'More for the sale of 2 × Water, 1 × Towel' });
     fireEvent.click(more());
     fireEvent.click(within(row).getByRole('menuitem', { name: /^Refund sale/ }));
@@ -1996,9 +1996,9 @@ describe('a basket (18q)', () => {
     pickLine('Which product was it for?', /Towel/, within(ask));
     const box = within(middle()).getByTestId('sale-refund-form');
     expect(within(box).getByText('Refund sale: 1 × Towel')).toBeTruthy();
-    expect(within(box).getByLabelText('Amount given back (USD)').value).toBe('5.41');
+    expect(within(box).getByLabelText('Amount given back ($)').value).toBe('5.41');
     pickLine('Why it was refunded', 'Faulty or damaged', within(box));
-    fireEvent.click(within(box).getByRole('button', { name: 'Note refund' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Record refund' }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledTimes(1));
     // The refund is noted on the towel, never on the sale's first product.
     expect(svc.refundSale.mock.calls[0].slice(0, 2)).toEqual(['g1', 's2']);
@@ -2016,7 +2016,7 @@ describe('a basket (18q)', () => {
     withRefund.sales[1] = { ...withRefund.sales[1], refunds: [refund], refundedMinor: 541, canRefund: false };
     svc.get.mockResolvedValue(withRefund);
     open();
-    const row = (await within(await screen.findByRole('region', { name: "Today's takings" })).findAllByTestId('takings-row'))[0];
+    const row = (await within(await screen.findByRole('region', { name: "Today's sales" })).findAllByTestId('takings-row'))[0];
     expect(within(row).getByTestId('sale-refund').textContent).toContain('Towel · Cash · 12 Oct 2026 · Faulty or damaged · by Priya Desk');
     expect(row.textContent).toContain('Part refunded');
   });
@@ -2053,7 +2053,7 @@ describe('Take payment on Terminal at Sell', () => {
     open();
     await screen.findByRole('region', { name: 'New sale' });
     pick('Add a product', 'p-water');
-    fireEvent.change(screen.getByLabelText('How many'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
     // Card on Terminal comes first where the gym has a Terminal, and the button says where the money goes.
     await waitFor(() => expect(chosenWay()).toBe('terminal'));
     expect(wayNames()).toEqual(['Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']);
@@ -2082,7 +2082,7 @@ describe('Take payment on Terminal at Sell', () => {
     expect(box.textContent).toContain('Waiting for the customer to pay $4.31 on the Terminal');
     expect(box.textContent).toContain('The customer taps, inserts or swipes their card.');
     expect(tiles().every((b) => b.disabled)).toBe(true);
-    expect(screen.getByLabelText('How many').disabled).toBe(true);
+    expect(screen.getByLabelText('Quantity').disabled).toBe(true);
     expect(takeButton().disabled).toBe(true);
     expect(within(newSale()).queryByTestId('sale-done')).toBeNull();
 
@@ -2330,14 +2330,14 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     expect(orgApi.startTerminalSale).not.toHaveBeenCalled();
   });
 
-  it('How many: plus stops at what is left in stock, and more typed than that is not sold', async () => {
+  it('Quantity: plus stops at what is left in stock, and more typed than that is not sold', async () => {
     svc.get.mockResolvedValue(page({ products: [product({ stock: 2 })] }));
     open();
     await screen.findByRole('region', { name: 'New sale' });
     pick('Add a product', 'p-water');
-    for (let i = 0; i < 4; i += 1) fireEvent.click(screen.getByLabelText('How many: one more'));
-    expect(screen.getByLabelText('How many').value).toBe('2');
-    fireEvent.change(screen.getByLabelText('How many'), { target: { value: '3' } });
+    for (let i = 0; i < 4; i += 1) fireEvent.click(screen.getByLabelText('Quantity: one more'));
+    expect(screen.getByLabelText('Quantity').value).toBe('2');
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '3' } });
     expect(within(newSale()).getByText('Only 2 left in stock.')).toBeTruthy();
     fireEvent.click(takeButton());
     expect(svc.sell).not.toHaveBeenCalled();
@@ -2399,8 +2399,8 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       await within(newSale()).findByTestId('terminal-pay-ended');
       // The page is brought to the answer in an effect, after the answer is drawn.
       await waitFor(() => expect(shown.mock.calls).toEqual([['c-sale-after']]));
-      fireEvent.change(screen.getByLabelText('How many'), { target: { value: '' } });
-      fireEvent.change(screen.getByLabelText('How many'), { target: { value: '3' } });
+      fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '3' } });
       expect(shown).toHaveBeenCalledTimes(1);
       pick('Payment method', 'cash');
       fireEvent.click(takeButton());
@@ -2439,7 +2439,7 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       open();
       await screen.findByRole('region', { name: 'New sale' });
       pick('Add a product', 'p-water');
-      const many = screen.getByLabelText('How many');
+      const many = screen.getByLabelText('Quantity');
       fireEvent.keyUp(many, { key: '2' });
       expect(shown).not.toHaveBeenCalled();
       fireEvent.keyUp(many, { key: 'Tab' });
@@ -2513,9 +2513,9 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       pick('Add a product', 'p-towel');
       expect(bar().textContent).toBe('$9.723 itemsTake payment');
       // A number still being typed has no total yet: the bar still opens the sale, which says what is wrong.
-      fireEvent.change(screen.getAllByLabelText('How many')[0], { target: { value: '' } });
+      fireEvent.change(screen.getAllByLabelText('Quantity')[0], { target: { value: '' } });
       expect(bar().textContent).toBe('2 itemsTake payment');
-      fireEvent.change(screen.getAllByLabelText('How many')[0], { target: { value: '2' } });
+      fireEvent.change(screen.getAllByLabelText('Quantity')[0], { target: { value: '2' } });
       shown.mockClear();
       fireEvent.click(within(bar()).getByRole('button', { name: 'Take payment' }));
       expect(shown.mock.calls).toEqual([[takeButton()]]);
@@ -2665,8 +2665,8 @@ describe('Products and Tax in the third look (V4a-iii)', () => {
     fireEvent.click(within(products()).getByRole('button', { name: 'Edit Water' }));
     const panel = within(screen.getByTestId('product-panel'));
     expect(panel.getByLabelText('Product name').value).toBe('Water');
-    expect(panel.getByLabelText('Price in USD').value).toBe('1.99');
-    fireEvent.change(panel.getByLabelText('Price in USD'), { target: { value: '2.49' } });
+    expect(panel.getByLabelText('Price ($)').value).toBe('1.99');
+    fireEvent.change(panel.getByLabelText('Price ($)'), { target: { value: '2.49' } });
     fireEvent.click(panel.getByRole('button', { name: 'Save product' }));
     await waitFor(() => expect(svc.changeProduct).toHaveBeenCalledTimes(1));
     expect(svc.changeProduct).toHaveBeenCalledWith('g1', 'p-water', { name: 'Water', priceMinor: 249, taxRateIds: ['r1'], stock: 8, updatedAt: '2026-10-12T10:00:00.000Z' });
@@ -2784,6 +2784,6 @@ describe('V4a-iii round one', () => {
     const box = within(screen.getByTestId('product-panel'));
     fireEvent.change(box.getByLabelText('Product name'), { target: { value: 'Gloves' } });
     fireEvent.click(box.getByRole('button', { name: 'Add product' }));
-    await waitFor(() => expect(document.activeElement).toBe(box.getByLabelText('Price in USD')));
+    await waitFor(() => expect(document.activeElement).toBe(box.getByLabelText('Price ($)')));
   });
 });

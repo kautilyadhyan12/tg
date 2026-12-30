@@ -255,7 +255,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
   );
 }
 
-/** The sessions or the classes inside a time off being added: the first few, then See all. */
+/** The sessions or the classes inside a time off being added: the first few, then View all. */
 function InTimeOffList({ label, found, kind, clockFormat, today }) {
   const [all, setAll] = useState(false);
   if (found.count === 0) return null;
@@ -930,7 +930,7 @@ export default function PersonalTraining() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -945,9 +945,9 @@ export default function PersonalTraining() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -1429,7 +1429,7 @@ export default function PersonalTraining() {
               {setupCount(steps)}
             </span>
           </div>
-          <p className="c-s14 c-t2 m-0">Each step is ticked by itself once it&apos;s done.</p>
+          <p className="c-s14 c-t2 m-0">Each step is ticked automatically once it&apos;s done.</p>
           <ol className="m-0 p-0 list-none flex flex-col">
             {steps.rows.map((row, index) => (
               <li

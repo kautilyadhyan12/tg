@@ -14,7 +14,7 @@ const id = (n) => `eeeeeeee-eeee-4eee-8eee-${String(n).padStart(12, '0')}`;
 const PHOTO = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const COACH = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const LOGO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-const DRAWN = { at: '2026-12-22T10:00:00.000Z', locale: 'en-US', embedded: false };
+const DRAWN = { at: '2026-12-22T10:00:00.000Z', embedded: false };
 const line = (n, name, amount, per, over = {}) => ({ typeId: id(n), name, description: null, ask: 'join', free: false, price: `${amount} ${per}`, amount, per, details: ['Unlimited classes'], ...over });
 const PAGE = {
   name: 'Iron House',
@@ -266,9 +266,9 @@ describe('the page’s code takes over what is on the screen', () => {
     expect(asked()).toEqual([`${PHOTO}/small`, LOGO]);
   });
 
-  it('no date turns round under the reader: days stay in the language the visitor’s browser asked for, in the payment box too', async () => {
-    for (const [locale, words] of [['de', '31. Januar'], ['en-US', 'January 31'], ['en-GB', '31 January']]) {
-      arrive({ drawn: { ...DRAWN, locale } });
+  it('no date turns round under the reader: days stay as the business’s country writes them, in the payment box too', async () => {
+    for (const [country, words] of [['IN', '31 January'], ['US', 'January 31'], ['GB', '31 January']]) {
+      arrive({ page: { ...PAGE, country } });
       const ends = () => document.querySelector('.pg-offer-ends').textContent;
       const before = ends();
       expect(before).toContain(words);
@@ -277,7 +277,7 @@ describe('the page’s code takes over what is on the screen', () => {
       expect(ends()).toBe(before);
       // The very code the page runs, and what the payment box writes its days with.
       const { dueToday } = await import('./pages/websiteJoinView');
-      const due = dueToday({ currency: 'USD', firstPayment: { part: true, covers: { from: '2027-01-18', to: '2027-01-31' }, joiningFeeMinor: 0, amountMinor: 3000 } });
+      const due = dueToday({ currency: 'USD', firstPayment: { part: true, covers: { from: '2027-01-18', to: '2027-01-31' }, joiningFeeMinor: 0, amountMinor: 3000 } }, country);
       expect(due.detail).toContain(words);
       document.body.innerHTML = '';
     }

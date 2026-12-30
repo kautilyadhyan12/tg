@@ -143,7 +143,7 @@ describe('the worst thing: the box in the middle acts on somebody else', () => {
     // Wide, for the two records side by side.
     expect(screen.getByTestId('person-ask').className).toContain('c-ask-wide');
     expect(page().getByRole('heading', { name: 'Ada Lovelace' })).toBeTruthy();
-    fireEvent.change(box().getByLabelText('Find the other record'), { target: { value: 'bea' } });
+    fireEvent.change(box().getByLabelText('Find the other profile'), { target: { value: 'bea' } });
     fireEvent.click(await box().findByRole('button', { name: /bea@members\.example/ }));
     fireEvent.click(await box().findByTestId('keep-second'));
     fireEvent.click(box().getByRole('button', { name: 'Merge' }));

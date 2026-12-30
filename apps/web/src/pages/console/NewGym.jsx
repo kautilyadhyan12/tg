@@ -27,7 +27,7 @@ import {
 // Part 3 §4.0's onboarding wizard, reduced to the steps that have a server
 // behind them — and the reduction is stated rather than quietly performed.
 //
-// "Create your organisation": the type is one of the five kinds of business
+// "Create your business": the type is one of the five kinds of business
 // (Kd, 2026-10-16), and the words on the screen follow it (`orgWords`). The
 // file keeps its name; the route is still `/console/new`.
 //
@@ -111,7 +111,7 @@ export default function NewGym() {
   const [error, setError] = useState(null);
   // A throwaway address cannot open a gym (2b): the way on is another address.
   const [throwaway, setThrowaway] = useState(false);
-  // Ten gyms with no paid plan (2g): the way on is a plan for one of them, from Your organisations.
+  // Ten gyms with no paid plan (2g): the way on is a plan for one of them, from Your businesses.
   const [atUnpaidLimit, setAtUnpaidLimit] = useState(false);
   // DOES THIS PERSON RUN ANYTHING YET? A new owner from the "Manage" door is
   // sent here by `ConsoleHome` because they run nothing (Kd 2026-09-07), and a
@@ -316,7 +316,7 @@ export default function NewGym() {
           ) : null}
           {atUnpaidLimit ? (
             <Link to="/console" className="c-btn c-btn-lg c-btn-soft">
-              Your organisations
+              Your businesses
             </Link>
           ) : null}
           {termsChanged ? (
@@ -380,16 +380,16 @@ export default function NewGym() {
   return (
     <div className="c-page">
       <div className="c-stack-xs">
-        <h1 className="c-h1">Create your organisation</h1>
-        <p className="c-sub">Then you can bring your {words.people} in: import your list, or add people one at a time.</p>
+        <h1 className="c-h1">Create your business</h1>
+        <p className="c-sub">Then you can add your {words.people}: import your list, or add people one at a time.</p>
       </div>
 
       <form onSubmit={submit} noValidate>
         <StepsPage
           parts={[
             ...(own.asked ? [{ key: 'you', title: 'About you', children: <OwnNameField own={own} disabled={submitting} /> }] : []),
-            { key: 'kind', title: 'What is it?', children: typePart },
-            { key: 'about', title: 'About it', children: aboutPart },
+            { key: 'kind', title: 'Type of business', children: typePart },
+            { key: 'about', title: 'Business details', children: aboutPart },
             { key: 'train', title: trainChoices.question, children: trainPart },
           ]}
           foot={foot}

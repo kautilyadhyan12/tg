@@ -379,11 +379,11 @@ describe('the forced trial prompt', () => {
     renderConsole(Overview);
 
     // Scoped INSIDE the prompt on purpose: the shell's rail and its phone tab
-    // bar both carry a "Your organisations" link and a Sign out of their own, and they
+    // bar both carry a "Your businesses" link and a Sign out of their own, and they
     // are BEHIND this overlay — unreachable while it is up. An unscoped query
     // would pass on those and say nothing about the exits that can be pressed.
     const modal = await screen.findByTestId('plan-modal');
-    const out = within(modal).getByRole('link', { name: 'Your organisations' });
+    const out = within(modal).getByRole('link', { name: 'Your businesses' });
     expect(out.getAttribute('href')).toBe('/console');
     expect(within(modal).getByRole('button', { name: /sign out/i })).toBeTruthy();
   });
@@ -496,7 +496,7 @@ describe('the forced trial prompt', () => {
     orgService.getMine.mockResolvedValueOnce(mineIs(ORG));
     orgService.getMine.mockResolvedValue(mineIs({ ...ORG, paymentOverdue: true, paymentOverdueThrough: 'razorpay' }));
     orgService.startTrial.mockRejectedValue({
-      response: { status: 409, data: { error: 'payment_overdue', message: 'A payment is overdue. Press Pay now on your plan to pay it and carry on.' } },
+      response: { status: 409, data: { error: 'payment_overdue', message: 'A payment is overdue. Press Pay now on your plan to pay it and continue.' } },
     });
     renderConsole(Overview);
     expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
@@ -649,7 +649,7 @@ describe('a gym the moment it is created', () => {
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
   });
 
-  it('an owner with ten gyms on no plan is told why, and the button opens Your organisations', async () => {
+  it('an owner with ten gyms on no plan is told why, and the button opens Your businesses', async () => {
     orgService.createOrg.mockRejectedValue({
       response: {
         status: 403,
@@ -664,7 +664,7 @@ describe('a gym the moment it is created', () => {
 
     expect(await screen.findByText(/You already have 10 gyms or studios with no paid plan/)).toBeTruthy();
     expect(screen.queryByTestId('plan-modal')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Your organisations' }).getAttribute('href')).toBe('/console');
+    expect(screen.getByRole('link', { name: 'Your businesses' }).getAttribute('href')).toBe('/console');
     expect(screen.queryByRole('button', { name: 'Sign in with another email' })).toBeNull();
   });
 
@@ -1246,7 +1246,7 @@ describe('V5-c: the prompt in the third look still cannot be closed', () => {
     await within(dialog).findByTestId('plan-list');
     const foot = dialog.querySelector('.c-ask-foot');
     expect(foot).not.toBeNull();
-    expect(within(foot).getByRole('link', { name: 'Your organisations' }).getAttribute('href')).toBe('/console');
+    expect(within(foot).getByRole('link', { name: 'Your businesses' }).getAttribute('href')).toBe('/console');
     expect(within(foot).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     // The foot is the box's last part, so nothing it holds can be scrolled under the list.
     expect(dialog.lastElementChild).toBe(foot);

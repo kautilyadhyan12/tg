@@ -29,7 +29,7 @@ function groupTitle(outcome, on) {
     case 'will_email':
       return on ? 'Will be emailed today' : 'Will be emailed once you save';
     case 'no_email':
-      return 'Not emailed: no email address on their record';
+      return 'Not emailed: no email address';
     case 'not_renewing':
       return 'Not emailed: their card pays for no membership that renews';
     case 'too_late':
@@ -60,7 +60,7 @@ export function cardExpiryBox(preview, { on, ticked }) {
   };
 }
 
-/** The names shown before See all. */
+/** The names shown before View all. */
 export const EXPIRY_FEW = 3;
 
 /** Card on file's line about the reminder, in the card's last month. */
@@ -74,7 +74,7 @@ export function cardReminderLine(card) {
     case 'maybe_emailed':
       return 'The expiry reminder may have been emailed: the email service did not confirm it.';
     case 'no_email':
-      return 'No expiry reminder was sent: there is no email address on their record.';
+      return 'No expiry reminder was sent: they have no email address.';
     case 'not_sent':
       return 'The expiry reminder could not be delivered.';
     default:

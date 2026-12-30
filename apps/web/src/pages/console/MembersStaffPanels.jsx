@@ -715,12 +715,12 @@ function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planS
   );
 }
 
-export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null }) {
+export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', timeZone = undefined, viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null }) {
   const coOwner = coOwnerView(person, viewerIsOwner);
   const owner = ownerView(person, viewerIsOwner, staff, paidPlan);
   const off = busy || readOnly;
   const perms = usePermissions(person, orgType, onSavePrivileges);
-  // A way out of the panel other than its X (See activity, Open another person) asks first too.
+  // A way out of the panel other than its X (View activity, Open another person) asks first too.
   const closeRef = useRef(null);
   const leave = (then) => (closeRef.current === null ? then() : closeRef.current.leave(then));
   return (
@@ -745,11 +745,11 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
             ? `Uses the member app here, which takes one of your places, like any ${words.person}.`
             : 'Uses the console only, which is free. Not in the member app here.'}
         </p>
-        <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since)}</p>
+        <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since, timeZone)}</p>
         {/* What they did, on Staff activity, already showing them alone (4d). */}
         {onSeeActivity !== null ? (
           <button type="button" onClick={() => leave(onSeeActivity)} className="c-btn c-btn-s c-btn-sm self-start">
-            See activity
+            View activity
           </button>
         ) : null}
         {/* The gym was handed over a moment before the owner's Cancel: said here, where the

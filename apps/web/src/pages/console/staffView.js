@@ -284,13 +284,13 @@ function privilegeCopy(orgType) {
   return [
     {
       value: 'members.read',
-      label: "See who's in the app",
+      label: "View who's in the app",
       hint: `Who has joined your ${words.it}, and when.`,
     },
     {
       value: 'codes.invite',
       label: 'Share the join code',
-      hint: 'See the code and hand it out to new people.',
+      hint: 'View the code and hand it out to new people.',
     },
     {
       // KD'S RULING 18's SECOND HALF, AND IT LIVES HERE AND NOWHERE ELSE
@@ -302,7 +302,7 @@ function privilegeCopy(orgType) {
       // A READ, so it sits high in the least-powerful-first order: seeing who
       // came in is a smaller thing than letting somebody into the gym.
       value: 'attendance.read',
-      label: 'See who came in',
+      label: 'View who came in',
       hint: 'Who checked in each day, and the live list on Attendance.',
     },
     {
@@ -316,7 +316,7 @@ function privilegeCopy(orgType) {
       // Spec Part 3 §15.5 (19a-iii): owner and manager by default.
       value: 'leaderboard.manage',
       label: 'Run the leaderboard',
-      hint: `See everyone on the boards and what counted, take somebody off, and choose which boards ${words.people} see.`,
+      hint: `View everyone on the boards and what counted, take somebody off, and choose which boards ${words.people} see.`,
     },
     {
       // Spec Part 3 §15.2 (19b-i): owner and manager by default.
@@ -340,7 +340,7 @@ function privilegeCopy(orgType) {
     {
       // Spec Part 3 §16.5 (21a-i): owner and manager by default.
       value: 'reports.read',
-      label: 'See reports',
+      label: 'View reports',
       hint: `The Reports page: how many ${words.people} you have, who is new, who left, and your leads. Numbers only.`,
     },
     {
@@ -377,7 +377,7 @@ function privilegeCopy(orgType) {
       // The owner's by default: drawn on the owner's own row (`OWNER_ROW_ONLY`).
       value: 'org.manage',
       label: `Change ${words.it} details`,
-      hint: "The name, address and time zone, when you're open, the front desk's devices and follow-up emails to leads.",
+      hint: "The name, address, time zone and opening hours, the front desk's devices and follow-up emails to leads.",
     },
     {
       value: 'billing.manage',

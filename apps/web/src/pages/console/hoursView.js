@@ -511,10 +511,10 @@ export function hoursSummary(hours, orgType) {
   if (hours?.mode === 'scheduled') {
     const open = (hours.week ?? []).filter((d) => (d.sessions ?? []).length > 0).length;
     if (open === 0) return `Your ${words.it} is closed every day of the week.`;
-    if (open === 7) return 'Your opening times are set for every day.';
-    return `Your opening times are set for ${String(open)} ${open === 1 ? 'day' : 'days'} a week.`;
+    if (open === 7) return 'Your opening hours are set for every day.';
+    return `Your opening hours are set for ${String(open)} ${open === 1 ? 'day' : 'days'} a week.`;
   }
-  return `You haven't said when your ${words.it} is open. ${words.peopleCap} aren't shown anything about opening times until you do.`;
+  return `Your opening hours aren't set. ${words.peopleCap} don't see any in the app until you set them.`;
 }
 
 /** EXPORTED so the console spells a month in exactly ONE place. The Overview's

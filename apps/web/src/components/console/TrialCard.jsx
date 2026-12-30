@@ -354,7 +354,7 @@ export default function TrialCard({ org }) {
           </p>
         ) : null}
         {payNow ? (
-          <p className={line}>{`Your free trial carries on until it ends. To have more ${words.people} now, choose a plan: you pay today and get its full size at once.`}</p>
+          <p className={line}>{`Your free trial continues until it ends. To have more ${words.people} now, choose a plan: you pay today and get its full size at once.`}</p>
         ) : null}
         {acts ? (
           <div className="c-ov-plan-acts">

@@ -61,7 +61,7 @@ describe('Refer a friend', () => {
     expect(theSwitch.className.split(' ').includes('c-switch-on')).toBe(true);
     expect(pickedLine(`${MEMBER}: what they get`, box(MEMBER))).toBe('A percentage off');
     expect(box(MEMBER).getByLabelText(`${MEMBER}: percentage`).value).toBe('10');
-    expect(pickedLine(`${FRIEND}: what they get`, box(FRIEND))).toBe('An amount off (INR)');
+    expect(pickedLine(`${FRIEND}: what they get`, box(FRIEND))).toBe('An amount off (₹)');
     expect(box(FRIEND).getByLabelText(`${FRIEND}: amount`).value).toBe('500.00');
     expect(save().disabled).toBe(true);
     fireEvent.click(theSwitch);

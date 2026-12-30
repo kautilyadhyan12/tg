@@ -86,9 +86,9 @@ export function onlineNeedsLink(holder) {
   return holder?.online === true && (typeof holder.onlineLink !== 'string' || holder.onlineLink === '');
 }
 
-/** The button that opens the form. */
+/** The button that opens the form: a class with a video link is an online class. */
 export function onlineButton(holder) {
-  if (holder?.online !== true) return 'Make it online';
+  if (holder?.online !== true) return 'Add a video link';
   return onlineNeedsLink(holder) ? 'Add the link' : 'Change link';
 }
 

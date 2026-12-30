@@ -49,9 +49,9 @@ describe('where each button goes', () => {
 
   it("a studio's and a trainer's own words", () => {
     const studio = view(answer({ steps: ['members', 'hours'] }), 'studio').rows;
-    expect(studio[0].title).toBe('Bring your clients in');
+    expect(studio[0].title).toBe('Add your clients');
     expect(studio[0].actions.map((a) => a.label)).toEqual(['Import clients', 'Add client']);
-    expect(studio[1].line).toBe("Say when you're open, so your clients see it in the app.");
+    expect(studio[1].line).toBe('Set your opening hours. Your clients see them in the app.');
   });
 });
 
@@ -97,7 +97,7 @@ describe('what is drawn', () => {
     const v = view(answer({ hidden: true, done: ['members'] }));
     expect(v.show).toBe('hidden');
     expect(v.canHide).toBe(true);
-    // No list is drawn, so "Bring your members in" is not left out either.
+    // No list is drawn, so "Add your members" is not left out either.
     expect(v.hasMembers).toBe(false);
   });
 

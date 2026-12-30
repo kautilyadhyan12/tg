@@ -127,8 +127,8 @@ describe('the page', () => {
     // The reactions as members see them: an icon and a number each, and none for a zero.
     const shown = within(within(pinned).getByTestId('reactions')).getAllByRole('button');
     expect(shown.map((el) => [el.getAttribute('aria-label'), el.textContent])).toEqual([
-      ['Like, 3 people. See who', '3'],
-      ['Strong, 1 person. See who', '1'],
+      ['Like, 3 people. View who reacted', '3'],
+      ['Strong, 1 person. View who reacted', '1'],
     ]);
     // Each icon is filled with the console's accent colour, by name.
     expect(shown.every((el) => el.querySelector('svg')?.style.fill === 'var(--accent)')).toBe(true);
@@ -187,7 +187,7 @@ describe('who reacted', () => {
     await waitFor(() => expect(cards()).toHaveLength(1));
     const card = within(cards()[0]);
     expect(svc.reactors).not.toHaveBeenCalled();
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
     expect(svc.reactors).toHaveBeenCalledWith('g1', 'a', 'like');
     const box = within(await card.findByRole('region', { name: 'Who reacted Like' }));
     expect((await box.findAllByRole('listitem')).map((li) => li.textContent)).toEqual(['Asha Rao', 'No name yet']);
@@ -196,12 +196,12 @@ describe('who reacted', () => {
     expect(box.getByText('Like · 4 people')).toBeTruthy();
     expect(box.queryByText('Like · 3 people')).toBeNull();
     expect(box.getByText("Showing the newest 2 of 4. The others can't be listed here yet.")).toBeTruthy();
-    expect(card.getByRole('button', { name: 'Like, 3 people. See who' }).getAttribute('aria-expanded')).toBe('true');
+    expect(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }).getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(box.getByRole('button', { name: 'Close' }));
     expect(card.queryByRole('region')).toBeNull();
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
     expect(card.queryByRole('region')).toBeNull();
   });
 
@@ -214,8 +214,8 @@ describe('who reacted', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     const card = within(cards()[0]);
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
-    fireEvent.click(card.getByRole('button', { name: 'Fire, 1 person. See who' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
+    fireEvent.click(card.getByRole('button', { name: 'Fire, 1 person. View who reacted' }));
     const box = within(await card.findByRole('region', { name: 'Who reacted Fire' }));
     expect(await box.findByText('Chen Wu')).toBeTruthy();
     first({ reaction: 'like', total: 3, people: [{ name: 'Asha Rao', initials: 'AR' }] });
@@ -229,7 +229,7 @@ describe('who reacted', () => {
     svc.reactors.mockRejectedValue(new Error('down'));
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
-    fireEvent.click(within(cards()[0]).getByRole('button', { name: 'Like, 3 people. See who' }));
+    fireEvent.click(within(cards()[0]).getByRole('button', { name: 'Like, 3 people. View who reacted' }));
     expect((await within(cards()[0]).findByRole('alert')).textContent).toMatch(/Couldn't reach the server/);
   });
 });

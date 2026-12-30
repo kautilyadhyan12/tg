@@ -21,9 +21,9 @@ describe("Overview's Last 7 days box: its words", () => {
   it('draws the four rows in order, each with the page that holds the detail', () => {
     expect(rows()).toEqual([
       { key: 'members', label: 'Members', value: '2 new · 1 left', note: null, links: [{ to: '/console/iron-house/reports', button: 'Open Reports' }] },
-      { key: 'at-risk', label: 'At risk', value: '3 members have stopped coming', note: 'Today', links: [{ to: '/console/iron-house/at-risk', button: 'See who' }] },
+      { key: 'at-risk', label: 'At risk', value: '3 members have stopped coming', note: 'Today', links: [{ to: '/console/iron-house/at-risk', button: 'View list' }] },
       { key: 'visits', label: 'Visits', value: '1,204 visits', note: '1,187 in the 7 days before', links: [{ to: '/console/iron-house/attendance', button: 'Open Attendance' }] },
-      { key: 'payment-due', label: 'Payment due', value: '2 members have a payment due', note: 'Today', links: [{ to: '/console/iron-house/members?show=payment-due', button: 'See who' }] },
+      { key: 'payment-due', label: 'Payment due', value: '2 members have a payment due', note: 'On your member list today', links: [{ to: '/console/iron-house/members?show=payment-due', button: 'View list' }] },
     ]);
   });
 
@@ -48,17 +48,17 @@ describe("Overview's Last 7 days box: its words", () => {
 
   it('never says nobody while a past member still owes, and says both where both owe', () => {
     const past = { to: '/console/iron-house/members?show=past-payment-due' };
-    expect(row('payment-due', { paymentDue: { count: 0, past: 1 } })).toMatchObject({ value: '1 past member has a payment due', note: 'Today', links: [{ ...past, button: 'See who' }] });
+    expect(row('payment-due', { paymentDue: { count: 0, past: 1 } })).toMatchObject({ value: '1 past member has a payment due', note: 'Today', links: [{ ...past, button: 'View list' }] });
     expect(row('payment-due', { paymentDue: { count: 0, past: 3 } }).value).toBe('3 past members have a payment due');
     expect(row('payment-due', { paymentDue: { count: 2, past: 1 } })).toMatchObject({
       value: '2 members have a payment due',
-      note: 'Today. 1 past member has a payment due too.',
+      note: 'On your member list today. 1 past member has a payment due too.',
       links: [
-        { to: '/console/iron-house/members?show=payment-due', button: 'See who' },
-        { ...past, button: 'See past members' },
+        { to: '/console/iron-house/members?show=payment-due', button: 'View list' },
+        { ...past, button: 'View past members' },
       ],
     });
-    expect(row('payment-due', { paymentDue: { count: 1, past: 2 } }, 'studio')).toMatchObject({ note: 'Today. 2 past clients have a payment due too.', links: [{ button: 'See who' }, { button: 'See past clients' }] });
+    expect(row('payment-due', { paymentDue: { count: 1, past: 2 } }, 'studio')).toMatchObject({ note: 'On your client list today. 2 past clients have a payment due too.', links: [{ button: 'View list' }, { button: 'View past clients' }] });
   });
 
   it('makes no comparison where there is none', () => {

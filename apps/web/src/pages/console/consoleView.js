@@ -7,6 +7,7 @@
 // user's own, a member count taken off one page of a cursor walk, or a join
 // code printed as usable when the join path will turn it away.
 import { ROLE_PRIVILEGES, SUPPORTED_COUNTRIES, isServedCountry, normaliseIndianMobile, orgWords } from '@app/shared';
+import { dayOf } from '../../utils/dayAndTime';
 
 /** Region names from the browser's own database rather than a table typed here.
  *  A hand-written name table is a second place to be wrong about a country's
@@ -327,7 +328,7 @@ export function joinedCount(page) {
   return page.items.filter((m) => m?.complimentary !== true && m?.staff?.role !== 'owner').length;
 }
 
-/** "Do you train here too?" on Create your organisation (spec Part 3 §10.4): yes gives
+/** "Do you train here too?" on Create your business (spec Part 3 §10.4): yes gives
  *  the owner the member app on one of the places, no the console only. */
 export function trainsHereChoices(orgType) {
   const words = orgWords(orgType);
@@ -341,7 +342,7 @@ export function trainsHereChoices(orgType) {
       },
       {
         value: false,
-        label: 'No, I only run it',
+        label: 'No, I only manage it',
         hint: `You get the console only. You can add yourself later from ${words.peopleCap}.`,
       },
     ],
@@ -360,7 +361,7 @@ export function newBusinessMissing({ name, city, country, mobile, timezone, zone
   if (country === '') return `Choose the country your ${it} is in.`;
   if (country === 'IN' && mobile.trim() === '') return 'Type your mobile number.';
   if (country === 'IN' && normaliseIndianMobile(mobile) === null) return 'Check your mobile number.';
-  if (timezone.trim() === '') return zonesListed ? 'Choose your timezone.' : 'Type your timezone, for example America/Chicago.';
+  if (timezone.trim() === '') return zonesListed ? 'Choose your time zone.' : 'Type your time zone, for example America/Chicago.';
   if (trainsHere === null) return 'Choose whether you train here too.';
   return agreed ? null : 'Tick the box above to agree.';
 }
@@ -391,7 +392,7 @@ export function codeToShow(codes, now = Date.now()) {
  *  gym_staff` in the tree writes `owner` (`repo.ts:160`, grep-verified) — so the
  *  only person who can reach this screen IS the person that seat belongs to.
  *  **The day a staff-invite route lands, a manager opening a new gym would read
- *  "1 member (you)" about somebody else's seat.** Same latent shape as the L-3
+ *  "1 member in the app (you)" about somebody else's seat.** Same latent shape as the L-3
  *  finding this round already fixed on the argument that a screen unable to
  *  express an API guarantee is the client half of the same defect.
  *
@@ -405,14 +406,14 @@ export function memberCountLine(page, viewerUserId = null, orgType = undefined) 
   // TRUNCATION GUARD, and it is here because REMOVING IT SHIPPED A DEFECT.
   // The first version of this fix keyed on `joinedCount(page) === 0`, which is
   // null on a truncated page and so fell through; the round-2 rewrite dropped
-  // that and would have printed "1 member (you)" on a page-of-one out of a
+  // that and would have printed "1 member in the app (you)" on a page-of-one out of a
   // roster of hundreds — a wrong number, which is the thing this whole file
   // exists to prevent. The existing "leaves every other case exactly as it was"
   // test caught it (:6277's class: a fix creating a defect).
   const whole = page?.nextCursor == null;
   const only = whole && items.length === 1 ? items[0] : null;
   const isViewersOwnSeat = only != null && typeof viewerUserId === 'string' && only.userId === viewerUserId;
-  return isViewersOwnSeat ? `1 ${orgWords(orgType).person} (you)` : label;
+  return isViewersOwnSeat ? `1 ${orgWords(orgType).person} in the app (you)` : `${label} in the app`;
 }
 
 /** T3 L-6: the database's own words are not the screen's words. `org_type` and
@@ -450,26 +451,18 @@ export function roleLabel(role, orgType, coOwner = false) {
   return Object.hasOwn(ROLE_WORDS, role ?? '') ? ROLE_WORDS[role] : (role ?? '');
 }
 
-/** A join date, in the VIEWER's own locale.
- *
- *  The locale argument is deliberately left `undefined`. Four sites in this app
- *  force `'en-IN'` or `'en-US'` on every user on earth and have their own owed
- *  line naming each of them; this is not the place to add a fifth. */
-export function formatJoinedAt(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-}
+/** An instant's day, "27 Dec 2026", in the time zone given or else the viewer's own; "—" for one that can't be read. */
+export const formatJoinedAt = (iso, timeZone = undefined) => dayOf(iso ?? 'none', timeZone) || '—';
 
 /** WHY A MEMBER IS NOT ON THE GYM'S LIST, in the gym's words (ROADMAP 3a-vi-b), from
  *  the server's `offList`: the reason, the other name on their address if there is
  *  one and that member's record (for "Open their details", 5b-v-c), and what the button
  *  that puts it right says. Null when they are not off it. */
-export function offListView(offList) {
+export function offListView(offList, timeZone = undefined) {
   if (!offList) return null;
   const reason =
     offList.reason === 'taken_off' && offList.at
-      ? `taken off ${formatJoinedAt(offList.at)}`
+      ? `taken off ${formatJoinedAt(offList.at, timeZone)}`
       : offList.reason === 'never_listed'
         ? 'not on any list you have imported'
         : 'was on an earlier list';

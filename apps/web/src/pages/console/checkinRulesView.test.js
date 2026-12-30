@@ -88,7 +88,7 @@ describe('who is sent to staff today', () => {
     expect(previewWords(preview(2, two), false).rest).toBe('Nobody on your list is checked in at the front desk.');
   });
 
-  it('a few names, then "and N more", and See all shows every one sent', () => {
+  it('a few names, then "and N more", and View all shows every one sent', () => {
     const six = [1, 2, 3, 4, 5, 6].map((n) => person(n));
     const few = previewNames(preview(13, six), false);
     expect(few.shown).toHaveLength(PREVIEW_NAMES_SHOWN);

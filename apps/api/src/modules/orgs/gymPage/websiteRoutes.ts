@@ -19,7 +19,7 @@ import { createDualRateLimit } from "../../auth/rateLimit.js";
 import { OrgsError } from "../service.js";
 import * as repo from "./repo.js";
 import * as service from "./service.js";
-import { drawnWebsite, readDrawing, visitorLocale, withDrawing } from "./websiteDrawing.js";
+import { drawnWebsite, readDrawing, withDrawing } from "./websiteDrawing.js";
 import { websiteHtml, websitePageData, websiteRobots, websiteSitemap, type WebsiteAddresses } from "./websiteHead.js";
 
 /** How the websites are served (config, Q6). */
@@ -131,7 +131,7 @@ export function registerWebsiteRoutes(
     let html = head;
     if (params.success) {
       const { slug } = params.data;
-      const drawn = { at: deps.pageDeps.now().toISOString(), locale: visitorLocale(req.headers["accept-language"]), embedded: embed };
+      const drawn = { at: deps.pageDeps.now().toISOString(), embedded: embed };
       const drawing = await drawnWebsite(template, pageFile, { slug, page, drawn }, req.log);
       html = websitePageData(head, slug, page, drawing === null ? null : drawn);
       if (drawing !== null) html = withDrawing(html, drawing);

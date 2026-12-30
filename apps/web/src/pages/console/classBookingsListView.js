@@ -34,7 +34,7 @@ const FEE_STATE_WORDS = {
   refunded: 'refunded',
   waived: 'waived',
   // Marked Came while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4).
-  held: 'comes off by itself if the payment being taken now does not go through',
+  held: 'comes off automatically if the payment being taken now does not go through',
   check: 'may have been paid: check Square, then waive it on their page',
 };
 
@@ -104,7 +104,7 @@ export const MARK_HELP =
   'Anyone who checks in from 1 hour before the class is marked Came. 15 minutes after it ends, everyone else is marked No-show, if check-in was in use at that time. You can change any of them here.';
 
 /** The same place, for an online class: nobody checks in at the gym for it. */
-export const MARK_HELP_ONLINE = 'This is an online class, so the app marks nobody by itself. Mark each person Came or No-show here.';
+export const MARK_HELP_ONLINE = 'This is an online class, so the app marks nobody automatically. Mark each person Came or No-show here.';
 
 /** Staff take one person off a class before it starts (17g); null where they cannot: the
  *  class has started or is cancelled (`list.canRemove` false), or the place is not one

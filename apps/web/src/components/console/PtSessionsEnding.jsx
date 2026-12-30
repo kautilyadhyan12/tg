@@ -4,7 +4,7 @@ import { PT_ENDING_FIRST, PT_ENDING_MOVED, PT_ENDING_NOT_TOLD, ptEndBoxWords, pt
 
 // PERSONAL TRAINING SESSIONS THAT WILL BE CANCELLED (ROADMAP 17e-iv-a; CLAUDE.md §4's screen
 // rule): the part of a Remove box, or of a membership's cancel, that names the sessions
-// before anything happens: the first few, "and N more", See all, what happens to them and
+// before anything happens: the first few, "and N more", View all, what happens to them and
 // what stays. `ending` is the server's own answer, which carries the sessions. `onePerson`:
 // the box is about one person it has already named, so each line leads with when.
 
@@ -33,7 +33,7 @@ export default function PtSessionsEnding({ ending, clockFormat, moved = false, o
         <p className="c-s14 c-t2 m-0">
           {`and ${(hidden + words.unlisted).toLocaleString('en')} more · `}
           <button type="button" className="c-btn-link c-w6" onClick={() => setAll(true)}>
-            See all
+            View all
           </button>
         </p>
       ) : words.unlisted > 0 ? (

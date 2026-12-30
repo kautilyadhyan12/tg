@@ -130,9 +130,9 @@ describe('the worst thing: the box sends what it shows', () => {
     expect(form.getByRole('button', { name: 'Change membership' }).disabled).toBe(true);
 
     pickLine('New membership', /^Gold Monthly/, form);
-    expect(form.getByLabelText(/^Today, 16 October/).checked).toBe(true);
+    expect(form.getByLabelText(/^Today, 16 Oct/).checked).toBe(true);
     expect(form.getByText('Basic Monthly ends today. The 16 days left of what Ada Lovelace paid for, £25.80, come off the first payment.')).toBeTruthy();
-    expect(form.getByText('Basic Monthly runs to 31 October 2026, then Gold Monthly starts. Nothing is charged for Gold Monthly before then.')).toBeTruthy();
+    expect(form.getByText('Basic Monthly runs to 31 Oct 2026, then Gold Monthly starts. Nothing is charged for Gold Monthly before then.')).toBeTruthy();
     expect(lines(form)).toEqual(['Price £80.00', 'Unused days of Basic Monthly -£25.80', 'Total £54.20']);
     expect(form.getByText('This is the first payment. Every payment after it is £80.00.')).toBeTruthy();
 
@@ -183,9 +183,9 @@ describe('the worst thing: the box sends what it shows', () => {
     render(draw());
     const form = await openBox();
     pickLine('New membership', /^Off Peak/, form);
-    expect(form.getByLabelText(/^Today, 16 October/).disabled).toBe(true);
+    expect(form.getByLabelText(/^Today, 16 Oct/).disabled).toBe(true);
     expect(form.getByText('What they have paid for the rest of this period is more than the new price. Change it on the next payment date instead.')).toBeTruthy();
-    expect(form.getByLabelText(/^On the next payment date, 1 November/).checked).toBe(true);
+    expect(form.getByLabelText(/^On the next payment date, 1 Nov/).checked).toBe(true);
     expect(lines(form)).toEqual(['Price £20.00', 'Total £20.00']);
     // Paid on its own day, not now.
     expect(form.queryByText(/They have paid/)).toBeNull();
@@ -204,7 +204,7 @@ describe('the worst thing: the box sends what it shows', () => {
       totalMinor: 2000,
       paid: false,
     });
-    expect(await screen.findByText('Off Peak starts 1 November 2026, when Basic Monthly ends.')).toBeTruthy();
+    expect(await screen.findByText('Off Peak starts 1 Nov 2026, when Basic Monthly ends.')).toBeTruthy();
   });
 
   it('bookings the new membership does not cover: named first, nothing ended until its own button, which sends the same change with the mark', async () => {
@@ -247,8 +247,8 @@ describe('the worst thing: the box sends what it shows', () => {
 
 describe('what a changed membership says', () => {
   it('the old one and the new one name each other; a bill says what came off; the receipt prints it as a line', () => {
-    expect(changeLine({ changedTo: { typeName: 'Gold Monthly', startsOn: '2026-10-16' }, changedFrom: null }, TODAY)).toBe('Changed to Gold Monthly on 16 October 2026');
-    expect(changeLine({ changedTo: { typeName: 'Off Peak', startsOn: '2026-11-01' }, changedFrom: null }, TODAY)).toBe('Changes to Off Peak on 1 November 2026');
+    expect(changeLine({ changedTo: { typeName: 'Gold Monthly', startsOn: '2026-10-16' }, changedFrom: null }, TODAY)).toBe('Changed to Gold Monthly on 16 Oct 2026');
+    expect(changeLine({ changedTo: { typeName: 'Off Peak', startsOn: '2026-11-01' }, changedFrom: null }, TODAY)).toBe('Changes to Off Peak on 1 Nov 2026');
     expect(changeLine({ changedTo: null, changedFrom: { typeName: 'Basic Monthly' } }, TODAY)).toBe('Changed from Basic Monthly');
     expect(changeLine({ changedTo: null, changedFrom: null }, TODAY)).toBeNull();
     expect(changeCreditLine({ changeCreditMinor: 2580 }, { currency: 'GBP', changedFrom: { typeName: 'Basic Monthly' } })).toBe('£25.80 off for the unused days of Basic Monthly');

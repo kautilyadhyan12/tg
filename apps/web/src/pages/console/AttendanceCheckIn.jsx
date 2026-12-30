@@ -216,7 +216,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
 
   return (
     <FoldBox
-      title="Check someone in"
+      title="Check in"
       note={<span className="c-s14 c-t2">For a {words.person} without the app or without their pass. Find them, then press Check in.</span>}
     >
       <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">

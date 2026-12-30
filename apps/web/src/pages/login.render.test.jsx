@@ -172,7 +172,7 @@ describe('the Get started screen opens the console, and nothing else', () => {
     expect(screen.queryByText(/member app/i)).toBeNull();
     expect(screen.queryByRole('group', { name: /what are you here for/i })).toBeNull();
     expect(document.querySelectorAll('button[aria-pressed]').length).toBe(0);
-    expect(screen.getByText('Sign in to manage your gym, studio or fitness business.')).toBeTruthy();
+    expect(screen.getByText('Manage your gym, studio or fitness business.')).toBeTruthy();
   });
 
   it('keeps ONE email box, and NO password box at all', () => {
@@ -181,7 +181,10 @@ describe('the Get started screen opens the console, and nothing else', () => {
     expect(document.querySelectorAll('input[autocomplete="email"]').length).toBe(1);
     expect(document.querySelectorAll('input[type="password"]').length).toBe(0);
     expect(screen.queryByText(/forgot password/i)).toBeNull();
-    expect(screen.queryByText(/create an account/i)).toBeNull();
+    // One door for both, said in the heading: no second button or link to make an account with.
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in or create an account' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /create an account/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /create an account/i })).toBeNull();
   });
 
   it('still offers Google as the second way in', () => {

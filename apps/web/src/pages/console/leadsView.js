@@ -13,6 +13,8 @@ import {
   leadFollowUpLetter,
   leadGreeting,
 } from '@app/shared';
+import { dayLabel } from '../../components/gym/leaderboardView';
+import { dayOf } from '../../utils/dayAndTime';
 
 /** The chips over the list: All, then each status, with the server's counts. */
 export function statusChips(counts) {
@@ -106,7 +108,7 @@ export const sourceWord = (source) => LEAD_SOURCE_WORDS[source] ?? source;
 export const leadSourceLine = (lead) => (lead.invitedBy ? invitedByWords(lead.invitedBy) : sourceWord(lead.source));
 
 /** The day a lead was added, in the viewer's own calendar: "Today", "Yesterday",
- *  "3 Sept" (this year) or "3 Sept 2025". */
+ *  "3 Sep" (this year) or "3 Sep 2025". */
 export function addedDay(iso, now = new Date()) {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
@@ -114,11 +116,10 @@ export function addedDay(iso, now = new Date()) {
   const daysAgo = Math.round((day(now) - day(at)) / 86_400_000);
   if (daysAgo === 0) return 'Today';
   if (daysAgo === 1) return 'Yesterday';
-  const sameYear = at.getFullYear() === now.getFullYear();
-  return at.toLocaleDateString('en-GB', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  return dayOf(iso, undefined, at.getFullYear() !== now.getFullYear());
 }
 
-/** "Added today", "Added yesterday", "Added 3 Sept". */
+/** "Added today", "Added yesterday", "Added 3 Sep". */
 export function addedWords(iso, now = new Date()) {
   const day = addedDay(iso, now);
   if (day === '') return '';
@@ -149,7 +150,7 @@ export const leadDraft = (lead) => ({
 export function leadProblem(draft) {
   if (draft.fullName.trim() === '') return "Add the person's name.";
   if (draft.email.trim() === '' && draft.phone.trim() === '') return 'Add an email address or a phone number, so you can reach them.';
-  if (draft.source === '') return 'Choose where they heard of you.';
+  if (draft.source === '') return 'Choose a source.';
   return null;
 }
 
@@ -195,9 +196,9 @@ export const MAY_EMAIL_HINT = "Tick only if they said yes. They're due 3 follow-
 /** What Joined did, in one sentence. */
 export function joinedWords(outcome, name, words) {
   if (outcome === 'added') return `${name} is on your list of ${words.people} now.`;
-  if (outcome === 'restored') return `${name}'s record is back on your list of ${words.people}.`;
+  if (outcome === 'restored') return `${name} is back on your list of ${words.people}.`;
   if (outcome === 'already_joined') return `${name} was already on your list.`;
-  return `${name} is on your list of ${words.people}, as the record that was already there.`;
+  return `${name} is on your list of ${words.people} already, so nobody was added twice.`;
 }
 
 /** One record to choose from: its name (or "No name") and how to reach it. */
@@ -211,11 +212,11 @@ export function candidateLine(candidate) {
 // on in Settings, the app sends them instead, for up to 100 new leads a month; the
 // server says which lead's next one is whose (`followUp.by`).
 
-/** "Tue 30 Sept", for a YYYY-MM-DD day of the gym's. */
+/** "Tue 30 Sep", for a YYYY-MM-DD day of the gym's. */
 export function dueDayWords(day) {
   const at = new Date(`${day}T12:00:00Z`);
   if (Number.isNaN(at.getTime())) return '';
-  return at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return dayLabel(day);
 }
 
 /** Where the gym is, for the end of each email: its postal address, else its city. */
@@ -234,7 +235,7 @@ export function followUpEmail(step, lead, gym) {
   return { subject: letter.subject, body, href };
 }
 
-/** ", the last today", ", the last yesterday", ", the last on 3 Sept". */
+/** ", the last today", ", the last yesterday", ", the last on 3 Sep". */
 function lastSentWords(iso, now) {
   if (iso === null) return '';
   const day = addedDay(iso, now);
@@ -244,7 +245,7 @@ function lastSentWords(iso, now) {
 
 /** Under a follow-up the app will send: when, and where replies go. The screen puts a
  *  button to that box in Settings under it (`notePlace`), for whoever may open it. */
-export const SENT_FOR_YOU_NOTE = 'Sent for you from 8 in the morning, by your clock. Replies go to your reply address.';
+export const SENT_FOR_YOU_NOTE = 'Sent for you from 8 in the morning, your time. Replies go to your reply address.';
 
 /** Under one the app is waiting to send. */
 export const WAITING_FOR_YOU_NOTE = "We'll keep trying. If it can't go within a week, it comes back to you here.";
@@ -375,7 +376,7 @@ export function enquiryLines(enquiry) {
   const contact = [enquiry.email, enquiry.phone].filter(Boolean).join(' · ');
   const said = [];
   if (enquiry.ask) said.push(enquiry.ask.kind === 'trial' ? `Asked for a trial: ${enquiry.ask.name}` : `Asked to join: ${enquiry.ask.name}`);
-  if (enquiry.source) said.push(`Heard of you from: ${sourceWord(enquiry.source)}`);
+  if (enquiry.source) said.push(`Source: ${sourceWord(enquiry.source)}`);
   if (enquiry.mayEmail) said.push('Happy to hear from you by email');
   return {
     when: addedDay(enquiry.createdAt),

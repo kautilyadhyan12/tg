@@ -220,7 +220,7 @@ export interface LinkedPaper<R> {
   tax: HeldTaxDetails;
 }
 /** The papers a receipt names: for a refund, the sale or the payment it gives back for; for a sale or a payment, each
- *  refund noted on it, by its number. */
+ *  refund recorded on it, by its number. */
 export interface ReceiptLinks {
   original?: LinkedPaper<SaleReceiptRow | PaymentReceiptRow> | null;
   refunds?: ReadonlyMap<number, LinkedPaper<RefundReceiptRow>>;
@@ -256,7 +256,7 @@ export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: st
     return { ...rest, by: null, gym: head(document), document, paper: labelOf(row), forDocument, forPaper: labelOf({ series: forSeries, paperNumber: forPaperNumber }), taxes: named ? rest.taxes : [] };
   }
   const document = receiptDocument(row, tax, where);
-  // A refund noted on this paper is called what its own paper is: named from its own row.
+  // A refund recorded on this paper is called what its own paper is: named from its own row.
   const refundDocument = (noted: Run & { number: number }): PaperDocument => {
     const linked = links.refunds?.get(noted.number);
     return linked === undefined ? byRun(noted.series) : backName(linked, document);
@@ -286,7 +286,7 @@ export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: st
 type NotedForPhone<T> = Omit<T, "document" | "paper">;
 /** `T` with `K` free to be taken off. */
 type Less<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
-/** A refund noted on a paper, as the phone knows it. */
+/** A refund recorded on a paper, as the phone knows it. */
 function notedForPhone<T extends { document: PaperDocument; paper: string | null }>(noted: T): NotedForPhone<T> {
   const left: Less<T, "document" | "paper"> = { ...noted };
   delete left.document;

@@ -9,7 +9,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, legalDayText } from '@app/shared';
+import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE } from '@app/shared';
+import { writtenDay } from '../../utils/dayAndTime';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -75,7 +76,7 @@ describe('the tick', () => {
     fireEvent.click(within(tick).getByRole('button', { name: 'Data Processing Agreement' }));
     const reading = screen.getByTestId('terms-tick-read');
     expect(within(reading).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
-    expect(within(reading).getByText(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`)).toBeTruthy();
+    expect(within(reading).getByText(`Version ${DPA.version} · Last updated ${writtenDay(DPA.updatedOn)}`)).toBeTruthy();
     expect(within(reading).queryByRole('button', { name: /^Agree|^Accept/ })).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(within(reading).getAllByRole('button', { name: 'Close' }).at(-1));
@@ -136,7 +137,7 @@ describe('the console: an owner, a co-owner included', () => {
     orgService.getBusinessTerms.mockResolvedValue(later);
     inRouter(<BusinessTermsLine org={ORG()} />);
     expect((await screen.findByTestId('business-terms-line')).textContent).toContain(
-      "KWAZO's Data Processing Agreement has changed. The new version takes effect for Iron House on 10 January 2099.",
+      "KWAZO's Data Processing Agreement has changed. The new version takes effect for Iron House on 10 Jan 2099.",
     );
   });
 
@@ -161,9 +162,9 @@ describe("Settings' section", () => {
     const report = vi.fn();
     inSettings(ORG(), report);
     const lines = await screen.findByTestId('business-terms-lines');
-    expect(within(lines).getAllByText('Accepted by Kd Baruah on 4 December 2026.')).toHaveLength(2);
+    expect(within(lines).getAllByText('Accepted by Kd Baruah on 4 Dec 2026.')).toHaveLength(2);
     expect(within(lines).getAllByText('Accepted')).toHaveLength(2);
-    expect(within(lines).getAllByText(`Version ${BT.version} · Last updated ${legalDayText(BT.updatedOn)}`).length).toBeGreaterThan(0);
+    expect(within(lines).getAllByText(`Version ${BT.version} · Last updated ${writtenDay(BT.updatedOn)}`).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('business-terms-accept')).toBeNull();
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('kwazo-business-terms', 'main', { line: 'Accepted', attention: false, unsaved: false }));
 
@@ -188,8 +189,8 @@ describe("Settings' section", () => {
     const lines = await screen.findByTestId('business-terms-lines');
     expect(within(lines).getAllByText('New version')).toHaveLength(2);
     // Each document's own waiting version (the Business Terms' and the Data Processing Agreement's move apart).
-    for (const doc of [BT, DPA]) expect(lines.textContent).toContain(`Version 0 accepted by Kd Baruah on 4 December 2026. Version ${doc.version} is waiting to be accepted.`);
-    expect(within(screen.getByTestId('business-doc-dataAgreement')).getByText(/^Version \S+ · Last updated /).textContent).toBe(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`);
+    for (const doc of [BT, DPA]) expect(lines.textContent).toContain(`Version 0 accepted by Kd Baruah on 4 Dec 2026. Version ${doc.version} is waiting to be accepted.`);
+    expect(within(screen.getByTestId('business-doc-dataAgreement')).getByText(/^Version \S+ · Last updated /).textContent).toBe(`Version ${DPA.version} · Last updated ${writtenDay(DPA.updatedOn)}`);
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('kwazo-business-terms', 'main', { line: 'Waiting to be accepted', attention: false, unsaved: false }));
 
     const box = within(screen.getByTestId('business-terms-accept'));

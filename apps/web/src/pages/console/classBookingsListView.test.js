@@ -104,7 +104,7 @@ describe('a late cancel or no-show fee on the list (18h-i)', () => {
     // Marked Came while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): never a word
     // that names only one of the three.
     expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'held' } }, 'GBP')).toBe(
-      'No-show fee £8.00 · comes off by itself if the payment being taken now does not go through',
+      'No-show fee £8.00 · comes off automatically if the payment being taken now does not go through',
     );
     expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'check' } }, 'GBP')).toBe(
       'No-show fee £8.00 · may have been paid: check Square, then waive it on their page',

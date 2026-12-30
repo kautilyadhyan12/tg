@@ -192,7 +192,7 @@ describe('opening and using it', () => {
     expect(JSON.parse(window.localStorage.getItem(RECENT_KEY))).toEqual({ 'iron-house': ['setting:openingHours'] });
     startSearch();
     expect(screen.getByText('Recent')).toBeTruthy();
-    expect(lineTitles()[0]).toBe("When we're open");
+    expect(lineTitles()[0]).toBe("Opening hours");
   });
 
   it('Esc closes it, and Back closes it', async () => {

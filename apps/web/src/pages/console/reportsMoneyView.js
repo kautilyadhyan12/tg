@@ -103,14 +103,14 @@ export function moneyTiles(report, words, orgSlug) {
       key: 'recurring',
       label: 'Monthly recurring revenue',
       value: report.recurring.memberships === 0 ? null : moneyText(report.recurring.monthlyMinor, cur),
-      line: report.recurring.memberships === 0 ? 'No repeating membership is in use today.' : null,
+      line: report.recurring.memberships === 0 ? 'No recurring membership is in use today.' : null,
       note:
         report.recurring.memberships === 0
           ? null
           : report.recurring.memberships === 1
-            ? '1 repeating membership'
-            : `${count(report.recurring.memberships)} repeating memberships`,
-      how: 'What your repeating memberships bring in each month: the price of every repeating membership in use today, as one month. A yearly price is divided by 12, and a weekly price is counted as 52 weeks a year. Memberships that are frozen, cancelled, ended, free or not started yet are not counted.',
+            ? '1 recurring membership'
+            : `${count(report.recurring.memberships)} recurring memberships`,
+      how: 'What your recurring memberships bring in each month: the price of every recurring membership in use today, as one month. A yearly price is divided by 12, and a weekly price is counted as 52 weeks a year. Memberships that are frozen, cancelled, ended, free or not started yet are not counted.',
       links: [],
     },
     {
@@ -138,7 +138,7 @@ export function moneyTiles(report, words, orgSlug) {
         refunded && !sold
           ? `${span}: ${moneyText(report.inPeriod.paidMinor, cur)} paid, ${moneyText(report.inPeriod.refundedMinor, cur)} refunded · ${soFar}`
           : `${span} · ${soFar}`,
-      how: `Membership payments and product sales your staff recorded from ${dayText(paidFrom)} to today, less refunds noted in those days. A payment, sale or refund that was voided is not counted. ${earlierDays(report.period, report.yearEarlier)}`,
+      how: `Membership payments and product sales your staff recorded from ${dayText(paidFrom)} to today, less refunds recorded in those days. A payment, sale or refund that was voided is not counted. ${earlierDays(report.period, report.yearEarlier)}`,
       links: [],
     },
     {
@@ -149,8 +149,8 @@ export function moneyTiles(report, words, orgSlug) {
       note: [owedMinor === 0 ? null : `${owingPeople(report.owed, words)} · ${overdueText}`, listOnlyText].filter((part) => part !== null).join(' · ') || null,
       how: `Bills that have fallen due and are not fully paid, less what has been paid on them. A bill is overdue ${overdueWhen}; you set this in Memberships, under Billing rules. Voided bills are not counted. A new month's bill appears within the hour after the month begins.`,
       links: [
-        ...(report.owed.people + listOnly > 0 ? [{ to: `${base}/members?show=${PAYMENT_DUE_SHOW}`, button: 'See who' }] : []),
-        ...(report.owed.pastPeople > 0 ? [{ to: `${base}/members?show=${PAST_PAYMENT_DUE_SHOW}`, button: `See past ${words.people}` }] : []),
+        ...(report.owed.people + listOnly > 0 ? [{ to: `${base}/members?show=${PAYMENT_DUE_SHOW}`, button: 'View list' }] : []),
+        ...(report.owed.pastPeople > 0 ? [{ to: `${base}/members?show=${PAST_PAYMENT_DUE_SHOW}`, button: `View past ${words.people}` }] : []),
       ],
     },
     {

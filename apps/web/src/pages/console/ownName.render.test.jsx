@@ -62,7 +62,7 @@ const open = (path) =>
 const nameBox = (within_ = screen) => within_.getByRole('textbox', { name: /^Your name/ });
 const type = (box, value) => fireEvent.change(box, { target: { value } });
 
-describe('an owner types their name in Create your organisation', () => {
+describe('an owner types their name in Create your business', () => {
   const fillTheRest = async () => {
     type(screen.getByLabelText('Gym name'), 'Core Gym');
     type(screen.getByLabelText('City'), 'Toronto');

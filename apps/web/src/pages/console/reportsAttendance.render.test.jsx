@@ -118,7 +118,7 @@ describe('the attendance figures', () => {
     expect(svc.attendance).toHaveBeenCalledWith('g1', '12m');
     expect(['visits', 'per-member', 'busiest', 'fill', 'no-shows'].map((k) => tile(k).textContent)).toEqual([
       'Visits85 people · 31 Aug to 10 Oct 2026 · this week, so far: 6',
-      'Visits a member a week0.42 of the 3 members on your list since 31 Aug came · 31 Aug to 4 Oct 2026',
+      'Visits per member per week0.42 of the 3 members on your list since 31 Aug came · 31 Aug to 4 Oct 2026',
       'Busiest timeMon 18:005 visits · 31 Aug to 10 Oct 2026',
       'How full classes are41.7%5 of 12 places booked · 2 classes',
       'No-shows33.3%2 no-shows of 6 places marked · 2 not marked yet',
@@ -149,10 +149,10 @@ describe('the attendance figures', () => {
     open();
     await screen.findByTestId('tile-visits');
     const hows = {
-      'Visits a member a week':
+      'Visits per member per week':
         'The 6 visits that the 3 members on your list since 31 Aug 2026 made in the last 5 full weeks (31 Aug to 4 Oct 2026), shared between them and the 5 weeks. Anyone added since, and anyone you have removed, is not counted.',
       'Busiest time':
-        'Check-ins from 31 Aug 2026 to today, counted by weekday and hour on your clock. 1 visit staff added on a later day has no time and is left out.',
+        'Check-ins from 31 Aug 2026 to today, counted by weekday and hour in your gym\'s time zone. 1 visit staff added on a later day has no time and is left out.',
       'No-shows':
         'Places marked No-show, out of the places marked Came or No-show, in classes that started since 1 Nov 2025 (the last 12 months). A place nobody marked is left out.',
     };
@@ -273,7 +273,7 @@ describe('what a gym has not done yet is never a zero', () => {
     await screen.findByTestId('tile-visits');
     // Each box in its own words.
     expect(tile('per-member').textContent).toBe(
-      'Visits a member a weekNot enough data yet. Visits a member are shared over 2 full weeks of check-ins or more, Monday to Sunday; you have 1 so far.',
+      'Visits per member per weekNot enough data yet. Visits per member are shared over 2 full weeks of check-ins or more, Monday to Sunday; you have 1 so far.',
     );
     expect(tile('busiest').textContent).toBe(
       'Busiest timeNot enough data yet. The busiest time is picked once every weekday has been counted twice: 2 full weeks of check-ins; you have 1 so far.',
@@ -337,7 +337,7 @@ describe('what a gym has not done yet is never a zero', () => {
     open();
     await screen.findByTestId('tile-per-member');
     expect(tile('per-member').textContent).toBe(
-      'Visits a member a weekNobody on your member list today was on it by 31 Aug 2026, when the weeks counted here began.',
+      'Visits per member per weekNobody on your member list today was on it by 31 Aug 2026, when the weeks counted here began.',
     );
   });
 

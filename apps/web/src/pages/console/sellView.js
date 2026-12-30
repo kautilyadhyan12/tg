@@ -24,6 +24,7 @@ import {
   taxNameForCountry,
   SALES_TAX_PCM_MAX,
   taxRateToPcm,
+  currencyName,
 } from '@app/shared';
 import { sentTime } from './memberListPeople';
 import { shortDay, voidedLine } from './memberBillsView';
@@ -212,7 +213,7 @@ export function saleSummary(product, quantity, tax, discount = null) {
 
 /** Said of a product still priced in the money the gym used before it changed country. */
 export function productCurrencyLine(product, currency) {
-  return `${product.name} is priced in ${product.currency}, and you now sell in ${currency}. Open ${product.name} under Products and save its price in ${currency}.`;
+  return `${product.name} is priced in ${currencyName(product.currency)}, and you now sell in ${currencyName(currency)}. Open ${product.name} under Products and save its price in ${currencyName(currency)}.`;
 }
 
 /** Why the Take payment button is off, or null where it can be pressed. */
@@ -354,7 +355,7 @@ export function takingsWords(page, key = 'all') {
   }
   if (totals.count === 0 && totals.payments === 0) {
     if (totals.otherCurrency > 0) return `${past ? `Revenue on ${shortDay(page.day)}` : 'Revenue today'}: ${money(0)}.`;
-    return past ? `Nothing was taken on ${shortDay(page.day)}.` : 'Nothing taken yet today.';
+    return past ? `No sales on ${shortDay(page.day)}.` : 'No sales yet today.';
   }
   const what = [];
   if (totals.count > 0) what.push(count(totals.count, 'sale', 'sales'));
@@ -376,7 +377,7 @@ export function takingsNotes(page, key = 'all') {
   const that = past ? 'that day' : 'today';
   if (totals.taxMinor > 0) notes.push(`${money(totals.taxMinor)} of the product sales is tax.`);
   if (totals.discountMinor > 0) notes.push(`Discounts took ${money(totals.discountMinor)} off ${past ? "that day's" : "today's"} product sales. The total above is what was paid.`);
-  if (totals.refundedMinor > 0) notes.push(`Refunds noted ${that}: ${money(totals.refundedMinor)}. They are not taken off the total above.`);
+  if (totals.refundedMinor > 0) notes.push(`Refunds recorded ${that}: ${money(totals.refundedMinor)}. They are not taken off the total above.`);
   if (totals.otherCurrency > 0) {
     notes.push(
       `${count(totals.otherCurrency, `sale or payment ${that} was`, `sales or payments ${that} were`)} taken in another currency. ${totals.otherCurrency === 1 ? 'It is' : 'They are'} listed below and not added to the total above.`,
@@ -417,7 +418,7 @@ export function dayRevenue(page, country = null) {
     title: past ? `Revenue on ${shortDay(day)}` : 'Revenue today',
     day: weekdayDay(day),
     total: money(totals.totalMinor),
-    from: nothing ? (totals.otherCurrency > 0 ? null : past ? `Nothing was taken on ${shortDay(day, false)}.` : 'Nothing taken yet today.') : `From ${listed(what)}`,
+    from: nothing ? (totals.otherCurrency > 0 ? null : past ? `No sales on ${shortDay(day, false)}.` : 'No sales yet today.') : `From ${listed(what)}`,
     methods: nothing && totals.otherCurrency === 0 ? [] : methods,
   };
 }
@@ -651,7 +652,7 @@ export function restoredWords(product, page) {
 /** One product in the Products list. */
 export function productRow(product, tax, currency) {
   const facts = [formatMinor(product.priceMinor, product.currency)];
-  if (typeof currency === 'string' && product.currency !== currency) facts.push(`priced in ${product.currency}: save its price in ${currency} to sell it`);
+  if (typeof currency === 'string' && product.currency !== currency) facts.push(`priced in ${currencyName(product.currency)}: save its price in ${currencyName(currency)} to sell it`);
   const rates = productRates(tax, product);
   if (tax.rates.length > 0) facts.push(rates.length === 0 ? 'no tax' : tax.included ? `${ratesLabel(rates)} included` : `plus ${ratesLabel(rates)}`);
   facts.push(product.stock === null ? 'stock not counted' : product.stock === 0 ? 'out of stock' : `${String(product.stock)} in stock`);

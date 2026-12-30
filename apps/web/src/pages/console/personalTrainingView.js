@@ -31,8 +31,8 @@ export function ptIntroManager(orgType) {
 export const PT_INTRO_OWN = 'One-to-one sessions. Set when you are available; the sessions booked with you appear below.';
 
 /** Said once beside the hours: they are set once, and the timetable is already counted. */
-export const hoursRepeat = (orgType) => `These hours repeat every week. A class ${aCoach(orgType)} coaches is taken off their available times by itself.`;
-export const HOURS_REPEAT_OWN = 'These hours repeat every week. A class you coach is taken off your available times by itself.';
+export const hoursRepeat = (orgType) => `These hours repeat every week. A class ${aCoach(orgType)} coaches is taken off their available times automatically.`;
+export const HOURS_REPEAT_OWN = 'These hours repeat every week. A class you coach is taken off your available times automatically.';
 
 /** EVERY STEP TO A FIRST SESSION, each with a tick once it is done and a button that opens
  *  the place it is done in (ROADMAP 23d). For whoever runs the timetable.
@@ -77,8 +77,8 @@ export function setupSteps(list, { orgSlug, privileges, orgType } = {}) {
             title: 'Sell a membership or pack that includes personal training',
             line:
               membershipsTo === null
-                ? 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. A session is booked on it.'
-                : 'On Memberships, tick "Includes personal training" on a membership or pack you sell. A session is booked on it.',
+                ? 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.'
+                : 'On Memberships, tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.',
             action: membershipsTo === null ? null : { label: 'Open Memberships', to: membershipsTo },
           },
           {
@@ -349,7 +349,7 @@ const FEE_STATE_WORDS = {
   refund_pending: 'Refund pending',
   refunded: 'Refunded',
   waived: 'Waived',
-  held: 'Comes off by itself if the payment being taken now does not go through',
+  held: 'Comes off automatically if the payment being taken now does not go through',
   check: 'May have been paid: check Square, then waive it on their page',
 };
 
@@ -370,7 +370,7 @@ function heldFeeNote(appointment, currency) {
   if (typeof currency !== 'string' || (state !== 'held' && state !== 'check')) return null;
   const amount = formatMinor(appointment.fee.amountMinor, currency);
   return state === 'held'
-    ? `Their ${amount} no-show fee comes off by itself if the payment being taken now does not go through.`
+    ? `Their ${amount} no-show fee comes off automatically if the payment being taken now does not go through.`
     : `Their ${amount} no-show fee may have been paid. Check Square, then waive it on their page.`;
 }
 
@@ -421,9 +421,9 @@ export function canGoLater(week) {
   return week.to < week.lastDay;
 }
 
-/** How far ahead the page goes, said under the week: "Sessions can be booked up to Tue 1 Dec." */
+/** How far ahead the page goes, said under the week: "Staff can book sessions up to Tue 1 Dec." */
 export function bookableUntil(week) {
-  return `Sessions can be booked up to ${dayLabel(week.lastDay)}.`;
+  return `Staff can book sessions up to ${dayLabel(week.lastDay)}.`;
 }
 
 /** A class the trainer coaches, as their day lists it: "10:15 – 11:00 · Spin". */
@@ -570,7 +570,7 @@ export function timeOffAsked(err) {
   return parsed.success && parsed.data.sessions.count + parsed.data.classes.count > 0 ? parsed.data : null;
 }
 
-/** How many of each the box lists before "See all". */
+/** How many of each the box lists before "View all". */
 export const TIME_OFF_BOX_FIRST = 3;
 
 const counted = (n, one, many) => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en')} ${many}`);
@@ -626,8 +626,9 @@ export function dayHeading(localDate, today) {
 
 /** Why a trainer's week shows no free times at all, or null when that needs no words. */
 export function noTimesNote(week, trainer) {
-  if (week.sessionMinutes === null) return `${trainerName(trainer)} has no hours yet. Set their hours to book sessions.`;
-  if (!week.offers) return `${trainerName(trainer)} isn't taking sessions. Their booked sessions are still shown.`;
+  const own = trainer?.mine === true;
+  if (week.sessionMinutes === null) return own ? 'You have no hours yet. Set your hours to book sessions.' : `${trainerName(trainer)} has no hours yet. Set their hours to book sessions.`;
+  if (!week.offers) return own ? "You aren't taking sessions. Your booked sessions are still shown." : `${trainerName(trainer)} isn't taking sessions. Their booked sessions are still shown.`;
   return null;
 }
 

@@ -263,7 +263,7 @@ describe('the Overview', () => {
   it('counts a studio’s people as clients and hands the code to clients', async () => {
     overviewAs('studio');
     // The roster link's own heading — `memberCountLine` with the owner's seat.
-    expect(await screen.findByText('1 client (you)')).toBeTruthy();
+    expect(await screen.findByText('1 client in the app (you)')).toBeTruthy();
     expect(
       await screen.findByText(/Give this code to your clients\. They enter it in the app to join your studio\./i),
     ).toBeTruthy();
@@ -271,7 +271,7 @@ describe('the Overview', () => {
 
   it('says members and gym to a gym — the control', async () => {
     overviewAs('gym');
-    expect(await screen.findByText('1 member (you)')).toBeTruthy();
+    expect(await screen.findByText('1 member in the app (you)')).toBeTruthy();
     expect(
       await screen.findByText(/Give this code to your members\. They enter it in the app to join your gym\./i),
     ).toBeTruthy();

@@ -90,7 +90,7 @@ export function MemberTagsSelected({ gymId, selection, picked, gymTags, onSelect
       setDone(res.data.done);
       onDone(res.data);
     } catch (err) {
-      refused(err, action === 'add' ? "We couldn't add that tag. Please try again." : "We couldn't take that tag off. Please try again.");
+      refused(err, action === 'add' ? "We couldn't add that tag. Please try again." : "We couldn't remove that tag. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -127,11 +127,11 @@ export function MemberTagsSelected({ gymId, selection, picked, gymTags, onSelect
             Add a tag
           </Choice>
           <Choice pressed={action === 'remove'} onClick={() => setAction('remove')} testId="tags-remove">
-            Take a tag off
+            Remove a tag
           </Choice>
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="c-s14 c-w6 c-t2">{action === 'add' ? 'Which tag?' : 'Which tag comes off?'}</span>
+          <span className="c-s14 c-w6 c-t2">{action === 'add' ? 'Which tag?' : 'Which tag do you want to remove?'}</span>
           {tags.length > 0 ? (
             <div className="flex flex-wrap gap-2" data-testid="tags-pick">
               {tags.map((one) => (

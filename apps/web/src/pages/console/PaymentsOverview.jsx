@@ -226,7 +226,7 @@ export default function PaymentsOverview({ openSquare = goTo }) {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -241,9 +241,9 @@ export default function PaymentsOverview({ openSquare = goTo }) {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -339,7 +339,7 @@ export default function PaymentsOverview({ openSquare = goTo }) {
                 <span className="c-s14 c-t3">Today</span>
               </div>
               <div className="flex flex-col gap-4 pt-1">
-                {ways.length === 0 ? <p className="c-s14 c-t2">Nothing taken yet today.</p> : null}
+                {ways.length === 0 ? <p className="c-s14 c-t2">No payments yet today.</p> : null}
                 {ways.map((way) => (
                   <div key={way.key} className="flex flex-col gap-1.5" data-testid="pay-method">
                     <span className="flex items-baseline justify-between gap-3">

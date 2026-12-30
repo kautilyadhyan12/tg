@@ -127,7 +127,7 @@ function Badge({ icon: Icon, tone, size = 32 }) {
   );
 }
 
-/** One of Review's big numbers, with See who under it: "3 new members", "35 already on your
+/** One of Review's big numbers, with View list under it: "3 new members", "35 already on your
  *  list" (Kd, 2026-09-29: "should show beside … 35 members already in your list and if
  *  clicked … can see who these people are"). */
 function BigCount({ n, label, open, onToggle, testId }) {
@@ -136,7 +136,7 @@ function BigCount({ n, label, open, onToggle, testId }) {
       <div className="c-big c-t1">{count(n)}</div>
       <div className="c-s15 c-t2 mt-1">{label}</div>
       <button type="button" onClick={onToggle} className={`${LINK} mt-1`}>
-        {open ? 'Hide' : 'See who'}
+        {open ? 'Hide' : 'View list'}
       </button>
     </div>
   );
@@ -231,16 +231,16 @@ function NumberMoves({ numbers }) {
   );
 }
 
-function Names({ page, note, onMore, onRetry }) {
+function Names({ page, timeZone, note, onMore, onRetry }) {
   if (page === undefined) return null;
-  const today = gymToday();
+  const today = gymToday(timeZone);
   return (
     <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--raise)' }}>
       {note ? <div className="px-4 pt-3 c-s13 c-t2">{note}</div> : null}
       <ul className="py-1 max-h-[360px] overflow-y-auto">
         {page.people.map((p, i) => {
           // Somebody the file leaves out is shown as the list knows them today.
-          const gone = p.onList === null ? null : goneWords(p, today);
+          const gone = p.onList === null ? null : goneWords(p, today, timeZone);
           const status =
             gone !== null ? null : p.wasStatus !== null && p.status !== null && p.wasStatus !== p.status ? `${p.wasStatus} → ${p.status}` : p.status;
           return (
@@ -315,10 +315,10 @@ export function Tick({ checked, onChange, children }) {
 /** The tiles side by side; four go two by two on a phone. */
 const TILE_COLUMNS = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-4' };
 
-/** How many names show before "and N more · See all". */
+/** How many names show before "and N more · View all". */
 const NAMES_FIRST = 3;
 
-/** "Olivia Bennett, Noah Patel, Leo Walker and 4 more · See all". */
+/** "Olivia Bennett, Noah Patel, Leo Walker and 4 more · View all". */
 function SomeNames({ names, total }) {
   const [all, setAll] = useState(false);
   const shown = all ? names : names.slice(0, NAMES_FIRST);
@@ -331,7 +331,7 @@ function SomeNames({ names, total }) {
         <>
           {' · '}
           <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-link c-s14 c-w6">
-            See all
+            View all
           </button>
         </>
       ) : null}
@@ -1036,6 +1036,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     const toggleHand = () => setOpenGroup((open) => (open === 'hand' ? null : 'hand'));
     const namesFor = (group) => (
       <Names
+        timeZone={gym?.timezone}
         page={pages[group]}
         note={groupNote(preview, group, words)}
         onMore={() => loadPage(preview.uploadId, group, pages[group].cursor)}
@@ -1093,7 +1094,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
             <div className="c-s14 c-t2 mt-1">{count(summary.unchanged)} already on your list</div>
             {summary.unchanged > 0 ? (
               <button type="button" onClick={() => toggleGroup('unchanged')} className={`${LINK} mt-1`}>
-                {openGroup === 'unchanged' ? 'Hide' : 'See who'}
+                {openGroup === 'unchanged' ? 'Hide' : 'View list'}
               </button>
             ) : null}
           </div>
@@ -1142,6 +1143,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
             </div>
             <MemberListMissing
               people={handGroup}
+              timeZone={gym?.timezone}
               ticked={kept}
               onTicked={setKept}
               tickLabel={(name) => `${name} stays on your list`}
@@ -1186,7 +1188,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
             {!marking ? (
               wholeList ? namesFor(missing.group) : null
             ) : markSet !== null ? (
-              <MemberListMissing people={fileGroup} ticked={left} onTicked={setLeft} tickLabel={(name) => `${name} has left`} disabled={busy !== null || readOnly} />
+              <MemberListMissing people={fileGroup} timeZone={gym?.timezone} ticked={left} onTicked={setLeft} tickLabel={(name) => `${name} has left`} disabled={busy !== null || readOnly} />
             ) : missingSet === 'error' ? (
               <div role="alert" className="c-banner-danger rounded-xl px-4 py-3 c-s14 c-w5 flex items-center justify-between gap-3">
                 We couldn&apos;t load the names.
@@ -1261,7 +1263,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                     : `${count(importedColumnCount(preview.columns, mapping))} of ${count(preview.columns.length)} columns matched`
               }
               sub={preview.needsMapping ? 'Pick which column is which' : null}
-              action={columnsOpen ? 'Hide columns' : 'See columns'}
+              action={columnsOpen ? 'Hide columns' : 'View columns'}
               onAction={() => setColumnsOpen((o) => !o)}
               below={
                 columnsOpen ? (
@@ -1367,7 +1369,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 tone="amber"
                 title={numbersMovedTitle(preview.numbers)}
                 sub="Your file gives their numbers to other people"
-                action={why === 'numbers' ? 'Hide' : 'See which'}
+                action={why === 'numbers' ? 'Hide' : 'View list'}
                 onAction={() => setWhy((open) => (open === 'numbers' ? null : 'numbers'))}
                 detail={why === 'numbers' ? <NumberMoves numbers={preview.numbers} /> : null}
                 testId="numbers-moved"
@@ -1384,7 +1386,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                   icon={AlertTriangle}
                   tone="amber"
                   title={warningTitle(w)}
-                  action={why === w.code ? 'Hide' : listed ? 'See which' : 'Why?'}
+                  action={why === w.code ? 'Hide' : listed ? 'View list' : 'Why?'}
                   onAction={() => setWhy((open) => (open === w.code ? null : w.code))}
                   detail={
                     why !== w.code ? null : listed ? (
@@ -1405,7 +1407,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 icon={AlertTriangle}
                 tone="plain"
                 title={skippedTitle(skipped)}
-                action={why === 'skipped' ? 'Hide' : 'See which'}
+                action={why === 'skipped' ? 'Hide' : 'View list'}
                 onAction={() => setWhy((open) => (open === 'skipped' ? null : 'skipped'))}
                 detail={
                   why === 'skipped' ? (

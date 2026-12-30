@@ -67,8 +67,8 @@ function DetailsForm({ draft, setDraft, disabled }) {
         </label>
       </div>
       <div className="c-field">
-        <span className="c-label">Heard of you from</span>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Heard of you from">
+        <span className="c-label">Source</span>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Source">
           {SOURCE_CHOICES.map((s) => (
             <Choice key={s.key} pressed={draft.source === s.key} disabled={disabled} onClick={() => setDraft((d) => ({ ...d, source: s.key }))}>
               {s.label}
@@ -243,7 +243,7 @@ function ChooseRecord({ name, choice, busy, onPick, onNew, onCancel, words }) {
         <button type="button" disabled={busy} onClick={onNew} className="c-btn c-btn-sm c-btn-soft">
           {`Add ${name} as someone new`}
         </button>
-        <button type="button" disabled={busy} onClick={onCancel} aria-label="Cancel choosing a record" className="c-btn c-btn-sm c-btn-s">
+        <button type="button" disabled={busy} onClick={onCancel} aria-label="Cancel choosing a person" className="c-btn c-btn-sm c-btn-s">
           Cancel
         </button>
       </div>
@@ -672,8 +672,8 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
                 {lead.onList
                   ? `On your list of ${words.people}.`
                   : lead.entryId !== null
-                    ? `Their record was taken off your list of ${words.people}.`
-                    : `Their record has since been deleted from your list.`}
+                    ? `They were moved off your list of ${words.people}.`
+                    : `They have since been deleted from your list.`}
               </span>
               <Link
                 to={`/console/${orgSlug}/members`}

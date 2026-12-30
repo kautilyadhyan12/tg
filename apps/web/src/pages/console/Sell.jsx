@@ -212,9 +212,9 @@ function BasketLine({ row, offered, disabled, onQuantity, onDiscount, onRemove, 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="c-line-count flex items-center gap-2">
           <span className="c-label" aria-hidden="true">
-            How many
+            Quantity
           </span>
-          <CountInput label="How many" min={1} max={quantityMax(product)} value={row.quantityText} disabled={disabled} onChange={onQuantity} />
+          <CountInput label="Quantity" min={1} max={quantityMax(product)} value={row.quantityText} disabled={disabled} onChange={onQuantity} />
         </div>
         <button type="button" className="c-btn c-btn-s c-btn-sm ml-auto" disabled={disabled} aria-label={`Remove ${product.name}`} onClick={onRemove}>
           Remove
@@ -1179,7 +1179,7 @@ function Takings({ gymId, org, page, pick, onDay, between = null, locked, canOpe
 
       {between}
 
-      <section className="c-card" aria-label={onToday ? "Today's takings" : 'Takings on another day'} data-testid="takings-list">
+      <section className="c-card" aria-label={onToday ? "Today's sales" : 'Sales on another day'} data-testid="takings-list">
         <div className="flex flex-col gap-3 p-4 md:p-5">
           <div className="flex flex-col gap-1">
             <h2 className="c-h2">{heading?.title ?? '…'}</h2>
@@ -1449,7 +1449,7 @@ export default function Sell() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -1464,9 +1464,9 @@ export default function Sell() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>

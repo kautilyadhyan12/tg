@@ -164,10 +164,10 @@ function MaybeBox({ maybe, words, busy, readOnly, onOpen, onAnyway, onBack }) {
       </div>
       {maybe.again ? (
         <p className="c-s14 c-w6 c-t1 m-0" data-testid="maybe-again">
-          Another record like this was added since you looked. Check it before adding.
+          Somebody with these details was added since you looked. Check it before adding.
         </p>
       ) : null}
-      <p className="c-s14 c-t2 m-0">Open a record to check it isn&apos;t the same person. Nobody is added until you choose.</p>
+      <p className="c-s14 c-t2 m-0">Open one to check it isn&apos;t the same person. Nobody is added until you choose.</p>
       <ul className="flex flex-col gap-3 m-0 p-0 list-none">
         {maybe.people.map((m) => (
           <li key={m.entryId} className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="maybe-match">
@@ -383,7 +383,7 @@ function CompareRecords({ first, second, fields, person, keepId, onChoose, disab
 }
 
 /** What the merge leaves, before Merge is pressed: the one record, each detail marked when it
- *  comes from the other record, and what the removed record holds that is not kept, with why. */
+ *  comes from the other profile, and what the removed record holds that is not kept, with why. */
 function MergePreview({ keep, remove, fields, person }) {
   const { rows, lost, memberships } = mergePreview(keep, remove, fields, person);
   return (
@@ -397,7 +397,7 @@ function MergePreview({ keep, remove, fields, person }) {
               {row.value}
               {row.fromOther ? (
                 <span className="c-tag c-tag-plain ml-2" data-testid="from-other">
-                  from the other record
+                  from the other profile
                 </span>
               ) : null}
             </dd>
@@ -412,7 +412,7 @@ function MergePreview({ keep, remove, fields, person }) {
       {lost.length > 0 ? (
         <div className="flex flex-col gap-1.5" data-testid="merge-lost">
           <h4 className="c-s14 c-w6 m-0" style={{ color: 'var(--bad)' }}>
-            Not kept from the record removed
+            Not kept from the profile removed
           </h4>
           <ul className="flex flex-col gap-1 m-0 p-0 list-none">
             {lost.map((item) => (
@@ -817,7 +817,7 @@ export default function MemberListPerson({
       (err) => {
         if (!live || wanted.current !== entryId) return;
         setPicking(null);
-        setRefusal({ message: errorText(err, "We couldn't open the other record."), openId: null, ack: null });
+        setRefusal({ message: errorText(err, "We couldn't open the other profile."), openId: null, ack: null });
       },
     );
     return () => {
@@ -1088,7 +1088,7 @@ export default function MemberListPerson({
       setEntry(null);
       onChanged();
     } catch (err) {
-      if (wanted.current === asked) refused(err, "We couldn't delete this record.");
+      if (wanted.current === asked) refused(err, "We couldn't delete this person.");
     } finally {
       setBusy(false);
     }
@@ -1107,7 +1107,7 @@ export default function MemberListPerson({
       setKeepId(null);
       setJoinPick(res.data.entry);
     } catch (err) {
-      if (wanted.current === asked) refused(err, "We couldn't open that record.");
+      if (wanted.current === asked) refused(err, "We couldn't open that profile.");
     } finally {
       setPicking(null);
     }
@@ -1157,7 +1157,7 @@ export default function MemberListPerson({
     run(
       asked,
       () => orgService.mergeMemberListEntries(gymId, removeId, keepId, acknowledge),
-      "We couldn't join the two records.",
+      "We couldn't merge the two profiles.",
       { ack: () => sendMerge(asked, removeId, keepId, true) },
     );
 
@@ -1204,7 +1204,7 @@ export default function MemberListPerson({
     backTo(next);
   };
 
-  const title = deleted !== null ? 'Record deleted' : id === null ? `Add ${words.person}` : shown?.fullName || (shown ? 'No name' : '');
+  const title = deleted !== null ? 'Deleted' : id === null ? `Add ${words.person}` : shown?.fullName || (shown ? 'No name' : '');
 
   // ── What the panel draws ──
 
@@ -1611,7 +1611,7 @@ export default function MemberListPerson({
               <div key={m.userId} className="py-2 flex gap-3 items-start" data-testid="in-app-person">
                 <Smartphone aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: 'var(--good)' }} />
                 <div className="c-s14 c-t2 flex-1 min-w-0">
-                  <span className="c-t1 c-w5">{m.displayName}</span> · In the app since {whenWords(m.joinedAt)}
+                  <span className="c-t1 c-w5">{m.displayName}</span> · In the app since {whenWords(m.joinedAt, gym?.timezone)}
                   <span className="block c-s14 c-t3">
                     {m.visits === 1 ? '1 visit' : `${String(m.visits)} visits`}
                     {m.lastVisitOn !== null ? ` · last ${dayWords(m.lastVisitOn)}` : ''}
@@ -1763,9 +1763,9 @@ export default function MemberListPerson({
       // first, with one email; the box says why it had stopped.
       const inv = p.invitation;
       const why = inv?.removedAt
-        ? `You removed ${name} from the app on ${whenWords(inv.removedAt)}.`
+        ? `You removed ${name} from the app on ${whenWords(inv.removedAt, gym?.timezone)}.`
         : inv?.addressRemovedAt
-          ? `Someone using ${p.email} was removed from the app on ${whenWords(inv.addressRemovedAt)}, and this email goes to that address.`
+          ? `Someone using ${p.email} was removed from the app on ${whenWords(inv.addressRemovedAt, gym?.timezone)}, and this email goes to that address.`
           : `${name}'s earlier invitation was cancelled.`;
       return (
         <Ask testId="confirm-invite-again" question={`Invite ${name} again?`}>
@@ -1921,7 +1921,7 @@ export default function MemberListPerson({
             </p>
           ) : null}
           <p className="c-s14 c-t2 m-0">
-            The two records become one. Choose the one to keep at the top of its column. It keeps everything it has, and takes the other&apos;s
+            The two profiles become one. Choose the one to keep at the top of its column. It keeps everything it has, and takes the other&apos;s
             details only where its own are empty. The other is removed.
           </p>
           <CompareRecords
@@ -1974,7 +1974,7 @@ export default function MemberListPerson({
       return (
         <div className="c-inbox flex flex-col gap-3" data-testid="merge-box">
           <p className="c-inbox-t c-s16 c-w6 c-t1 m-0">Merge duplicate</p>
-          <p className="c-s14 c-t2 m-0">Opening the other record…</p>
+          <p className="c-s14 c-t2 m-0">Opening the other profile…</p>
         </div>
       );
     }
@@ -1983,12 +1983,12 @@ export default function MemberListPerson({
     return (
       <div className="c-inbox flex flex-col gap-3" data-testid="merge-box">
         <p className="c-inbox-t c-s16 c-w6 c-t1 m-0">Merge duplicate</p>
-        <p className="c-s14 c-t2 m-0">Find the other record of {p.fullName || 'this person'}. You choose which one to keep next.</p>
+        <p className="c-s14 c-t2 m-0">Find the other profile of {p.fullName || 'this person'}. You choose which one to keep next.</p>
         <label className="relative block">
           <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 c-t3" />
           <input
             type="search"
-            aria-label="Find the other record"
+            aria-label="Find the other profile"
             maxLength={MEMBER_LIST_QUERY_MAX_CHARS}
             placeholder="Name, email or phone"
             value={joinQuery}
@@ -2001,7 +2001,7 @@ export default function MemberListPerson({
             {found.error}
           </p>
         ) : null}
-        {found?.items && found.items.length === 0 ? <p className="c-s14 c-t3 m-0">No other record matches.</p> : null}
+        {found?.items && found.items.length === 0 ? <p className="c-s14 c-t3 m-0">No other profile matches.</p> : null}
         {found?.items ? (
           <ul className="flex flex-col gap-2 m-0 p-0 list-none">
             {found.items.map((r) => (
@@ -2052,7 +2052,7 @@ export default function MemberListPerson({
                     }}
                     className={PLAIN}
                   >
-                    Open that record
+                    Open that profile
                   </button>
                 ) : null}
                 {refusal.ack !== null ? (
@@ -2210,7 +2210,7 @@ export default function MemberListPerson({
             </h1>
             {inv !== null ? (
               <div className="flex flex-wrap items-center gap-2">
-                {shown.formerAt !== null ? <span className="c-tag c-tag-plain">{pastWords(shown, words.person)}</span> : null}
+                {shown.formerAt !== null ? <span className="c-tag c-tag-plain">{pastWords(shown, words.person, gym?.timezone)}</span> : null}
                 <Tag view={inv} />
                 {inv.line !== null ? <span className="c-s14 c-t2">{inv.line}</span> : null}
               </div>

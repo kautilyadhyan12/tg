@@ -6,6 +6,7 @@
 import { MEMBER_FEE_WORDS, cardName, formatMinor } from '@app/shared';
 import { billDays, feeForWords, shortDay } from './memberBillsView';
 import { cardOnFileDetail } from './cardChargeView';
+import { dayOf, timeOf } from '../../utils/dayAndTime';
 
 export { canSeeFailedPayments } from './failedPaymentsAccess';
 
@@ -59,21 +60,16 @@ function emailWords(notice) {
   }
 }
 
-/** "1:15 pm on 24 Oct", in the gym's own time. */
-export function whenWords(iso, timezone, country) {
-  const at = new Date(iso);
-  const time = new Intl.DateTimeFormat(`en-${country ?? 'US'}`, { timeZone: timezone, hour: 'numeric', minute: '2-digit' }).format(at);
-  const day = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, day: 'numeric', month: 'short' }).format(at);
-  return `${time} on ${day}`;
-}
+/** "13:15 on 24 Oct", or "1:15 PM on 24 Oct": the business's own time, on the clock it chose. */
+export const whenWords = (iso, timezone, clockFormat) => `${timeOf(iso, timezone, clockFormat)} on ${dayOf(iso, timezone, false)}`;
 
 /** What happens next, or what staff do: the one line a row's buttons act on. */
-export function nextStep(row, timezone, country) {
+export function nextStep(row, timezone, clockFormat) {
   const retry = row.retry;
   const d = row.declined;
   // Square refused it (M5): nothing was taken, and the card on file or the business's Square account is checked first.
   if (d === null && retry.kind === 'charge') return 'Check the card on file and your Square account, then try again.';
-  if (retry.kind === 'wait') return `This card can be tried again from ${whenWords(retry.from, timezone, country)} (Square recommends waiting 24 hours). Or add a new card, or take payment another way.`;
+  if (retry.kind === 'wait') return `This card can be tried again from ${whenWords(retry.from, timezone, clockFormat)} (Square recommends waiting 24 hours). Or add a new card, or take payment another way.`;
   if (retry.kind === 'no') {
     switch (retry.why) {
       case 'no_card':
@@ -97,7 +93,7 @@ export function nextStep(row, timezone, country) {
 }
 
 /** The row's facts, label and value, in the order a payments list shows them. */
-export function rowFacts(row, timezone, country) {
+export function rowFacts(row, timezone, clockFormat) {
   const d = row.declined;
   // Square refused it (M5): no bank's reason and no email to the cardholder.
   if (d === null) {
@@ -106,7 +102,7 @@ export function rowFacts(row, timezone, country) {
       { label: 'Card', value: cardName(r) },
       { label: 'Failed on', value: shortDay(r.on, false) },
       { label: 'Reason', value: "Square couldn't process the payment. No money was taken." },
-      { label: 'Next step', value: nextStep(row, timezone, country) },
+      { label: 'Next step', value: nextStep(row, timezone, clockFormat) },
     ];
   }
   const email = emailWords(d.notice);
@@ -114,7 +110,7 @@ export function rowFacts(row, timezone, country) {
     { label: 'Declined card', value: cardName(d) },
     { label: 'Declined on', value: shortDay(d.on, false) },
     { label: 'Reason', value: REASONS[d.reason] ?? REASONS.declined },
-    { label: 'Next step', value: nextStep(row, timezone, country) },
+    { label: 'Next step', value: nextStep(row, timezone, clockFormat) },
     ...(email === null ? [] : [{ label: 'Cardholder email', value: email }]),
   ];
 }

@@ -193,7 +193,7 @@ describe("the console's Challenges page", () => {
     // It opens on the commonest challenge.
     expect(picked(ABOUT)).toBe('VisitsDays a member is checked in, at your front desk or by your staff.');
     expect(within(form().getByRole('radiogroup', { name: ABOUT })).getAllByRole('radio').map((r) => r.textContent.split('Days')[0].split('One')[0].split('Anything')[0])).toEqual(['Visits', 'Workouts in the app', 'An exercise', 'Something else']);
-    expect(picked('Who counts it')).toBe("The appIt counts visits by itself. Your staff don't enter any numbers.");
+    expect(picked('Who counts it')).toBe("The appIt counts visits automatically. Your staff don't enter any numbers.");
     expect(svc.subjects).toHaveBeenCalledWith('g1');
     expect(picked('How it is won')).toBe('Most visits winsThe member with the most visits when it ends comes 1st.');
     expect(picked('Who is in it')).toContain('Everyone in the app');
@@ -371,7 +371,7 @@ describe("the console's Challenges page", () => {
       '—No name yetHidden until they add a name2 visits',
       '—Zed ZeroNothing counted yet0 visits',
     ]);
-    expect(board.getByText('Updated 12:00 pm')).toBeTruthy();
+    expect(board.getByText('Updated 12:00')).toBeTruthy();
     fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'Hide the board: October Week' }));
     expect(screen.queryByTestId('challenge-board')).toBeNull();
   });

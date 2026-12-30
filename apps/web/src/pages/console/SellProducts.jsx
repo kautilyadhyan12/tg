@@ -23,7 +23,7 @@ import {
   rateLabel,
   togetherPercent,
 } from './sellView';
-import { formatMinor, PRODUCTS_MAX, PRODUCT_STOCK_MAX } from '@app/shared';
+import { formatMinor, PRODUCTS_MAX, PRODUCT_STOCK_MAX, currencySymbol } from '@app/shared';
 
 // PRODUCTS, on the Sell page (spec Part 3 §14.3; ROADMAP 18b-i; the third look's `SellProducts`):
 // what the gym sells at the desk and the tax each charges, for staff who may change prices.
@@ -79,7 +79,7 @@ function ProductForm({ formId, gymId, country, currency, tax, onPage, draft, set
       </div>
       <div className="c-field" data-bad={problems.price ? 'true' : undefined}>
         <label className="c-label" htmlFor={`${id}-price`}>
-          {`Price in ${currency}`}
+          {`Price (${currencySymbol(currency)})`}
         </label>
         <input id={`${id}-price`} className="c-input" style={{ maxWidth: 200 }} inputMode="decimal" value={draft.price} disabled={busy} onChange={(e) => set({ price: e.target.value })} placeholder={priceExample(currency)} />
         {problems.price ? <p className="c-s14 m-0" style={BAD}>{problems.price}</p> : null}
@@ -247,7 +247,7 @@ export default function SellProducts({ gymId, country = null, page, locked, lock
       {canManage && full ? <p className="c-s14 c-t2 m-0">{TOO_MANY_PRODUCTS}</p> : null}
       {canManage && page.currency === null ? (
         <div className="flex flex-col gap-2">
-          <p className="c-s15 c-t2 m-0">Set your country before adding a product. It decides the money your prices are in.</p>
+          <p className="c-s15 c-t2 m-0">Set your country before adding a product. It decides the currency of your prices.</p>
           {countryTo !== null ? <PlaceLink to={countryTo}>Set your country</PlaceLink> : <p className="c-s14 c-t2 m-0">The owner can set the country in Settings.</p>}
         </div>
       ) : null}

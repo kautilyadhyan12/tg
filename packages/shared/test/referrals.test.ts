@@ -53,7 +53,7 @@ describe("a gift in words, for every shape a discount can have", () => {
     ["some products only", { forMemberships: false, membershipPayments: null, forProducts: true, allProducts: false }, "10% off some products"],
     ["both", { forProducts: true }, "10% off memberships and products"],
     ["both, some of each", { forProducts: true, allProducts: false, allMembershipTypes: false }, "10% off some memberships and some products"],
-    ["with an end day", { endsOn: "2026-12-31" }, "10% off their first membership payment, until 31 December 2026"],
+    ["with an end day", { endsOn: "2026-12-31" }, "10% off their first membership payment, until 31 Dec 2026"],
   ];
   it.each(cases)("%s", (_name, over, words) => {
     expect(referralGiftWords({ ...base, ...over })).toBe(words);
@@ -67,8 +67,8 @@ describe("a gift is promised only while its code can be used today", () => {
   const cases: [string, Partial<ReferralGiftTerms>, boolean, string | null][] = [
     ["in use", {}, true, null],
     ["its last day is today", { endsOn: "2026-10-15" }, true, null],
-    ["ended yesterday", { endsOn: "2026-10-14" }, false, "It ended on 14 October 2026."],
-    ["starts tomorrow", { startsOn: "2026-10-16" }, false, "It starts on 16 October 2026."],
+    ["ended yesterday", { endsOn: "2026-10-14" }, false, "It ended on 14 Oct 2026."],
+    ["starts tomorrow", { startsOn: "2026-10-16" }, false, "It starts on 16 Oct 2026."],
     ["starts today", { startsOn: "2026-10-15" }, true, null],
     ["used up", { maxUses: 3, uses: 3 }, false, "It has been used as many times as it allows."],
     ["one use left", { maxUses: 3, uses: 2 }, true, null],

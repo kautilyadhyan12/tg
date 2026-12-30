@@ -1,3 +1,4 @@
+import { currencySymbol } from '@app/shared';
 import ChargebackLines from './ChargebackLines';
 import { chargebackLines } from './chargebackView';
 import { useEffect, useState } from 'react';
@@ -88,7 +89,7 @@ export function SaleRefundBox({ gymId, country = null, sale, who, onDone, onClos
       const answer = await registerService.refundSale(gymId, sale.id, body);
       onDone(saleRefundedWords(sale, body, answer.receiptNumber));
     } catch (err) {
-      setError(errorText(err, "We couldn't note that refund. Try again."));
+      setError(errorText(err, "We couldn't record that refund. Try again."));
       setBusy(false);
     }
   };
@@ -111,7 +112,7 @@ export function SaleRefundBox({ gymId, country = null, sale, who, onDone, onClos
       <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{words.title}</p>
       <p className="c-s14 c-t2 m-0">{words.detail}</p>
       <label className="c-field">
-        <span className="c-label">{`Amount given back (${sale.currency})`}</span>
+        <span className="c-label">{`Amount given back (${currencySymbol(sale.currency)})`}</span>
         <input className="c-input" type="text" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value.slice(0, 12) }))} />
       </label>
       <PayWays label="How you gave it back" value={draft.method} onChange={(method) => setDraft((d) => ({ ...d, method }))} choices={paymentMethodsFor(country)} />
@@ -132,7 +133,7 @@ export function SaleRefundBox({ gymId, country = null, sale, who, onDone, onClos
       <div className="c-inbox-a">
         <button type="submit" className={MAIN} disabled={busy}>
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Check aria-hidden="true" className="w-4 h-4" />}
-          Note refund
+          Record refund
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onClose}>
           Cancel
@@ -190,7 +191,7 @@ function WholeCardRefundBox({ gymId, basket, lines, who, paymentsTo, onDone, onN
   );
 }
 
-/** Note a refund on all of a sale: a refund noted on each product with something left, in one press. */
+/** Record a refund on all of a sale: a refund recorded on each product with something left, in one press. */
 function WholeNoteBox({ gymId, country, basket, lines, who, onDone, onClose, onSending = null }) {
   const [draft, setDraft] = useState(() => ({ requestKey: newKey(), method: basket.first.method === 'terminal' ? '' : basket.first.method, reason: '', shelf: {}, tried: false }));
   const [busy, setBusy] = useState(false);
@@ -206,7 +207,7 @@ function WholeNoteBox({ gymId, country, basket, lines, who, onDone, onClose, onS
       const answer = await registerService.refundWholeSale(gymId, lines[0].id, body);
       onDone(wholeNotedWords(lines, answer.receiptNumbers));
     } catch (err) {
-      setError(errorText(err, "We couldn't note that refund. Try again."));
+      setError(errorText(err, "We couldn't record that refund. Try again."));
       setBusy(false);
     }
   };
@@ -252,7 +253,7 @@ function WholeNoteBox({ gymId, country, basket, lines, who, onDone, onClose, onS
       <div className="c-inbox-a">
         <button type="submit" className={MAIN} disabled={busy}>
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Check aria-hidden="true" className="w-4 h-4" />}
-          Note refund
+          Record refund
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onClose}>
           Cancel
@@ -264,7 +265,7 @@ function WholeNoteBox({ gymId, country, basket, lines, who, onDone, onClose, onS
 
 /** Refund sale on a sale (18q): on a sale of several products, which one the money went back
  *  for is picked first, from those with something left to refund; then that product's box.
- *  `toCard`: Refund to card was pressed, on a sale paid on the Terminal; else Note a refund. */
+ *  `toCard`: Refund to card was pressed, on a sale paid on the Terminal; else Record a refund. */
 export function BasketRefundBox({ gymId, country = null, basket, who, toCard = false, paymentsTo = null, onDone, onStopped, onClose, onSending = null }) {
   const open = basket.lines.filter((line) => line.canRefund === true);
   const [lineId, setLineId] = useState(open.length === 1 ? (open[0]?.id ?? '') : '');
@@ -272,7 +273,7 @@ export function BasketRefundBox({ gymId, country = null, basket, who, toCard = f
   const [noting, setNoting] = useState(false);
   const line = open.find((l) => l.id === lineId) ?? null;
   const whole = lineId === ALL && open.length > 1;
-  // Square's own refund comes in by itself (18d-iv-d-ii), so Note a refund is offered only where the money goes back another way (M7).
+  // Square's own refund comes in by itself (18d-iv-d-ii), so Record a refund is offered only where the money goes back another way (M7).
   const noteFromWhole = () => setNoting(true);
   const wholeBox = () =>
     toCard && !noting ? (
@@ -373,7 +374,7 @@ function PlaceRefundBox({ gymId, lines, press, currency, onDone, onClose, onSend
       {draft.pick === SEVERAL
         ? open.map((line) => (
             <label key={line.id} className="c-field">
-              <span className="c-label">{`${placeOption(line, press, lines)}: amount (${currency})`}</span>
+              <span className="c-label">{`${placeOption(line, press, lines)}: amount (${currencySymbol(currency)})`}</span>
               <input className="c-input" type="text" inputMode="decimal" value={draft.amounts[line.id] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, amounts: { ...d.amounts, [line.id]: e.target.value.slice(0, 12) } }))} />
             </label>
           ))

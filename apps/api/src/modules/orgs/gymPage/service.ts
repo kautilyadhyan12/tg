@@ -1067,6 +1067,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
   return {
     name: page.name,
     city: page.city,
+    country: page.country,
     orgType: orgTypeSchema.parse(page.orgType),
     headline: page.headline,
     about: showing("about") ? page.about : "",

@@ -26,7 +26,7 @@ describe("a session's fee on the person's page", () => {
   it('says what it was for and when, as one-time', () => {
     const row = feeRow(fee(), 'GBP', '2026-10-09');
     expect(row.title).toBe('No-show fee');
-    expect(row.about).toBe('One-time fee · Personal training with Sam Trainer, 9 October 2026');
+    expect(row.about).toBe('One-time fee · Personal training with Sam Trainer, 9 Oct 2026');
     expect(row.when).toBe('Due today');
   });
 

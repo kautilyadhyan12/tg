@@ -115,19 +115,19 @@ describe('the words', () => {
     expect(staffLine(staff, SLUG, 'gym', 'samira').where).toBe('Staff · Front desk');
   });
 
-  it('more than were shown: "See all" opens the list with the same words in its box', () => {
+  it('more than were shown: "View all" opens the list with the same words in its box', () => {
     const group = peopleGroup(found({ members: { people: [member()], more: true, morePast: false }, leads: { people: [lead], more: true } }), opts(ROLE_PRIVILEGES.owner, 'sam r'));
-    expect(group?.lines.map((l) => l.title)).toEqual(['Sam Rivera', 'See all in Members', 'Samir Khan', 'See all in Leads', 'Samira Ali']);
-    expect(group?.lines.find((l) => l.title === 'See all in Members')?.to).toBe(`/console/${SLUG}/members?search=sam+r`);
-    expect(group?.lines.find((l) => l.title === 'See all in Leads')?.to).toBe(`/console/${SLUG}/leads?search=sam+r`);
+    expect(group?.lines.map((l) => l.title)).toEqual(['Sam Rivera', 'View all in Members', 'Samir Khan', 'View all in Leads', 'Samira Ali']);
+    expect(group?.lines.find((l) => l.title === 'View all in Members')?.to).toBe(`/console/${SLUG}/members?search=sam+r`);
+    expect(group?.lines.find((l) => l.title === 'View all in Leads')?.to).toBe(`/console/${SLUG}/leads?search=sam+r`);
   });
 
   it('past members not shown open Past members, so the list shows the people search did (round one, H1)', () => {
     const past = member({ formerAt: '2026-09-03T12:00:00.000Z' });
     const group = peopleGroup(found({ members: { people: [past], more: false, morePast: true }, leads: null, staff: null }), opts(ROLE_PRIVILEGES.owner, 'smith'));
-    expect(group?.lines.map((l) => l.title)).toEqual(['Sam Rivera', 'See all past members']);
+    expect(group?.lines.map((l) => l.title)).toEqual(['Sam Rivera', 'View all past members']);
     expect(group?.lines[1]?.to).toBe(`/console/${SLUG}/members?show=past&search=smith`);
     const both = peopleGroup(found({ members: { people: [member()], more: true, morePast: true }, leads: null, staff: null }), { ...opts(ROLE_PRIVILEGES.owner, 'smith'), orgType: 'studio' });
-    expect(both?.lines.map((l) => l.title)).toEqual(['Sam Rivera', 'See all in Members', 'See all past clients']);
+    expect(both?.lines.map((l) => l.title)).toEqual(['Sam Rivera', 'View all in Members', 'View all past clients']);
   });
 });

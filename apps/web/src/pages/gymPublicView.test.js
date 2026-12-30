@@ -1,4 +1,5 @@
 // What a gym's own page says (ROADMAP 20c-iv-a).
+import { SUPPORTED_COUNTRIES } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_ENQUIRY,
@@ -13,6 +14,7 @@ import {
   lengthWords,
   offerEndsWords,
   hoursPieces,
+  shortDayWords,
   weekView,
 } from './gymPublicView';
 
@@ -131,15 +133,27 @@ describe('the link and the code for a gym\'s website', () => {
   });
 });
 
-describe('the offer’s last day, as the visitor reads dates (Q9-b)', () => {
+describe('the offer’s last day, as the business’s country writes dates (Q9-b, 33f-i)', () => {
   const NOW = new Date('2027-01-10T12:00:00Z');
   it.each([
-    ['this year: no year', '2027-01-31', /^(31 January|January 31)$/],
-    ['next year: with its year', '2028-01-04', /^(4 January 2028|January 4, 2028)$/],
-    ['the last day of a leap February', '2028-02-29', /^(29 February 2028|February 29, 2028)$/],
-  ])('%s', (_name, day, words) => {
-    expect(dayWords(day, NOW)).toMatch(words);
-    expect(offerEndsWords(day, NOW)).toBe(`Ends ${dayWords(day, NOW)}`);
+    ['this year: no year', '2027-01-31', '31 January', 'January 31'],
+    ['next year: with its year', '2028-01-04', '4 January 2028', 'January 4, 2028'],
+    ['the last day of a leap February', '2028-02-29', '29 February 2028', 'February 29, 2028'],
+  ])('%s', (_name, day, dayFirst, monthFirst) => {
+    expect(dayWords(day, NOW, { country: 'IN' })).toBe(dayFirst);
+    expect(offerEndsWords(day, NOW, { country: 'IN' })).toBe(`Ends ${dayFirst}`);
+    expect(dayWords(day, NOW, { country: 'US' })).toBe(monthFirst);
+    expect(offerEndsWords(day, NOW, { country: 'US' })).toBe(`Ends ${monthFirst}`);
+    // A business with no country set: the day first, as the console writes it.
+    expect(dayWords(day, NOW)).toBe(dayFirst);
+  });
+
+  // Every country a business can be in, held against the browser's own English dates for it.
+  it.each(SUPPORTED_COUNTRIES.map((country) => [country]))('%s: in its own order, and the short day in the same one', (country) => {
+    const own = new Intl.DateTimeFormat(`en-${country}`, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date('2027-09-27T00:00:00Z'));
+    expect(['27 September', 'September 27']).toContain(own);
+    expect(dayWords('2027-09-27', NOW, { country })).toBe(own);
+    expect(shortDayWords('2027-09-27', { country })).toBe(own.replace('September', 'Sep'));
   });
 
   it.each([[''], [null], [undefined], ['31/01/2027'], ['2027-1-31']])('%s is no day, and no words', (day) => {
@@ -161,11 +175,12 @@ describe('the next seven days of classes (Q11)', () => {
   };
 
   it('seven days from the business’s today, across a month’s end: Today, Tomorrow, then the weekday over the date', () => {
-    const week = weekView(TABLE, READ_AT);
-    // The date in the visitor's own order, the day first or the month first, and the button's the same as the heading's.
-    const dayFirst = /^Today, Sunday 31 January$/.test(week[0].full);
-    expect(week[0].full).toMatch(/^Today, Sunday 31 January$|^Today, Sunday January 31$/);
-    const short = (d, mon) => (dayFirst ? `${d} ${mon}` : `${mon} ${d}`);
+    const week = weekView(TABLE, READ_AT, { country: 'GB' });
+    expect(week[0].full).toBe('Today, Sunday 31 January');
+    // The month first in the US, the button's the same as the heading's.
+    const inTheUs = weekView(TABLE, READ_AT, { country: 'US' })[0];
+    expect([inTheUs.full, inTheUs.date]).toEqual(['Today, Sunday January 31', 'Jan 31']);
+    const short = (d, mon) => `${d} ${mon}`;
     expect(week.map((d) => [d.day, d.label, d.date])).toEqual([
       ['2027-01-31', 'Today', short(31, 'Jan')],
       ['2027-02-01', 'Tomorrow', short(1, 'Feb')],

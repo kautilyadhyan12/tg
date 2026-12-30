@@ -384,7 +384,7 @@ describe('Take payment on Terminal for a fee', () => {
     await waitFor(() => expect(wayWords(howPaid(form))).toEqual(['Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']));
     pickWay(howPaid(form), 'terminal');
     expect(form.getByText('Take $10.00 for the no-show fee')).toBeTruthy();
-    expect(form.getByText('It is for Spin on 14 October 2026. The Terminal shows the amount and Tara pays by card.')).toBeTruthy();
+    expect(form.getByText('It is for Spin on 14 Oct 2026. The Terminal shows the amount and Tara pays by card.')).toBeTruthy();
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
 
     await waitFor(() => expect(orgService.startTerminalFeePayment).toHaveBeenCalledTimes(1));

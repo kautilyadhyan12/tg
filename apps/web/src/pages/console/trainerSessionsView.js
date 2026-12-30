@@ -6,7 +6,7 @@ import { dayHeading, timeRange } from './classesView';
 // in two places at once. The server answers 409 `class_over_pt_sessions` with the sessions
 // until the request sends their number back; these are the words of the box that asks.
 
-/** How many sessions the box lists before "See all". */
+/** How many sessions the box lists before "View all". */
 export const OVER_SESSIONS_FIRST = 3;
 
 /** The sessions the server says a class would run over; null for any other answer. */

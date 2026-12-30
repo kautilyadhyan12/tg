@@ -110,7 +110,7 @@ export function countedByChoices(draft, offered, words) {
   const staff = { id: 'staff', title: 'Your staff', sub: `Your staff enter each ${words.person}'s number.` };
   if (subject.appCounts.length === 0 && !subject.pickExercise) return { line: 'Counted by your staff.', choices: [] };
   const measure = appMeasure(draft, offered);
-  if (measure !== null) return { line: null, choices: [{ id: 'app', title: 'The app', sub: `It counts ${measure.many} by itself. Your staff don't enter any numbers.` }, staff] };
+  if (measure !== null) return { line: null, choices: [{ id: 'app', title: 'The app', sub: `It counts ${measure.many} automatically. Your staff don't enter any numbers.` }, staff] };
   const name = exerciseOf(offered, draft.exercise)?.name;
   const anyCounted = offered.exercises.some((e) => e.appCounts);
   const why = name !== undefined ? `The camera can't count ${name} yet, so your staff count it.` : anyCounted ? 'Pick an exercise first.' : "The camera can't count exercises for challenges yet, so your staff count them.";

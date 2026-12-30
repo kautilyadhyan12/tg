@@ -1330,7 +1330,7 @@ describe('an online time slot', () => {
     fireEvent.click(screen.getByLabelText('Online class'));
     expect(screen.getByTestId('online-iphone').textContent).toMatch(IPHONE_LINE);
     // The box under a running time slot says it too.
-    fireEvent.click(screen.getByRole('button', { name: /^Make it online: the / }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add a video link: the / }));
     const box = within(screen.getByRole('group', { name: 'Online class' }));
     fireEvent.click(box.getByLabelText('Online class'));
     expect(box.getByTestId('online-iphone').textContent).toMatch(IPHONE_LINE);
@@ -1346,11 +1346,11 @@ describe('an online time slot', () => {
     expect(screen.queryByTestId('online-iphone')).toBeNull();
   });
 
-  it('a time slot at the gym offers Make it online; Close sends nothing, Save sends the tick and the link', async () => {
+  it('a time slot at the gym offers Add a video link; Close sends nothing, Save sends the tick and the link', async () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
     expect(screen.queryByText(/Online class ·/)).toBeNull();
-    const open = () => fireEvent.click(screen.getByRole('button', { name: /^Make it online: the / }));
+    const open = () => fireEvent.click(screen.getByRole('button', { name: /^Add a video link: the / }));
     open();
     const box = within(screen.getByRole('group', { name: 'Online class' }));
     expect(box.getByText('This changes every coming class of this time slot, except a class you gave a link of its own.')).toBeTruthy();

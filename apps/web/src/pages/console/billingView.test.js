@@ -258,7 +258,7 @@ describe("a free trial's last day is the business's own (14d, round one's H2)", 
   // The last second of 28 January in Chicago, as Kd's day is kept: already the 29th in New York, London and Kolkata.
   const lastSecond = '2027-01-29T05:59:59.000Z';
   const noonBefore = Date.parse('2027-01-27T18:00:00.000Z');
-  const shown = new Date(Date.UTC(2027, 0, 28)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const shown = '28 Jan';
 
   it('whoever reads it, wherever they are: the day Kd picked, and the days left to it', () => {
     expect(trialEndDateLabel(lastSecond, 'America/Chicago')).toBe(shown);
@@ -361,9 +361,9 @@ describe('seatLineText', () => {
     // An assertion made only against its own source moves whenever the source
     // does and proves nothing — :19960's tautological-golden-string finding,
     // which cost that round a second fix.
-    expect(seatLineText(seatMeter(trialing(20, { seatsUsed: 42 })))).toBe('42 of 300 members.');
+    expect(seatLineText(seatMeter(trialing(20, { seatsUsed: 42 })))).toBe('42 of 300 members in the app.');
     expect(seatLineText(seatMeter(trialing(20, { seatsUsed: 300 })))).toBe(
-      '300 of 300 members — your gym is full, so nobody else can join yet.',
+      '300 of 300 members in the app — your gym is full, so nobody else can join.',
     );
   });
 
@@ -383,7 +383,7 @@ describe('seatLineText', () => {
     const full = trialing(20, { seatsUsed: 300 });
     expect(bannerFor(full, NOW)?.text).toBe(seatLineText(seatMeter(full)));
     const atBiggest = trialing(20, { seatsUsed: 300, trialMembers: 300 });
-    expect(bannerFor(atBiggest, NOW)?.text).toBe(`${seatLineText(seatMeter(atBiggest))} To have more than 300 members, write to us.`);
+    expect(bannerFor(atBiggest, NOW)?.text).toBe(`${seatLineText(seatMeter(atBiggest))} Write to us to add more members.`);
   });
 });
 
@@ -522,7 +522,7 @@ describe('the read-only sentences at a studio', () => {
 
   it('says a studio is full in its own word', () => {
     expect(seatLineText({ used: 3, cap: 3, full: true, pressure: true }, 'studio')).toBe(
-      '3 of 3 clients — your studio is full, so nobody else can join yet.',
+      '3 of 3 clients in the app — your studio is full, so nobody else can join.',
     );
   });
 });
@@ -644,7 +644,7 @@ describe('bannerFor', () => {
       expect(b, what).not.toBeNull();
       // The button and the words that say what to do there go together, both ways.
       expect(/Press Change size under Plan on the Overview|Choose a plan|you can update it/.test(b.text), what).toBe(sent);
-      expect(b.text.includes('write to us'), what).toBe(mail);
+      expect(/write to us/i.test(b.text), what).toBe(mail);
       expect(Object.keys(b).sort(), what).toEqual(['dismissible', 'key', 'text', 'tone', ...(sent ? ['place'] : []), ...(mail ? ['mailto'] : [])].sort());
       expect(b.place, what).toBe(sent ? 'plan' : undefined);
     }
@@ -967,7 +967,7 @@ describe('the banner for a trial the gym has paid for', () => {
   it('a business full at the biggest size it can buy writes to us, with a button that opens an email, on its trial or paying; one on a smaller size does not', () => {
     const fullTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000 }, seatsUsed: 2000, trialMembers: 2000 });
     const b = bannerFor(fullTrial, NOW);
-    expect(b?.text).toBe('2,000 of 2,000 members — your gym is full, so nobody else can join yet. To have more than 2,000 members, write to us.');
+    expect(b?.text).toBe('2,000 of 2,000 members in the app — your gym is full, so nobody else can join. Write to us to add more members.');
     expect(b?.mailto).toBe('support@getkwazo.com');
     expect(b?.place).toBeUndefined();
     const paidTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000, subscribed: true, priceLabel: '$379', currentPeriodEnd: inDays(10) }, seatsUsed: 2000, trialMembers: 2000 });
@@ -978,7 +978,7 @@ describe('the banner for a trial the gym has paid for', () => {
     // An Indian business paying for 1,000, its list's biggest (4b-i): Change size has nothing bigger, so it writes to us.
     const india = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 1000, subscribed: true, priceLabel: '₹6,499', currentPeriodEnd: inDays(20) }, seatsUsed: 1000, trialMembers: 1000 });
     const full = bannerFor(india, NOW);
-    expect(full?.text).toBe('1,000 of 1,000 members — your gym is full, so nobody else can join yet. To have more than 1,000 members, write to us.');
+    expect(full?.text).toBe('1,000 of 1,000 members in the app — your gym is full, so nobody else can join. Write to us to add more members.');
     expect(full?.mailto).toBe('support@getkwazo.com');
     expect(full?.place).toBeUndefined();
     // Read by a trainer: neither button.
@@ -987,7 +987,7 @@ describe('the banner for a trial the gym has paid for', () => {
     expect(trainerReads?.place).toBeUndefined();
     // A trial begun before 4a-i, full at its old 100: it can still choose a bigger size, so no Write to us (review, L1).
     const oldTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(5), seatCap: 100 }, seatsUsed: 100, trialMembers: 2000 });
-    expect(bannerFor(oldTrial, NOW)?.text).toBe('100 of 100 members — your gym is full, so nobody else can join yet.');
+    expect(bannerFor(oldTrial, NOW)?.text).toBe('100 of 100 members in the app — your gym is full, so nobody else can join.');
     expect(bannerFor(oldTrial, NOW)?.mailto).toBeUndefined();
     // And a server before 4a-i, which does not say the trial's size: none either.
     expect(bannerFor({ ...fullTrial, trialMembers: undefined }, NOW)?.mailto).toBeUndefined();
@@ -1015,7 +1015,7 @@ describe('the banner for a trial the gym has paid for', () => {
 
   it('points a full paying gym at a bigger size', () => {
     const full = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 95 });
-    expect(bannerFor(full, NOW)?.text).toBe('95 of 100 members. Press Change size under Plan on the Overview.');
+    expect(bannerFor(full, NOW)?.text).toBe('95 of 100 members in the app. Press Change size under Plan on the Overview.');
   });
 });
 
@@ -1047,7 +1047,7 @@ describe('a smaller size and the Plan card (1c-iii)', () => {
   it('says what will change and whether the members fit, with how many to remove and by when', () => {
     expect(pendingChangeText(waiting, 'gym')).toBe(`Changing to 500 members ($129 a month) on ${trialEndDateLabel(END)}`);
     expect(pendingChangeText(paying, 'gym')).toBeNull();
-    const by = new Date('2036-10-25T03:00:00.000Z').toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const by = new Date('2036-10-25T03:00:00.000Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     expect(pendingFit(gym(waiting, 1100))).toEqual({
       tooMany: true,
       text: `You have ${(1100).toLocaleString()} members. Remove 600 by ${by} to move to 500. If not, you stay on ${(1000).toLocaleString()} members ($199 a month).`,

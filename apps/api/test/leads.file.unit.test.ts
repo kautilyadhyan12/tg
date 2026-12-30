@@ -226,7 +226,7 @@ describe("a leads file read as leads", () => {
     const guessed: Record<string, string | null> = Object.fromEntries(file.columns.filter((c) => c.guess !== null).map((c) => [c.header ?? "", c.guess]));
     expect(guessed).toEqual({ "First Name": "firstName", "Last Name": "lastName", Email: "email", Phone: "phone", "Lead Source": "source" });
     expect(file.rows).toEqual([
-      { row: 2, fullName: "Asha Rao", email: "asha@example.com", phone: "+447700900101", source: "social", sourceWord: "Instagram", notes: "Heard of you from: Instagram" },
+      { row: 2, fullName: "Asha Rao", email: "asha@example.com", phone: "+447700900101", source: "social", sourceWord: "Instagram", notes: "Source: Instagram" },
     ]);
   });
 
@@ -240,7 +240,7 @@ describe("a leads file read as leads", () => {
     expect(at("Contact Method")).toBeNull();
     expect(at("Notes")).toBe("notes");
     expect(at("External ID")).toBeNull();
-    expect(file.rows[0]).toMatchObject({ fullName: "Dev Iyer", source: "social", notes: "Wants mornings\nHeard of you from: Facebook" });
+    expect(file.rows[0]).toMatchObject({ fullName: "Dev Iyer", source: "social", notes: "Wants mornings\nSource: Facebook" });
   });
 
   it("ClubReady's template: Key Note is the notes and Lead Source the source", () => {
@@ -253,7 +253,7 @@ describe("a leads file read as leads", () => {
     expect(at("Lead Source")).toBe("source");
     // The emergency contact's number is never the lead's.
     expect(at("Emergency Phone")).toBeNull();
-    expect(file.rows[0]).toMatchObject({ fullName: "Ann Bell", phone: null, source: "friend", notes: "Tour booked\nHeard of you from: Referral" });
+    expect(file.rows[0]).toMatchObject({ fullName: "Ann Bell", phone: null, source: "friend", notes: "Tour booked\nSource: Referral" });
   });
 
   it("a card number inside a note is taken out; a column of cards is never the source", () => {
@@ -268,8 +268,8 @@ describe("a leads file read as leads", () => {
     expect(file.mapping.source).toBe(2);
     expect(file.rows.map((r) => [r.fullName, r.source, r.notes])).toEqual([
       ["Ann Bell", "other", ""],
-      ["Bo Cox", "social", "Heard of you from: Instagram"],
-      ["Cy Dent", "walk_in", "Heard of you from: Walk in"],
+      ["Bo Cox", "social", "Source: Instagram"],
+      ["Cy Dent", "walk_in", "Source: Walk in"],
     ]);
     expect(file.warnings).toContainEqual({ code: "card_cells_dropped", rows: 1 });
   });
@@ -321,6 +321,6 @@ describe("a leads file read as leads", () => {
       notes: 40,
     });
     expect(file.mapping.notes).toBeNull();
-    expect(file.rows[0]).toMatchObject({ fullName: "Ann Bell", source: "walk_in", notes: "Heard of you from: Walk in" });
+    expect(file.rows[0]).toMatchObject({ fullName: "Ann Bell", source: "walk_in", notes: "Source: Walk in" });
   });
 });

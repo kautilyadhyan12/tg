@@ -50,7 +50,7 @@ describe('a closed business', () => {
     for (const path of ['/console/iron-temple', '/console/iron-temple/members', '/console/iron-temple/settings/plan']) {
       at(path);
       expect(await screen.findByRole('heading', { name: 'Iron Temple is closed' }, SLOW)).toBeTruthy();
-      expect(await screen.findByText('KWAZO closed it on 29 December 2026 for sending messages that people did not ask for.', {}, SLOW)).toBeTruthy();
+      expect(await screen.findByText('KWAZO closed it on 29 Dec 2026 for sending messages that people did not ask for.', {}, SLOW)).toBeTruthy();
       expect(screen.getByText(/Nothing has been deleted\./)).toBeTruthy();
       expect(screen.getByRole('link', { name: 'Write to KWAZO' }).getAttribute('href')).toContain('mailto:support@getkwazo.com');
       expect(screen.queryByRole('navigation', { name: 'Console' })).toBeNull();
@@ -63,7 +63,7 @@ describe('a closed business', () => {
     vi.mocked(orgService.getMine).mockResolvedValue({ data: { orgs: [org(), org({ id: 'g2', slug: 'flow', name: 'Flow', status: 'active' })] } });
     at('/console');
     expect((await screen.findAllByText('Closed by KWAZO', {}, SLOW)).length).toBe(1);
-    expect(screen.getByText('See why')).toBeTruthy();
+    expect(screen.getByText('View reason')).toBeTruthy();
   });
 
   it('closed while its console is open: the first refusal from the server brings this page, and opening it brings the console back', async () => {
@@ -92,6 +92,6 @@ describe('a closed business', () => {
     const again = await screen.findByRole('button', { name: 'Try again' }, SLOW);
     expect(screen.getByText('KWAZO charges neither you nor your members while it is closed.')).toBeTruthy();
     act(() => again.click());
-    await waitFor(() => expect(screen.getByText(/KWAZO closed it on 29 December 2026/)).toBeTruthy(), SLOW);
+    await waitFor(() => expect(screen.getByText(/KWAZO closed it on 29 Dec 2026/)).toBeTruthy(), SLOW);
   });
 });

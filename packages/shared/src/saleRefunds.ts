@@ -102,7 +102,7 @@ export const saleShelfSchema = z
   .array(z.object({ saleId: z.uuid(), count: z.number().int().min(0).max(99) }).strict())
   .max(20);
 
-/** Note a refund on all of a sale. `totalMinor` is what staff saw left: a sale that changed meanwhile is not noted. */
+/** Record a refund on all of a sale. `totalMinor` is what staff saw left: a sale that changed meanwhile is not noted. */
 export const refundWholeSaleRequestSchema = z
   .object({ requestKey: z.uuid(), totalMinor: z.number().int().min(1).max(99_999_999), method: memberPaymentByHandSchema, reason: saleRefundReasonSchema, shelf: saleShelfSchema })
   .strict();
@@ -160,13 +160,13 @@ export function refundSale(
 export const SALE_REFUND_WORDS = {
   voided: "That sale was voided, so nothing can be given back for it.",
   refund_not_found: "That refund was not found.",
-  request_reused: "That form was already used for another refund. Nothing was noted: start again.",
+  request_reused: "That form was already used for another refund. Nothing was recorded: start again.",
   has_refund: "Money was given back for this sale. Void that refund first, then void the sale.",
   day_ahead: "That day hasn't come yet. Pick today or an earlier day.",
-  not_counted: "This product's stock isn't counted, so nothing goes back on the shelf. Nothing was noted.",
+  not_counted: "This product's stock isn't counted, so nothing goes back on the shelf. Nothing was recorded.",
   card_refund: "This refund went to the card through Square, so it can't be voided.",
   changed: "Part of this sale was refunded meanwhile. Nothing was sent: close this and open it again.",
-  changed_note: "Part of this sale was refunded meanwhile. Nothing was noted: close this and open it again.",
+  changed_note: "Part of this sale was refunded meanwhile. Nothing was recorded: close this and open it again.",
   key_reused: "That refund has already been sent. Open the sale again to see where it stands.",
   /** While a refund to the card has no answer from Square. */
   waiting: "A refund on this sale is waiting for Square's answer. Try again once it has finished.",
@@ -174,14 +174,14 @@ export const SALE_REFUND_WORDS = {
 
 /** More than is left of the sale: what is left, in its own money's words, made by the caller. */
 export function saleRefundTooMuchWords(left: string, nothingLeft: boolean): string {
-  return nothingLeft ? "All of that sale has already been refunded." : `Only ${left} of that sale is left to refund. Nothing was noted.`;
+  return nothingLeft ? "All of that sale has already been refunded." : `Only ${left} of that sale is left to refund. Nothing was recorded.`;
 }
 
 /** More back on the shelf than were sold and not put back already. */
 export function saleRestockTooManyWords(leftCount: number): string {
   return leftCount === 0
     ? "Everything sold has already gone back on the shelf. Choose none, then note the refund."
-    : `Only ${String(leftCount)} can go back on the shelf for this sale. Nothing was noted.`;
+    : `Only ${String(leftCount)} can go back on the shelf for this sale. Nothing was recorded.`;
 }
 
 export const placeSquareRefundParamsSchema = z.object({ gymId: z.uuid(), saleId: z.uuid(), pressId: z.uuid() }).strict();

@@ -73,7 +73,7 @@ describe('the Leads screen', () => {
     const draft = { fullName: '', email: '', phone: '', source: '', notes: '' };
     expect(leadProblem(draft)).toBe("Add the person's name.");
     expect(leadProblem({ ...draft, fullName: 'Tom' })).toMatch(/email address or a phone number/);
-    expect(leadProblem({ ...draft, fullName: 'Tom', phone: '07700' })).toBe('Choose where they heard of you.');
+    expect(leadProblem({ ...draft, fullName: 'Tom', phone: '07700' })).toBe('Choose a source.');
     expect(leadProblem({ ...draft, fullName: 'Tom', phone: '07700', source: 'other' })).toBeNull();
   });
 
@@ -101,14 +101,14 @@ describe('the Leads screen', () => {
     const now = new Date(2026, 8, 26, 0, 10);
     expect(addedDay(new Date(2026, 8, 26, 0, 1).toISOString(), now)).toBe('Today');
     expect(addedDay(new Date(2026, 8, 25, 23, 30).toISOString(), now)).toBe('Yesterday');
-    expect(addedDay(new Date(2026, 8, 24, 23, 59).toISOString(), now)).toBe('24 Sept');
+    expect(addedDay(new Date(2026, 8, 24, 23, 59).toISOString(), now)).toBe('24 Sep');
     expect(addedDay(new Date(2025, 11, 31, 22, 0).toISOString(), new Date(2026, 0, 1, 8, 0))).toBe('Yesterday');
     expect(addedDay(new Date(2025, 11, 30, 22, 0).toISOString(), new Date(2026, 0, 1, 8, 0))).toBe('30 Dec 2025');
     expect(addedDay('not a date', now)).toBe('');
     expect(addedWords(new Date(2026, 8, 26, 9, 0).toISOString(), new Date(2026, 8, 26, 18, 0))).toBe('Added today');
     expect(addedWords(new Date(2026, 8, 25, 9, 0).toISOString(), new Date(2026, 8, 26, 18, 0))).toBe('Added yesterday');
-    expect(addedWords('2026-09-20T10:00:00.000Z', new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sept');
-    expect(addedWords('2025-09-20T10:00:00.000Z', new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sept 2025');
+    expect(addedWords('2026-09-20T10:00:00.000Z', new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sep');
+    expect(addedWords('2025-09-20T10:00:00.000Z', new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sep 2025');
   });
 
   it("saves an open lead's status and details without its notes, which save on their own", () => {
@@ -131,8 +131,8 @@ describe('the Leads screen', () => {
 
   it('says what Joined did in the gym words', () => {
     expect(joinedWords('added', 'Tom', WORDS)).toBe('Tom is on your list of members now.');
-    expect(joinedWords('linked', 'Tom', WORDS)).toBe('Tom is on your list of members, as the record that was already there.');
-    expect(joinedWords('restored', 'Tom', { ...WORDS, people: 'clients' })).toBe("Tom's record is back on your list of clients.");
+    expect(joinedWords('linked', 'Tom', WORDS)).toBe('Tom is on your list of members already, so nobody was added twice.');
+    expect(joinedWords('restored', 'Tom', { ...WORDS, people: 'clients' })).toBe("Tom is back on your list of clients.");
   });
 });
 
@@ -176,7 +176,7 @@ describe('the follow-up emails (20c-ii)', () => {
     // Before its day it is only announced: nothing to send yet.
     expect(followUpState(due({ sent: 1, dueOn: '2026-09-30', dueNow: false, overdue: false, lastSentAt: '2026-09-27T09:00:00.000Z' }), now)).toEqual({
       next: null,
-      headline: 'Email 2 of 3 is due Wed 30 Sept',
+      headline: 'Email 2 of 3 is due Wed 30 Sep',
       due: false,
       sentLine: '1 of 3 sent, the last today.',
       note: null,
@@ -184,7 +184,7 @@ describe('the follow-up emails (20c-ii)', () => {
     expect(followUpState(due({ sent: 3, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-20T09:00:00.000Z' }), now)).toMatchObject({
       next: null,
       headline: 'All 3 follow-up emails sent',
-      sentLine: '3 of 3 sent, the last on 20 Sept.',
+      sentLine: '3 of 3 sent, the last on 20 Sep.',
     });
     expect(followUpState({ ...due({ sent: 1, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-26T09:00:00.000Z' }), status: 'contacted' }, now)).toMatchObject({
       next: null,
@@ -197,7 +197,7 @@ describe('the follow-up emails (20c-ii)', () => {
     // Late: still sent now, and says so.
     expect(followUpState(due({ dueOn: '2026-09-07', overdue: true }), now)).toEqual({
       next: 1,
-      headline: 'Email 1 of 3 was due Mon 7 Sept',
+      headline: 'Email 1 of 3 was due Mon 7 Sep',
       due: true,
       sentLine: null,
       note: null,
@@ -218,7 +218,7 @@ describe('the follow-up emails (20c-ii)', () => {
       // The note says where replies go; the screen puts a button to that box under it.
       notePlace: 'leadEmails',
     });
-    expect(SENT_FOR_YOU_NOTE).toBe('Sent for you from 8 in the morning, by your clock. Replies go to your reply address.');
+    expect(SENT_FOR_YOU_NOTE).toBe('Sent for you from 8 in the morning, your time. Replies go to your reply address.');
     // After 8 in the evening by the gym's clock, it goes in the morning (round one, H3).
     expect(followUpState(due({ by: 'app', appWhen: 'tomorrow' }), now).headline).toBe('Email 1 of 3 will be sent for you tomorrow morning');
     // Held for another try, or its day gone by in the sending hours: waiting, never "today".
@@ -230,13 +230,13 @@ describe('the follow-up emails (20c-ii)', () => {
       note: WAITING_FOR_YOU_NOTE,
     });
     expect(followUpState(due({ by: 'app', appWhen: 'waiting', dueOn: '2026-09-25', overdue: true }), now).headline).toBe(
-      'Email 1 of 3 is waiting to be sent for you (due Fri 25 Sept)',
+      'Email 1 of 3 is waiting to be sent for you (due Fri 25 Sep)',
     );
     expect(
       followUpState(due({ by: 'app', sent: 1, dueOn: '2026-09-30', dueNow: false, lastSentAt: '2026-09-27T09:00:00.000Z' }), now),
     ).toEqual({
       next: null,
-      headline: 'Email 2 of 3 will be sent for you on Wed 30 Sept',
+      headline: 'Email 2 of 3 will be sent for you on Wed 30 Sep',
       due: false,
       sentLine: '1 of 3 sent, the last today.',
       note: SENT_FOR_YOU_NOTE,

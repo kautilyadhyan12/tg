@@ -7,10 +7,10 @@ const SMALL = 'c-btn c-btn-s c-btn-sm';
 /** A member buying a line in the app for this record (18k-iii-a), on their page, for staff who take payments: who is
  *  buying what, until when, with Close payment page; and each purchase that gave nothing though Square may have taken
  *  money, with what to review and Mark as resolved. What a press did is said under it. */
-export default function AppBuying({ gymId, entryId, shown, timezone, canAct, onChanged }) {
+export default function AppBuying({ gymId, entryId, shown, timezone, clockFormat, canAct, onChanged }) {
   const [said, setSaid] = useState(null);
   const [busy, setBusy] = useState(false);
-  const open = appBuyingNotice(shown, timezone);
+  const open = appBuyingNotice(shown, timezone, clockFormat);
   const checks = appBuyCheckNotices(shown);
   if (open === null && checks.length === 0 && said === null) return null;
 

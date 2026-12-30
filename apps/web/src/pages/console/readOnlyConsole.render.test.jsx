@@ -1051,8 +1051,8 @@ describe('every Settings panel that greys a control explains itself, in its own 
   const GREYING_SECTIONS = [
     'gym details',
     'payments',
-    "when we're open",
-    'how members reach you',
+    'opening hours',
+    'contact details',
     'automatic messages',
     'refer a friend',
     'check-in devices',

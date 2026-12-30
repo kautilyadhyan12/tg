@@ -178,12 +178,12 @@ describe('a fixed amount in the money the gym used before it changed country', (
     expect(discountStatusTag(discount(), '2026-10-13', 'GBP')).toMatchObject({ words: 'Active' });
     // What it already is comes first: an expired one is expired.
     expect(discountStatusTag({ ...FIVE, endsOn: '2026-01-01' }, '2026-10-13', 'GBP')).toMatchObject({ words: 'Expired' });
-    expect(oldMoneyLine(FIVE, 'GBP')).toBe('This amount is in USD. Press Edit and save it again to use it in GBP.');
-    expect(oldMoneySaleLine(pounds)).toBe('Five off cannot be used until its amount is saved again in GBP. Open it under Discounts and press Change.');
-    expect(oldMoneySaleLine({ ...pounds, discounts: [FIVE, { ...FIVE, id: 'd-2', name: 'Staff' }] })).toBe('Five off and Staff cannot be used until their amounts are saved again in GBP. Open them under Discounts and press Change.');
+    expect(oldMoneyLine(FIVE, 'GBP')).toBe('This amount is in US dollars. Press Edit and save it again to use it in British pounds.');
+    expect(oldMoneySaleLine(pounds)).toBe('Five off cannot be used until its amount is saved again in British pounds. Open it under Discounts and press Edit.');
+    expect(oldMoneySaleLine({ ...pounds, discounts: [FIVE, { ...FIVE, id: 'd-2', name: 'Staff' }] })).toBe('Five off and Staff cannot be used until their amounts are saved again in British pounds. Open them under Discounts and press Edit.');
     expect(oldMoneySaleLine(page([FIVE, discount()]))).toBeNull();
     // Desk staff have no Change button: they are told who can.
-    expect(oldMoneySaleLine({ ...pounds, canManage: false })).toBe('Five off cannot be used until its amount is saved again in GBP. The owner, or staff who can change membership types and prices, can save it again under Discounts.');
+    expect(oldMoneySaleLine({ ...pounds, canManage: false })).toBe('Five off cannot be used until its amount is saved again in British pounds. The owner, or staff who can change membership types and prices, can save it again under Discounts.');
     // One that could not be used anyway is not named: expired, used up, not yet started.
     for (const over of [{ endsOn: '2026-01-01' }, { maxUses: 2, uses: 2 }, { startsOn: '2026-12-01' }, { archivedAt: '2026-10-01T00:00:00.000Z' }]) {
       expect(oldMoneySaleLine({ ...pounds, discounts: [{ ...FIVE, ...over }] }), JSON.stringify(over)).toBeNull();

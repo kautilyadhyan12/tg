@@ -718,7 +718,7 @@ describe('a gym with no country on record', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [OLDER] } });
     await drawGym();
     await screen.findByLabelText('Gym name');
-    expect(screen.getByText(/don't have your country on record/i)).toBeTruthy();
+    expect(screen.getByText('Your gym has no country yet. Choose it here, then save.')).toBeTruthy();
     expect(screen.getByLabelText('Country').textContent).toContain('Choose a country');
   });
 
@@ -738,7 +738,7 @@ describe('a gym with no country on record', () => {
   it('is NOT said about a gym whose country we do hold', async () => {
     await drawGym();
     await screen.findByLabelText('Gym name');
-    expect(screen.queryByText(/don't have your country on record/i)).toBeNull();
+    expect(screen.queryByText('Your gym has no country yet. Choose it here, then save.')).toBeNull();
   });
 });
 
@@ -1026,7 +1026,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('shows the first section, keeps the others out of sight, and names every one in the side list', async () => {
     drawSettings();
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^When we're open/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Opening hours/ })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Gym name' })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Open 24 hours' })).toBeNull();
     expect(shown('gym-details')).toBe(true);
@@ -1036,7 +1036,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('says which is shown in a way a screen reader can hear, and the press moves it', async () => {
     drawSettings();
     const details = await screen.findByRole('button', { name: /^Gym details/ });
-    const hours = screen.getByRole('button', { name: /^When we're open/ });
+    const hours = screen.getByRole('button', { name: /^Opening hours/ });
     expect(details.getAttribute('aria-current')).toBe('true');
     expect(hours.getAttribute('aria-current')).toBeNull();
     fireEvent.click(hours);
@@ -1062,7 +1062,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('marks a read that fails while another section is shown, and opening it shows the error', async () => {
     orgService.getHours.mockRejectedValue(offline());
     drawSettings();
-    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    const hours = await screen.findByRole('button', { name: /^Opening hours/ });
     await waitFor(() => expect(within(hours).getByText("Couldn't load")).toBeTruthy());
     fireEvent.click(hours);
     expect(await screen.findByText(/Couldn't reach the server/i)).toBeTruthy();
@@ -1072,7 +1072,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   /** THE POSITIVE CONTROL for the one above: a read that is fine marks nothing. */
   it('marks nothing when its read is fine', async () => {
     drawSettings();
-    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    const hours = await screen.findByRole('button', { name: /^Opening hours/ });
     await waitFor(() => expect(orgService.getHours).toHaveBeenCalled());
     await waitFor(() => expect(within(hours).getByText('Not set yet')).toBeTruthy());
     expect(within(hours).queryByText("Couldn't load")).toBeNull();
@@ -1083,7 +1083,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('stays on screen through a Try again, and the mark goes once it loads', async () => {
     orgService.getHours.mockRejectedValueOnce(offline());
     drawSettings();
-    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    const hours = await screen.findByRole('button', { name: /^Opening hours/ });
     fireEvent.click(hours);
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText(/Couldn't reach the server/i)).toBeNull());
@@ -1210,7 +1210,7 @@ describe('a link to one section of Settings', () => {
   it.each([
     ['gym-details', /^Gym details/],
     ['follow-up-emails', /^Follow-up emails to leads/],
-    ['opening-hours', /^When we're open/],
+    ['opening-hours', /^Opening hours/],
     ['check-in-devices', /^Check-in devices/],
   ])('"#%s" shows that section, in view, and no other', async (id, name) => {
     drawAt(`/console/iron-house/settings#${id}`);
@@ -1234,7 +1234,7 @@ describe('a link to one section of Settings', () => {
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByRole('button', { name: /^When we're open/ });
+    await screen.findByRole('button', { name: /^Opening hours/ });
     expect(shown('opening-hours')).toBe(true);
     expect(shown('follow-up-emails')).toBe(false);
     fireEvent.click(screen.getByRole('link', { name: 'elsewhere' }));

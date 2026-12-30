@@ -32,7 +32,7 @@ export const SALE_MENU_WORDS = {
   cardRefund: MENU_WORDS.cardRefund,
   noteRefund: MENU_WORDS.refundElsewhere,
   voidSale: { label: 'Void sale', hint: 'It was recorded by mistake. It will no longer count.' },
-  voidRefund: { label: 'Void refund', hint: 'It was noted by mistake. It will no longer count.' },
+  voidRefund: { label: 'Void refund', hint: 'It was recorded by mistake. It will no longer count.' },
 };
 
 /** What is left of a sale to give back. */
@@ -102,10 +102,10 @@ export function wholeCardRefundWords(basket, lines, who) {
   return { title: 'Refund all of this sale to the card', detail: `${wholeSold(basket, who)}${some} ${CARD_REFUND_WORDS.fee} ${CARD_REFUND_WORDS.days}`, inSquare: null };
 }
 
-/** What the Note a refund box says on all of a sale: it has no amount to type, so it says the amount. */
+/** What the Record a refund box says on all of a sale: it has no amount to type, so it says the amount. */
 export const wholeNoteWords = (basket, lines, who) => ({
   title: 'Refund all of this sale',
-  detail: `${wholeSold(basket, who)} ${formatMinor(wholeLeftMinor(lines), basket.first.currency)} will be noted as refunded. This only writes the refund in your records: give the money back yourself.`,
+  detail: `${wholeSold(basket, who)} ${formatMinor(wholeLeftMinor(lines), basket.first.currency)} will be recorded as refunded. This only writes the refund in your records: give the money back yourself.`,
 });
 
 /** Why that box cannot be sent as it stands, or null; and the body it sends. */
@@ -119,7 +119,7 @@ export function wholeNoteBody(lines, draft) {
 export function wholeNotedWords(lines, receiptNumbers) {
   const numbers = receiptNumbers.map((n) => `#${String(n)}`);
   const receipts = numbers.length === 1 ? `Its receipt is ${numbers[0]}` : `Its receipts are ${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]}`;
-  return `Refund noted: ${formatMinor(wholeLeftMinor(lines), lines[0]?.currency ?? 'USD')} back on all of this sale. ${receipts}.`;
+  return `Refund recorded: ${formatMinor(wholeLeftMinor(lines), lines[0]?.currency ?? 'USD')} back on all of this sale. ${receipts}.`;
 }
 
 /** What the Refund to card box says above its fields (18d-iv-b-ii), from what Square said. */
@@ -129,7 +129,7 @@ export function saleCardRefundWords(sale, who, check) {
   return {
     title: `Refund ${String(sale.quantity)} × ${sale.itemName} to the card`,
     detail: `Sold on ${shortDay(sale.soldOn)} ${to} for ${formatMinor(sale.totalMinor, sale.currency)}.${some} ${CARD_REFUND_WORDS.fee} ${CARD_REFUND_WORDS.days}`,
-    inSquare: check.refundedInSquareMinor > 0 ? `Square shows ${formatMinor(check.refundedInSquareMinor, sale.currency)} of this sale was already refunded there. It will appear here by itself within the hour.` : null,
+    inSquare: check.refundedInSquareMinor > 0 ? `Square shows ${formatMinor(check.refundedInSquareMinor, sale.currency)} of this sale was already refunded there. It will appear here automatically within the hour.` : null,
   };
 }
 
@@ -151,7 +151,7 @@ export function saleRefundBody(sale, draft) {
 /** Said in the sale's own place once the refund is noted. */
 export function saleRefundedWords(sale, body, receiptNumber) {
   const shelf = body.restock > 0 ? ` ${String(body.restock)} went back on the shelf.` : '';
-  return `Refund noted: ${formatMinor(body.amountMinor, sale.currency)} back on the sale of ${String(sale.quantity)} × ${sale.itemName}.${shelf} Its receipt is #${String(receiptNumber)}.`;
+  return `Refund recorded: ${formatMinor(body.amountMinor, sale.currency)} back on the sale of ${String(sale.quantity)} × ${sale.itemName}.${shelf} Its receipt is #${String(receiptNumber)}.`;
 }
 
 /** A product of a sale of several (18q), as Refund sale offers it: what is left to refund on it. */
@@ -272,7 +272,7 @@ export function saleSaidNow(done, basket, readSince) {
 /** The Void refund box: what is voided (its product too, as the box opens over the row), what changes, and its done line. */
 export function voidSaleRefundWords(sale, refundId) {
   const refund = (sale.refunds ?? []).find((r) => r.id === refundId) ?? null;
-  const what = refund === null ? 'this refund' : `the ${formatMinor(refund.amountMinor, sale.currency)} refund of ${String(sale.quantity)} × ${sale.itemName} noted on ${shortDay(refund.refundedOn)}`;
+  const what = refund === null ? 'this refund' : `the ${formatMinor(refund.amountMinor, sale.currency)} refund of ${String(sale.quantity)} × ${sale.itemName} recorded on ${shortDay(refund.refundedOn)}`;
   const shelf = refund !== null && refund.restocked > 0 ? ` ${String(refund.restocked)} will come off the shelf count again.` : '';
   return {
     question: `Void ${what}? It will no longer count, and the sale counts that much again.${shelf} It stays in the list crossed out.`,

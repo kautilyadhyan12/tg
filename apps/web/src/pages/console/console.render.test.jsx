@@ -326,9 +326,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// ── Your organisations ───────────────────────────────────────────────────────────────
+// ── Your businesses ───────────────────────────────────────────────────────────────
 
-describe('Your organisations', () => {
+describe('Your businesses', () => {
   it('lists the gyms the caller staffs and hides the ones they only belong to', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [ORG, MEMBER_ONLY_ORG] } });
     drawHome();
@@ -338,14 +338,14 @@ describe('Your organisations', () => {
     expect(screen.queryByText('Their Gym')).toBeNull();
   });
 
-  it('sends a person who runs nothing straight to "Create your organisation" — only when the server said so', async () => {
+  it('sends a person who runs nothing straight to "Create your business" — only when the server said so', async () => {
     // Kd 2026-09-07: a new owner from the "Manage" door lands on the create
     // screen, not on an empty list.
     orgService.getMine.mockResolvedValue({ data: { orgs: [] } });
     drawConsoleFrom('/console');
     // The second test of a long file draws past the default second on GitHub's slower machines.
-    expect(await screen.findByText('Create your organisation', {}, { timeout: 5000 })).toBeTruthy();
-    expect(screen.queryByText('Your organisations')).toBeNull();
+    expect(await screen.findByText('Create your business', {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByText('Your businesses')).toBeNull();
   });
 
   it('offers Cancel on the create screen only to somebody who already runs something', async () => {
@@ -361,7 +361,7 @@ describe('Your organisations', () => {
     resetConsoleOrgs();
     orgService.getMine.mockResolvedValue({ data: { orgs: [] } });
     drawConsoleFrom('/console');
-    expect(await screen.findByText('Create your organisation')).toBeTruthy();
+    expect(await screen.findByText('Create your business')).toBeTruthy();
     expect(screen.queryByText('Cancel')).toBeNull();
   });
 
@@ -372,7 +372,7 @@ describe('Your organisations', () => {
     expect(screen.getByText('Try again')).toBeTruthy();
     // THE ASSERTION THIS TEST EXISTS FOR: "you run nothing" is a claim about the
     // caller's organisations, and a failed read knows nothing about them.
-    expect(screen.queryByText('Create your organisation')).toBeNull();
+    expect(screen.queryByText('Create your business')).toBeNull();
   });
 
   it('retries the read when asked', async () => {
@@ -470,7 +470,7 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
       data: { orgs: [ORG, { ...ORG, id: SECOND_INVITATION.gym.id, slug: 'lotus-family', name: 'Lotus Family Gym', city: 'Pune', staffRole: 'manager' }] },
     });
     drawHomeWithLandings();
-    const list = await screen.findByRole('list', { name: 'Your organisations' });
+    const list = await screen.findByRole('list', { name: 'Your businesses' });
     expect(within(list).getByText(ORG.name).closest('a').getAttribute('href')).toBe(`/console/${ORG.slug}`);
     const lotus = within(list).getByText('Lotus Family Gym').closest('a');
     expect(lotus.getAttribute('href')).toBe('/console/lotus-family');
@@ -492,7 +492,7 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
     expect(screen.queryByLabelText('Mobile number')).toBeNull();
     pickZone('Timezone', 'Toronto, Canada');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /^No, I only run it/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^No, I only manage it/ }));
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG, name: 'Core Pilates', orgType: 'pilates_studio' }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
     pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
@@ -502,15 +502,15 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
 });
 
 describe('a person invited to help run a gym', () => {
-  it('lands on the invitation, never on "Create your organisation"', async () => {
+  it('lands on the invitation, never on "Create your business"', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [] } });
     invitationsAre([STAFF_INVITATION]);
     drawConsoleFrom('/console');
     const card = await screen.findByTestId(`staff-invitation-${STAFF_INVITATION.id}`);
     expect(within(card).getByText('Kd Owner invited you to help run Iron House as a trainer.')).toBeTruthy();
-    expect(within(card).getByText(/See who's in the app · See who came in/)).toBeTruthy();
+    expect(within(card).getByText(/View who's in the app · View who came in/)).toBeTruthy();
     expect(within(card).getByText(/It doesn't make you a member of the gym/)).toBeTruthy();
-    expect(screen.queryByText('Create your organisation')).toBeNull();
+    expect(screen.queryByText('Create your business')).toBeNull();
   });
 
   it("Accept opens that gym's console", async () => {
@@ -541,8 +541,8 @@ describe('a person invited to help run a gym', () => {
     invitationsAre([{ ...STAFF_INVITATION, privileges: ['attendance.read'] }]);
     drawHome();
     const card = await screen.findByTestId(`staff-invitation-${STAFF_INVITATION.id}`);
-    expect(within(card).getByText(/See who came in\./)).toBeTruthy();
-    expect(within(card).queryByText(/See who's in the app/)).toBeNull();
+    expect(within(card).getByText(/View who came in\./)).toBeTruthy();
+    expect(within(card).queryByText(/View who's in the app/)).toBeNull();
   });
 
   it("a card for one of the gym's own roles names it", async () => {
@@ -571,13 +571,13 @@ describe('a person invited to help run a gym', () => {
     expect(within(card).queryByText('No thanks')).toBeNull();
   });
 
-  it('a failed check for invitations is said, with Try again, and never sends anybody to create an organisation', async () => {
+  it('a failed check for invitations is said, with Try again, and never sends anybody to create a business', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [] } });
     orgService.getMyStaffInvitations.mockRejectedValueOnce(offline());
     drawConsoleFrom('/console');
     fireEvent.click(await screen.findByText('Try again'));
     await waitFor(() => expect(orgService.getMyStaffInvitations).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('Create your organisation')).toBeTruthy();
+    expect(await screen.findByText('Create your business')).toBeTruthy();
   });
 
   it('for somebody who runs a gym, a failed check for invitations does not sit over their list', async () => {
@@ -640,9 +640,9 @@ describe('Create a gym', () => {
     // A Pilates studio's people are clients: the screen must not ask for a "gym
     // name" or promise "members".
     drawNew();
-    expect(screen.getByText(/bring your members in/i)).toBeTruthy();
+    expect(screen.getByText(/then you can add your members/i)).toBeTruthy();
     fireEvent.click(screen.getByText('Pilates studio'));
-    expect(screen.getByText(/bring your clients in/i)).toBeTruthy();
+    expect(screen.getByText(/then you can add your clients/i)).toBeTruthy();
     expect(screen.queryByLabelText('Gym name')).toBeNull();
     fireEvent.change(screen.getByLabelText('Studio name'), { target: { value: 'Core Pilates' } });
     await chooseCountry('India');
@@ -729,7 +729,7 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Perth' } });
     await chooseCountry(name);
     expect(screen.getByLabelText('Timezone').value).toBe('');
-    expect(screen.getByText('Choose your timezone.')).toBeTruthy();
+    expect(screen.getByText('Choose your time zone.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create' }).disabled).toBe(true);
   });
 
@@ -789,7 +789,7 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
     expect(screen.getByText('Choose the country your gym is in.')).toBeTruthy();
     await chooseCountry('United States');
-    expect(screen.getByText('Choose your timezone.')).toBeTruthy();
+    expect(screen.getByText('Choose your time zone.')).toBeTruthy();
   });
 
   it('a browser with no list of time zones is told how one is written', () => {
@@ -802,7 +802,7 @@ describe('Create a gym', () => {
       fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Austin' } });
       fireEvent.click(screen.getByLabelText('Country'));
       fireEvent.click(screen.getByRole('option', { name: 'United States' }));
-      expect(screen.getByText('Type your timezone, for example America/Chicago.')).toBeTruthy();
+      expect(screen.getByText('Type your time zone, for example America/Chicago.')).toBeTruthy();
     } finally {
       list.mockRestore();
     }
@@ -1014,7 +1014,7 @@ describe('Create a gym', () => {
     await chooseUnitedStates();
     const group = screen.getByRole('radiogroup', { name: 'Do you train here too?' });
     const yes = within(group).getByRole('radio', { name: /^Yes, I train here too/ });
-    const no = within(group).getByRole('radio', { name: /^No, I only run it/ });
+    const no = within(group).getByRole('radio', { name: /^No, I only manage it/ });
     expect(yes.getAttribute('aria-checked')).toBe('false');
     expect(no.getAttribute('aria-checked')).toBe('false');
     expect(yes.textContent).toContain("You get the member app on your phone. It takes one of your members' places, like any member.");
@@ -1038,7 +1038,7 @@ describe('Create a gym', () => {
     fireEvent.click(screen.getByText('CrossFit'));
     const group = screen.getByRole('radiogroup', { name: 'Do you train here too?' });
     expect(within(group).getByRole('radio', { name: /^Yes, I train here too/ }).textContent).toContain("one of your members' places, like any member");
-    expect(within(group).getByRole('radio', { name: /^No, I only run it/ }).textContent).toContain('add yourself later from Members');
+    expect(within(group).getByRole('radio', { name: /^No, I only manage it/ }).textContent).toContain('add yourself later from Members');
     fireEvent.click(screen.getByText('Gym'));
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseUnitedStates();
@@ -1056,7 +1056,7 @@ describe('The gym', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'CA', currencyDisplay: 'USD' }], formerOrgs: [] } });
     drawOverview();
     const details = within(await screen.findByRole('region', { name: 'Details' }));
-    expect(details.getByText('Currency').nextSibling.textContent).toBe('CAD');
+    expect(details.getByText('Currency').nextSibling.textContent).toBe('Canadian dollars ($)');
     // The place and its hours, never the code; Chicago's hours follow the season.
     expect(details.getByText('Time zone').nextSibling.textContent).toMatch(/^Chicago, United States · GMT-[56]$/);
   });
@@ -1073,17 +1073,17 @@ describe('The gym', () => {
 
   it('says nobody has joined when only the owner’s own seat exists', async () => {
     drawOverview();
-    // "1 member (you)" since T3 L-5 — the count and the "nobody has joined"
+    // "1 member in the app (you)" since T3 L-5 — the count and the "nobody has joined"
     // line were both true and read as a contradiction, so the count says whose
     // the one membership is rather than either number changing.
-    expect(await screen.findByText('1 member (you)')).toBeTruthy();
+    expect(await screen.findByText('1 member in the app (you)')).toBeTruthy();
     expect(screen.getByText(/Nobody has joined yet/i)).toBeTruthy();
   });
 
   it('drops that line the moment somebody has joined', async () => {
     orgService.getMembers.mockResolvedValue(page([ownerSeat, joinedMemberWithForbiddenExtras]));
     drawOverview();
-    expect(await screen.findByText('2 members')).toBeTruthy();
+    expect(await screen.findByText('2 members in the app')).toBeTruthy();
     expect(screen.queryByText(/Nobody has joined yet/i)).toBeNull();
   });
 
@@ -1109,7 +1109,7 @@ describe('The gym', () => {
   it('says so plainly when the address is not a gym you run', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [MEMBER_ONLY_ORG] } });
     drawOverview();
-    expect(await screen.findByText(/couldn't find an organisation you run/i)).toBeTruthy();
+    expect(await screen.findByText(/couldn't find a business you own or work for/i)).toBeTruthy();
   });
 
   it('offers no retry on a refusal that retrying can never fix (round 2 Low-4)', async () => {
@@ -1148,8 +1148,8 @@ describe('The gym', () => {
     const AsManager = (await import('./Overview')).default;
     drawAt('/console/iron-house', <AsManager />, '/console/:orgSlug');
 
-    expect(await screen.findByText('1 member')).toBeTruthy();
-    expect(screen.queryByText('1 member (you)')).toBeNull();
+    expect(await screen.findByText('1 member in the app')).toBeTruthy();
+    expect(screen.queryByText('1 member in the app (you)')).toBeNull();
     vi.doUnmock('../../context/AuthContext');
     vi.resetModules();
   });
@@ -1206,7 +1206,7 @@ describe('The gym', () => {
 
   it('says whose the one membership is, so two true lines stop contradicting (L-5)', async () => {
     drawOverview();
-    expect(await screen.findByText('1 member (you)')).toBeTruthy();
+    expect(await screen.findByText('1 member in the app (you)')).toBeTruthy();
     expect(screen.getByText(/Nobody has joined yet/i)).toBeTruthy();
   });
 
@@ -1237,7 +1237,7 @@ describe('The gym', () => {
       apiError(403, 'forbidden', "Your role doesn't allow that."),
     );
     drawOverview();
-    expect(await screen.findByText('1 member (you)')).toBeTruthy();
+    expect(await screen.findByText('1 member in the app (you)')).toBeTruthy();
     expect(screen.queryByText(/people waiting/i)).toBeNull();
     expect(screen.queryByText(/person waiting/i)).toBeNull();
   });
@@ -1251,7 +1251,7 @@ describe('The gym', () => {
     drawOverview();
     expect(await screen.findByText(/couldn't read/i)).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
-    expect(screen.queryByText(/couldn't find an organisation you run/i)).toBeNull();
+    expect(screen.queryByText(/couldn't find a business you own or work for/i)).toBeNull();
     // And it must not be reported as a network problem — the server answered.
     expect(screen.queryByText(/Check your connection/i)).toBeNull();
   });
@@ -2872,7 +2872,7 @@ describe('what may I do here', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [] } });
     clickBackIn();
 
-    expect(await screen.findByText(/couldn't find an organisation you run/i)).toBeTruthy();
+    expect(await screen.findByText(/couldn't find a business you own or work for/i)).toBeTruthy();
   });
 });
 
@@ -2919,23 +2919,23 @@ describe('a gym you have just made', () => {
   it('opens straight after Create, instead of saying it is not theirs', async () => {
     orgService.getMine.mockResolvedValueOnce({ data: { orgs: [] } });
     drawConsoleFrom('/console');
-    expect(await screen.findByText('Create your organisation')).toBeTruthy();
+    expect(await screen.findByText('Create your business')).toBeTruthy();
 
     await createIronHouse();
 
     // Scoped to the hero card: the code also appears in the panel below, and an
     // unscoped query would pass on either.
     expect(within(await screen.findByTestId('join-code-card', {}, { timeout: 5000 })).getByText('K7QM2X')).toBeTruthy();
-    expect(screen.queryByText(/couldn't find an organisation you run/i)).toBeNull();
+    expect(screen.queryByText(/couldn't find a business you own or work for/i)).toBeNull();
   }, 15_000);
 
-  it('is listed under "Your organisations" without a reload', async () => {
+  it('is listed under "Your businesses" without a reload', async () => {
     orgService.getMine.mockResolvedValueOnce({ data: { orgs: [] } });
     drawConsoleFrom('/console');
-    expect(await screen.findByText('Create your organisation')).toBeTruthy();
+    expect(await screen.findByText('Create your business')).toBeTruthy();
 
     await createIronHouse();
-    // Back to the front door — `ConsoleLayout`'s "Your organisations" link,
+    // Back to the front door — `ConsoleLayout`'s "Your businesses" link,
     // expressed the way this file already expresses a navigation between
     // console screens.
     cleanup();
@@ -2944,7 +2944,7 @@ describe('a gym you have just made', () => {
     expect(await screen.findByText('Iron House')).toBeTruthy();
     // A FIRST-TIME owner, seconds after making their first gym, must not be
     // bounced back to the create screen as if they still ran nothing.
-    expect(screen.queryByText('Create your organisation')).toBeNull();
+    expect(screen.queryByText('Create your business')).toBeNull();
   });
 });
 
@@ -3249,7 +3249,7 @@ describe("the gym's numbers", () => {
     // the five on screen, off the server's own total.
     expect(await screen.findByText('Member 0')).toBeTruthy();
     expect(screen.queryByText('Member 5')).toBeNull();
-    expect(screen.getByText(/35 more — see everyone/)).toBeTruthy();
+    expect(screen.getByText(/View all \(35 more\)/)).toBeTruthy();
   });
 
   it('is a way in to the full day, not a dead end', async () => {
@@ -3306,7 +3306,7 @@ describe('join codes switched off', () => {
     orgService.getApplications.mockRejectedValue(retired());
   });
 
-  it('Overview shows "Bring your members in" with Import and Add, and no code, no code controls and no error', async () => {
+  it('Overview shows "Add your members" with Import and Add, and no code, no code controls and no error', async () => {
     drawOverview();
     const card = await screen.findByTestId('bring-members-in');
     expect(within(card).getByRole('link', { name: 'Import members' }).getAttribute('href')).toBe('/console/iron-house/members?open=import');
@@ -3329,7 +3329,7 @@ describe('join codes switched off', () => {
   it('Overview draws the card for nobody who cannot keep the list', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, staffRole: 'trainer' }] } });
     drawOverview();
-    expect(await screen.findByText('1 member (you)')).toBeTruthy();
+    expect(await screen.findByText('1 member in the app (you)')).toBeTruthy();
     expect(screen.queryByTestId('bring-members-in')).toBeNull();
   });
 

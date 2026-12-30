@@ -33,17 +33,17 @@ describe("friendGiftState: every class of case", () => {
 
 describe("friendGiftLine: what staff read on the lead", () => {
   it.each([
-    [{ state: "given", on: "Gold Monthly", day: "2026-10-05" } as const, "Friend's gift given on Gold Monthly, 5 October 2026."],
+    [{ state: "given", on: "Gold Monthly", day: "2026-10-05" } as const, "Friend's gift given on Gold Monthly, 5 Oct 2026."],
     [{ state: "member_before" } as const, "No friend's gift: Tara was already on your Members list before they were invited."],
     [{ state: "no_gift" } as const, "No friend's gift: Refer a friend has no friend's gift that can be used today."],
     [{ state: "to_give", ...MEMBERSHIPS, skipped: null } as const, "Friend's gift (20% off their first membership payment): filled in when Tara's membership is added."],
     [
       { state: "to_give", ...MEMBERSHIPS, skipped: { on: "Day pass", day: "2026-10-15", by: "Priya Desk" } } as const,
-      "Tara has not had the friend's gift yet (20% off their first membership payment). It was not used when Priya Desk added Tara's Day pass on 15 October 2026. It will be filled in again when Tara's next membership is added.",
+      "Tara has not had the friend's gift yet (20% off their first membership payment). It was not used when Priya Desk added Tara's Day pass on 15 Oct 2026. It will be filled in again when Tara's next membership is added.",
     ],
     [
       { state: "to_give", ...BOTH, skipped: { on: "Day pass", day: "2026-10-15", by: null } } as const,
-      "Tara has not had the friend's gift yet (15% off memberships and products). It was not used when Tara's Day pass was added on 15 October 2026. It will be filled in again when Tara's next membership is added or they buy at Sell.",
+      "Tara has not had the friend's gift yet (15% off memberships and products). It was not used when Tara's Day pass was added on 15 Oct 2026. It will be filled in again when Tara's next membership is added or they buy at Sell.",
     ],
     [{ state: "to_give", ...PRODUCTS, skipped: { on: "Day pass", day: "2026-10-15", by: null } } as const, "Friend's gift (10% off products sold at the desk): filled in when Tara buys something at Sell."],
     [{ state: "to_give", ...BOTH, skipped: null } as const, "Friend's gift (15% off memberships and products): filled in when Tara's membership is added or they buy at Sell."],

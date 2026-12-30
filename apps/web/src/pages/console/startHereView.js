@@ -12,13 +12,13 @@ function stepWords(step, orgSlug, orgType) {
   switch (step) {
     case 'memberships':
       return {
-        title: 'What you sell',
+        title: 'Set up your price list',
         line: `The memberships and class packs people buy from you, with their prices. You pick one of them when you add a ${words.person}.`,
         actions: [{ label: 'Set up memberships', to: to('memberships') }],
       };
     case 'members':
       return {
-        title: `Bring your ${words.people} in`,
+        title: `Add your ${words.people}`,
         line: `Import your ${words.person} list from a spreadsheet or your old software, or add people one at a time. Then tick them and press Invite: each person gets an email and joins the app with that email address.`,
         // Both are changes to the list, so a gym with no live plan gets them greyed, as
         // the "Bring your members in" card this step stands in for does.
@@ -44,13 +44,13 @@ function stepWords(step, orgSlug, orgType) {
     case 'hours':
       return {
         title: 'Opening hours',
-        line: `Say when you're open, so your ${words.people} see it in the app.`,
+        line: `Set your opening hours. Your ${words.people} see them in the app.`,
         actions: [{ label: 'Set opening hours', to: to('openingHours') }],
       };
     case 'contact':
       return {
-        title: `How ${words.people} reach you`,
-        line: `Add a phone number or an email address. Your ${words.people} see it in the app, so they can call or write to you.`,
+        title: 'Contact details',
+        line: `Add a phone number or an email address. Your ${words.people} see it in the app, so they can contact you.`,
         actions: [{ label: 'Add your phone or email', to: to('memberContact') }],
       };
     case 'frontDesk':

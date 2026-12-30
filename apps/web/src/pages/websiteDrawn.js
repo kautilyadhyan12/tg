@@ -3,7 +3,7 @@
 // The server draws the page with this same component before sending it (`websiteDraw.jsx`), so a visitor reads the name,
 // the prices and Join at once, while the page's code is still on its way. When the code comes it takes over what is already
 // on the screen (`websiteMain.jsx`). For that its first drawing must be word for word the server's, so the visitor's own clock
-// waits until the code has taken over, and days stay in the language the server wrote them in; and what the visitor did
+// waits until the code has taken over; and what the visitor did
 // meanwhile (pressed Join, typed in the form) is kept.
 import { useSyncExternalStore } from 'react';
 
@@ -15,17 +15,16 @@ const no = () => false;
  *  the server's, true from then on; true at once on a page nobody drew beforehand (the console's, the preview's). */
 export const useLive = () => useSyncExternalStore(never, yes, no);
 
-/** How days are written on the page: the moment and year they are read against, and the language (undefined: the one the page
- *  keeps to, `writeDaysIn`). `drawn` is how the server drew the page, `{ at, locale }`; null, or once `live`, the visitor's
- *  own clock. */
-export function readerOf(drawn, live) {
+/** How days are written on the page: the moment and year they are read against, and the business's country (33f-i). `drawn`
+ *  is how the server drew the page, `{ at }`; null, or once `live`, the visitor's own clock. */
+export function readerOf(drawn, live, country = null) {
   if (live || drawn === null) {
     const now = new Date();
-    return { now, year: now.getFullYear(), locale: undefined };
+    return { now, year: now.getFullYear(), country };
   }
   const now = new Date(drawn.at);
   // The same year on the server and in every visitor's time zone, or the two drawings would differ on New Year's Eve.
-  return { now, year: now.getUTCFullYear(), locale: drawn.locale };
+  return { now, year: now.getUTCFullYear(), country };
 }
 
 const emptyPicture = (width, height) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'/>`)}`;
