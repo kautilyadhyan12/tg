@@ -11,10 +11,10 @@ import { MemoryRouter } from 'react-router-dom';
 import {
   giveHeldMembership,
   heldMembershipView,
-  heldMembershipsResponseSchema,
   memberListEntryDetailSchema,
   moveHeldMembership,
 } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 // Their tags and staff notes (5d) have their own tests in `memberNotes.render.test.jsx`.
 const cb = vi.hoisted(() => ({ startPreview: vi.fn(), start: vi.fn() }));
@@ -75,6 +75,8 @@ const BEA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TODAY = '2026-10-20';
 /** A button's full name: a small More ▾ says which payment or bill it is for only in its label. */
 const fullName = (b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label'));
+/** The buttons that do something: not the bills' arrows and months, which only choose what is on view. */
+const actsIn = (el) => el.getAllByRole('button').filter((b) => !b.matches('.c-bills-step, .c-bills-m')).map(fullName);
 
 const typeOf = (n, over = {}) => ({
   id: `22222222-2222-4222-8222-00000000000${String(n)}`,
@@ -129,7 +131,7 @@ function held(n, type, startsOn, paid, moves = []) {
 /** What the server answers: the memberships, and the gym's price list beside them. Where the
  *  business asks for an agreement, each membership's line asks for it unless it says not. */
 const answer = (memberships, past = false, more = {}) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past,
     memberships: (past ? memberships.map((m) => ({ ...m, billing: asPast(m.billing) })) : memberships).map((m) => ({ agreementAsked: more.agreementInUse === true, ...m })),
@@ -469,7 +471,7 @@ describe('what the box draws', () => {
     expect(within(row).getByText('Frozen')).toBeTruthy();
     expect(within(row).getByText('£49.99 every month')).toBeTruthy();
     expect(within(row).getByText('Started 4 October 2026 · Frozen since 10 October 2026')).toBeTruthy();
-    expect(within(row).getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
+    expect(actsIn(within(row))).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
 
     // The cancelled one is behind one line: what was paid for it can be refunded, and nothing else.
     fireEvent.click(box().getByRole('button', { name: 'Show 5 earlier memberships' }));
@@ -477,7 +479,7 @@ describe('what the box draws', () => {
     const rows = screen.getAllByTestId('held-membership');
     expect(rows).toHaveLength(2);
     expect(within(rows[1]).getByText('Started 1 June 2026 · Cancelled 1 July 2026')).toBeTruthy();
-    expect(within(rows[1]).getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(actsIn(within(rows[1]))).toEqual(['View receipt', 'More for the payment of £49.99']);
   });
 
   // 23a-ii: the ones that are over are folded away, so with nothing in use the box says
@@ -508,7 +510,7 @@ describe('what the box draws', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([held(1, GOLD, '2026-10-04', true)], true));
     const view = render(draw(ADA, 'Ada Lovelace'));
     expect(await (await boxSoon()).findByTestId('held-past-note')).toBeTruthy();
-    expect(box().getAllByRole('button').map(fullName)).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(actsIn(box())).toEqual(['View receipt', 'More for the payment of £49.99']);
     // Not in use, so not "Active".
     expect(box().getByText('Not in use')).toBeTruthy();
     expect(box().queryByText('Active')).toBeNull();
@@ -520,7 +522,7 @@ describe('what the box draws', () => {
     expect(screen.queryByTestId('held-past-note')).toBeNull();
     expect(box().getByText('Gold Monthly')).toBeTruthy();
     // A gym with no plan changes nothing; it still reads a payment's receipt.
-    expect(box().queryAllByRole('button').map((x) => x.textContent)).toEqual(['View receipt']);
+    expect(actsIn(box())).toEqual(['View receipt']);
   });
 
   it('says so when the memberships cannot be read, and Try again reads them again', async () => {
@@ -991,10 +993,16 @@ describe('changing a membership', () => {
     const shown = { ...gold, billing: { ...gold.billing, bills: [owed, { ...bill, state: 'paid', payments: [pay] }] } };
     orgService.getHeldMemberships.mockResolvedValue(answer([shown]));
     render(draw(ADA, 'Ada Lovelace', { gym: { slug: 'demo', privileges: ['members.read'] } }));
-    const found = await (await boxSoon()).findByTestId('chargeback');
-    expect(found.textContent).toContain('The cardholder says they were charged twice.');
+    await boxSoon();
+    // The bill to be paid is on view; the chargeback is on October's, which says Paid: a line names it and opens it.
+    const elsewhere = await box().findByTestId('held-bills-elsewhere');
+    expect(elsewhere.textContent).toBe('There is a chargeback on the bill for 4 Oct – 3 Nov 2026.View bill');
+    expect(box().queryByTestId('chargeback')).toBeNull();
     expect(box().getByTestId('held-bill-declined').textContent).toBe("Not charged automatically because of a chargeback on Pat's payment. You can still charge the card here.");
     expect(box().getByRole('link', { name: "View Pat's page" }).getAttribute('href')).toContain('?person=77777777-7777-4777-8777-000000000004');
+    fireEvent.click(within(elsewhere).getByRole('button', { name: 'View bill' }));
+    expect(box().getByTestId('chargeback').textContent).toContain('The cardholder says they were charged twice.');
+    expect(box().queryByTestId('held-bills-elsewhere')).toBeNull();
     cleanup();
   });
 

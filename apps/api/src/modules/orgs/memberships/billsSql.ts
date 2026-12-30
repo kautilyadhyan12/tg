@@ -13,6 +13,7 @@ import { nextReceipt, numberPaper } from "../receipts/repo.js";
 import { keptTaxes, taxColumns } from "./taxesSql.js";
 import {
   billCancelReasonSchema,
+  billMonth,
   MEMBER_FEE_WORDS,
   feeItemName,
   memberFeeKindSchema,
@@ -24,6 +25,7 @@ import {
   refundVoidKeptSchema,
   type BillCancelReason,
   type MemberBillStatus,
+  type MemberBillsYearQuery,
   type MemberFeeKind,
   type MemberRefundMethod,
   type MemberPaymentMethod,
@@ -437,6 +439,57 @@ export async function listBillFacts(
     if (row.not_charged) facts.notCharged.add(row.id);
   }
   return facts;
+}
+
+export interface YearOfBills {
+  year: number;
+  /** Its first bill is for the part month before the gym's billing day (18y). */
+  part: boolean;
+  bills: BillRow[];
+  payments: PaymentRow[];
+  refunds: RefundRow[];
+  voidedPayments: VoidedPaymentRow[];
+  voidedRefunds: VoidedRefundRow[];
+  overdueAfterDays: number;
+}
+
+/** One year of a membership's bills, newest first (33e-ii), with the payments and refunds on them: the year asked for, or the one
+ *  holding a payment. Null where this record of this gym holds no such membership, or the membership no such payment. A bill
+ *  is in the year its month is in (`billMonth`). */
+export async function readYearOfBills(sql: Sql, gymId: string, entryId: string, membershipId: string, asked: MemberBillsYearQuery): Promise<YearOfBills | null> {
+  return await sql.begin("isolation level repeatable read read only", async (tx): Promise<YearOfBills | null> => {
+    const [held] = await tx<{ part: boolean }[]>`
+      SELECT full_from IS NOT NULL AS part FROM gym_held_memberships
+      WHERE gym_id = ${gymId} AND entry_id = ${entryId} AND id = ${membershipId}`;
+    if (held === undefined) return null;
+    const ids = [membershipId];
+    const allBills = await billsFor(tx, gymId, ids);
+    const allPayments = await paymentsFor(tx, gymId, ids);
+    const yearOf = (b: BillRow): number => Number(billMonth(b).slice(0, 4));
+    let year: number;
+    if ("year" in asked) year = asked.year;
+    else {
+      const billId = allPayments.find((p) => p.id === asked.paymentId)?.billId;
+      const bill = allBills.find((b) => b.id === billId);
+      if (bill === undefined) return null;
+      year = yearOf(bill);
+    }
+    const bills = allBills.filter((b) => yearOf(b) === year);
+    const inYear = new Set(bills.map((b) => b.id));
+    const payments = allPayments.filter((p) => inYear.has(p.billId));
+    const voidedPayments = (await voidedPaymentsFor(tx, gymId, ids)).filter((p) => inYear.has(p.billId));
+    const onThem = new Set([...payments, ...voidedPayments].map((p) => p.id));
+    return {
+      year,
+      part: held.part,
+      bills,
+      payments,
+      refunds: (await refundsFor(tx, gymId, ids)).filter((r) => onThem.has(r.paymentId)),
+      voidedPayments,
+      voidedRefunds: (await voidedRefundsFor(tx, gymId, ids)).filter((r) => onThem.has(r.paymentId)),
+      overdueAfterDays: await overdueDaysOf(tx, gymId),
+    };
+  });
 }
 
 export interface NewBill {

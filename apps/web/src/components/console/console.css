@@ -3794,6 +3794,51 @@ button.c-ov-money-who {
 .c-held-fact-bad { background: var(--bad-bg); }
 .c-held-fact-bad .c-held-fact-label,
 .c-held-fact-bad .c-held-fact-value { color: var(--bad); }
+/* A membership's bills as a year of months (33e-ii): six across, four on a phone, fewer where "Refunded" would not fit. Each
+   month is filled in the colour of what it says, one with no bill an outline, and the one on view has a white edge. */
+.c-bills-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; }
+.c-bills-steps { display: flex; align-items: center; gap: 4px; }
+.c-bills-name { min-width: 52px; text-align: center; }
+.c-icon-btn.c-bills-step { position: relative; width: 44px; height: 44px; color: var(--t1); }
+.c-icon-btn.c-bills-step[aria-disabled='true'] { background: transparent; color: var(--dis-t); cursor: default; }
+.c-bills-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.c-bills-year { container-type: inline-size; }
+.c-bills-months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+@container (max-width: 321px) {
+  .c-bills-months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 245px) {
+  .c-bills-months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 520px) {
+  .c-bills-months { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+}
+.c-bills-m {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 60px;
+  padding: 7px 0 7px 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--inner);
+  color: var(--t2);
+  text-align: left;
+}
+.c-bills-m-none { padding: 8px 0 8px 7px; border: 1px solid var(--line); background: transparent; }
+@container (min-width: 600px) {
+  .c-bills-m { padding: 7px 0 7px 10px; }
+  .c-bills-m-none { padding: 8px 0 8px 11px; }
+}
+.c-bills-m-says { max-width: 100%; overflow-wrap: anywhere; }
+.c-bills-m-green { background: var(--good-bg); color: var(--good); }
+.c-bills-m-orange { background: var(--warn-bg); color: var(--warn); }
+.c-bills-m-red { background: var(--bad-bg); color: var(--bad); }
+.c-bills-m-soft { background: var(--soft); color: var(--soft-t); }
+.c-bills-m[aria-pressed='true'] { border-color: var(--t1); }
 /* A form or a question on a member's page keeps a form's width. */
 .c-person-narrow { width: 100%; max-width: 720px; }
 /* Drawn outside the console (a test drawing it alone): over the whole window. */
@@ -5192,5 +5237,6 @@ button.c-ov-money-who {
   .c-wb-idea-on,
   .c-card-thumb-on,
   .c-seg2 button[aria-checked='true'],
-  .c-pt-day-tab[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: -3px; }
+  .c-pt-day-tab[aria-pressed='true'],
+  .c-bills-m[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: -3px; }
 }

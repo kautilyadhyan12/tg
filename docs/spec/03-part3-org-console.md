@@ -8733,8 +8733,23 @@ or a signature keeps is unchanged.
   bill or fee it is for. Its Record payment and Cancel are held in sight, with what stops it ("Choose a payment method.", a card
   declined) right over them; a line the form adds (which Terminal, the card that is charged) is brought clear of them. What it did, or why it was refused, is said in that place until
   something else is done; Cancel gives the keys back to the button pressed.
-- **Bills**: the newest three, then "Show all 7 bills", which becomes "Show fewer bills". A bill still to be paid always shows, however
-  old, and so does one whose box is open. "Show older notes" has "Show fewer notes" beside it. What opens closes again.
+- **Bills are a year of months** (33e-ii; Kd's yes to the drawing, `docs/design/console-sweep/bills-calendar.html`): twelve months, each
+  with what its bill says; pressed, its bill opens under them with View receipt, More and Record payment. Arrows change the year; a dot
+  on one is a bill that way still to be paid, and its name says "payment due". It opens on the bill to be paid, else the newest.
+  - A bill stands in the month its days start in. A month's word is the bill's own ("Part refunded", "Chargeback lost"). With several
+    (weekly) it is how many say the one to act on first: Overdue, Due, Refund pending, Chargeback lost, Refunded, Part refunded, Paid,
+    Voided. **A month never says Paid while a bill in it is owed**, and a part-paid bill says Due or Overdue. One rule for the bill and
+    its month (`billReads`, `billMonths` in `packages/shared/src/memberBillRules.ts`), worked out by the server from every bill.
+  - Several in a month are lines, one open at a time. A bill whose box is open stays, whatever month is pressed.
+  - Billed once a year or longer, or only once: a short list, no months (`billedOnceAYear`).
+  - Record payment is on the page whatever month is on view: in the bill to be paid, or below when that bill is not on view.
+  - A chargeback, or a refund to the card with no answer, on a bill whose month says Paid is said in a line with View bill
+    (`paymentAsks`), and Overview's Chargebacks opens the page on that bill, as Failed payments, Refunds to review and Payments to
+    review do on theirs.
+  - The page is sent every month, the newest 12 bills and any bill that still needs something. An older year is read when it is opened:
+    `GET …/memberships/:membershipId/bills?year=2026`, or `?paymentId=` for the year holding one payment, for staff who may record
+    payments only. While it loads it says "Loading bills…"; a read that fails says so, with Try again.
+- "Show older notes" has "Show fewer notes" beside it. What opens closes again.
 - **Where else they can sign** is said beside Sign waiver and Sign agreement, in the strip, on the membership's own line and on the page that
   opens after Add membership: "They can sign it here, or in the app.", or "… in the app when they join." for somebody not in it yet.
   For the agreement it is the server's answer (`agreementInApp`, by `ownRecord`'s rule): under 18, paid for by somebody else, or two

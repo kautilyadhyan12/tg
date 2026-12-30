@@ -3,7 +3,8 @@
 // Pure: the day is the gym's own, passed in. `memberBills.ts` has how this sits with a
 // membership's count of paid periods.
 import { addDays, heldMembershipView, moveHeldMembership, periodIndex, periodStart, type HeldMembership } from "./heldMemberships.js";
-import type { MemberBillState, MemberBillStatus } from "./memberBills.js";
+import type { ChargebackState } from "./chargebacks.js";
+import { MEMBER_BILL_READS, type MemberBill, type MemberBillMonth, type MemberBillRead, type MemberBillState, type MemberBillStatus, type MemberPayment } from "./memberBills.js";
 
 export interface BillToOpen {
   periodIndex: number;
@@ -261,6 +262,64 @@ export function countAfterUndo(m: HeldMembership, goesBack: boolean, today: stri
   if (move.ok && move.membership.paidPeriods === m.paidPeriods - 1) return { ok: true, paidPeriods: move.membership.paidPeriods };
   if (m.kind !== "recurring" && m.paidPeriods === 1) return { ok: true, paidPeriods: 0 };
   return { ok: false };
+}
+
+// ── A year of months (33e-ii) ──
+
+/** A bill as `billReads` needs it: its state, and the refunds that stand against its payments. */
+export interface BillReadFacts {
+  state: MemberBillState;
+  refundedMinor: number;
+  payments: readonly { refunds: readonly { reason: string; square?: { state: string } | null }[] }[];
+}
+
+/** WHAT A BILL SAYS BESIDE ITS AMOUNT, and its month says for it. One still to be paid says so whatever became of the part
+ *  that was paid: Square can give that part back while the rest is owed. A refund on its way is said before what it makes
+ *  of the bill, and one lost to a chargeback is named. */
+export function billReads(bill: BillReadFacts): MemberBillRead {
+  if (bill.state === "due" || bill.state === "overdue") return bill.state;
+  const refunds = bill.payments.flatMap((p) => p.refunds);
+  if (refunds.some((r) => r.square?.state === "pending")) return "refund_pending";
+  if (bill.state === "refunded") return refunds.some((r) => r.reason === "chargeback") ? "chargeback_lost" : "refunded";
+  return bill.state === "paid" && bill.refundedMinor > 0 ? "part_refunded" : bill.state;
+}
+
+/** The month a bill stands in, "2026-12": the one its days start in, and for one with no days the one it is due in. */
+export function billMonth(bill: Pick<MemberBill, "covers" | "dueOn">): string {
+  return (bill.covers?.from ?? bill.dueOn).slice(0, 7);
+}
+
+/** EVERY MONTH THAT HAS A BILL, oldest first. A month with several says the one to act on first, in the order of
+ *  `MEMBER_BILL_READS`, and how many say it, so it never reads Paid while one of them is owed. */
+export function billMonths(bills: readonly (BillReadFacts & Pick<MemberBill, "covers" | "dueOn">)[]): MemberBillMonth[] {
+  const byMonth = new Map<string, MemberBillRead[]>();
+  for (const bill of bills) {
+    const said = byMonth.get(billMonth(bill));
+    if (said === undefined) byMonth.set(billMonth(bill), [billReads(bill)]);
+    else said.push(billReads(bill));
+  }
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .flatMap(([month, said]) => {
+      const reads = MEMBER_BILL_READS.find((word) => said.includes(word));
+      return reads === undefined ? [] : [{ month, bills: said.length, reads, of: said.filter((word) => word === reads).length }];
+    });
+}
+
+/** WHAT A PAYMENT STILL ASKS OF STAFF though its bill, and its month, say Paid: a chargeback not over, or lost and still
+ *  stopping automatic charges; or a refund to the card Square has not answered or could not make, until staff say none is
+ *  needed. The page says so while another month is on view, and is always sent the bill, however old. */
+export function paymentAsks(p: Pick<MemberPayment, "cardRefund" | "chargebacks">): "chargeback" | "refund" | null {
+  const over: readonly ChargebackState[] = ["WON", "INQUIRY_CLOSED"];
+  const lost: readonly ChargebackState[] = ["LOST", "ACCEPTED"];
+  if (p.chargebacks.some((c) => !over.includes(c.state) && (c.stops || !lost.includes(c.state)))) return "chargeback";
+  return p.cardRefund !== null && (p.cardRefund.decided ?? null) === null ? "refund" : null;
+}
+
+/** Whether its bills are a short list in place of a year of months: billed at most once a year, or only once. */
+export function billedOnceAYear(m: Pick<HeldMembership, "kind" | "termCount" | "termUnit">): boolean {
+  if (m.kind !== "recurring" || m.termCount === null) return true;
+  return m.termUnit === "year" || (m.termUnit === "month" && m.termCount >= 12) || (m.termUnit === "week" && m.termCount >= 52);
 }
 
 /** A payment as the rule below needs it; `seq` orders them, newest highest. */

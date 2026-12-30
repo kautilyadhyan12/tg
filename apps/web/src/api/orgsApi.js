@@ -122,6 +122,7 @@ import {
   renewalReminderPreviewResponseSchema,
   priceRaisePreviewResponseSchema,
   heldMembershipsResponseSchema,
+  memberBillsYearResponseSchema,
   undoCancelAskSchema,
   memberGymTagsResponseSchema,
   memberPayersResponseSchema,
@@ -1903,6 +1904,16 @@ export const orgService = {
       heldMembershipsResponseSchema,
       "this person's memberships",
       authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/member-list/entries/${encodeURIComponent(entryId)}/memberships`),
+    ),
+  /** One year of a membership's bills (33e-ii), the page being sent only the newest. `asked`: { year }, or { paymentId } for
+   *  the year holding that payment. */
+  getMembershipBillsOfYear: (gymId, entryId, membershipId, asked) =>
+    readThrough(
+      memberBillsYearResponseSchema,
+      "this membership's bills",
+      authApi.get(
+        `/v1/orgs/${encodeURIComponent(gymId)}/member-list/entries/${encodeURIComponent(entryId)}/memberships/${encodeURIComponent(membershipId)}/bills?${new URLSearchParams(asked).toString()}`,
+      ),
     ),
   /** Who pays for a person, and whom they pay for (ROADMAP 18i): read with `members.confirm`,
    *  changed with `billing.members`. Each answers with that person's side of it. */

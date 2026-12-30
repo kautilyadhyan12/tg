@@ -34,6 +34,7 @@ export default function ChargebacksCard({ org, orgSlug, privileges, readOnly }) 
   // The answer carries the gym it was asked for, so another gym's people are never drawn.
   const [state, setState] = useState({ gymId: null, list: null });
   const [more, setMore] = useState({ busy: false, error: null });
+  /** The page open over the list, on the chargeback pressed: { entryId, checkNow }. */
   const [person, setPerson] = useState(null);
   const [columns, setColumns] = useState(null);
 
@@ -68,7 +69,7 @@ export default function ChargebacksCard({ org, orgSlug, privileges, readOnly }) 
       return;
     }
     if (row.member?.entryId == null) return;
-    setPerson(row.member.entryId);
+    setPerson({ entryId: row.member.entryId, checkNow: `chargeback:${row.id}` });
     if (columns === null) {
       orgService.getMemberList(gymId).then(
         (res) => setColumns(res.data.list),
@@ -169,11 +170,11 @@ export default function ChargebacksCard({ org, orgSlug, privileges, readOnly }) 
       </MoneyBox>
       {person !== null ? (
         <MemberListPerson
-          key={person}
+          key={person.entryId}
           gymId={gymId}
           gym={org}
-          entryId={person}
-          refundNow={null}
+          entryId={person.entryId}
+          checkNow={person.checkNow}
           list={columns}
           words={orgWords(org.orgType)}
           readOnly={readOnly}

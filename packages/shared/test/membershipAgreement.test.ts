@@ -153,7 +153,7 @@ const sampleBill = {
   terminalUnchecked: null,
   charging: false,
 };
-const emptyBilling = { bills: [], billsNotShown: 0, pay: null, cancel: null, undo: null, fees: [], change: null, coolingOffRefund: null, appPayment: null, appCheck: null };
+const emptyBilling = { bills: [], billsNotShown: 0, months: [], pay: null, cancel: null, undo: null, fees: [], change: null, coolingOffRefund: null, appPayment: null, appCheck: null };
 
 describe("agreementSignable", () => {
   it.each([
