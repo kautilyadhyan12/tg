@@ -141,8 +141,8 @@ describe('each bill reads the word the server sent, under its own membership', (
     orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
     render(draw());
     const rows = await rowsSoon();
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     expect(billsOf(goldRow)).toEqual(['4 Oct – 3 Nov 2026£49.99Paid£49.99Cash · 4 Oct 2026 · by Sam OwnerView receiptMore']);
     // The pack's bill holds its Record payment and its ⋯ (Void bill): they act on that bill.
     expect(billsOf(packRow)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026Record paymentMore']);
@@ -182,7 +182,7 @@ describe('each bill reads the word the server sent, under its own membership', (
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, pack]));
     render(draw());
     const rows = await rowsSoon();
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     fireEvent.click(within(packRow).getByRole('button', { name: 'Record payment' }));
     const form = within(within(packRow).getByTestId('held-pay'));
     // More than is left is caught here, and nothing is sent.
@@ -431,8 +431,8 @@ describe('Void bill (was Cancel this bill)', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, after]));
     render(draw());
     const rows = await rowsSoon();
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     // Only the membership with a bill to pay has the button.
     expect(within(goldRow).queryByRole('button', { name: BILL_MENU })).toBeNull();
     fromMenu(packRow, BILL_MENU, 'Void bill');
@@ -453,7 +453,7 @@ describe('Void bill (was Cancel this bill)', () => {
     expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, pack.id, `bills/${pack.billing.bills[0].id}/cancel`, { reason: 'not_charging' });
     expect(await screen.findByText('That £90.00 bill was voided. Nothing is outstanding for it.')).toBeTruthy();
     // Afterwards: the bill reads Voided with who and why, the line never says Paid, and nothing is left to press for it.
-    const now = (await rowsSoon()).find((r) => within(r).queryByText('10 classes') !== null);
+    const now = (await rowsSoon()).find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     expect(billsOf(now)).toEqual(['Whole membership£90.00VoidedVoided 20 October 2026 by Sam Owner · Not charging for this one']);
     expect(within(now).getByTestId('held-payment').textContent).toBe('Nothing to pay');
     expect(within(now).queryByRole('button', { name: BILL_MENU })).toBeNull();

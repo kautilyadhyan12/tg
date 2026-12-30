@@ -205,8 +205,8 @@ describe('whose membership is on screen', () => {
     expect(rows.map((r) => within(r).getByRole('heading', { level: 4 }).textContent)).toEqual(['Gold Monthly', '10 classes']);
 
     // The pack owes its one payment, ten days late with no days of grace: Overdue (17i-ii). Gold is paid up to 4 Nov.
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
     expect(within(packRow).getByTestId('held-payment').textContent).toBe('Overdue since 10 October 2026');
     expect(within(goldRow).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 November 2026');
     // The panel's colour says it too: red for overdue, plain for paid.
@@ -1876,7 +1876,7 @@ describe('the membership agreement (18u-i)', () => {
       orgService.getHeldMemberships.mockResolvedValueOnce(answer(memberships, false, { agreementInUse: true }));
       orgService.getMembershipAgreement.mockResolvedValue({ data: SIGN_BOX });
       render(draw(ADA, 'Ada Lovelace'));
-      const row = (await screen.findAllByTestId('held-membership')).find((r) => within(r).queryByText('Gold Monthly') !== null);
+      const row = (await screen.findAllByTestId('held-membership')).find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
       fireEvent.click(within(row).getByRole('button', { name: 'Sign agreement' }));
       fireEvent.change(await screen.findByLabelText('Your full name'), { target: { value: 'Ada Lovelace' } });
       fireEvent.click(screen.getByRole('checkbox'));
@@ -2151,8 +2151,8 @@ describe('Take payment on Failed payments (18d-iii-ii-b)', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
     render(draw(ADA, 'Ada Lovelace', { payNow: { membershipId: pack.id, feeBillId: null } }));
     const rows = await screen.findAllByTestId('held-membership');
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
     const form = await within(packRow).findByTestId('held-pay');
     expect(within(form).getByText("Record a payment for Ada Lovelace's 10 classes")).toBeTruthy();
     expect(within(form).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
@@ -2738,7 +2738,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     // One box, in the middle, over the page, named by its question.
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
@@ -2758,7 +2758,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
   it('Cancel membership on the first names the first; Keep it, Escape and pressing outside each send nothing and leave its buttons', async () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     const open = () => {
       fireEvent.click(within(rowOf(GOLD_ID)).getByRole('button', { name: 'Cancel membership' }));
       expect(within(ask()).getByText("Cancel Ada Lovelace's Gold Monthly?")).toBeTruthy();
@@ -2784,7 +2784,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockReturnValueOnce(slow.promise);
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     fireEvent.click(within(screen.getByTestId('held-ask-freeze')).getByRole('button', { name: 'Freeze' }));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -2801,7 +2801,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
   it('Back gives the keys back to the Freeze that opened the box', async () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     const freeze = within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' });
     freeze.focus();
     fireEvent.click(freeze);
@@ -2814,7 +2814,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockRejectedValueOnce(refusal(500, { error: 'internal', message: 'Something went wrong.' }));
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     fireEvent.click(within(screen.getByTestId('held-ask-freeze')).getByRole('button', { name: 'Freeze' }));
     expect(await within(ask()).findByRole('alert')).toBeTruthy();
@@ -2827,7 +2827,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
       Promise.resolve(id === ADA ? two() : answer([held(5, GOLD, '2026-10-04', true)], false, { types: [GOLD, PACK, SILVER] })),
     );
     const view = render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     expect(ask()).toBeTruthy();
     view.rerender(draw(BEA, 'Bea Hart'));

@@ -3766,6 +3766,37 @@ button.c-ov-money-who {
 /* A phone number on one line, a space drawn between its groups: copied, it is the number as it is kept. */
 .c-phone { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .c-phone > span + span { margin-left: 0.3em; }
+/* A membership's name, the first thing seen of it (Kd, 2026-12-30): large and orange beside its badge, with nothing
+   drawn behind it. One that is over keeps the size and is not orange. The name over its bills is orange too. */
+.c-held-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.c-held-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.c-held-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--grp);
+  overflow-wrap: anywhere;
+}
+.c-held-top-over .c-held-mark { background: var(--raise); color: var(--t2); }
+.c-held-top-over .c-held-name { color: var(--t1); }
+.c-held-whose { color: var(--grp); }
 /* A membership's price, dates and payment (V2a-ii): side by side where they fit, each at least
    160 px, one under another in a narrow column or on a phone. */
 .c-held-facts {

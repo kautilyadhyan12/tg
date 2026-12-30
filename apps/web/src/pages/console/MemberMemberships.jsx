@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
 import { growsInView, intoView } from '../../components/console/intoView';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { Check, CreditCard, Loader2, Plus } from 'lucide-react';
+import { Check, CreditCard, IdCard, Loader2, Plus } from 'lucide-react';
 import { MEMBER_FEE_WORDS, UNDO_CANCEL_BUTTON, UNDO_CANCEL_WORDS, appCancelLine, billMonth, billedOnceAYear, formatMinor, memberGiftDaysLine, paidThroughSquare, undoCancelDoneLine } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import ChoiceCards from '../../components/console/ChoiceCards';
@@ -14,7 +14,7 @@ import PtSessionsEnding from '../../components/console/PtSessionsEnding';
 import ReceiptBox from '../../components/console/ReceiptBox';
 import MoreMenu from '../../components/console/MoreMenu';
 import OpenLine from '../../components/console/OpenLine';
-import BillsYear from './BillsYear';
+import BillsYear, { BillsHeading } from './BillsYear';
 import { billsOfMonth, holdsMonth, monthOnView, withYears } from './billsYearView';
 import { RECEIPT_BUTTON, receiptButtonLabel } from './receiptView';
 import MembershipChoice from './MembershipChoice';
@@ -2144,13 +2144,13 @@ export default function MemberMemberships({
     const boxUnderPayment = (paymentId) => (voidingId !== null && voidingId === paymentId ? renderAsk(m) : refundBoxUnder(m, paymentId));
     const SPLIT = { borderTop: '1px solid var(--line)' };
     // Its name may be off the screen by the time its bills are on it, so with two or more the bills say whose they are.
-    const title = apart ? `Bills for ${m.typeName}` : 'Bills';
+    const whose = apart ? m.typeName : null;
     return (
       <div className="flex flex-col gap-2 pt-2" data-testid="held-bills">
         {view.month === null ? (
-          <h5 className="c-h3 break-words">{title}</h5>
+          <BillsHeading whose={whose} />
         ) : (
-          <BillsYear title={title} months={billing.months} month={view.month} onMonth={(month) => lookAt(m.id, { month, period: null })} />
+          <BillsYear whose={whose} months={billing.months} month={view.month} onMonth={(month) => lookAt(m.id, { month, period: null })} />
         )}
         {asksElsewhere(m, view).map(({ bill, line }) => (
           <div key={bill.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="held-bills-elsewhere">
@@ -2865,8 +2865,11 @@ export default function MemberMemberships({
         data-testid="held-membership"
         data-held-id={m.id}
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h4 className={apart ? 'c-h2 break-words min-w-0' : 'm-0 c-s16 c-w6 c-t1 tracking-normal break-words min-w-0'}>{m.typeName}</h4>
+        <div className={isLive(m) && !shown.past ? 'c-held-top' : 'c-held-top c-held-top-over'}>
+          <span className="c-held-mark" aria-hidden="true">
+            <IdCard className="w-5 h-5" />
+          </span>
+          <h4 className="c-held-name">{m.typeName}</h4>
           <span className={`c-tag ${TAG_TONES[tag.tone]} whitespace-nowrap`}>{tag.tag}</span>
         </div>
         {/* Its price, its dates and its payment, side by side where they fit (the Person board). */}

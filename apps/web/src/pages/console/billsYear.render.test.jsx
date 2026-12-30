@@ -120,6 +120,13 @@ afterEach(cleanup);
 describe('two memberships are two boxes', () => {
   const cards = () => [...screen.getByTestId('held-memberships').parentElement.querySelectorAll('.c-card')];
 
+  /** The line its name stands on: orange for one in use, not for one that is over. */
+  const nameLine = (row, typeName) => {
+    const name = within(row).getByRole('heading', { level: 4, name: typeName });
+    expect(name.className).toBe('c-held-name');
+    return name.parentElement.className;
+  };
+
   it('each has a box of its own, with its name as the title, and its bills say whose they are', async () => {
     const [week, gold] = [weekly(54), held(2, GOLD, '2026-03-04', 8, (i) => (i > 9 ? '2027-01-04' : `2026-${String(3 + i).padStart(2, '0')}-04`))];
     orgService.getHeldMemberships.mockResolvedValue(answer([sent(week), sent(gold)]));
@@ -133,8 +140,9 @@ describe('two memberships are two boxes', () => {
     expect(cards().slice(1)).toEqual(rows);
     expect(cards().some((c) => c.parentElement.closest('.c-card') !== null)).toBe(false);
     for (const [row, m] of [[rows[0], week], [rows[1], gold]]) {
-      expect(within(row).getByRole('heading', { level: 4, name: m.typeName }).className).toContain('c-h2');
-      expect(within(row).getByRole('heading', { level: 5, name: `Bills for ${m.typeName}` })).toBeTruthy();
+      expect(nameLine(row, m.typeName)).toBe('c-held-top');
+      const over = within(row).getByRole('heading', { level: 5, name: `Bills for ${m.typeName}` });
+      expect(within(over).getByText(m.typeName).className).toBe('c-held-whose');
       expect(within(row).getByRole('group', { name: `Bills for ${m.typeName} in 2026` })).toBeTruthy();
       expect(within(row).getByRole('button', { name: 'Cancel membership' })).toBeTruthy();
     }
@@ -147,6 +155,13 @@ describe('two memberships are two boxes', () => {
     expect(cards()).toHaveLength(1);
     expect(cards()[0].contains(row)).toBe(true);
     expect(within(row).getByRole('heading', { level: 5, name: 'Bills' })).toBeTruthy();
+    expect(nameLine(row, WEEK.name)).toBe('c-held-top');
+  });
+
+  it('on the page of a past member no name is orange, as none is in use', async () => {
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(weekly(54))], { past: true }));
+    draw();
+    expect(nameLine(await rowSoon(), WEEK.name)).toBe('c-held-top c-held-top-over');
   });
 });
 

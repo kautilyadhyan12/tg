@@ -4,10 +4,21 @@ import { yearOnView } from './billsYearView';
 /** "Chargeback" is wider than a month's box on a phone: it may break at "Charge-", never inside "back". */
 const breaks = (words) => words.replace(/chargeback/i, (word) => `${word.slice(0, 6)}\u00AD${word.slice(6)}`);
 
+/** "Bills", or "Bills for Weekly" where the person has two memberships or more: `whose` is its name, in the name's own colour. */
+export function BillsHeading({ whose }) {
+  return (
+    <h5 className="c-h3 min-w-0 break-words">
+      {whose === null ? 'Bills' : 'Bills for '}
+      {whose === null ? null : <span className="c-held-whose">{whose}</span>}
+    </h5>
+  );
+}
+
 /** The heading of a membership's bills, with the year on view and an arrow each way; and that year's twelve months, each a
  *  button saying what its bills say, a month with no bill an outline (ROADMAP 33e-ii; spec Part 3 §17.15). A dot on an arrow:
  *  a bill that way is still to be paid. `month`: the one whose bills are drawn under this; `onMonth` opens another. */
-export default function BillsYear({ title, months, month, onMonth }) {
+export default function BillsYear({ whose, months, month, onMonth }) {
+  const title = whose === null ? 'Bills' : `Bills for ${whose}`;
   const view = yearOnView(months, month);
   const arrow = (side, Icon, none) => {
     const label = side === null ? none : `${title} in ${side.year}${side.owes ? ', payment due' : ''}`;
@@ -22,7 +33,7 @@ export default function BillsYear({ title, months, month, onMonth }) {
   return (
     <>
       <div className="c-bills-head">
-        <h5 className="c-h3 min-w-0 break-words">{title}</h5>
+        <BillsHeading whose={whose} />
         <div className="c-bills-steps">
           {arrow(view.before, ChevronLeft, 'No earlier bills')}
           <span className="c-bills-name c-s16 c-w6 c-t1 c-num" aria-live="polite">

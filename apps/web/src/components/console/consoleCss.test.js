@@ -207,6 +207,8 @@ describe('every text colour is readable on every surface, in both looks', () => 
     expect(ratio(own['--rail-on-t'], own['--rail-on'])).toBeGreaterThanOrEqual(BAR);
     // The group names on More, on a phone, sit on the page.
     expect(ratio(own['--grp'], own['--page'])).toBeGreaterThanOrEqual(BAR);
+    // A membership's name sits in its box (33e-ii).
+    expect(ratio(own['--grp'], own['--card'])).toBeGreaterThanOrEqual(BAR);
     expect(ratio(own['--rail-on-gym'], own['--rail-gym'])).toBeGreaterThanOrEqual(BAR);
     // A field's edge is a thing to see, not words: 3 to 1 on the page and in a box.
     expect(ratio(own['--input-line'], own['--page'])).toBeGreaterThanOrEqual(3);
@@ -389,6 +391,9 @@ describe("a person's page (33e)", () => {
       expect(only(`.c-bills-m-${tone}`)).toEqual([{ at: '', says: { background: `var(${fill})`, color: `var(${words})` } }]);
     }
     expect(only(".c-bills-m[aria-pressed='true']")[0].says).toEqual({ 'border-color': 'var(--t1)' });
+    // A membership's name is the largest thing in its box, and nothing is drawn behind it (Kd, 2026-12-30).
+    expect(only('.c-held-name')[0].says).toMatchObject({ 'font-size': '22px', 'font-weight': '700', color: 'var(--grp)' });
+    expect(only('.c-held-top')[0].says).not.toHaveProperty('background');
   });
 
   it('a phone number is never broken over two lines, on the page or when it is copied', () => {

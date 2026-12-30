@@ -8734,7 +8734,8 @@ or a signature keeps is unchanged.
   declined) right over them; a line the form adds (which Terminal, the card that is charged) is brought clear of them. What it did, or why it was refused, is said in that place until
   something else is done; Cancel gives the keys back to the button pressed.
 - **Two or more memberships, earlier ones counted, are each a box of their own** (Kd, 2026-12-30), 16 px apart like the page's other boxes, under a box
-  with "Memberships" and Add membership; the name is the box's title and the bills say whose they are ("Bills for Weekly"). One is one box.
+  with "Memberships" and Add membership; the bills say whose they are ("Bills for Weekly"). One is one box. **The name is the largest thing in it**
+  (Kd, 2026-12-30): 22 px, orange beside an orange badge, with nothing drawn behind it (`.c-held-top`); not orange for one that is over or a past member's.
 - **Bills are a year of months** (33e-ii; Kd's yes to the drawing, `docs/design/console-sweep/bills-calendar.html`): twelve months, each
   with what its bill says; pressed, its bill opens under them with View receipt, More and Record payment. Arrows change the year; a dot
   on one is a bill that way still to be paid, and its name says "payment due". It opens on the bill to be paid, else the newest.
