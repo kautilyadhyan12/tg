@@ -6,9 +6,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { billMonth, giveHeldMembership, heldMembershipView, memberBillsYearResponseSchema, moveHeldMembership } from '@app/shared';
+import { billMonth, cardChargeSchema, giveHeldMembership, heldMembershipView, memberBillsYearResponseSchema, moveHeldMembership, terminalPaymentSchema } from '@app/shared';
 import { heldAnswer, billingFor } from './billingFixture';
-import { pickWay } from '../../test-pickers';
+import { answered, pickLine, pickWay } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -19,6 +19,9 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       getMembershipBillsOfYear: vi.fn(),
       getTerminalPayments: vi.fn(() => Promise.resolve({ data: { terminals: [], waiting: [] } })),
       changeHeldMembership: vi.fn(),
+      chargeCardOnFile: vi.fn(),
+      startTerminalPayment: vi.fn(),
+      checkTerminalPayment: vi.fn(),
       getMembershipAgreement: vi.fn(() => new Promise(() => undefined)),
     },
   };
@@ -83,13 +86,23 @@ const answer = (memberships, more = {}) => ({
   data: heldAnswer({ today: TODAY, past: false, memberships, earlierNotShown: 0, types: [GOLD, WEEK, YEAR, PACK], listed: null, canBill: true, discounts: [], taxIncluded: false, ...more }),
 });
 const yearOf = (m, year) => ({ data: memberBillsYearResponseSchema.parse({ membershipId: m.id, year: Number(year), bills: m.billing.bills.filter((b) => billMonth(b).startsWith(String(year))) }) });
+/** The server's refusal, as the page gets it. */
+const refusedBy = (status, error, message = '') => Object.assign(new Error(error), { response: { status, data: { error, message } } });
+/** The same membership with one of its bills changed. */
+const withBill = (m, id, over) => ({ ...m, billing: { ...m.billing, bills: m.billing.bills.map((b) => (b.id === id ? { ...b, ...over(b) } : b)) } });
+/** As `sent`, with one older bill the server always sends: one with something to see to. */
+const sentWith = (m, id) => {
+  const page = sent(m);
+  return { ...page, billing: { ...page.billing, bills: [...page.billing.bills, m.billing.bills.find((b) => b.id === id)], billsNotShown: page.billing.billsNotShown - 1 } };
+};
+const CHARGEBACK = { id: '77777777-7777-4777-8777-000000000002', amountMinor: 1200, currency: 'GBP', state: 'EVIDENCE_REQUIRED', reason: 'DUPLICATE', dueOn: '2026-11-14', duePassed: false, card: null, stops: true };
 /** The server's year read, over these memberships' whole bills. */
 const serveYears = (...all) =>
   orgService.getMembershipBillsOfYear.mockImplementation((_gym, _entry, id, asked) => {
     const m = all.find((x) => x.id === id);
     if (asked.year !== undefined) return Promise.resolve(yearOf(m, asked.year));
     const bill = m.billing.bills.find((b) => b.payments.some((p) => p.id === asked.paymentId));
-    return bill === undefined ? Promise.reject(new Error('404')) : Promise.resolve(yearOf(m, billMonth(bill).slice(0, 4)));
+    return bill === undefined ? Promise.reject(refusedBy(404, 'held_membership_not_found')) : Promise.resolve(yearOf(m, billMonth(bill).slice(0, 4)));
   });
 
 const draw = (extra = {}) =>
@@ -112,7 +125,9 @@ const weekly = (paid) => held(1, WEEK, '2025-10-06', paid);
 const monthly = (paid) => held(1, GOLD, '2026-03-04', paid, (i) => (i > 9 ? '2027-01-04' : `2026-${String(3 + i).padStart(2, '0')}-04`));
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  orgService.getTerminalPayments.mockResolvedValue({ data: { terminals: [], waiting: [] } });
+  orgService.getMembershipAgreement.mockReturnValue(new Promise(() => undefined));
 });
 afterEach(cleanup);
 
@@ -203,8 +218,7 @@ describe('a bill still owed is never hidden', () => {
     fireEvent.click(month('April 2026'));
     expect(bills().map((b) => b.textContent.slice(0, 5))).toEqual(['4 Jul', '4 Apr']);
     expect(within(bills()[0]).getByTestId('held-pay')).toBeTruthy();
-    // Sent for July, and said on July's bill.
-    fireEvent.click(month('July 2026'));
+    // Sent for July with April still on view: said on July's bill, and July is on view again.
     orgService.changeHeldMembership.mockResolvedValue(answer([sent(monthly(5))]));
     pickWay(screen.getByLabelText('Payment method'), 'cash');
     fireEvent.click(within(screen.getByTestId('held-pay')).getByRole('button', { name: 'Record payment' }));
@@ -212,6 +226,87 @@ describe('a bill still owed is never hidden', () => {
     await waitFor(() => expect(month('July 2026').getAttribute('aria-label')).toBe('July 2026, Paid'));
     expect(within(bills()[0]).getByText('£49.99 recorded. That bill is paid.')).toBeTruthy();
     expect(pressed()).toEqual(['2026-07']);
+  });
+
+  // Round one, H1: saved with another month on view, the page said nothing and offered the next month's Record payment.
+  describe('sent with another month on view, what happened is said on the bill it was for', () => {
+    const VISA = { brand: 'VISA', last4: '1111', expired: false, payerName: null, ref: '88888888-8888-4888-8888-000000000001' };
+    const DESK = { id: '33333333-3333-4333-8333-000000000001', serial: '108CS1234567', practice: null };
+    const paidRow = { membershipId: monthly(4).id, feeBillId: null, amountMinor: 4999, currency: 'GBP', step: 'done', outcome: 'paid', receiptNumber: 12 };
+    const charge = cardChargeSchema.parse({ id: '66666666-6666-4666-8666-000000000001', card: { brand: 'VISA', last4: '1111' }, reason: null, ...paidRow });
+    const payment = (over) => terminalPaymentSchema.parse({ id: '55555555-5555-4555-8555-000000000001', pickedUp: true, stopping: false, tooLate: false, terminal: DESK, startedAt: new Date().toISOString(), ...paidRow, ...over });
+
+    it.each([
+      ['recorded by hand', 'cash', 'Record payment', '£49.99 recorded. That bill is paid.', () => orgService.changeHeldMembership.mockResolvedValue(answer([sent(monthly(5))]))],
+      ['charged to the card on file', 'card_on_file', 'Charge £49.99', 'Charged £49.99 to Visa ending 1111. Receipt 12.', () => orgService.chargeCardOnFile.mockResolvedValue({ data: { charge } })],
+      [
+        'paid on the Terminal',
+        'terminal',
+        'Take payment on Terminal',
+        '£49.99 paid by card on the Terminal. That bill is paid.',
+        () => {
+          orgService.startTerminalPayment.mockResolvedValue({ data: { payment: payment({ step: 'waiting', outcome: null, receiptNumber: null }) } });
+          orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: payment({}) } });
+        },
+      ],
+      [
+        'refused: somebody else changed it first',
+        'cash',
+        'Record payment',
+        'This membership changed. Check it and try again.',
+        () => orgService.changeHeldMembership.mockRejectedValue(refusedBy(409, 'held_membership_changed', 'This membership changed. Check it and try again.')),
+      ],
+    ])('%s', async (_what, way, button, words, serve) => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([sent(monthly(4))]));
+      orgService.getTerminalPayments.mockResolvedValue({ data: { terminals: [DESK], waiting: [], square: 'ready', isOwner: true, cardOnFile: VISA } });
+      serve();
+      draw({ checkEveryMs: 5 });
+      await rowSoon();
+      await answered(orgService.getTerminalPayments);
+      fireEvent.click(within(bills()[0]).getByRole('button', { name: 'Record payment' }));
+      await answered(orgService.getTerminalPayments);
+      pickWay(screen.getByLabelText('Payment method'), way);
+      fireEvent.click(month('April 2026'));
+      expect(pressed()).toEqual(['2026-04']);
+      // The bill is read again once the press is answered.
+      if (!words.startsWith('This')) orgService.getHeldMemberships.mockResolvedValue(answer([sent(monthly(5))]));
+      fireEvent.click(within(screen.getByTestId('held-pay')).getByRole('button', { name: button }));
+      const said = await screen.findByText(words);
+      expect(pressed()).toEqual(['2026-07']);
+      expect(bills()[0].contains(said)).toBe(true);
+      expect(bills()[0].textContent).toContain('4 Jul – 3 Aug 2026');
+      expect(screen.queryByTestId('held-pay')).toBeNull();
+    });
+  });
+
+  it('a payment waiting on the Terminal opens the page on the bill it is for, whatever month was pressed meanwhile', async () => {
+    const waiting = terminalPaymentSchema.parse({ id: '55555555-5555-4555-8555-000000000001', membershipId: monthly(4).id, feeBillId: null, amountMinor: 4999, currency: 'GBP', step: 'waiting', outcome: null, receiptNumber: null, pickedUp: false, stopping: false, tooLate: false, terminal: null, startedAt: new Date().toISOString() });
+    let give;
+    orgService.getTerminalPayments.mockReturnValue(new Promise((resolve) => (give = resolve)));
+    orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: waiting } });
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(monthly(4))]));
+    draw();
+    await rowSoon();
+    fireEvent.click(month('April 2026'));
+    await act(async () => give({ data: { terminals: [], waiting: [waiting] } }));
+    expect(pressed()).toEqual(['2026-07']);
+    expect(bills()[0].contains(screen.getByTestId('terminal-pay-wait'))).toBe(true);
+  });
+
+  it('paid among several bills, its line stays open under what was said, and closes when pressed', async () => {
+    const m = weekly(54);
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
+    draw();
+    await rowSoon();
+    fireEvent.click(within(bills()[0]).getByRole('button', { name: 'Record payment' }));
+    orgService.changeHeldMembership.mockResolvedValue(answer([sent(weekly(55))]));
+    pickWay(screen.getByLabelText('Payment method'), 'cash');
+    fireEvent.click(within(screen.getByTestId('held-pay')).getByRole('button', { name: 'Record payment' }));
+    expect(await screen.findByText('£12.00 recorded. That bill is paid.')).toBeTruthy();
+    expect(openLines()).toEqual(['19 Oct – 25 Oct 2026']);
+    fireEvent.click(within(bills()[0]).getByRole('button', { name: '19 Oct – 25 Oct 2026' }));
+    expect(openLines()).toEqual([]);
+    expect(screen.queryByText('£12.00 recorded. That bill is paid.')).toBeNull();
   });
 
   it('its line closed, Record payment is still on the page', async () => {
@@ -325,6 +420,119 @@ describe('an older month, whose bills the page is not sent', () => {
     expect(screen.queryByTestId('held-bills-failed')).toBeNull();
   });
 
+  /** The page told to read the person again, as live news does. */
+  const readAgainWith = (view, memberships, readAgain, extra = {}) => {
+    orgService.getHeldMemberships.mockResolvedValue(answer(memberships));
+    view.rerender(
+      <MemoryRouter>
+        <MemberMemberships gymId={GYM} entryId={ADA} name="Ada Lovelace" readOnly={false} readAgain={readAgain} {...extra} />
+      </MemoryRouter>,
+    );
+  };
+
+  it('one that failed is asked for again by itself once the page has read this person again', async () => {
+    const m = weekly(55);
+    orgService.getMembershipBillsOfYear.mockRejectedValueOnce(new Error('offline'));
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
+    const view = draw({ readAgain: 0 });
+    await rowSoon();
+    fireEvent.click(month('March 2026'));
+    await screen.findByTestId('held-bills-failed');
+    let give;
+    orgService.getMembershipBillsOfYear.mockReturnValue(new Promise((resolve) => (give = resolve)));
+    readAgainWith(view, [sent(m)], 1);
+    // Being read: it does not go on saying it could not be.
+    expect(await screen.findByText('Loading bills…')).toBeTruthy();
+    expect(screen.queryByTestId('held-bills-failed')).toBeNull();
+    await act(async () => give(yearOf(m, 2026)));
+    expect(bills()).toHaveLength(5);
+    expect(screen.queryByTestId('held-bills-failed')).toBeNull();
+  });
+
+  it('a refund noted there is still said under its payment when that year cannot be read again', async () => {
+    const m = weekly(55);
+    serveYears(m);
+    await openMarch(m);
+    await waitFor(() => expect(bills()).toHaveLength(5));
+    const first = () => bills().find((b) => b.textContent.startsWith('2 Mar'));
+    fireEvent.click(within(first()).getByRole('button', { name: '2 Mar – 8 Mar 2026' }));
+    fireEvent.click(within(first()).getByRole('button', { name: /^More for the payment/ }));
+    fireEvent.click(within(first()).getByRole('menuitem', { name: /^Note a refund/ }));
+    pickWay(screen.getByLabelText('How you gave it back'), 'cash');
+    pickLine('Why it was refunded', 'Something else');
+    orgService.changeHeldMembership.mockResolvedValue(answer([sent(m)]));
+    orgService.getMembershipBillsOfYear.mockRejectedValue(new Error('offline'));
+    fireEvent.click(within(screen.getByTestId('held-refund-form')).getByRole('button', { name: 'Note refund' }));
+    expect(await screen.findByTestId('held-bills-failed')).toBeTruthy();
+    expect(bills()).toHaveLength(1);
+    expect(within(first()).getByTestId('held-payment-said').textContent).toContain('£12.00');
+  });
+
+  // Round one, H2: the page went on saying what an older year had said, after it was over.
+  it.each([
+    ['a chargeback that has been won', { chargebacks: [CHARGEBACK] }, 'There is a chargeback on the bill for 10 Nov – 16 Nov 2025.'],
+    ['a refund Square has since answered', { cardRefund: { amountMinor: 1200, on: TODAY, lost: false } }, 'Check the refund on the bill for 10 Nov – 16 Nov 2025.'],
+  ])('%s is not said any more, though its year was opened before', async (_what, asks, words) => {
+    const m = weekly(55);
+    const old = m.billing.bills.find((b) => b.covers.from === '2025-11-10');
+    const on = withBill(m, old.id, (b) => ({ payments: [{ ...b.payments[0], ...asks }] }));
+    serveYears(on);
+    orgService.getHeldMemberships.mockResolvedValue(answer([sentWith(on, old.id)]));
+    const view = draw({ readAgain: 0, squareEveryMs: 60_000 });
+    await rowSoon();
+    expect(screen.getByTestId('held-bills-elsewhere').textContent).toContain(words);
+    fireEvent.click(screen.getByRole('button', { name: 'Bills in 2025' }));
+    await waitFor(() => expect(bills().length).toBeGreaterThan(3));
+    fireEvent.click(screen.getByRole('button', { name: 'Bills in 2026' }));
+    expect(screen.getByTestId('held-bills-elsewhere').textContent).toContain(words);
+    serveYears(m);
+    readAgainWith(view, [sent(m)], 1, { squareEveryMs: 60_000 });
+    await waitFor(() => expect(screen.queryByTestId('held-bills-elsewhere')).toBeNull());
+  });
+
+  // Round one, L3.
+  it('a refund Square has answered is not waited for any more, though its year was opened before', async () => {
+    const m = weekly(55);
+    const old = m.billing.bills.find((b) => b.covers.from === '2025-11-10');
+    const on = withBill(m, old.id, (b) => ({ payments: [{ ...b.payments[0], cardRefund: { amountMinor: 1200, on: TODAY, lost: false } }] }));
+    serveYears(on);
+    orgService.getHeldMemberships.mockResolvedValue(answer([sentWith(on, old.id)]));
+    draw({ squareEveryMs: 20 });
+    await rowSoon();
+    fireEvent.click(screen.getByRole('button', { name: 'Bills in 2025' }));
+    await waitFor(() => expect(orgService.getMembershipBillsOfYear).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Bills in 2026' }));
+    // Still with Square: the page keeps asking.
+    const asked = () => orgService.getHeldMemberships.mock.calls.length;
+    const before = asked();
+    await waitFor(() => expect(asked()).toBeGreaterThan(before + 2));
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
+    await waitFor(() => expect(screen.queryByTestId('held-bills-elsewhere')).toBeNull());
+    const done = asked();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(asked()).toBeLessThanOrEqual(done + 1);
+  });
+
+  // Round one, L1.
+  it('says it is loading while a month and the bills held for it disagree', async () => {
+    const m = weekly(55);
+    serveYears(m);
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
+    const view = draw({ readAgain: 0 });
+    await rowSoon();
+    fireEvent.click(month('March 2026'));
+    await waitFor(() => expect(bills()).toHaveLength(5));
+    const refunded = { ...m, billing: { ...m.billing, bills: m.billing.bills.map((b) => (billMonth(b) === '2026-03' ? { ...b, state: 'refunded', refundedMinor: b.paidMinor } : b)) } };
+    let give;
+    orgService.getMembershipBillsOfYear.mockReturnValue(new Promise((resolve) => (give = resolve)));
+    readAgainWith(view, [sent(refunded)], 1);
+    await waitFor(() => expect(month('March 2026').getAttribute('aria-label')).toBe('March 2026, 5 refunded'));
+    expect(screen.getByText('Loading bills…')).toBeTruthy();
+    await act(async () => give(yearOf(refunded, 2026)));
+    expect(screen.queryByText('Loading bills…')).toBeNull();
+    expect(bills()[0].textContent).toContain('Refunded');
+  });
+
   it('is read again once the page has read this person again, and a slower, older answer never comes back over it', async () => {
     const m = weekly(55);
     const waiting = [];
@@ -336,12 +544,7 @@ describe('an older month, whose bills the page is not sent', () => {
     await waitFor(() => expect(waiting).toHaveLength(1));
     // Another desk voided the week of 2 March: the page reads the person again before the year has come.
     const changed = { ...m, billing: { ...m.billing, bills: m.billing.bills.map((b) => (b.covers.from === '2026-03-02' ? { ...b, state: 'void', payments: [], cancelled: { reason: 'mistake', on: TODAY, by: 'Sam Owner' } } : b)) } };
-    orgService.getHeldMemberships.mockResolvedValue(answer([sent(changed)]));
-    view.rerender(
-      <MemoryRouter>
-        <MemberMemberships gymId={GYM} entryId={ADA} name="Ada Lovelace" readOnly={false} readAgain={1} />
-      </MemoryRouter>,
-    );
+    readAgainWith(view, [sent(changed)], 1);
     await waitFor(() => expect(waiting).toHaveLength(2));
     await act(async () => waiting[1](yearOf(changed, 2026)));
     expect(month('March 2026').getAttribute('aria-label')).toBe('March 2026, 4 paid');
@@ -385,18 +588,41 @@ describe('a link from another page opens the right month', () => {
     expect(pressed()).toEqual(['2026-10']);
   });
 
+  // Round one, L2: a lost connection said the payment was not on the page.
+  it('and where that year could not be read, the page says so, with Try again, and never that the payment is not here', async () => {
+    const m = weekly(55);
+    const old = m.billing.bills.find((b) => b.covers.from === '2025-11-10');
+    orgService.getMembershipBillsOfYear.mockRejectedValue(new Error('offline'));
+    orgService.getHeldMemberships.mockResolvedValue(answer([sent(m)]));
+    draw({ refundNow: { membershipId: m.id, paymentId: old.payments[0].id, voidFeeId: null } });
+    const failed = await screen.findByTestId('held-refund-failed');
+    expect(failed.textContent).toBe("We couldn't load this payment.Try again");
+    expect(screen.queryByText(/^This payment isn't on this page/)).toBeNull();
+    expect(orgService.getMembershipBillsOfYear).toHaveBeenCalledTimes(1);
+    serveYears(m);
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect((await screen.findByTestId('held-refund-form')).textContent).toContain('£12.00 paid on 10 November 2025');
+    expect(screen.queryByTestId('held-refund-failed')).toBeNull();
+  });
+
+  it('Chargebacks on a membership that is over: it is unfolded, on the bill', async () => {
+    const given = held(1, GOLD, '2026-03-04', 4, (i) => `2026-${String(3 + i).padStart(2, '0')}-04`);
+    const made = giveHeldMembership(GOLD, '2026-03-04', true, '2026-03-04').membership;
+    const over = moveHeldMembership(made, { type: 'cancel', when: 'today' }, '2026-04-01').membership;
+    const paid = given.billing.bills.filter((b) => b.periodIndex === 0).map((b) => ({ ...b, payments: [{ ...b.payments[0], chargebacks: [CHARGEBACK] }] }));
+    const ended = { ...given, view: heldMembershipView(over, TODAY), billing: { ...given.billing, bills: paid, pay: null, cancel: null, undo: null } };
+    orgService.getHeldMemberships.mockResolvedValue(answer([ended]));
+    draw({ checkNow: `chargeback:${CHARGEBACK.id}` });
+    expect((await screen.findByTestId('chargeback')).textContent).toContain('The cardholder says they were charged twice.');
+  });
+
   it('Chargebacks: the paid bill it is on, however old, its line open; on any other month a line says so and opens it', async () => {
     const m = weekly(55);
     const old = m.billing.bills.find((b) => b.covers.from === '2025-11-10');
-    const chargeback = { id: '77777777-7777-4777-8777-000000000002', amountMinor: 1200, currency: 'GBP', state: 'EVIDENCE_REQUIRED', reason: 'DUPLICATE', dueOn: '2026-11-14', duePassed: false, card: null, stops: true };
-    const on = { ...m, billing: { ...m.billing, bills: m.billing.bills.map((b) => (b.id === old.id ? { ...b, payments: [{ ...b.payments[0], chargebacks: [chargeback] }] } : b)) } };
-    const page = sent(on);
-    // The server always sends a bill with a chargeback, beside the newest.
-    page.billing.bills = [...page.billing.bills, on.billing.bills.find((b) => b.id === old.id)];
-    page.billing.billsNotShown -= 1;
+    const on = withBill(m, old.id, (b) => ({ payments: [{ ...b.payments[0], chargebacks: [CHARGEBACK] }] }));
     serveYears(on);
-    orgService.getHeldMemberships.mockResolvedValue(answer([page]));
-    const view = draw({ checkNow: `chargeback:${chargeback.id}` });
+    orgService.getHeldMemberships.mockResolvedValue(answer([sentWith(on, old.id)]));
+    const view = draw({ checkNow: `chargeback:${CHARGEBACK.id}` });
     expect((await screen.findByTestId('chargeback')).textContent).toContain('The cardholder says they were charged twice.');
     expect(pressed()).toEqual(['2025-11']);
     expect(openLines()).toEqual(['10 Nov – 16 Nov 2025']);
@@ -410,7 +636,11 @@ describe('a link from another page opens the right month', () => {
     expect(line.textContent).toBe('There is a chargeback on the bill for 10 Nov – 16 Nov 2025.View bill');
     fireEvent.click(within(line).getByRole('button', { name: 'View bill' }));
     expect(openLines()).toEqual(['10 Nov – 16 Nov 2025']);
+    // Its button is gone: the keys are on the bill it opened (round one, L4), and stay there once the year has come.
+    const opened = () => bills().find((b) => b.textContent.startsWith('10 Nov'));
+    expect(document.activeElement).toBe(opened());
     await waitFor(() => expect(bills()).toHaveLength(4));
+    expect(document.activeElement).toBe(opened());
   });
 
   it('Payments to review: the bill it is about, its line open', async () => {

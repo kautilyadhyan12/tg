@@ -5,7 +5,7 @@ import { growsInView, intoView } from '../../components/console/intoView';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, CreditCard, IdCard, Loader2, Plus } from 'lucide-react';
 import { MEMBER_FEE_WORDS, UNDO_CANCEL_BUTTON, UNDO_CANCEL_WORDS, appCancelLine, billMonth, billedOnceAYear, formatMinor, memberGiftDaysLine, paidThroughSquare, undoCancelDoneLine } from '@app/shared';
-import { orgService, errorCode, errorText } from '../../api/orgsApi';
+import { orgService, errorCode, errorStatus, errorText } from '../../api/orgsApi';
 import ChoiceCards from '../../components/console/ChoiceCards';
 import PayWays from '../../components/console/PayWays';
 import PickField from '../../components/console/PickField';
@@ -15,7 +15,7 @@ import ReceiptBox from '../../components/console/ReceiptBox';
 import MoreMenu from '../../components/console/MoreMenu';
 import OpenLine from '../../components/console/OpenLine';
 import BillsYear, { BillsHeading } from './BillsYear';
-import { billsOfMonth, holdsMonth, monthOnView, withYears } from './billsYearView';
+import { billsOfMonth, holdsMonth, monthOnView, readSince, withYears } from './billsYearView';
 import { RECEIPT_BUTTON, receiptButtonLabel } from './receiptView';
 import MembershipChoice from './MembershipChoice';
 import { Tick } from './MemberListUpload';
@@ -335,12 +335,24 @@ export default function MemberMemberships({
     const bill = billOfPayment(m, paymentId);
     if (bill !== null) lookAtBill(m, bill);
   };
+  /** View bill's button goes as it is pressed: the bill it opened has the keys next. */
+  const billLookedAt = useRef(null);
+  const viewBill = (m, bill) => {
+    billLookedAt.current = bill.id;
+    lookAtBill(m, bill);
+  };
+  useEffect(() => {
+    if (billLookedAt.current === null) return;
+    document.querySelector(`[data-bill="${billLookedAt.current}"]`)?.focus();
+    billLookedAt.current = null;
+  }, [billsAt]);
   /** The years of bills read since the page's own answer, and those that could not be: `withYears`; { [key]: the answer it
    *  was asked after }. `yearAsked`: the answer each was last asked after, so each is asked for once. */
   const [years, setYears] = useState({});
   const [yearsFailed, setYearsFailed] = useState({});
   const yearAsked = useRef({});
-  /** Overview's Refund, on a payment older than the bills the page was sent: `refundNow` once its year has been looked for. */
+  /** Overview's Refund, on a payment older than the bills the page was sent, once its year has been looked for:
+   *  { for: refundNow, failed }. `failed`: it could not be read, so nothing is known of the payment. */
   const [refundLooked, setRefundLooked] = useState(null);
   /** A fee's own form (18h-i): { what: 'payFee' | 'waiveFee' | 'voidFeePayment', billId,
    *  requestKey, method, tried }, for the membership in `open`. */
@@ -405,12 +417,15 @@ export default function MemberMemberships({
   /** The server's answer, and the same with the years of bills read since. */
   const answered = held !== null && held.entryId === entryId ? held : null;
   const shown = useMemo(() => withYears(answered, years), [answered, years]);
+  /** The same without the years read before that answer: how things stand now, for anything still to be done (`readSince`). */
+  const standing = useMemo(() => withYears(answered, readSince(answered, years)), [answered, years]);
   useEffect(() => {
     onHeld?.(answered);
   }, [onHeld, answered]);
   /** The month of a membership's bills on view. */
   const monthOf = (m) => monthOnView(m.billing, billsAt[m.id]);
-  /** One year of a membership's bills, asked for by the year or by a payment on one of its bills. */
+  /** One year of a membership's bills, asked for by the year or by a payment on one of its bills. Resolves to whether the
+   *  server answered: that there is no such payment is an answer. */
   const readYear = (after, membershipId, asked) => {
     const keep = (year, bills) => {
       yearAsked.current[`${membershipId}:${year}`] = after;
@@ -420,11 +435,13 @@ export default function MemberMemberships({
     return orgService.getMembershipBillsOfYear(gymId, entryId, membershipId, asked).then(
       (res) => {
         // A newer read of the same year has been asked for since: that one is drawn.
-        if (asked.year !== undefined && yearAsked.current[`${membershipId}:${asked.year}`] !== after) return;
+        if (asked.year !== undefined && yearAsked.current[`${membershipId}:${asked.year}`] !== after) return true;
         keep(String(res.data.year), res.data.bills);
+        return true;
       },
-      () => {
+      (err) => {
         if (asked.year !== undefined) setYearsFailed((was) => ({ ...was, [`${membershipId}:${asked.year}`]: after }));
+        return errorStatus(err) === 404;
       },
     );
   };
@@ -459,7 +476,7 @@ export default function MemberMemberships({
   });
   // A refund to the card still with Square: the worker's answer tells no page, so this one reads again every 30 seconds, for
   // at most 15 minutes, and again whenever staff come back to it (CLAUDE.md §4, Pages stay current by themselves).
-  const waitingOnSquare = waitsOnSquare(shown?.memberships);
+  const waitingOnSquare = waitsOnSquare(standing?.memberships);
   const readQuietly = useRef(() => undefined);
   useEffect(() => {
     if (!waitingOnSquare) return undefined;
@@ -627,14 +644,20 @@ export default function MemberMemberships({
   const [refundedNow, setRefundedNow] = useState(false);
   // Its payment may be on a bill older than those the page was sent: that year is read first, once.
   const refundOn = refundNow === null || readOnly || shown === null || refundedNow || refundNow.voidFeeId !== null ? undefined : shown.memberships.find((x) => x.id === refundNow.membershipId);
-  const refundLooks = refundLooked !== refundNow && refundOn !== undefined && refundOn.billing !== null && refundOn.billing.billsNotShown > 0 && paymentOf(refundOn, refundNow.paymentId) === null;
+  const refundNotHere = refundOn !== undefined && refundOn.billing !== null && refundOn.billing.billsNotShown > 0 && paymentOf(refundOn, refundNow.paymentId) === null;
+  const refundLooks = refundNotHere && refundLooked?.for !== refundNow;
+  const refundFailed = refundNotHere && refundLooked?.for === refundNow && refundLooked.failed;
   const looksFor = useRef(null);
   useEffect(() => {
     if (!refundLooks || looksFor.current === refundNow) return;
     looksFor.current = refundNow;
-    void readYearNow.current(answered, refundNow.membershipId, { paymentId: refundNow.paymentId }).then(() => setRefundLooked(refundNow));
+    void readYearNow.current(answered, refundNow.membershipId, { paymentId: refundNow.paymentId }).then((read) => setRefundLooked({ for: refundNow, failed: !read }));
   }, [refundLooks, refundNow, answered]);
-  if (refundNow !== null && !readOnly && shown !== null && !refundedNow && !refundLooks) {
+  const lookAgainForRefund = () => {
+    looksFor.current = null;
+    setRefundLooked(null);
+  };
+  if (refundNow !== null && !readOnly && shown !== null && !refundedNow && !refundLooks && !refundFailed) {
     setRefundedNow(true);
     // A membership with a refund to give back has often ended, and sits in the earlier ones.
     setShowPast(true);
@@ -760,6 +783,14 @@ export default function MemberMemberships({
             ? 'bill'
             : 'under';
 
+  /** Once Record payment's box has closed with something to say, saved or refused for good: its bill's month is on view again,
+   *  whatever month was pressed while the box was open, since that is where it is said. */
+  const lookAtPaid = () => {
+    if (payAt === null || payAt.feeBillId !== null) return;
+    const { id, periodIndex } = payAt;
+    setBillsAt((was) => ({ ...was, [id]: { month: payBill === undefined ? (was[id]?.month ?? null) : billMonth(payBill), period: periodIndex } }));
+  };
+
   /** A box's own press whose outcome is not known (`pressOutcomeUnknown`): the box keeps that, so a change the page reads
    *  next is never said to be somebody else's, with nothing done (M2). */
   const BOX_PRESSES = ['pay', 'payFee', 'waiveFee', 'voidFeePayment', 'undo', 'cancelBill'];
@@ -807,6 +838,7 @@ export default function MemberMemberships({
       setChangeDraft(null);
       // What a press says when done may read the server's answer (a void's "owes … again").
       setNotice(typeof said === 'function' ? said(res.data) : (said ?? doneWords(what, m)));
+      if (what === 'pay') lookAtPaid();
       // The list behind this page says what the person holds (23a-i): it reads again.
       onChanged?.();
     } catch (err) {
@@ -845,6 +877,7 @@ export default function MemberMemberships({
       if (code === 'membership_freeze_fee_changed') setAttempt((n) => n + 1);
       // Somebody else changed it first: show it as it is now.
       if (STALE_CODES.includes(errorCode(err))) {
+        if (what === 'pay') lookAtPaid();
         setOpen(null);
         setPayForm(null);
         setBillForm(null);
@@ -1120,7 +1153,8 @@ export default function MemberMemberships({
     const { bills, state } = billsOfMonth(sent, billing, month, read);
     const boxId = boxBillIn(m);
     const paidId = payPlace === 'bill' && payAt.id === m.id ? payBill.id : null;
-    // What a press has just said is under its bill: that one stays too while its month is on view.
+    // What a press has just said is under its bill: that one stays while its month is on view, though its year could not be
+    // read again since.
     const saidId = notice !== null && saidAt?.line === notice ? (billOfPayment(m, saidAt.paymentId)?.id ?? null) : null;
     const stays = billing.bills.filter((b) => !bills.some((x) => x.id === b.id) && (b.id === boxId || (billMonth(b) === month && (b.id === paidId || b.id === saidId))));
     const several = (billing.months.find((x) => x.month === month)?.bills ?? 0) > 1;
@@ -1138,7 +1172,7 @@ export default function MemberMemberships({
   const asksElsewhere = (m, view) =>
     view.month === null
       ? []
-      : m.billing.bills
+      : (standing.memberships.find((x) => x.id === m.id)?.billing?.bills ?? [])
           .filter((bill) => !view.rows.some((row) => row.open && row.bill.id === bill.id))
           .map((bill) => ({ bill, line: billAsksLine(bill) }))
           .filter(({ line }) => line !== null);
@@ -1746,6 +1780,7 @@ export default function MemberMemberships({
       setRefusal(errorText(err, "We couldn't reach the Terminal. Try again."));
       if (STALE_CODES.includes(errorCode(err))) {
         close();
+        lookAtPaid();
         setAttempt((n) => n + 1);
       }
     } finally {
@@ -1797,6 +1832,7 @@ export default function MemberMemberships({
       const said = cardChargeOutcome(res.data.charge, name);
       if (said.good) {
         close();
+        lookAtPaid();
         setNotice(said.line);
       } else {
         setChargeSaid({ membershipId: m.id, feeBillId: fee === null ? null : fee.id, line: said.line });
@@ -1820,6 +1856,7 @@ export default function MemberMemberships({
       setRefusal(errorText(err, CARD_CHARGE_LOST_ANSWER));
       if (STALE_CODES.includes(errorCode(err)) || errorCode(err) === 'card_charge_card_changed') {
         close();
+        lookAtPaid();
         setAttempt((n) => n + 1);
       }
     } finally {
@@ -1838,6 +1875,7 @@ export default function MemberMemberships({
       onChanged?.();
     }
     if (payment.step !== 'done' || payment.outcome !== 'paid') return;
+    lookAtPaid();
     setTerminalPay(null);
     setOpen(null);
     setPayForm(null);
@@ -1869,6 +1907,7 @@ export default function MemberMemberships({
         checkEveryMs={checkEveryMs}
         onEnded={(line) => {
           close();
+          lookAtPaid();
           setRefusal(line);
         }}
       />
@@ -2157,7 +2196,7 @@ export default function MemberMemberships({
             <span className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
               {line}
             </span>
-            <button type="button" className={SMALL} onClick={() => lookAtBill(m, bill)}>
+            <button type="button" className={SMALL} onClick={() => viewBill(m, bill)}>
               View bill
             </button>
           </div>
@@ -2173,6 +2212,8 @@ export default function MemberMemberships({
                 className="flex flex-col rounded-[12px]"
                 style={{ background: 'var(--inner)', borderLeft: `3px solid ${TONE_COLOURS[row.tone]}` }}
                 data-testid="held-bill"
+                data-bill={row.id}
+                tabIndex={-1}
               >
                 {row.line.folds ? (
                   <div className="pl-3 pr-4 py-2">
@@ -3265,6 +3306,14 @@ export default function MemberMemberships({
         </p>
       ) : null}
       {payPlace === null ? saidLines() : null}
+      {refundFailed ? (
+        <div ref={intoView} className="flex flex-wrap items-center gap-2" role="alert" data-testid="held-refund-failed">
+          <span className="c-s14 c-t1">We couldn&apos;t load this payment.</span>
+          <button type="button" className={SMALL} onClick={lookAgainForRefund}>
+            Try again
+          </button>
+        </div>
+      ) : null}
       {payPlace === 'strip' ? createPortal(payBoxAt(payOn, 'strip'), paySlot) : null}
       {open !== null && open.what === 'add' && form !== null ? renderAdd() : null}
       {listed !== null ? (

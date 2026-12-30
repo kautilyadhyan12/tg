@@ -3,7 +3,7 @@
 // (`memberBillMonths.test.ts`); here, which month is on view, the years around it, and the years read since put in.
 import { describe, expect, it } from 'vitest';
 import { MEMBER_BILL_READS, billMonths } from '@app/shared';
-import { billsOfMonth, holdsMonth, monthOnView, monthSays, withYears, yearOnView } from './billsYearView';
+import { billsOfMonth, holdsMonth, monthOnView, monthSays, readSince, withYears, yearOnView } from './billsYearView';
 
 const bill = (periodIndex, from, state = 'paid', over = {}) => ({ id: `bill-${String(periodIndex)}`, periodIndex, covers: { from, to: from }, dueOn: from, state, refundedMinor: 0, payments: [], ...over });
 const billing = (bills, over = {}) => ({ bills: [...bills].sort((a, b) => b.periodIndex - a.periodIndex), months: billMonths(bills), pay: null, ...over });
@@ -124,6 +124,15 @@ describe('the years read since, put into the answer', () => {
     expect(shown.bills.filter((b) => b.stale === true).map((b) => b.periodIndex)).toEqual([4, 3, 2, 1, 0]);
   });
 
+  it('what stands now is this answer and the years read after it: an old copy is only drawn, never asked what is still to do', () => {
+    const now = answer();
+    const years = { [M]: { 2025: { of: {}, bills: in2025() }, 2026: { of: now, bills: billing(weekly).bills.slice(0, 2) } }, 'm-3': { 2025: { of: {}, bills: [] } } };
+    expect(readSince(now, years)).toEqual({ [M]: { 2026: years[M][2026] }, 'm-3': {} });
+    expect(idsOf(withYears(now, readSince(now, years)).memberships[0])).toEqual([6, 5]);
+    expect(idsOf(withYears(now, years).memberships[0])).toEqual([6, 5, 4, 3, 2, 1, 0]);
+    expect(readSince(null, years)).toEqual({ [M]: {}, 'm-3': {} });
+  });
+
   it('a month not all sent is read; until then nothing says its bills are all here', () => {
     const now = answer();
     const sent = now.memberships[0].billing;
@@ -139,6 +148,8 @@ describe('the years read since, put into the answer', () => {
     // Read before this answer: they stay while they are read again, and go if that fails.
     expect(read({ 2025: { of: {}, bills: in2025() } })).toEqual([[4, 3, 2], 'whole']);
     expect(read({ 2025: { of: {}, bills: in2025() } }, true)).toEqual([[], 'failed']);
+    // Their month says something else by now: they are loading, not all here.
+    expect(read({ 2025: { of: {}, bills: in2025(weekly.map((b) => ({ ...b, state: 'refunded' }))) } })).toEqual([[4, 3, 2], 'reading']);
     // One paid early since makes them too few: said, never drawn as all of them.
     expect(read({ 2025: { of: {}, bills: in2025().slice(1) } })).toEqual([[3, 2], 'reading']);
   });

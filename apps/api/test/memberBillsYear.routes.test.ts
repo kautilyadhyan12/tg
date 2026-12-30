@@ -67,6 +67,7 @@ d("a person's bills as a year of months (real Postgres)", () => {
     await sql`DELETE FROM gym_membership_types WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_member_cards WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_staff WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM audit_log WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gyms WHERE id IN (${mine})`;
@@ -131,6 +132,26 @@ d("a person's bills as a year of months (real Postgres)", () => {
       }
     }
     return { entryId, membershipId: m.id };
+  };
+  /** A period's payment as Square takes one: on the Terminal, by the id Square gave it. */
+  const throughSquare = async (gymId: string, index: number) => {
+    const [paid] = await sql<{ id: string; provider_payment_id: string }[]>`
+      UPDATE gym_member_payments p SET method = 'terminal', provider = 'square', provider_payment_id = ${`mby${randomUUID().slice(0, 8)}`}
+      FROM gym_member_bills b WHERE b.id = p.bill_id AND b.gym_id = ${gymId} AND b.period_index = ${index} AND p.undone_at IS NULL
+      RETURNING p.id, p.provider_payment_id`;
+    if (paid === undefined) throw new Error(`no payment on period ${String(index)}`);
+    return { id: paid.id, squareId: paid.provider_payment_id };
+  };
+  const chargebackOn = async (gymId: string, payment: { squareId: string }, state = "EVIDENCE_REQUIRED") => {
+    await sql`
+      INSERT INTO gym_square_disputes (gym_id, environment, account_id, square_dispute_id, square_payment_id, amount_minor, currency, state, reason, changed_at)
+      VALUES (${gymId}, 'sandbox', 'MBYACCOUNT', ${`mby-${randomUUID()}`}, ${payment.squareId}, 1200, 'GBP', ${state}, 'DUPLICATE', now())`;
+  };
+  /** Refund to card pressed, and Square has not answered. */
+  const refundAsked = async (gymId: string, payment: { id: string; squareId: string }) => {
+    await sql`
+      INSERT INTO gym_square_refunds (id, gym_id, payment_id, environment, account_id, square_payment_id, amount_minor, currency, reason, request_key, state, started_at, checked_at)
+      VALUES (${randomUUID()}, ${gymId}, ${payment.id}, 'sandbox', 'MBYACCOUNT', ${payment.squareId}, 1200, 'GBP', 'other', ${randomUUID()}, 'asking', now(), now())`;
   };
   const everyWeek = (start: string, weeks: number) => Array.from({ length: weeks }, (_, i) => new Date(Date.parse(start) + i * 7 * DAY).toISOString().slice(0, 10));
 
@@ -244,6 +265,123 @@ d("a person's bills as a year of months (real Postgres)", () => {
       // What the page works out from the bills it has and what the server says of the month are one answer.
       expect(billMonths(year.bills)).toEqual(shown.billing.months);
       expect((await yearOf(today, owner.userId, gymId, liam, 2025)).bills).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // Round one: the test above stayed green with every one of these left out of the year's read.
+  it(
+    "and with everything a bill can carry: a part month, a gift, cards, chargebacks, refunds asked for, voids, a stopped charge, what Square did not answer, and the days before overdue",
+    async () => {
+      const owner = await makeUser("kinds");
+      const gymId = await makeGym(owner.cookies, "Mby Kinds Gym");
+      const monthly = await addType(gymId, owner.cookies, repeating("Monthly", 1, "month"));
+      const days = Array.from({ length: 10 }, (_, i) => `2026-${String(i + 2).padStart(2, "0")}-10`);
+      const zoe = await person(gymId, owner, monthly, "Zoe Hart", "2026-02-10", days, (i) => i < 6);
+      const friend = await addPerson(gymId, owner.cookies, "Max Reed");
+      const today = "2026-11-12";
+      const now = at(today);
+      const mine = [owner.userId, gymId, zoe.entryId, zoe.membershipId] as const;
+      const billAt = async (index: number) => (await stored(gymId)).find((b) => b.period_index === index)?.id ?? "";
+      const paymentAt = async (index: number) => (await page(today, owner.userId, gymId, zoe.entryId)).billing.bills.find((b) => b.periodIndex === index)?.payments[0]?.id ?? "";
+
+      // February: its first bill is for a part month, and a refund on it was voided.
+      await sql`UPDATE gym_held_memberships SET full_from = '2026-03-10' WHERE id = ${zoe.membershipId}`;
+      const february = await paymentAt(0);
+      const noted = await heldService.noteMemberRefund(now, ...mine, february, { requestKey: randomUUID(), amountMinor: 300, method: "cash", reason: "other" });
+      const refundId = first(noted).billing.bills.find((b) => b.periodIndex === 0)?.payments[0]?.refunds[0]?.id ?? "";
+      await heldService.voidMemberRefund(now, ...mine, february, refundId, { reason: "mistake" });
+      // March: a chargeback. April: charged to the card on file. May: Refund to card, not answered. June: a friend's gift.
+      await chargebackOn(gymId, await throughSquare(gymId, 1));
+      const april = await throughSquare(gymId, 2);
+      const charge = async (index: number, state: "done" | "charging", outcome: string | null, more: { code?: string; squareId?: string; paymentId?: string; minutesAgo?: number } = {}) => {
+        const when = new Date(Date.parse(`${today}T11:00:00Z`) - (more.minutesAgo ?? 0) * 60_000);
+        await sql`
+          INSERT INTO gym_card_charges (gym_id, entry_id, held_membership_id, bill_id, period_index, environment, account_id, location_id, customer_id, card_id, brand, last4,
+                                        amount_minor, currency, by_schedule, request_key, payment_key, state, outcome, decline_code, square_payment_id, member_payment_id, started_by, started_at, checked_at, finished_at)
+          VALUES (${gymId}, ${zoe.entryId}, ${zoe.membershipId}, ${await billAt(index)}, ${index}, 'sandbox', 'MBYACCOUNT', 'MBYLOCATION', 'MBYCUSTOMER', 'ccof:mby-kinds', 'VISA', '1111',
+                  1200, 'GBP', false, ${randomUUID()}, ${randomUUID()}, ${state}, ${outcome}, ${more.code ?? null}, ${more.squareId ?? null}, ${more.paymentId ?? null}, ${owner.userId}, ${when}, ${when}, ${state === "done" ? when : null})`;
+      };
+      await charge(2, "done", "paid", { squareId: april.squareId, paymentId: april.id });
+      await refundAsked(gymId, await throughSquare(gymId, 3));
+      await sql`
+        INSERT INTO gym_referral_member_gifts (gym_id, friend_entry_id, kind, amount_minor, currency, given_at, given_on, used_at, used_bill_id, used_off_minor, used_currency)
+        VALUES (${gymId}, ${friend}, 'amount', 200, 'GBP', now(), '2026-06-01', now(), ${await billAt(4)}, 200, 'GBP')`;
+      // July: its payment voided, and taken again.
+      await heldService.voidMemberPayment(now, ...mine, await paymentAt(5), { reason: "wrong_amount" });
+      await heldService.recordMemberPayment(now, ...mine, { requestKey: randomUUID(), periodIndex: 5, amountMinor: 1200, method: "cash" });
+      // August: owed, declined, its automatic charge stopped by the chargeback, and a Terminal payment never answered.
+      await sql`
+        INSERT INTO gym_payment_connections (gym_id, provider, environment, state, account_id, business_name, country, currency, location_id, location_name, access_token, refresh_token, access_expires_at, refresh_due_at, connected_at)
+        VALUES (${gymId}, 'square', 'sandbox', 'connected', 'MBYACCOUNT', 'Mby Kinds Gym', 'GB', 'GBP', 'MBYLOCATION', 'Main', 'not-a-key', 'not-a-key', now() + interval '1 day', now() + interval '1 day', now())`; // gitleaks:allow
+      const [agreed] = await sql<{ id: string }[]>`
+        INSERT INTO gym_card_agreements (gym_id, entry_id, words, screen, screen_user_id, brand, last4, agreed_at)
+        VALUES (${gymId}, ${zoe.entryId}, 'I agree that this gym may save this card and charge it for my membership.', 'desk', ${owner.userId}, 'VISA', '1111', now()) RETURNING id`;
+      await sql`
+        INSERT INTO gym_member_cards (gym_id, entry_id, environment, account_id, customer_id, card_id, brand, last4, exp_month, exp_year, saved_from, saved_by, agreement_id, saved_at, updated_at)
+        VALUES (${gymId}, ${zoe.entryId}, 'sandbox', 'MBYACCOUNT', 'MBYCUSTOMER', 'ccof:mby-kinds', 'VISA', '1111', 12, 2031, 'desk', ${owner.userId}, ${agreed?.id ?? ""}, now(), now())`;
+      await charge(6, "done", "declined", { code: "INSUFFICIENT_FUNDS" });
+      const terminal = async (index: number, outcome: "gone" | "not_recorded") => {
+        await sql`
+          INSERT INTO gym_terminal_payments (gym_id, entry_id, held_membership_id, period_index, amount_minor, currency, environment, account_id, location_id, device_id, request_key, state, outcome, checkout_key, square_payment_id, started_at, checked_at, finished_at)
+          VALUES (${gymId}, ${zoe.entryId}, ${zoe.membershipId}, ${index}, 1200, 'GBP', 'sandbox', 'MBYACCOUNT', 'MBYLOCATION', 'MBYDEVICE', ${randomUUID()}, 'done', ${outcome}, ${randomUUID()}, ${outcome === "gone" ? null : `mby${randomUUID().slice(0, 8)}`}, now(), now(), now())`;
+      };
+      await terminal(6, "gone");
+      // September: refused, and money the Terminal took that is not on it. October: a card charge never answered.
+      await charge(7, "done", "refused");
+      await terminal(7, "not_recorded");
+      await charge(8, "done", "gone");
+      // November: one card charge taken and not recorded, another on its way; due two days ago, with three days before overdue.
+      await charge(9, "done", "not_recorded", { squareId: `mby${randomUUID().slice(0, 8)}`, minutesAgo: 30 });
+      await charge(9, "charging", null);
+      await sql`UPDATE gyms SET bills_overdue_days = 3 WHERE id = ${gymId}`;
+
+      const shown = (await page(today, owner.userId, gymId, zoe.entryId)).billing;
+      const bill = (index: number) => shown.bills.find((b) => b.periodIndex === index);
+      // Each is on the page, so the year's read below is held against something.
+      expect(bill(0)).toMatchObject({ part: true, payments: [{ voidedRefunds: [{ amountMinor: 300, voided: { reason: "mistake" } }] }] });
+      expect(bill(1)?.payments[0]?.chargebacks).toMatchObject([{ state: "EVIDENCE_REQUIRED", stops: true }]);
+      expect(bill(2)?.payments[0]?.card).toEqual({ brand: "VISA", last4: "1111" });
+      expect(bill(3)?.payments[0]?.cardRefund).toMatchObject({ amountMinor: 1200, lost: false });
+      expect(bill(4)?.gift).toEqual({ offMinor: 200, currency: "GBP", friendName: "Max Reed" });
+      expect(bill(5)).toMatchObject({ state: "paid", voidedPayments: [{ voided: { reason: "wrong_amount" } }] });
+      expect(bill(6)).toMatchObject({ state: "overdue", cardDeclined: { last4: "1111" }, chargeStop: { kind: "stopped" } });
+      expect(bill(6)?.terminalUnchecked?.on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(bill(7)).toMatchObject({ state: "overdue", cardRefused: { last4: "1111" }, notRecorded: { via: "terminal" } });
+      expect(bill(8)).toMatchObject({ state: "overdue", cardUnchecked: { last4: "1111" } });
+      expect(bill(9)).toMatchObject({ state: "due", charging: true, notRecorded: { via: "card" } });
+
+      const year = await yearOf(today, owner.userId, gymId, zoe, 2026);
+      expect(year.bills).toEqual(shown.bills);
+      expect(billMonths(year.bills)).toEqual(shown.months);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a paid bill with a chargeback, or a refund to the card Square has not answered, is always sent, however far back, and no more once it is over",
+    async () => {
+      const owner = await makeUser("asks");
+      const gymId = await makeGym(owner.cookies, "Mby Asks Gym");
+      const weekly = await addType(gymId, owner.cookies, repeating("Weekly", 1, "week"));
+      const ira = await person(gymId, owner, weekly, "Ira Lane", "2026-08-03", everyWeek("2026-08-03", 16), () => true);
+      const today = "2026-11-17";
+      const newest = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4];
+      const sentNow = async () => (await page(today, owner.userId, gymId, ira.entryId)).billing;
+      expect((await sentNow()).bills.map((b) => b.periodIndex)).toEqual(newest);
+      await chargebackOn(gymId, await throughSquare(gymId, 1));
+      await refundAsked(gymId, await throughSquare(gymId, 2));
+      const asking = await sentNow();
+      expect(asking.bills.map((b) => b.periodIndex)).toEqual([...newest, 2, 1]);
+      expect(asking.billsNotShown).toBe(2);
+      expect(asking.bills.find((b) => b.periodIndex === 1)?.payments[0]?.chargebacks).toHaveLength(1);
+      expect(asking.bills.find((b) => b.periodIndex === 2)?.payments[0]?.cardRefund).toMatchObject({ amountMinor: 1200 });
+      // The member's own app is sent their newest, as before.
+      const own = (await heldService.readOwnHeld(at(today), gymId, ira.entryId, today)).memberships[0]?.billing;
+      expect(own?.bills.map((b) => b.periodIndex)).toEqual(newest);
+      await sql`UPDATE gym_square_disputes SET state = 'WON' WHERE gym_id = ${gymId}`;
+      await sql`DELETE FROM gym_square_refunds WHERE gym_id = ${gymId}`;
+      expect((await sentNow()).bills.map((b) => b.periodIndex)).toEqual(newest);
     },
     TEST_TIMEOUT_MS,
   );

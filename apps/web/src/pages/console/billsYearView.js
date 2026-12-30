@@ -82,12 +82,25 @@ export function withYears(answer, years) {
   return { ...answer, memberships };
 }
 
+/** The years read after this answer: with `withYears`, how every bill in them stands now. One read before it is drawn while it
+ *  is read again, and never asked what is still to do: what it says may be over. */
+export function readSince(answer, years) {
+  const since = (read) => Object.fromEntries(Object.entries(read).filter(([, one]) => one.of === answer));
+  return Object.fromEntries(Object.entries(years).map(([id, read]) => [id, since(read)]));
+}
+
+/** Whether the bills held for a month say what its line does: one word, and of how many. */
+function agrees(billing, month) {
+  const says = (one) => (one === undefined ? null : `${one.reads} ${String(one.of)} ${String(one.bills)}`);
+  return says(billMonths(inMonth(billing.bills, month))[0]) === says(billing.months.find((m) => m.month === month));
+}
+
 /** The bills of the month on view, newest first, and whether they are all here: 'whole' (those read before this answer stay
- *  while they are read again), 'reading' or 'failed', which draws none that the newest answer does not hold.
+ *  while they are read again, as long as they say what their month does), 'reading' or 'failed', which draws none that the newest answer does not hold.
  *  `answered`: the membership's billing as the newest answer has it; `billing` the same with the years read since;
  *  `read`: { fresh, failed } for that month's year. */
 export function billsOfMonth(answered, billing, month, read) {
   if (read.fresh || holdsMonth(answered, month)) return { bills: inMonth(billing.bills, month), state: 'whole' };
   if (read.failed) return { bills: inMonth(answered.bills, month), state: 'failed' };
-  return { bills: inMonth(billing.bills, month), state: holdsMonth(billing, month) ? 'whole' : 'reading' };
+  return { bills: inMonth(billing.bills, month), state: agrees(billing, month) ? 'whole' : 'reading' };
 }

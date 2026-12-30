@@ -8743,7 +8743,8 @@ or a signature keeps is unchanged.
     (weekly) it is how many say the one to act on first: Overdue, Due, Refund pending, Chargeback lost, Refunded, Part refunded, Paid,
     Voided. **A month never says Paid while a bill in it is owed**, and a part-paid bill says Due or Overdue. One rule for the bill and
     its month (`billReads`, `billMonths` in `packages/shared/src/memberBillRules.ts`), worked out by the server from every bill.
-  - Several in a month are lines, one open at a time. A bill whose box is open stays, whatever month is pressed.
+  - Several in a month are lines, one open at a time. A bill whose box is open stays, whatever month is pressed. When its payment is
+    saved, or refused for good, the bill's own month is on view again with what happened said on the bill.
   - Billed once a year or longer, or only once: a short list, no months (`billedOnceAYear`).
   - Record payment is on the page whatever month is on view: in the bill to be paid, or below when that bill is not on view.
   - A chargeback, or a refund to the card with no answer, on a bill whose month says Paid is said in a line with View bill
@@ -8751,7 +8752,8 @@ or a signature keeps is unchanged.
     review do on theirs.
   - The page is sent every month, the newest 12 bills and any bill that still needs something. An older year is read when it is opened:
     `GET …/memberships/:membershipId/bills?year=2026`, or `?paymentId=` for the year holding one payment, for staff who may record
-    payments only. While it loads it says "Loading bills…"; a read that fails says so, with Try again.
+    payments only. While it loads it says "Loading bills…"; a read that fails says so, with Try again. A year read
+    before the page's newest answer is only drawn, while it is read again: what is still to be done is never taken from it.
 - "Show older notes" has "Show fewer notes" beside it. What opens closes again.
 - **Where else they can sign** is said beside Sign waiver and Sign agreement, in the strip, on the membership's own line and on the page that
   opens after Add membership: "They can sign it here, or in the app.", or "… in the app when they join." for somebody not in it yet.
