@@ -25,6 +25,8 @@ export default function Memberships() {
   const give = searchParams.get('give');
   const name = searchParams.get('name');
   const openBox = give !== null && give !== '' && name !== null && name !== '' ? { typeId: give, word: name } : null;
+  // Or to the member list's names that are not set up yet (`membershipSetUpTo`), with one name's question open.
+  const setUp = searchParams.get('setup') !== null && openBox === null ? { word: name === null || name === '' ? null : name } : null;
   // A membership type's page (V4b-ii) is an entry of its own in the browser's history: Back closes it, as Cancel does.
   // Cancel and Save step back off the entry this page added, so one more Back leaves Memberships; an entry it did not
   // add (a reload, Forward) is tidied in place.
@@ -65,6 +67,7 @@ export default function Memberships() {
       (was) => {
         const params = new URLSearchParams(was);
         params.delete('give');
+        params.delete('setup');
         params.delete('name');
         return params;
       },
@@ -115,5 +118,5 @@ export default function Memberships() {
   }
 
   // Keyed on the gym: the address is one route for every gym, and the page holds a form.
-  return <MembershipTypesPanel key={`memberships-${org.id}`} org={org} readOnly={consoleIsReadOnly(org)} openBox={openBox} onBoxOpened={boxOpened} section={section} typePage={typePage} />;
+  return <MembershipTypesPanel key={`memberships-${org.id}`} org={org} readOnly={consoleIsReadOnly(org)} openBox={openBox} setUp={setUp} onBoxOpened={boxOpened} section={section} typePage={typePage} />;
 }

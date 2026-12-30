@@ -853,6 +853,43 @@ d("the week view and this day only (real Postgres)", () => {
     TEST_TIMEOUT_MS,
   );
 
+  // 33d-ii: an empty week names the day of the next class, never one that is off, gone by or another gym's.
+  it(
+    "a week with nothing on it says the next day with a class, of this gym alone; a week with classes says none",
+    async () => {
+      const rival = await makeUser("next-rival");
+      const rivalOrg = await makeOrg(rival.cookies, "Next Rival Gym");
+      await dailyClass(rivalOrg.org.id, rival.cookies, "Daily");
+      const owner = await makeUser("next-owner");
+      const org = await makeOrg(owner.cookies, "Next Class Gym");
+      const read = async (week?: string) => weekOf(await get(weekUrl(org.org.id, week), owner.cookies));
+      const now = await read();
+      expect([now.sessions, now.nextClassDay]).toEqual([[], null]);
+
+      const made = await post(`/v1/orgs/${org.org.id}/classes`, { name: "Later", minutes: 60, places: 20, colour: "teal" }, owner.cookies);
+      const type = (JSON.parse(made.body) as GymClassesResponse).entries[0]?.type;
+      if (type === undefined) throw new Error("create answered no class");
+      const first = addDays(now.weekStart, 16);
+      const repeated = await post(`/v1/orgs/${org.org.id}/classes/${type.id}/repeats`, { ...RUN, weekdays: [3], startMinute: at(18), startsOn: first }, owner.cookies);
+      expect(repeated.statusCode, repeated.body).toBe(201);
+
+      // This week, the one after it and one gone by are empty: each names the first class to come.
+      for (const week of [undefined, addDays(now.weekStart, 7), addDays(now.weekStart, -7)]) {
+        const empty = await read(week);
+        expect([empty.sessions, empty.nextClassDay], String(week)).toEqual([[], first]);
+      }
+      const full = await read(first);
+      expect([full.sessions.map((s) => s.localDate), full.nextClassDay]).toEqual([[first], null]);
+
+      // Cancelled, it is not the next class: the one after it is.
+      const session = full.sessions[0];
+      if (session === undefined) throw new Error("no class in its own week");
+      expect((await post(cancelUrl(org.org.id, session.id), {}, owner.cookies)).statusCode).toBe(200);
+      expect((await read()).nextClassDay).toBe(addDays(first, 7));
+    },
+    TEST_TIMEOUT_MS,
+  );
+
   // Round one, test 2: the last written week, by a fixed clock on every weekday
   // and near midnight far from UTC, against literal dates worked out by hand.
   it(

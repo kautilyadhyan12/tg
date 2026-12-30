@@ -206,6 +206,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     appCancels: ["/app-cancels"],
     newLeads: ["/leads"],
     wantToJoin: ["/leads"],
+    membershipsToGive: ["/membership-words"],
     atRisk: ["/at-risk"],
     reported: ["/posts/reported", "/post-comments/reported"],
     askedPhotos: ["/photo-checks"],

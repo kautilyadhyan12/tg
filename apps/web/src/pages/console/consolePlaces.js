@@ -196,6 +196,20 @@ export function membershipBoxTo(orgSlug, typeId, word) {
   return `${to}?give=${encodeURIComponent(typeId)}&name=${encodeURIComponent(word)}`;
 }
 
+/** Memberships at the member list's names that are not set up yet, with one name's own Set up
+ *  open where there is one. */
+export function membershipSetUpTo(orgSlug, word) {
+  const to = placeTo(orgSlug, 'memberships');
+  if (to === null) return null;
+  return typeof word === 'string' && word !== '' ? `${to}?setup=1&name=${encodeURIComponent(word)}` : `${to}?setup=1`;
+}
+
+/** Where a step about the list's memberships leads (`afterImportSteps`, `toGiveLines`). */
+export function membershipStepTo(orgSlug, step) {
+  if (step.typeId !== null) return membershipBoxTo(orgSlug, step.typeId, step.word);
+  return step.all === true ? placeTo(orgSlug, 'memberships') : membershipSetUpTo(orgSlug, step.word);
+}
+
 /** The address a button uses, or null when this person cannot open the place: the
  *  sentence then says who can, and has no button. */
 export function placeFor(orgSlug, privileges, place) {

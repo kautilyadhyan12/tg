@@ -292,7 +292,7 @@ export function SidePanel({
             </button>
           ) : null}
           {(unsavedNote ?? unsaved) ? (
-            <span role="status" className="c-s14 c-t2">
+            <span role="status" className="c-s14 c-t2 c-panel-note">
               You have changes that aren't saved.
             </span>
           ) : null}

@@ -20,7 +20,9 @@ const digestSchema = z.string().regex(/^[0-9a-f]{64}$/);
 /** One membership word on the gym's list, and the type it is linked to. `waiting` is
  *  how many people with the word have never held that type. `again` is how many have
  *  held it, hold none of it now, and are given a later day by the list than the last
- *  day of any they held (21c-i): the box offers those the next term. */
+ *  day of any they held (21c-i): the box offers those the next term. `toGive` is how many
+ *  of `waiting` the box would give it to today: never somebody whose list day has passed for
+ *  a type that ends, who runs as many as a person can, or whose type is archived (33d-ii). */
 export const membershipWordSchema = z
   .object({
     word: wordSchema,
@@ -31,6 +33,7 @@ export const membershipWordSchema = z
         typeName: z.string(),
         typeArchived: z.boolean(),
         waiting: z.number().int().min(0),
+        toGive: z.number().int().min(0),
         again: z.number().int().min(0),
         /** The word is that type's own name, as the server folds both. */
         ownName: z.boolean(),
@@ -42,9 +45,12 @@ export const membershipWordSchema = z
      *  have never held it. A screen offers it without asking which type the word is, and
      *  shows nothing where everybody has it. */
     sameName: z
-      .object({ typeId: z.uuid(), typeName: z.string(), waiting: z.number().int().min(0), again: z.number().int().min(0) })
+      .object({ typeId: z.uuid(), typeName: z.string(), waiting: z.number().int().min(0), toGive: z.number().int().min(0), again: z.number().int().min(0) })
       .strict()
       .nullable(),
+    /** For a word with neither, that is the name of a type staff archived: that type's name.
+     *  It had a price here, so nobody is told it never did. */
+    archivedName: z.string().nullable(),
   })
   .strict();
 export type MembershipWord = z.infer<typeof membershipWordSchema>;

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ROLE_PRIVILEGES } from '@app/shared';
 import { attentionLines, bellLabel, countText, menuCounts, moreCount, seesAnyPart } from './attentionView';
 
-const NONE = { chargebacks: null, failedPayments: null, paymentDue: null, refunds: null, appPayments: null, appCancels: null, newLeads: null, wantToJoin: null, atRisk: null, reported: null };
+const NONE = { chargebacks: null, failedPayments: null, paymentDue: null, refunds: null, appPayments: null, appCancels: null, newLeads: null, wantToJoin: null, membershipsToGive: null, atRisk: null, reported: null };
 const ZERO = {
   chargebacks: { count: 0, lostCount: 0, needsReconnect: false, canReconnect: true },
   failedPayments: { count: 0, totals: [] },
@@ -17,6 +17,7 @@ const ZERO = {
   appCancels: { count: 0 },
   newLeads: { count: 0 },
   wantToJoin: { count: 0 },
+  membershipsToGive: { count: 0 },
   atRisk: { count: 0 },
   reported: { posts: 0, comments: 0, pictures: 0 },
 };
@@ -65,6 +66,8 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       [{ wantToJoin: { count: 3 } }, { key: 'want-to-join', tone: 'warn', title: '3 people want to join', note: 'From your website', button: 'View', to: '/console/iron-house/leads?chip=wants' }],
       [{ wantToJoin: { count: 1 } }, { title: '1 person wants to join', count: 1 }],
       [{ wantToJoin: { count: 1200 } }, { title: '1,200 people want to join' }],
+      [{ membershipsToGive: { count: 2 } }, { key: 'memberships-to-give', tone: 'warn', count: 2, title: '2 memberships to give', note: 'On your member list, not on their pages yet', button: 'View', to: '/console/iron-house/members' }],
+      [{ membershipsToGive: { count: 1 } }, { title: '1 membership to give', note: 'On your member list, not on their page yet' }],
     ];
     for (const [part, want] of table) expect(only(part), JSON.stringify(part)).toMatchObject(want);
   });

@@ -25,6 +25,7 @@ vi.mock('../../context/AuthContext', () => ({
 
 const Classes = (await import('./Classes')).default;
 const { resetConsoleOrgs } = await import('./consoleOrgs');
+const { addDays, gymToday } = await import('./hoursView');
 
 const ORG = {
   id: 'g1',
@@ -139,7 +140,7 @@ afterEach(() => {
   resetConsoleOrgs();
 });
 
-const draw = (search = '') =>
+const draw = (search = '?view=list') =>
   render(
     <MemoryRouter initialEntries={[`/console/iron-house/classes${search}`]}>
       <Routes>
@@ -196,11 +197,156 @@ describe('the Classes tab keeps every control', () => {
   });
 });
 
+// 33d-ii: a list of classes is a line each. The worst thing a shorter line could do is lose a button on it.
+describe('several classes are a line each, and each opens for everything its card had', () => {
+  const PILATES = { ...YOGA, id: 't2', name: 'Pilates', description: null, colour: 'purple' };
+  const many = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      type: { ...YOGA, id: `m${String(i)}`, name: `Class ${String(i + 1)}`, description: i === 4 ? 'Boxing gloves needed' : null, coachName: null },
+      schedules: [slot({ id: `ms${String(i)}`, classTypeId: `m${String(i)}`, coachName: i === 7 ? 'Dana Okafor' : 'Lee Park' })],
+    }));
+  const reads = (entries) => api.getClasses.mockResolvedValue({ data: { ...timetable.data, entries } });
+  const line = (name) => screen.getByRole('button', { name });
+
+  it('closed, a line says its time slots and its next day; opened, every control is there, and closed again it holds them', async () => {
+    reads([{ type: YOGA, schedules: [MON_WED, SAT] }, { type: PILATES, schedules: [] }]);
+    draw();
+    await screen.findByRole('heading', { name: 'Sunrise Yoga' });
+    expect(line('Sunrise Yoga').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText(/^2 time slots · Next: Mon\s21\sSep$/)).toBeTruthy();
+    expect(screen.getByText('No time slots yet')).toBeTruthy();
+    for (const name of CLASS_CONTROLS.slice(1)) expect(button(name), name).toBeNull();
+
+    fireEvent.click(line('Sunrise Yoga'));
+    expect(line('Sunrise Yoga').getAttribute('aria-expanded')).toBe('true');
+    for (const name of CLASS_CONTROLS) expect(button(name), name).not.toBeNull();
+    expect(screen.getByText('Bring a mat.')).toBeTruthy();
+    // The other class stays a line.
+    expect(line('Pilates').getAttribute('aria-expanded')).toBe('false');
+    expect(button('Edit Pilates')).toBeNull();
+
+    fireEvent.click(line('Sunrise Yoga'));
+    for (const name of CLASS_CONTROLS.slice(1)) expect(button(name), name).toBeNull();
+    // One with no time slots says so once: on its line, or under Time slots when open.
+    fireEvent.click(line('Pilates'));
+    expect(screen.queryByText('No time slots yet')).toBeNull();
+    expect(screen.getByText('No time slots yet.')).toBeTruthy();
+    // An archived class keeps its Restore, and Add class its place.
+    expect(button('Restore Old Pilates')).not.toBeNull();
+    expect(button('Add class')).not.toBeNull();
+  });
+
+  it('a question just asked stays while the line is closed, and its answer still works (33d-ii)', async () => {
+    reads([{ type: YOGA, schedules: [MON_WED, SAT] }, { type: PILATES, schedules: [] }]);
+    draw();
+    await screen.findByRole('heading', { name: 'Sunrise Yoga' });
+    fireEvent.click(line('Sunrise Yoga'));
+    fireEvent.click(button('Archive Sunrise Yoga'));
+    fireEvent.click(line('Sunrise Yoga'));
+    expect(line('Sunrise Yoga').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText(/^Archive Sunrise Yoga\?/).closest('[hidden]')).toBeNull();
+    fireEvent.click(button('Keep it'));
+    expect(screen.queryByText(/^Archive Sunrise Yoga\?/)).toBeNull();
+
+    // A time slot's own question is beside that time slot: closed, the line says it waits.
+    fireEvent.click(line('Sunrise Yoga'));
+    fireEvent.click(button('Cancel the Sat 09:00 time slot of Sunrise Yoga'));
+    expect(screen.queryByText(/Cancel a time slot\? Open to answer/)).toBeNull();
+    fireEvent.click(line('Sunrise Yoga'));
+    expect(screen.getByText(/Cancel a time slot\? Open to answer/)).toBeTruthy();
+    fireEvent.click(line('Sunrise Yoga'));
+    fireEvent.click(button('Keep it'));
+    fireEvent.click(line('Sunrise Yoga'));
+    expect(screen.queryByText(/Cancel a time slot\? Open to answer/)).toBeNull();
+  });
+
+  it('past ten classes there is a search, by class, words about it and coach; ten have none', async () => {
+    reads(many(10));
+    draw();
+    await screen.findByRole('heading', { name: 'Class 1' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    cleanup();
+    resetConsoleOrgs();
+    reads(many(11));
+    draw();
+    await screen.findByRole('heading', { name: 'Class 1' });
+    const search = screen.getByRole('searchbox', { name: 'Search your classes' });
+    const names = () => screen.getAllByTestId('class-colour').map((el) => el.closest('section').getAttribute('aria-label'));
+    expect(names()).toHaveLength(11);
+    for (const [typed, found] of [['gloves', ['Class 5']], ['dana', ['Class 8']], ['class 11', ['Class 11']]]) {
+      fireEvent.change(search, { target: { value: typed } });
+      expect(names(), typed).toEqual(found);
+    }
+    fireEvent.change(search, { target: { value: 'swimming' } });
+    expect(screen.getByText('No classes match.')).toBeTruthy();
+    expect(screen.queryAllByTestId('class-colour')).toHaveLength(0);
+  });
+
+  it('a class just added is open, whatever was typed in the search, and says what is left to do', async () => {
+    const before = many(11);
+    reads(before);
+    api.createClass = vi.fn().mockResolvedValue({ data: { ...timetable.data, entries: [...before, { type: PILATES, schedules: [] }] } });
+    draw();
+    await screen.findByRole('heading', { name: 'Class 1' });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'gloves' } });
+    fireEvent.click(button('Add class'));
+    fireEvent.change(await screen.findByPlaceholderText('Sunrise Yoga'), { target: { value: 'Pilates' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add class' }).at(-1));
+    expect(await screen.findByText('Added. Now add its time slots: the days and times it runs.')).toBeTruthy();
+    expect(line('Pilates').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Add time slot' })).toBeTruthy();
+  });
+});
+
+describe('which tab Classes opens on, with none in the address', () => {
+  const startsOn = (day) => api.getClasses.mockResolvedValue({ data: { ...timetable.data, entries: [{ type: YOGA, schedules: [slot({ startsOn: day, nextDates: [day] })] }] } });
+
+  it('Classes while the only day is past the last week the Calendar shows, and its line says the day', async () => {
+    // The last day written: 55 days on. Shown only where that is a Sunday, so one more is never.
+    startsOn(addDays(gymToday('Europe/London'), 56));
+    draw('');
+    await screen.findByRole('heading', { name: 'Sunrise Yoga' });
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText(/^1 time slot · Next: /)).toBeTruthy();
+  });
+
+  it('the Calendar once a class has a day on it, and the tab pressed is the one shown', async () => {
+    startsOn(addDays(gymToday('Europe/London'), 1));
+    draw('');
+    await screen.findByText('Changed');
+    expect(screen.getByRole('tab', { name: 'Calendar' }).getAttribute('aria-selected')).toBe('true');
+    expect(api.getClasses).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('tab', { name: /^Classes/ }));
+    await screen.findByRole('heading', { name: 'Sunrise Yoga' });
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('Classes while no class has one, and a first time slot added there does not turn the page over', async () => {
+    api.getClasses.mockResolvedValue({ data: { ...timetable.data, entries: [{ type: YOGA, schedules: [] }] } });
+    api.restoreClass = vi.fn().mockResolvedValue(timetable);
+    draw('');
+    await screen.findByRole('heading', { name: 'Sunrise Yoga' });
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
+    // Any save that brings back a timetable with time slots on it.
+    fireEvent.click(button('Restore Old Pilates'));
+    await screen.findByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' });
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
+    expect(api.getClassWeek).not.toHaveBeenCalled();
+  });
+
+  it('a timetable that cannot be read says so with Try again, on Classes', async () => {
+    api.getClasses.mockReset().mockRejectedValue(new Error('no'));
+    draw('');
+    expect(await screen.findByText("We couldn't load your timetable.")).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
+  });
+});
+
 describe('the Calendar tab keeps every control', () => {
   it('an owner can step weeks, filter, go back to today, and open, edit, cancel and un-cancel a class', async () => {
     draw('?view=week');
     await screen.findByText('Changed');
-    for (const name of ['Week before', 'Week after', 'Today']) expect(button(name), name).not.toBeNull();
+    for (const name of ['Previous week', 'Next week', 'Today']) expect(button(name), name).not.toBeNull();
     expect(screen.getByRole('combobox', { name: 'Show which class' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Show which coach' })).toBeTruthy();
     // Changed and Cancelled are words on the class, never colour alone.
@@ -235,7 +381,7 @@ describe('the Calendar tab keeps every control', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add class' }));
     await screen.findByRole('heading', { name: 'Add class' });
     expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
-    expect(button('Week before')).toBeNull();
+    expect(button('Previous week')).toBeNull();
   });
 
   it('a role without the timetable tick who types the Calendar address gets no Calendar', async () => {
@@ -243,7 +389,7 @@ describe('the Calendar tab keeps every control', () => {
     draw('?view=week');
     await screen.findByText(/role doesn't allow you to set the timetable/);
     expect(screen.queryByRole('tab')).toBeNull();
-    for (const name of ['Week before', 'Week after', 'Today', 'Add class']) expect(button(name), name).toBeNull();
+    for (const name of ['Previous week', 'Next week', 'Today', 'Add class']) expect(button(name), name).toBeNull();
   });
 });
 

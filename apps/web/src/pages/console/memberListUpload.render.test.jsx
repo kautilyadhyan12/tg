@@ -1277,6 +1277,37 @@ describe('Import and its refusals', () => {
     expect(done.getByRole('button', { name: 'Done' }).className).toContain('c-btn-s');
   });
 
+  it('a name on the file that is not set up yet is still to do too, at a gym that has set some up (33d-ii)', async () => {
+    const MONTHLY = '55555555-5555-4555-8555-555555555556';
+    orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: preview({ list: list({ new: 4 }), mode: 'add' }) } });
+    render(
+      <MemoryRouter>
+        <MemberListUpload gymId={GYM} gym={{ name: 'Iron House Gym', slug: 'iron-house', orgType: 'gym', staffRole: 'owner' }} words={WORDS} readOnly={false} onClose={vi.fn()} onImported={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Paste rows' }));
+    fireEvent.change(screen.getByLabelText('Paste your rows'), { target: { value: 'Name\tEmail\nAda\tada@members.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Review' });
+    tickPermission();
+    orgService.confirmMemberList.mockResolvedValueOnce({ data: { confirmed: confirmedAnswer({ applied: list({ new: 4 }) }) } });
+    orgService.getMembershipWords.mockResolvedValueOnce({
+      data: {
+        words: [
+          { word: 'Monthly', people: 3, link: null, sameName: { typeId: MONTHLY, typeName: 'Monthly', waiting: 3, toGive: 3, again: 0 } },
+          { word: 'Quarterly', people: 1, link: null, sameName: null },
+        ],
+        types: [{ id: MONTHLY, name: 'Monthly' }],
+      },
+    });
+    fireEvent.click(importButton());
+    const next = within(await screen.findByTestId('member-import-next'));
+    expect(next.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Give them Monthly', `/console/iron-house/memberships?give=${MONTHLY}&name=Monthly`],
+      ['Set up Quarterly', '/console/iron-house/memberships?setup=1&name=Quarterly'],
+    ]);
+  });
+
   it('somebody who may not open Memberships reads who can, with no button; with nothing waiting nothing is added', async () => {
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: preview({ list: list({ changed: 3, unchanged: 27 }), mode: 'add' }) } });
     onClose = vi.fn();

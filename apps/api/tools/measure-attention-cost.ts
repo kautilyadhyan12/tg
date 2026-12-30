@@ -2,8 +2,9 @@
 // size"). The week box's gyms (`measure-attention-cost.ts`), which are the At risk tool's gyms (`measure-at-risk-cost.ts`): one of 2,000 people
 // on its list (--people= for another size) with three former records for each and a year
 // of check-ins three days a week, beside 19 gyms of 200. Here everybody also holds a
-// monthly membership, one in five of them unpaid, and one that was cancelled; and leads, as
-// many as a tenth of the list, half of them New.
+// monthly membership, one in five of them unpaid, and one that was cancelled; the list says
+// everybody has another, Quarterly, which nobody has been given yet (33d-ii), the most that count
+// can be; and leads, as many as a tenth of the list, half of them New.
 //
 // Two numbers each: how long it takes, and how long the server's one thread is busy and
 // answers nobody. Then the big gym's five staff at one moment, and all 20 gyms at once.
@@ -22,6 +23,7 @@ import os from "node:os";
 import postgres from "postgres";
 import { ORG_PRIVILEGES } from "@app/shared";
 import { getAttention, type AttentionDeps, type AttentionReader } from "../src/modules/orgs/attention/service.js";
+import { countToGive } from "../src/modules/orgs/memberships/wordsRepo.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
 if (!/localhost|127\.0\.0\.1/.test(url)) {
@@ -69,6 +71,7 @@ const now = new Date();
 const dayBack = (back: number): string => new Date(now.getTime() - back * DAY_MS).toISOString().slice(0, 10);
 
 interface Made {
+  people: number;
   gymId: string;
   owner: string;
   visits: number;
@@ -98,6 +101,9 @@ async function makeGym(people: number): Promise<Made> {
       email: `${PREFIX}l-${String(i)}-${id}@example.com`,
       identity_key: createHash("sha256").update(id).digest("hex"),
       source: "upload",
+      membership_type: "Quarterly",
+      ends_on: dayBack(-1 - (i % 60)),
+      ends_on_kind: "renews",
       created_at: new Date(now.getTime() - 400 * DAY_MS),
       former_at: i >= people ? new Date(now.getTime() - 200 * DAY_MS) : null,
     };
@@ -109,7 +115,8 @@ async function makeGym(people: number): Promise<Made> {
   const gold = randomUUID();
   await sql`
     INSERT INTO gym_membership_types (id, gym_id, name, kind, price_minor, currency, term_count, term_unit, access)
-    VALUES (${gold}, ${gymId}, 'Gold Monthly', 'recurring', 4500, 'GBP', 1, 'month', 'all_classes')`;
+    VALUES (${gold}, ${gymId}, 'Gold Monthly', 'recurring', 4500, 'GBP', 1, 'month', 'all_classes'),
+           (${randomUUID()}, ${gymId}, 'Quarterly', 'recurring', 12000, 'GBP', 3, 'month', 'all_classes')`;
   await sql`
     INSERT INTO gym_held_memberships
       (gym_id, entry_id, membership_type_id, request_key, kind, price_minor, currency, term_count, term_unit, starts_on, status, paid_periods, renews)
@@ -168,7 +175,7 @@ async function makeGym(people: number): Promise<Made> {
   for (let i = 0; i < visits.length; i += 5000) await sql`INSERT INTO gym_attendance ${sql(visits.slice(i, i + 5000))}`;
   const leads = Array.from({ length: Math.ceil(people / 10) }, (_, i) => ({ gym_id: gymId, full_name: `Lead${String(i)} Cost`, email: `${PREFIX}lead-${String(i)}-${gymId}@example.com`, source: "walk_in", status: i % 2 === 0 ? "new" : "contacted" }));
   await sql`INSERT INTO gym_leads ${sql(leads)}`;
-  return { gymId, owner, visits: visits.length, atRisk };
+  return { people, gymId, owner, visits: visits.length, atRisk };
 }
 
 await cleanup();
@@ -190,6 +197,7 @@ try {
     const { attention } = await getAttention(deps, gym.gymId, gym.owner, reader);
     if (WITHOUT.length === 0 && attention.atRisk?.count !== gym.atRisk) throw new Error(`expected ${String(gym.atRisk)} at risk, read ${String(attention.atRisk?.count ?? null)}`);
     if (WITHOUT.length === 0 && Object.values(attention).some((part) => part === null)) throw new Error("a part is missing");
+    if (WITHOUT.length === 0 && attention.membershipsToGive?.count !== gym.people) throw new Error(`expected ${String(gym.people)} to give, read ${String(attention.membershipsToGive?.count ?? null)}`);
     return JSON.stringify(attention);
   };
 
@@ -227,6 +235,7 @@ try {
   );
   console.log(`  the big gym's answer: ${await read(big)}`);
   await measure("the big gym's counts, one read", () => read(big));
+  await measure("of it, the memberships to give", () => countToGive(sql, big.gymId, dayBack(0)));
   await measure("its 5 staff at the same moment", () => Promise.all(Array.from({ length: 5 }, () => read(big))));
   await measure("one gym of 200, one read", () => read(others[0] ?? big));
   await measure("all 20 gyms at the same moment", () => Promise.all([read(big), ...others.map((gym) => read(gym))]));

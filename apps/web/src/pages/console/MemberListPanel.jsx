@@ -19,8 +19,8 @@ import { FITNESS_PLAN_WORDS, canManagePlans } from './mealPlansView';
 import MemberListUpload from './MemberListUpload';
 import { saveFile } from './saveFile';
 import { staffTag, viewerPrivileges } from './consoleView';
-import { renewalsWaiting } from './membershipWordsView';
-import { canOpenPlace, membershipBoxTo, placeFor } from './consolePlaces';
+import { renewalsWaiting, toGiveLines } from './membershipWordsView';
+import { canOpenPlace, membershipBoxTo, membershipStepTo, placeFor } from './consolePlaces';
 import {
   CHIP_KINDS,
   EMPTY_FILTERS,
@@ -60,6 +60,7 @@ import {
 import { quickFilters } from './memberQuickFilters';
 import { avatarClass } from './personTone';
 import { memberStatus } from './memberStatus';
+import LoadMore from '../../components/console/LoadMore';
 import StatusPill from '../../components/console/StatusPill';
 
 // The gym's own list on the Members screen (spec Part 3 §18.2–18.4; ROADMAP 5b-v-a-i),
@@ -335,6 +336,33 @@ function RenewalsSign({ sign, to, off }) {
   );
 }
 
+/** THE SIGN WHILE A MEMBERSHIP ON THE LIST IS NOT ON SOMEBODY'S PAGE (33d-ii): what the import's
+ *  last screen said is still to do, for whoever pressed Done, until it is done. A line and a button
+ *  each. `to` gives a line's address, or null for somebody who may not open Memberships, who
+ *  reads who can. */
+function GiveSign({ lines, to, off }) {
+  return (
+    <section className="c-callout c-sign" data-testid="give-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <ul className="c-sign-lines">
+        {lines.map((line) => {
+          const address = to(line);
+          return (
+            <li key={line.key}>
+              <span className="c-s15">{address !== null || off ? line.text : `${line.text} ${line.ask}`}</span>
+              {address !== null && !off ? (
+                <Link to={address} className="c-s14 c-w6 c-lk">
+                  {line.button}
+                </Link>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** THE SIGN WHILE ANYBODY'S MEMBERSHIP IS OVER (21c-iii; RULINGS 2026-10-11): they are
  *  still on the list, and nothing is done to anybody by itself. Its button shows only
  *  those people in the list below; once it has, the sign says what can be done with each. */
@@ -446,9 +474,10 @@ export default function MemberListPanel({
   const [page, setPage] = useState({ loading: true, error: null, entries: [], total: 0, cursor: null });
   const [loadingMore, setLoadingMore] = useState(false);
   const [tick, setTick] = useState(0);
-  // The list's membership names, read for the sign that says a renewal waits. Only for
-  // staff the server gives them to (`members.confirm`); anybody else reads no sign.
+  // The list's membership names, read for the signs that say a renewal waits, or a membership to
+  // give. Only for staff the server gives them to (`members.confirm`); anybody else reads no sign.
   const [listNames, setListNames] = useState([]);
+  const [listTypes, setListTypes] = useState([]);
   const readsNames = viewerPrivileges(gym).includes('members.confirm');
   useEffect(() => {
     if (gymId === null || !readsNames) return undefined;
@@ -456,7 +485,9 @@ export default function MemberListPanel({
     Promise.resolve()
       .then(() => orgService.getMembershipWords(gymId))
       .then((res) => {
-        if (!cancelled) setListNames(res.data.words);
+        if (cancelled) return;
+        setListNames(res.data.words);
+        setListTypes(res.data.types);
       })
       .catch(() => {
         if (!cancelled) setListNames([]);
@@ -466,6 +497,7 @@ export default function MemberListPanel({
     };
   }, [gymId, readsNames, refreshKey, tick]);
   const renewalSigns = readsNames && typeof gym?.slug === 'string' ? renewalsWaiting(listNames, words) : [];
+  const giveLines = readsNames && typeof gym?.slug === 'string' ? toGiveLines(listNames, listTypes, words) : null;
   const opensMemberships = canOpenPlace(viewerPrivileges(gym), 'memberships');
   /** undefined: no box open · null: adding somebody · an id: that person's page. */
   const [openId, setOpenId] = useState(undefined);
@@ -1057,6 +1089,7 @@ export default function MemberListPanel({
       {renewalSigns.map((sign) => (
         <RenewalsSign key={sign.key} sign={sign} to={opensMemberships ? membershipBoxTo(gym.slug, sign.typeId, sign.word) : null} off={readOnly} />
       ))}
+      {giveLines !== null ? <GiveSign lines={giveLines} to={(line) => (opensMemberships ? membershipStepTo(gym.slug, line) : null)} off={readOnly} /> : null}
       {overCount > 0 || owingCount > 0 ? (
         <OverSign
           sign={overSignWords(overCount, words, { inView: overView, readOnly, owing: owingCount, owingInView: owingView })}
@@ -1117,7 +1150,8 @@ export default function MemberListPanel({
 
         {quick.length > 1 ? (
           <div className="flex flex-wrap md:flex-nowrap items-center md:items-end gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Quick filters" data-testid="quick-filters">
+            {/* On a phone one line that slides sideways, as the phone's own apps draw them. */}
+            <div className="c-quick" role="group" aria-label="Quick filters" data-testid="quick-filters">
               {quick.map((q) => (
                 <button
                   key={q.key}
@@ -1410,7 +1444,7 @@ export default function MemberListPanel({
                     type="button"
                     data-testid="list-row"
                     onClick={() => setOpenId(e.entryId)}
-                    className={`c-member-grid ${past ? 'c-member-grid-past' : ''} grid flex-grow min-w-0 text-left min-h-11 pr-4 py-3.5 md:pr-5 md:py-2`}
+                    className={`c-member-grid ${past ? 'c-member-grid-past' : ''} grid flex-grow min-w-0 text-left min-h-11 pr-4 py-2.5 md:pr-5 md:py-1`}
                   >
                     <span className="flex items-center gap-3 min-w-0" style={{ gridArea: 'who' }}>
                     <span className={avatarClass(e.fullName, 'c-avatar-sm c-avatar-md')} aria-hidden="true">
@@ -1443,12 +1477,18 @@ export default function MemberListPanel({
                     <span className="md:hidden min-w-0 c-s14 c-t2" style={{ gridArea: 'words' }}>
                       {(owed === null ? line : line.slice(0, -1)).join(' · ')}{' '}
                       {owed !== null ? <StatusPill tone={owed.tone}>{owed.words}</StatusPill> : null}
+                      {/* The App word ends the same line on a phone; from 768 px it has a column. */}
+                      {phone ? (
+                        <span className="c-member-app">
+                          <AppWord view={app} />
+                        </span>
+                      ) : null}
                     </span>
                     <span className="hidden md:flex flex-col gap-0.5 min-w-0" style={{ gridArea: 'type' }}>
                       <span className="c-s14 c-t1 c-ell">{cells.membership ?? <span className="c-t3">—</span>}</span>
                       {!past && cells.ends !== null ? <span className="c-s14 c-t2 c-ell" data-testid="row-ends">{cells.ends}</span> : null}
                     </span>
-                    <span className="hidden md:flex flex-col items-start gap-1 min-w-0" style={{ gridArea: 'status' }}>
+                    <span className="hidden md:flex flex-wrap items-center gap-1 min-w-0" style={{ gridArea: 'status' }}>
                       {status !== null ? (
                         <StatusPill tone={status.tone} title={status.words}>
                           {cells.status}
@@ -1468,9 +1508,11 @@ export default function MemberListPanel({
                         {pastSince(e)}
                       </span>
                     ) : null}
-                    <span className="pt-1 md:pt-0 min-w-0" style={{ gridArea: 'app' }}>
-                      <AppWord view={app} />
-                    </span>
+                    {phone ? null : (
+                      <span className="pt-1 md:pt-0 min-w-0" style={{ gridArea: 'app' }}>
+                        <AppWord view={app} />
+                      </span>
+                    )}
                     <ChevronRight aria-hidden="true" className="w-[18px] h-[18px] c-t3 self-center" style={{ gridArea: 'go' }} />
                   </button>
                   </div>
@@ -1544,10 +1586,7 @@ export default function MemberListPanel({
       ) : null}
 
       {!page.loading && page.cursor !== null ? (
-        <button type="button" onClick={loadMore} disabled={loadingMore} className="c-btn c-btn-s c-btn-lg w-full md:w-auto md:self-start">
-          {loadingMore ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
+        <LoadMore shown={`Showing ${count(page.entries.length)} of ${count(page.total)}`} busy={loadingMore} onClick={loadMore} />
       ) : null}
 
       {openId !== undefined ? (

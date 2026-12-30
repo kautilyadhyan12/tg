@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, Loader2, Search, Upload, UserMinus, UserPlus } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Search, Upload, UserMinus, UserPlus } from 'lucide-react';
 import { PtSessionsEndDialog } from '../../components/console/PtSessionsEnding';
 import { ptSessionsAsked } from './ptSessionsEndView';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import LoadMore from '../../components/console/LoadMore';
 import ScrollJump from '../../components/console/ScrollJump';
 import { orgService, errorText } from '../../api/orgsApi';
 import { useConsoleOrg } from './useConsoleOrg';
@@ -71,7 +72,7 @@ function RosterRow({ member, words, onOpen, picked = null, onTick }) {
         type="button"
         onClick={onOpen}
         data-testid="roster-row"
-        className={`grid flex-grow min-w-0 text-left min-h-11 py-3.5 gap-x-3 items-center ${picked === null ? 'px-4 md:px-5' : 'pr-4 md:pr-5'}`}
+        className={`grid flex-grow min-w-0 text-left min-h-11 py-2.5 md:py-1 gap-x-3 items-center ${picked === null ? 'px-4 md:px-5' : 'pr-4 md:pr-5'}`}
         style={{ gridTemplateColumns: 'minmax(0, 1fr) auto 18px' }}
       >
         <span className="flex items-center gap-3 min-w-0">
@@ -527,7 +528,8 @@ export default function Members() {
   const location = useLocation();
   const [startAddMembership, setStartAddMembership] = useState(null);
   useEffect(() => {
-    if (personParam === null) return undefined;
+    // Who may see the list is not known until the business has loaded: the link waits for it.
+    if (personParam === null || !org) return undefined;
     const carried = canSeeList ? addMembershipFrom(location.state, personParam) : null;
     setSearchParams(
       (was) => {
@@ -545,7 +547,7 @@ export default function Members() {
       setStartPerson(personParam);
     }
     return undefined;
-  }, [personParam, canSeeList, setSearchParams, location.state]);
+  }, [personParam, org, canSeeList, setSearchParams, location.state]);
 
   // Search's "See all in Members" (`?search=`) fills the list's box, and a staff member picked
   // in search (`?staff=`) opens their panel on the Staff tab, once each.
@@ -982,11 +984,9 @@ export default function Members() {
         />
       ) : null}
 
+      {/* The server pages these without a total, so the line says how many are drawn and no more. */}
       {tab === 'app' && state.nextCursor !== null ? (
-        <button type="button" onClick={loadMore} disabled={loadingMore} className="c-btn c-btn-s c-btn-lg w-full md:w-auto md:self-start">
-          {loadingMore ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
+        <LoadMore shown={`Showing the first ${state.items.length.toLocaleString('en')}`} busy={loadingMore} onClick={loadMore} />
       ) : null}
     </div>
   );

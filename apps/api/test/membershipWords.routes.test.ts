@@ -8,7 +8,7 @@
 // Every refusal is checked by reading the tables, not the reply.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { HELD_LIVE_MAX, addDays, addTerms, shownRenewal } from "@app/shared";
+import { HELD_LIVE_MAX, addDays, addTerms, attentionResponseSchema, shownRenewal } from "@app/shared";
 import type {
   GymMembershipTypesResponse,
   HeldMembershipsResponse,
@@ -322,19 +322,169 @@ d("a list's membership word linked to a type: who gets it, who may, and once is 
       expect(emma?.view.payment?.state).toBe("paid");
 
       const words = wordsOf(await get(wordsUrl(gymId), owner.cookies)).words;
-      expect(words.find((w) => w.word === "Gold")).toEqual({ word: "Gold", people: 4, link: { typeId: gold, typeName: "Gold Monthly", typeArchived: false, waiting: 0, again: 0, ownName: false }, sameName: null });
-      expect(words.find((w) => w.word === "Gold Plus")).toEqual({ word: "Gold Plus", people: 1, link: null, sameName: null });
+      expect(words.find((w) => w.word === "Gold")).toEqual({ word: "Gold", people: 4, link: { typeId: gold, typeName: "Gold Monthly", typeArchived: false, waiting: 0, toGive: 0, again: 0, ownName: false }, sameName: null, archivedName: null });
+      expect(words.find((w) => w.word === "Gold Plus")).toEqual({ word: "Gold Plus", people: 1, link: null, sameName: null, archivedName: null });
       // A name on the list that IS one of the gym's types is said to be it, with how many
       // people do not hold it: a screen never asks which type "Gold Monthly" is.
       expect(words.find((w) => w.word === "Gold Monthly")).toEqual({
         word: "Gold Monthly",
         people: 1,
         link: null,
-        sameName: { typeId: gold, typeName: "Gold Monthly", waiting: 1, again: 0 },
+        sameName: { typeId: gold, typeName: "Gold Monthly", waiting: 1, toGive: 1, again: 0 },
+        archivedName: null,
       });
       const sameId = otherIds[others.indexOf("Gold Monthly")] ?? "";
       expect((await given(gymId, sameId, owner.cookies, { typeId: gold, startsOn: today })).memberships).toHaveLength(1);
-      expect(wordsOf(await get(wordsUrl(gymId), owner.cookies)).words.find((w) => w.word === "Gold Monthly")?.sameName).toEqual({ typeId: gold, typeName: "Gold Monthly", waiting: 0, again: 0 });
+      expect(wordsOf(await get(wordsUrl(gymId), owner.cookies)).words.find((w) => w.word === "Gold Monthly")?.sameName).toEqual({ typeId: gold, typeName: "Gold Monthly", waiting: 0, toGive: 0, again: 0 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a name that is an archived membership's own says so, linked or not, until it is put back or priced again (33d-ii)",
+    async () => {
+      const owner = await makeUser("arch-owner");
+      const org = await makeOrg(owner.cookies, "Mwl Archive Gym");
+      const next = await makeOrg(owner.cookies, "Mwl Archive Next Door");
+      const gymId = org.org.id;
+      const old = await addType(gymId, owner.cookies, oneMonth({ name: "Founders" }));
+      // The other business archived the very name this one never sold.
+      const theirs = await addType(next.org.id, owner.cookies, oneMonth({ name: "Quarterly" }));
+      expect((await del(`/v1/orgs/${next.org.id}/membership-types/${theirs}`, owner.cookies)).statusCode).toBe(200);
+      await addPerson(gymId, owner.cookies, "Olive Founder", { membershipType: "FOUNDERS" });
+      await addPerson(gymId, owner.cookies, "Quinn Quarter", { membershipType: "Quarterly" });
+      const said = async () => wordsOf(await get(wordsUrl(gymId), owner.cookies)).words.map((w) => [w.word, w.link?.typeName ?? null, w.sameName?.typeName ?? null, w.archivedName]);
+      expect(await said()).toEqual([["FOUNDERS", null, "Founders", null], ["Quarterly", null, null, null]]);
+
+      expect((await del(`/v1/orgs/${gymId}/membership-types/${old}`, owner.cookies)).statusCode).toBe(200);
+      expect(await said()).toEqual([["FOUNDERS", null, null, "Founders"], ["Quarterly", null, null, null]]);
+      // Sold again under the same name: it is that one now, and the archived one is not spoken of.
+      await addType(gymId, owner.cookies, oneMonth({ name: "Founders" }));
+      expect(await said()).toEqual([["FOUNDERS", null, "Founders", null], ["Quarterly", null, null, null]]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  /** What waits to be given, three ways: the words' own counts, the box's, and the bell's. */
+  const waitsToGive = async (gymId: string, cookies: Cookies) => {
+    const words = wordsOf(await get(wordsUrl(gymId), cookies)).words;
+    let said = 0;
+    let given = 0;
+    for (const w of words) {
+      const tie = w.link ?? w.sameName;
+      if (tie === null) continue;
+      said += tie.toGive;
+      if (w.link?.typeArchived === true) {
+        expect(tie.toGive, `${w.word}, archived`).toBe(0);
+        continue;
+      }
+      const { counts } = await previewOf(gymId, cookies, w.word, tie.typeId);
+      expect(tie.toGive, w.word).toBe(counts.settled + counts.due + counts.ask - counts.again);
+      given += tie.toGive;
+    }
+    expect(said).toBe(given);
+    const bell = await get(`/v1/orgs/${gymId}/attention`, cookies);
+    expect(bell.statusCode, bell.body).toBe(200);
+    expect(attentionResponseSchema.parse(JSON.parse(bell.body)).attention.membershipsToGive).toEqual({ count: said });
+    return said;
+  };
+
+  it(
+    "THE WORST THING (33d-ii): staff are never told to give a membership to somebody who already has it, or to anybody the box would refuse",
+    async () => {
+      const owner = await makeUser("give-owner");
+      const org = await makeOrg(owner.cookies, "Mwl Give Gym");
+      const gymId = org.org.id;
+      const next = await makeOrg(owner.cookies, "Mwl Give Next Door");
+      const recurring = await addType(gymId, owner.cookies, monthly({ name: "Monthly" }));
+      const term = await addType(gymId, owner.cookies, oneMonth());
+      const pack = await addType(gymId, owner.cookies, monthly({ name: "Ten pack", kind: "pack", termCount: null, termUnit: null, packClasses: 10, packDays: 60 }));
+      const today = list(await get(heldUrl(gymId, await addPerson(gymId, owner.cookies, "Nobody Inparticular")), owner.cookies)).today;
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(0);
+
+      // One of each of the three kinds has it, and nobody else does: nothing to tell.
+      for (const [name, word, typeId] of [["Has Monthly", "Monthly", recurring], ["Has Term", "One month", term], ["Has Pack", "Ten pack", pack]] as const) {
+        const id = await addPerson(gymId, owner.cookies, name, { membershipType: word });
+        await given(gymId, id, owner.cookies, { typeId, startsOn: today });
+      }
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(0);
+
+      // Theirs has ended, has not started or is frozen: they have it, whatever day their list gives.
+      const later = { endsOn: addDays(today, 40), endsOnKind: "ends" };
+      const statusOf = async (id: string) => list(await get(heldUrl(gymId, id), owner.cookies)).memberships.map((m) => m.view.status);
+      for (const [name, word, typeId, from, dates, status] of [
+        ["Ended Undated", "One month", term, -60, {}, "ended"],
+        ["Ended Listed", "ONE MONTH", term, -60, later, "ended"],
+        ["Not Started", "One month", term, 10, later, "upcoming"],
+        ["Pack Over", "Ten pack", pack, -90, {}, "ended"],
+      ] as const) {
+        const id = await addPerson(gymId, owner.cookies, name, { membershipType: word, ...dates });
+        await given(gymId, id, owner.cookies, { typeId, startsOn: today });
+        // One that would be over already is refused at the desk: its time passes here.
+        await sql`UPDATE gym_held_memberships SET starts_on = starts_on + ${from}::int WHERE gym_id = ${gymId} AND entry_id = ${id}`;
+        expect(await statusOf(id), name).toEqual([status]);
+      }
+      const frozen = await addPerson(gymId, owner.cookies, "Now Frozen", { membershipType: "Monthly", ...later });
+      const [ice] = (await given(gymId, frozen, owner.cookies, { typeId: recurring, startsOn: today })).memberships;
+      const froze = await post(`${heldUrl(gymId, frozen)}/${ice?.id ?? ""}/freeze`, {}, owner.cookies);
+      expect(froze.statusCode, froze.body).toBe(200);
+      expect(await statusOf(frozen)).toEqual(["frozen"]);
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(0);
+
+      // Had it, and staff cancelled it: they are not told to give it back.
+      const gone = await addPerson(gymId, owner.cookies, "Gone Cancelled", { membershipType: "monthly" });
+      const [held] = (await given(gymId, gone, owner.cookies, { typeId: recurring, startsOn: today })).memberships;
+      expect((await post(`${heldUrl(gymId, gone)}/${held?.id ?? ""}/cancel`, { when: "today" }, owner.cookies)).statusCode).toBe(200);
+      // Every way a list dates somebody, for each kind, beside a word that is no type here.
+      const days: [string, Record<string, unknown>][] = [
+        ["undated", {}],
+        ["ends later", { endsOn: addDays(today, 40), endsOnKind: "ends" }],
+        ["renews later", { endsOn: addDays(today, 40), endsOnKind: "renews" }],
+        ["ends today", { endsOn: today, endsOnKind: "ends" }],
+        ["renews today", { endsOn: today, endsOnKind: "renews" }],
+        ["ended long ago", { endsOn: addDays(today, -400), endsOnKind: "ends" }],
+        ["renewed long ago", { endsOn: addDays(today, -400), endsOnKind: "renews" }],
+      ];
+      for (const word of ["Monthly", "ONE MONTH", "Ten Pack", "Student card"]) {
+        for (const [name, dates] of days) await addPerson(gymId, owner.cookies, `${word} ${name}`, { membershipType: word, ...dates });
+        // A day further off than any membership runs, which only a file can bring.
+        const far = await addPerson(gymId, owner.cookies, `${word} far`, { membershipType: word });
+        await sql`UPDATE gym_member_list_entries SET ends_on = ${addDays(today, 3000)}, ends_on_kind = 'ends' WHERE id = ${far}`;
+      }
+      // A past member with the word, and one who runs as many memberships as a person can.
+      const past = await addPerson(gymId, owner.cookies, "Past Member", { membershipType: "Monthly" });
+      await sql`UPDATE gym_member_list_entries SET former_at = now() WHERE id = ${past}`;
+      const full = await addPerson(gymId, owner.cookies, "Full Up", { membershipType: "Monthly" });
+      // Packs: the one kind a person can hold several of at once.
+      for (let i = 0; i < HELD_LIVE_MAX; i += 1) await given(gymId, full, owner.cookies, { typeId: pack, startsOn: today });
+
+      // Monthly: all but the far day (7). One month and Ten pack: undated, ends later, renews
+      // later, ends today (4 each). The word that is no type, the past member, the full one: none.
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(15);
+
+      // The same owner's other business is told nothing of these people.
+      expect(await waitsToGive(next.org.id, owner.cookies)).toBe(0);
+      // A trainer, who may not open a word: no part at all, never a nought.
+      const trainer = await makeUser("give-trainer");
+      await makeStaff(org, owner, trainer, "trainer");
+      const bell = await get(`/v1/orgs/${gymId}/attention`, trainer.cookies);
+      expect(attentionResponseSchema.parse(JSON.parse(bell.body)).attention.membershipsToGive).toBeNull();
+
+      // Given, a membership at a time: each word's people leave the count at once.
+      expect((await link(gymId, owner.cookies, "Monthly", recurring)).statusCode).toBe(200);
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(8);
+      expect((await link(gymId, owner.cookies, "One month", term)).statusCode).toBe(200);
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(4);
+      // The third's name is counted as it with nobody ticked: its people still wait. Archived, it
+      // cannot be given, so nobody is told to.
+      expect((await link(gymId, owner.cookies, "Ten pack", pack, { groups: { settled: false, due: false, ask: false }, paid: null })).statusCode).toBe(200);
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(4);
+      expect((await del(`/v1/orgs/${gymId}/membership-types/${pack}`, owner.cookies)).statusCode).toBe(200);
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(0);
+
+      // Next month's file brings one more: told again, for that one alone.
+      await addPerson(gymId, owner.cookies, "Late Joiner", { membershipType: "Monthly" });
+      expect(await waitsToGive(gymId, owner.cookies)).toBe(1);
     },
     TEST_TIMEOUT_MS,
   );

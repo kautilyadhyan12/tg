@@ -117,6 +117,52 @@ describe('the list', () => {
     expect(within(rows[2]).getByText('$20.00 every month')).toBeTruthy();
   });
 
+  // 33d-ii: each membership is a line. The worst thing a shorter line could do is lose what it said or a button on it.
+  it('several are a line each: Edit and Archive on it, the rest one press away, and what needs doing never hidden', async () => {
+    open(
+      listOf({
+        types: [
+          type({ name: 'Gold Monthly', description: 'Small groups', access: 'limited', bookingsLimit: 8, bookingsPeriod: 'month', classTypes: [YOGA] }),
+          type({ name: 'Silver', description: 'Mornings only' }),
+        ],
+      }),
+    );
+    const gold = await screen.findByRole('button', { name: 'Gold Monthly' });
+    expect(gold.getAttribute('aria-expanded')).toBe('false');
+    const inside = document.getElementById(gold.getAttribute('aria-controls'));
+    expect(inside.hidden).toBe(true);
+    expect(within(inside).getByText('Small groups')).toBeTruthy();
+    expect(within(inside).getByText('8 classes a month · only Yoga')).toBeTruthy();
+    for (const name of ['Edit Gold Monthly', 'Archive Gold Monthly', 'Edit Silver', 'Archive Silver']) expect(screen.getByRole('button', { name }), name).toBeTruthy();
+    fireEvent.click(gold);
+    expect(gold.getAttribute('aria-expanded')).toBe('true');
+    expect(inside.hidden).toBe(false);
+    expect(screen.getByRole('button', { name: 'Silver' }).getAttribute('aria-expanded')).toBe('false');
+    // Archive asks on the line, open or closed.
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Silver' }));
+    expect(screen.getByText(/^Archive Silver\? It leaves your list/)).toBeTruthy();
+  });
+
+  it('a list of one starts open; past ten there is a search by name, words or kind, and ten have none', async () => {
+    open(listOf({ types: [type({ name: 'Gold Monthly' })] }));
+    expect((await screen.findByRole('button', { name: 'Gold Monthly' })).getAttribute('aria-expanded')).toBe('true');
+    cleanup();
+    const many = (n) => Array.from({ length: n }, (_, i) => type({ name: `Plan ${String(i + 1)}`, description: i === 3 ? 'Swimming pool' : null }));
+    open(listOf({ types: many(10) }));
+    await screen.findByRole('button', { name: 'Plan 1' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    cleanup();
+    open(listOf({ types: many(11) }));
+    const search = await screen.findByRole('searchbox', { name: 'Search your memberships' });
+    const names = () => screen.queryAllByTestId('membership-type-row').map((row) => within(row).getByRole('button', { name: /^Plan \d+$/ }).textContent);
+    expect(names()).toHaveLength(11);
+    fireEvent.change(search, { target: { value: 'pool' } });
+    expect(names()).toEqual(['Plan 4']);
+    fireEvent.change(search, { target: { value: 'yearly' } });
+    expect(names()).toEqual([]);
+    expect(screen.getByText('No memberships match.')).toBeTruthy();
+  });
+
   it('a line ticked in Your website says On your website (Q1)', async () => {
     open(listOf({ types: [type({ name: 'Gold Monthly', shownOnPage: true }), type({ name: 'Silver', shownOnPage: false })] }));
     await screen.findByText('Silver', { selector: 'span.c-w6' });
@@ -185,6 +231,7 @@ describe('which agreement each line is signed with (18u-ii-a)', () => {
     const rows = await screen.findAllByRole('listitem');
     expect(within(rows[0]).getByText('Agreement: Class pack terms')).toBeTruthy();
     expect(within(rows[1]).getByText('Agreement: Default agreement')).toBeTruthy();
+    for (const name of ['10-class pack', 'Gold Monthly']) fireEvent.click(screen.getByRole('button', { name }));
     expect(within(rows[0]).getByRole('link', { name: 'Open the agreement for 10-class pack' }).getAttribute('href')).toBe(`/console/iron-house/settings#agreement-${PACK_TERMS.id}`);
     expect(within(rows[1]).getByRole('link', { name: 'Open the agreement for Gold Monthly' }).getAttribute('href')).toBe('/console/iron-house/settings#membership-agreement');
   });

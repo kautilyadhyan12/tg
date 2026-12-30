@@ -325,9 +325,11 @@ export function canGoEarlier(week) {
   return week.from > (week.firstDay ?? week.today);
 }
 
-/** Said over a week that holds days gone by; null for any other. */
+/** Said over a week with sessions on days gone by; null for any other. */
 export function pastDaysNote(week) {
-  return week.from < week.today ? 'Days that have passed are shown so you can mark who came.' : null;
+  return week.from < week.today && week.days.some((day) => day.localDate < week.today && day.appointments.length > 0)
+    ? 'Days that have passed are shown so you can mark who came.'
+    : null;
 }
 
 /** Came or no-show, for a session that has started (`canMark`); null for any other. What
