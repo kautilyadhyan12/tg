@@ -23,3 +23,7 @@ What was done and what is left: `handoff/2026-12-31-app-store-check.md`.
 - 2026-12-31 · **A document goes to Apple beside the video, a picture beside each feature** (*"take pictures and attch them beside each
   feture"*), in words a person who has never seen KWAZO understands, *"short precise to the point including every details without skiping"*.
 - 2026-12-31 · **The camera's part is Kd's own squat video, his face fully blurred** (*"face complete blur"*). The original never leaves his laptop.
+- 2026-12-31 · **What goes to Apple is written as a product's own words** (Kd, after the first cut: *"wordings in the video is really unprofessional childish vague
+  and confusing"*): what a feature is and does, never how the film was made (no simulator, no test mode); *"fitness business"*, never only gyms, with why they use KWAZO and
+  that they pay KWAZO directly on the website; moderation told as a whole. **Tested on** names the testers' own iPhones: iPhone 13 on iOS 27.3 and 27.3.1.
+- 2026-12-31 · **The App Store pictures are in the order a person meets them** (*"it shoould be serial"*): Dashboard, Exercises, one exercise, camera, report, running, nutrition, achievements, gym.
