@@ -16,3 +16,6 @@ Why: steps 3 to 9 of "Paying through the App Store" (`RUNBOOK/app-store.md`) end
    "Missing Metadata"; the 14 countries left out of the whole app too (Pricing and Availability).
 8. **Open, later:** RevenueCat's "Apple Small Business Program" date, once Apple's email says Kd is in; Google Play's three products and its same prices, not made there yet.
 9. **Next:** the release: the online server, Android and the iPhone's final build on one day, then the friend's sandbox purchase and Restore (`handoff/2026-12-31-app-store-first.md`).
+
+**2026-12-31 · Merged as PR #963** (Kd: *"merge when green"*). No review round: the code that sells was reviewed in 41l and 21e-v, and this adds its public key and a written
+price list that charges nobody; the friend's sandbox purchase at the release is its proof.
