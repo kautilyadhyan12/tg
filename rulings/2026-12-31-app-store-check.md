@@ -1,0 +1,21 @@
+# Rulings · 2026-12-31 · The check, the iPad look, the App Store pictures and the video (feature folder 2)
+
+What was done and what is left: `handoff/2026-12-31-app-store-check.md`.
+
+## How work is done
+
+- 2026-12-31 · **No friend tries the final version on TestFlight before Apple does** (Kd: *"drop step 5"*, told that buying had never been
+  tried on a real iPhone and that Apple's reviewer can try it). Replaces the friend's three things of
+  `rulings/2026-12-31-app-store-first.md`. Buying was tried on GitHub's pretend iPhone instead, in Apple's test mode, and works.
+- 2026-12-31 · **KWAZO is sold in the European Union from the first day, Kd's own address shown on its page there** (*"i have no problem
+  shoing adress"*). Apple's trader form was sent that day; the EU opens once Apple approves it, and nothing else waits for it.
+
+## The videos
+
+- 2026-12-31 · **Apple's video follows three people**: one who uses KWAZO alone and buys KWAZO Pro, a member of a gym, and a person whose gym
+  membership has ended (Kd: *"we need to show the video for a indivisula user with pro , for a user using through memebrship , and user which
+  gym memebrship has ended"*). It names OpenAI's content moderation (*"there i sno mention of open ai content moderation"*). The same three are
+  the reviewer's sign-ins.
+- 2026-12-31 · **A document goes to Apple beside the video, a picture beside each feature** (*"take pictures and attch them beside each
+  feture"*), in words a person who has never seen KWAZO understands, *"short precise to the point including every details without skiping"*.
+- 2026-12-31 · **The camera's part is Kd's own squat video, his face fully blurred** (*"face complete blur"*). The original never leaves his laptop.
