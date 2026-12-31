@@ -35,7 +35,7 @@ Why: before anything goes to Apple one iPhone walks on the final version, an iPa
    Look at each page there as Sam, then fill Inbox, Updates (posts, comments), Classes (one booked), Events, Personal training (a coach with times), Challenges (one running),
    Leaderboard (3 members or more with visits: below 3 it shows nothing, as it did in the film's copy), My membership (with a receipt) and Buy, dated to outlast the review.
 13. **Before anything is sent, every line of the document is tried on the online server with the three accounts** (Kd asked whether it will all work for the reviewer): not done, and today it
-   would not. Owed there: this version released; Square connected in its test mode for the Demo Gym, so Sam can buy (no record says it is), with a test card in the notes; three fixed sign-in
+   would not. Owed there: this version released; Square connected in its test mode for the Demo Gym, so Sam can buy (no record says it is), with a test card in the notes (recommended to Kd; `SQUARE_ENV` is one for the whole server, so it goes to `production` before a real business takes cards, and a later review then needs a test mode of the Demo Gym's own); three fixed sign-in
    codes (the server knows one address); a staff sign-in to the console, given though Apple may not ask. The film's meal photo (1.15) shows a typed answer: film it again with OpenAI's own.
    TestFlight has two testers, both iPhone 13 on build 12, 6 sessions each, no crash (Kd's screenshot): both open the new build before it is sent, so "Tested devices" is true of it.
 14. **Next (41m):** the release (server, Android, iPhone), then Apple's papers: the store page's words, the privacy answers, the three sign-ins, Notes, PDF and video.
