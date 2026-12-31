@@ -27,3 +27,7 @@ What was done and what is left: `handoff/2026-12-31-app-store-check.md`.
   and confusing"*): what a feature is and does, never how the film was made (no simulator, no test mode); *"fitness business"*, never only gyms, with why they use KWAZO and
   that they pay KWAZO directly on the website; moderation told as a whole. **Tested on** names the testers' own iPhones: iPhone 13 on iOS 27.3 and 27.3.1.
 - 2026-12-31 · **The App Store pictures are in the order a person meets them** (*"it shoould be serial"*): Dashboard, Exercises, one exercise, camera, report, running, nutrition, achievements, gym.
+- 2026-12-31 · **Square's test mode is set up on the online server for Apple's reviewer, in the release job** (Kd: *"yes, merge"*, told that no rejection can be promised): KWAZO Demo Gym connected
+  to a Square test account, a membership bought there as Sam first, the test card's number in the notes, and the notes say openly that its card payments are in a test environment. The version is
+  set to "Manually release", so Square goes to real payments before the public has the app.
+- 2026-12-31 · **Apple's guideline number stands under each feature it applies to in the video too**, as in the PDF (Kd: *"the guidlines should be sited in the video just like in the pdf"*).
