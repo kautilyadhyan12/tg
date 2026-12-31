@@ -290,11 +290,10 @@ export function storeConfig(env: Readonly<Record<string, string | undefined>>, f
  *  are 41j's, and Expo numbers each iPhone build itself. Expo's project is KWAZO's, under Kd's Expo account. */
 export const EXPO_PROJECT = { owner: "dhyanathepro", projectId: "043ceeed-a9aa-485e-9044-0088a196b9ac" } as const;
 
-/** RevenueCat's public key for KWAZO's App Store app (41l): made to be built into the app, and it sells only through the
- *  App Store. Written here at the release that sells on the iPhone, once Kd has made RevenueCat's iPhone app
- *  (`RUNBOOK/app-store.md`, "Paying through the App Store"); until then the iPhone's store app sells nothing, and its KWAZO
- *  Pro page says so. Never a secret key, never Google Play's. */
-export const IPHONE_PURCHASES_KEY: string | null = null;
+/** RevenueCat's public key for KWAZO's App Store app (41l; Kd made that app on 2026-12-31, `RUNBOOK/app-store.md`, "Paying
+ *  through the App Store"): made to be built into the app, and it sells only through the App Store. With null the iPhone's
+ *  store app sells nothing, and its KWAZO Pro page says so. Never a secret key, never Google Play's. */
+export const IPHONE_PURCHASES_KEY: string | null = "appl_vqmcOMDoKJpknqaFagHiHBegHxl"; // gitleaks:allow a public key, inside every copy of the app
 
 /** The store's iPhone app. Refused, never guessed: an Android build (its settings are storeConfig's), a folder's
  *  server address beside it, and a key to sell through that is not the App Store's. */

@@ -120,7 +120,7 @@ describe("the worst thing: KWAZO's Apple signing or anybody's sign-in published 
 
   it("the built app talks to the online server alone, over https, naming no copy", () => {
     const store = iphoneStoreConfig({});
-    expect(phoneAppExtraSchema.parse(store.extra)).toEqual({ apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com" });
+    expect(phoneAppExtraSchema.parse(store.extra)).toEqual({ apiUrl: "https://api.getkwazo.com", webUrl: "https://getkwazo.com", purchasesKey: IPHONE_PURCHASES_KEY });
     expect(store.extra?.["copyName"]).toBeUndefined();
     expect(() => iphoneStoreConfig({ PHONE_SERVER: "http://localhost:3000" })).toThrow(/PHONE_SERVER/);
     expect(() => iphoneStoreConfig({ PHONE_WEBSITE: "https://getkwazo.com" })).toThrow(/PHONE_WEBSITE/);
@@ -158,15 +158,16 @@ describe("the store's iPhone app (41i)", () => {
   });
 
   it("sells through the App Store's own key alone (41l), written in at the release; never Google Play's or the Test Store's", () => {
-    // Today, before Kd makes RevenueCat's iPhone app: no key, so the iPhone's store app sells nothing and says so.
-    expect(iphoneStoreConfig({}).extra?.["purchasesKey"]).toBe(IPHONE_PURCHASES_KEY ?? undefined);
+    // The key Kd made on 2026-12-31 is the one the iPhone's store app is built with; with none it sells nothing and says so.
+    expect(IPHONE_PURCHASES_KEY).toMatch(/^appl_[A-Za-z0-9]{8,80}$/);
+    expect(iphoneStoreConfig({}).extra?.["purchasesKey"]).toBe(IPHONE_PURCHASES_KEY);
+    expect(iphoneStoreConfig({}, null).extra?.["purchasesKey"]).toBeUndefined();
     const selling = iphoneStoreConfig({}, "appl_KeyForTheSuite01");
     expect(selling.extra?.["purchasesKey"]).toBe("appl_KeyForTheSuite01");
     expect(phoneAppExtraSchema.safeParse(selling.extra).success).toBe(true);
     expect(() => iphoneStoreConfig({}, STORE.purchasesKey)).toThrow(/App Store app/);
     expect(() => iphoneStoreConfig({}, "test_KeyForTheSuite01")).toThrow(/App Store app/);
     expect(() => iphoneStoreConfig({}, "sk_KeyForTheSuite0001")).toThrow(/App Store app/);
-    if (IPHONE_PURCHASES_KEY !== null) expect(IPHONE_PURCHASES_KEY).toMatch(/^appl_/);
   });
 
   it("refuses to be built for Android: Android's store app is built on the laptop", () => {
