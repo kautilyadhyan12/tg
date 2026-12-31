@@ -19,11 +19,13 @@ interface TrainingAnswersProps {
   done: string;
   onClose: () => void;
   onDone: () => void;
+  /** Once the box has left the screen. */
+  onGone?: () => void;
 }
 
 const TITLES = ["Your training", "Where you train"] as const;
 
-export function TrainingAnswers({ open, done, onClose, onDone }: TrainingAnswersProps) {
+export function TrainingAnswers({ open, done, onClose, onDone, onGone }: TrainingAnswersProps) {
   const [step, setStep] = useState<0 | 1>(0);
   const close = () => {
     setStep(0);
@@ -34,6 +36,7 @@ export function TrainingAnswers({ open, done, onClose, onDone }: TrainingAnswers
       open={open}
       title={TITLES[step]}
       onClose={close}
+      onGone={onGone}
       onBack={() => {
         if (step === 0) return false;
         setStep(0);
