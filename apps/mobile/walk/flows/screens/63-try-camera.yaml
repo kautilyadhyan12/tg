@@ -60,7 +60,9 @@ appId: ${APP_ID}
 - tapOn:
     id: "camera-box-close"
 - waitForAnimationToEnd
-- tapOn: "Follow along"
+# Pressed by the clip, which is the same press: on an iPhone Maestro does not find the words under it (41p, on the line).
+- tapOn:
+    id: "camera-tile"
 - waitForAnimationToEnd
 - assertVisible: "Time, weight, pause"
 - takeScreenshot: 63-follow-side
