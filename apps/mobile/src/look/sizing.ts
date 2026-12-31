@@ -170,6 +170,17 @@ export function modalHeight(screen: number, window: number, bars: number): numbe
   return screen - window <= bars ? screen : window;
 }
 
+/** Room an iPad's own three buttons need at the top left of a window, measured on iPadOS 27.2: they reach 77 points down once
+ *  pressed, and a page's ✕ began at 45. */
+export const IPAD_BUTTONS = 32;
+
+/** How much lower a page's top stands: an iPad opens the iPhone app in a window of its own, narrower than its screen, and
+ *  draws the window's buttons over the place of a page's ✕, so pressing ✕ opened them and the page never closed (41p). None
+ *  on an iPhone, nor where the iPad shows the app alone, which has no such buttons. */
+export function ipadButtons(system: string | undefined, window: number, screen: number): number {
+  return system === "iPadOS" && window < screen ? IPAD_BUTTONS : 0;
+}
+
 /** How far the phone's own text-size setting may grow the app's words: the boxes are drawn to a size,
  *  and words past this would spill out of them. */
 export const MOST_TEXT_GROWTH = 1.3;
