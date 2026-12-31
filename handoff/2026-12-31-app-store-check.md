@@ -25,8 +25,9 @@ Why: before anything goes to Apple one iPhone walks on the final version, an iPa
 7. **How it was filmed:** the walk's app on a line to GitHub's Mac, its settings made the store's own (no copy name, https through a door on that Mac), against the
    laptop's server and a copy of its database through the line. OpenAI and Square were not reached: a photo's answer is typed in, and Pay was not pressed.
 8. **The film's and the document's sources** are in `reviews/app-store-video/` (git ignores it): `script.py` has every caption, `docwords.py` the document's words.
-9. **Checks:** the walk was green once before the fixes (run 52933969001, 100 pictures); GitHub's own tests green (run 52965156993, its stopwatch test, "Time is the
-   seconds since Go", red once on a slow machine and green on the second run). The final walk and the iPad's look: below.
+9. **Checks:** the one-iPhone walk (large, iOS 27.2) three times: green before the fixes (run 52933969001); 14 of 15 parts with the first two fixes, part 35's own first
+   press being wrong (run 52969704676); then **green, 15 of 15, 103 pictures, no crash** (run 52981916098, at 8f23ded7). The iPad's fix came after it and changes nothing on
+   an iPhone (`test/sizing.test.ts`, `test/screens/ipadTop.test.tsx`; seen on the iPad). The exact version Apple gets walks once more, at the release.
 10. **Open, not this job's:** on an iPhone the camera's question ("Start with camera", "Count manually") has no way back but picking one (Android's is the back button);
    a made-up payment, a photo's answer and the board of Square's Pay were stand-ins, so Apple's own test shop on the release is still the first real purchase.
 11. **Put right here:** line 8 of `handoff/2026-12-30-41n.md` is wrong: the page with a camera button of its own (`TryCamera`) is only in a folder's copy, never in the store's app.
