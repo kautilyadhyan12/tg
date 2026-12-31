@@ -17,8 +17,8 @@ const all = files(src).map((path) => ({ name: relative(src, path).replace(/\\/g,
 describe("every page lies inside the phone's sides", () => {
   it("wraps the whole app at its root, inside the safe area's own provider", () => {
     const app = all.find((file) => file.name === "App.tsx")?.text ?? "";
-    expect(app).toMatch(/<SafeAreaProvider>\n\s+<StatusBar barStyle="light-content" \/>\n\s+\{\/\*[^\n]*\*\/\}\n\s+<Sides ground=\{colours\.page\}>/);
-    expect(app).toMatch(/<\/Sides>\n\s+<\/SafeAreaProvider>/);
+    expect(app).toMatch(/<SafeAreaProvider>\n\s+<IpadTop>\n\s+<StatusBar barStyle="light-content" \/>\n\s+\{\/\*[^\n]*\*\/\}\n\s+<Sides ground=\{colours\.page\}>/);
+    expect(app).toMatch(/<\/Sides>\n\s+<\/IpadTop>\n\s+<\/SafeAreaProvider>/);
   });
 
   // Round one's weak test: everything a modal holds is inside Sides, nothing drawn before or after it (a scrim, an overlay),
@@ -49,7 +49,8 @@ describe("every page lies inside the phone's sides", () => {
 
   it("sizes nothing from the window's whole width: what reads a width reads the page's (usePageSize)", () => {
     const readers: string[] = [];
-    for (const file of all.filter((f) => f.name !== "look/Sides.tsx" && f.name !== "look/Modal.tsx")) {
+    // IpadTop only compares the window with the iPad's screen (41p); it sizes nothing.
+    for (const file of all.filter((f) => f.name !== "look/Sides.tsx" && f.name !== "look/Modal.tsx" && f.name !== "look/IpadTop.tsx")) {
       for (const m of file.text.matchAll(/const (\{[^}]*\}|[A-Za-z]+) = useWindowDimensions\(\)/g)) {
         const named = m[1] ?? "";
         const width = named.startsWith("{") ? /\bwidth\b/.test(named) : new RegExp(`\\b${named}\\.width\\b`).test(file.text);

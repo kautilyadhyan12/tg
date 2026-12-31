@@ -9,6 +9,10 @@ What was done and what is left: `handoff/2026-12-31-app-store-check.md`.
   `rulings/2026-12-31-app-store-first.md`. Buying was tried on GitHub's pretend iPhone instead, in Apple's test mode, and works.
 - 2026-12-31 · **KWAZO is sold in the European Union from the first day, Kd's own address shown on its page there** (*"i have no problem
   shoing adress"*). Apple's trader form was sent that day; the EU opens once Apple approves it, and nothing else waits for it.
+- 2026-12-31 · **The gym part of the reviewer's account is filled before anything is sent** (Kd: *"will the reviewer account have the gym part features , and
+  those features being enbled not being empty"*): Inbox, Updates, Classes, Events, Personal training, Challenges, Leaderboard, My membership and Buy, on the online KWAZO Demo Gym.
+- 2026-12-31 · **The one iPhone walk "on the final version" is walked at the release, on the exact version Apple gets** (the terminal's own, told to Kd, his to overrule):
+  the check found three faults, and each fix made a newer version than the one just walked.
 
 ## The videos
 
