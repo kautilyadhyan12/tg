@@ -26,7 +26,7 @@ const ASKED_ONLY_ON_IOS_26 = [
   "02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask", "33-workout-asks-training", "33-workout-asks-training-answered",
   "34-workout-asks-equipment", "34-workout-asks-equipment-answered", "41-food-asks", "41-food-asks-answered", "63-try-camera-first", "64-link-asks",
 ];
-const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "34-form-report", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera", "64-link"];
+const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "34-form-report", "35-exercise-start", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera", "64-link"];
 const code = (yaml: string): string =>
   yaml
     .split("\n")

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { heartSums, type OnboardingAnswers } from "@app/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AccessibilityInfo, AppState, ScrollView, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, AppState, Platform, ScrollView, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { App } from "../../src/App";
@@ -1595,8 +1595,9 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(screen.getByRole("checkbox", { name: "Barbell, 1 exercise" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "No equipment, 0 exercises" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Show 1 exercise" }));
-    await waitFor(() => { expect(listed()).toEqual(["Barbell Curl"]); });
-    expect(screen.getByRole("button", { name: "Remove Biceps" })).toBeTruthy();
+    // Filters leaves once the body's page has (an iPhone, 41p): the Library's own Remove is the one left.
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Remove Biceps" })).toBeTruthy(); }, { timeout: 3000 });
+    expect(listed()).toEqual(["Barbell Curl"]);
   });
 
   it("the ✕ leaves the Library as it was; Clear all empties the choices", async () => {
@@ -3484,7 +3485,15 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     return { ask, saves };
   }
 
+  /** These tests' phone is an iPhone unless said: Android opens the workout over the exercise's page, which stays under it. */
+  const wasPhone = Platform.OS;
+  const onAndroid = () => Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: wasPhone, configurable: true });
+  });
+
   it("the worst thing: Start never changes My Workout, and never starts a second workout over the one going on", async () => {
+    onAndroid();
     keptWorkout([SQUAT, PLANK]);
     /** What My Workout holds; it also saves itself as one of the person's saved workouts (64c), which is not a change. */
     const held = async () => {
@@ -3520,6 +3529,7 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
   });
 
   it("Start does the exercise alone, saved as any workout under its name; Done goes back to its page", async () => {
+    onAndroid();
     const server = withSaves();
     await openLibrary(server.ask);
     await openExercise(/^Barbell Curl,/);
@@ -3539,6 +3549,24 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     expect(await screen.findByRole("button", { name: "Start Barbell Curl now" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add to workout" })).toBeTruthy();
     expect(mineFile().exists ? await keptIds() : []).toEqual([]);
+  });
+
+  it("on an iPhone, which opens no window over the page's own, the page leaves first: Start and Open workout show the workout alone (41p)", async () => {
+    expect(Platform.OS).toBe("ios");
+    await openLibrary(withSaves().ask);
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    // The page is asked to leave before the workout's screen is asked for, never both at once.
+    expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add to workout", hidden: true })).toBeNull();
+    // Put away, another exercise's page opens the workout going on the same way.
+    await fireEvent.press(screen.getByRole("button", { name: "Put workout away" }));
+    await openExercise(/^Plank,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Open the workout in progress" }));
+    expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open the workout in progress" })).toBeNull();
   });
 
   it("New workout after a workout started from a page lands on the Library's list, never on that page (review L1)", async () => {
@@ -4193,7 +4221,9 @@ describe("the training questions, asked where Workout needs them (14f)", () => {
     // Nothing starts on the way: the questions first.
     expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
     await answerBoth("Start");
-    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
+    // On an iPhone (as here) the workout is asked for once the box has gone: it drops a window asked for while one closes (41p).
+    expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3", {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it("while the box's answers load it shows their shape, never an empty box, and Next waits", async () => {
