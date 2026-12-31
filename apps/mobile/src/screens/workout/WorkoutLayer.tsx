@@ -56,9 +56,8 @@ export interface WorkoutLayerValue {
    *  a new one may not start. Null for none (review L3: a refused Start says so only then). */
   keeping: string | null;
   waiting: WaitingView<WorkoutSave, RefusedWorkout>;
-  /** Starts a workout and opens its screen: "busy" where one is going on, or the last one is still being kept. `opens` false:
-   *  the page that started it opens it (`open`) once it has left (an iPhone, 41p). */
-  start: (name: string, exercises: readonly RunExercise[], startedFrom?: "saved" | "none", opens?: boolean) => StartResult;
+  /** Starts a workout and opens its screen: "busy" where one is going on, or the last one is still being kept. */
+  start: (name: string, exercises: readonly RunExercise[], startedFrom?: "saved" | "none") => StartResult;
   open: () => void;
   dismissRefused: (id: string) => void;
   /** The person's saved workouts (64a-iv): what the list shows, and the store that saves, loads and deletes. */
@@ -355,11 +354,11 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       finished,
       keeping,
       waiting,
-      start: (name, exercises, startedFrom = "none", opens = true) => {
+      start: (name, exercises, startedFrom = "none") => {
         if (store === null) return "busy";
         const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const result = store.start({ workoutId: newWorkoutId(), name, now: Date.now(), timeZone: zone === "" ? "UTC" : zone, exercises, startedFrom });
-        if (result === "started" && opens) setShown(true);
+        if (result === "started") setShown(true);
         return result;
       },
       open: () => {
