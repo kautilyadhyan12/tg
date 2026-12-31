@@ -4,6 +4,13 @@
 appId: ${APP_ID}
 ---
 - runFlow: ../start.yaml
+# Opened afresh: the Workout tab may still be on Running, scrolled down, where an earlier part left it.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-Workout"
+    timeout: 60000
 - tapOn:
     id: "tab-Workout"
 - waitForAnimationToEnd

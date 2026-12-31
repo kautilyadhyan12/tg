@@ -26,4 +26,7 @@ Why: before anything goes to Apple one iPhone walks on the final version, an iPa
 9. **Open, not this job's:** on an iPhone the camera's question ("Start with camera", "Count manually") has no way back but picking one (Android's is the back button);
    a made-up payment, a photo's answer and the board of Square's Pay were stand-ins, so Apple's own test shop on the release is still the first real purchase.
 10. **Put right here:** line 8 of `handoff/2026-12-30-41n.md` is wrong: the page with a camera button of its own (`TryCamera`) is only in a folder's copy, never in the store's app.
-11. **Next (41m):** the release (server, Android, iPhone), then Apple's papers: the store page's words, the privacy answers, the three sign-ins, Notes, PDF and video.
+11. **For 41m, Kd asked the same day whether the reviewer's gym pages are filled:** the online KWAZO Demo Gym is written down with one class (Morning Yoga) and one member only.
+   Look at each page there as Sam, then fill Inbox, Updates (posts, comments), Classes (one booked), Events, Personal training (a coach with times), Challenges (one running),
+   Leaderboard (3 members or more with visits: below 3 it shows nothing, as it did in the film's copy), My membership (with a receipt) and Buy, dated to outlast the review.
+12. **Next (41m):** the release (server, Android, iPhone), then Apple's papers: the store page's words, the privacy answers, the three sign-ins, Notes, PDF and video.
