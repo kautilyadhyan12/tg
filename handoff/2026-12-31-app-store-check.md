@@ -7,11 +7,23 @@ Why: before anything goes to Apple one iPhone walks on the final version, an iPa
    no window of the tabs' while a page is up, so its screen came only once the page was closed. Now the page leaves first (`ExercisePage`,
    `over`), and what a box of questions goes on to waits for the box to go (`askFirst`). Android is as it was. No walk had pressed Start there:
    part 35 of the walk does now.
-2. **Also put right:** the Food plate's "kcal eaten" ran over its middle's edge; the walk's part 63 pressed words an iPhone does not read.
-3. **Buying works on a pretend iPhone:** Apple's test shop is a `Configuration.storekit` put in the simulator's own folder (`Documents/Persistence/Octane/<bundle id>`,
+2. **A second fault, fixed for every page at once:** an iPhone told to close a page while a box it opened is still leaving closes only the box, and
+   the page stays, empty, for good (React Native tells it once: `RCTModalHostViewComponentView.mm`). Start, then End with no set done, showed it.
+   `look/Modal.tsx` (`useOneByOne`) now closes a page's boxes with it and the page once they have left, on an iPhone; setup's own window takes the
+   same rule. `test/screens/oneByOne.test.tsx` holds it. **Seen on GitHub's iPhone, before and after:** End workout, and Delete run, each left a black screen with no
+   way out but closing the app; with the fix each goes back to its page.
+3. **Also put right:** the Food plate's "kcal eaten" ran over its middle's edge; the walk's part 63 pressed words an iPhone does not read; the
+   walk's new part 35 presses Start on an exercise's page and ends that workout.
+4. **Buying works on a pretend iPhone:** Apple's test shop is a `Configuration.storekit` put in the simulator's own folder (`Documents/Persistence/Octane/<bundle id>`,
    then `storekitd` restarted), with RevenueCat's real `appl_` key. The plan reaching the server was answered by a stand-in for RevenueCat.
-4. **The camera counts on a pretend iPhone** only when it is told which way is down (a simulator has no gravity): the film's copy alone was given
+5. **The camera counts on a pretend iPhone** only when it is told which way is down (a simulator has no gravity): the film's copy alone was given
    an upright reading. Six of six reps of Kd's blurred clip counted, form score 97.
-5. **How it was filmed:** the walk's app on a line to GitHub's Mac, its settings made the store's own (no copy name, https through a door on that Mac), against the
+6. **How it was filmed:** the walk's app on a line to GitHub's Mac, its settings made the store's own (no copy name, https through a door on that Mac), against the
    laptop's server and a copy of its database through the line. OpenAI and Square were not reached: a photo's answer is typed in, and Pay was not pressed.
-6. **The film's and the document's sources** are in `reviews/app-store-video/` (git ignores it): `script.py` has every caption, `docwords.py` the document's words.
+7. **The film's and the document's sources** are in `reviews/app-store-video/` (git ignores it): `script.py` has every caption, `docwords.py` the document's words.
+8. **Checks:** the walk was green once before the fixes (run 52933969001, 100 pictures); GitHub's own tests green (run 52965156993, its stopwatch test, "Time is the
+   seconds since Go", red once on a slow machine and green on the second run). The final walk and the iPad's look: below.
+9. **Open, not this job's:** on an iPhone the camera's question ("Start with camera", "Count manually") has no way back but picking one (Android's is the back button);
+   a made-up payment, a photo's answer and the board of Square's Pay were stand-ins, so Apple's own test shop on the release is still the first real purchase.
+10. **Put right here:** line 8 of `handoff/2026-12-30-41n.md` is wrong: the page with a camera button of its own (`TryCamera`) is only in a folder's copy, never in the store's app.
+11. **Next (41m):** the release (server, Android, iPhone), then Apple's papers: the store page's words, the privacy answers, the three sign-ins, Notes, PDF and video.
