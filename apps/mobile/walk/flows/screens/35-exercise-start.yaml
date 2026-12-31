@@ -29,7 +29,9 @@ appId: ${APP_ID}
 - takeScreenshot: 35-exercise-started
 - tapOn: "End workout"
 - waitForAnimationToEnd
-- tapOn: "Discard workout"
+- tapOn:
+    text: "End workout"
+    below: "No sets done yet.*"
 - extendedWaitUntil:
     visible:
       id: "tab-Workout"
