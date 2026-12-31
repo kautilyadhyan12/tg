@@ -27,6 +27,8 @@ const APP: AppFile[] = [
     filesUnder(join(repo, folder)),
   ),
   join(repo, "apps", "api", "tools", "iphone-walk.ts"),
+  // The one exercise the walk opens by its name (41p).
+  join(repo, "packages", "shared", "library", "exercises", "squat.json"),
 ]
   .filter((file) => [".ts", ".tsx", ".json", ".swift", ".plist"].includes(extname(file)) && !/\.test\.[a-z]+$/.test(file))
   .map((file) => ({ path: relative(repo, file).replace(/\\/g, "/"), text: withoutComments(read(file)) }));
@@ -104,6 +106,9 @@ const BUILT: Record<string, readonly (readonly [string, string])[]> = {
   "3 days a week": [[`${SRC}/screens/setup/SetupScreens.tsx`, `\`\${String(n)} \${n === 1 ? "day" : "days"} a week\``]],
   "45 minutes": [[`${SRC}/screens/setup/SetupScreens.tsx`, `\`\${String(m)} minutes\``]],
   "3 meals a day": [[`${SRC}/screens/food/FoodAnswers.tsx`, `\`\${String(n)} meals a day\``]],
+  // An exercise by its own name in the Library's file: its card, and Start on its page (41p).
+  "Squat, ": [["packages/shared/library/exercises/squat.json", '"name": "Squat"']],
+  "Start Squat now": [[`${SRC}/screens/library/ExercisePage.tsx`, "`Start ${entry.text.en.name} now`"], ["packages/shared/library/exercises/squat.json", '"name": "Squat"']],
   // A shelf's button on the Gym tab, named with the business.
   "Inbox at ": [[`${SRC}/screens/gym/inboxView.ts`, "`Inbox at ${gymName}`"]],
   "Updates at ": shelf("gymupdates", "Updates"),
