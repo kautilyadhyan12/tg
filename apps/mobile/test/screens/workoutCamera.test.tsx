@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Directory, File, Paths } from "expo-file-system";
-import { AppState, Dimensions, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { AppState, Dimensions, Platform, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
@@ -1024,17 +1024,24 @@ describe("Start on an exercise's page (63e)", () => {
 });
 
 describe("back from the camera's question (Kd's click-through of 63e)", () => {
+  const was = Platform.OS;
+  const on = (os: typeof Platform.OS) => Object.defineProperty(Platform, "OS", { value: os, configurable: true });
+  afterEach(() => {
+    on(was);
+  });
   const runFile = () => new File(Paths.document, `workout-now-${RAVI.id}.json`);
   const nothingKept = async () => !runFile().exists || (await runFile().text()) === "";
 
-  it("from an exercise's Start: back before picking leaves no workout in progress, and the page offers Start again", async () => {
+  // An iPhone's page has left before the question comes (41p), so back is to the Library; Android's page is still there.
+  it.each([["android", "Start Kettlebell Goblet Squat now"], ["ios", /^Kettlebell Goblet Squat,/]] as const)("from an exercise's Start on %s: back before picking leaves no workout in progress, and it can be started again", async (os, again) => {
+    on(os);
     await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
     await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Kettlebell Goblet Squat,/ }));
     await fireEvent.press(await screen.findByRole("button", { name: "Start Kettlebell Goblet Squat now" }));
     expect(await screen.findByTestId("camera-ask")).toBeTruthy();
     await back();
-    expect(await screen.findByRole("button", { name: "Start Kettlebell Goblet Squat now" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: again })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open the workout in progress" })).toBeNull();
     expect(screen.queryByText("Workout in progress")).toBeNull();
     expect(cameraOn()).toBe(false);

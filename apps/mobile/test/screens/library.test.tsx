@@ -1595,8 +1595,9 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(screen.getByRole("checkbox", { name: "Barbell, 1 exercise" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "No equipment, 0 exercises" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Show 1 exercise" }));
-    await waitFor(() => { expect(listed()).toEqual(["Barbell Curl"]); });
-    expect(screen.getByRole("button", { name: "Remove Biceps" })).toBeTruthy();
+    // Filters leaves once the body's page has (an iPhone, 41p): the Library's own Remove is the one left.
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Remove Biceps" })).toBeTruthy(); }, { timeout: 3000 });
+    expect(listed()).toEqual(["Barbell Curl"]);
   });
 
   it("the ✕ leaves the Library as it was; Clear all empties the choices", async () => {
