@@ -150,6 +150,7 @@ const SENDS_NOTHING_ABOUT_A_PERSON: Record<string, string> = {
   SUPPORT_EMAIL: "our own address",
   REVIEW_EMAIL: "our own address, for Google's reviewers",
   REVIEW_CODE: "the code of our own address for Google's reviewers",
+  APPLE_REVIEW_SIGN_INS: "our own addresses and their codes, for Apple's reviewers",
   POSTHOG_API_KEY: "nothing calls it: no event is sent (checked below)",
   POSTHOG_HOST: "nothing calls it: no event is sent (checked below)",
   ORS_API_KEY: "route planning: no screen asks the server for a route today (checked below; the policy adds OpenRouteService when one does)",
