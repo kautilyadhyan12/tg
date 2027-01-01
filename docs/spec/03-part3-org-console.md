@@ -8867,7 +8867,7 @@ Where this differs from §17.5 or §17.11, this stands. No feature, button, fiel
   is kept in the browser that a sign-out is owed: every page loaded after that asks for it again first and opens nobody's account. The
   sign-in page, the admin page and a check-in desk say "KWAZO couldn't finish signing out on this device. Check the internet connection, then
   press Try again." The next person can sign in meanwhile, which replaces the old sign-in; Continue with Google finishes the sign-out first.
-  A shared computer's own 30 minutes owe nothing: the server refuses that sign-in by itself.
+  After a shared computer's own 30 minutes it is owed the same way, and the sign-in page says only why they were signed out.
 - **Switch person asks.** At the top of the page, under the person's name, in More and in a phone's top bar it opens a box under itself (from the
   bottom on a phone): "Sign out so somebody else can sign in on this device?", with Sign out and Stay signed in. Escape or a press
   beside it closes it. A press in its first half second answers nothing, so a double press only asks. A page holding changes not saved

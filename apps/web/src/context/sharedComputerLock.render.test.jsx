@@ -4,7 +4,7 @@
 // keeps it open. Minutes are literal time.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 const authService = { getMe: vi.fn(), logout: vi.fn(), stillHere: vi.fn() };
 vi.mock('../api/authApi', () => ({ authService }));
@@ -15,7 +15,7 @@ vi.mock('../api/userApi', () => ({
 }));
 vi.mock('../utils/storage', () => ({ setCurrentUserId: vi.fn() }));
 
-const { AuthProvider } = await import('./AuthContext');
+const { AuthProvider, useAuth } = await import('./AuthContext');
 const { readSignedOutUnused, readSignOutOwed } = await import('./sharedComputer');
 const { userService } = await import('../api/userApi');
 
@@ -23,26 +23,36 @@ const MIN = 60_000;
 
 /** The sign-in page as the real one reads it: from the tab, where a reload keeps it. */
 function SignInPage() {
-  return <p>{readSignedOutUnused() ? 'SIGN IN: SIGNED OUT UNUSED' : 'SIGN IN'}</p>;
+  const { signOutOwed } = useAuth();
+  return <p>{`${readSignedOutUnused() ? 'SIGN IN: SIGNED OUT UNUSED' : 'SIGN IN'}${signOutOwed ? ', NOT FINISHED' : ''}`}</p>;
+}
+
+/** A page of the console, which opens the sign-in page when nobody is signed in. */
+function ConsolePage() {
+  return useAuth().user ? <p>THE CONSOLE</p> : <Navigate to="/login" replace />;
 }
 
 /** Signed in, on `at` (a page of the console unless said); `sharedComputer`: what the server says of this sign-in. */
 async function signedIn(sharedComputer, at = '/console') {
   authService.getMe.mockResolvedValue({ data: { user: { id: 'u1', email: 'sam@example.com' }, sharedComputer } });
+  draw(at);
+  await screen.findByText(at === '/console' ? 'THE CONSOLE' : 'THE MEMBER APP');
+  // The page settled: what it does after drawing (the box's listeners) has run, as on a computer left open.
+  await pass(0);
+}
+
+function draw(at) {
   render(
     <MemoryRouter initialEntries={[at]}>
       <AuthProvider>
         <Routes>
-          <Route path="/console" element={<p>THE CONSOLE</p>} />
+          <Route path="/console" element={<ConsolePage />} />
           <Route path="/dashboard" element={<p>THE MEMBER APP</p>} />
           <Route path="/login" element={<SignInPage />} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
   );
-  await screen.findByText(at === '/console' ? 'THE CONSOLE' : 'THE MEMBER APP');
-  // The page settled: what it does after drawing (the box's listeners) has run, as on a computer left open.
-  await pass(0);
 }
 
 const pass = async (ms) => {
@@ -81,12 +91,23 @@ describe('a shared computer nobody uses', () => {
     expect(box()).toBeNull();
   });
 
-  it('the 30 minutes ran and the server could not be told: it refuses that sign-in by itself, so nothing is owed', async () => {
+  // The server counts from the page's last report, up to a minute later than the page does: until then it still knows them.
+  it('the 30 minutes ran and the server could not be told: the page says only why, and the next load opens nobody', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     authService.logout.mockRejectedValue(new Error('Network Error'));
     await signedIn(true);
     await pass(30 * MIN);
     expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
+    expect(readSignOutOwed()).toBe(true);
+
+    cleanup();
+    authService.getMe.mockClear();
+    authService.logout.mockClear();
+    authService.logout.mockResolvedValue({});
+    draw('/console');
+    expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
+    expect(authService.getMe).not.toHaveBeenCalled();
+    expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(readSignOutOwed()).toBe(false);
     quiet.mockRestore();
   });

@@ -164,10 +164,11 @@ export function AuthProvider({ children }) {
     const unused = options?.unused === true;
     // The 30 minutes: the server already refuses this sign-in, so every other tab leaves at once, saying why, and
     // never first meets a refused read that would open the sign-in page without the reason.
-    // For the same reason nothing is owed where it cannot be told.
+    // Owed all the same until it answers: it counts from this page's last report, so it can end up to a minute later.
+    noteSignOutOwed();
     if (unused) markSignedOut(true);
-    else noteSignOutOwed();
     const ended = await endOnServer(ending);
+    // After the 30 minutes the sign-in page says why, and only that.
     setSignOutOwed(!ended && !unused);
     // Per-user app data is kept: stored under user_${userId}_${key}, it won't
     // interfere with other users. Dropping the id back to 'guest' is what
