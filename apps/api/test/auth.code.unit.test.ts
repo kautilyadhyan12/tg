@@ -74,6 +74,26 @@ describe("config: email service", () => {
     expect(unset.REVIEW_EMAIL).toBeUndefined();
     expect(unset.REVIEW_CODE).toBeUndefined();
   });
+  it("Apple's reviewers' sign-ins: each an address and six digits, no address twice, and no message names a code", () => {
+    const read = (written: string, more: Record<string, string> = {}) => loadConfig({ ...good, ...more, APPLE_REVIEW_SIGN_INS: written }).APPLE_REVIEW_SIGN_INS;
+    expect(read(" Apple-A1@GetKwazo.com:518204, apple-b2@getkwazo.com:730916 ")).toEqual([
+      { email: "apple-a1@getkwazo.com", code: "518204" },
+      { email: "apple-b2@getkwazo.com", code: "730916" },
+    ]);
+    expect(loadConfig(good).APPLE_REVIEW_SIGN_INS).toEqual([]);
+    for (const bad of ["a@getkwazo.com", "a@getkwazo.com:51820", "a@getkwazo.com:5182044", "apple:518204", "a@getkwazo.com:518204,", "a@getkwazo.com:518204,A@getkwazo.com:730916"]) {
+      let said = "";
+      try {
+        read(bad);
+      } catch (err) {
+        said = String(err);
+      }
+      expect(said, bad).toContain("APPLE_REVIEW_SIGN_INS");
+      expect(said, bad).not.toMatch(/\d{5}/);
+    }
+    // Google's reviewers' address is not one of them: it signs in only, and a deletion there would lock the next reviewer out.
+    expect(() => read("play-q7x2m9@getkwazo.com:518204", { REVIEW_EMAIL: "play-q7x2m9@getkwazo.com", REVIEW_CODE: "406213" })).toThrow(/APPLE_REVIEW_SIGN_INS/);
+  });
   it("a key without a sender line is refused in every environment", () => {
     expect(() => loadConfig({ ...good, NODE_ENV: "development", RESEND_API_KEY: "re_x" })).toThrow(/EMAIL_FROM/);
   });
@@ -92,7 +112,7 @@ describe("config: email service", () => {
   });
   it("dev boots with neither; production boots with both", () => {
     expect(loadConfig({ ...good, NODE_ENV: "development" }).RESEND_API_KEY).toBeUndefined();
-    const prod = loadConfig({
+    const live = {
       ...good,
       NODE_ENV: "production",
       RESEND_API_KEY: "re_x",
@@ -103,8 +123,15 @@ describe("config: email service", () => {
       HEIGHTS_DIR: "/srv/aihg/heights",
       SUPPORT_EMAIL: "help@example.com",
       ...APPLE_SIGN_IN_TEST_SETTINGS,
-    });
+    };
+    const prod = loadConfig(live);
     expect(prod.EMAIL_FROM).toBe("AI Home Gym <hi@example.com>");
+    // Online, a code that never changes may name only an address at the website's own name: nobody else's, whatever is typed there.
+    const online = { ...live, WEB_ORIGIN: "https://getkwazo.com" };
+    expect(loadConfig({ ...online, APPLE_REVIEW_SIGN_INS: "apple-a1@getkwazo.com:518204" }).APPLE_REVIEW_SIGN_INS).toHaveLength(1);
+    for (const other of ["somebody@gmail.com", "a@mail.getkwazo.com", "a@getkwazo.com.au", "a@notgetkwazo.com"]) {
+      expect(() => loadConfig({ ...online, APPLE_REVIEW_SIGN_INS: `apple-a1@getkwazo.com:518204,${other}:730916` }), other).toThrow(/APPLE_REVIEW_SIGN_INS/);
+    }
   });
 });
 

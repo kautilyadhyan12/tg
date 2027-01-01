@@ -117,7 +117,7 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   | Part | Rule |
   |---|---|
   | KWAZO Pro and extra scans are sold to a person only through Apple (Settings → Subscription → See KWAZO Pro) | 3.1.1 |
-  | A business buys its plan on the website and its members use what it bought; a member is never asked to pay for that plan and is sent nowhere to (a member's own extra scans are bought through Apple, the row above) | 3.1.3(b) and 3.1.3(c), both quoted whole, (b) first: neither fits word for word ("they have acquired"; "only", "employees or students") |
+  | A business buys its plan on the website and its members use what it bought; a member is never asked to pay for that plan and is sent nowhere to (a member's own extra scans are bought through Apple, the row above) | 3.1.3(b). 3.1.3(c) is out since 2027-01-01 (a business's members are neither employees nor students), kept for a reply to Apple |
   | Members pay their business by card, for what is used there; the test card's number is given | 3.1.3(e) |
   | What books a live online class is not sold in the iPhone app, in any country | 3.1.3(d) |
   | A photo goes to OpenAI only after Agree, under the photo (41n) | 5.1.2(i) |
@@ -126,8 +126,8 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
 
 - **Three sign-ins, each with its code in the notes** (Apple: *"include it in the Notes field in advance"*): a person whose
   KWAZO Pro has ended, who can buy and restore (Apple: *"a demo account with an expired subscription"*); a member of the Demo Gym with everything filled; a former member, whose
-  access has ended. The server knows one such address today (`REVIEW_EMAIL`, `REVIEW_CODE`); the others are 41m's. The Demo Gym's free trial ends 28 February 2027 and
-  must outlast the review; its card payments are in Square's test mode.
+  access has ended. They are `APPLE_REVIEW_SIGN_INS` on the server, and how one a reviewer deleted is put back is in `RUNBOOK/test-server.md`,
+  "Apple's reviewers' sign-ins". The Demo Gym's free trial ends 28 February 2027 and must outlast the review; its card payments are in Square's test mode.
 - Apple asks for no video up front (only *"apps with required hardware must provide a video"*, and the heart rate strap is
   optional), and one is sent all the same (Kd, 2026-12-31): the whole workflow, the website and the iPhone app, nothing of
   Android in it. Made 2026-12-31 (41p) with three people, the same three as the sign-ins: Alex buys KWAZO Pro, Sam is a member, Jordan's

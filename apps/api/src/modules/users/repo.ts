@@ -1097,6 +1097,34 @@ export async function restoreUser(sql: Sql, userId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** A reviewers' account that its reviewer deleted, put back as it was, for the next one (`tools/reviewers-again.ts`; only ever
+ *  handed an address the server's settings name). Unlike a person's own undo it gives back the membership the deletion ended,
+ *  told by its instant, the deletion's own; the invitation the deletion set waiting reads accepted again. */
+export async function bringReviewerBack(sql: Sql, email: string, inviteHmac: string | null): Promise<"back" | "active" | "gone" | "none"> {
+  return await sql.begin(async (tx) => {
+    const row = (
+      await tx<{ id: string; status: string; in_time: boolean }[]>`
+        SELECT id, status, coalesce(deleted_at > now() - (${DPDP_RETENTION_DAYS} * interval '1 day'), false) AS in_time
+        FROM users WHERE email = ${email} FOR UPDATE`
+    )[0];
+    if (row === undefined) return "none";
+    if (row.status === "active") return "active";
+    if (!row.in_time) return "gone";
+    const back = await tx<{ gym_id: string }[]>`
+      UPDATE gym_members m SET removed_at = NULL
+      FROM users u
+      WHERE u.id = ${row.id} AND m.user_id = u.id AND m.removed_at = u.deleted_at
+      RETURNING m.gym_id`;
+    if (inviteHmac !== null && back.length > 0) {
+      await tx`
+        UPDATE gym_invites SET state = 'accepted', answered_at = now(), waiting_since = NULL
+        WHERE email_hmac = ${inviteHmac} AND state = 'pending' AND gym_id = ANY(${back.map((one) => one.gym_id)}::uuid[])`;
+    }
+    await tx`UPDATE users SET status = 'active', deleted_at = NULL WHERE id = ${row.id}`;
+    return "back";
+  });
+}
+
 // ── The note to an old address after Change email, with its Undo link (item 19's two extra passes) ──
 
 export interface DueEmailChangedNote {
