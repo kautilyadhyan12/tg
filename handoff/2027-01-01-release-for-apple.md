@@ -11,4 +11,7 @@ Why: Kd's goal is the submission, not another round of testing (`rulings/2027-01
    (read on the online server: `trial_member_scans` is null there; `freeTrialMeter`).
 5. **New Year's Day turned three phone tests red on every branch** (`updates.test.tsx`, `achievements.test.tsx`): the app says the year on a past year's date and they
    expected none. The tests take the year now; the app was right.
-6. **Open:** the release itself and 41m, in `FOLDER.md`'s list.
+6. **Round one** (`reviews/41q-2-findings.md`): no Critical or High, seven Lows and three test gaps, all fixed. The command told a moved or vanished account as if nothing were
+   wrong; it says which now, and a test runs the command itself. Taking out its 14-day limit turns that test red.
+7. **iPhone build 13** (1.0.0, from 708b5869; no later commit here changes the app) passed every check and went to Apple on 2027-01-01.
+8. **Open:** the release itself and 41m, in `FOLDER.md`'s list.

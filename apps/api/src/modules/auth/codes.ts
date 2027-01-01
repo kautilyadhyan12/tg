@@ -188,7 +188,7 @@ export async function requestCode(
 
   // The reviewers know their code already, and nobody reads that address: nothing is emailed.
   if (reviewers !== null) {
-    deps.log.info({ event: "auth.code.reviewers" }, "the reviewers' code was issued");
+    deps.log.info({ event: "auth.code.reviewers", purpose: input.purpose }, "the reviewers' code was issued");
     return { resendAfterSeconds: SIGN_IN_CODE_RULES.resendAfterSeconds, expiresInSeconds: SIGN_IN_CODE_RULES.ttlSeconds, emailed: false };
   }
 

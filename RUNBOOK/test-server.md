@@ -291,13 +291,17 @@ member). `APPLE_REVIEW_SIGN_INS` in `infra/api.env` holds them, `address:six dig
 (`apps/api/src/config.ts`; the rule is `reviewersCode` in `modules/auth/codes.ts`).
 
 - Each code signs in its own address and, unlike Google's, deletes its account from Settings too: Apple asks that an account
-  can be deleted in the app (5.1.1(v)) and its reviewer tries it. Nothing is emailed for either.
+  can be deleted in the app (5.1.1(v)) and its reviewer tries it. No code is emailed for either; after a deletion the undo email still goes to that
+  address, which has no inbox.
 - Online, only an address at getkwazo.com is taken, so a slip can never give a real person's address a fixed code; never the
   admin's account. The addresses are made as Google's is, `apple-<name>-<random>@getkwazo.com`, each with a random code, on
-  the laptop in `~/.kwazo/apple-review.txt`; copied to the server, never printed; given to Apple in the Notes alone.
-- **After a reviewer deletes one,** it cannot sign in until it is put back (14 days at most). On the machine, in
+  the laptop in `~/.kwazo/apple-review.txt`; the line is copied into the server's `infra/api.env`, never printed, then
+  `$C up -d --force-recreate api worker` (a running server keeps its old settings); given to Apple in the Notes alone.
+- **After a reviewer deletes one,** it cannot sign in until it is put back (14 days at most), and nobody is told: the api's log says
+  `auth.code.reviewers` with `purpose` `delete_account`. So **every day while the app is in review**, on the machine, in
   `/srv/kwazo/app`: `$C exec api node --import tsx tools/reviewers-again.ts`. It brings back each deleted one with the membership
-  the deletion ended, prints no address and no code, and run again changes nothing. A class it had booked is booked again by hand.
+  the deletion ended, says what is wrong with one it cannot (its email changed, its account gone), prints no address and no code, and
+  run again changes nothing. A class it had booked is booked again by hand.
 
 ## Phone notifications: Firebase
 

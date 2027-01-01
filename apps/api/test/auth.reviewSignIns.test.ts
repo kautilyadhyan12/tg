@@ -3,6 +3,7 @@
 //
 // The worst thing it could do: open, or delete, a real person's account with one of those codes. So the first test tries
 // every fixed code at a real person's account, signing in and deleting, and at each other's. Real Postgres.
+import { spawnSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
@@ -10,6 +11,7 @@ import { loadConfig } from "../src/config.js";
 import { redeemCode, requestCode } from "../src/modules/auth/codes.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { emailHmac } from "../src/modules/orgs/invites/address.js";
+import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import type { UsersEmailSender } from "../src/modules/users/email.js";
 import { bringReviewerBack } from "../src/modules/users/repo.js";
 
@@ -42,7 +44,7 @@ const nextIp = () => `10.57.${String(Math.floor(ipCounter / 250))}.${String((ipC
 
 d("Apple's reviewers' three sign-ins (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
-  const emailed: { email: string; code: string; what: "sign_in" | "delete" }[] = [];
+  const emailed: { email: string; code: string; what: "sign_in" | "delete" | "undo" }[] = [];
   const sender: EmailSender = {
     sendVerificationEmail: () => Promise.resolve(),
     sendPasswordResetEmail: () => Promise.resolve(),
@@ -52,7 +54,10 @@ d("Apple's reviewers' three sign-ins (real Postgres)", () => {
     },
   };
   const usersSender: UsersEmailSender = {
-    sendAccountDeletionEmail: () => Promise.resolve(),
+    sendAccountDeletionEmail: (email) => {
+      emailed.push({ email, code: "", what: "undo" });
+      return Promise.resolve();
+    },
     sendAccountDeleteCodeEmail: (email, code) => {
       emailed.push({ email, code, what: "delete" });
       return Promise.resolve();
@@ -86,7 +91,22 @@ d("Apple's reviewers' three sign-ins (real Postgres)", () => {
     (await sql<{ id: string; status: string }[]>`SELECT id, status FROM users WHERE email = ${email}`)[0];
   const deps = (over: Record<string, string> = {}) => ({ sql, config: loadConfig({ ...env, ...over }), log: api().log });
 
+  /** The command itself, as the runbook runs it, with these sign-ins set. */
+  const command = (signIns: { email: string; code: string }[]) => {
+    const run = spawnSync(process.execPath, ["--import", "tsx", "tools/reviewers-again.ts"], {
+      cwd: new URL("..", import.meta.url),
+      encoding: "utf8",
+      timeout: 60_000,
+      env: { PATH: process.env["PATH"], ...env, APPLE_REVIEW_SIGN_INS: signIns.map((one) => `${one.email}:${one.code}`).join(",") },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    // Neither an address nor a code is ever printed.
+    for (const one of signIns) for (const secret of [one.email, one.code]) expect(run.stdout + run.stderr).not.toContain(secret);
+    return run.stdout.trim().split(/\r?\n/);
+  };
+
   const cleanup = async () => {
+    await sql`DELETE FROM email_changes WHERE old_email LIKE 'rsignins-%'`;
     await sql`DELETE FROM sign_in_codes WHERE email LIKE 'rsignins-%'`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE 'rsignins-%')`;
     await sql`DELETE FROM gyms WHERE slug LIKE 'rsignins-%'`;
@@ -162,8 +182,9 @@ d("Apple's reviewers' three sign-ins (real Postgres)", () => {
     if (sam === undefined) throw new Error("the test above made the account");
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gym}, ${sam.id})`;
     await sql`INSERT INTO gym_members (gym_id, user_id, joined_at, removed_at) VALUES (${left}, ${sam.id}, now() - interval '9 days', now() - interval '2 days')`;
-    const key = Buffer.from("rsignins-invite-key", "utf8");
-    const hmac = emailHmac(key, SAM.email);
+    const invites = inviteSettings(loadConfig(env));
+    if (invites === null) throw new Error("outside production the invitations' key is always there");
+    const hmac = emailHmac(invites.hmacKey, SAM.email);
     await sql`INSERT INTO gym_invites (gym_id, email_hmac, state) VALUES (${gym}, ${hmac}, 'pending'), (${left}, ${hmac}, 'pending')`;
 
     const before = emailed.length;
@@ -177,20 +198,38 @@ d("Apple's reviewers' three sign-ins (real Postgres)", () => {
     const deleted = await call("DELETE", "/v1/users/me", { code: SAM.code }, cookies);
     expect(deleted.statusCode, deleted.body).toBe(200);
     expect((await person(SAM.email))?.status).toBe("deleted");
+    // No code was emailed; the undo email alone goes to the address, as the runbook says.
+    expect(emailed.slice(before)).toEqual([{ email: SAM.email, code: "", what: "undo" }]);
     const members = () => sql<{ gym_id: string; here: boolean }[]>`
       SELECT gym_id, removed_at IS NULL AS here FROM gym_members WHERE user_id = ${sam.id} ORDER BY joined_at DESC`;
     expect((await members()).map((m) => m.here)).toEqual([false, false]);
 
     // Brought back as they were: in the business the deletion took them out of, not the one they had left before.
-    expect(await bringReviewerBack(sql, SAM.email, hmac)).toBe("back");
+    expect(command([ALEX, SAM])).toEqual(["Sign-in 1: nothing to do.", "Sign-in 2: was deleted: back, with any membership the deletion ended."]);
     expect((await person(SAM.email))?.status).toBe("active");
     expect(await members()).toEqual([{ gym_id: gym, here: true }, { gym_id: left, here: false }]);
-    const invites = await sql<{ gym_id: string; state: string }[]>`SELECT gym_id, state FROM gym_invites WHERE email_hmac = ${hmac}`;
-    expect(new Map(invites.map((i) => [i.gym_id, i.state]))).toEqual(new Map([[gym, "accepted"], [left, "pending"]]));
+    const answered = await sql<{ gym_id: string; state: string }[]>`SELECT gym_id, state FROM gym_invites WHERE email_hmac = ${hmac}`;
+    expect(new Map(answered.map((i) => [i.gym_id, i.state]))).toEqual(new Map([[gym, "accepted"], [left, "pending"]]));
     await signIn(SAM.email, SAM.code);
     // Run again, and at an address with no account yet: nothing changes.
     expect(await bringReviewerBack(sql, SAM.email, hmac)).toBe("active");
     expect(await bringReviewerBack(sql, "rsignins-nobody@example.com", hmac)).toBe("none");
+  });
+
+  it("the command says what is wrong with one it cannot put back, and never brings back one past its undo days", { timeout: 60_000 }, async () => {
+    const [moved, gone, nobody] = ["moved", "gone", "nobody"].map((name, at) => ({ email: `rsignins-${name}@example.com`, code: `61520${String(at)}` }));
+    const real = await person(REAL);
+    if (moved === undefined || gone === undefined || nobody === undefined || real === undefined) throw new Error("made above");
+    // A reviewer moved the account to an address of their own (Settings, Change email): its code opens nothing for 14 days.
+    await sql`
+      INSERT INTO email_changes (id, user_id, old_email, new_email, token_hash, expires_at, note_tries, note_next_try_at)
+      VALUES (gen_random_uuid(), ${real.id}, ${moved.email}, ${REAL}, ${"b7".repeat(32)}, now() + interval '9 days', 1, NULL)`;
+    await sql`INSERT INTO users (email, display_name, status, deleted_at) VALUES (${gone.email}, 'Gone', 'deleted', now() - interval '15 days')`;
+    const said = command([moved, gone, nobody]);
+    expect(said[0]).toMatch(/^Sign-in 1: its email address was changed in Settings/);
+    expect(said[1]).toMatch(/^Sign-in 2: deleted too long ago to put back/);
+    expect(said[2]).toMatch(/^Sign-in 3: no account: sign in with its code/);
+    expect((await person(gone.email))?.status).toBe("deleted");
   });
 
   it("gives the fixed code for nothing else: the website's Delete page, a new address, the Square box", { timeout: 30_000 }, async () => {
