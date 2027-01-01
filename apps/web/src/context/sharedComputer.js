@@ -160,6 +160,23 @@ export function markSignedOut(unused, store = deviceStore(), now = Date.now()) {
   write(store, SIGN_IN_MARK_KEY, JSON.stringify({ who: null, unused: unused === true, at: now }));
 }
 
+// A SIGN-OUT THE SERVER HAS NOT HEARD. The cookies are the browser's and only the server can take them away, so after a
+// failed sign-out the next page load would open as the person who left. Kept from the press until the server answers, in
+// the browser's store, so a page closed meanwhile and every other tab know it too; a new sign-in replaces the cookies.
+const SIGN_OUT_OWED_KEY = 'aihg.signOutOwed';
+
+export function noteSignOutOwed(store = deviceStore()) {
+  write(store, SIGN_OUT_OWED_KEY, '1');
+}
+
+export function readSignOutOwed(store = deviceStore()) {
+  return read(store, SIGN_OUT_OWED_KEY) === '1';
+}
+
+export function forgetSignOutOwed(store = deviceStore()) {
+  write(store, SIGN_OUT_OWED_KEY, null);
+}
+
 /** What a change another tab made to the browser's store asks of this tab, which shows `shownId` (null: nobody):
  *  null, nothing; `signedOut`, open the sign-in page, saying why if `unused`; otherwise open again as the new person. */
 export function heardFromAnotherTab(key, raw, shownId) {

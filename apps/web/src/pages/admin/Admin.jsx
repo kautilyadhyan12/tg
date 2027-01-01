@@ -3,6 +3,7 @@ import { Building2, CalendarDays, Globe, History, Lock, LogOut, Search, Users } 
 import { adminService } from '../../api/adminApi';
 import { errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
+import SignOutOwed from '../../context/SignOutOwed';
 import { useConsoleLook } from '../../components/console/useConsoleLook';
 import { CodeStep, PasswordStep } from './AdminDoor';
 import { ByDay, PersonDays } from './AdminDays';
@@ -276,7 +277,12 @@ export default function Admin() {
 
   let inside;
   if (userId === null) {
-    inside = <CodeStep heading="Admin sign-in" line="We'll email you a sign-in code." />;
+    inside = (
+      <>
+        <SignOutOwed />
+        <CodeStep heading="Admin sign-in" line="We'll email you a sign-in code." />
+      </>
+    );
   } else if (problem) {
     inside = (
       <div className="c-card" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', maxWidth: 420 }}>

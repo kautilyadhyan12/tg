@@ -230,8 +230,9 @@ function contractError(what) {
 }
 
 export const CHECKIN_PASS_TIMEOUT_MS = 10_000;
-/** Somebody who has just signed in waits for this answer before their business opens (33g): without one the list opens. */
-export const STAFF_INVITATIONS_TIMEOUT_MS = 8_000;
+/** Somebody who has just signed in sees nothing else until what they run and what they are invited to have answered (33g),
+ *  so each is waited for this long: without the first the page says so with Try again, without the second the list opens. */
+export const ARRIVAL_TIMEOUT_MS = 8_000;
 
 const tagsUrl = (gymId) => `/v1/orgs/${encodeURIComponent(gymId)}/member-list`;
 const notesUrl = (gymId, entryId) => `/v1/orgs/${encodeURIComponent(gymId)}/member-list/entries/${encodeURIComponent(entryId)}`;
@@ -282,8 +283,8 @@ export const orgService = {
 
   /** GET /v1/orgs/mine — every org the caller has any relationship with, each
    *  row carrying `staffRole` (null = member only) and `isMember`. Capped at
-   *  100 server-side; it does not paginate. */
-  getMine: () => readThrough(myOrgsResponseSchema, 'your gyms', authApi.get('/v1/orgs/mine')),
+   *  100 server-side; it does not paginate. `timeout`: how long to wait, where nothing else is on the screen. */
+  getMine: ({ timeout } = {}) => readThrough(myOrgsResponseSchema, 'your gyms', timeout === undefined ? authApi.get('/v1/orgs/mine') : authApi.get('/v1/orgs/mine', { timeout })),
 
   /** GET /v1/orgs/:gymId/closure — when KWAZO closed this business, and why (14b): for its staff, while it is closed. */
   getClosure: (gymId) => readThrough(orgClosureResponseSchema, 'why this business is closed', authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/closure`)),
@@ -1665,7 +1666,7 @@ export const orgService = {
 
   /** GET /v1/orgs/staff-invitations — staff invitations waiting for the signed-in address. */
   getMyStaffInvitations: () =>
-    readThrough(myStaffInvitationsResponseSchema, 'your invitations', authApi.get('/v1/orgs/staff-invitations', { timeout: STAFF_INVITATIONS_TIMEOUT_MS })),
+    readThrough(myStaffInvitationsResponseSchema, 'your invitations', authApi.get('/v1/orgs/staff-invitations', { timeout: ARRIVAL_TIMEOUT_MS })),
 
   /** POST /v1/orgs/staff-invitations/:invitationId/accept — Accept: the console opens. */
   acceptStaffInvitation: (invitationId) =>

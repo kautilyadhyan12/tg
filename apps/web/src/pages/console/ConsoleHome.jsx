@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Plus, ChevronRight } from 'lucide-react';
 import { orgTypeLabel, roleLabel } from './consoleView';
 import { useConsoleOrgs } from './useConsoleOrg';
@@ -20,7 +20,8 @@ import { businessToOpen, hasJustSignedIn } from '../landingRoute';
 // only then: "Your businesses" in the console always opens this list, where Create another
 // is. It waits for both reads, so a staff invitation is never passed by; where either read
 // failed, or the list decides something, the person is shown the page and nothing moves
-// by itself afterwards.
+// by itself afterwards: not when the window comes back to the front, and, once the list has
+// been shown, not on Back or a reload either. Try again goes on where the sign-in stopped.
 //
 // A PERSON WHO RUNS NOTHING IS SENT STRAIGHT TO "CREATE YOUR ORGANISATION" (Kd
 // 2026-09-07: a new owner from the "Manage" door lands there). Only when the
@@ -57,22 +58,33 @@ function useStaffInvitations() {
 
 export default function ConsoleHome() {
   const location = useLocation();
+  const navigate = useNavigate();
+  // The mark stays on this page's place in the browser's history until the list has been shown.
+  const justSignedIn = hasJustSignedIn(location);
   // Just signed in, and not shown this page yet.
-  const [arriving, setArriving] = useState(() => hasJustSignedIn(location));
+  const [arriving, setArriving] = useState(justSignedIn);
   // The SAME kept answer every console screen reads (`consoleOrgs.js`), so
   // tapping into one from here asks the server nothing, and clicking back into
   // the window re-checks this list too — one somebody took you off stops being
   // listed without a reload.
   const state = useConsoleOrgs({ askAgain: arriving });
-  const retry = state.reload;
+  const retry = () => {
+    state.reload();
+    if (justSignedIn) setArriving(true);
+  };
   const invitations = useStaffInvitations();
   const runsNothing = !state.loading && state.error === null && state.orgs.length === 0;
 
-  if (runsNothing && !invitations.loading && invitations.error === null && invitations.list.length === 0) {
-    return <Navigate to="/console/new" replace />;
-  }
+  const goesToCreate = runsNothing && !invitations.loading && invitations.error === null && invitations.list.length === 0;
+  const listShown = !arriving && !goesToCreate && !state.loading && state.error === null;
+  useEffect(() => {
+    if (listShown && justSignedIn) navigate('/console', { replace: true, state: null });
+  }, [listShown, justSignedIn, navigate]);
 
-  if (arriving && state.error === null) {
+  if (goesToCreate) return <Navigate to="/console/new" replace />;
+
+  if (arriving && state.error !== null) setArriving(false);
+  else if (arriving) {
     if (state.loading || (state.orgs.length === 1 && invitations.loading)) {
       return (
         <div className="c-page">

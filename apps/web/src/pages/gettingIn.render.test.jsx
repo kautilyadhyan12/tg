@@ -4,7 +4,7 @@
 // shell and list are drawn here, with the server stood in; only the pages behind them are stand-ins.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 
 const { server } = vi.hoisted(() => ({
   server: {
@@ -130,7 +130,13 @@ let businesses = {};
 
 function Where() {
   const { pathname } = useLocation();
-  return <output data-testid="where">{pathname}</output>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="where">{pathname}</output>
+      <button type="button" data-testid="browser-back" onClick={() => navigate(-1)} />
+    </>
+  );
 }
 const where = () => screen.getByTestId('where').textContent;
 
@@ -145,6 +151,14 @@ async function open(at = '/login') {
       </AuthProvider>
     </MemoryRouter>,
   );
+}
+
+/** The page loaded anew, as the browser now is: nothing of the last page's memory is left, its store and cookies are. */
+async function loadAnew(at = '/') {
+  cleanup();
+  resetConsoleOrgs();
+  noteSignedIn();
+  await open(at);
 }
 
 async function signInAs(email) {
@@ -249,6 +263,153 @@ describe('one computer, one person after another', () => {
   });
 });
 
+const UNFINISHED = /couldn’t finish signing out/;
+
+describe('a sign-out that never reached the server', () => {
+  let quiet;
+  beforeEach(() => {
+    businesses = { 'sam-1': [IRON], 'priya-1': [LOTUS] };
+    quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => quiet.mockRestore());
+
+  /** Priya at her own business presses Switch person and Sign out, and the server never hears it: her cookies still work. */
+  async function priyaLeavesUnheard() {
+    await open();
+    await signInAs('priya@gmail.com');
+    expect(await screen.findByText('OVERVIEW OF lotus-yoga')).toBeTruthy();
+    await settle();
+    server.logout.mockRejectedValue(offline());
+    await switchPerson();
+    expect(signedIn).toBe(PEOPLE['priya@gmail.com']);
+    server.opened.length = 0;
+    server.getMe.mockClear();
+    server.logout.mockClear();
+  }
+  const heard = () =>
+    server.logout.mockImplementation(async () => {
+      signedIn = null;
+      return {};
+    });
+
+  it("the next person opens the site: the sign-in page, which says so, and never Priya's business", async () => {
+    await priyaLeavesUnheard();
+    expect(screen.getByText(UNFINISHED)).toBeTruthy();
+
+    await loadAnew('/');
+    expect(await screen.findByLabelText('Email')).toBeTruthy();
+    expect(screen.getByText(UNFINISHED)).toBeTruthy();
+    await settle();
+    expect(where()).toBe('/login');
+    expect(server.opened).toEqual([]);
+    expect(server.getMe).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Lotus|lotus-yoga|Priya/)).toBeNull();
+
+    // The server can be reached again: the next load ends her sign-in, and the page has nothing left to say.
+    heard();
+    await loadAnew('/console/lotus-yoga');
+    expect(await screen.findByLabelText('Email')).toBeTruthy();
+    expect(signedIn).toBeNull();
+    expect(screen.queryByText(UNFINISHED)).toBeNull();
+    expect(server.opened).toEqual([]);
+  });
+
+  it('the page closed while it was still signing out: the next load finishes it', async () => {
+    await open();
+    await signInAs('priya@gmail.com');
+    await screen.findByText('OVERVIEW OF lotus-yoga');
+    await settle();
+    server.logout.mockImplementationOnce(() => new Promise(() => {}));
+    fireEvent.click(within(screen.getByTestId('console-bar')).getByRole('button', { name: 'Switch person' }));
+    const box = await screen.findByRole('dialog', { name: 'Switch person' });
+    await settle();
+    fireEvent.click(within(box).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(server.logout).toHaveBeenCalledTimes(1));
+    server.opened.length = 0;
+
+    await loadAnew('/');
+    expect(await screen.findByLabelText('Email')).toBeTruthy();
+    expect(signedIn).toBeNull();
+    expect(server.opened).toEqual([]);
+  });
+
+  it('Try again on the sign-in page finishes it, and says so', async () => {
+    await priyaLeavesUnheard();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' }).disabled).toBe(false));
+    expect(screen.getByText(UNFINISHED)).toBeTruthy();
+    heard();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Signed out.')).toBeTruthy();
+    expect(signedIn).toBeNull();
+    expect(screen.queryByText(UNFINISHED)).toBeNull();
+  });
+
+  it('Sam signs in over it: his business opens, and loading the page again never signs him out', async () => {
+    await priyaLeavesUnheard();
+    await signInAs('sam@gmail.com');
+    expect(await screen.findByText('OVERVIEW OF iron-house')).toBeTruthy();
+    await settle();
+    await loadAnew('/');
+    expect(await screen.findByText('OVERVIEW OF iron-house')).toBeTruthy();
+    expect(server.logout).not.toHaveBeenCalled();
+    expect(signedIn).toBe(PEOPLE['sam@gmail.com']);
+  });
+
+  it('a sign-in waits for the sign-out still being asked for, whose answer would clear the new one', async () => {
+    await priyaLeavesUnheard();
+    let answer;
+    server.logout.mockImplementation(() => new Promise((done) => (answer = done)));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await signInAs('sam@gmail.com');
+    await settle();
+    expect(server.verifyCode).toHaveBeenCalledTimes(1);
+    await act(async () => answer({}));
+    expect(await screen.findByText('OVERVIEW OF iron-house')).toBeTruthy();
+    expect(server.verifyCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('while a code is being checked Try again asks for nothing: the answer would sign the new person out', async () => {
+    await priyaLeavesUnheard();
+    let answer;
+    server.verifyCode.mockImplementationOnce(() => new Promise((done) => (answer = done)));
+    await signInAs('sam@gmail.com');
+    await waitFor(() => expect(answer).toBeTypeOf('function'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await settle();
+    expect(server.logout).not.toHaveBeenCalled();
+    signedIn = PEOPLE['sam@gmail.com'];
+    await act(async () => answer({ data: { user: signedIn, isNewAccount: false } }));
+    expect(await screen.findByText('OVERVIEW OF iron-house')).toBeTruthy();
+    expect(signedIn).toBe(PEOPLE['sam@gmail.com']);
+  });
+
+  it('Continue with Google finishes it first, and does not leave the page while it cannot', async () => {
+    await priyaLeavesUnheard();
+    const real = window.location;
+    const at = { href: '', pathname: '/login' };
+    Object.defineProperty(window, 'location', { configurable: true, value: at });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+      await settle();
+      expect(at.href).toBe('');
+      expect(screen.getByText(UNFINISHED)).toBeTruthy();
+      heard();
+      fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+      await waitFor(() => expect(at.href).toContain('/v1/auth/google'));
+      expect(signedIn).toBeNull();
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: real });
+    }
+    // Back from Google as Sam: what was owed was Priya's, so nothing signs him out.
+    server.logout.mockClear();
+    signedIn = PEOPLE['sam@gmail.com'];
+    await loadAnew('/auth/google/success');
+    expect(await screen.findByText('OVERVIEW OF iron-house')).toBeTruthy();
+    expect(server.logout).not.toHaveBeenCalled();
+  });
+});
+
 /** What the person meets: a business's Overview, the list, or Create a business. */
 const LIST = { list: true };
 const LANDS = [
@@ -333,6 +494,33 @@ describe('what the server could not say', () => {
     expect(await screen.findByText('OVERVIEW OF iron-house')).toBeTruthy();
   });
 
+  it('the window coming back to the front under that message shows the list, and opens nothing', async () => {
+    businesses = { 'sam-1': [IRON] };
+    server.getMine.mockRejectedValueOnce(offline());
+    await open();
+    await signInAs('sam@gmail.com');
+    await screen.findByRole('button', { name: 'Try again' });
+    await settle();
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(await screen.findByRole('link', { name: /Iron House/ })).toBeTruthy();
+    await settle();
+    expect(where()).toBe('/console');
+    expect(server.opened).toEqual([]);
+  });
+
+  it('just signed in, their businesses are waited for only so long, and Try again waits no longer', async () => {
+    server.getMine.mockRejectedValue(Object.assign(new Error('timeout of 8000ms exceeded'), { code: 'ECONNABORTED' }));
+    businesses = { 'sam-1': [IRON] };
+    await open();
+    await signInAs('sam@gmail.com');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(server.getMine).toHaveBeenCalledTimes(2));
+    expect(server.getMine.mock.calls).toEqual([[{ timeout: 8_000 }], [{ timeout: 8_000 }]]);
+    expect(await screen.findByRole('link', { name: 'Create another' })).toBeTruthy();
+  });
+
   it('invitations could not be read: the list, where their business is one press away', async () => {
     businesses = { 'sam-1': [IRON] };
     server.getMyStaffInvitations.mockRejectedValue(offline());
@@ -357,6 +545,22 @@ describe('Your businesses stays a page of its own', () => {
     expect(screen.getByRole('link', { name: 'Create another' }).getAttribute('href')).toBe('/console/new');
     await settle();
     expect(where()).toBe('/console');
+  });
+
+  it('shown after signing in, it is still the list on the way Back from another page', async () => {
+    businesses = { 'sam-1': [IRON] };
+    server.getMyStaffInvitations.mockRejectedValueOnce(offline());
+    await open();
+    await signInAs('sam@gmail.com');
+    await screen.findByRole('link', { name: /Iron House/ });
+    await settle();
+    fireEvent.click(screen.getByRole('link', { name: 'Create another' }));
+    await screen.findByText('PAGE NewGym');
+    fireEvent.click(screen.getByTestId('browser-back'));
+    expect(await screen.findByRole('link', { name: /Iron House/ })).toBeTruthy();
+    await settle();
+    expect(where()).toBe('/console');
+    expect(server.opened).toEqual([]);
   });
 
   it('No thanks to the only invitation waiting leaves them on the list: nothing moves by itself', async () => {

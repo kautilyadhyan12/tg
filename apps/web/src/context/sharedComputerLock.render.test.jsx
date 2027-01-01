@@ -16,7 +16,7 @@ vi.mock('../api/userApi', () => ({
 vi.mock('../utils/storage', () => ({ setCurrentUserId: vi.fn() }));
 
 const { AuthProvider } = await import('./AuthContext');
-const { readSignedOutUnused } = await import('./sharedComputer');
+const { readSignedOutUnused, readSignOutOwed } = await import('./sharedComputer');
 const { userService } = await import('../api/userApi');
 
 const MIN = 60_000;
@@ -79,6 +79,16 @@ describe('a shared computer nobody uses', () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
     expect(box()).toBeNull();
+  });
+
+  it('the 30 minutes ran and the server could not be told: it refuses that sign-in by itself, so nothing is owed', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    authService.logout.mockRejectedValue(new Error('Network Error'));
+    await signedIn(true);
+    await pass(30 * MIN);
+    expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
+    expect(readSignOutOwed()).toBe(false);
+    quiet.mockRestore();
   });
 
   // 33b: the box is drawn over every page, and takes the look chosen on this device.

@@ -6,6 +6,7 @@ import {
   subscribeConsoleOrgs,
 } from './consoleOrgs';
 import { findOrgBySlug, manageableOrgs } from './consoleView';
+import { ARRIVAL_TIMEOUT_MS } from '../../api/orgsApi';
 
 /** Resolve `/console/:orgSlug` to the org the API is keyed by.
  *
@@ -72,7 +73,8 @@ export function useConsoleOrg(orgSlug) {
  *
  *  `askAgain`: for somebody who has just signed in (33g). A front desk's page can stay
  *  open for days, and the answer kept from their last visit may name a business they have
- *  left since; it is not theirs to open until the server says so again. */
+ *  left since; it is not theirs to open until the server says so again. Nothing else is on
+ *  their screen meanwhile, so that answer, and Try again's, is waited for only so long. */
 export function useConsoleOrgs({ askAgain = false } = {}) {
   const snapshot = useSyncExternalStore(subscribeConsoleOrgs, consoleOrgsSnapshot);
   const [keptBefore] = useState(() => (askAgain ? consoleOrgsSnapshot() : null));
@@ -81,16 +83,17 @@ export function useConsoleOrgs({ askAgain = false } = {}) {
   // dependency here.
   const [again] = useState(askAgain);
   useEffect(() => {
-    if (again) refreshConsoleOrgs();
+    if (again) reloadInTime();
     else ensureConsoleOrgs();
   }, [again]);
 
-  if (snapshot === keptBefore) return { loading: true, error: null, orgs: [], reload };
+  const askOnPurpose = again ? reloadInTime : reload;
+  if (snapshot === keptBefore) return { loading: true, error: null, orgs: [], reload: askOnPurpose };
   return {
     loading: snapshot.status === 'idle' || snapshot.status === 'loading',
     error: snapshot.status === 'failed' ? snapshot.error : null,
     orgs: snapshot.status === 'ready' ? manageableOrgs(snapshot.orgs) : [],
-    reload,
+    reload: askOnPurpose,
   };
 }
 
@@ -99,6 +102,10 @@ export function useConsoleOrgs({ askAgain = false } = {}) {
  *  well as the screen the button is on. */
 function reload() {
   refreshConsoleOrgs();
+}
+
+function reloadInTime() {
+  refreshConsoleOrgs({ timeout: ARRIVAL_TIMEOUT_MS });
 }
 
 const NO_SLUG = Object.freeze({

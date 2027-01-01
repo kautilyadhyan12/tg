@@ -8859,9 +8859,15 @@ Where this differs from §17.5 or §17.11, this stands. No feature, button, fiel
 - **What goes first.** A console page they were opening when asked to sign in still opens. A staff invitation they have not answered is shown
   first, on Your businesses; one they said No thanks to holds nobody there.
 - **Only signing in does this.** Your businesses stays under the person's name, and in More on a phone, for everybody, with Create another on it;
-  pressed there it always shows the list. Once the list is on the screen nothing moves by itself.
+  pressed there it always shows the list. Once the list has been shown nothing moves by itself, on Back and after a reload too.
 - **Whose business it is** is asked of the server again at each sign-in, never taken from what the page kept of the last visit or the last person.
-  Where their businesses cannot be read the page says so with Try again; where the invitations cannot be, the list opens.
+  Where their businesses cannot be read, or have not answered in 8 seconds, the page says so with Try again, and nothing opens until it is
+  pressed or the page is opened again; where the invitations cannot be, the list opens.
+- **A sign-out the server has not heard** (no connection, or the page closed meanwhile). The browser may still hold that person's sign-in, so it
+  is kept in the browser that a sign-out is owed: every page loaded after that asks for it again first and opens nobody's account. The
+  sign-in page, the admin page and a check-in desk say "KWAZO couldn't finish signing out on this device. Check the internet connection, then
+  press Try again." The next person can sign in meanwhile, which replaces the old sign-in; Continue with Google finishes the sign-out first.
+  A shared computer's own 30 minutes owe nothing: the server refuses that sign-in by itself.
 - **Switch person asks.** At the top of the page, under the person's name, in More and in a phone's top bar it opens a box under itself (from the
   bottom on a phone): "Sign out so somebody else can sign in on this device?", with Sign out and Stay signed in. Escape or a press
   beside it closes it. A press in its first half second answers nothing, so a double press only asks. A page holding changes not saved

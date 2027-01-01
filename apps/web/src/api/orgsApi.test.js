@@ -238,6 +238,24 @@ describe('orgService endpoints', () => {
     expect(res.data.pass).toHaveLength(62);
   });
 
+  // Somebody who has just signed in sees nothing else until these two answer (33g).
+  it('gives up on a waiting invitation after 8 seconds, and on their businesses after the time it is given, if any', async () => {
+    const seen = [];
+    authApi.defaults.adapter = async (config) => {
+      seen.push({ url: config.url, timeout: config.timeout });
+      const data = config.url === '/v1/orgs/mine' ? { orgs: [] } : { address: 'sam@gmail.com', addressProved: true, invitations: [] };
+      return { data, status: 200, statusText: '', headers: {}, config, request: {} };
+    };
+    await orgService.getMyStaffInvitations();
+    await orgService.getMine({ timeout: 8_000 });
+    await orgService.getMine();
+    expect(seen).toEqual([
+      { url: '/v1/orgs/staff-invitations', timeout: 8_000 },
+      { url: '/v1/orgs/mine', timeout: 8_000 },
+      { url: '/v1/orgs/mine', timeout: 0 },
+    ]);
+  });
+
   it('pays through the gym’s own billing doors, with the press’s key and no amount', async () => {
     const seen = [];
     authApi.defaults.adapter = async (config) => {
