@@ -132,7 +132,7 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   optional), and one is sent all the same (Kd, 2026-12-31): the whole workflow, the website and the iPhone app, nothing of
   Android in it. Made 2026-12-31 (41p) with three people, the same three as the sign-ins: Alex buys KWAZO Pro, Sam is a member, Jordan's
   membership has ended. Video, PDF and the three products' pictures are on Kd's laptop in `D:\KWAZO video\For Apple`; the store's nine
-  pictures, 1320 by 2868, are in `apps/mobile/store/iphone/`. Google's has the website and the Android app. The Notes field holds 4,000 bytes: the sign-ins, the business
+  pictures, 1290 by 2796, Kd's own design since 2027-01-01, are in `apps/mobile/store/iphone/`. Google's has the website and the Android app. The Notes field holds 4,000 bytes: the sign-ins, the business
   model and the main rules go there, everything else in an attached PDF. They also list the outside services by name, OpenAI among them, and the iPhones tested.
 - The page names no other company and no price in its name, subtitle or pictures (2.3.7, 2.3.10). One look on an iPad first
   (2.4.1): the iPhone walk has none.

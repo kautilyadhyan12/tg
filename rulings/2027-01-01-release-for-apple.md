@@ -19,6 +19,15 @@ What was done and what is left: `handoff/2027-01-01-release-for-apple.md`.
 - 2027-01-01 · **The App Store page's words stay Kd's** (`rulings/2026-12-27-41k-iv.md`), told again when he asked who writes them: the terminal says each box's limit
   and offers one line; it writes the Notes' facts, and he reads them before they are sent.
 
+- 2027-01-01 · **The words are settled**: made with ChatGPT from the app's own facts, each line checked against the app; subtitle "Workouts, Running & Nutrition" (Kd: *"ok"*).
+- 2027-01-01 · **The App Store description leaves out "Talk to a doctor before you start a new exercise or eating plan."** (Kd: *"i asked it to delete that"*). It keeps "It is not a medical
+  device and does not give medical advice."; the app's own notes and Google Play's text are not touched.
+
+- 2027-01-01 · **The App Store's nine pictures are Kd's own design** (his file; *"ok"*): number 4 with the app's real answer on the phone, and his tenth, "For gyms and studios, too", left out, since it
+  speaks to owners and the iPhone app is for members. Replaces the order of `rulings/2026-12-31-app-store-check.md`.
+- 2027-01-01 · **One paragraph more in the description**, for members of gyms, studios and other fitness businesses (his words, added as they are).
+- 2027-01-01 · *The terminal's own, his to overrule:* Apple's own purchase box is cut out of the film, since it says "Xcode" and "for testing purposes only".
+
 ## The reviewers' sign-ins (the terminal's own, his to overrule)
 
 - 2027-01-01 · Each of the three codes also deletes its own account in the app; Google's one address still cannot be deleted so. Online, a fixed code is taken only for
