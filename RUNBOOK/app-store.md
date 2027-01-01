@@ -143,3 +143,25 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   says "Not available for purchase in the app." where Buy was, and its bills "Payment is not available in the app." where
   Pay now was; the review notes can say so. The server with 41l-ii goes on the online server before an iPhone build that
   carries it (41k-iv's update does): an older server refuses the iPhone's `iphone=true` on the price list.
+
+## Sending a version to Apple's review (41m; first done 2027-01-01)
+
+The team key (`reviews/app-store-read/asc.mjs`, kept out of git) fills most of the page; a few parts are the browser's alone.
+
+| Part | How |
+|---|---|
+| Words, pictures, build, category, price, countries, copyright | the key |
+| Age rating | the key: `ageRatingDeclarations`. Users' content, social media, messaging, health or wellness topics: yes; contests: frequent; the rest none; override 16+ |
+| The reviewer's Notes, sign-in, contact and attachment | the key: `appStoreReviewDetails`, `appStoreReviewAttachments`. Once made, every change must carry the four contact fields |
+| App Privacy | the browser only: 15 kinds of data, each "App Functionality", linked to the user, not used to track; Fitness and Other Data also "Product Personalization", Product Interaction also "Analytics"; then **Publish** |
+| Content rights | App Information: yes, with the rights (food data, the map) |
+| Regulated medical device | App Compliance: No |
+| The draft and **Submit for Review** | the browser, Kd's press |
+
+- **Notes:** 4,000 bytes at most; the text is `apps/mobile/store/iphone/review-notes.txt`, its three sign-ins filled in from `~/.kwazo/apple-review.txt` on Apple's page alone.
+- **One attachment only.** The PDF and the film go as one ZIP, with no folder and no password.
+- **China mainland** is off: with it on, Apple asks for a security assessment and a filing about AI. Its two rows on App Compliance stay "Missing Info" and stop nothing.
+- **The first products go in the same draft as the version.** The version page has no list of them: press **Add for Review** on the version (this only makes the draft), then
+  on the subscription group's page, then **Edit** beside its subscriptions, tick them, **Add for Review**, then on the in-app purchase's page, each time choosing the draft
+  already there. **Submit for Review** turns blue when nothing is missing.
+- **While Apple reviews:** the put-back command once a day (`RUNBOOK/test-server.md`), fresh check-ins at KWAZO Demo Gym each week, and nobody signs in as the three reviewers.

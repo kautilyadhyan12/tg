@@ -842,7 +842,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 21e-iv-a. [x] **7 days of history** · merged 2026-12-14 · PR #825
         - 21e-iv-b. [x] **2 saved workouts of 5 exercises, and the camera on the starter exercises** · merged 2026-12-15 · PR #829
       - 21e-v. [x] **The two extra passes over paying in the app** · merged 2026-12-25 · PR #901
-      - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this.
+      - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this. **Built in feature folder 2** with managed publishing on and a PDF and videos for Google's reviewer (Kd, 2027-01-01, `rulings/2027-01-01-release-for-apple.md`).
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
     - 21h. **Google Play's three notes for the next version** (Kd, 2026-12-05, `rulings/2026-12-05-release-487003.md`); none stops production; 21h-i before 21e-vi.
@@ -1059,7 +1059,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41o. [x] **Selling through the App Store set up, and KWAZO Pro's own price in 17 countries** — merged 2026-12-31 (PR #963).
     - 41p. [x] **One iPhone's walk, a look on an iPad, the App Store pictures, and the video and document for Apple's reviewer** — merged 2026-12-31 (PR #964).
     - 41q. [x] **Apple's reviewers' three sign-ins** — merged 2027-01-01 (PR #965).
-    - 41m. [ ] **The App Store page and Apple's review**: the release (the online server, Android, the iPhone), the reviewer's business filled, the pictures, Apple's privacy answers, notes, PDF and video, then sent: one run to the submission (Kd, 2027-01-01, `rulings/2027-01-01-release-for-apple.md`). **Next in feature folder 2, before 40e, 36 and item 40's rest** (Kd, 2026-12-31, `rulings/2026-12-31-app-store-first.md`). Ordinary.
+    - 41m. [x] **The App Store page and Apple's review** — sent to Apple 2027-01-01 (PR #966).
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.
 

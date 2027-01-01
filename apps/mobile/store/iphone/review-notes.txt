@@ -1,0 +1,82 @@
+KWAZO is a fitness and nutrition app for individual users and members of participating fitness businesses, including gyms, yoga studios, Pilates studios and boutique fitness studios.
+
+DEMO ACCOUNTS AND SIGN-IN
+
+KWAZO uses email-based, one-time verification codes. The following review accounts have fixed verification codes to allow access without receiving an email.
+
+Enter the email address, tap "Send code" and enter the corresponding verification code.
+
+1. Alex, an individual user
+{ALEX}
+
+2. Sam, an active member of KWAZO Demo Gym
+{SAM}
+
+3. Jordan, a former member of KWAZO Demo Gym
+{JORDAN}
+
+Each account supports one active device session at a time. Signing in on another device ends the previous session. Verification codes can be requested once every 60 seconds.
+
+To test account deletion, please use Jordan's account and navigate to Me > Settings > Delete account. Use the same verification code to confirm deletion.
+
+BUSINESS MODEL AND PAYMENTS
+
+KWAZO provides fitness businesses with management software that includes access to the KWAZO app for their members. Businesses subscribe through getkwazo.com and manage their own member access. Members do not need to make an additional purchase to receive this access.
+
+Individual users can subscribe to KWAZO Pro through Apple's In-App Purchase system. KWAZO Pro provides the same premium features as business-sponsored access, with a higher daily meal photo scan allowance.
+
+- KWAZO Pro: 15 meal photo scans per day.
+- Business-sponsored access: 7 meal photo scans per day.
+
+Additional meal photo scans are available exclusively through Apple's In-App Purchase system. Purchased scans do not expire and remain associated with the user's account after their membership ends.
+
+Card payments processed through Square are exclusively for in-person services at the business, such as gym memberships.
+
+These payments do not unlock digital features or content. Only existing members with access to the app can make these purchases.
+
+Live online classes are not sold through the iPhone app.
+
+Relevant guidelines: 3.1.1, 3.1.3(b), 3.1.3(d) and 3.1.3(e).
+
+TESTING CARD PAYMENTS
+
+KWAZO Demo Gym is a demonstration business operated by KWAZO. All card transactions for this business are processed through Square's sandbox environment. No actual charges are made.
+
+Sam's account already has a test card on file.
+
+To test adding a payment card, use the following details:
+
+Card number: 4111 1111 1111 1111
+Expiration date: Any future date
+CVV: 111
+ZIP code: 94103
+
+PRIVACY, PERMISSIONS AND SAFETY
+
+- Meal photo analysis: Photos are shared with OpenAI only after the user provides consent. Consent can be withdrawn in Settings.
+
+- Camera coaching: All exercise video processing takes place on the device. Camera footage is never stored or uploaded.
+
+- Apple Health: KWAZO reads data only with the user's permission. It does not write data to Apple Health or use Health data for advertising.
+
+- Background location: Location access in the background is used exclusively during an active run.
+
+- User-generated content: Community features include offensive language filtering, photo moderation, content reporting and user blocking.
+
+- Account deletion: Users can permanently delete their accounts directly within the app.
+
+Relevant guidelines: 1.2, 2.5.4, 5.1.1(v), 5.1.2(i) and 5.1.3.
+
+THIRD-PARTY SERVICES
+
+OpenAI, RevenueCat and Square.
+Paddle and Razorpay are used only on getkwazo.com. Neither is present in the iPhone app.
+
+TEST ENVIRONMENT
+
+Device: iPhone 13
+Operating systems: iOS 27.3 and iOS 27.3.1
+
+SUPPORTING DOCUMENTATION
+
+The attached ZIP file contains a PDF review guide and a demonstration video. They provide a walkthrough of the app's features, navigation, subscription model, payment flows, privacy controls and relevant App Review Guidelines.
