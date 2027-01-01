@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { MEMBER_LIST_BY_HAND_WORDS, discountNothingOffWords, discountRefusalWords, orgWords, paymentDetailWords } from '@app/shared';
+import { MEMBER_LIST_BY_HAND_WORDS, discountNothingOffWords, discountRefusalWords, orgWords, paymentDetailWords, taxRateInUseWords } from '@app/shared';
 import { errorText } from '../api/apiErrors';
 import { say, speakAs } from './ownWords';
 
@@ -48,11 +48,24 @@ describe('a console sentence in the business’s own word', () => {
       (n) => `Member number 7 belongs to ${n}. Use another number, or open their record.`,
       (n) => `That name on your member list already counts as ${n}.`,
       (n) => paymentDetailWords({ kind: 'upi', text: n }),
+      (n) => taxRateInUseWords(n, { products: 0, membershipTypes: 0, memberships: 3 }),
     ];
     // The reply with the name in it is the reply with a blank in it, then the name.
     for (const reply of replies) expect(refused(reply(name))).toBe(refused(reply('§')).replaceAll('§', name));
     expect(refused(discountRefusalWords(name, 'expired'))).toBe(discountRefusalWords(name, 'expired'));
     expect(refused(discountRefusalWords('§', 'used_by_member'))).toBe('This client has already used §, and it is limited to one use per client. Nothing was sold: pick another discount, or sell without one.');
     expect(refused(MEMBER_LIST_BY_HAND_WORDS.member_not_found)).toBe("That person isn't a client here.");
+  });
+
+  it.each([
+    [{ products: 0, membershipTypes: 0, memberships: 1 }, "1 client's membership"],
+    [{ products: 0, membershipTypes: 0, memberships: 3 }, "3 clients' memberships"],
+    [{ products: 2, membershipTypes: 1, memberships: 12 }, "2 products, 1 membership type and 12 clients' memberships"],
+  ])('a tax rate still charged says whose memberships hold it: %j', (uses, counted) => {
+    speakAs('studio');
+    const said = refused(taxRateInUseWords("Members' memberships tax", uses));
+    expect(said).toContain(`Members' memberships tax was not removed: it is charged on ${counted}.`);
+    speakAs('gym');
+    expect(refused(taxRateInUseWords('VAT', uses))).toBe(taxRateInUseWords('VAT', uses));
   });
 });

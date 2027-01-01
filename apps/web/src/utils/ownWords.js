@@ -27,9 +27,10 @@ export function say(text, ...values) {
 }
 
 /** What the server's replies call a business's people, word for word. A reply (or a shared line with a name put into it) is
- *  already put together, and may hold a name somebody typed, anywhere in it: a discount called "Member Monday", a business called "Members Only Fitness". So these
- *  words alone are changed in one, and nothing else that says "member". A new refusal's own words are added here:
- *  `ownWords.replies.test.js` reads the server's sentences and is red for one that is missing. */
+ *  already put together, and may hold a name somebody typed, anywhere in it: a discount called "Member Monday", a business
+ *  called "Members Only Fitness". So these words alone are changed in one, and nothing else that says "member". A new
+ *  refusal's own words are added here: `ownWords.replies.test.js` reads the server's whole sentences and is red for one that
+ *  is missing. A few words put into a sentence, as a count is, it cannot see: they need a test of their own. */
 const IN_REPLIES = [
   // A permission, as Settings names it.
   "Record members' payments",
@@ -72,6 +73,9 @@ const IN_REPLIES = [
   "Members can't post here",
   'Members press it to call you',
   'Members pay at your front desk or through KWAZO',
+  // Counted, in the middle of a sentence: after its number only.
+  "(?<=\\d )member's membership",
+  "(?<=\\d )members' memberships",
   // A plan's size.
   "members, more than this plan's",
   'members, and that size is for up to',

@@ -148,7 +148,8 @@ describe("a person's notes and tags", () => {
     expect(onTyping).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
     await screen.findByTestId('member-note');
-    expect(onTyping).toHaveBeenLastCalledWith(false);
+    // Told just after the saved note is drawn.
+    await waitFor(() => expect(onTyping).toHaveBeenLastCalledWith(false));
   });
 
   it('words changed after a save that failed are a new press, so the server never answers with the old words', async () => {
