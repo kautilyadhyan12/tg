@@ -74,6 +74,18 @@ function draw(path = '/admin') {
 
 const OPEN = { passwordSet: true, open: true, openUntil: '2026-11-08T21:40:00.000Z', fresh: true };
 
+it('a sign-out the server has not heard is said over the admin sign-in', () => {
+  const kept = { ...auth };
+  Object.assign(auth, { user: null, signOutOwed: true });
+  try {
+    draw();
+    expect(screen.getByText('Admin sign-in')).toBeTruthy();
+    expect(screen.getByText(/couldn’t finish signing out/)).toBeTruthy();
+  } finally {
+    Object.assign(auth, kept, { signOutOwed: false });
+  }
+});
+
 beforeEach(() => {
   auth.user = { id: 'kd', displayName: 'Kd', email: 'kd@gmail.com' };
   vi.mocked(adminService.door).mockResolvedValue(OPEN);

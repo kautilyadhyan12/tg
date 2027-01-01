@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { afterSignIn, forgetReturn, noteSignedIn, rememberReturn } from '../../pages/landingRoute';
+import { JUST_SIGNED_IN, afterSignIn, forgetReturn, noteSignedIn, rememberReturn } from '../../pages/landingRoute';
 
 const Spinner = () => (
   <div
@@ -59,5 +59,5 @@ export const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) return <Spinner />;
   if (!user) return children;
-  return <Navigate to={afterSignIn()} replace />;
+  return <Navigate to={afterSignIn()} state={JUST_SIGNED_IN} replace />;
 };

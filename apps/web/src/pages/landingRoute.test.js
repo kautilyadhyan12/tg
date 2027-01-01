@@ -9,8 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import {
   CONSOLE_HOME,
+  JUST_SIGNED_IN,
   afterSignIn,
+  businessToOpen,
   forgetJoinCode,
+  hasJustSignedIn,
   readJoinCode,
   rememberJoinCode,
   rememberReturn,
@@ -81,12 +84,43 @@ describe('afterSignIn: the console, always (Kd, 2026-12-07: members use the phon
     }
   });
 
+  // Without the mark the console's front page cannot tell signing in from "Your businesses" pressed in the console.
+  it('goes on with the mark of having just signed in, from every step of signing in', () => {
+    for (const file of ['./Login.jsx', './GoogleAuthSuccess.jsx', '../components/common/ProtectedRoute.jsx']) {
+      expect(read(file), file).toMatch(/state[:=]\s*\{?\s*JUST_SIGNED_IN/);
+    }
+    expect(hasJustSignedIn({ state: JUST_SIGNED_IN })).toBe(true);
+    for (const other of [undefined, null, {}, { state: null }, { state: {} }, { state: { justSignedIn: 'yes' } }]) {
+      expect(hasJustSignedIn(other)).toBe(false);
+    }
+  });
+
   // Join codes are switched off (ROADMAP 3c; spec Part 3 §10.6): a code an older visit left in this
   // browser steers nobody anywhere.
   it('is not handed the kept poster code by any step of signing in', () => {
     for (const file of ['./Login.jsx', './googleSuccessRoute.js', '../components/common/ProtectedRoute.jsx']) {
       expect(read(file), file).not.toMatch(/readJoinCode|joinPageFor|rememberJoinCode/);
     }
+  });
+});
+
+describe('businessToOpen: only the one business they have, with nothing else to decide (33g)', () => {
+  const iron = { slug: 'iron-house' };
+  const lotus = { slug: 'lotus-yoga' };
+  const waiting = { state: 'pending' };
+  const declined = { state: 'declined' };
+  it.each([
+    ['one', [iron], [], iron],
+    ['one, an invitation declined', [iron], [declined], iron],
+    ['one, an invitation waiting', [iron], [waiting], null],
+    ['one, one declined and one waiting', [iron], [declined, waiting], null],
+    ['one, an invitation in a state this page does not know', [iron], [{}], null],
+    ['two', [iron, lotus], [], null],
+    ['two, an invitation declined', [iron, lotus], [declined], null],
+    ['none', [], [], null],
+    ['none, an invitation waiting', [], [waiting], null],
+  ])('%s', (_who, orgs, invitations, opens) => {
+    expect(businessToOpen(orgs, invitations)).toBe(opens);
   });
 });
 
