@@ -299,7 +299,8 @@ member). `APPLE_REVIEW_SIGN_INS` in `infra/api.env` holds them, `address:six dig
   `$C up -d --force-recreate api worker` (a running server keeps its old settings); given to Apple in the Notes alone.
 - **After a reviewer deletes one,** it cannot sign in until it is put back (14 days at most), and nobody is told: the api's log says
   `auth.code.reviewers` with `purpose` `delete_account`. So **every day while the app is in review**, on the machine, in
-  `/srv/kwazo/app`: `$C exec api node --import tsx tools/reviewers-again.ts`. It brings back each deleted one with the membership
+  `/srv/kwazo/app`: `$C run --rm --no-deps -T -v /srv/kwazo/app/apps/api/tools:/app/apps/api/tools:ro api node --import tsx tools/reviewers-again.ts`
+  (the image leaves `tools` out, so the folder is lent to it for the run; tried 2027-01-01). It brings back each deleted one with the membership
   the deletion ended, says what is wrong with one it cannot (its email changed, its account gone), prints no address and no code, and
   run again changes nothing. A class it had booked is booked again by hand.
 
