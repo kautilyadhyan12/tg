@@ -3,7 +3,8 @@
 // click-through: the person's page's whole sentence on every row read strangely); the facts are the
 // ones the person's page says of that bill, and Try again's box uses Record payment's own words
 // (`cardOnFileDetail`).
-import { MEMBER_FEE_WORDS, cardName, formatMinor, orgWords } from '@app/shared';
+import { MEMBER_FEE_WORDS, cardName, formatMinor, gymPaymentsAvailability, orgWords } from '@app/shared';
+import { paymentsElsewhereLine } from './paymentsView';
 import { billDays, feeForWords, shortDay } from './memberBillsView';
 import { cardOnFileDetail } from './cardChargeView';
 import { dayOf, timeOf } from '../../utils/dayAndTime';
@@ -14,6 +15,22 @@ export const FAILED_INTRO = "Card payments that were declined or couldn't be pro
 export const FAILED_NONE = 'No failed payments. When a payment to a card on file fails, it is listed here.';
 export const failedNoSquare = (orgType) => `Cards on file are charged through Square. Connect Square to charge your ${orgWords(orgType).people}' saved cards.`;
 export const FAILED_NO_SQUARE_STAFF = 'Cards on file are charged through Square. The owner can connect Square in Settings.';
+export const FAILED_NO_COUNTRY_STAFF = 'The card payments you can take depend on where you are. The owner can choose your country in Settings.';
+
+/** What the page says while no Square is connected, and its button: by the business's country, in the words Settings'
+ *  Payments box uses, so a business Square does not serve is never told to connect it. `paymentsTo` and `countryTo`:
+ *  those places in Settings, null for somebody who cannot open them. */
+export function failedNotConnected({ country = null, orgType }, { paymentsTo = null, countryTo = null } = {}) {
+  const availability = gymPaymentsAvailability(country);
+  if (availability === 'square') {
+    return paymentsTo === null ? { line: FAILED_NO_SQUARE_STAFF, button: null } : { line: failedNoSquare(orgType), button: { label: 'Connect Square', to: paymentsTo } };
+  }
+  if (availability === 'no_country' && countryTo === null) return { line: FAILED_NO_COUNTRY_STAFF, button: null };
+  return {
+    line: paymentsElsewhereLine({ availability, country }, orgType),
+    button: availability === 'no_country' ? { label: 'Choose your country', to: countryTo } : null,
+  };
+}
 
 /** "$75.00", or "$75.00 + £20.00" where a gym's bills are in more than one currency. */
 export function totalWords(totals) {

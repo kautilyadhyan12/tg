@@ -5,10 +5,12 @@ import { holdLeaving } from '../../components/console/leaveGuard';
 
 /** While `on`, a press on a link to another page of the app is held and handed to `ask` (its
  *  address), and closing or reloading the window asks the browser's own question. A link to this
- *  same page (another section) goes ahead: nothing is lost by it. What leaves by itself (a search
+ *  same page (another section) goes ahead: nothing is lost by it. `opensOver`: this page opens other
+ *  things over itself by its own address (Members: somebody else's page, Add member, another tab), so a
+ *  link to it with a `?…` of its own is held too. What leaves by itself (a search
  *  result opened with Enter, Sign out) asks through `leaveGuard`. The browser's or phone's Back
- *  is not held: the app's router gives no way to stop it. */
-export function useLeaveGuard(on, ask, here) {
+ *  is not held here: the website builder holds it too (`useBackAsks`). */
+export function useLeaveGuard(on, ask, here, opensOver = false) {
   useEffect(() => {
     if (!on) return undefined;
     const letGo = holdLeaving(ask);
@@ -21,7 +23,8 @@ export function useLeaveGuard(on, ask, here) {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (link === null || (link.target !== '' && link.target !== '_self')) return;
       const to = new URL(link.href, window.location.href);
-      if (to.origin !== window.location.origin || to.pathname === here) return;
+      if (to.origin !== window.location.origin) return;
+      if (to.pathname === here && !(opensOver && to.search !== '' && to.search !== window.location.search)) return;
       event.preventDefault();
       event.stopPropagation();
       const address = `${to.pathname}${to.search}${to.hash}`;
@@ -35,5 +38,5 @@ export function useLeaveGuard(on, ask, here) {
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [on, ask, here]);
+  }, [on, ask, here, opensOver]);
 }

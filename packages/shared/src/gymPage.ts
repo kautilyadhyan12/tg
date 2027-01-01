@@ -827,9 +827,21 @@ export type GymPage = z.infer<typeof gymPageSchema>;
 export const gymPageResponseSchema = z.object({ page: gymPageSchema }).strict();
 export type GymPageResponse = z.infer<typeof gymPageResponseSchema>;
 
+/** A Save that leaves the website published, or not published, as its window read it, refused where that was switched
+ *  somewhere else since: the website was published, or taken offline. */
+export const GYM_PAGE_SWITCHED_WORDS = {
+  published: "Your website was published somewhere else, so nothing was saved here. Your changes are still on this page. Press Save changes to put them on your website.",
+  offline: "Your website was taken offline somewhere else, so nothing was saved here. Your changes are still on this page. Press Save for later to keep them.",
+  /** The same refusal when the page could not be read again, so its buttons do not know yet. */
+  unread: "Your website was published or taken offline somewhere else, so nothing was saved here. Refresh this page to see it as it is now.",
+} as const;
+
 export const setGymPageRequestSchema = z
   .object({
     shown: z.boolean(),
+    /** Whether visitors could see the website when this window read it. The same as `shown`, the Save is not asking to
+     *  publish it or take it offline, and is refused where somebody has since. Left out by a window older than this. */
+    shownWas: z.boolean().optional(),
     /** Left out, it stays as it is. */
     headline: z.string().max(GYM_PAGE_MAX_HEADLINE_CHARS).optional(),
     about: z.string().max(GYM_PAGE_MAX_ABOUT_CHARS),

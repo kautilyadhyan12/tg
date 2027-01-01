@@ -252,6 +252,8 @@ describe("who invited a lead", () => {
     [{ name: null, member: false }, "Invited by a member who has since deleted their account"],
   ])("%j", (by, words) => {
     expect(invitedByWords(by)).toBe(words);
+    // A studio's own word, and nothing else of the sentence.
+    expect(invitedByWords(by, "client")).toBe(words.replace("a member", "a client"));
   });
   it("a lead from before this job reads as invited by nobody", () => {
     const lead = leadSchema.parse({

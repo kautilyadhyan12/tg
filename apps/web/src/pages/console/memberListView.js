@@ -3,6 +3,7 @@
 // here, so each rule is tested on its own.
 import { MEMBER_LIST_FIELD_LABELS, MEMBER_LIST_FIELD_WORDS, memberListFieldSchema } from '@app/shared';
 import { writtenDay } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 export const FIELDS = memberListFieldSchema.options;
 const LIST_FIELDS = ['email', 'phone'];
@@ -260,7 +261,7 @@ export function groupNote(preview, group, words) {
     // "What changes: status for 27 · phone number for 2", never "status 27" (Kd, 2026-09-29,
     // of the import's short lines: "will not be understood by a human").
     const parts = [
-      ...preview.fieldChanges.map((c) => `${MEMBER_LIST_FIELD_WORDS[c.field]} for ${count(c.count)}`),
+      ...preview.fieldChanges.map((c) => `${say(MEMBER_LIST_FIELD_WORDS[c.field])} for ${count(c.count)}`),
       ...preview.extraChanges.map((c) => `${c.label} for ${count(c.count)}`),
     ];
     return parts.length === 0 ? '' : `What changes: ${parts.join(' · ')}`;
@@ -272,32 +273,32 @@ export function groupNote(preview, group, words) {
  *  1084", or null where it gives none. */
 export function numbersGivenTitle(numbers, words) {
   if (!numbers || numbers.given === 0 || numbers.first === null) return null;
-  if (numbers.given === 1) return `1 ${words.person} will get member number ${numbers.first}`;
-  return `${count(numbers.given)} ${words.people} will get member numbers ${numbers.first} to ${numbers.last}`;
+  if (numbers.given === 1) return say`1 ${words.person} will get member number ${numbers.first}`;
+  return say`${count(numbers.given)} ${words.people} will get member numbers ${numbers.first} to ${numbers.last}`;
 }
 
 /** Where the run of numbers comes from: a gym's first numbers start at 1. */
 export function numbersGivenSub(numbers) {
-  return numbers?.continued ? 'Continued from your highest member number' : 'Starting from 1';
+  return numbers?.continued ? say('Continued from your highest member number') : 'Starting from 1';
 }
 
 /** "3 members won't get a member number", or null where everyone without one gets one. */
 export function numbersNotGivenTitle(numbers, words) {
   const n = numbers?.notGiven ?? 0;
   if (n === 0) return null;
-  return `${of(n, `${words.person} won't`, `${words.people} won't`)} get a member number`;
+  return say`${of(n, `${words.person} won't`, `${words.people} won't`)} get a member number`;
 }
 
 /** "2 member numbers will change", or null where none moves. */
 export function numbersMovedTitle(numbers) {
   if (!numbers || numbers.movedTotal === 0) return null;
-  return `${of(numbers.movedTotal, 'member number', 'member numbers')} will change`;
+  return `${of(numbers.movedTotal, say('member number'), say('member numbers'))} will change`;
 }
 
 /** One record whose number the file gives to somebody else: who, from what to what, and why. */
 export function numberMoveLine(move) {
   const who = move.fullName || 'No name';
-  const to = move.to === null ? `${who} will have no member number` : `${who}: ${move.from} → ${move.to}`;
+  const to = move.to === null ? say`${who} will have no member number` : `${who}: ${move.from} → ${move.to}`;
   return `${to}. Your file gives ${move.from} to ${move.toName || 'someone else'}.`;
 }
 
@@ -322,7 +323,7 @@ export function warningTitle(w) {
     case 'shared_emails':
       return `${of(w.rows, 'person shares', 'people share')} an email`;
     case 'shared_member_numbers':
-      return `${of(w.rows, 'person shares', 'people share')} a member number`;
+      return say`${of(w.rows, 'person shares', 'people share')} a member number`;
     case 'placeholders':
       return `Front-desk details left out of ${of(w.rows, 'row', 'rows')}`;
     case 'other_sheets_ignored':

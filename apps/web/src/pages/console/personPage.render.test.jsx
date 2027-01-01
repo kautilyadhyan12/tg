@@ -3,8 +3,8 @@
 // form; inside the console it takes the page's place, with the way back named after the page it
 // was opened from, and the browser's Back closes it.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { giveHeldMembership, heldMembershipView, memberListEntryDetailSchema, memberListViewSchema } from '@app/shared';
 import { heldAnswer } from './billingFixture';
@@ -24,7 +24,13 @@ vi.mock('./MemberMemberships', () => ({
     return <section data-testid="held-memberships">Memberships</section>;
   },
 }));
-vi.mock('./MemberNotes', () => ({ default: () => <section data-testid="member-notes">Notes</section> }));
+vi.mock('./MemberNotes', () => ({
+  default: ({ onTyping }) => (
+    <section data-testid="member-notes">
+      <textarea aria-label="A note" onChange={(e) => onTyping?.(e.target.value !== '')} />
+    </section>
+  ),
+}));
 vi.mock('./MemberPayer', () => ({
   default: ({ onChanged }) => (
     <section data-testid="who-pays">
@@ -265,7 +271,7 @@ describe('the page', () => {
 describe('in the console', () => {
   /** The shell's own part (`usePageOverShell`, as `ConsoleLayout` uses it), with the page under it. */
   function Shell({ entryId = ADA, close = onClose, lockFirst = false, opener = false }) {
-    const { setSlot, hidden, pageOver } = usePageOverShell('Members & staff');
+    const { setSlot, hidden, closeOver, pageOver } = usePageOverShell('Members & staff');
     const [showing, setShowing] = useState(!opener);
     // A box under the page that locked the window's scrolling, as Invite to app does.
     useEffect(() => {
@@ -277,6 +283,9 @@ describe('in the console', () => {
     }, [lockFirst]);
     return (
       <PageOverContext.Provider value={pageOver}>
+        <button type="button" onClick={() => { said.closed = closeOver(); }}>
+          The menu's line
+        </button>
         <div ref={setSlot} data-testid="slot" />
         <div data-testid="under" style={{ display: hidden ? 'none' : 'contents' }}>
           {opener ? (
@@ -291,6 +300,8 @@ describe('in the console', () => {
       </PageOverContext.Provider>
     );
   }
+  /** What `closeOver` answered: whether there was a page to close. */
+  const said = { closed: null };
   const drawShell = (props = {}) => render(<MemoryRouter><Shell {...props} /></MemoryRouter>);
   const settle = () => act(() => new Promise((r) => setTimeout(r, 5)));
 
@@ -310,6 +321,134 @@ describe('in the console', () => {
     fireEvent.click(within(page).getByRole('button', { name: 'Members & staff' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('under').style.display).toBe('contents');
+  });
+
+  it("the menu's line of the page under it closes it, as its own way back does (33f-ii)", async () => {
+    drawShell();
+    await screen.findByTestId('member-person');
+    fireEvent.click(screen.getByRole('button', { name: "The menu's line" }));
+    expect([said.closed, onClose.mock.calls.length]).toEqual([true, 1]);
+    expect(screen.getByTestId('under').style.display).toBe('contents');
+    // Nothing open any more: the press is the menu's own again.
+    fireEvent.click(screen.getByRole('button', { name: "The menu's line" }));
+    expect([said.closed, onClose.mock.calls.length]).toEqual([false, 1]);
+  });
+
+  it("the menu's line asks first while something typed in Edit is not saved, and goes to the list once told to (33f-ii)", async () => {
+    drawShell();
+    const page = await screen.findByTestId('member-person');
+    await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+    fireEvent.click(within(page).getAllByRole('button', { name: /^Edit/ })[0]);
+    const form = await screen.findByTestId('person-form-panel');
+    const name = within(form).getByLabelText(/^(Full name|Name)/);
+    fireEvent.change(name, { target: { value: 'Ada Byron' } });
+    fireEvent.click(screen.getByRole('button', { name: "The menu's line" }));
+    const asked = within(within(form).getByRole('group', { name: 'Close without saving?' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(name.value).toBe('Ada Byron');
+    fireEvent.click(asked.getByRole('button', { name: 'Close without saving' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a note typed and not saved is asked about first, whichever way the page is left (33f-ii)', () => {
+    const type = async (value = 'Prefers mornings') => fireEvent.change(await screen.findByLabelText('A note'), { target: { value } });
+    const box = () => within(screen.getByRole('alertdialog', { name: "Leave Ada Lovelace's page?" }));
+    const ways = [
+      ["the menu's line", () => fireEvent.click(screen.getByRole('button', { name: "The menu's line" }))],
+      ['its own way back', () => fireEvent.click(screen.getByTestId('person-back'))],
+      ["the browser's Back", () => act(() => {
+        window.history.replaceState({ idx: 0 }, '');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      })],
+    ];
+    it.each(ways)('%s', async (_way, leave) => {
+      drawShell();
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      leave();
+      expect(box().getByText("The note you typed isn't saved. If you leave now, it will be lost.")).toBeTruthy();
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(box().getByRole('button', { name: 'Stay here' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(screen.getByLabelText('A note').value).toBe('Prefers mornings');
+      leave();
+      fireEvent.click(box().getByRole('button', { name: 'Leave without saving' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(ways)('%s asks nothing once it is saved or cleared', async (_way, leave) => {
+      drawShell();
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      await type('');
+      leave();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('a link to another page', async () => {
+      render(
+        <MemoryRouter initialEntries={['/members']}>
+          <Link to="/leads">Leads</Link>
+          <Routes>
+            <Route path="/members" element={<Shell />} />
+            <Route path="/leads" element={<p>The Leads page</p>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      fireEvent.click(screen.getByRole('link', { name: 'Leads' }));
+      expect(screen.queryByText('The Leads page')).toBeNull();
+      fireEvent.click(box().getByRole('button', { name: 'Leave without saving' }));
+      expect(await screen.findByText('The Leads page')).toBeTruthy();
+    });
+
+    // Members itself opens other things by its own address: somebody found in the search or named as the payer, Add member, a tab.
+    it.each(['/members?person=' + BEN, '/members?open=add', '/members?view=staff', '/members?search=ben'])('a link to this same page that leaves the person: %s', async (to) => {
+      const At = () => <p data-testid="at">{useLocation().search}</p>;
+      render(
+        <MemoryRouter initialEntries={['/members']}>
+          <Link to={to}>Ben Okafor</Link>
+          <Link to="/members">Members</Link>
+          <Link to="/members#notes">Notes</Link>
+          <At />
+          <Shell />
+        </MemoryRouter>,
+      );
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      // The page's own address, or a place on it, loses nothing.
+      fireEvent.click(screen.getByRole('link', { name: 'Members' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Notes' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      fireEvent.click(screen.getByRole('link', { name: 'Ben Okafor' }));
+      expect(screen.getByTestId('at').textContent).toBe('');
+      fireEvent.click(box().getByRole('button', { name: 'Stay here' }));
+      expect(screen.getByLabelText('A note').value).toBe('Prefers mornings');
+      fireEvent.click(screen.getByRole('link', { name: 'Ben Okafor' }));
+      fireEvent.click(box().getByRole('button', { name: 'Leave without saving' }));
+      await waitFor(() => expect(screen.getByTestId('at').textContent).toBe(to.slice('/members'.length)));
+    });
+
+    it('Open that profile, where a change typed in Edit belongs to somebody else', async () => {
+      orgService.changeMemberListEntry.mockRejectedValue({ response: { status: 409, data: { error: 'already_on_list', message: 'This person is already on your list.', entryId: BEN } } });
+      drawShell();
+      await screen.findByRole('heading', { name: 'Ada Lovelace', level: 1 });
+      await type();
+      fireEvent.click(within(screen.getByTestId('member-person')).getAllByRole('button', { name: /^Edit/ })[0]);
+      const form = within(await screen.findByTestId('person-form-panel'));
+      fireEvent.change(form.getByLabelText('Email'), { target: { value: 'ben@members.example' } });
+      fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      fireEvent.click(await form.findByRole('button', { name: 'Open that profile' }));
+      fireEvent.click(form.getByRole('button', { name: 'Close without saving' }));
+      // The change was given up; the note was not.
+      expect(box().getByText("The note you typed isn't saved. If you leave now, it will be lost.")).toBeTruthy();
+      expect(orgService.getMemberListEntry).not.toHaveBeenCalledWith(GYM, BEN);
+      expect(screen.getByLabelText('A note').value).toBe('Prefers mornings');
+      fireEvent.click(box().getByRole('button', { name: 'Leave without saving' }));
+      expect(await screen.findByRole('heading', { name: 'Ben Okafor', level: 1 })).toBeTruthy();
+    });
   });
 
   it("the browser's Back closes it", async () => {

@@ -3,6 +3,7 @@
 import { CARD_REFUND_LATE_LINE, CARD_REFUND_WORDS, MEMBER_FEE_WORDS, formatMinor } from '@app/shared';
 import { feeForWords, noLongerOwed } from './memberBillsView';
 import { dayWords } from './memberListView';
+import { say } from '../../utils/ownWords';
 
 export const canSeeRefundsToReview = (privileges) => Array.isArray(privileges) && privileges.includes('billing.members');
 
@@ -15,7 +16,7 @@ export function reviewHeadline(count) {
 }
 
 /** Who it is about. */
-export const reviewWho = (row) => row.name ?? (row.personDeleted ? 'A deleted member' : 'Walk-in');
+export const reviewWho = (row) => row.name ?? (row.personDeleted ? say('A deleted member') : 'Walk-in');
 
 export const reviewAmount = (row) => formatMinor(row.amountMinor, row.currency);
 

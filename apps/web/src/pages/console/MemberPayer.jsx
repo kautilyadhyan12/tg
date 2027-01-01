@@ -23,6 +23,7 @@ import {
   removePayerWords,
   setPayerWords,
 } from './memberPayerView';
+import { say } from '../../utils/ownWords';
 
 // WHO PAYS, ON A PERSON'S PAGE (spec Part 3 §14.2; ROADMAP 18i): who pays for this person,
 // or whom they pay for, as Mindbody's "Pays for" and PushPress's family accounts do. On a
@@ -216,7 +217,7 @@ function PaidForRow({ gymId, gym, person, payerName, canBill, canChange, members
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 min-w-0">
           <PersonLink to={membersTo} entryId={person.entryId} name={person.name || 'No name'} />
-          {person.past ? <span className="c-tag c-tag-plain">Past member</span> : null}
+          {person.past ? <span className="c-tag c-tag-plain">{say('Past member')}</span> : null}
         </span>
         {canChange ? (
           <button type="button" className="c-btn c-btn-d c-btn-sm" onClick={onRemove}>
@@ -367,7 +368,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
         <p className="c-s15 c-t1 m-0">
           <span>Paid by </span>
           <PersonLink to={membersTo} entryId={answer.paidBy.entryId} name={payerName} />
-          {answer.paidBy.past ? <span className="c-tag c-tag-plain ml-2">Past member</span> : null}
+          {answer.paidBy.past ? <span className="c-tag c-tag-plain ml-2">{say('Past member')}</span> : null}
         </p>
       ) : (
         <p className="c-s15 c-t1 m-0">{payerLine(answer, who)}</p>

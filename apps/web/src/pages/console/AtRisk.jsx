@@ -7,6 +7,7 @@ import ChoiceCards from '../../components/console/ChoiceCards';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import PickField from '../../components/console/PickField';
 import PlaceLink from '../../components/console/PlaceLink';
+import { heldPress } from '../../components/console/floating';
 import { useConsoleOrg } from './useConsoleOrg';
 import { canRemoveMembers, orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
@@ -360,11 +361,18 @@ export default function AtRisk() {
                     ))}
                   </ul>
                 ) : null}
-                {list.people.length > shown ? (
-                  <div className="px-4 py-3 md:px-5" style={{ borderTop: '1px solid var(--line)' }}>
-                    <button type="button" className="c-btn c-btn-s w-full md:w-auto" onClick={() => setShown((was) => was + PAGE)}>
-                      {`Show ${String(Math.min(PAGE, list.people.length - shown))} more`}
-                    </button>
+                {list.people.length > PAGE ? (
+                  <div className="px-4 py-3 md:px-5 flex flex-wrap gap-3" style={{ borderTop: '1px solid var(--line)' }}>
+                    {list.people.length > shown ? (
+                      <button type="button" className="c-btn c-btn-s w-full md:w-auto" onClick={() => setShown((was) => was + PAGE)}>
+                        {`Show ${String(Math.min(PAGE, list.people.length - shown))} more`}
+                      </button>
+                    ) : null}
+                    {shown > PAGE ? (
+                      <button type="button" className="c-btn c-btn-s w-full md:w-auto" onClick={(e) => heldPress(e.currentTarget, () => setShown(PAGE))}>
+                        View fewer
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
                 {more !== null && list.people.length <= shown ? (

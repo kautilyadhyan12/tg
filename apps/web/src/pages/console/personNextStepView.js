@@ -8,6 +8,7 @@ import { MEMBER_FEE_WORDS, formatMinor } from '@app/shared';
 import { appPageOpenOn, billDays, feeForWords, feesOwed, NO_PAYMENTS_LINE, shortDay } from './memberBillsView';
 import { agreementLineParts, UNSIGNED_STOPS_LINE } from './agreementView';
 import { signedInApp, waiverInApp, whereToSignLine } from './waiverView';
+import { say } from '../../utils/ownWords';
 
 const IN_USE = new Set(['active', 'frozen', 'upcoming']);
 const earlier = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -47,7 +48,7 @@ function paymentStep(held, canBill, readOnly) {
       title: 'Payment due',
       // A day still to come is when it is due, not since when (a membership that starts later).
       detail: since === null ? m.typeName : `${since > held.today ? 'Due' : 'Since'} ${shortDay(since)} · ${m.typeName}`,
-      note: [moreLine, canBill ? null : NO_PAYMENTS_LINE].filter((x) => x !== null).join(' ') || null,
+      note: [moreLine, canBill ? null : say(NO_PAYMENTS_LINE)].filter((x) => x !== null).join(' ') || null,
       button: null,
     };
   }
@@ -68,7 +69,7 @@ function paymentStep(held, canBill, readOnly) {
 function membershipStep(held, readOnly, managesTypes) {
   if (held.memberships.some((m) => IN_USE.has(m.view.status))) return null;
   const listed = held.listed ?? null;
-  const detail = listed === null ? null : `Your member list says ${listed.word}.`;
+  const detail = listed === null ? null : say`Your member list says ${listed.word}.`;
   if (held.types.length === 0) {
     return { kind: 'membership', tone: 'warn', title: 'No membership', detail, note: managesTypes ? 'No memberships set up yet.' : 'No memberships set up yet. Ask the owner to set them up.', button: null, setUp: managesTypes && !readOnly };
   }

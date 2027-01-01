@@ -125,8 +125,9 @@ export const leadMemberGiftSchema = z.discriminatedUnion("state", [
 export type LeadMemberGift = z.infer<typeof leadMemberGiftSchema>;
 
 /** The lead's line about the member's gift, for staff. `member` is the inviting member's
- *  name, `friend` the lead's first name; `on`, what a waiting gift of money comes off. */
-export function memberGiftLine(g: LeadMemberGift, member: string, friend: string, on: MemberGiftOn = "membership"): string {
+ *  name, `friend` the lead's first name; `on`, what a waiting gift of money comes off; `person`, what the business calls one
+ *  of its people. */
+export function memberGiftLine(g: LeadMemberGift, member: string, friend: string, on: MemberGiftOn = "membership", person = "member"): string {
   const gift = `${member}'s gift for inviting ${friend} (${g.words})`;
   const products = on === "products";
   switch (g.state) {
@@ -146,12 +147,12 @@ export function memberGiftLine(g: LeadMemberGift, member: string, friend: string
         : `${gift} is waiting: ${member} is in the app but not on your list, so there is no bill to take it off. Add them to your list and it comes off their next bill.`;
     case "waiting_past":
       return products
-        ? `${gift} is waiting: ${member} is a past member. It is filled in at Sell if they come back.`
-        : `${gift} is waiting: ${member} is a past member, so there is no bill to take it off. It comes off their next bill if they come back.`;
+        ? `${gift} is waiting: ${member} is a past ${person}. It is filled in at Sell if they come back.`
+        : `${gift} is waiting: ${member} is a past ${person}, so there is no bill to take it off. It comes off their next bill if they come back.`;
     case "waiting_left":
       return products
-        ? `${gift} is waiting: ${member} is no longer a member here. It is filled in at Sell if they come back.`
-        : `${gift} is waiting: ${member} is no longer a member here. It comes off their next bill if they come back.`;
+        ? `${gift} is waiting: ${member} is no longer a ${person} here. It is filled in at Sell if they come back.`
+        : `${gift} is waiting: ${member} is no longer a ${person} here. It comes off their next bill if they come back.`;
     case "account_gone":
       return `${gift} will not be used: they have deleted their account.`;
     case "taken_back":

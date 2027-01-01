@@ -23,6 +23,7 @@ import {
 } from '@app/shared';
 import { dayWords } from './memberListView';
 import { dayOf, timeOf, wallClock, writtenDay } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 // The gym's own list on the Members screen (ROADMAP 5b-i; spec Part 3 §9.14, §11.5,
 // §11.6): what a row and a person's page say, and what a filter or a form sends. The
@@ -376,7 +377,7 @@ export function mayBeOnListWords(typedName) {
 
 /** A record the warning names: every detail that tells two people apart, in one line. */
 export function matchDetailWords(match) {
-  const parts = [match.email, match.phone, match.memberNumber === null ? null : `Member number ${match.memberNumber}`].filter(
+  const parts = [match.email, match.phone, match.memberNumber === null ? null : say`Member number ${match.memberNumber}`].filter(
     (part) => part !== null && part !== '',
   );
   return parts.length === 0 ? 'No email or phone' : parts.join(' · ');
@@ -834,7 +835,7 @@ const DETAILS = (person) => [
   ['fullName', 'Name', (r) => r.fullName || null],
   ['email', 'Email', (r) => r.email],
   ['phone', 'Phone', (r) => r.phone],
-  ['memberNumber', 'Member number', (r) => r.memberNumber],
+  ['memberNumber', say('Member number'), (r) => r.memberNumber],
   ['dateOfBirth', 'Date of birth', (r) => (r.dateOfBirth === null ? null : dayWords(r.dateOfBirth))],
   ['joinedOn', 'Join date', (r) => (r.joinedOn === null ? null : dayWords(r.joinedOn))],
   ['status', 'Status', (r) => r.status],
@@ -855,25 +856,25 @@ export function mergePreview(keep, remove, fields, person = 'member') {
   const rows = [];
   const lost = [];
   const read = Object.fromEntries(DETAILS(person).map(([key, label, get]) => [key, { label, get }]));
-  const say = (v) => v || null;
+  const given = (v) => v || null;
   for (const key of MEMBER_LIST_MERGE_KEEPS_OWN) {
     const { label, get } = read[key];
-    const own = say(get(keep));
-    const other = say(get(remove));
+    const own = given(get(keep));
+    const other = given(get(remove));
     if (own !== null) rows.push({ key, label, value: own, fromOther: false });
     if (other !== null && other !== own) {
       lost.push({
         key,
         label,
         value: other,
-        why: own === null ? `The kept profile's name, email, phone and member number are never changed by a merge.` : `The kept profile keeps its own ${label.toLowerCase()}.`,
+        why: own === null ? say(`The kept profile's name, email, phone and member number are never changed by a merge.`) : `The kept profile keeps its own ${label.toLowerCase()}.`,
       });
     }
   }
   for (const key of MEMBER_LIST_MERGE_FILLS) {
     const { label, get } = read[key];
-    const own = say(get(keep));
-    const other = say(get(remove));
+    const own = given(get(keep));
+    const other = given(get(remove));
     if (keep[key] === null && remove[key] !== null) rows.push({ key, label, value: other, fromOther: true });
     else if (own !== null) rows.push({ key, label, value: own, fromOther: false });
     if (keep[key] !== null && other !== null && other !== own) lost.push({ key, label, value: other, why: `The kept profile keeps its own ${label.toLowerCase()}.` });
@@ -952,7 +953,7 @@ export function duplicatesKeptWords(kept, total) {
 
 /** What a pair's two records share: "Same name", "Same name and phone". */
 export function pairWhyWords(pair) {
-  const what = [pair.sameName ? 'name' : null, pair.samePhone ? 'phone' : null, pair.sameMemberNumber ? 'member number' : null].filter((w) => w !== null);
+  const what = [pair.sameName ? 'name' : null, pair.samePhone ? 'phone' : null, pair.sameMemberNumber ? say('member number') : null].filter((w) => w !== null);
   if (what.length === 0) return '';
   const last = what.pop();
   return `Same ${what.length === 0 ? last : `${what.join(', ')} and ${last}`}`;
@@ -1078,7 +1079,7 @@ export function messageBoxWords(preview, kind = null) {
     not_in_app: 'Not in the app yet. Messages are read in the app.',
     switched_off: 'Switched your messages off in their app.',
     shared: "Two app accounts are on this one person's page, so we can't tell whose inbox it is. Open their page to see both.",
-    former: 'No longer a member.',
+    former: say('No longer a member.'),
     week_full: `Already had ${String(GYM_OFFERS_A_WEEK)} offers or greetings from you this week. They can get the next one from Monday.`,
     gone: 'No longer on your list.',
   };
@@ -1113,7 +1114,7 @@ export function cardAskBoxWords(preview, today = null) {
     not_in_app: "Not in the app yet, so they can't add a card there.",
     shared: "Two app accounts are on this one person's page, so we can't tell whose inbox it is. Open their page to see both.",
     asked_recently: `Already asked in the last ${String(CARD_REQUEST_AGAIN_DAYS)} days.`,
-    former: 'No longer a member.',
+    former: say('No longer a member.'),
     gone: 'No longer on your list.',
   };
   const named = (person) => {

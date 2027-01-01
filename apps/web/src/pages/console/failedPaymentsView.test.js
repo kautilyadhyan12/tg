@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_DECLINE_REASONS } from '@app/shared';
-import { canAddCard, canSeeFailedPayments, failedHeadline, needsCard, nextStep, overviewLine, rowFacts, rowWhat } from './failedPaymentsView';
+import { CARD_DECLINE_REASONS, SUPPORTED_COUNTRIES } from '@app/shared';
+import { canAddCard, canSeeFailedPayments, failedHeadline, failedNotConnected, needsCard, nextStep, overviewLine, rowFacts, rowWhat } from './failedPaymentsView';
 
 const declined = (over = {}) => ({ brand: 'VISA', last4: '0002', on: '2026-10-23', reason: 'declined', next: null, stop: 'bank', notice: { state: 'emailed', on: '2026-10-23' }, ...over });
 const row = (over = {}) => ({
@@ -10,6 +10,32 @@ const row = (over = {}) => ({
   fee: null,
   retry: { kind: 'charge' },
   ...over,
+});
+
+// Every kind of country, for whoever can open Settings and whoever cannot (33f-ii).
+describe('no Square connected, by country', () => {
+  const PLACES = { paymentsTo: '/pay', countryTo: '/country' };
+  const said = (country, places, orgType = 'gym') => failedNotConnected({ country, orgType }, places);
+  const INDIA = "Card and UPI payments for gyms in India are coming soon. Until then, record the payments you take at the desk on each person's page.";
+
+  it.each(['US', 'CA', 'GB', 'IE', 'FR', 'ES', 'AU', 'JP'])('%s: Square is there to connect', (country) => {
+    expect(said(country, PLACES)).toEqual({ line: "Cards on file are charged through Square. Connect Square to charge your members' saved cards.", button: { label: 'Connect Square', to: '/pay' } });
+    expect(said(country, {})).toEqual({ line: 'Cards on file are charged through Square. The owner can connect Square in Settings.', button: null });
+  });
+
+  it('India: coming soon, for the owner and for staff, and no button to Square', () => {
+    expect(said('IN', PLACES)).toEqual({ line: INDIA, button: null });
+    expect(said('IN', {})).toEqual({ line: INDIA, button: null });
+  });
+
+  it.each([[null], [undefined], ['DE']])('no country a business can be in (%s): the button to choose one, or who can', (country) => {
+    expect(said(country, PLACES)).toEqual({ line: 'Choose your country first. The card payments you can take depend on where you are.', button: { label: 'Choose your country', to: '/country' } });
+    expect(said(country, {})).toEqual({ line: 'The card payments you can take depend on where you are. The owner can choose your country in Settings.', button: null });
+  });
+
+  it('every country a business can be in has a line, and Square is named only where it can be connected', () => {
+    for (const country of SUPPORTED_COUNTRIES) expect(said(country, PLACES).line.includes('Square'), country).toBe(country !== 'IN');
+  });
 });
 
 describe('Failed payments, in words', () => {

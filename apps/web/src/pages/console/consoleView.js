@@ -8,6 +8,7 @@
 // code printed as usable when the join path will turn it away.
 import { ROLE_PRIVILEGES, SUPPORTED_COUNTRIES, isServedCountry, normaliseIndianMobile, orgWords } from '@app/shared';
 import { dayOf } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 /** Region names from the browser's own database rather than a table typed here.
  *  A hand-written name table is a second place to be wrong about a country's
@@ -338,7 +339,7 @@ export function trainsHereChoices(orgType) {
       {
         value: true,
         label: 'Yes, I train here too',
-        hint: `You get the member app on your phone. You count towards your plan's ${words.person} limit.`,
+        hint: say`You get the member app on your phone. You count towards your plan's ${words.person} limit.`,
       },
       {
         value: false,

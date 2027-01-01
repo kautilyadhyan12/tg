@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -91,8 +92,10 @@ import {
 import { personNextStep } from './personNextStepView';
 import { usePageOver } from '../../components/console/pageOver';
 import { isSigning } from '../../components/console/signing';
-import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
+import { MiddleBox, Question, SidePanel } from '../../components/console/ConsoleBoxes';
+import { useLeaveGuard } from './useLeaveGuard';
 import { avatarClass } from './personTone';
+import { say } from '../../utils/ownWords';
 
 // One person on the gym's own list (ROADMAP 5b-i, 5b-v-c; spec Part 3 §18.7): everything
 // kept about them, the one button their state calls for, and under More, Remove (One
@@ -447,6 +450,14 @@ function WaiverLine({ member, desk, timeZone }) {
   );
 }
 
+/** While a note is typed and not saved, a link to another page, a search result and Sign out are asked about too. */
+function LinksAsk({ onAsk }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useLeaveGuard(true, (to) => onAsk(typeof to === 'function' ? to : () => navigate(to)), pathname, true);
+  return null;
+}
+
 /** `addType`: with `addMembership`, the line Add membership picks (a lead's ask, Q1), if the business still sells it.
  *  `startNote`: what was done before the page opened, said at its top. */
 export default function MemberListPerson({
@@ -655,6 +666,16 @@ export default function MemberListPerson({
   useEffect(() => {
     closeNow.current = onClose;
   });
+  // A note typed and not saved: every way off the page asks first (33f-ii).
+  const [noteTyped, setNoteTyped] = useState(false);
+  /** What leaving does, while the question is open. */
+  const [leaving, setLeaving] = useState(null);
+  const leavePage = (go) => (noteTyped ? setLeaving({ go }) : go());
+  const leaveNow = useRef({ typed: noteTyped, leave: leavePage });
+  useEffect(() => {
+    leaveNow.current = { typed: noteTyped, leave: leavePage };
+  });
+  const routed = useInRouterContext();
   // Add member is a panel from the right over the page it was pressed on; a person's page takes
   // the page's place. Where the page under it was scrolled to, for when it shows again.
   const overNow = inShell && id !== null;
@@ -686,9 +707,10 @@ export default function MemberListPerson({
         const panel = panelClose.current;
         const typing = panel !== null && panel.unsaved;
         // A member signing on this screen: the page stays under what they sign.
-        if (typing || isSigning()) {
+        if (typing || isSigning() || leaveNow.current.typed) {
           window.history.pushState({ ...(window.history.state ?? {}), personPage: mark, personScroll: leftAt }, '');
           if (typing) panel.close();
+          else if (!isSigning()) leaveNow.current.leave(() => closeNow.current());
           return;
         }
         backed = true;
@@ -717,7 +739,15 @@ export default function MemberListPerson({
   // After the step above, which reads what had the focus before the page took it.
   useEffect(() => {
     if (!overNow) return undefined;
-    const shut = openOver.current?.();
+    const shut = openOver.current?.(() => {
+      // A member signing on this screen: the page stays under what they sign.
+      if (isSigning()) return;
+      // Something typed in Edit is asked about first.
+      const panel = panelClose.current;
+      const go = () => leaveNow.current.leave(() => closeNow.current());
+      if (panel === null) go();
+      else panel.leave(go);
+    });
     window.scrollTo?.(0, 0);
     dialogRef.current?.focus({ preventScroll: true });
     return () => {
@@ -940,7 +970,7 @@ export default function MemberListPerson({
       // Only while the panel still has that person open: staff may have moved on meanwhile.
       const stillThere = wanted.current === res.data.entry.entryId;
       if (stillThere && res.data.outcome === 'added' && input.memberNumber === undefined && offered !== null && givenNumber !== null && givenNumber !== offered) {
-        setNotice((said) => `${said} Their member number is ${givenNumber}, as ${offered} was given to someone else a moment ago.`);
+        setNotice((said) => say`${said} Their member number is ${givenNumber}, as ${offered} was given to someone else a moment ago.`);
       }
     } catch (err) {
       if (wanted.current !== null) return;
@@ -1215,9 +1245,9 @@ export default function MemberListPerson({
     const hint = !numberBox
       ? null
       : offered !== null && form.memberNumber === offered
-        ? 'Your next member number. You can type a different one.'
+        ? say('Your next member number. You can type a different one.')
         : offered !== null && form.memberNumber.trim() === ''
-          ? 'Left empty, they are given your next member number.'
+          ? say('Left empty, they are given your next member number.')
           : null;
     const filled = hint !== null;
     const hintId = `${titleId}-${f.key}-hint`;
@@ -1323,7 +1353,7 @@ export default function MemberListPerson({
       <div className="rounded-[12px] p-3 flex items-start gap-3" style={{ background: 'var(--warn-bg)' }} data-testid="lead-found">
         <UserCheck aria-hidden="true" className="w-5 h-5 shrink-0" style={{ color: 'var(--warn)' }} />
         <div className="flex-1 min-w-0 flex flex-col gap-2">
-          <p className="c-s14 c-w6 c-t1 m-0">{leadMatchLine(leadFound)}</p>
+          <p className="c-s14 c-w6 c-t1 m-0">{leadMatchLine(leadFound, say('member'))}</p>
           {!leadFound.sameName ? (
             <TickLine checked={leadSame} onChange={setLeadSame}>{`This is ${leadFound.fullName}: mark them Joined in Leads`}</TickLine>
           ) : null}
@@ -1393,8 +1423,9 @@ export default function MemberListPerson({
 
   // Add member asks who the person is, then their membership, then the rest (23a-ii). Edit
   // keeps the order it had, less the boxes a person's memberships answer.
-  const who = id === null ? TEXT_FIELDS.filter((f) => WHO_FIELDS.includes(f.key)) : TEXT_FIELDS;
-  const rest = id === null ? TEXT_FIELDS.filter((f) => !WHO_FIELDS.includes(f.key)) : [];
+  const texts = TEXT_FIELDS.map((f) => ({ ...f, label: say(f.label) }));
+  const who = id === null ? texts.filter((f) => WHO_FIELDS.includes(f.key)) : texts;
+  const rest = id === null ? texts.filter((f) => !WHO_FIELDS.includes(f.key)) : [];
   const days = id === null || appAnswers(shown) ? DAY_FIELDS.filter((f) => f.key !== 'endsOn') : DAY_FIELDS;
 
   const renderForm = () => (
@@ -1547,13 +1578,13 @@ export default function MemberListPerson({
     const extra = p.extra.filter((x) => x.value !== '');
     // Nor is a note that one of those words was changed by hand: picking a membership in
     // Add member writes the type's name as the list's Membership word.
-    const byHand = handEditedWords({ ...p, handEdited: p.handEdited.filter((k) => !answered.includes(k)) }, fields, FIELD_LABELS);
+    const byHand = handEditedWords({ ...p, handEdited: p.handEdited.filter((k) => !answered.includes(k)) }, fields, { ...FIELD_LABELS, memberNumber: say(FIELD_LABELS.memberNumber) });
     return (
       <div className="flex flex-col gap-4">
         {action === 'under_age' ? (
           <div className="flex flex-col gap-1">
             <p className="c-s14 c-t2 m-0" data-testid="under-age-note">
-              {memberInviteUnderAgeWords(inviteAge)}
+              {say(memberInviteUnderAgeWords(inviteAge))}
             </p>
             <p className="c-s14 c-t1 m-0" data-testid="under-age-when">
               {underAgeWhen(p.dateOfBirth, inviteAge)}
@@ -1580,16 +1611,16 @@ export default function MemberListPerson({
         <Section title="Contact details">
           {contact.length === 0 ? <Fact label="Email or phone" value="None" /> : null}
           {contact.map(([k, v]) => (
-            <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} under />
+            <Fact key={k} label={say(FIELD_LABELS[k])} value={v} edited={edited.has(k)} under />
           ))}
         </Section>
-        <MemberNotes key={`notes-${p.entryId}`} gymId={gymId} entryId={p.entryId} name={p.fullName} readOnly={readOnly} timeZone={gym?.timezone ?? null} />
+        <MemberNotes key={`notes-${p.entryId}`} gymId={gymId} entryId={p.entryId} name={p.fullName} readOnly={readOnly} timeZone={gym?.timezone ?? null} onTyping={setNoteTyped} />
         {membership.length > 0 ? (
           // What the gym's own list says about them, in its words; the box above is what
           // they hold from the price list (17a-ii).
           <Section title="Details">
             {membership.map(([k, v]) => (
-              <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} />
+              <Fact key={k} label={say(FIELD_LABELS[k])} value={v} edited={edited.has(k)} />
             ))}
           </Section>
         ) : null}
@@ -1870,7 +1901,7 @@ export default function MemberListPerson({
     const blocked = endsFor.length > 0 && !mayEndApp;
     return (
       <Ask testId="confirm-delete" question={`Delete ${name} permanently?`}>
-        <p className="c-s14 c-t2 m-0">{DELETE_WHAT_HAPPENS}</p>
+        <p className="c-s14 c-t2 m-0">{say(DELETE_WHAT_HAPPENS)}</p>
         {app.ends !== null ? (
           <p className="c-s14 c-t2 m-0" data-testid="delete-app">
             {app.ends}
@@ -2016,7 +2047,7 @@ export default function MemberListPerson({
                   <span className="block c-s15 c-w5 c-t1">{r.fullName || 'No name'}</span>
                   <span className="block c-s14 c-t3 truncate">
                     {contactWords(r)}
-                    {r.formerAt !== null ? ' · past member' : ''}
+                    {r.formerAt !== null ? say(' · past member') : ''}
                     {picking === r.entryId ? ' · opening…' : ''}
                   </span>
                 </button>
@@ -2046,9 +2077,10 @@ export default function MemberListPerson({
                     type="button"
                     onClick={() => {
                       const next = refusal.openId;
-                      // A typed change is asked about first, as at every other way out of the panel.
-                      if (panelClose.current === null) openRecord(next);
-                      else panelClose.current.leave(() => openRecord(next));
+                      // A typed change or note is asked about first, as at every other way out.
+                      const go = () => leavePage(() => openRecord(next));
+                      if (panelClose.current === null) go();
+                      else panelClose.current.leave(go);
                     }}
                     className={PLAIN}
                   >
@@ -2190,9 +2222,24 @@ export default function MemberListPerson({
       className={inShell ? 'c-person outline-none' : 'c-person c-page-over fixed inset-0 z-50 overflow-y-auto outline-none'}
       data-testid="member-person"
     >
+      {routed && noteTyped ? <LinksAsk onAsk={(go) => setLeaving({ go })} /> : null}
+      {leaving !== null ? (
+        <Question
+          title={`Leave ${title}'s page?`}
+          confirmLabel="Leave without saving"
+          cancelLabel="Stay here"
+          onConfirm={() => {
+            setLeaving(null);
+            leaving.go();
+          }}
+          onCancel={() => setLeaving(null)}
+        >
+          <p className="m-0">The note you typed isn&apos;t saved. If you leave now, it will be lost.</p>
+        </Question>
+      ) : null}
       <div className="c-person-in">
         {inShell ? (
-          <button type="button" onClick={onClose} className="c-person-back" data-testid="person-back">
+          <button type="button" onClick={() => leavePage(onClose)} className="c-person-back" data-testid="person-back">
             <ArrowLeft aria-hidden="true" className="w-4 h-4" />
             {over?.label ?? 'Back'}
           </button>
@@ -2226,7 +2273,7 @@ export default function MemberListPerson({
             </div>
             {viewing ? renderButtons(shown, inviteNow, step?.button != null) : null}
             {inShell ? null : (
-              <button type="button" aria-label="Close" onClick={onClose} className="c-icon-btn flex-shrink-0">
+              <button type="button" aria-label="Close" onClick={() => leavePage(onClose)} className="c-icon-btn flex-shrink-0">
                 <X aria-hidden="true" className="w-5 h-5" />
               </button>
             )}

@@ -6,6 +6,7 @@ import { Names } from './MemberListRemove';
 import { Refusal } from './MemberListTags';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import { cardAskBoxWords, cardAskDoneLine, selectedWords } from './memberListPeople';
+import { say } from '../../utils/ownWords';
 
 // ASK TO ADD CARD (ROADMAP 18d-vii). One box, as Send message's: it names who will be asked to add
 // their card in the app and who won't, with the reason in one line each. Only its button asks, as
@@ -34,7 +35,7 @@ export default function MemberListCardAsk({ gymId, selection, picked, today = nu
         if (!live) return;
         const fresh = selectionChanged(err);
         if (fresh !== null) {
-          setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+          setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
           onSelectionChanged(fresh);
           return;
         }
@@ -60,7 +61,7 @@ export default function MemberListCardAsk({ gymId, selection, picked, today = nu
       const fresh = selectionChanged(err);
       const box = cardRequestPeopleChanged(err);
       if (fresh !== null) {
-        setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+        setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
         onSelectionChanged(fresh);
       } else if (box !== null) {
         setPreview(box);

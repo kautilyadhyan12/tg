@@ -27,6 +27,7 @@ import {
 } from './leaderboardStaffView';
 import EmptyPage from '../../components/console/EmptyPage';
 import PickList from '../../components/console/PickList';
+import ViewAll from '../../components/console/ViewAll';
 
 // The gym's leaderboard, for staff (ROADMAP 19a-iii; spec Part 3 §15.5): everyone with a
 // number by full name, the people members do not see marked with the reason; a person's
@@ -416,11 +417,14 @@ export default function Leaderboard() {
                       );
                     })}
                   </ul>
-                  {many && !all ? (
-                    <button type="button" onClick={() => setAllFor(key)} className="c-btn c-btn-link c-lb-all c-touch mx-4 md:mx-5 my-2">
-                      {`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
-                    </button>
-                  ) : null}
+                  <ViewAll
+                    all={all}
+                    onChange={(next) => setAllFor(next ? key : null)}
+                    count={board.rows.length}
+                    first={ROWS_FIRST}
+                    label={`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
+                    className="c-btn c-btn-link c-lb-all c-touch mx-4 md:mx-5 my-2"
+                  />
                 </section>
               )}
 

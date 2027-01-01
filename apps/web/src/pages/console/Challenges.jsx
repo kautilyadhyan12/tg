@@ -86,6 +86,7 @@ import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import EmptyPage from '../../components/console/EmptyPage';
 import PickField from '../../components/console/PickField';
 import PickList from '../../components/console/PickList';
+import ViewAll from '../../components/console/ViewAll';
 import { intoView } from '../../components/console/intoView';
 
 // The gym's Challenges, for staff (ROADMAP 19d-i; spec Part 3 §15.6): set one up, change
@@ -739,10 +740,15 @@ function ChallengeBoard({ gymId, challenge, timezone, clockFormat, words, canTyp
           })}
         </ol>
       )}
-      {!allShown && board.rows.length > BOARD_FIRST ? (
-        <button type="button" onClick={() => setAllOn(board.page)} className="c-btn c-btn-link c-touch self-start">
-          {`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
-        </button>
+      {!editing ? (
+        <ViewAll
+          all={allShown}
+          onChange={(all) => setAllOn(all ? board.page : null)}
+          count={board.rows.length}
+          first={BOARD_FIRST}
+          label={`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
+          className="c-btn c-btn-link c-touch self-start"
+        />
       ) : null}
       {/* Typing or picking, the buttons go to the end of the page (`barSlot`), where they stay at the
           foot of the window wherever on the page staff have scrolled to. */}
@@ -1339,11 +1345,14 @@ export default function Challenges() {
                     list.pastTotal > list.past.length ? ` Showing the newest ${list.past.length}. Older challenges can't be shown here yet.` : ''
                   }`}</p>
                   <ul className="flex flex-col gap-2.5">{(allPast ? list.past : list.past.slice(0, PAST_FIRST)).map(row)}</ul>
-                  {!allPast && list.past.length > PAST_FIRST ? (
-                    <button type="button" onClick={() => setAllPast(true)} className="c-btn c-btn-link c-touch self-start">
-                      {`View all ${list.past.length} past challenges`}
-                    </button>
-                  ) : null}
+                  <ViewAll
+                    all={allPast}
+                    onChange={setAllPast}
+                    count={list.past.length}
+                    first={PAST_FIRST}
+                    label={`View all ${String(list.past.length)} past challenges`}
+                    className="c-btn c-btn-link c-touch self-start"
+                  />
                 </>
               ) : null}
             </section>

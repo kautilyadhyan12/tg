@@ -736,6 +736,9 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
     expect(board.getAllByTestId('challenge-row')).toHaveLength(100);
     expect(board.getByText('Showing 1–100 of 125')).toBeTruthy();
+    fireEvent.click(board.getByRole('button', { name: 'View fewer' }));
+    expect(board.getAllByTestId('challenge-row')).toHaveLength(10);
+    fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'a', 2));
     await waitFor(() => expect(board.getAllByTestId('challenge-row')).toHaveLength(10));
@@ -753,6 +756,8 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     fireEvent.click(section.getByRole('button', { name: 'View all 50 past challenges' }));
     expect(section.getAllByTestId('challenge')).toHaveLength(50);
     expect(section.queryByRole('button', { name: /^View all/ })).toBeNull();
+    fireEvent.click(section.getByRole('button', { name: 'View fewer' }));
+    expect(section.getAllByTestId('challenge')).toHaveLength(10);
   });
 
   it('Save and Cancel are in the bar at the foot; Cancel asks first only after a change, and nothing is sent', async () => {

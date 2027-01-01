@@ -1094,5 +1094,9 @@ describe('a busy day on the Calendar (V8)', () => {
     fireEvent.click(all);
     expect(screen.getAllByRole('button', { name: /^Spin on Thu 24 Sep/ }).filter((c) => c.classList.contains('c-week-later'))).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'View all 12 classes' })).toBeNull();
+    // What opens closes again, in the same place (33f-ii).
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(screen.getAllByRole('button', { name: /^Spin on Thu 24 Sep/ }).filter((c) => c.classList.contains('c-week-later'))).toHaveLength(7);
+    expect(screen.getByRole('button', { name: 'View all 12 classes' })).toBeTruthy();
   });
 });

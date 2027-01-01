@@ -9,6 +9,7 @@ import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { intoView } from '../../components/console/intoView';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import PickList from '../../components/console/PickList';
+import ViewAll from '../../components/console/ViewAll';
 import { bookingsAsked, endingMark } from './bookingsEndView';
 import { sessionsAsked } from './trainerSessionsView';
 import { RunFields, StartTimePick } from './ClassFields';
@@ -631,11 +632,14 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
                       </button>
                     );
                   })}
-                  {column.sessions.length > DAY_FIRST && !allOfDay ? (
-                    <button type="button" onClick={() => setDaysAll([...daysAll, column.date])} className="c-btn c-btn-link c-week-all self-start">
-                      View all {column.sessions.length} classes
-                    </button>
-                  ) : null}
+                  <ViewAll
+                    all={allOfDay}
+                    onChange={(all) => setDaysAll(all ? [...daysAll, column.date] : daysAll.filter((date) => date !== column.date))}
+                    count={column.sessions.length}
+                    first={DAY_FIRST}
+                    label={`View all ${String(column.sessions.length)} classes`}
+                    className="c-btn c-btn-link c-week-all self-start"
+                  />
                 </div>
               );
             })}

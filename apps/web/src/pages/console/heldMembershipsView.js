@@ -29,6 +29,7 @@ import {
 import { dayHeading } from './classesView';
 import { clockLabel } from './hoursView';
 import { dayWords } from './memberListView';
+import { say } from '../../utils/ownWords';
 
 const TONES = { upcoming: 'plain', active: 'green', frozen: 'blue', ended: 'plain', cancelled: 'plain' };
 
@@ -98,7 +99,7 @@ export function listedRow(listed, name, managesTypes = true) {
     return {
       title: listed.word,
       tag: 'Not set up',
-      from: withDay('From your member list'),
+      from: withDay(say('From your member list')),
       note: managesTypes
         ? `This membership is not on your price list. Set it up in Memberships, and ${name} gets it.`
         : `This membership is not on your price list. Once the owner sets it up, ${name} gets it.`,
@@ -109,7 +110,7 @@ export function listedRow(listed, name, managesTypes = true) {
   return {
     title: listed.type.name,
     tag: 'Not added',
-    from: withDay(listed.ownName ? 'From your member list' : `Your member list says “${listed.word}”`),
+    from: withDay(listed.ownName ? say('From your member list') : say`Your member list says “${listed.word}”`),
     note: managesTypes
       ? `${who} doesn't have it here yet. Add it with Add membership, or go to Memberships to give it to everyone on your list who is missing it.`
       : `${who} doesn't have it here yet. Add it with Add membership.`,

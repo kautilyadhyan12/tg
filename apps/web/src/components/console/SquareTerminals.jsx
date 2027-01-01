@@ -25,6 +25,7 @@ import { AskSheet, OpenUnder } from './ConsoleBoxes';
 import { intoView } from './intoView';
 import ScreenWords from './ScreenWords';
 import { useSettingsShown } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // SQUARE TERMINALS (ROADMAP 18d-ii-b-i; the third look, V11-b), in the connected Payments section.
 // Square's own way, and GymMaster's: the owner presses Pair a Terminal, enters the code on the
@@ -192,7 +193,7 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
   const heading = (
     <div className="c-stack-xs">
       <h3 className="c-h3">Square Terminals</h3>
-      <ScreenWords text={TERMINALS_HOW} className="block c-s14 c-t2" />
+      <ScreenWords text={say(TERMINALS_HOW)} className="block c-s14 c-t2" />
     </div>
   );
   const doneAndError = (

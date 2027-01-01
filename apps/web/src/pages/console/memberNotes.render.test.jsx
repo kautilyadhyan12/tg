@@ -131,6 +131,27 @@ describe("a person's notes and tags", () => {
     expect(orgService.addMemberNote.mock.calls[2][2].requestKey).not.toBe(first[2].requestKey);
   });
 
+  it('says while the note box holds words not saved, so the page can ask before it is left (33f-ii)', async () => {
+    orgService.getMemberNotes.mockResolvedValue(answer());
+    orgService.addMemberNote.mockRejectedValueOnce(new Error('the answer was lost')).mockResolvedValue(answer({ notes: [noteOf(1, 'Prefers mornings')] }));
+    const onTyping = vi.fn();
+    draw({ onTyping });
+    const box = await screen.findByLabelText('Add a note about Ada Lovelace');
+    expect(onTyping).toHaveBeenLastCalledWith(false);
+    fireEvent.change(box, { target: { value: '   ' } });
+    expect(onTyping).toHaveBeenLastCalledWith(false);
+    fireEvent.change(box, { target: { value: 'Prefers mornings' } });
+    expect(onTyping).toHaveBeenLastCalledWith(true);
+    // Refused: still typed, still not saved.
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await screen.findByRole('alert');
+    expect(onTyping).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await screen.findByTestId('member-note');
+    // Told just after the saved note is drawn.
+    await waitFor(() => expect(onTyping).toHaveBeenLastCalledWith(false));
+  });
+
   it('words changed after a save that failed are a new press, so the server never answers with the old words', async () => {
     orgService.getMemberNotes.mockResolvedValue(answer());
     orgService.addMemberNote.mockRejectedValueOnce(new Error('the answer was lost')).mockResolvedValue(answer({ notes: [noteOf(1, 'Prefers evenings')] }));

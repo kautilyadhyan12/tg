@@ -6,6 +6,7 @@ import { Names } from './MemberListRemove';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import { selectedWords, tagBoxWords, tagDoneLine, tagHolders } from './memberListPeople';
 import { intoView } from '../../components/console/intoView';
+import { say } from '../../utils/ownWords';
 
 // TAGS ON THE MEMBERS LIST (spec Part 3 §18.13; ROADMAP 5d-ii). Two boxes, each in the
 // middle on a computer and from the bottom on a phone:
@@ -59,7 +60,7 @@ export function MemberTagsSelected({ gymId, selection, picked, gymTags, onSelect
     if (fresh !== null) {
       setTag(null);
       setPreview(null);
-      setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+      setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
       onSelectionChanged(fresh);
       return;
     }

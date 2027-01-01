@@ -878,6 +878,8 @@ describe('V9a, a busy day never stretches the page', () => {
     fireEvent.click(within(box).getByRole('button', { name: 'View all 200' }));
     expect(within(box).getAllByTestId('stopped-person').some((r) => r.className.includes('c-upd-later'))).toBe(false);
     expect(within(box).queryByRole('button', { name: 'View all 200' })).toBeNull();
+    fireEvent.click(within(box).getByRole('button', { name: 'View fewer' }));
+    expect(within(box).getAllByTestId('stopped-person').filter((r) => r.className.includes('c-upd-later'))).toHaveLength(195);
   });
 
   it('under two hundred stopped, the heading counts them all', async () => {
@@ -905,6 +907,57 @@ describe('V9a, a busy day never stretches the page', () => {
     expect(screen.getByText('Showing the 50 that have waited longest. 25 more will show as you answer these.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'View all 50 reported posts' }));
     expect(screen.getAllByTestId('reported-post')).toHaveLength(50);
+    // View fewer puts the rest out of sight, not away: what was being typed on one is kept (33f-ii).
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(screen.getAllByTestId('reported-post').filter((r) => !r.classList.contains('c-later'))).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'View all 50 reported posts' }));
+    expect(screen.getAllByTestId('reported-post').filter((r) => !r.classList.contains('c-later'))).toHaveLength(50);
+  });
+
+  it('a post kept or removed far down the open list: View fewer still shows only three, with what was said at the end of them', async () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      post: post(`r${i}`, `Reported ${i}`, { fromMember: true, authorId: 'u-w', author: { name: 'Wendy Writer', initials: 'WW' } }),
+      reports: 1,
+      allReports: 1,
+      reportsMark: 'c'.repeat(32),
+      reasons: { ...NO_REASONS, spam: 1 },
+      notes: [],
+      firstReportedAt: '2026-10-07T07:00:00.000Z',
+      lastReportedAt: '2026-10-07T08:00:00.000Z',
+    }));
+    svc.reported.mockResolvedValue({ ...reportedList(many), total: 6 });
+    svc.remove.mockResolvedValue({ removed: true });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'View all 6 reported posts' }));
+    svc.reported.mockResolvedValue({ ...reportedList(many.filter((_, i) => i !== 4)), total: 5 });
+    fireEvent.click(within(screen.getAllByTestId('reported-post')[4]).getByRole('button', { name: 'Remove post' }));
+    fireEvent.click(within(screen.getAllByTestId('reported-post')[4]).getByRole('group').querySelector('.c-btn-ds'));
+    await waitFor(() => expect(screen.getAllByTestId('reported-post')).toHaveLength(5));
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    const rows = screen.getAllByTestId('reported-post').filter((r) => !r.classList.contains('c-later'));
+    expect(rows.map((r) => r.textContent.match(/Reported \d/)[0])).toEqual(['Reported 0', 'Reported 1', 'Reported 2']);
+    expect(screen.getAllByTestId('said-here')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'View all 5 reported posts' })).toBeTruthy();
+  });
+
+  it('older posts close again: Show fewer posts leaves the newest, and Show older posts brings back what was read', async () => {
+    svc.list
+      .mockResolvedValueOnce(feed({ posts: [post('a', 'Newest', { createdAt: '2026-10-07T09:00:00.000Z' }), post('b', 'Middle', { createdAt: '2026-10-07T08:00:00.000Z' })], next: 'cursor-1' }))
+      .mockResolvedValueOnce(feed({ posts: [post('c', 'Older', { createdAt: '2026-10-07T07:00:00.000Z' })] }));
+    open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: 'Show fewer posts' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show older posts' }));
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    const inSight = () => cards().filter((card) => !card.classList.contains('c-later')).length;
+    expect(screen.queryByRole('button', { name: 'Show older posts' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer posts' }));
+    expect(inSight()).toBe(2);
+    // The button that went with its own press leaves the keyboard on the one in its place.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show older posts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show older posts' }));
+    expect(inSight()).toBe(3);
+    expect(svc.list).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -1160,6 +1213,8 @@ describe('photos to check (44e)', () => {
     expect(part().queryByRole('button', { name: /Allow|Remove|Stop/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'View all 50 photos to check' }));
     expect(screen.getAllByTestId('asked-photo')).toHaveLength(50);
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(screen.getAllByTestId('asked-photo')).toHaveLength(3);
   });
 });
 

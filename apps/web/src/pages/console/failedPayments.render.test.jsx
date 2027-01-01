@@ -458,6 +458,14 @@ describe('Failed payments', () => {
     expect(screen.queryByRole('link', { name: 'Connect Square' })).toBeNull();
   });
 
+  it("in a country with no card payments yet it says what Settings says, and never Connect Square (33f-ii)", async () => {
+    svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [], square: false }));
+    open({ ...ORG, country: 'IN', orgType: 'studio' });
+    await screen.findByText("Card and UPI payments for studios in India are coming soon. Until then, record the payments you take at the desk on each person's page.");
+    expect(screen.queryByRole('link', { name: 'Connect Square' })).toBeNull();
+    expect(document.body.textContent).not.toContain('Square');
+  });
+
   it('staff who do not record payments are told so, and the list is never asked for', async () => {
     open({ ...ORG, staffRole: 'trainer', privileges: ['members.read'] });
     await screen.findByText(`Failed payments needs "Record members' payments" and "Keep the member list and invite". Ask the owner to turn them on for you.`);

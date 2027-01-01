@@ -86,6 +86,7 @@ import { canOpenPlace, membershipStepTo } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
 import MemberListImportLeavers from './MemberListImportLeavers';
 import MemberListMissing from './MemberListMissing';
+import { say, sayReply } from '../../utils/ownWords';
 
 // Importing a member list (ROADMAP 5a; spec Part 3 §9.14): Upload, then Review. The
 // server reads, counts and applies; this box shows what matters and sends staff's
@@ -191,7 +192,7 @@ function WarningRows({ warning, gym }) {
   const unlisted = warning.rows - warning.where.length;
   return (
     <div className="flex flex-col gap-2">
-      <p>{memberListWarningWords(warning)}</p>
+      <p>{sayReply(memberListWarningWords(warning))}</p>
       <WarningPlace warning={warning} gym={gym} />
       <ul className="flex flex-col gap-1 c-t1" data-testid="warning-rows">
         {shown.map((w, i) => (
@@ -896,7 +897,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
           Works with CSV and Excel (.xlsx) files, or rows pasted from a spreadsheet.
         </p>
         <div className="flex flex-col items-start gap-2.5 -mt-2" data-testid="columns-read">
-          <p className="c-s14 c-t2 m-0">{COLUMNS_READ_WORDS}</p>
+          <p className="c-s14 c-t2 m-0">{say(COLUMNS_READ_WORDS)}</p>
           <button type="button" onClick={() => saveFile(new Blob([MEMBER_LIST_SAMPLE_CSV], { type: 'text/csv;charset=utf-8' }), 'sample-member-list.csv')} className="c-btn c-btn-s c-btn-sm">
             <Download aria-hidden="true" className="w-4 h-4" />
             Download a sample file
@@ -1284,7 +1285,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                           <div className="c-s15 c-w6 c-t1 c-ell">{columnName(c)}</div>
                           {c.neverKept === null && disbelieved(c) ? (
                             <div className="c-s13 c-w6" style={{ color: 'var(--warn)' }}>
-                              Doesn&apos;t look like {FIELD_LABELS[c.headerSays].toLowerCase()}
+                              Doesn&apos;t look like {say(FIELD_LABELS[c.headerSays]).toLowerCase()}
                             </div>
                           ) : reading !== null ? (
                             <div className="c-s13 c-t2 flex items-center gap-1.5 flex-wrap">
@@ -1312,7 +1313,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                             <PickList
                               label={`${columnName(c)} imports as`}
                               options={[
-                                ...FIELDS.map((field) => ({ value: field, label: FIELD_LABELS[field] })),
+                                ...FIELDS.map((field) => ({ value: field, label: say(FIELD_LABELS[field]) })),
                                 { value: 'extra', label: 'Keep as its own column' },
                                 { value: 'dontKeep', label: "Don't import" },
                               ]}
@@ -1359,7 +1360,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 icon={AlertTriangle}
                 tone="amber"
                 title={numbersNotGivenTitle(preview.numbers, words)}
-                sub="Your member numbers are too long to continue. Give them a number in your file."
+                sub={say('Your member numbers are too long to continue. Give them a number in your file.')}
                 testId="numbers-not-given"
               />
             ) : null}
@@ -1393,7 +1394,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                       <WarningRows warning={w} gym={gym} />
                     ) : (
                       <span className="flex flex-col gap-2">
-                        {memberListWarningWords(w)}
+                        {sayReply(memberListWarningWords(w))}
                         <WarningPlace warning={w} gym={gym} />
                       </span>
                     )
@@ -1471,7 +1472,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
         </p>
         {onShowNoCard !== null ? (
           <button type="button" onClick={onShowNoCard} className="c-btn-link c-w6 c-s14 mt-1" data-testid="ask-cards">
-            {ASK_CARDS_WORDS}
+            {say(ASK_CARDS_WORDS)}
           </button>
         ) : null}
         {steps.length > 0 ? (

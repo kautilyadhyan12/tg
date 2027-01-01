@@ -62,6 +62,7 @@ import { avatarClass } from './personTone';
 import { memberStatus } from './memberStatus';
 import LoadMore from '../../components/console/LoadMore';
 import StatusPill from '../../components/console/StatusPill';
+import { say } from '../../utils/ownWords';
 
 // The gym's own list on the Members screen (spec Part 3 §18.2–18.4; ROADMAP 5b-v-a-i),
 // drawn from `console.css` as `MembersList`, `MembersPhone` and `MembersFilter` show it:
@@ -433,7 +434,7 @@ function DuplicatesSign({ duplicates }) {
             Review
           </Link>
         </div>
-        <span className="c-s14 c-t2">Each is two profiles that share a name, a phone or a member number. Merge them, or mark them as different people.</span>
+        <span className="c-s14 c-t2">{say('Each is two profiles that share a name, a phone or a member number. Merge them, or mark them as different people.')}</span>
       </div>
     </li>
   );
@@ -491,6 +492,8 @@ export default function MemberListPanel({
   useEffect(() => {
     if (startSearch === null) return;
     setTyped(startSearch);
+    // Asked for from search while somebody's page is open: the list is under it.
+    setOpenId(undefined);
     onStartSearchTaken();
   }, [startSearch, onStartSearchTaken]);
   const [page, setPage] = useState({ loading: true, error: null, entries: [], total: 0, cursor: null });
@@ -1139,9 +1142,9 @@ export default function MemberListPanel({
             <Search aria-hidden="true" className="w-[18px] h-[18px]" />
             <input
               type="search"
-              aria-label={`Search your ${words.people} by name, email, phone or member number`}
+              aria-label={say`Search your ${words.people} by name, email, phone or member number`}
               maxLength={MEMBER_LIST_QUERY_MAX_CHARS}
-              placeholder={phone ? 'Search' : 'Search by name, email, phone or member number'}
+              placeholder={phone ? 'Search' : say('Search by name, email, phone or member number')}
               value={typed}
               onChange={(e) => {
                 setTyped(e.target.value);

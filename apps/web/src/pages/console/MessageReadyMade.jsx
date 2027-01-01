@@ -4,6 +4,7 @@ import { GYM_READY_MADE_TITLE_MAX, READY_MADE_GROUPS, READY_MADE_OWN_TITLE, read
 import { orgService, errorText } from '../../api/orgsApi';
 import { Refusal } from './MemberListTags';
 import { MESSAGE_KIND_CHOICES, MESSAGE_KIND_QUESTION, MESSAGE_KIND_WORDS } from './memberListPeople';
+import { say } from '../../utils/ownWords';
 
 /** The question for a saved message, which is not yet going to anybody. */
 const SAVED_KIND_QUESTION = 'Does everyone you send it to need to know it on the day?';
@@ -44,7 +45,7 @@ export function KindChoice({ kind, onChange, disabled = false, testId, question 
               className={`c-choice c-pick${on ? ' c-choice-on' : ''}`}
             >
               <span className={`c-s15 c-w6 ${on ? 'c-ui' : 'c-t1'}`}>{choice.label}</span>
-              <span className="c-s14 c-t2">{choice.hint}</span>
+              <span className="c-s14 c-t2">{say(choice.hint)}</span>
             </button>
           );
         })}
@@ -200,7 +201,7 @@ export default function MessageReadyMade({ gymId, list, listError, onRetry, askF
     if (askFirst) setAsking(key);
     else onPick(message);
   };
-  const app = readyMadeMessagesFor({ country: list.country, cardsInApp: list.cardsInApp });
+  const app = readyMadeMessagesFor({ country: list.country, cardsInApp: list.cardsInApp }).map((message) => ({ ...message, words: say(message.words) }));
   const busy = changing !== null || removing !== null;
   const showOwn = list.own.length > 0 || said !== null;
   const groups = [

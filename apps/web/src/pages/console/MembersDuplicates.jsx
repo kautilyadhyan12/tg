@@ -10,6 +10,7 @@ import MemberListPerson from './MemberListPerson';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly } from './billingView';
 import { contactWords, duplicatesKeptWords, duplicatesSignWords, pairWhyWords } from './memberListPeople';
+import { say } from '../../utils/ownWords';
 
 // POSSIBLE DUPLICATES (ROADMAP 5b-iv-a; RULINGS 2026-09-25, 2026-09-30): pairs of records that
 // share a name, a phone or a member number, fifty at a time. A pair opens the two side by
@@ -25,7 +26,7 @@ function Side({ person }) {
     <span className="flex flex-col gap-0.5 min-w-0">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="c-s15 c-w6 c-t1 c-ell">{person.fullName || 'No name'}</span>
-        {person.past ? <span className="c-tag c-tag-plain">Past member</span> : null}
+        {person.past ? <span className="c-tag c-tag-plain">{say('Past member')}</span> : null}
       </span>
       <span className="c-s13 c-t2 c-ell">{contactWords(person)}</span>
     </span>
@@ -153,7 +154,7 @@ export default function MembersDuplicates() {
         </Link>
         <h1 className="c-h1">Possible duplicates</h1>
         <p className="c-sub">
-          {`Each pair shares a name, a phone or a member number. Open a pair to see both side by side, then Merge them or choose Different people. Nobody is merged unless you merge them.`}
+          {say(`Each pair shares a name, a phone or a member number. Open a pair to see both side by side, then Merge them or choose Different people. Nobody is merged unless you merge them.`)}
         </p>
       </header>
 

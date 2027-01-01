@@ -69,6 +69,7 @@ import {
   voidSaleQuestion,
 } from './sellView';
 import EmptyPage from '../../components/console/EmptyPage';
+import { say } from '../../utils/ownWords';
 
 // SELL (spec Part 3 §14.3; ROADMAP 18b-i, 18b-ii-a): the desk's register. Staff pick what
 // is sold, who it is for, a discount if there is one, and how it was paid, and press once. Where
@@ -103,7 +104,7 @@ function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, 
           label="Who is buying?"
           choices={[
             { value: 'walkin', title: 'Walk-in', line: 'Not on your list' },
-            { value: 'member', title: 'A member', line: 'Find them by name' },
+            { value: 'member', title: say('A member'), line: 'Find them by name' },
           ]}
           value={who}
           onChange={setWho}
@@ -1604,7 +1605,7 @@ export default function Sell() {
               />
             ) : (
               <section className="c-card p-5 md:p-6">
-                <p className="c-s15 c-t2">{NO_SELLING_LINE}</p>
+                <p className="c-s15 c-t2">{say(NO_SELLING_LINE)}</p>
               </section>
             )}
           </div>

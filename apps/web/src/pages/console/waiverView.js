@@ -1,4 +1,5 @@
 import { WAIVER_AGREE_LABEL, WAIVER_MAX_CHARS, cleanWaiverText, waiverSaveAsks } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // The words of Settings' Waiver box (ROADMAP 3e-i), worked out from what the server sent
 // (`gymWaiverResponseSchema`) and what is typed. Pure.
@@ -53,17 +54,17 @@ export function waiverAsksLine(data, draft) {
 
 /** What the save did, said beside the button. */
 export function waiverSavedLine(after) {
-  if (after.people === 0) return 'Waiver saved. Members sign it in the app when they join, or at the front desk on your screen.';
+  if (after.people === 0) return say('Waiver saved. Members sign it in the app when they join, or at the front desk on your screen.');
   const toSign = after.people - after.signed;
-  if (toSign === 0) return `Waiver saved. ${after.people === 1 ? 'The 1 member in the app has' : `All ${after.people.toLocaleString('en')} members in the app have`} already signed it.`;
-  return `Waiver saved. ${toSign === 1 ? '1 member' : `${toSign.toLocaleString('en')} members`} in the app ${toSign === 1 ? 'is' : 'are'} now asked to sign it.`;
+  if (toSign === 0) return `Waiver saved. ${after.people === 1 ? say('The 1 member in the app has') : say`All ${after.people.toLocaleString('en')} members in the app have`} already signed it.`;
+  return `Waiver saved. ${toSign === 1 ? say('1 member') : say`${toSign.toLocaleString('en')} members`} in the app ${toSign === 1 ? 'is' : 'are'} now asked to sign it.`;
 }
 
 /** The box that asks before the waiver is stopped: who changes and who does not. */
 export function waiverStopWords() {
   return {
     question: 'Turn off this waiver?',
-    changes: 'Members will not be asked to sign it, including members already in the app.',
+    changes: say('Members will not be asked to sign it, including members already in the app.'),
     kept: 'Signed waivers are kept. You can turn it back on at any time.',
   };
 }

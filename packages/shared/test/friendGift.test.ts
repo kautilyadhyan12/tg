@@ -62,5 +62,6 @@ describe("leadMatchLine: Add member's line about the lead", () => {
     [{ ...lead, fullName: "Tara", sameName: false }, "Tara in Leads has this email or phone."],
   ])("%#", (match, line) => {
     expect(leadMatchLine(match)).toBe(line);
+    expect(leadMatchLine(match, "client")).toBe(line.replace("a member", "a client"));
   });
 });

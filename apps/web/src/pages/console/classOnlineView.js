@@ -1,4 +1,5 @@
 import { CLASS_ONLINE_LINK_BEFORE_MINUTES, classOnlineLinkSchema, gymPaymentsAvailability } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // ONLINE CLASSES ON THE CONSOLE (spec Part 3 §13.3; ROADMAP 17g): the words and the form
 // of a time slot's, and one class's, "Online class" tick and its video link. The gym
@@ -15,7 +16,7 @@ export const ONLINE_IPHONE =
 /** The line above for this business's country, or '' where it does not apply. */
 export function onlineIphoneNote(country) {
   const where = typeof country === 'string' && country !== '' ? country : null;
-  return gymPaymentsAvailability(where) === 'square' ? ONLINE_IPHONE : '';
+  return gymPaymentsAvailability(where) === 'square' ? say(ONLINE_IPHONE) : '';
 }
 
 /** Under the link box. */

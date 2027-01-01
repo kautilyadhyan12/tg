@@ -466,7 +466,8 @@ export function AskSheet({ title, sub = null, testId, onClose, footer, busy = fa
 /** 3. In the middle: a question before a change to people or money (cancel, remove, give
  *  money back). `children` names who changes and what happens. The answer that takes
  *  something away is solid red, the only place solid red is used; Escape, pressing outside
- *  and the cancel answer change nothing. */
+ *  and the cancel answer change nothing. `other` is a third answer that is neither, such as Save before leaving
+ *  (`{ label, onPress, disabled }`): the main button, beside the other two. */
 export function Question({
   title,
   confirmLabel,
@@ -476,6 +477,7 @@ export function Question({
   busy = false,
   danger = true,
   error = null,
+  other = null,
   children,
 }) {
   const boxRef = useRef(null);
@@ -519,6 +521,11 @@ export function Question({
           <button type="button" onClick={cancel} disabled={busy} className="c-btn c-btn-lg c-btn-s" data-autofocus>
             {cancelLabel}
           </button>
+          {other === null ? null : (
+            <button type="button" onClick={other.onPress} disabled={busy || other.disabled === true} className="c-btn c-btn-lg c-btn-p">
+              {other.label}
+            </button>
+          )}
         </div>
       </div>
     </>

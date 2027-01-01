@@ -27,6 +27,7 @@ import { addVisitWindow } from './leaderboardStaffView';
 import { initialsOf } from './memberListPeople';
 import { msToGymMidnight, useLiveNews } from './liveNews';
 import { avatarClass } from './personTone';
+import { say } from '../../utils/ownWords';
 
 const SEARCH_WAIT_MS = 250;
 /** Today's check-ins listed on a tablet or a phone before View all. */
@@ -237,7 +238,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
                 setAdding(null);
               }}
               // A list person's email is searched only for staff who keep the list.
-              placeholder={keepsList ? 'Name, member number or email' : 'Name or member number'}
+              placeholder={keepsList ? say('Name, member number or email') : say('Name or member number')}
               maxLength={100}
               className="c-input"
             />

@@ -69,6 +69,8 @@ export interface AppWordInput {
   timeZone: string;
   /** The app's age for the business's country (14e-ii, `businessAppAge`): nobody younger is invited. */
   inviteAge: number;
+  /** What the business calls one of its people: "member" or "client". */
+  person: string;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -91,7 +93,7 @@ function fullPlanLine(first: string, since: string, input: AppWordInput): string
     const free = cap - used;
     return `${when} Your plan has room for ${String(free)} more now, so ask ${first} to try again.`;
   }
-  return `${when} It's still full: upgrade your plan or remove a member who has left, then ask ${first} to try again.`;
+  return `${when} It's still full: upgrade your plan or remove a ${input.person} who has left, then ask ${first} to try again.`;
 }
 
 const firstName = (fullName: string): string => fullName.trim().split(/\s+/)[0] || "this person";
@@ -184,7 +186,7 @@ export function appReason(input: AppWordInput): AppReason {
   // 1 and 1b: this record reaches someone in the app.
   if (input.inApp.length > 0) {
     if (input.former) {
-      return view("in_app", "amber", `${first} is a past member but still uses the app. Remove them if they've left.`, "amber");
+      return view("in_app", "amber", `${first} is a past ${input.person} but still uses the app. Remove them if they've left.`, "amber");
     }
     if (input.inApp.length > 1) {
       return view("in_app", "green", `${names(input.inApp.map((p) => p.name))} use the app with these details.`, "amber");

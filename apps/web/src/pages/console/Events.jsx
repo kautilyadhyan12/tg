@@ -11,6 +11,8 @@ import { intoView } from '../../components/console/intoView';
 import { eventIsOn, eventWhen } from '../../components/gym/eventsView';
 import CountInput from '../../components/console/CountInput';
 import TickLine from '../../components/console/TickLine';
+import ViewAll from '../../components/console/ViewAll';
+import { rowsShown } from '../../components/console/rowsShown';
 import { DateField, Field } from './ClassFields';
 import {
   EVENT_LIMITS,
@@ -369,9 +371,10 @@ function EventCard({ gymId, event, words, today, clockFormat, past, readAt, read
 /** A list of events, the first few until View all. `said`: what the last press did, on one of them or at the
  *  place of one that has gone. */
 function EventList({ events, said, cardProps, label }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(null);
   const where = saidPlace(said, events.map((e) => e.id));
-  const rows = all ? events : events.slice(0, Math.max(EVENTS_FIRST, where.at + 1));
+  const shown = rowsShown(all, EVENTS_FIRST, where.at);
+  const rows = events.slice(0, shown);
   const note = (key) => (
     <li key={key} className="list-none">
       <SaidHere said={said} />
@@ -386,11 +389,15 @@ function EventList({ events, said, cardProps, label }) {
         ])}
         {where.at !== -1 && where.at >= rows.length ? note('said-end') : null}
       </ul>
-      {!all && events.length > rows.length ? (
-        <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-s self-start">
-          {`View all ${events.length.toLocaleString('en-GB')} ${label}`}
-        </button>
-      ) : null}
+      <ViewAll
+        all={all}
+        onChange={setAll}
+        count={events.length}
+        first={EVENTS_FIRST}
+        shown={shown}
+        label={`View all ${events.length.toLocaleString('en-GB')} ${label}`}
+        className="c-btn c-btn-s self-start"
+      />
     </>
   );
 }

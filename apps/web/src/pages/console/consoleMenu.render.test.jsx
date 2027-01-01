@@ -12,8 +12,10 @@
 // the phone's tabs plus More must each hold exactly those pages.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within, cleanup, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
+import { usePageOver } from '../../components/console/pageOver';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -178,6 +180,43 @@ describe('the gym box at the top of the menu', () => {
     expect(within(screen.getByTestId('menu-top')).getByText('Business console')).toBeTruthy();
     expect(within(screen.getByTestId('console-topbar')).getByText('Business console')).toBeTruthy();
     expect(screen.queryByText('Iron House')).toBeNull();
+  });
+});
+
+// On a person's page the menu's "Members & staff" did nothing: its address is the page's own (33f-ii).
+describe("the menu's line of the page a person's page is open over", () => {
+  const closed = vi.fn();
+  function Person() {
+    const { open } = usePageOver();
+    const opened = useRef(open);
+    useEffect(() => opened.current(closed), []);
+    return <p>A person&apos;s page</p>;
+  }
+  const At = () => <p data-testid="at">{useLocation().pathname}</p>;
+  const draw = async () => {
+    closed.mockClear();
+    orgService.getMine.mockResolvedValue({ data: { orgs: [gym('owner', [...ROLE_PRIVILEGES.owner])] } });
+    render(
+      <MemoryRouter initialEntries={[`${BASE}/members?view=app`]}>
+        <Routes>
+          <Route path="/console/:orgSlug/*" element={<ConsoleLayout><Person /><At /></ConsoleLayout>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await within(screen.getByTestId('console-rail')).findByText('Iron House');
+  };
+
+  it.each(['console-rail', 'console-tabbar'])('%s: it closes the person’s page; another line goes to its own page', async (menu) => {
+    await draw();
+    const line = (to) => [...screen.getByTestId(menu).querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === `${BASE}${to}`);
+    fireEvent.click(line('/members'), { ctrlKey: true });
+    expect(closed).not.toHaveBeenCalled();
+    fireEvent.click(line('/members'));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('at').textContent).toBe(`${BASE}/members`);
+    fireEvent.click(line('/attendance'));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('at').textContent).toBe(`${BASE}/attendance`);
   });
 });
 
