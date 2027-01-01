@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   consoleOrgsSnapshot,
   ensureConsoleOrgs,
@@ -68,16 +68,24 @@ export function useConsoleOrg(orgSlug) {
  *  console's front door, so the answer it fetches is the one the gym screen the
  *  owner taps next is about to want. `manageableOrgs` is applied here rather
  *  than in the store — the store keeps what the server said, and each reader
- *  asks its own question of it. */
-export function useConsoleOrgs() {
+ *  asks its own question of it.
+ *
+ *  `askAgain`: for somebody who has just signed in (33g). A front desk's page can stay
+ *  open for days, and the answer kept from their last visit may name a business they have
+ *  left since; it is not theirs to open until the server says so again. */
+export function useConsoleOrgs({ askAgain = false } = {}) {
   const snapshot = useSyncExternalStore(subscribeConsoleOrgs, consoleOrgsSnapshot);
+  const [keptBefore] = useState(() => (askAgain ? consoleOrgsSnapshot() : null));
 
   // On mount only — see `useConsoleOrg` above for why the status must not be a
   // dependency here.
+  const [again] = useState(askAgain);
   useEffect(() => {
-    ensureConsoleOrgs();
-  }, []);
+    if (again) refreshConsoleOrgs();
+    else ensureConsoleOrgs();
+  }, [again]);
 
+  if (snapshot === keptBefore) return { loading: true, error: null, orgs: [], reload };
   return {
     loading: snapshot.status === 'idle' || snapshot.status === 'loading',
     error: snapshot.status === 'failed' ? snapshot.error : null,

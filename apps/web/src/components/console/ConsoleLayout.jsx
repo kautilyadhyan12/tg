@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
-import { Bell, Search, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
+import { Bell, Search, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound } from 'lucide-react';
 import AskName from './AskName';
 import ConsoleBanner from './ConsoleBanner';
 import { BusinessTermsLine } from './BusinessTerms';
@@ -25,6 +25,7 @@ import MenuCount from './MenuCount';
 import RailMore from './RailMore';
 import RailTip from './RailTip';
 import SetupTag from './SetupTag';
+import { SwitchPersonAsk, SwitchPersonButton, SwitchPersonPress } from './SwitchPerson';
 import { usePaymentSetup } from '../../pages/console/usePaymentSetup';
 import SearchField from './ConsoleSearch';
 import { opensSearch, pageNote, searchCatalogue, searchKeysLabel } from '../../pages/console/searchPlaces';
@@ -174,17 +175,6 @@ function RailGroup({ group, folded, onToggle, dot, orgType, slim, onPress }) {
   );
 }
 
-/** Switch person (Kd, 2026-12-04): signs this person out of this computer only and opens the sign-in page for
- *  the next one, with Shared computer ticked. */
-function SwitchPersonButton({ onPress, busy, className }) {
-  return (
-    <button type="button" className={className} onClick={onPress} disabled={busy} title="Switch person" data-testid="switch-person">
-      <UsersRound size={18} aria-hidden="true" />
-      <span className="c-switch-person-words">Switch person</span>
-    </button>
-  );
-}
-
 /** Who is signed in, at the top of every page on a wide computer screen: their name and role. */
 function SignedInAs({ name, role }) {
   if (!name) return null;
@@ -206,6 +196,7 @@ function SignedInAs({ name, role }) {
  *  organisations (on a business's pages), Switch person and Sign out. */
 function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut, switchPerson, signingOut }) {
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const anchor = useRef(null);
   const close = () => setOpen(false);
   return (
@@ -250,7 +241,14 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
                 Your businesses
               </Link>
             ) : null}
-            <SwitchPersonButton className="c-menu-row" onPress={switchPerson} busy={signingOut} />
+            <SwitchPersonPress
+              className="c-menu-row"
+              onClick={() => {
+                close();
+                setAsking(true);
+              }}
+              disabled={signingOut}
+            />
             <button type="button" className="c-menu-row" onClick={signOut} disabled={signingOut}>
               <LogOut size={18} aria-hidden="true" />
               {signingOut ? 'Signing out…' : 'Sign out'}
@@ -259,6 +257,7 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
           <LookChoice />
         </OpenUnder>
       ) : null}
+      {asking ? <SwitchPersonAsk anchorRef={anchor} onClose={() => setAsking(false)} onSwitch={switchPerson} busy={signingOut} /> : null}
     </>
   );
 }
@@ -605,7 +604,7 @@ function ConsoleShell({ look, children }) {
                 {consoleName}
               </span>
               <span className="c-topbar-end">
-                <SwitchPersonButton className="c-btn c-topbar-btn" onPress={switchPerson} busy={signingOut} />
+                <SwitchPersonButton className="c-btn c-topbar-btn" onSwitch={switchPerson} busy={signingOut} />
                 <button type="button" onClick={signOut} disabled={signingOut} className="c-btn c-topbar-btn">
                   <LogOut size={18} />
                   {signOutWords}
@@ -635,7 +634,7 @@ function ConsoleShell({ look, children }) {
             </>
           ) : null}
           <SignedInAs name={name} role={role} />
-          <SwitchPersonButton className="c-btn c-btn-s c-switch-person" onPress={switchPerson} busy={signingOut} />
+          <SwitchPersonButton className="c-btn c-btn-s c-switch-person" onSwitch={switchPerson} busy={signingOut} />
         </div>
 
         {/* Keyed on the slug so every screen starts fresh on another gym, and never shows

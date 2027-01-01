@@ -230,6 +230,8 @@ function contractError(what) {
 }
 
 export const CHECKIN_PASS_TIMEOUT_MS = 10_000;
+/** Somebody who has just signed in waits for this answer before their business opens (33g): without one the list opens. */
+export const STAFF_INVITATIONS_TIMEOUT_MS = 8_000;
 
 const tagsUrl = (gymId) => `/v1/orgs/${encodeURIComponent(gymId)}/member-list`;
 const notesUrl = (gymId, entryId) => `/v1/orgs/${encodeURIComponent(gymId)}/member-list/entries/${encodeURIComponent(entryId)}`;
@@ -1663,7 +1665,7 @@ export const orgService = {
 
   /** GET /v1/orgs/staff-invitations — staff invitations waiting for the signed-in address. */
   getMyStaffInvitations: () =>
-    readThrough(myStaffInvitationsResponseSchema, 'your invitations', authApi.get('/v1/orgs/staff-invitations')),
+    readThrough(myStaffInvitationsResponseSchema, 'your invitations', authApi.get('/v1/orgs/staff-invitations', { timeout: STAFF_INVITATIONS_TIMEOUT_MS })),
 
   /** POST /v1/orgs/staff-invitations/:invitationId/accept — Accept: the console opens. */
   acceptStaffInvitation: (invitationId) =>

@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { Building2, ChevronRight, LogOut, UserRound, UsersRound } from 'lucide-react';
+import { Building2, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { PAGE_ICONS } from '../../components/console/consoleIcons';
 import { useConsoleOrg } from './useConsoleOrg';
@@ -12,6 +12,7 @@ import MenuCount from '../../components/console/MenuCount';
 import SetupTag from '../../components/console/SetupTag';
 import { avatarClass } from './personTone';
 import LookChoice from '../../components/console/LookChoice';
+import { SwitchPersonButton } from '../../components/console/SwitchPerson';
 
 function Row({ to, icon: Icon, label, count, setup = false }) {
   return (
@@ -92,11 +93,7 @@ export default function More() {
       </nav>
 
       <div data-testid="console-more-you" className="c-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {/* Signs out of this device only, and the sign-in page opens for the next person (Kd, 2026-12-04). */}
-        <button type="button" onClick={switchPerson} disabled={signingOut} className="c-btn c-btn-s c-btn-lg" data-testid="switch-person">
-          <UsersRound size={18} />
-          Switch person
-        </button>
+        <SwitchPersonButton className="c-btn c-btn-s c-btn-lg" onSwitch={switchPerson} busy={signingOut} />
         <button type="button" onClick={signOut} disabled={signingOut} className="c-btn c-btn-s c-btn-lg">
           <LogOut size={18} />
           {signingOut ? 'Signing out…' : 'Sign out'}
