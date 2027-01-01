@@ -3,7 +3,7 @@
 // sends visitors somewhere else. So the first tests: every tick starts off, WhatsApp is never shown without the phone,
 // and an emptied detail is unticked.
 import { describe, expect, it } from 'vitest';
-import { contactPatch, editContact, editLink, pageChanged, pageDraft, pageRequest, previewPage, reachProblems, toggleReach, websiteNote, whatsappDigits } from './gymPageView';
+import { contactPatch, editContact, editLink, pageChanged, pageDraft, pageRequest, previewPage, reachProblems, rebaseFields, toggleReach, websiteNote, whatsappDigits } from './gymPageView';
 import { websiteShows } from './useWebsiteShows';
 
 const NONE = { address: false, phone: false, whatsapp: false, email: false };
@@ -78,7 +78,7 @@ describe("the preview's WhatsApp button is the one visitors get", () => {
 describe('what Save sends', () => {
   it('nothing changed: no ticks, no links and no Settings save', () => {
     expect(pageChanged(draft(), PAGE)).toBe(false);
-    expect(pageRequest(draft(), PAGE)).toEqual({ shown: true, headline: '', about: '', facilities: [], ownFacilities: [] });
+    expect(pageRequest(draft(), PAGE)).toEqual({ shown: true, shownWas: PAGE.shown, headline: '', about: '', facilities: [], ownFacilities: [] });
     expect(contactPatch(draft(), PAGE)).toBeNull();
   });
 
@@ -86,6 +86,7 @@ describe('what Save sends', () => {
     const changed = editLink(toggleReach(draft(), 'email'), 'facebook', '  facebook.com/samleetraining ');
     expect(pageRequest(changed, PAGE)).toEqual({
       shown: true,
+      shownWas: PAGE.shown,
       headline: '',
       about: '',
       facilities: [],
@@ -159,5 +160,22 @@ describe('Settings says nothing is on a website KWAZO took down (Q6)', () => {
     const page = { shown: true, reach: { address: true, phone: true, whatsapp: false, email: true }, contact: { address: '1 Canal St', phone: '0113 496 0000', email: 'desk@canal.co.uk' } };
     expect(websiteShows(page)).toEqual({ address: true, phone: true, email: true });
     expect(websiteShows({ ...page, takenDownAt: '2026-12-12T10:00:00.000Z' })).toEqual({ address: false, phone: false, email: false });
+  });
+});
+
+describe('after a Save that failed, the page as it now is', () => {
+  const now = { ...PAGE, shown: false, headline: 'Strong in Leeds', about: 'Open late.', facilities: ['showers'], reach: ticked({ email: true }) };
+
+  it('what this window never changed is taken from it, and what was typed here stays', () => {
+    const typed = { ...draft(), about: 'My own words.' };
+    const after = rebaseFields(typed, PAGE, now);
+    expect(after).toMatchObject({ headline: 'Strong in Leeds', about: 'My own words.', facilities: ['showers'], reach: ticked({ email: true }) });
+    // So the next Save puts nobody else's words back as they were.
+    expect(pageRequest(after, now)).toMatchObject({ headline: 'Strong in Leeds', about: 'My own words.', facilities: ['showers'] });
+    expect(pageRequest(after, now)).not.toHaveProperty('reach');
+  });
+
+  it('whether visitors see the website is not a field to merge: Save decides it', () => {
+    expect(rebaseFields(draft(), PAGE, now).shown).toBe(true);
   });
 });

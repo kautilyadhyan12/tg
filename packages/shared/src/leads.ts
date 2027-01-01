@@ -215,10 +215,10 @@ export const leadInvitedBySchema = z
   .strict();
 export type LeadInvitedBy = z.infer<typeof leadInvitedBySchema>;
 
-/** "Invited by Maya Patel", and what has changed about them since. */
-export function invitedByWords(by: LeadInvitedBy): string {
-  if (by.name === null) return "Invited by a member who has since deleted their account";
-  return by.member ? `Invited by ${by.name}` : `Invited by ${by.name}, who is no longer a member`;
+/** "Invited by Maya Patel", and what has changed about them since. `person` is what the business calls one of its people. */
+export function invitedByWords(by: LeadInvitedBy, person = "member"): string {
+  if (by.name === null) return `Invited by a ${person} who has since deleted their account`;
+  return by.member ? `Invited by ${by.name}` : `Invited by ${by.name}, who is no longer a ${person}`;
 }
 
 /** Add member (20e-ii-b-i): the lead not yet joined who has the email or phone typed, so
@@ -247,8 +247,8 @@ export const leadMatchQuerySchema = z
 export type LeadMatchQuery = z.infer<typeof leadMatchQuerySchema>;
 
 /** Add member's line about the lead, under the email and phone. */
-export function leadMatchLine(lead: LeadMatch): string {
-  const by = lead.invitedBy === null ? "" : `, ${invitedByWords(lead.invitedBy).replace(/^Invited/, "invited")}`;
+export function leadMatchLine(lead: LeadMatch, person = "member"): string {
+  const by = lead.invitedBy === null ? "" : `, ${invitedByWords(lead.invitedBy, person).replace(/^Invited/, "invited")}`;
   return lead.sameName
     ? `${lead.fullName} is in Leads${by}. Adding them marks them Joined.`
     : `${lead.fullName} in Leads has this email or phone${by}.`;

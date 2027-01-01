@@ -19,6 +19,7 @@ import {
 import { qrWordsIn } from '../../utils/readQr';
 import { shrinkPhoto } from '../../utils/shrinkPhoto';
 import { bytesToBase64 } from './memberListView';
+import { say } from '../../utils/ownWords';
 
 /** Tried in turn until the photo fits. */
 const QUALITIES = [0.85, 0.7, 0.55];
@@ -87,7 +88,7 @@ async function prepare(file, dom, maxEdge, maxBytes) {
  *  photos were for (Q10). */
 export function pickProblem({ unreadable, tooBig, left, place, section = null, paymentQr = [] }) {
   const lines = [];
-  if (paymentQr.length > 0) lines.push(`${namesOf(paymentQr)} ${PAYMENT_DETAILS_WORDS.qr}`);
+  if (paymentQr.length > 0) lines.push(`${namesOf(paymentQr)} ${say(PAYMENT_DETAILS_WORDS.qr)}`);
   if (unreadable.length > 0) {
     lines.push(`We couldn't open ${namesOf(unreadable)}. Choose a JPEG, PNG or WebP photo.`);
   }

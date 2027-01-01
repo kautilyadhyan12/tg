@@ -408,7 +408,7 @@ export function GivePlanSheet({ gymId, gymSlug, selection, words, planKind = nul
         if (!live) return;
         const fresh = selectionChanged(err);
         if (fresh !== null) {
-          setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+          setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
           onSelectionChanged?.(fresh);
           return;
         }
@@ -433,7 +433,7 @@ export function GivePlanSheet({ gymId, gymSlug, selection, words, planKind = nul
     } catch (err) {
       const fresh = selectionChanged(err);
       if (fresh !== null) {
-        setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+        setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
         onSelectionChanged?.(fresh);
       } else {
         setError(errorText(err, "We couldn't give this plan. Please try again."));

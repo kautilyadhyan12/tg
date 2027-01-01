@@ -19,6 +19,7 @@ import {
   removeSelectedLine,
   removeTitle,
 } from './memberListRemoveView';
+import { say } from '../../utils/ownWords';
 
 // The Remove box (spec Part 3 §18.6; ROADMAP 5b-v-b-ii): before anyone is removed, it names
 // who moves to past members, who loses the app, and who won't change and why — a few names,
@@ -108,7 +109,7 @@ export default function MemberListRemove({ door, gym, words, load, press, onSele
           if (!live) return;
           const fresh = selectionChanged(err);
           if (fresh !== null) {
-            setNote(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+            setNote(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
             onSelectionChanged(fresh);
             return;
           }
@@ -139,7 +140,7 @@ export default function MemberListRemove({ door, gym, words, load, press, onSele
       } else if (fresh !== null) {
         setPreview(null);
         setLarge(false);
-        setNote(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+        setNote(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
         onSelectionChanged(fresh);
       } else {
         setError(errorText(err, "We couldn't remove them. Please try again."));

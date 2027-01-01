@@ -26,10 +26,56 @@ export function say(text, ...values) {
   return text.map((part, i) => (i === 0 ? own(part) : String(values[i - 1]) + own(part))).join('');
 }
 
-/** A reply of the server's, already put together. The two that name a person or a membership name it after these words, so
- *  nothing from there on is changed. */
-const NAMES_ONE = /\b(belongs to|counts as)\b/;
-export function sayReply(text) {
-  const at = text.search(NAMES_ONE);
-  return at === -1 ? say(text) : say(text.slice(0, at)) + text.slice(at);
-}
+/** What the server's replies call a business's people, word for word. A reply (or a shared line with a name put into it) is
+ *  already put together, and may hold a name somebody typed, anywhere in it: a discount called "Member Monday", a business called "Members Only Fitness". So these
+ *  words alone are changed in one, and nothing else that says "member". A new refusal's own words are added here:
+ *  `ownWords.replies.test.js` reads the server's sentences and is red for one that is missing. */
+const IN_REPLIES = [
+  // A permission, as Settings names it.
+  "Record members' payments",
+  'Keep the member list and invite',
+  // The list, a file of it, and its numbers.
+  'your member list',
+  'your whole member list',
+  'The member list has to be',
+  'A member list may hold',
+  'Save just the member sheet',
+  'Member number ',
+  'That member number',
+  'the same member number as',
+  // One person, or the people here.
+  'This is a past member.',
+  'past members at a time',
+  'This member is under',
+  'This member has already used',
+  'limited to one use per member',
+  'is kept for a member who is paying',
+  'A member is paying or buying in the app',
+  'A member is buying this in the app',
+  "on the member's page, which needs",
+  "on a member's payment need",
+  'a friend a member invited, and only once',
+  'Refer a friend: a member invited them.',
+  'Already a member',
+  "That person isn't a member here",
+  "This person isn't one of your members",
+  'hidden from your members, so a reply',
+  'The members you selected have changed',
+  'the signed forms of deleted members',
+  "They're still members first",
+  'Your list or your members changed',
+  'more of your members than we do',
+  'Your leads or members changed',
+  'one of your leads or members',
+  'Members can only be moved',
+  "Members can't add a card in the app",
+  "Members can't post here",
+  'Members press it to call you',
+  'Members pay at your front desk or through KWAZO',
+  // A plan's size.
+  "members, more than this plan's",
+  'members, and that size is for up to',
+  'You have more members than that size allows',
+];
+const REPLY = new RegExp(IN_REPLIES.join('|'), 'g');
+export const sayReply = (text) => text.replace(REPLY, (words) => say(words));

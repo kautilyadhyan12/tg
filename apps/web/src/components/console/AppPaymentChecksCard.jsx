@@ -8,6 +8,7 @@ import MemberListPerson from '../../pages/console/MemberListPerson';
 import { canRemoveMembers, orgWords } from '../../pages/console/consoleView';
 import { appPaymentCheckLines, canSeeAppPaymentChecks } from '../../pages/console/appPaymentChecksView';
 import { MoneyBox, MoneyWho } from './OverviewMoneyBox';
+import { say } from '../../utils/ownWords';
 
 // Overview's Payments to review (ROADMAP 18k-vi; Kd, `rulings/2026-11-12-20g.md`; M5): each payment or purchase in the
 // app that Square may have charged and that wasn't applied here, as the member's page says it, the newest first, each
@@ -98,7 +99,7 @@ export default function AppPaymentChecksCard({ org, privileges, readOnly }) {
         title={APP_PAYMENT_CHECKS_WORDS.title}
         headline={headline}
         headlineTestId="app-payment-checks-headline"
-        intro={headline !== null ? APP_PAYMENT_CHECKS_WORDS.intro : null}
+        intro={headline !== null ? say(APP_PAYMENT_CHECKS_WORDS.intro) : null}
       >
         {rows.length > 0 ? (
           <ul className="list-none m-0 p-0">
@@ -114,7 +115,7 @@ export default function AppPaymentChecksCard({ org, privileges, readOnly }) {
                 {APP_PAYMENT_CHECKS_WORDS.showMore}
               </button>
             ) : null}
-            {noteMore ? <p className="c-s14 c-t2 m-0">{APP_PAYMENT_CHECKS_WORDS.more}</p> : null}
+            {noteMore ? <p className="c-s14 c-t2 m-0">{say(APP_PAYMENT_CHECKS_WORDS.more)}</p> : null}
           </div>
         ) : null}
       </MoneyBox>

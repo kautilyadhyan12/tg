@@ -13,7 +13,7 @@ import type { RobotCheck, RobotCheckAnswer } from "../src/modules/orgs/gymPage/r
 import { emailHmac } from "../src/modules/orgs/invites/address.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import { enquiriesFor } from "../src/modules/orgs/leads/repo.js";
-import { GYM_ENQUIRIES_KEPT_PER_LEAD, ROLE_PRIVILEGES, type GymPage, type Lead, type LeadEnquiry, type PublicGymPage } from "@app/shared";
+import { GYM_ENQUIRIES_KEPT_PER_LEAD, GYM_PAGE_SWITCHED_WORDS, ROLE_PRIVILEGES, type GymPage, type Lead, type LeadEnquiry, type PublicGymPage } from "@app/shared";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
@@ -452,6 +452,41 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
   );
 
   // ── ROBOTS, AND WHAT THE FORM REFUSES ──────────────────────────────────────
+
+  it(
+    "a save from a window opened before the website was published or taken offline elsewhere is refused, and the website stays as it is",
+    async () => {
+      const owner = await makeUser("switched-owner");
+      const gym = await makeOrg(owner.cookies, "Switched Gym");
+      const held = async () => (await sql<{ shown: boolean; about: string }[]>`SELECT shown, about FROM gym_pages WHERE gym_id = ${gym.org.id}`)[0];
+      const save = (shown: boolean, shownWas: boolean | undefined, about: string) =>
+        put(pageUrl(gym.org.id), { ...PAGE_ON, shown, about, ...(shownWas === undefined ? {} : { shownWas }) }, owner.cookies);
+
+      // Save for later on a website nobody has published: kept, and offline.
+      expect((await save(false, false, "First words.")).statusCode).toBe(200);
+      expect(await held()).toEqual({ shown: false, about: "First words." });
+      // Published in another window; then Save for later in the first one, which still reads it as not published.
+      expect((await save(true, false, "Ready words.")).statusCode).toBe(200);
+      const later = await save(false, false, "Half words.");
+      expect(later.statusCode).toBe(409);
+      expect(JSON.parse(later.body)).toMatchObject({ error: "website_switched", message: GYM_PAGE_SWITCHED_WORDS.published });
+      expect(await held()).toEqual({ shown: true, about: "Ready words." });
+      expect((await get(publicUrl(gym.org.slug))).statusCode).toBe(200);
+
+      // Take offline says so, and does; then Save changes in a window that still reads it as live never puts it back.
+      expect((await save(false, true, "Ready words.")).statusCode).toBe(200);
+      const changes = await save(true, true, "New words.");
+      expect(changes.statusCode).toBe(409);
+      expect(JSON.parse(changes.body)).toMatchObject({ error: "website_switched", message: GYM_PAGE_SWITCHED_WORDS.offline });
+      expect(await held()).toEqual({ shown: false, about: "Ready words." });
+      expect((await get(publicUrl(gym.org.slug))).statusCode).toBe(404);
+
+      // A window loaded before this was sent leaves it out, and saves as it always did.
+      expect((await save(true, undefined, "Older window.")).statusCode).toBe(200);
+      expect(await held()).toEqual({ shown: true, about: "Older window." });
+    },
+    TIMEOUT_MS,
+  );
 
   it(
     "a failed or unreachable robot check, a filled hidden field and a refused form keep nothing",

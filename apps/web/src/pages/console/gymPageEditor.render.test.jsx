@@ -10,7 +10,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { BrowserRouter, Link, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { COACH_WORDS, SECTION_WORDS, leadSchema } from '@app/shared';
+import { COACH_WORDS, GYM_PAGE_SWITCHED_WORDS, SECTION_WORDS, leadSchema } from '@app/shared';
 import { PUBLIC_PAGE_BACKGROUND } from '../gymPublicView';
 import { linesOf, pickLine } from '../../test-pickers';
 
@@ -184,6 +184,7 @@ describe('the worst thing: a website or a change put online that was never publi
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
     expect(api.setGymPage).toHaveBeenCalledWith(GYM, {
       shown: true,
+      shownWas: false,
       headline: '',
       about: 'Open late.',
       facilities: ['free_weights', 'showers'],
@@ -249,6 +250,7 @@ describe('the worst thing: a website or a change put online that was never publi
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
     expect(api.setGymPage).toHaveBeenCalledWith(GYM, {
       shown: false,
+      shownWas: false,
       headline: '',
       about: 'Open late.',
       facilities: ['showers'],
@@ -358,7 +360,7 @@ describe('how people reach you (Q9-a): nothing shown until it is ticked, and a l
   const heading = () => document.querySelector('.c-h1').textContent;
   const shows = () => screen.getAllByRole('checkbox', { name: 'Show on your website' });
   const whatsapp = () => tick('This number is on WhatsApp');
-  const sent = (over = {}) => ({ shown: false, headline: '', about: '', facilities: [], ownFacilities: [], ...over });
+  const sent = (over = {}) => ({ shown: false, shownWas: false, headline: '', about: '', facilities: [], ownFacilities: [], ...over });
   const answering = (page) => {
     api.getGymPage.mockResolvedValue({ data: { page } });
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...page, ...body, setUp: true } } }));
@@ -681,6 +683,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(api.addGymPagePhoto.mock.invocationCallOrder.every((at) => at < api.setGymPage.mock.invocationCallOrder[1])).toBe(true);
     expect(api.setGymPage.mock.calls[0][1]).toEqual({
       shown: false,
+      shownWas: false,
       headline: 'Your space for strength and fitness in Leeds',
       about: expect.stringMatching(/^We provide a well-equipped training environment in Leeds/),
       facilities: ['showers'],
@@ -730,7 +733,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(within(frame()).queryAllByTestId('page-membership')).toHaveLength(0);
     press('Publish');
     await screen.findByText('Published. Your website is live.');
-    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: true, headline: '', about: '', facilities: [], ownFacilities: [] });
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: true, shownWas: false, headline: '', about: '', facilities: [], ownFacilities: [] });
   });
 
   it('before the first question, leaving asks nothing: nothing has been chosen yet (round one, L6)', async () => {
@@ -777,7 +780,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     expect(within(frame()).queryAllByTestId('page-membership')).toHaveLength(0);
     press('Publish');
     await screen.findByText('Published. Your website is live.');
-    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: true, headline: '', about: '', facilities: [], ownFacilities: [] });
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: true, shownWas: false, headline: '', about: '', facilities: [], ownFacilities: [] });
   });
 
   it('a website saved before opens straight on the website; a manager never sees the questions', async () => {
@@ -807,11 +810,20 @@ describe('Save for later while answering the questions (33f-ii)', () => {
   const server = (start) => {
     let kept = start;
     api.getGymPage.mockImplementation(() => Promise.resolve({ data: { page: kept } }));
-    api.setGymPage.mockImplementation((_gym, body) => {
+    api.setGymPage.mockImplementation((_gym, { shownWas, ...body }) => {
+      // The server's own refusal: a save that leaves the website as it was, where it has been switched since.
+      if (shownWas === body.shown && kept.shown !== body.shown) {
+        const message = kept.shown ? GYM_PAGE_SWITCHED_WORDS.published : GYM_PAGE_SWITCHED_WORDS.offline;
+        return Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { error: 'website_switched', message } } }));
+      }
       kept = { ...kept, ...body, setUp: true };
       return Promise.resolve({ data: { page: kept } });
     });
-    return { now: () => kept };
+    api.addGymPagePhoto.mockImplementation((_gym, _base64, _key, place) => {
+      kept = { ...kept, photos: [...kept.photos, { id: 'photo-1', place, width: 1200, height: 800 }] };
+      return Promise.resolve({ data: { photo: { id: 'photo-1' } } });
+    });
+    return { now: () => kept, elsewhere: (change) => (kept = { ...kept, setUp: true, ...change }) };
   };
   /** Started, a headline typed, then on to About us with words of their own. */
   const toAbout = async (words) => {
@@ -846,6 +858,74 @@ describe('Save for later while answering the questions (33f-ii)', () => {
     // Every save it sent, not only the last: none switched it on.
     expect(api.setGymPage.mock.calls.length).toBeGreaterThan(1);
     expect(api.setGymPage.mock.calls.map((call) => call[1].shown)).toEqual(api.setGymPage.mock.calls.map(() => false));
+  });
+
+  // The website published in another window or on another device while the questions are open in this one.
+  const PUBLISHED = { shown: true, headline: 'Strong every day', about: 'Ready words.', facilities: ['showers'] };
+  it('published in another window meanwhile: Save for later never takes it offline, and says what happened', async () => {
+    const held = server(NEW_PAGE);
+    drawPage();
+    await toAbout('Half words.');
+    held.elsewhere(PUBLISHED);
+    press('Save for later');
+    expect(await screen.findByText(GYM_PAGE_SWITCHED_WORDS.published)).toBeTruthy();
+    expect(held.now()).toMatchObject(PUBLISHED);
+    expect(screen.queryByText('Your answers are saved')).toBeNull();
+    // What they typed is still there, and the button now says what it would do: put it on the website.
+    expect(screen.getByLabelText('About us').value).toBe('Half words.');
+    expect(screen.queryByRole('button', { name: 'Save for later' })).toBeNull();
+    press('Save changes');
+    await waitFor(() => expect(held.now()).toMatchObject({ shown: true, about: 'Half words.' }));
+    // What the other window changed and this one did not is kept.
+    expect(held.now().facilities).toEqual(['showers']);
+    expect(await screen.findByText('Saved. Your website is live.')).toBeTruthy();
+    expect(screen.queryByText(/Nobody sees your website/)).toBeNull();
+  });
+
+  it('published in another window meanwhile: the box that asks before leaving never takes it offline either', async () => {
+    const held = server(NEW_PAGE);
+    drawPage();
+    await toAbout('Half words.');
+    held.elsewhere(PUBLISHED);
+    leave();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save for later' }));
+    expect(await leaveBox().findByText(GYM_PAGE_SWITCHED_WORDS.published)).toBeTruthy();
+    expect(held.now()).toMatchObject(PUBLISHED);
+    expect(screen.queryByText('The Leads page')).toBeNull();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    expect(held.now()).toMatchObject({ shown: true, about: 'Half words.', facilities: ['showers'] });
+  });
+
+  it('published in another window meanwhile: a photo alone is not put on the live website by Save for later', async () => {
+    const held = server(NEW_PAGE);
+    drawPage();
+    await screen.findByText("Let's build your website");
+    press('Start');
+    press('Skip');
+    press('Skip');
+    fireEvent.change(screen.getByLabelText('Choose the big photo'), { target: { files: [new File(['x'], 'front.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save for later' }).disabled).toBe(false));
+    held.elsewhere(PUBLISHED);
+    press('Save for later');
+    expect(await screen.findByText(GYM_PAGE_SWITCHED_WORDS.published)).toBeTruthy();
+    expect(api.addGymPagePhoto).not.toHaveBeenCalled();
+    expect(held.now()).toMatchObject({ ...PUBLISHED, photos: [] });
+  });
+
+  it('taken offline in another window meanwhile: Save changes never puts it back online', async () => {
+    const held = server({ ...PAGE, ...PUBLISHED });
+    drawPage();
+    press2(await screen.findByRole('button', { name: 'Answer the questions again' }));
+    fireEvent.change(await screen.findByLabelText('Headline'), { target: { value: 'New headline' } });
+    held.elsewhere({ shown: false });
+    leave();
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save changes' }));
+    expect(await leaveBox().findByText(GYM_PAGE_SWITCHED_WORDS.offline)).toBeTruthy();
+    expect(held.now()).toMatchObject({ shown: false, headline: 'Strong every day' });
+    fireEvent.click(leaveBox().getByRole('button', { name: 'Save for later' }));
+    expect(await screen.findByText('The Leads page')).toBeTruthy();
+    expect(held.now()).toMatchObject({ shown: false, headline: 'New headline' });
   });
 
   it('the answers survive leaving and coming back, and it opens at the question they stopped on', async () => {
@@ -1050,7 +1130,7 @@ describe('the business’s own words (Q9-b)', () => {
     fireEvent.change(within(again).getByLabelText('Line under highlight 1'), { target: { value: 'Free parking behind the gym' } });
     save();
     await screen.findByText(SAVED_OFF);
-    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, headline: '', about: '', facilities: [], ownFacilities: [], highlights: [{ title: 'On-site parking', line: 'Free parking behind the gym' }] });
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, shownWas: false, headline: '', about: '', facilities: [], ownFacilities: [], highlights: [{ title: 'On-site parking', line: 'Free parking behind the gym' }] });
   });
 
   it('an offer whose last day has passed is said to have ended, is not drawn, and needs a new last day to be changed', async () => {
@@ -1516,12 +1596,12 @@ describe('the look and colour (Q3)', () => {
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
-    expect(api.setGymPage).toHaveBeenCalledWith(GYM, { shown: false, headline: '', about: '', facilities: [], ownFacilities: [], look: 'bold', colour: 'blue' });
+    expect(api.setGymPage).toHaveBeenCalledWith(GYM, { shown: false, shownWas: false, headline: '', about: '', facilities: [], ownFacilities: [], look: 'bold', colour: 'blue' });
 
     fireEvent.change(within(await open('about')).getByLabelText('About us'), { target: { value: 'Open late.' } });
     save();
     await waitFor(() => expect(api.setGymPage).toHaveBeenCalledTimes(2));
-    expect(api.setGymPage.mock.calls[1][1]).toEqual({ shown: false, headline: '', about: 'Open late.', facilities: [], ownFacilities: [] });
+    expect(api.setGymPage.mock.calls[1][1]).toEqual({ shown: false, shownWas: false, headline: '', about: 'Open late.', facilities: [], ownFacilities: [] });
   });
 
   it('Comic (Q13-a): one look more, drawn at once with the drawings for the business’s own kind, waiting for Save', async () => {
@@ -1717,7 +1797,7 @@ describe('memberships on the website (Q1)', () => {
     expect(api.setGymPage).not.toHaveBeenCalled();
     save();
     await screen.findByText(SAVED_OFF);
-    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, headline: '', about: '', facilities: [], ownFacilities: [], shownMemberships: [TRIAL] });
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, shownWas: false, headline: '', about: '', facilities: [], ownFacilities: [], shownMemberships: [TRIAL] });
   });
 
   it('a line archived elsewhere: the save is refused in words, and the website keeps only lines that still exist', async () => {
@@ -1785,7 +1865,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(api.addGymPagePhoto).not.toHaveBeenCalled();
     expect(api.orderGymPagePhotos).not.toHaveBeenCalled();
 
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(NEW, 'facilities'), photo(C, 'main'), photo(A, 'facilities')]) } });
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(NEW, 'facilities'), photo(C, 'main'), photo(A, 'facilities')]) } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).not.toHaveBeenCalled();
@@ -1840,7 +1920,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     fireEvent.load(drawnPic);
     expect(drawnPic.closest('li').style.getPropertyValue('--r')).toBe('0.5');
     expect(api.addGymPagePhoto).not.toHaveBeenCalled();
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main'), photo(NEW, 'faq')], { look: 'comic', questions }) } });
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main'), photo(NEW, 'faq')], { look: 'comic', questions }) } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-car-park.jpg', 'key-car-park.jpg', 'faq', null);
@@ -1875,7 +1955,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(preparePagePhoto.mock.calls.at(-1).slice(0, 3)).toEqual([expect.any(File), expect.anything(), 'wheel']);
     expect(within(box).queryByRole('button', { name: /the big photo at the top/ })).toBeNull();
     expect(api.addGymPagePhoto).not.toHaveBeenCalled();
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main'), photo(NEW, 'wheel')], { look: 'gallery' }) } });
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main'), photo(NEW, 'wheel')], { look: 'gallery' }) } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-rack.jpg', 'key-rack.jpg', 'wheel', null);
@@ -1971,7 +2051,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     pick(box, 'Choose photos for About us', 'one.jpg', 'two.jpg');
     await within(box).findAllByText('Not saved');
     // The server keeps "one.jpg" under the key it was sent with.
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'about'), { ...photo(NEW, 'about'), uploadKey: 'key-one.jpg' }]) } });
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'about'), { ...photo(NEW, 'about'), uploadKey: 'key-one.jpg' }]) } });
     save();
     await screen.findByText('About us shows up to 3 photos. Remove one to add another.');
     expect(within(box).getAllByRole('img')).toHaveLength(3);
@@ -1988,7 +2068,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     pick(box, 'Choose photos for Facilities', 'one.jpg', 'two.jpg');
     await within(box).findAllByText('Not saved');
     const kept = { ...photo(NEW, 'facilities'), uploadKey: 'key-one.jpg' };
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'facilities'), kept]) } });
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'facilities'), kept]) } });
     save();
     await waitFor(() => expect(within(box).getAllByRole('img')).toHaveLength(3));
     expect(within(box).getAllByText('Not saved')).toHaveLength(1);
@@ -1997,7 +2077,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     // Save again sends only the one not kept, under its own key, to its place.
     api.addGymPagePhoto.mockReset();
     api.addGymPagePhoto.mockResolvedValue({ data: { photo: { ...photo(B, 'facilities'), uploadKey: 'key-two.jpg' } } });
-    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'facilities'), kept, { ...photo(B, 'facilities'), uploadKey: 'key-two.jpg' }]) } });
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'facilities'), kept, { ...photo(B, 'facilities'), uploadKey: 'key-two.jpg' }]) } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.addGymPagePhoto).toHaveBeenCalledTimes(1);
@@ -2087,7 +2167,7 @@ describe('the logo (Q2), at the top of the website', () => {
     expect(within(box).getByRole('button', { name: 'Change logo' })).toBeTruthy();
     expect(api.setGymPageLogo).not.toHaveBeenCalled();
 
-    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPageLogo).toHaveBeenCalledTimes(1);
@@ -2113,7 +2193,7 @@ describe('the logo (Q2), at the top of the website', () => {
     expect(within(box).queryByText('No logo yet. Your website shows your name.')).toBeNull();
     expect(api.removeGymPageLogo).not.toHaveBeenCalled();
 
-    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: null } } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.removeGymPageLogo).toHaveBeenCalledWith(GYM);
@@ -2145,7 +2225,7 @@ describe('the logo (Q2), at the top of the website', () => {
     expect(within(box).getByText('Your logo will be removed when you save. Your website will then show your name.')).toBeTruthy();
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
     api.removeGymPageLogo.mockResolvedValue({ data: { logo: null } });
-    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, about: 'Open early.', logo: null } } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, about: 'Open early.', logo: null } } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).toHaveBeenCalledWith(GYM, expect.objectContaining({ about: 'Open early.' }));
@@ -2210,13 +2290,13 @@ describe('the logo (Q2), at the top of the website', () => {
     await waitFor(() => expect(logoImg(box)).toBeTruthy());
     pickLogo(box, 'harbour.png');
     await within(box).findByText('Not saved');
-    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
     save();
     await screen.findByText("We couldn't read this logo. Choose another file, or save it again and choose it.");
     expect(within(box).getByText('Not saved')).toBeTruthy();
     expect(logoImg(box).getAttribute('src')).toBe('blob:harbour.png');
 
-    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: NEXT } } } });
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: { id: NEXT } } } });
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPageLogo).toHaveBeenCalledTimes(2);

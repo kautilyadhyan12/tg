@@ -454,7 +454,7 @@ function WaiverLine({ member, desk, timeZone }) {
 function LinksAsk({ onAsk }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  useLeaveGuard(true, (to) => onAsk(typeof to === 'function' ? to : () => navigate(to)), pathname);
+  useLeaveGuard(true, (to) => onAsk(typeof to === 'function' ? to : () => navigate(to)), pathname, true);
   return null;
 }
 
@@ -1353,7 +1353,7 @@ export default function MemberListPerson({
       <div className="rounded-[12px] p-3 flex items-start gap-3" style={{ background: 'var(--warn-bg)' }} data-testid="lead-found">
         <UserCheck aria-hidden="true" className="w-5 h-5 shrink-0" style={{ color: 'var(--warn)' }} />
         <div className="flex-1 min-w-0 flex flex-col gap-2">
-          <p className="c-s14 c-w6 c-t1 m-0">{leadMatchLine(leadFound)}</p>
+          <p className="c-s14 c-w6 c-t1 m-0">{leadMatchLine(leadFound, say('member'))}</p>
           {!leadFound.sameName ? (
             <TickLine checked={leadSame} onChange={setLeadSame}>{`This is ${leadFound.fullName}: mark them Joined in Leads`}</TickLine>
           ) : null}
@@ -1578,13 +1578,13 @@ export default function MemberListPerson({
     const extra = p.extra.filter((x) => x.value !== '');
     // Nor is a note that one of those words was changed by hand: picking a membership in
     // Add member writes the type's name as the list's Membership word.
-    const byHand = handEditedWords({ ...p, handEdited: p.handEdited.filter((k) => !answered.includes(k)) }, fields, FIELD_LABELS);
+    const byHand = handEditedWords({ ...p, handEdited: p.handEdited.filter((k) => !answered.includes(k)) }, fields, { ...FIELD_LABELS, memberNumber: say(FIELD_LABELS.memberNumber) });
     return (
       <div className="flex flex-col gap-4">
         {action === 'under_age' ? (
           <div className="flex flex-col gap-1">
             <p className="c-s14 c-t2 m-0" data-testid="under-age-note">
-              {memberInviteUnderAgeWords(inviteAge)}
+              {say(memberInviteUnderAgeWords(inviteAge))}
             </p>
             <p className="c-s14 c-t1 m-0" data-testid="under-age-when">
               {underAgeWhen(p.dateOfBirth, inviteAge)}
@@ -1611,7 +1611,7 @@ export default function MemberListPerson({
         <Section title="Contact details">
           {contact.length === 0 ? <Fact label="Email or phone" value="None" /> : null}
           {contact.map(([k, v]) => (
-            <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} under />
+            <Fact key={k} label={say(FIELD_LABELS[k])} value={v} edited={edited.has(k)} under />
           ))}
         </Section>
         <MemberNotes key={`notes-${p.entryId}`} gymId={gymId} entryId={p.entryId} name={p.fullName} readOnly={readOnly} timeZone={gym?.timezone ?? null} onTyping={setNoteTyped} />
@@ -1620,7 +1620,7 @@ export default function MemberListPerson({
           // they hold from the price list (17a-ii).
           <Section title="Details">
             {membership.map(([k, v]) => (
-              <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} />
+              <Fact key={k} label={say(FIELD_LABELS[k])} value={v} edited={edited.has(k)} />
             ))}
           </Section>
         ) : null}
@@ -2077,9 +2077,10 @@ export default function MemberListPerson({
                     type="button"
                     onClick={() => {
                       const next = refusal.openId;
-                      // A typed change is asked about first, as at every other way out of the panel.
-                      if (panelClose.current === null) openRecord(next);
-                      else panelClose.current.leave(() => openRecord(next));
+                      // A typed change or note is asked about first, as at every other way out.
+                      const go = () => leavePage(() => openRecord(next));
+                      if (panelClose.current === null) go();
+                      else panelClose.current.leave(go);
                     }}
                     className={PLAIN}
                   >

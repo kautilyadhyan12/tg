@@ -565,7 +565,7 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
           ) : null}
           {memberGift !== null ? (
             <span className="c-s14 c-t1" data-testid="member-gift-line">
-              {memberGiftLine(memberGift.gift, memberGift.memberName ?? say('The inviting member'), first, memberGift.on ?? 'membership')}
+              {memberGiftLine(memberGift.gift, memberGift.memberName ?? say('The inviting member'), first, memberGift.on ?? 'membership', say('member'))}
             </span>
           ) : null}
           {memberGift !== null && memberGift.gift.state === 'waiting_no_record' ? (

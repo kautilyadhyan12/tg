@@ -137,7 +137,7 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
         if (!live) return;
         const fresh = selectionChanged(err);
         if (fresh !== null) {
-          setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+          setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
           onSelectionChanged(fresh);
           return;
         }
@@ -228,7 +228,7 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
       const fresh = selectionChanged(err);
       const box = groupMessagePeopleChanged(err);
       if (fresh !== null) {
-        setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+        setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
         onSelectionChanged(fresh);
       } else if (box !== null) {
         // Nothing was sent: the people as they now stand, and the words kept as typed.

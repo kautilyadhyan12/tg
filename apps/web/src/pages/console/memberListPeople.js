@@ -856,11 +856,11 @@ export function mergePreview(keep, remove, fields, person = 'member') {
   const rows = [];
   const lost = [];
   const read = Object.fromEntries(DETAILS(person).map(([key, label, get]) => [key, { label, get }]));
-  const say = (v) => v || null;
+  const given = (v) => v || null;
   for (const key of MEMBER_LIST_MERGE_KEEPS_OWN) {
     const { label, get } = read[key];
-    const own = say(get(keep));
-    const other = say(get(remove));
+    const own = given(get(keep));
+    const other = given(get(remove));
     if (own !== null) rows.push({ key, label, value: own, fromOther: false });
     if (other !== null && other !== own) {
       lost.push({
@@ -873,8 +873,8 @@ export function mergePreview(keep, remove, fields, person = 'member') {
   }
   for (const key of MEMBER_LIST_MERGE_FILLS) {
     const { label, get } = read[key];
-    const own = say(get(keep));
-    const other = say(get(remove));
+    const own = given(get(keep));
+    const other = given(get(remove));
     if (keep[key] === null && remove[key] !== null) rows.push({ key, label, value: other, fromOther: true });
     else if (own !== null) rows.push({ key, label, value: own, fromOther: false });
     if (keep[key] !== null && other !== null && other !== own) lost.push({ key, label, value: other, why: `The kept profile keeps its own ${label.toLowerCase()}.` });

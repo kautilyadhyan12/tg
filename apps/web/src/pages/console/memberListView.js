@@ -261,7 +261,7 @@ export function groupNote(preview, group, words) {
     // "What changes: status for 27 · phone number for 2", never "status 27" (Kd, 2026-09-29,
     // of the import's short lines: "will not be understood by a human").
     const parts = [
-      ...preview.fieldChanges.map((c) => `${MEMBER_LIST_FIELD_WORDS[c.field]} for ${count(c.count)}`),
+      ...preview.fieldChanges.map((c) => `${say(MEMBER_LIST_FIELD_WORDS[c.field])} for ${count(c.count)}`),
       ...preview.extraChanges.map((c) => `${c.label} for ${count(c.count)}`),
     ];
     return parts.length === 0 ? '' : `What changes: ${parts.join(' · ')}`;

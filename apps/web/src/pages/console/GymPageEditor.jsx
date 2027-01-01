@@ -45,6 +45,7 @@ import {
   hiddenParts,
   hidePart,
   leaveSaveWords,
+  sameAnswer,
   movePart,
   pageChanged,
   pageDraft,
@@ -121,14 +122,6 @@ const QUESTIONS = [
   },
   { key: 'look', part: 'top', title: 'Pick a look', line: 'How your website looks, and its colour. You can change both at any time.', fields: ['look', 'colour', 'photos'] },
 ];
-
-/** The same words, photos or ticks, though the page was read again since. */
-const sameAnswer = (a, b) => {
-  if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => sameAnswer(a[key], b[key]));
-};
 
 // WHERE THEY STOPPED ANSWERING (33f-ii): the answers saved with Save for later are the website's own, on the server; the question
 // they stopped on is kept by this browser, for this person, and is where Your website opens next.
@@ -402,8 +395,9 @@ function Website({ org }) {
   };
   const saveForLater = async () => {
     const kept = await keepAnswers();
-    if (kept.ok) setChosen('later');
-    else setLaterError(kept.error);
+    if (!kept.ok) setLaterError(kept.error);
+    // Published somewhere else meanwhile, and saved knowing it: the whole website, with its line that it is live.
+    else setChosen(page.shown ? 'site' : 'later');
   };
   const goAway = (to) => {
     setLeaving(null);
@@ -605,9 +599,9 @@ function Website({ org }) {
             <p className="c-eyebrow">
               Question {step + 1} of {QUESTIONS.length}
             </p>
-            {page.shown ? null : (
+            {page.shown && laterError === null ? null : (
               <button type="button" onClick={() => void saveForLater()} disabled={off || stuckPart !== null} className="c-btn c-btn-link c-touch">
-                Save for later
+                {leaveSaveWords(page).button}
               </button>
             )}
           </div>

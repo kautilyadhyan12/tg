@@ -43,7 +43,7 @@ export default function MemberListDelete({ words, load, press, onSelectionChange
           if (!live) return;
           const fresh = selectionChanged(err);
           if (fresh !== null) {
-            setNote(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+            setNote(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
             onSelectionChanged(fresh);
             return;
           }
@@ -71,7 +71,7 @@ export default function MemberListDelete({ words, load, press, onSelectionChange
         setNote(refused.message);
       } else if (fresh !== null) {
         setPreview(null);
-        setNote(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+        setNote(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
         onSelectionChanged(fresh);
       } else {
         setError(errorText(err, "We couldn't delete them. Please try again."));

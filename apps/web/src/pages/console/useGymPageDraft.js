@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
-import { COACH_WORDS, GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS, coachOfSpot, isCoachSpot } from '@app/shared';
+import { COACH_WORDS, GYM_PAGE_PHOTO_PLACE_WORDS, GYM_PAGE_SWITCHED_WORDS, SECTION_WORDS, coachOfSpot, isCoachSpot } from '@app/shared';
 import { gymToday } from './hoursView';
 import {
   answeredCoaches,
@@ -20,6 +20,7 @@ import {
   newPhotoReplaces,
   photoPlan,
   rebaseCoaches,
+  rebaseFields,
   rebaseSections,
   photosChanged,
   draftProblems,
@@ -40,6 +41,12 @@ export function doneLine(was, now, takenDown = false) {
   if (!now && was) return 'Your website is offline. Its link now shows that the page isn\u2019t available.';
   return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
 }
+
+/** The server's own refusal (`website_switched`), for what this window sends before the server's check, or without it. */
+const switched = (live) =>
+  Object.assign(new Error('website_switched'), {
+    response: { status: 409, data: { error: 'website_switched', message: live ? GYM_PAGE_SWITCHED_WORDS.published : GYM_PAGE_SWITCHED_WORDS.offline } },
+  });
 
 /** `timezone` is the business's own, for the special offer's last day (Q9-b). `start(page)` is the draft the page opens with
  *  (the first steps' own, for a page never saved). */
@@ -191,6 +198,12 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       // The address, phone or email changed here are Settings' own (Q9-a): saved first, through Settings' own save and its
       // own checks, so the website never shows a detail Settings refused.
       const contact = contactPatch(draft, page);
+      // The server refuses the words of a Save that did not ask to publish or take offline, where that was done since this
+      // window read the page. A detail, a photo or a logo goes by routes of its own, so the page is read first.
+      if (draft.shown === page.shown && (contact !== null || !fieldsChanged(draft, page))) {
+        const live = (await orgService.getGymPage(gymId)).data.page.shown;
+        if (live !== page.shown) throw switched(live);
+      }
       if (contact !== null) await orgService.updateOrg(gymId, contact);
       const plan = photoPlan(draft, page);
       const logoStep = logoPlan(draft, page);
@@ -228,7 +241,10 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       try {
         fresh = (await orgService.getGymPage(gymId)).data.page;
         const unsent = unsentPhotos(draft, fresh);
-        const kept = liveMemberships(fieldsChanged(draft, fresh) ? draft : pageDraft(fresh), fresh);
+        // Published or not stays as the page now has it, unless this Save asked to switch it; what was not changed here is the
+        // page's as it now is, so pressing Save again never puts back what another window changed.
+        const mine = rebaseFields(draft.shown === page.shown ? { ...draft, shown: fresh.shown } : draft, page, fresh);
+        const kept = liveMemberships(fieldsChanged(mine, fresh) ? mine : pageDraft(fresh), fresh);
         setPage(fresh);
         // A detail Settings refused stays as typed, under its box, to be put right.
         const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
@@ -241,6 +257,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
         // cannot say they now show the other window's changes: it says how to see them.
         if (errorCode(err) === 'sections_changed') why = SECTION_WORDS.changed_unread;
         if (errorCode(err) === 'coaches_changed') why = COACH_WORDS.changed_unread;
+        if (errorCode(err) === 'website_switched') why = GYM_PAGE_SWITCHED_WORDS.unread;
       }
       setError(why);
       setDraft(left);

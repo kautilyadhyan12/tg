@@ -201,7 +201,7 @@ export default function MessageReadyMade({ gymId, list, listError, onRetry, askF
     if (askFirst) setAsking(key);
     else onPick(message);
   };
-  const app = readyMadeMessagesFor({ country: list.country, cardsInApp: list.cardsInApp });
+  const app = readyMadeMessagesFor({ country: list.country, cardsInApp: list.cardsInApp }).map((message) => ({ ...message, words: say(message.words) }));
   const busy = changing !== null || removing !== null;
   const showOwn = list.own.length > 0 || said !== null;
   const groups = [

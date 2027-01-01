@@ -492,6 +492,8 @@ export default function MemberListPanel({
   useEffect(() => {
     if (startSearch === null) return;
     setTyped(startSearch);
+    // Asked for from search while somebody's page is open: the list is under it.
+    setOpenId(undefined);
     onStartSearchTaken();
   }, [startSearch, onStartSearchTaken]);
   const [page, setPage] = useState({ loading: true, error: null, entries: [], total: 0, cursor: null });

@@ -24,6 +24,7 @@ import {
   warningLines,
   withRole,
 } from './leadFileView';
+import { say } from '../../utils/ownWords';
 
 // Import leads (ROADMAP 20c-iii; spec Part 3 §16.3): a CSV or Excel file of people who
 // asked about joining, read by the server and shown back before anything is saved —
@@ -226,7 +227,7 @@ export default function LeadFileImport({ gymId, gym, readOnly, onClose, onAdded 
       {done !== null ? (
         <p className="c-strip c-strip-good c-s15 c-w6" role="status" data-testid="lead-file-done">
           <Check aria-hidden="true" className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--good)' }} />
-          {LEAD_FILE_WORDS.added(done)}
+          {say(LEAD_FILE_WORDS.added(done))}
         </p>
       ) : null}
 

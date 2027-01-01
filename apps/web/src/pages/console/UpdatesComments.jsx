@@ -30,6 +30,7 @@ import PostReactions from './PostReactions';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
 import { avatarClass } from './personTone';
+import { say } from '../../utils/ownWords';
 
 // A POST'S COMMENTS, AS STAFF READ THEM (ROADMAP Stage 5 17e-ii; spec Part 3 §15.2), and the reported
 // comments at the top of the page. `posts.manage`'s; the server refuses anyone else.
@@ -144,7 +145,7 @@ function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, wher
         {comment.authorStopped ? <span className="c-tag c-tag-warn">Stopped from posting and commenting</span> : null}
       </div>
       <p className="c-s15 c-t1 whitespace-pre-wrap break-words">
-        {comment.replyingTo !== null ? <span className="c-w6" style={{ color: 'var(--accent)' }}>{`${comment.replyingTo} `}</span> : null}
+        {comment.replyingTo !== null ? <span className="c-w6" style={{ color: 'var(--accent)' }}>{`${comment.replyingTo === 'A member' ? say('A member') : comment.replyingTo} `}</span> : null}
         {comment.body}
       </p>
       <PostReactions key={comment.id} thing={{ ...comment, mine: null }} readWho={(reaction) => staffCommentsService.reactors(gymId, comment.id, reaction)} quiet />

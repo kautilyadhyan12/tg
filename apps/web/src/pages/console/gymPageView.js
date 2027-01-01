@@ -50,6 +50,7 @@ import {
 import { lookOf, pageParts } from '../gymPageLooks';
 import { gymToday } from './hoursView';
 import { pageSuggestions } from './pageWords';
+import { say, sayReply } from '../../utils/ownWords';
 
 export const FACILITY_CHOICES = GYM_FACILITIES.map((key) => ({ key, label: GYM_FACILITY_WORDS[key] }));
 
@@ -91,6 +92,24 @@ export function pageDraft(page) {
 }
 
 const draftCoach = (c) => ({ id: c.id, staffUserId: c.staffUserId, name: c.name, role: c.role, words: c.words, agreed: c.agreed, version: c.version });
+
+/** The same words, photos or ticks, though the page was read again since. */
+export const sameAnswer = (a, b) => {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => sameAnswer(a[key], b[key]));
+};
+
+/** What is merged by its own rule after a Save that failed, or is a switch and not an answer. */
+const OWN_MERGE = ['shown', 'sections', 'coaches', 'photos', 'logo', 'contact'];
+/** After a Save that failed: what this window never changed is taken from the page as it now is (`fresh`), and the rest stays
+ *  as it was typed here. `base` is the page this window had read. */
+export function rebaseFields(draft, base, fresh) {
+  const was = pageDraft(base);
+  const now = pageDraft(fresh);
+  return Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, !OWN_MERGE.includes(key) && key in now && sameAnswer(value, was[key]) ? now[key] : value]));
+}
 
 // ── SECTIONS OF THE BUSINESS'S OWN (Q10) ──────────────────────────────────────
 //
@@ -420,7 +439,7 @@ export function paymentProblems(draft) {
     sections: draft.sections,
     coaches: draft.coaches,
   });
-  return Object.fromEntries(Object.entries(found).map(([key, detail]) => [key, paymentDetailWords(detail)]));
+  return Object.fromEntries(Object.entries(found).map(([key, detail]) => [key, sayReply(paymentDetailWords(detail))]));
 }
 
 /** The part of Your website a box with a problem sits in, for the bar's button that opens it. */
@@ -473,12 +492,12 @@ export function reachProblems(draft) {
   const problems = {};
   for (const link of GYM_PAGE_LINKS) {
     const read = readPageLink(link, draft.links[link]);
-    if (!read.ok) problems[link] = pageLinkWords(link, read.problem);
+    if (!read.ok) problems[link] = sayReply(pageLinkWords(link, read.problem));
   }
   const { address, phone, email } = draft.contact;
   if (address.trim().length > GYM_POSTAL_ADDRESS_MAX_CHARS) problems.address = `Keep the address to ${GYM_POSTAL_ADDRESS_MAX_CHARS} characters.`;
   const phoneProblem = phone.trim() === '' ? null : gymContactPhoneProblem(phone);
-  if (phoneProblem !== null) problems.phone = GYM_CONTACT_WORDS[phoneProblem];
+  if (phoneProblem !== null) problems.phone = say(GYM_CONTACT_WORDS[phoneProblem]);
   if (email.trim() !== '' && cleanGymContactEmail(email) === null) problems.email = GYM_CONTACT_WORDS.bad_contact_email;
   return problems;
 }
@@ -905,7 +924,7 @@ export function addFacility(draft, typed) {
   if (draft.ownFacilities.some((name) => name.toLowerCase() === read.name.toLowerCase())) return { draft, problem: null };
   // Payment details never go on a website (Q6).
   const payment = paymentDetailIn(read.name);
-  if (payment !== null) return { draft, problem: paymentDetailWords(payment) };
+  if (payment !== null) return { draft, problem: sayReply(paymentDetailWords(payment)) };
   if (read.name.length > GYM_PAGE_MAX_OWN_FACILITY_CHARS) {
     return { draft, problem: `Keep it to ${GYM_PAGE_MAX_OWN_FACILITY_CHARS} characters.` };
   }
@@ -930,6 +949,8 @@ export function pageRequest(draft, page = null) {
     facilities: inOrder(draft.facilities),
     ownFacilities: [...draft.ownFacilities],
   };
+  // Whether visitors could see it when this window read it: the server never switches a website by a Save that did not ask to.
+  if (page !== null) body.shownWas = page.shown;
   // The memberships go only when their ticks changed: a line archived elsewhere never refuses a save of "About us".
   if (page !== null && membershipsChanged(draft, page)) body.shownMemberships = [...draft.memberships];
   // Online payment, likewise (Q4): only the switches changed, which the server checks may be.

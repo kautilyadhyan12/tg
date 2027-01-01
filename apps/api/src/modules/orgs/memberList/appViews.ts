@@ -3,7 +3,7 @@
 // plan's places and the gym's own day. A page, a person's page and the Filter's counts
 // all come through here, so they cannot disagree.
 import type { MemberAppFilter, MemberAppView, MemberAppWordCount } from "@app/shared";
-import { MEMBER_APP_FILTER_ORDER } from "@app/shared";
+import { MEMBER_APP_FILTER_ORDER, orgWords } from "@app/shared";
 import { dayInTz } from "../../gamification/streak.js";
 import { emailHmac } from "../invites/address.js";
 import { businessAppAge } from "../invites/age.js";
@@ -67,6 +67,7 @@ export async function appFactsOf(
   const timeZone = gym.timezone;
   const today = dayInTz(now, timeZone);
   const inviteAge = businessAppAge(gym.country);
+  const { person } = orgWords(gym.orgType);
 
   // Each record's own people in the app (`whose.ts`), the people a shared email leaves
   // unplaced, and each address someone in the app has proved with the record that is
@@ -108,6 +109,7 @@ export async function appFactsOf(
       today,
       timeZone,
       inviteAge,
+      person,
     });
   });
 }
