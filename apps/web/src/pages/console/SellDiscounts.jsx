@@ -29,6 +29,7 @@ import {
 import { priceExample } from './sellView';
 import { SavedNote } from './SellProducts';
 import { FIX_ABOVE, draftKey, useFirstProblem } from './useFirstProblem';
+import { say } from '../../utils/ownWords';
 
 // DISCOUNTS (spec Part 3 §14.3; ROADMAP 18b-ii-a and 18b-ii-b): the gym's own discounts and
 // promo codes, on products, memberships or both, for staff who may change prices. One list,
@@ -246,18 +247,18 @@ function DiscountForm({ formId, page, draft, setDraft, busy, membershipsTo, onSa
         <fieldset className="flex flex-col gap-2 min-w-0" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="c-label mb-2">How {promoCodeFrom(draft.code)} can be used</legend>
           <TickLine checked={draft.oncePerMember} disabled={busy} onChange={(oncePerMember) => set({ oncePerMember })}>
-            Limit to one use per member
+            {say('Limit to one use per member')}
           </TickLine>
           <p className="c-hint m-0">
-            A member can use {promoCodeFrom(draft.code)} once, at the front desk or in the app. Untick this to let members use it every time they buy.
+            {say('A member can use')} {promoCodeFrom(draft.code)} {say('once, at the front desk or in the app. Untick this to let members use it every time they buy.')}
           </p>
           {draft.forMemberships ? (
             <>
               <TickLine checked={draft.inApp} disabled={busy} onChange={(inApp) => set({ inApp })}>
-                Members can enter this code in the app
+                {say('Members can enter this code in the app')}
               </TickLine>
               <p className="c-hint m-0">
-                Members type {promoCodeFrom(draft.code)} when they buy a membership in the app, and the discount comes off what they pay. Anyone who knows the code
+                {say('Members type')} {promoCodeFrom(draft.code)} when they buy a membership in the app, and the discount comes off what they pay. Anyone who knows the code
                 can use it.
               </p>
             </>
@@ -317,7 +318,7 @@ export default function SellDiscounts({ gymId, page, locked, lockedNote, use = '
       return;
     }
     const body = discountBody(draft, page.currency, page.products, page.membershipTypes);
-    const where = body.forProducts && body.forMemberships ? 'when they sell a product or add a membership' : body.forMemberships ? "when they add a membership on a member's page" : 'when they sell a product';
+    const where = body.forProducts && body.forMemberships ? 'when they sell a product or add a membership' : body.forMemberships ? say("when they add a membership on a member's page") : 'when they sell a product';
     // One that no longer applies here is listed on the other page: said, with its button.
     const elsewhere = use === 'products' ? !body.forProducts : !body.forMemberships;
     const away = elsewhere ? (use === 'products' ? ' It is for memberships only, so it is listed on the Memberships page.' : ' It is for products only, so it is listed under Discounts on the Sell page.') : '';

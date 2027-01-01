@@ -24,21 +24,25 @@ import {
   messageSettingsNote,
   messageSettingsSummary,
   messageWhen,
+  messageWhenShort,
   needsCheckIn,
   noCheckInNote,
   toggleMilestone,
 } from '../../pages/console/messageSettingsView';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import OpenLine from './OpenLine';
 import PickList from './PickList';
 import PlaceLink from './PlaceLink';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsState } from './settingsSectionState';
 import { TickChip } from './TickBox';
+import { useOpenLines } from './useOpenLines';
 
 // AUTOMATIC MESSAGES (ROADMAP 20b-i, 20b-ii, 20b-iii; spec Part 3 §16.2; the third look, V11-c):
 // the messages the app sends a gym's members by itself. Each has a switch, the words a member will
-// read, and one line of the gym's own; most have a number the gym picks. Everything waits for one
-// Save, which stays at the foot of the window while the section is on it.
+// read, and one line of the gym's own; most have a number the gym picks. They are a list of lines
+// (33f-ii): a line shows its name, when it is sent and its switch, and opens for the rest.
+// Everything waits for one Save, which stays at the foot of the window while the section is on it.
 
 function Switch({ on, onPress, disabled, label }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onPress} className={on ? 'c-switch c-switch-on' : 'c-switch'} />;
@@ -61,8 +65,9 @@ function Missing({ note, to, ask, button, guard, testId }) {
   );
 }
 
-function Message({ kind, org, draft, edit, locked, use, attendanceTo, guard }) {
+function Message({ kind, org, draft, edit, locked, use, attendanceTo, guard, open, setOpen }) {
   const lineId = useId();
+  const insideId = useId();
   const linkId = useId();
   const on = draft.on[kind];
   const problem = messageProblem(kind, draft);
@@ -70,18 +75,16 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo, guard }) {
   const missing = messageMissing(kind, org.orgType, use);
   const privileges = viewerPrivileges(org);
   const billingTo = placeFor(org.slug, privileges, 'memberships');
-  return (
-    <fieldset className="c-setmsg" aria-label={messageName(kind)}>
-      <div className="c-setmsg-h">
-        <div className="c-stack-xs c-setmsg-h-words">
-          <p className="c-setmsg-name">
-            <span className="c-h3">{messageName(kind)}</span>
-            <span className={`c-s14 c-w6 ${on ? 'c-lk' : 'c-t2'}`}>{on ? 'On' : 'Off'}</span>
-          </p>
-          <p className="c-s14 c-t2">{messageWhen(kind, org.orgType, { ...use, classReminderHours: draft.classReminderHours })}</p>
-        </div>
-        <Switch on={on} disabled={locked} label={`Send the ${messageName(kind)} message`} onPress={() => edit((was) => ({ ...was, on: { ...was.on, [kind]: !on } }))} />
-      </div>
+  const uncounted = needsCheckIn(kind) && use.checkIn !== true;
+  const turn = () => {
+    const next = { ...draft, on: { ...draft.on, [kind]: !on } };
+    edit((was) => ({ ...was, on: { ...was.on, [kind]: !on } }));
+    // What it still needs before it can be saved is inside: the line opens on it.
+    if (messageProblem(kind, next) !== null) setOpen(true);
+  };
+  const inside = (
+    <div id={insideId} className="c-oline-in c-setmsg-in">
+      <p className="c-s14 c-t2 m-0">{messageWhen(kind, org.orgType, { ...use, classReminderHours: draft.classReminderHours })}</p>
 
       {kind === 'milestone' ? (
         <div className="c-setmsg-chips" role="group" aria-label="Visits to mark">
@@ -150,7 +153,7 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo, guard }) {
         <Missing note={missing.note} to={placeFor(org.slug, privileges, missing.place)} ask={missing.ask} button={missing.button} guard={guard} testId={`missing-${kind}`} />
       ) : null}
 
-      {needsCheckIn(kind) && use.checkIn !== true ? <Missing note={noCheckInNote(org.orgType)} to={attendanceTo} ask={NO_CHECK_IN_ASK} button="Open Attendance" guard={guard} /> : null}
+      {uncounted ? <Missing note={noCheckInNote(org.orgType)} to={attendanceTo} ask={NO_CHECK_IN_ASK} button="Open Attendance" guard={guard} /> : null}
 
       <div className="c-field">
         <span className="c-label">What they&apos;ll read</span>
@@ -175,13 +178,34 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo, guard }) {
         />
         <span className="c-hint">{lineCount(draft, kind)} characters. No web addresses and no @.</span>
       </div>
-
-      {problem !== null ? (
-        <p className="c-err" role="alert">
-          {problem}
-        </p>
-      ) : null}
-    </fieldset>
+    </div>
+  );
+  return (
+    <li>
+      <fieldset className="c-item c-item-line c-setmsg" aria-label={messageName(kind)}>
+        <OpenLine
+          open={open}
+          onToggle={() => setOpen(!open)}
+          panelId={insideId}
+          name={messageName(kind)}
+          tags={!open && on && (missing !== null || uncounted) ? <span className="c-tag c-tag-warn">Nobody gets it yet</span> : null}
+          sub={open ? null : messageWhenShort(kind, org.orgType, draft, use)}
+          side={
+            <>
+              <span className={`c-s14 c-w6 c-setmsg-on ${on ? 'c-lk' : 'c-t2'}`}>{on ? 'On' : 'Off'}</span>
+              <Switch on={on} disabled={locked} label={`Send the ${messageName(kind)} message`} onPress={turn} />
+            </>
+          }
+        />
+        {open ? inside : null}
+        {/* Why it can't be saved stays in sight with the line closed. */}
+        {problem !== null ? (
+          <p className="c-err" role="alert">
+            {problem}
+          </p>
+        ) : null}
+      </fieldset>
+    </li>
   );
 }
 
@@ -198,6 +222,7 @@ export default function MessageSettingsPanel({ org, readOnly }) {
   const [saved, setSaved] = useState(false);
   // The settings as they were read, sent back on Save.
   const [version, setVersion] = useState('');
+  const lines = useOpenLines();
 
   const take = useCallback((data) => {
     const now = messageDraft(data);
@@ -290,9 +315,23 @@ export default function MessageSettingsPanel({ org, readOnly }) {
           {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
           <p className="c-s14 c-t2 c-setmsg-intro">{messageSettingsNote(org.orgType)}</p>
 
-          {MESSAGE_KINDS.map((kind) => (
-            <Message key={kind} kind={kind} org={org} draft={draft} edit={edit} locked={readOnly || saving} use={use} attendanceTo={attendanceTo} guard={guard} />
-          ))}
+          <ul className="c-items c-setmsgs">
+            {MESSAGE_KINDS.map((kind) => (
+              <Message
+                key={kind}
+                kind={kind}
+                org={org}
+                draft={draft}
+                edit={edit}
+                locked={readOnly || saving}
+                use={use}
+                attendanceTo={attendanceTo}
+                guard={guard}
+                open={lines.isOpen(kind, MESSAGE_KINDS.length)}
+                setOpen={(open) => lines.setOpen(kind, open)}
+              />
+            ))}
+          </ul>
 
           {/* Save stays at the foot of the window while the section is on it (Kd, 2026-11-29). */}
           <div className="c-box-foot c-set-foot" data-testid="message-settings-save">

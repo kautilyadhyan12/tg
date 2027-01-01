@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
 import { Bell, Search, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
@@ -32,6 +32,7 @@ import { searchFindsPeople, searchPlaceholder } from '../../pages/console/search
 import { initialsOf } from '../../pages/console/memberListPeople';
 import { orgTypeLabel, roleLabel, viewerPrivileges } from '../../pages/console/consoleView';
 import { PageOverContext, pageLabelFor, usePageOverShell } from './pageOver';
+import { speakAs } from '../../utils/ownWords';
 import LookChoice from './LookChoice';
 import { useConsoleLook } from './useConsoleLook';
 import './console.css';
@@ -108,12 +109,12 @@ function RailTitle({ name, slim }) {
 
 /** One line of the menu on a computer. What the page is for is said when it is pointed at, and to a screen reader after
  *  its name. */
-function RailLink({ page, dot, orgType, slim }) {
+function RailLink({ page, dot, orgType, slim, onPress }) {
   const Icon = PAGE_ICONS[page.key];
   const note = pageNote(page.key, orgType);
   const tip = [page.label, note, dot?.type === SetupTag ? 'Set up' : null].filter(Boolean).join(' · ');
   return (
-    <NavLink to={page.to} end={page.end} data-tip={tip} title={slim ? undefined : (note ?? undefined)} aria-description={slim ? (note ?? undefined) : undefined} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
+    <NavLink to={page.to} end={page.end} onClick={(e) => onPress(e, page)} data-tip={tip} title={slim ? undefined : (note ?? undefined)} aria-description={slim ? (note ?? undefined) : undefined} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
       <Icon size={18} />
       <span className="c-ell">{page.label}</span>
       {dot}
@@ -143,7 +144,7 @@ function deviceStore() {
 /** One of the menu's five groups. Pressing its heading folds it; a folded group keeps its
  *  heading, so it is one press from open again, and a dot of a page inside it (Review needed
  *  on Members) moves to the heading, so nothing waiting is folded out of sight. */
-function RailGroup({ group, folded, onToggle, dot, orgType, slim }) {
+function RailGroup({ group, folded, onToggle, dot, orgType, slim, onPress }) {
   const listId = `rail-list-${group.key}`;
   const waiting = folded ? (group.pages.map((page) => dot(page)).find((d) => d !== null) ?? null) : null;
   return (
@@ -166,7 +167,7 @@ function RailGroup({ group, folded, onToggle, dot, orgType, slim }) {
       </p>
       <div id={listId} className="c-rail-list" hidden={folded}>
         {group.pages.map((page) => (
-          <RailLink key={page.key} page={page} dot={dot(page)} orgType={orgType} slim={slim} />
+          <RailLink key={page.key} page={page} dot={dot(page)} orgType={orgType} slim={slim} onPress={onPress} />
         ))}
       </div>
     </div>
@@ -395,6 +396,13 @@ function ConsoleShell({ look, children }) {
   const { signingOut, signOut, switchPerson } = useConsoleSignOut();
 
   const words = orgWords(org?.orgType);
+  // Every sentence of the pages inside, in this business's own word; a gym's once the console is left.
+  const kind = found?.orgType;
+  speakAs(kind);
+  useLayoutEffect(() => {
+    speakAs(kind);
+    return () => speakAs(undefined);
+  }, [kind]);
   // Before a business is chosen, or while it is being read, its kind is not known.
   const consoleName = org?.orgType == null ? 'Business console' : `${words.itCap} console`;
   const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType) : null;
@@ -417,7 +425,13 @@ function ConsoleShell({ look, children }) {
   const paymentSetup = usePaymentSetup(org?.id ?? null, menu !== null && menu.pages.some((p) => p.key === 'payments'));
   // A page drawn over this one (a member's page, V2a): where it draws, the name of the page it
   // was opened from, and how many are open; while one is, the page under it is hidden as it is.
-  const { setSlot: setOverSlot, hidden: overHides, pageOver } = usePageOverShell(menu ? pageLabelFor(menu.pages, pathname) : null);
+  const { setSlot: setOverSlot, hidden: overHides, closeOver, pageOver } = usePageOverShell(menu ? pageLabelFor(menu.pages, pathname) : null);
+  /** A press on the menu's line for the page already open: with a person's page over it, it goes back to the page, as the
+   *  link at that page's top does. A press that opens another tab or window is the browser's own. */
+  const pressLine = (e, page) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (page.to.split(/[?#]/)[0] === pathname && closeOver()) e.preventDefault();
+  };
   /** A page's mark in the menu: its count where something waits, else Payments overview's Set up,
    *  else Members' Review needed dot. */
   const mark = (page) => {
@@ -531,7 +545,7 @@ function ConsoleShell({ look, children }) {
           <nav aria-label="Console" className="c-rail-box">
             {/* Overview on top, then the five groups (spec Part 3 §17.10 rule 7). */}
             <div ref={navRef} className="c-rail-nav">
-              <RailLink page={menu.pages[0]} dot={mark(menu.pages[0])} orgType={org?.orgType} slim={slim} />
+              <RailLink page={menu.pages[0]} dot={mark(menu.pages[0])} orgType={org?.orgType} slim={slim} onPress={pressLine} />
               {menuGroups(listed).map((group) => (
                 <RailGroup
                   key={group.key}
@@ -541,13 +555,14 @@ function ConsoleShell({ look, children }) {
                   dot={mark}
                   orgType={org?.orgType}
                   slim={slim}
+                  onPress={pressLine}
                 />
               ))}
             </div>
             {/* Always on screen, however short the window: the list above scrolls on its own. */}
             <div ref={footRef} className="c-rail-foot">
               <RailMore railRef={railRef} listRef={navRef} footRef={footRef} pages={listed.map((p) => p.key).join(' ')} onShown={showLitLine} />
-              {settings ? <RailLink page={settings} dot={mark(settings)} orgType={org?.orgType} slim={slim} /> : null}
+              {settings ? <RailLink page={settings} dot={mark(settings)} orgType={org?.orgType} slim={slim} onPress={pressLine} /> : null}
               {you}
             </div>
           </nav>
@@ -661,6 +676,7 @@ function ConsoleShell({ look, children }) {
                 key={page.key}
                 to={page.to}
                 end={page.end}
+                onClick={(e) => pressLine(e, page)}
                 className={({ isActive }) => `c-tab ${partClass(page.group)}${isActive ? ' c-tab-on' : ''}`}
               >
                 <span className="c-tab-icon">

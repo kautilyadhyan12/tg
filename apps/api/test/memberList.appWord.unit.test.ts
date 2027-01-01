@@ -32,6 +32,7 @@ const base: AppWordInput = {
   today: "2026-09-27",
   timeZone: "Europe/London",
   inviteAge: 18,
+  person: "member",
 };
 
 const invitation = (over: Partial<MemberListInvitation> = {}): MemberListInvitation => ({
@@ -168,6 +169,12 @@ describe("someone who tried to join when the plan was full", () => {
   ];
   it.each(cases)("%s", (_name, since, over, line) => {
     expect(tried(since, over)).toBe(line);
+    // A studio reads its own word, and nothing else changes.
+    expect(tried(since, { ...over, person: "client" })).toBe(line.replace("remove a member who", "remove a client who"));
+  });
+
+  it("a past client still in the app, in the studio's own word", () => {
+    expect(reason({ fullName: "Grace Hall", former: true, inApp: [{ name: "Grace Hall" }], person: "client" }).line).toBe("Grace is a past client but still uses the app. Remove them if they've left.");
   });
 
   it("never says the plan is full while places are free", () => {

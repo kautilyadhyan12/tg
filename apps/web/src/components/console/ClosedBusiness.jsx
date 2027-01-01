@@ -6,6 +6,7 @@ import { orgService, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { dayOf } from '../../utils/dayAndTime';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import { say } from '../../utils/ownWords';
 
 // A BUSINESS KWAZO HAS CLOSED (ROADMAP Stage 2 item 14b; Kd, 2026-12-30): the one page its owners and staff see, on every address of
 // its console, in place of the menu and everything in it. When it was closed, why, what that means and who to write to. The server
@@ -50,7 +51,7 @@ export default function ClosedBusiness({ org }) {
         ) : null}
         {CLOSED_PAGE.lines.map((line) => (
           <p key={line} className="c-s15 c-t1 m-0">
-            {line}
+            {say(line)}
           </p>
         ))}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

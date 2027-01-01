@@ -170,11 +170,11 @@ export async function heldAddresses(sql: SqlOrTx, gymId: string, emails: readonl
 }
 
 /** The business's time zone, for its own calendar day, and its country, for the age it invites from (14e-ii). */
-export async function inviteGym(sql: SqlOrTx, gymId: string): Promise<InviteGym> {
-  const rows = await sql<{ timezone: string; country: string | null }[]>`SELECT timezone, country FROM gyms WHERE id = ${gymId}`;
+export async function inviteGym(sql: SqlOrTx, gymId: string): Promise<InviteGym & { orgType: string }> {
+  const rows = await sql<{ timezone: string; country: string | null; org_type: string }[]>`SELECT timezone, country, org_type FROM gyms WHERE id = ${gymId}`;
   const found = rows[0];
   if (found === undefined) throw new Error("a gym vanished while its invitation was checked");
-  return { timezone: found.timezone, country: found.country };
+  return { timezone: found.timezone, country: found.country, orgType: found.org_type };
 }
 
 /** The gym's postal address, for the check before anything is queued. */

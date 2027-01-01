@@ -195,14 +195,48 @@ describe('the page for whoever runs the timetable', () => {
     expect(hrefOf('Open Memberships')).toBe('/console/iron-house/memberships');
     expect(hrefOf('Open Members')).toBe('/console/iron-house/members');
     expect(setupBox().getAllByRole('link')).toHaveLength(3);
-    // The step to do next has the orange button, and only that one.
-    expect(setupBox().getByRole('link', { name: 'Invite staff' }).className).toContain('c-btn-p');
+    // The step to do next has the orange button, and only that one: the step's own, with Invite staff beside it (33f-ii).
+    expect(setupBox().getByRole('button', { name: 'Add a trainer' }).className).toContain('c-btn-p');
+    expect(setupBox().getByRole('link', { name: 'Invite staff' }).className).not.toContain('c-btn-p');
     expect(setupBox().getByRole('link', { name: 'Open Memberships' }).className).not.toContain('c-btn-p');
 
     expect(screen.getByTestId('pt-no-trainers').textContent).toBe('No trainers yet.');
     expect(screen.getByRole('button', { name: 'Set their hours' }).disabled).toBe(true);
     expect(screen.queryByTestId('pt-day')).toBeNull();
     expect(api.getPtWeek).not.toHaveBeenCalled();
+  });
+
+  it("step 1's button does step 1: the picker, with the only person on the staff already picked, ready for their hours (33f-ii)", async () => {
+    api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [owner] }) });
+    open();
+    await screen.findByTestId('pt-setup');
+    expect(screen.getByRole('button', { name: 'Set their hours' }).disabled).toBe(true);
+    fireEvent.click(setupBox().getByRole('button', { name: 'Add a trainer' }));
+    const hours = screen.getByRole('button', { name: 'Set their hours' });
+    expect(hours.disabled).toBe(false);
+    expect(document.activeElement).toBe(hours);
+    expect(screen.getByRole('combobox', { name: 'Add a trainer' }).textContent).toContain(owner.name);
+    fireEvent.click(hours);
+    // Their hours are open: the step's button waits until they are saved or put away.
+    expect(setupBox().getByRole('button', { name: 'Add a trainer' }).disabled).toBe(true);
+    expect(api.savePtTrainer).not.toHaveBeenCalled();
+  });
+
+  it('several on the staff: nobody is picked for them, and the keyboard is on the list', async () => {
+    api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [ana, owner] }) });
+    open();
+    await screen.findByTestId('pt-setup');
+    fireEvent.click(setupBox().getByRole('button', { name: 'Add a trainer' }));
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Add a trainer' }));
+    expect(screen.getByRole('button', { name: 'Set their hours' }).disabled).toBe(true);
+  });
+
+  it('nobody on the staff to add: Invite staff is the step to do next, as it was', async () => {
+    api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [] }) });
+    open();
+    await screen.findByTestId('pt-setup');
+    expect(setupBox().queryByRole('button', { name: 'Add a trainer' })).toBeNull();
+    expect(setupBox().getByRole('link', { name: 'Invite staff' }).className).toContain('c-btn-p');
   });
 
   it('a gym that sells no memberships has three steps, and is not told to tick one', async () => {
@@ -328,6 +362,7 @@ describe('the page for whoever runs the timetable', () => {
     api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [ana, owner] }) });
     open();
     await screen.findByTestId('pt-setup');
+    expect(setupBox().getByRole('button', { name: 'Add a trainer' }).disabled).toBe(true);
     expect(setupBox().getByRole('button', { name: 'Invite staff' }).disabled).toBe(true);
     expect(setupBox().queryByRole('link', { name: 'Invite staff' })).toBeNull();
     expect(hrefOf('Open Memberships')).toBe('/console/iron-house/memberships');
@@ -1306,5 +1341,10 @@ describe('a busy day of personal training (V8)', () => {
     fireEvent.click(day.getByRole('button', { name: 'View all 20 available times' }));
     expect(later('[data-testid="pt-session"]')).toHaveLength(0);
     expect(later('[data-testid="pt-times"] > *')).toHaveLength(0);
+    // Each closes again by itself (33f-ii).
+    fireEvent.click(day.getAllByRole('button', { name: 'View fewer' })[1]);
+    expect([later('[data-testid="pt-session"]').length, later('[data-testid="pt-times"] > *').length]).toEqual([0, 12]);
+    fireEvent.click(day.getByRole('button', { name: 'View fewer' }));
+    expect(later('[data-testid="pt-session"]')).toHaveLength(7);
   });
 });

@@ -1,5 +1,6 @@
 import { MEAL_MOST_FOODS, MOST_PLAN_MEALS, planItemChoice } from '@app/shared';
 import { dayOf } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 // THE MEAL PLANS A GYM GIVES ITS MEMBERS, the console's words and rules (ROADMAP Stage 2 24a-i;
 // spec Part 6 §16.6). A plan is written as the phone's own meal plan is: a week, Monday first,
@@ -240,19 +241,19 @@ export function giveWordsFor(kind) {
   return {
     heading: 'Who gets it',
     none: 'Not given to anyone yet.',
-    give: 'Give to members',
+    give: say('Give to members'),
     choose: (plan) => `Give ${plan} to`,
     everyone: 'Everybody',
     membership: 'A membership',
     tag: 'A tag',
-    members: 'Members you choose',
+    members: say('Members you choose'),
     pickMembership: 'Membership',
     pickTag: 'Tag',
     noMemberships: 'You have no memberships yet.',
     noMembershipsAsk: 'The owner can add memberships on the Memberships page.',
-    noTags: 'You have no tags yet. Tags are added on Members.',
-    chooseHow: 'Tick the members on Members, then press Fitness plan.',
-    chooseButton: 'Choose on Members',
+    noTags: say('You have no tags yet. Tags are added on Members.'),
+    chooseHow: say('Tick the members on Members, then press Fitness plan.'),
+    chooseButton: say('Choose on Members'),
     willGet: (n, plan, words, named = true) =>
       n === 0 ? `Nobody gets ${plan} this way right now.` : `${peopleCount(n, words)} will get ${plan}${named ? ':' : '.'}`,
     switching: (n, plan) => `${count(n)} of them ${n === 1 ? 'gets' : 'get'} another ${noun} now. ${plan} takes its place.`,
@@ -271,8 +272,8 @@ export function giveWordsFor(kind) {
     givenMembers: (plan, n, words) => `${plan} given to ${peopleCount(n, words)}.`,
     groupSize: (g, words) => peopleCount(g.size, words),
     newer: (g) => `${count(g.gets)} of them ${g.gets === 1 ? 'gets' : 'get'} it. ${count(g.size - g.gets)} ${g.size - g.gets === 1 ? 'was' : 'were'} given a newer ${noun}.`,
-    namesHidden: 'Only staff who can open Members see their names.',
-    chosen: (n) => `Chosen members (${count(n)})`,
+    namesHidden: say('Only staff who can open Members see their names.'),
+    chosen: (n) => say`Chosen members (${count(n)})`,
     instead: (plan) => `Gets ${plan} instead`,
     stop: 'Stop',
     stopAll: 'Stop for all of them',

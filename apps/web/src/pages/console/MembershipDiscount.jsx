@@ -3,6 +3,7 @@ import { formatMinor } from '@app/shared';
 import PickList from '../../components/console/PickList';
 import { Tick } from './MemberListUpload';
 import { applyPromoCodeToType, discountOption, discountsForType, membershipPromoCodeNote, offeredDiscounts, oldMoneySaleLine } from './sellDiscountsView';
+import { say } from '../../utils/ownWords';
 
 // A DISCOUNT ON A MEMBERSHIP (spec Part 3 §14.3; ROADMAP 18b-ii-b): the Discount list and
 // the Promo code box, drawn the same on the Sell page's membership box and a person's Add
@@ -77,7 +78,7 @@ export function MembershipDiscountPicker({ page, type, discountId, setDiscountId
               {note}
             </p>
           ) : (
-            <p className="c-s14 c-t3 m-0">If the member gives a code, type it here and press Apply.</p>
+            <p className="c-s14 c-t3 m-0">{say('If the member gives a code, type it here and press Apply.')}</p>
           )}
         </div>
       ) : null}

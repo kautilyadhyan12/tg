@@ -2,6 +2,7 @@
 // sentence is tested without a browser. Written for someone who opened a gym last week.
 import { VISIT_ADD_DAYS_BACK } from '@app/shared';
 import { BOARD_TABS, PERIODS, dayLabel, removedText, timeText } from '../../components/gym/leaderboardView';
+import { say } from '../../utils/ownWords';
 
 export function canSeeLeaderboard(privileges) {
   return Array.isArray(privileges) && privileges.includes('leaderboard.manage');
@@ -117,7 +118,7 @@ export function rowTag(row, board) {
 /** One board's line on a person's panel: "1st · 3 visits", or why there is no place. */
 export function panelPlace(board, hidden) {
   if (board.place !== null) return null;
-  if (hidden === null && board.value > 0 && board.memberStatus !== 'shown') return "No place — members don't see this board now";
+  if (hidden === null && board.value > 0 && board.memberStatus !== 'shown') return say("No place — members don't see this board now");
   return 'No place';
 }
 

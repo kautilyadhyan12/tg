@@ -1,5 +1,6 @@
 import { OWNER_ONLY_PRIVILEGES, ROLE_PRIVILEGES, STAFF_INVITE_EMAIL_REASON_WORDS, STAFF_INVITE_RESENDS_MAX, orgWords, ownedGymLine, withArticle } from '@app/shared';
 import { formatJoinedAt, roleLabel } from './consoleView';
+import { say } from '../../utils/ownWords';
 
 // Pure view helpers for Members → Staff (it was Settings' Staff box until 23c-ii) — Part 3 §4.7 ("list,
 // invite by email/phone with role, change role, remove; every staff mutation
@@ -262,7 +263,7 @@ export function staffCountLabel(staff, orgType) {
  *  §10.4): a staff login is free; using the member app takes a place, whoever uses it.
  *  An appointment changes no join-code number either, so the sentence names none. */
 export function staffSeatsNote(orgType) {
-  return `Staff use the console free. Anyone who also uses the member app here counts towards your plan's ${orgWords(orgType).person} limit.`;
+  return say`Staff use the console free. Anyone who also uses the member app here counts towards your plan's ${orgWords(orgType).person} limit.`;
 }
 
 // ── THE TICK BOXES (Kd ruling :11429, settled :15381) ───────────────────────
@@ -335,7 +336,7 @@ function privilegeCopy(orgType) {
     {
       // Spec Part 3 §14.2 (18a-i): owner and manager by default.
       value: 'billing.members',
-      label: "Record members' payments",
+      label: say("Record members' payments"),
       hint: `See a ${words.person}'s bills on their page, record what they paid and void a payment recorded by mistake.`,
     },
     {

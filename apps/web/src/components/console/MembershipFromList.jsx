@@ -30,6 +30,7 @@ import { intoView } from './intoView';
 import PickList from './PickList';
 import TickLine from './TickLine';
 import { AskSheet } from './ConsoleBoxes';
+import { say } from '../../utils/ownWords';
 
 // THE MEMBER LIST'S MEMBERSHIPS, on the Memberships page (spec Part 3 §13.2; ROADMAP
 // 17a-iii). A gym's member list says which membership each person has ("Gold").
@@ -87,7 +88,7 @@ function Names({ preview, group }) {
               {opened ? 'Show more' : 'View all'}
             </button>
           ) : null}
-          {more > 0 && waiting === 0 ? <span>To see everyone, filter Members by this membership.</span> : null}
+          {more > 0 && waiting === 0 ? <span>{say('To see everyone, filter Members by this membership.')}</span> : null}
           {opened ? (
             <button type="button" onClick={() => setShown(NAMES_SHOWN)} className="c-btn c-btn-link">
               View fewer
@@ -329,12 +330,11 @@ export function NotSetUp({ rows, types, canCreate, off, busy, choosing, onChoose
   const [asking, setAsking] = useState(null);
   if (rows.length === 0) return null;
   return (
-    <section aria-label="On your member list, not set up yet" className="c-card overflow-hidden">
+    <section aria-label={say('On your member list, not set up yet')} className="c-card overflow-hidden">
       <div className="flex flex-col gap-1 px-5 pt-5 pb-4 md:px-6">
-        <h2 className="c-h2">On your member list, not set up yet</h2>
+        <h2 className="c-h2">{say('On your member list, not set up yet')}</h2>
         <p className="c-s14 c-t2 m-0" style={{ maxWidth: 640 }}>
-          Your member list says people have these memberships, but they are not on your price list. Set each one up once,
-          and the people who have it get it, with the renewal or end date from your list.
+          {say('Your member list says people have these memberships, but they are not on your price list. Set each one up once, and the people who have it get it, with the renewal or end date from your list.')}
         </p>
       </div>
       <ul className="c-items c-items-in">

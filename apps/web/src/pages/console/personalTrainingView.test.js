@@ -720,6 +720,16 @@ describe('the steps to a first session, with a tick on each one done', () => {
     expect(setupSteps(list(), { orgSlug: undefined, privileges: OWNER, orgType: 'gym' }).rows.every((r) => r.action === null)).toBe(true);
   });
 
+  it("the first step's own button is there while it is not done and somebody can be added, and picks the only one", () => {
+    const start = (trainers, orgType) => steps(list({ trainers }), OWNER, orgType).rows[0].start;
+    expect(start([notSetUp()])).toEqual({ label: 'Add a trainer', pick: notSetUp().userId });
+    expect(start([notSetUp(), notSetUp({ userId: 'u-two' })])).toEqual({ label: 'Add a trainer', pick: '' });
+    expect(start([notSetUp()], 'pilates_studio').label).toBe('Add an instructor');
+    expect(start([])).toBeNull();
+    // Done: one trainer has hours, whoever else is on the staff.
+    expect(start([trainer(), notSetUp({ userId: 'u-two' })])).toBeNull();
+  });
+
   it('a step with no button says who can do it, and never names a place its reader cannot open', () => {
     const lines = (privileges) => Object.fromEntries(steps(list(), privileges).rows.map((r) => [r.key, r.line]));
     expect(lines(OWNER)).toEqual({

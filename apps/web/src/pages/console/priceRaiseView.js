@@ -1,5 +1,6 @@
 import { PRICE_RAISE_NOTICE_DAYS, formatMinor, priceToMinor } from '@app/shared';
 import { shortDay } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // RAISE THE PRICE FOR MEMBERS ALREADY ON A LINE (ROADMAP 18w): the question under a higher price, the box of who goes
 // up and who won't, what Save sends, and a person's page line, from the server's answers.
@@ -54,11 +55,11 @@ export function raiseProblem(draft, currency) {
   const ask = raiseAsk(draft, currency);
   if (ask === null) return null;
   const offer = offerNow(draft, currency);
-  if (offer === null) return draft.raiseChoice === 'raise' ? 'Wait a moment: the list of members on it is still loading.' : null;
+  if (offer === null) return draft.raiseChoice === 'raise' ? say('Wait a moment: the list of members on it is still loading.') : null;
   if (offer.failed) return draft.raiseChoice === 'raise' ? "We couldn't load who is on it. Choose Keep their price, or try again." : null;
   if (offer.people.length === 0) return null;
-  if (draft.raiseChoice === '') return 'Choose what the members already on it pay.';
-  if (draft.raiseChoice === 'raise' && raiseIds(draft, currency).length === 0) return 'Tick at least one member, or choose Keep their price.';
+  if (draft.raiseChoice === '') return say('Choose what the members already on it pay.');
+  if (draft.raiseChoice === 'raise' && raiseIds(draft, currency).length === 0) return say('Tick at least one member, or choose Keep their price.');
   return null;
 }
 
@@ -104,7 +105,7 @@ export function raiseBox(draft, currency) {
     const people = offer.people
       .filter((p) => (key === 'goes_up' ? WRITABLE.includes(p.status.state) : p.status.state === key))
       .map((p) => ({ membershipId: p.membershipId, line: personLine(p, offer.currency), ticked: key === 'goes_up' ? !draft.raiseUnticked.includes(p.membershipId) : null }));
-    return { key, title: `${title} (${String(people.length)})`, people };
+    return { key, title: `${say(title)} (${String(people.length)})`, people };
   }).filter((g) => g.people.length > 0);
   return { loading: false, failed: false, groups };
 }
@@ -113,7 +114,7 @@ export function raiseBox(draft, currency) {
 export function raisedNote(count, noticeDays) {
   if (count === undefined || count === null) return null;
   if (count === 0) return 'Saved. Nobody already on it pays the new price.';
-  const who = count === 1 ? '1 member pays' : `${String(count)} members pay`;
+  const who = count === 1 ? say('1 member pays') : say`${String(count)} members pay`;
   return `Saved. ${who} the new price from their first payment at least ${String(noticeDays)} days away, and each is emailed ${String(noticeDays)} days before it.`;
 }
 
@@ -147,7 +148,7 @@ export function priceRaiseLine(status, currency) {
     case 'maybe_sent':
       return `Price stays ${from}: we couldn't tell whether the notice was emailed.`;
     case 'former_payer':
-      return `Price stays ${from}: whoever pays for it is a past member.`;
+      return say`Price stays ${from}: whoever pays for it is a past member.`;
     case 'billed_elsewhere':
       return `Price stays ${from}: it is paid in your other software.`;
     default:

@@ -134,6 +134,12 @@ describe('the list', () => {
     expect(rows().length).toBe(50);
     fireEvent.click(screen.getByRole('button', { name: 'Show 10 more' }));
     expect(rows().length).toBe(60);
+    // What opens closes again, in the same place (33f-ii), with the keyboard on the button left there.
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(rows().length).toBe(25);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show 25 more' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 25 more' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 10 more' }));
     expect(screen.getByText('Showing the first 60 of 312, the most regular first.')).toBeTruthy();
   });
 

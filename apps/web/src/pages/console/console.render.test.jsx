@@ -3345,7 +3345,8 @@ describe('join codes switched off', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, staffRole: 'trainer' }] } });
     orgService.getMembers.mockResolvedValue({ data: { items: [], nextCursor: null } });
     drawMembers();
-    expect(await screen.findByText('They appear here once they join.')).toBeTruthy();
+    expect(await screen.findByText('No members use the app yet.')).toBeTruthy();
+    expect(screen.getByText('They appear here once they join the app.')).toBeTruthy();
     expect(screen.queryByText(/from Your list/)).toBeNull();
   });
 

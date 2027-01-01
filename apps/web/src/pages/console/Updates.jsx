@@ -45,6 +45,9 @@ import { canManageChallenges } from './challengesView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import { GYM_POST_STOPS_SHOWN } from '@app/shared';
 import EmptyPage from '../../components/console/EmptyPage';
+import ViewAll from '../../components/console/ViewAll';
+import { rowsShown } from '../../components/console/rowsShown';
+import { heldPress } from '../../components/console/floating';
 
 // The gym's Updates, for staff (ROADMAP 19b-i, 19b-ii-a; spec Part 3 §15.2, §15.3): write a
 // post with up to four photos, pin it to the top, remove it; let members post, answer the
@@ -232,8 +235,10 @@ export default function Updates() {
   /** What the last press did, said where it was pressed (CLAUDE.md §4): `{ list, id, index, inRow, text, bad }`,
    *  `list` one of 'write', 'switch', 'stopped', 'reported' or 'posts'. */
   const [said, setSaid] = useState(null);
-  const [reportedAll, setReportedAll] = useState(false);
+  const [reportedAll, setReportedAll] = useState(null);
   const [stoppedAll, setStoppedAll] = useState(false);
+  /** `after`: how many posts there were before the first "Show older posts"; `closed`: "Show fewer posts" pressed since. */
+  const [older, setOlder] = useState({ after: null, closed: false });
   const [viewing, setViewing] = useState(null);
   /** The person whose posts are open in a box. */
   const [person, setPerson] = useState(null);
@@ -306,6 +311,13 @@ export default function Updates() {
   };
 
   const showMore = async () => {
+    // Older posts already read, put out of sight by "Show fewer posts", come back as they were.
+    if (older.closed) {
+      setOlder((was) => ({ ...was, closed: false }));
+      return;
+    }
+    const newest = postsBelow(state.feed, side.reported, side.asked).length;
+    setOlder((was) => (was.after === null ? { ...was, after: newest } : was));
     setMore({ loading: true, error: null });
     try {
       const page = await staffPostsService.list(gymId, state.feed.next);
@@ -454,6 +466,7 @@ export default function Updates() {
   const feed = state.feed;
   const reported = side.reported;
   const all = feed === null ? [] : postsBelow(feed, reported, side.asked);
+  const postsShown = older.closed ? older.after : Infinity;
   const none = feed !== null && feed.pinned.length + feed.posts.length === 0;
   const stoppedPeople = side.stopped?.people ?? [];
   const switchLines = feed === null ? null : memberPostsSwitch(feed.membersCanPost, words);
@@ -463,7 +476,9 @@ export default function Updates() {
   const postsSaid = saidPlace(saidIn('posts'), all.map((p) => p.id));
   const reportedSaid = saidPlace(saidIn('reported'), (reported?.items ?? []).map((item) => item.post.id));
   const stoppedSaid = saidPlace(saidIn('stopped'), stoppedPeople.map((p) => p.userId));
-  const reportedRows = reported === null ? [] : reportedAll ? reported.items : reported.items.slice(0, Math.max(REPORTED_FIRST, reportedSaid.at + 1));
+  const reportedShown = rowsShown(reportedAll, REPORTED_FIRST, reportedSaid.at);
+  // After View fewer the rest are only out of sight: a reply being typed on one of them is kept.
+  const reportedRows = reported === null ? [] : reportedAll === null ? reported.items.slice(0, reportedShown) : reported.items;
   const noteRow = (key) => (
     <li key={key} className="list-none">
       <SaidHere said={said} />
@@ -574,11 +589,14 @@ export default function Updates() {
                       ])}
                       {stoppedSaid.at !== -1 && stoppedSaid.at >= stoppedPeople.length ? noteRow('said-end') : null}
                     </ul>
-                    {stoppedPeople.length > STOPPED_FIRST && !stoppedAll ? (
-                      <button type="button" onClick={() => setStoppedAll(true)} className="c-btn c-btn-link c-upd-all c-touch self-start mx-4 md:mx-5 mb-3">
-                        {`View all ${stoppedPeople.length.toLocaleString('en')}`}
-                      </button>
-                    ) : null}
+                    <ViewAll
+                      all={stoppedAll}
+                      onChange={setStoppedAll}
+                      count={stoppedPeople.length}
+                      first={STOPPED_FIRST}
+                      label={`View all ${stoppedPeople.length.toLocaleString('en')}`}
+                      className="c-btn c-btn-link c-upd-all c-touch self-start mx-4 md:mx-5 mb-3"
+                    />
                   </section>
                 ) : null}
               </aside>
@@ -613,9 +631,10 @@ export default function Updates() {
                   ) : null}
                   <ul className="flex flex-col gap-3">
                     {reportedRows.map((item, i) => [
-                      reportedSaid.at === i ? noteRow('said') : null,
+                      reportedSaid.at === i && i < reportedShown ? noteRow('said') : null,
                       <PostCard
                         key={item.post.id}
+                        later={i >= reportedShown}
                         gymId={gymId}
                         gymName={reported.gymName}
                         post={item.post}
@@ -628,13 +647,17 @@ export default function Updates() {
                         {...cardActions('reported')}
                       />,
                     ])}
-                    {reportedSaid.at !== -1 && reportedSaid.at >= reportedRows.length ? noteRow('said-end') : null}
+                    {reportedSaid.at !== -1 && reportedSaid.at >= Math.min(reportedShown, reportedRows.length) ? noteRow('said-end') : null}
                   </ul>
-                  {!reportedAll && reported.items.length > reportedRows.length ? (
-                    <button type="button" onClick={() => setReportedAll(true)} className="c-btn c-btn-s self-start">
-                      {`View all ${reported.items.length.toLocaleString('en')} reported posts`}
-                    </button>
-                  ) : null}
+                  <ViewAll
+                    all={reportedAll}
+                    onChange={setReportedAll}
+                    count={reported.items.length}
+                    first={REPORTED_FIRST}
+                    shown={reportedShown}
+                    label={`View all ${reported.items.length.toLocaleString('en')} reported posts`}
+                    className="c-btn c-btn-s self-start"
+                  />
                 </section>
               ) : null}
 
@@ -670,9 +693,10 @@ export default function Updates() {
                   <h2 className="c-s15 c-w6 c-t1">Posts</h2>
                   <ul className="flex flex-col gap-3">
                     {all.map((post, i) => [
-                      postsSaid.at === i ? noteRow('said') : null,
+                      postsSaid.at === i && i < postsShown ? noteRow('said') : null,
                       <PostCard
                         key={post.id}
+                        later={i >= postsShown}
                         gymId={gymId}
                         gymName={feed.gymName}
                         post={post}
@@ -685,16 +709,23 @@ export default function Updates() {
                         {...cardActions('posts')}
                       />,
                     ])}
-                    {postsSaid.at !== -1 && postsSaid.at >= all.length ? noteRow('said-end') : null}
+                    {postsSaid.at !== -1 && postsSaid.at >= Math.min(postsShown, all.length) ? noteRow('said-end') : null}
                   </ul>
                 </section>
               ) : null}
 
-              {feed !== null && feed.next !== null ? (
+              {feed !== null && (feed.next !== null || older.after !== null) ? (
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={showMore} disabled={more.loading} className="c-btn c-btn-s">
-                    {more.loading ? 'Loading…' : 'Show older posts'}
-                  </button>
+                  {feed.next !== null || (older.closed && all.length > older.after) ? (
+                    <button type="button" onClick={showMore} disabled={more.loading} className="c-btn c-btn-s">
+                      {more.loading ? 'Loading…' : 'Show older posts'}
+                    </button>
+                  ) : null}
+                  {older.after !== null && !older.closed && all.length > older.after ? (
+                    <button type="button" onClick={(e) => heldPress(e.currentTarget, () => setOlder((was) => ({ ...was, closed: true })))} disabled={more.loading} className="c-btn c-btn-s">
+                      Show fewer posts
+                    </button>
+                  ) : null}
                   {more.error !== null ? (
                     <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
                       {more.error}

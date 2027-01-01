@@ -31,6 +31,7 @@ import FreshCodeBox, { FreshCodeForm } from './FreshCode';
 import { needsFreshCode } from './freshCodeView';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsShown, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // PAYMENTS (ROADMAP 18d-i; the third look, V11-b): the gym connects its own Square account, so its
 // members' card payments go to the gym's own bank account. Only the gym's own owner connects, picks
@@ -365,7 +366,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
           {cardsTo !== null ? (
             <PlaceLink to={cardsTo} className="c-btn c-btn-s c-setpay-wrap self-start" data-testid="ask-cards">
               <CreditCard aria-hidden="true" className="w-4 h-4" />
-              {ASK_CARDS_WORDS}
+              {say(ASK_CARDS_WORDS)}
             </PlaceLink>
           ) : null}
           {disconnectArea(square)}
@@ -395,8 +396,8 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
             </p>
           ) : null}
           <div className="c-setpay-setup">
-            <h3 className="c-h3">{SQUARE_HEADING}</h3>
-            <p className="c-s14 c-t2">{SQUARE_INTRO}</p>
+            <h3 className="c-h3">{say(SQUARE_HEADING)}</h3>
+            <p className="c-s14 c-t2">{say(SQUARE_INTRO)}</p>
             <p className="c-s14 c-w6 c-t1">{SQUARE_NO_FEE}</p>
             {owner ? (
               <>

@@ -48,6 +48,7 @@ import { dayWords } from './memberListView';
 import { timeOf, writtenDay } from '../../utils/dayAndTime';
 import { cardRefundOpenLine } from './cardRefundView';
 import { chargeStopLine, chargebackLines } from './chargebackView';
+import { say } from '../../utils/ownWords';
 
 /** The tick that lets a member of staff record what a member paid. */
 export function canRecordPayments(privileges) {
@@ -816,7 +817,7 @@ export function billDayExample(billDay) {
   const startsOn = billDay < 20 ? '2026-03-20' : '2026-03-05';
   const fullFrom = fullFromOf({ kind: 'recurring', termUnit: 'month' }, startsOn, billDay);
   const to = shortDay(addDays(fullFrom, -1), false);
-  return `Somebody who joins on ${shortDay(startsOn, false)} pays for ${shortDay(startsOn, false)} to ${to} first, then the full price on the ${dayOfMonthWords(billDay)}: each month for a monthly membership, each year for a yearly one. Members who already have a membership keep their own billing day.`;
+  return say`Somebody who joins on ${shortDay(startsOn, false)} pays for ${shortDay(startsOn, false)} to ${to} first, then the full price on the ${dayOfMonthWords(billDay)}: each month for a monthly membership, each year for a yearly one. Members who already have a membership keep their own billing day.`;
 }
 
 /** The freeze fee's box as it starts: "0" for none, else the amount. */
@@ -838,7 +839,7 @@ export function freezeFeeHint(minor, currency) {
   if (minor === null || minor === 0 || !currency) {
     return 'Charged each month a membership is frozen: the first on the day it is frozen, then on that day each month until it is unfrozen. 0 means no fee.';
   }
-  return `A member frozen on 5 Mar is charged ${formatMinor(minor, currency)} that day, then on 5 Apr, and so on until they are unfrozen. Only memberships that renew automatically are charged; when freezing, you can untick the fee for one member. Members already frozen keep the fee they were frozen with.`;
+  return say`A member frozen on 5 Mar is charged ${formatMinor(minor, currency)} that day, then on 5 Apr, and so on until they are unfrozen. Only memberships that renew automatically are charged; when freezing, you can untick the fee for one member. Members already frozen keep the fee they were frozen with.`;
 }
 
 /** The setting said with a real date: a bill stays Due on its due date and for the days
@@ -854,13 +855,13 @@ export function graceExample(days) {
  *  null for none. */
 export function appPayingNotice(m, timezone, clockFormat) {
   const open = m?.billing?.appPayment ?? null;
-  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName, timeOf(open.closesAt, timezone, clockFormat)) };
+  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName ?? say('The member'), timeOf(open.closesAt, timezone, clockFormat)) };
 }
 
 /** A member's page that ended with money Square may have taken and that is not on the bill owed: what to check; null for none. */
 export function appCheckNotice(m) {
   const check = m?.billing?.appCheck ?? null;
-  return check === null ? null : appCheckLine(check, check.amountMinor === null ? null : formatMinor(check.amountMinor, m.currency), dayWords(check.on));
+  return check === null ? null : appCheckLine({ ...check, payerName: check.payerName ?? say('the member') }, check.amountMinor === null ? null : formatMinor(check.amountMinor, m.currency), dayWords(check.on));
 }
 
 // ── A member buying in the app (18k-iii-a) ──
@@ -870,15 +871,15 @@ export function appBuyingNotice(shown, timezone, clockFormat) {
   const open = shown?.appBuying ?? null;
   if (open === null) return null;
   // Charged to the card saved in the app (18k-iv): nothing to close, only Square's answer to wait for.
-  if (open.card != null) return { id: open.id, line: appChargingLine(open.payerName, open.typeName, cardName(open.card)), closable: false };
-  return { id: open.id, line: appBuyingLine(open.payerName, open.typeName, timeOf(open.closesAt, timezone, clockFormat)), closable: true };
+  if (open.card != null) return { id: open.id, line: appChargingLine(open.payerName ?? say('the member'), open.typeName, cardName(open.card)), closable: false };
+  return { id: open.id, line: appBuyingLine(open.payerName ?? say('The member'), open.typeName, timeOf(open.closesAt, timezone, clockFormat)), closable: true };
 }
 
 /** Purchases in the app that gave nothing though Square may have taken money: what to check, each with its id. */
 export function appBuyCheckNotices(shown) {
   return (shown?.appBuyChecks ?? []).map((c) => ({
     id: c.id,
-    line: appBuyCheckLine(c, c.amountMinor === null ? null : formatMinor(c.amountMinor, c.currency), dayWords(c.on)),
+    line: appBuyCheckLine({ ...c, payerName: c.payerName ?? say('the member') }, c.amountMinor === null ? null : formatMinor(c.amountMinor, c.currency), dayWords(c.on)),
   }));
 }
 
@@ -904,12 +905,12 @@ export const APP_CLOSE_FEE_WORDS = { ...APP_CLOSE_WORDS, check: APP_PAYMENT_FEE_
 /** A member's payment page open on this fee (18k-ii-b): who is paying it, and when it closes if not paid; null for none. */
 export function feeAppPayingNotice(fee, timezone, clockFormat) {
   const open = fee?.appPayment ?? null;
-  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName, timeOf(open.closesAt, timezone, clockFormat), true) };
+  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName ?? say('The member'), timeOf(open.closesAt, timezone, clockFormat), true) };
 }
 
 /** A member's page for this fee that ended with money Square may have taken and that is not on it: what to check; null for none. */
 export function feeAppCheckNotice(fee, currency) {
   const check = fee?.appCheck ?? null;
-  return check === null ? null : appCheckLine(check, check.amountMinor === null ? null : formatMinor(check.amountMinor, currency), dayWords(check.on), fee.fee);
+  return check === null ? null : appCheckLine({ ...check, payerName: check.payerName ?? say('the member') }, check.amountMinor === null ? null : formatMinor(check.amountMinor, currency), dayWords(check.on), fee.fee);
 }
 export const APP_CLOSE_BUTTON = 'Close payment page';

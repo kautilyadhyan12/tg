@@ -17,6 +17,7 @@ import {
   graceExample,
 } from '../../pages/console/memberBillsView';
 import { CARD_EXPIRY_WORDS, EXPIRY_FEW, cardExpiryBox } from '../../pages/console/cardExpiryView';
+import { say } from '../../utils/ownWords';
 
 // BILLING RULES, on the Memberships page under the price list (named "Bills" until V4b-i) (spec Part 3 §14.2; ROADMAP 18a-i): the gym's settings
 // for them, how many days of grace an unpaid bill has before it reads Overdue, and the day of
@@ -211,7 +212,7 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
           ) : null}
         </div>
       ) : null}
-      {!saved.canChange ? <p className="c-s14 c-t2 m-0">{NO_PAYMENTS_LINE}</p> : null}
+      {!saved.canChange ? <p className="c-s14 c-t2 m-0">{say(NO_PAYMENTS_LINE)}</p> : null}
       {saved.canChange && readOnly && readOnlyLine !== null ? <p className="c-s14 c-t2 m-0">{readOnlyLine}</p> : null}
       {canChange ? (
         <div className="flex flex-wrap items-center gap-3">

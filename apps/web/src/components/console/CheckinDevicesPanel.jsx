@@ -16,6 +16,7 @@ import { OpenUnder } from './ConsoleBoxes';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsShown, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // CHECK-IN DEVICES (spec Part 3 §12.3; ROADMAP 16b-i; the third look, V11-d), on `org.manage`
 // as the server gates it. A device is a tablet or computer at the front desk; adding one gives
@@ -230,7 +231,7 @@ export default function CheckinDevicesPanel({ org, readOnly }) {
       <div className="c-stack" style={{ paddingBottom: 16 }}>
         {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
         <p className="c-s14 c-t2">
-          A tablet or computer at your front desk where members scan their pass or key tag. It can only check people in, and cannot open a member's page or settings.
+          {say("A tablet or computer at your front desk where members scan their pass or key tag. It can only check people in, and cannot open a member's page or settings.")}
         </p>
         <p className="c-s14 c-t2">
           For a busy desk, plug in a USB scanner that reads QR codes: it reads passes and key tags instantly. The device&apos;s camera reads passes only, and the

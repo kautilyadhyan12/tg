@@ -15,6 +15,7 @@ import {
 } from '@app/shared';
 import { dayLabel } from '../../components/gym/leaderboardView';
 import { wallClock, writtenDay } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 /** The chips over the list: All, then each status, with the server's counts. */
 export function statusChips(counts) {
@@ -105,7 +106,7 @@ export const sourceWord = (source) => LEAD_SOURCE_WORDS[source] ?? source;
 
 /** Where a lead came from as Leads says it: the member who invited them, by name, where
  *  they came by a member's invite link (20e-ii-a); else where they heard of you. */
-export const leadSourceLine = (lead) => (lead.invitedBy ? invitedByWords(lead.invitedBy) : sourceWord(lead.source));
+export const leadSourceLine = (lead) => (lead.invitedBy ? invitedByWords(lead.invitedBy, say('member')) : sourceWord(lead.source));
 
 /** The day a lead was added, on the business's own calendar: "Today", "Yesterday",
  *  "3 Sep" (this year) or "3 Sep 2025". */
@@ -293,7 +294,7 @@ function followUpStory(lead, timeZone, now) {
     }
     const headline = f.overdue ? `${of} was due ${dueDayWords(f.dueOn)}` : f.dueNow ? `${of} is due today` : `${of} is due ${dueDayWords(f.dueOn)}`;
     const note = f.notSent
-      ? (ADDRESS_NOTES[f.notSent] ?? `Not sent for you: ${LEAD_EMAIL_NOT_SENT_WORDS[f.notSent] ?? LEAD_EMAIL_NOT_SENT_WORDS.could_not_send}.`)
+      ? (ADDRESS_NOTES[f.notSent] ?? `Not sent for you: ${say(LEAD_EMAIL_NOT_SENT_WORDS[f.notSent] ?? LEAD_EMAIL_NOT_SENT_WORDS.could_not_send)}.`)
       : null;
     // Before its day it is only announced: nothing to send yet.
     return { next: f.dueNow ? step : null, headline, due: f.dueNow, sentLine, note };
@@ -303,7 +304,7 @@ function followUpStory(lead, timeZone, now) {
   if (f.sent === 0 && !lead.mayEmail && !optedOut) return null;
   if (f.sent === 0 && lead.status === 'new' && lead.mayEmail) return null;
   const why = optedOut
-    ? LEAD_EMAIL_NOT_SENT_WORDS[f.optedOutHow === 'complained' ? 'complained' : 'unsubscribed']
+    ? say(LEAD_EMAIL_NOT_SENT_WORDS[f.optedOutHow === 'complained' ? 'complained' : 'unsubscribed'])
     : !lead.mayEmail
       ? 'the "Happy to hear from us" tick is off'
       : `they're marked ${statusWord(lead.status)}`;

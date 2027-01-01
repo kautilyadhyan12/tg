@@ -885,6 +885,9 @@ describe('V9b: the third look keeps every person it acts on', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View all 100 on this page' }));
     expect(later()).toBe(0);
     expect(screen.queryByRole('button', { name: /^View all/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(later()).toBe(90);
+    fireEvent.click(screen.getByRole('button', { name: 'View all 100 on this page' }));
     // Another period is another list: its first 10 again.
     pickLine('Period', 'This month');
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'gym_days', 'this_month', 1));

@@ -35,6 +35,7 @@ import {
 } from './leadsView';
 import EmptyPage from '../../components/console/EmptyPage';
 import StatusPill from '../../components/console/StatusPill';
+import { say } from '../../utils/ownWords';
 
 // A gym's leads (ROADMAP 20c-i; spec Part 3 §16.3): people who asked about the gym and
 // have not joined. Search, the status chips with the server's counts, Add lead, and
@@ -622,7 +623,7 @@ export default function Leads() {
           onClose={() => setImporting(false)}
           onAdded={(added) => {
             // The box says how many were added until Done; the page behind says it too.
-            setNotice(LEAD_FILE_WORDS.added(added));
+            setNotice(say(LEAD_FILE_WORDS.added(added)));
             setTick((n) => n + 1);
           }}
         />

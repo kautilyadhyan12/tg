@@ -11,6 +11,7 @@ import {
   onlineProblem,
   onlineScopeNote,
 } from './classOnlineView';
+import { say } from '../../utils/ownWords';
 
 // The "Online class" tick and its link (spec Part 3 §13.3; ROADMAP 17g), drawn from
 // `console.css`. `OnlineFields` sits inside the new-time-slot form; `OnlineBox` is the
@@ -27,7 +28,7 @@ export function OnlineFields({ draft, set, disabled, country = null }) {
       </TickLine>
       {draft.online === true ? (
         <>
-          <p className="c-s14 c-t2 m-0">{ONLINE_HELP}</p>
+          <p className="c-s14 c-t2 m-0">{say(ONLINE_HELP)}</p>
           {iphone === '' ? null : (
             <p className="c-s14 c-t2 m-0" data-testid="online-iphone">
               {iphone}

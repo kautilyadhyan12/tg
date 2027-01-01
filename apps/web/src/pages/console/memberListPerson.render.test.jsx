@@ -497,7 +497,7 @@ describe('a person on the list', () => {
     notesDrawn.mockClear();
     openBox(ADA, { readOnly: true, gym: { timezone: 'America/Chicago' } });
     await dialog().findByRole('heading', { name: 'Contact details' });
-    expect(notesDrawn).toHaveBeenLastCalledWith({ gymId: GYM, entryId: ADA, name: 'Ada Lovelace', readOnly: true, timeZone: 'America/Chicago' });
+    expect(notesDrawn).toHaveBeenLastCalledWith({ gymId: GYM, entryId: ADA, name: 'Ada Lovelace', readOnly: true, timeZone: 'America/Chicago', onTyping: expect.any(Function) });
   });
   it("shows every kept field, the gym's own columns and who uses the app", async () => {
     orgService.getMemberListEntry.mockResolvedValue(

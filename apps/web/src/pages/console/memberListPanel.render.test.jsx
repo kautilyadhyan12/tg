@@ -135,6 +135,17 @@ describe('opened from Leads after Add as member (Q1)', () => {
     expect(taken).toHaveBeenCalled();
   });
 
+  it('"View all in Members" from search, pressed on their page, shows the list it asked for', async () => {
+    const bea = entry('Bea Hart');
+    orgService.getMemberListEntry.mockResolvedValue({ data: { entry: detail(bea) } });
+    const props = { startPerson: bea.entryId, onStartPersonTaken: vi.fn(), onStartSearchTaken: vi.fn() };
+    const { rerender } = draw(props);
+    expect(await person().findByRole('heading', { name: 'Bea Hart' })).toBeTruthy();
+    rerender(<MemberListPanel gymId={GYM} words={WORDS} readOnly={false} refreshKey={0} {...props} startPerson={null} startSearch="ada" />);
+    await waitFor(() => expect(screen.queryByTestId('member-person')).toBeNull());
+    await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, expect.stringContaining('query=ada')));
+  });
+
   it("a membership carried for somebody else opens nothing on this person's page", async () => {
     const bea = entry('Bea Hart');
     orgService.getMemberListEntry.mockResolvedValue({ data: { entry: detail(bea) } });

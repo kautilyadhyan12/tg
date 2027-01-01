@@ -18,6 +18,7 @@ import {
   GYM_PAGE_DEFAULT_COLOUR,
   GYM_PAGE_DEFAULT_LOOK,
   GYM_PAGE_MEMBERSHIP_WORDS,
+  GYM_PAGE_SWITCHED_WORDS,
   gymPageColourSchema,
   gymPageLookSchema,
   gymPagePartSchema,
@@ -573,6 +574,11 @@ export async function setGymPage(
     // The gym's lock, as a Join's own check takes it: a line unticked here, Memberships hidden or the website taken offline
     // is never added to a lead after this commits.
     await lockGym(tx, gymId);
+    // Save for later never takes a website offline that was published since this window read it, nor does Save changes put one
+    // back that was taken offline: only a Save that says so switches it.
+    if (body.shownWas === body.shown && ((await repo.pageFor(tx, gymId))?.shown ?? false) !== body.shown) {
+      throw new OrgsError(409, "website_switched", body.shown ? GYM_PAGE_SWITCHED_WORDS.offline : GYM_PAGE_SWITCHED_WORDS.published);
+    }
     if (pastOffer !== null) {
       const kept = (await repo.pageFor(tx, gymId))?.words.offer ?? null;
       if (kept === null || kept.title !== pastOffer.title || kept.line !== pastOffer.line || kept.ends !== pastOffer.ends) {

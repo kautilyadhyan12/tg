@@ -3,6 +3,7 @@ import PickField from '../../components/console/PickField';
 import { termLine } from './membershipTypesView';
 import { membershipChoice, startRange } from './heldMembershipsView';
 import { NO_PAYMENTS_LINE } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // THE CHOICE OF A MEMBERSHIP TO GIVE (ROADMAP 17a-ii): a type from the gym's price list, a
 // start date and the dates it will have, where a membership is added on a person's page. `value` is
@@ -46,7 +47,7 @@ export default function MembershipChoice({ types, today, value, onChange, canBil
       </div>
       {type !== null && type.priceMinor > 0 && problem === null ? (
         <span className="c-hint" data-testid={canBill ? 'held-add-pay-later' : 'held-add-no-payments'}>
-          {canBill ? 'Once it is added, record the payment on its bill.' : `They will owe it until a payment is recorded. ${NO_PAYMENTS_LINE}`}
+          {canBill ? 'Once it is added, record the payment on its bill.' : `They will owe it until a payment is recorded. ${say(NO_PAYMENTS_LINE)}`}
         </span>
       ) : null}
     </>

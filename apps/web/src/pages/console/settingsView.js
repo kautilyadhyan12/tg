@@ -3,6 +3,7 @@ import { DETAILS_SECTIONS, SETTINGS_SECTION } from './consolePlaces';
 import { agreementOfSection } from './agreementView';
 import { memberContactTitle } from './memberContactView';
 import { zoneWords } from '../../components/console/timeZoneWords';
+import { say } from '../../utils/ownWords';
 
 // SETTINGS' SIDE LIST (V11-a; boards `Settings`, `PhoneSettings`): the sections in four groups,
 // each with a short line of its state, and one section shown at a time.
@@ -32,7 +33,7 @@ export function settingsGroups(orgType, may) {
         gym ? { id: SETTINGS_SECTION.referrals, title: 'Refer a friend' } : null,
         may.schedule === true ? { id: SETTINGS_SECTION.bookingRules, title: 'Booking rules' } : null,
         gym ? { id: SETTINGS_SECTION.agreement, title: 'Membership agreements' } : null,
-        gym ? { id: SETTINGS_SECTION.deletedForms, title: 'Signed forms of deleted members' } : null,
+        gym ? { id: SETTINGS_SECTION.deletedForms, title: say('Signed forms of deleted members') } : null,
       ],
     },
     {

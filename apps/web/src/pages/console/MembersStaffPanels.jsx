@@ -25,6 +25,7 @@ import {
   staffRoleChoices,
 } from './staffView';
 import { Tick } from './MemberListPanel';
+import { say } from '../../utils/ownWords';
 
 // The two panels of Members → Staff (ROADMAP 23c-ii): Invite staff, and one person who
 // runs the gym. Both open from the right (`SidePanel`; the whole screen on a phone), their
@@ -742,8 +743,8 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         </span>
         <p className="c-s14 c-t2 m-0" data-testid="staff-place-line">
           {person.isMember
-            ? `Also uses the member app here, so they count towards your plan's ${words.person} limit.`
-            : 'Uses the console only, which is free. Not in the member app here.'}
+            ? say`Also uses the member app here, so they count towards your plan's ${words.person} limit.`
+            : say('Uses the console only, which is free. Not in the member app here.')}
         </p>
         <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since, timeZone)}</p>
         {/* What they did, on Staff activity, already showing them alone (4d). */}

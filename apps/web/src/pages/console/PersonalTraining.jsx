@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { bringInSight } from '../../components/console/floating';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle, Loader2, Plus, Search, X } from 'lucide-react';
 import { PT_SESSION_MINUTES_MAX, PT_SESSION_MINUTES_MIN, aCoach, orgWords } from '@app/shared';
@@ -14,6 +16,7 @@ import TimePick from '../../components/console/TimePick';
 import CountInput from '../../components/console/CountInput';
 import PickList from '../../components/console/PickList';
 import TickLine from '../../components/console/TickLine';
+import ViewAll from '../../components/console/ViewAll';
 import { DateField } from './ClassFields';
 import { useConsoleOrg } from './useConsoleOrg';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
@@ -86,6 +89,7 @@ import {
   trainerSummary,
   weekTitle,
 } from './personalTrainingView';
+import { say } from '../../utils/ownWords';
 
 // PERSONAL TRAINING (spec Part 3 §13.5; ROADMAP 17e-i): each trainer's hours, the free
 // times those hours make, and the sessions booked with them. Staff who run the timetable
@@ -836,6 +840,8 @@ export default function PersonalTraining() {
   // Whose hours form is open: a member of staff's id, one at a time.
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState('');
+  // Where somebody on the staff is picked to be added: the first step's button brings it into view.
+  const addBox = useRef(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   // Whose time off is open: a trainer's id, and never beside an hours form.
@@ -1002,6 +1008,16 @@ export default function PersonalTraining() {
     setWeekHidden(false);
     show(userId);
     scrollFor.current = userId;
+  };
+  /** The first step's own button: the picker comes into view with `pick` in it (the only person there is to pick), and the
+   *  keyboard on what is pressed next. */
+  const startAdding = (pick) => {
+    if (pick !== '') flushSync(() => setAdding(pick));
+    const box = addBox.current;
+    if (box === null) return;
+    bringInSight(box);
+    const next = pick === '' ? '[role="combobox"]' : '.c-btn-p';
+    box.querySelector(next)?.focus({ preventScroll: true });
   };
   const openHours = (userId) => {
     setSaveError(null);
@@ -1182,7 +1198,7 @@ export default function PersonalTraining() {
             ) : null}
             {!list.canBook && !readOnly ? (
               <p className="c-s14 c-t2 m-0">
-                You can see and cancel these sessions. To book one, ask a manager: booking picks a person from the member list.
+                {say('You can see and cancel these sessions. To book one, ask a manager: booking picks a person from the member list.')}
               </p>
             ) : null}
             {(() => {
@@ -1194,7 +1210,7 @@ export default function PersonalTraining() {
               const canBook = list.canBook && !readOnly && minutes !== null;
               const dayOff = day.timeOff ?? [];
               const allOfDay = shownAll.day === day.localDate ? shownAll.lists : [];
-              const showAllOf = (what) => setShownAll({ day: day.localDate, lists: [...allOfDay, what] });
+              const showAllOf = (what, all) => setShownAll({ day: day.localDate, lists: all ? [...allOfDay, what] : allOfDay.filter((list) => list !== what) });
               return (
                 <>
                   {/* One day at a time: the seven days across, each with what is on it. */}
@@ -1293,11 +1309,14 @@ export default function PersonalTraining() {
                               ))}
                             </ul>
                           )}
-                          {day.appointments.length > SESSIONS_FIRST && !allOfDay.includes('booked') ? (
-                            <button type="button" onClick={() => showAllOf('booked')} className="c-btn c-btn-link c-pt-all self-start">
-                              View all {day.appointments.length} sessions
-                            </button>
-                          ) : null}
+                          <ViewAll
+                            all={allOfDay.includes('booked')}
+                            onChange={(all) => showAllOf('booked', all)}
+                            count={day.appointments.length}
+                            first={SESSIONS_FIRST}
+                            label={`View all ${String(day.appointments.length)} sessions`}
+                            className="c-btn c-btn-link c-pt-all self-start"
+                          />
                         </div>
 
                         {day.classes.length > 0 ? (
@@ -1359,10 +1378,15 @@ export default function PersonalTraining() {
                             })}
                           </div>
                         )}
-                        {day.free.length > TIMES_FIRST && minutes !== null && !allOfDay.includes('times') ? (
-                          <button type="button" onClick={() => showAllOf('times')} className="c-btn c-btn-link c-pt-all self-start">
-                            View all {day.free.length} available times
-                          </button>
+                        {minutes !== null ? (
+                          <ViewAll
+                            all={allOfDay.includes('times')}
+                            onChange={(all) => showAllOf('times', all)}
+                            count={day.free.length}
+                            first={TIMES_FIRST}
+                            label={`View all ${String(day.free.length)} available times`}
+                            className="c-btn c-btn-link c-pt-all self-start"
+                          />
                         ) : null}
                       </div>
                     </div>
@@ -1455,17 +1479,28 @@ export default function PersonalTraining() {
                     <span className="c-s14 c-t2">{row.line}</span>
                   </div>
                 </div>
-                {row.action === null ? null : row.action.changes && readOnly ? (
-                  <button type="button" disabled className="c-btn c-btn-s c-btn-sm ml-8 md:ml-0 self-start flex-shrink-0">
-                    {row.action.label}
-                  </button>
-                ) : (
-                  <PlaceLink
-                    to={row.action.to}
-                    className={`c-btn ${row.next ? 'c-btn-p' : 'c-btn-s'} c-btn-sm ml-8 md:ml-0 self-start flex-shrink-0`}
-                  >
-                    {row.action.label}
-                  </PlaceLink>
+                {row.action === null && !row.start ? null : (
+                  <div className="flex flex-wrap gap-2 ml-8 md:ml-0 self-start flex-shrink-0">
+                    {row.start ? (
+                      <button
+                        type="button"
+                        onClick={() => startAdding(row.start.pick)}
+                        disabled={readOnly || editingTrainer !== null || timeOffPanel !== null}
+                        className={`c-btn ${row.next ? 'c-btn-p' : 'c-btn-s'} c-btn-sm`}
+                      >
+                        {row.start.label}
+                      </button>
+                    ) : null}
+                    {row.action === null ? null : row.action.changes && readOnly ? (
+                      <button type="button" disabled className="c-btn c-btn-s c-btn-sm">
+                        {row.action.label}
+                      </button>
+                    ) : (
+                      <PlaceLink to={row.action.to} className={`c-btn ${row.next && !row.start ? 'c-btn-p' : 'c-btn-s'} c-btn-sm`}>
+                        {row.action.label}
+                      </PlaceLink>
+                    )}
+                  </div>
                 )}
               </li>
             ))}
@@ -1551,7 +1586,7 @@ export default function PersonalTraining() {
           )}
 
           {!readOnly && groups.others.length > 0 && editingTrainer === null && timeOffPanel === null ? (
-            <div className="flex flex-col gap-2 pt-3" style={{ borderTop: '1px solid var(--line)' }}>
+            <div ref={addBox} className="flex flex-col gap-2 pt-3" style={{ borderTop: '1px solid var(--line)' }}>
               <span className="c-label" aria-hidden="true">
                 {`Add ${aCoach(org.orgType)}`}
               </span>

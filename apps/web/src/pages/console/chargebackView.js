@@ -2,6 +2,7 @@
 // date is Square's own, on the gym's calendar; the gym answers in Square, so the button opens Square's own page.
 import { cardName, formatMinor } from '@app/shared';
 import { dayWords } from './memberListView';
+import { say } from '../../utils/ownWords';
 
 export const SQUARE_DISPUTES_URL = 'https://squareup.com/dashboard/sales/disputes';
 
@@ -145,7 +146,7 @@ export const CHARGEBACKS_LOST_INTRO = 'The money went back to the cardholder. Op
 export const CHARGEBACKS_RECONNECT = 'Reconnect Square so chargebacks show here, with the date to respond to each one.';
 export const CHARGEBACKS_RECONNECT_OTHERS = 'The owner needs to reconnect Square before chargebacks can show here.';
 
-export const chargebackWho = (row) => row.name ?? (row.personDeleted ? 'A deleted member' : 'Walk-in');
+export const chargebackWho = (row) => row.name ?? (row.personDeleted ? say('A deleted member') : 'Walk-in');
 export const chargebackAmount = (row) => formatMinor(row.amountMinor, row.currency);
 
 /** What the money was for: "Gold Weekly", "No-show fee", "Water and 1 more". */

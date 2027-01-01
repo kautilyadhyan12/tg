@@ -4,6 +4,7 @@ import { canOpenPlace, placeTo } from './consolePlaces';
 import { newMenu } from './consoleNew';
 import { consoleIsReadOnly } from './billingView';
 import { memberContactTitle } from './memberContactView';
+import { say } from '../../utils/ownWords';
 
 // SEARCH, IN THE BAR ACROSS THE TOP (spec Part 3 §17.11, V1-e-i): every page, tab, action and
 // Settings section, each with the words people type for it. A page comes from the menu itself
@@ -26,7 +27,7 @@ const PAGE_WORDS = {
   attendance: { note: () => 'Check-ins and visits', words: ['check in', 'checkin', 'check-ins', 'checkins', 'visits', 'front desk', 'door', 'scan', 'attendance'] },
   classes: { note: () => 'Timetable and bookings', words: ['schedule', 'timetable', 'bookings', 'booking', 'class', 'calendar', 'waitlist'] },
   training: { note: (w) => `${w.coachesCap}' sessions and hours`, words: ['pt', 'personal trainer', 'sessions', 'appointments', 'coach', 'hours'] },
-  members: { note: (w) => `Your list and the ${w.people} in the app`, words: ['members', 'clients', 'customers', 'people', 'contacts', 'list', 'past members', 'in the app', 'roster'] },
+  members: { note: (w) => `Your list and the ${w.people} in the app`, words: ['members', 'clients', 'customers', 'people', 'contacts', 'list', 'past members', 'past clients', 'in the app', 'roster'] },
   page: { note: () => 'Your public page, where visitors enquire', words: ['web page', 'homepage', 'site', 'domain', 'landing page'] },
   leads: { note: () => 'Enquiries and trials', words: ['prospects', 'enquiries', 'inquiries', 'trial', 'sign ups', 'crm', 'pipeline'] },
   'at-risk': { note: (w) => `${w.peopleCap} who have stopped coming`, words: ['churn', 'retention', 'inactive', 'absent', 'lapsed'] },
@@ -66,7 +67,7 @@ const NEW_WORDS = {
 /** Actions that are not on New. */
 const MORE_ACTIONS = [
   { key: 'importMembers', place: 'importMembers', title: (w) => `Import ${w.people}`, where: (w, members) => members, words: ['upload', 'file', 'csv', 'spreadsheet', 'excel', 'move from'] },
-  { key: 'recordPayment', place: 'paymentDue', title: () => 'Record a payment', where: () => 'Payment due · select a member', words: ['take payment', 'cash', 'bank transfer', 'paid', 'record', ...MONEY] },
+  { key: 'recordPayment', place: 'paymentDue', title: () => 'Record a payment', where: () => say('Payment due · select a member'), words: ['take payment', 'cash', 'bank transfer', 'paid', 'record', ...MONEY] },
   { key: 'inviteStaff', place: 'inviteStaff', title: () => 'Invite staff', where: () => 'Staff', words: ['add staff', 'team', 'employee', 'coach', 'trainer', 'front desk'] },
 ];
 
