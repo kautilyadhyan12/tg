@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "leg_extension",
+  "version": 1,
+  "movement": "leg-extension",
+  "research": "Kd's research file, \"Leg Extension (Seated Machine)\" (his folder, Multi-Gym/leg extension), its eleven common mistakes (54r).",
+  "cue": {
+    "words": "Back against the seat, pad just above your ankles. Straighten your legs, then lower slowly.",
+    "source": "Research file, \"Leg Extension (Seated Machine)\": sit with your back and hips flat against the seat; set the shin pad on your lower shin, just above your ankles; straighten your legs until they are nearly straight; lower slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "momentum",
+      "name": "Using momentum",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Swinging or jerking the weight up. This uses momentum instead of muscle, and it places sudden stress on the knee joint.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows a swung rep to set a line from, and how fast a proper rep goes up is the person's own. A back that rocks more than 20 degrees is another movement, silent."
+    },
+    {
+      "id": "hips_off_seat",
+      "name": "Lifting the hips off the seat",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Lifting your hips off the seat to get the weight moving. This means the load is too heavy or the seat back is set too far forward.\"",
+      "camera": "not checked",
+      "why": "No video shows it to set a line from, and the camera does not see the seat, only where the hips are. Standing up out of it is another movement, silent."
+    },
+    {
+      "id": "knees_lock",
+      "name": "Locking the knees hard at the top",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Locking out hard at the top. This puts the load on the joint and not the muscle.\"",
+      "camera": "not checked",
+      "why": "The camera reads how straight the knee is, not how hard it is pressed there, and Kd's proper reps read up to 171 degrees."
+    },
+    {
+      "id": "lowers_fast",
+      "name": "Lowering too fast",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Dropping the weight instead of lowering it with control.\"",
+      "camera": "not checked",
+      "why": "No video shows the weight dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's proper reps come down in 1 to 2."
+    },
+    {
+      "id": "pivot_off",
+      "name": "Knees not in line with the machine's pivot",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Misaligned pivot. If your knees don't line up with the machine's axis, the movement can strain the knees.\"",
+      "camera": "cannot see",
+      "why": "The camera reads the body, not the machine: it does not see where the pivot is."
+    },
+    {
+      "id": "shin_pad_height",
+      "name": "Shin pad too high or too low",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Shin pad too high or too low, which makes the lever awkward and reduces control.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see the pad."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Using partial reps because the weight is too heavy.\"",
+      "camera": "counting",
+      "rule": "legs almost straight"
+    },
+    {
+      "id": "pulls_handles",
+      "name": "Pulling on the handles",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Pulling on the handles to help the weight up.\"",
+      "camera": "cannot see",
+      "why": "How hard the hands pull is not something the body's points show."
+    },
+    {
+      "id": "back_off_seat",
+      "name": "Arching the back away from the seat",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Letting your lower back arch or lift away from the seat.\"",
+      "camera": "not checked",
+      "why": "The trunk's lean has no direction: 10 degrees forward of upright reads as 10 back, so rocking off a seat set nearly upright cannot be told from leaning into it. Tried for this job and left out (54r): no video shows it."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Going too heavy and compensating with the hips and torso.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the body swinging) is judged as its own."
+    },
+    {
+      "id": "knee_pain",
+      "name": "Training through knee pain",
+      "source": "Research file, \"Leg Extension (Seated Machine)\": \"Ignoring knee pain. Sharp or persistent pain at the front of the knee is a sign to stop.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see pain."
+    }
+  ]
+}

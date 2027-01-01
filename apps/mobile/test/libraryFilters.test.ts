@@ -230,6 +230,11 @@ describe("the rule, case by case", () => {
       "one-arm-kettlebell-row": "coaches",
       "seated-cable-row": "counts",
       "plate-loaded-low-row": "counts",
+      // 54r: of the leg machines the lying leg curl alone checks a mistake, the hips lifting off the bench.
+      "leg-extension": "counts",
+      "lying-leg-curl": "coaches",
+      "standing-leg-curl": "counts",
+      "horizontal-leg-press": "counts",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",

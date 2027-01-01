@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "name": "standing-leg-curl",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, to your side, the working leg nearer it, your head, hips and feet in the picture.",
+  "still": {
+    "at": 5,
+    "from": "With both legs straight Kd's two people's knees move 0.4 to 1.1 degrees in their stillest 0.2 s (54r); the lying curl's 5, for a live phone's shake."
+  },
+  "drive": {
+    "measure": "more bent knee",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "more bent knee"
+        ]
+      },
+      "atLeast": 140,
+      "from": "Both legs nearly straight: the more bent knee at least 140 degrees (not fitted). Kd's two people's read 150 to 174 between curls."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "more bent knee thigh lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing, the thigh hanging: at most 20 degrees from hanging (not fitted). Kd's two people's read 8 at the most."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 80,
+      "from": "Stood up, leaning on the machine or upright: at most 80 degrees from upright (not fitted). Kd's two people's read 27 to 65; lying down 86 or more."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 60,
+      "seen": "always",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "Not fitted: the lying curl's own, from the same research file (from almost straight to about 90 degrees, 70 or more, less the camera's 10). Kd's two people close the knee 79 to 90."
+      },
+      "short": "Curl all the way up to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 60 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 79.20."
+    },
+    {
+      "name": "thigh still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "more bent knee thigh lean"
+        ]
+      },
+      "atMost": 14,
+      "seen": "when-seen",
+      "standard": {
+        "at": 14,
+        "room": "none",
+        "source": "Not fitted: the thigh hangs still while the heel comes up. Half way, to a degree, between the most Kd's two people's move, 9, and the least a lunge's back leg does, 19 (a kettlebell lunge drawn further from the phone)."
+      },
+      "from": "Set by movement-check from its standard, 14 (its source beside it), used as it is. The people's furthest rep reads 8.06."
+    },
+    {
+      "name": "hips stay where they are",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hips up the picture"
+        ]
+      },
+      "atMost": 0.1,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.1,
+        "room": "none",
+        "source": "Not fitted: the standing leg holds the hips where they are, up and down. Between the most Kd's two people's move, 0.07 of a leg, and the least of what bends a knee with them: a burpee's jump carries them up 0.15 or more, and a lunge sinks them 0.26 (its own depth)."
+      },
+      "from": "Set by movement-check from its standard, 0.1 (its source beside it), used as it is. The people's furthest rep reads 0.07."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: the machine press's own line; Kd's two people's move 9 at the most."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 8.46."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second, from half way out to back; Kd's people's quickest takes 1.48 s, done in three quarters of its time."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 2.10."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.01 of their set's own best (18 reps of 1 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": null,
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
+}

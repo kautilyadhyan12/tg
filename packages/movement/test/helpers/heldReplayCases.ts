@@ -220,6 +220,14 @@ export const HELD_CASES: readonly HeldCase[] = [
     videos: 9,
     untried: ["nearer: row_cable_3", "nearer: row_cable_wide_bar", "nearer: row_cable_close_grip", "nearer: row_cable_two_handles", "nearer: row_plate_3", "nearer: row_plate_4 0-16.2 s"],
   },
+  // The leg machines (ROADMAP 54r): Kd's leg extension, lying leg curl, standing leg curl and leg press folders, four movements. The leg
+  // extension filmed from half in front is an open case, written on its video. Six of the sets fill the picture already, the person and
+  // the machine, and cannot be drawn nearer. A reverse lunge done twice as slowly, her back foot drawn in with the hips still up, is
+  // told a word by the standing leg curl, written on her video.
+  { name: "leg-extension", videos: 2, untried: [] },
+  { name: "lying-leg-curl", videos: 3, untried: ["nearer: leg_curl_lying_1 0.2-10.3 s", "nearer: leg_curl_lying_2 0.3-7.8 s", "nearer: leg_curl_lying_3 0-6.95 s"] },
+  { name: "standing-leg-curl", videos: 2, untried: ["nearer: leg_curl_standing_1", "nearer: leg_curl_standing_2 0-9.4 s"], told: ["twice as slow: fresh_lunge_reverse_dumbbell_1"] },
+  { name: "leg-press", videos: 3, untried: ["nearer: leg_press_2 5.5-15.4 s"] },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {

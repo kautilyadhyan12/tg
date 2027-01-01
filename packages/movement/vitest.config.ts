@@ -38,6 +38,7 @@ export const PROOF_FILES = [
   "test/fliesProof.test.ts",
   "test/machineChestProof.test.ts",
   "test/rowsProof.test.ts",
+  "test/legMachinesProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -71,7 +72,7 @@ export const PROOF_PARTS: Record<string, string[]> = {
   // one of the smallest: with the hinges and the arms here too it began 11.5 minutes in and was cut off at 25 (2026-12-29).
   "replays-rest": ["test/replaysOnRest.test.ts", "test/movementKinds.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
-  "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts"],
+  "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts", "test/legMachinesProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],
   // Off the legs' part since 54t-ii, which took 18.9 minutes with the cleans' (every judged set from the floor since its round one).
   "references-hinges": ["test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts", "test/cleansProof.test.ts"],

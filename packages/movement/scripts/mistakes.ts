@@ -155,6 +155,12 @@ export function standUpPulling(degrees: Size) {
   return trunkTurned(degrees, "upright", (world) => Math.max(...curlOf(world)), "carried");
 }
 
+/** The hips lifted off the bench as the legs curl (54r, a lying leg curl): the trunk of somebody lying face down tilted by `degrees`,
+ *  head down, as far as the knees are bent. */
+export function hipsLifted(degrees: Size) {
+  return trunkTurned(degrees, "level", bendOf);
+}
+
 /** Each knee carried towards the other by `metres` at the bottom. */
 export function kneesIn(metres: Size) {
   return (frames: Frames): MovementFrame[] =>

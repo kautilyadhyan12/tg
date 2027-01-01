@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "standing_leg_curl",
+  "version": 1,
+  "movement": "standing-leg-curl",
+  "research": "Kd's research file, \"Multi-Gym Leg Curl\" (his folder, Multi-Gym/Multi-Gym Leg Curl), written for the lying version; his two videos and its clip are of the standing one, one leg at a time: its twelve common mistakes, the one on weight split in two, each read for a person standing (54r).",
+  "cue": {
+    "words": "Lean on the pad, roller just above your heel. Curl your heel toward your glutes, then lower it slowly.",
+    "source": "Research file, \"Multi-Gym Leg Curl\": hook your heels under the roller pad, resting it on your lower calves just above your heels; curl your heels toward your glutes; lower slowly over 2 to 3 seconds. Said for one leg, standing and leaning on the machine's pad, as its clip shows."
+  },
+  "mistakes": [
+    {
+      "id": "hips_push_back",
+      "name": "Pushing the hips back off the pad",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Hips lifting off the bench or rising into a pike. This takes load off the hamstrings and strains the lower back.\" Standing, the hips come back off the pad.",
+      "camera": "not checked",
+      "why": "Two people set no line: one leans 35 degrees and the other 63, and each shifts up to 8 as he curls. Hips that sink, or a thigh that swings 13 degrees or more, make it another movement, silent."
+    },
+    {
+      "id": "back_heaves",
+      "name": "Arching the back to heave the weight up",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Arching the lower back to heave the weight up.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them arches."
+    },
+    {
+      "id": "momentum",
+      "name": "Using momentum",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Jerking or swinging the weight with momentum.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows a jerked curl to set a line from, and how fast a proper one goes is the person's own."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Going too heavy, which causes short reps and compensation.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the body swinging) is judged as its own."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Going too heavy, which causes short reps and compensation.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "lowers_fast",
+      "name": "Lowering too fast",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Dropping the weight on the way down instead of controlling it.\"",
+      "camera": "not checked",
+      "why": "No video shows the weight dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's proper curls come down in 1 to 2."
+    },
+    {
+      "id": "knees_hyperextend",
+      "name": "Straightening the knees too hard at the bottom",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Hyperextending the knee (straightening past neutral) at the bottom under load.\"",
+      "camera": "cannot see",
+      "why": "The camera reads a knee bent past straight the other way as one nearly straight: an angle has no direction."
+    },
+    {
+      "id": "pad_on_calf",
+      "name": "Pad too high on the calf",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Pad too high on the calf muscle, which cuts the range and can pinch. Keep it near the ankle.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see the pad."
+    },
+    {
+      "id": "pad_slips",
+      "name": "Pad too low or slipping off the heels",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Pad too low or sliding off the heels. Keep a secure hook behind the lower calves.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see the pad."
+    },
+    {
+      "id": "toes_pointed",
+      "name": "Pointing the toes hard",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Pointing your toes hard, which brings in the calves and can cause cramping.\"",
+      "camera": "not checked",
+      "why": "At the pad the foot points wander and the roller covers the ankle, and the file calls it a variation as well as a mistake."
+    },
+    {
+      "id": "chest_off_pad",
+      "name": "Lifting the chest off the pad",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Lifting your head and chest off the bench, which strains the neck and back.\"",
+      "camera": "not checked",
+      "why": "The camera does not see the pad, and one of Kd's two people leans on the machine's arms with no pad at his chest."
+    },
+    {
+      "id": "uneven_legs",
+      "name": "One leg doing more than the other",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Uneven curling, with one leg doing more work.\"",
+      "camera": "not checked",
+      "why": "One leg works at a time, and the camera does not hold one side's sets against the other's."
+    },
+    {
+      "id": "loose_cable",
+      "name": "Using a loose or jerky cable",
+      "source": "Research file, \"Multi-Gym Leg Curl\": \"Ignoring a loose or jerky cable. Check the pin, pulleys, and cable path before you use it.\"",
+      "camera": "cannot see",
+      "why": "The camera reads the body, not the machine."
+    }
+  ]
+}

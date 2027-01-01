@@ -428,6 +428,8 @@ const OPEN_COUNTS = [
   ["usual_v04 19.2-23.2 s", 1],
   // A dumbbell clean from the floor, facing the phone (54t-ii): each line tried against it refused a proper seated curl.
   ["power_clean_dumbbell_1 1.5-7.6 s", 1],
+  // His hands before his first press, as he sets the machine up (54r).
+  ["leg_press_3", 1],
   ["usual_v05", 2],
   ["usual_v12", 4],
 ];

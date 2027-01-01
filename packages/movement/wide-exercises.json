@@ -7,7 +7,9 @@
   "flat_bench_press_medium_grip",
   "flat_bench_press_wide_grip",
   "hip_extension_45_degree",
+  "horizontal_leg_press",
   "lying_ez_bar_triceps_extension",
+  "lying_leg_curl",
   "seated_cable_row",
   "weight_plate_sit_up"
 ]

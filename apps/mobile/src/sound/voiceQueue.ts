@@ -22,7 +22,7 @@ export interface VoiceDeck {
   rest(): void;
 }
 
-/** The longest clip is 7.44 s (the close-grip kettlebell floor press's how-to, 54n-i; `packages/movement/voice/heard.json`;
+/** The longest clip is 7.55 s (the lying leg curl's how-to, 54r; `packages/movement/voice/heard.json`;
  *  the overhead triceps extension's 7.36 s at 54m-ii, 9000 until then, the calf raise's 6.50 s the longest at 54h): a clip that
  *  never said it ended frees the voice after this long, ms, and is stopped. A how-to of the spoken limit, 120 characters, takes
  *  about 8 s at Korina's pace. */
