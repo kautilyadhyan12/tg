@@ -23,3 +23,14 @@ What was done and what is left: `handoff/2027-01-01-release-for-apple.md`.
 
 - 2027-01-01 · Each of the three codes also deletes its own account in the app; Google's one address still cannot be deleted so. Online, a fixed code is taken only for
   an address at getkwazo.com.
+- 2027-01-01 · **KWAZO Demo Gym is on the 100-member plan, never a free trial, in what Apple is shown** (Kd: *"it si ridicilous we say free trial is for 15 but it is 59"*, then
+  *"yes"*). One change by hand in the live database, nobody charged; the Notes say that it is our own demonstration business.
+- 2027-01-01 · **Two more made-up sign-ins, Nina (its manager) and Riley (a member)**, the same way as the three (Kd: *"continue"*; *"yes"*).
+
+## The website
+
+- 2027-01-01 · **Business prices are shown on the website, on a page of their own** (Kd asked for it; *"design passed"*). Replaces *"PRICES WILL NOT BE SHOWN"* of
+  `rulings/2026-11-15-12a-front-page.md`. The drawing is `reviews/2027-01-01-pricing-drawing/pricing.html`.
+- 2027-01-01 · **The visitor's price list is found automatically and there is no switch to choose a country** (Kd: *"does it not detect automatically"*): India's list in India, the dollar
+  list everywhere else. The words are a software company's own (*"wording are really unprofesional"*).
+- *The terminal's own, his to overrule:* built after Apple's submission; the privacy and terms pages, which the iPhone app opens, get no link to it.
