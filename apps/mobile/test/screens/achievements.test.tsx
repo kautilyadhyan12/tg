@@ -149,8 +149,9 @@ describe("Me → Achievements", () => {
   it("a badge pressed opens its box: its stages, the days they were earned, what the next takes and gives", async () => {
     await openAchievements(server({ [ACHIEVEMENTS_READS.badges]: ok(listOf(rows("workouts", 2, 23))) }).ask);
     await fireEvent.press(await screen.findByLabelText("Workouts, Silver. 23 of 50 to Gold."));
-    expect(await screen.findByLabelText("Bronze, earned 1 Nov")).toBeTruthy();
-    expect(screen.getByLabelText("Silver, earned 2 Nov, you are here")).toBeTruthy();
+    // Earned in 2026: the year is said once it is a past one.
+    expect(await screen.findByLabelText(/^Bronze, earned 1 Nov(?: 2026)?$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Silver, earned 2 Nov(?: 2026)?, you are here$/)).toBeTruthy();
     expect(screen.getByLabelText("Gold, at 50 workouts")).toBeTruthy();
     expect(screen.getByLabelText("Platinum, at 100 workouts")).toBeTruthy();
     expect(screen.getByText("Workouts of 5 minutes or longer.")).toBeTruthy();
@@ -206,8 +207,8 @@ describe("Me → Achievements", () => {
 
   it("a badge with one stage says the day, or that it is not earned yet, and never a stage to come", async () => {
     await openAchievements(server({ [ACHIEVEMENTS_READS.badges]: ok(listOf(rows("first_meal", 1, 40), rows("first_meal_photo", 0, 0))) }).ask);
-    await fireEvent.press(await screen.findByLabelText("First Meal Logged, Bronze. 1 Nov."));
-    expect(await screen.findByText("Earned 1 Nov")).toBeTruthy();
+    await fireEvent.press(await screen.findByLabelText(/^First Meal Logged, Bronze\. 1 Nov(?: 2026)?\.$/));
+    expect(await screen.findByText(/^Earned 1 Nov(?: 2026)?$/)).toBeTruthy();
     expect(screen.queryByText(/XP when earned/)).toBeNull();
     await fireEvent.press(within(screen.getByTestId("sheet-box")).getByRole("button", { name: "Close" }));
     await fireEvent.press(await screen.findByLabelText("First Meal Photo. Not earned yet. 0 of 1 meal."));
