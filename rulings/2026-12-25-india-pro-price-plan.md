@@ -6,7 +6,7 @@ What was done, and the plan for the job: `handoff/2026-12-25-india-pro-price-pla
 
 - 2026-12-25 · **KWAZO Pro has its own price in India: ₹199 a month and ₹1,499 a year** (Kd: *"in india i think most
   oelle will not be able to afford it , i think for india we need to have lower price"*; shown ₹99 to ₹299 and the
-  worst case of ₹199, then *"yes"*). Everywhere else stays $7.99 and $69.99. Replaces, for India, "one price in every
+  worst case of ₹199, then *"yes"*). Everywhere else stays $7.99 and $69.99 *(17 more countries have their own price since 2026-12-31, `rulings/2026-12-31-app-store-selling.md`)*. Replaces, for India, "one price in every
   country" (`rulings/2026-12-05-21e-plan.md`, marked there). Shown first: at $7.99 a person in India is charged about
   ₹758; Strava about ₹149 a month, HealthifyMe's Smart plan ₹499 and up, MyFitnessPal Premium about ₹299 to ₹619
   (other sites' figures, read by web search that day: rough).

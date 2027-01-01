@@ -43,8 +43,8 @@ Verify: the release reads "Available to testers" on the Alpha track, and a teste
 ### The first version that sells KWAZO Pro and extra photo scans (ROADMAP 21i-iii; Kd, 2026-12-16 and 2026-12-25)
 
 What each thing costs is `packages/shared/src/storePrices.ts` (`rulings/2026-12-25-india-pro-price-plan.md`,
-`rulings/2026-12-25-21l.md`): KWAZO Pro $7.99 a month and $69.99 a year, in India ₹199 and ₹1,499; 150 extra photo scans
-$1.99, in India ₹99.
+`rulings/2026-12-25-21l.md`, `rulings/2026-12-31-app-store-selling.md`): KWAZO Pro $7.99 a month and $69.99 a year, in India ₹199 and
+₹1,499, and in 17 more countries its own (`LOCAL_PRO_PRICES`); 150 extra photo scans $1.99, in India ₹99.
 
 Before step 2 sends it to testers, and with the live server on the same commit (the server first: it is what tells the phone
 which product to sell). Once a pack of 150 is sold, the live server is never put back to a commit from before 21l (pull request
@@ -62,7 +62,8 @@ which product to sell). Once a pack of 150 is sold, the live server is never put
    buy option must read **Backwards compatible** (Google marks the first one made so by itself; RevenueCat's staff say its package
    shows no other). **Settings** → **License testing**: the phone's Google account.
    **Monetize with Play** → **Products** → **Subscriptions** → `kwazo_pro`: base plan `monthly` at $7.99 and `yearly` at $69.99,
-   every other country converted by Google; then India's own typed by hand, ₹199 and ₹1,499; **Activate** each base plan.
+   every other country converted by Google; then India's own typed by hand, ₹199 and ₹1,499, and the 17 countries' of
+   `LOCAL_PRO_PRICES`, the same as at the App Store; **Activate** each base plan.
 3. RevenueCat → KWAZO (Play Store) → the product `kwazo_scans_150`, type **Consumable**, attached to no entitlement; and
    `kwazo_pro`'s two base plans, `monthly` and `yearly`, each attached to the entitlement `pro` and put in the default offering, in
    its **Monthly** and **Annual** packages. The KWAZO Pro page reads its two prices from that offering: without it, no price shows.

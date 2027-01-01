@@ -1,0 +1,45 @@
+# Start on an exercise's own page (41p): the workout's screen opens by itself. On an iPhone it once only turned into Open
+# workout, since an iPhone opens no window of the tabs' while the page is up. The workout is then thrown away, so that no
+# bar of it lies over the screens after this one.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+# Opened afresh: the Workout tab may still be on Running, scrolled down, where an earlier part left it.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-Workout"
+    timeout: 60000
+- tapOn:
+    id: "tab-Workout"
+- waitForAnimationToEnd
+- tapOn: "Exercises"
+- waitForAnimationToEnd
+- tapOn: "Search exercises"
+- inputText: "squat"
+- waitForAnimationToEnd
+- tapOn: "Squat, .*"
+- extendedWaitUntil:
+    visible: "Start Squat now"
+    timeout: 15000
+- takeScreenshot: 35-exercise-page
+- tapOn: "Start Squat now"
+- extendedWaitUntil:
+    visible: "Start with camera"
+    timeout: 20000
+- takeScreenshot: 35-exercise-start
+- tapOn: "Count manually"
+- extendedWaitUntil:
+    visible: "End workout"
+    timeout: 15000
+- takeScreenshot: 35-exercise-started
+- tapOn: "End workout"
+- waitForAnimationToEnd
+- tapOn:
+    text: "End workout"
+    below: "No sets done yet.*"
+- extendedWaitUntil:
+    visible:
+      id: "tab-Workout"
+    timeout: 15000

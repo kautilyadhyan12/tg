@@ -13,6 +13,7 @@ executionOrder:
     - 32-running
     - 33-apple-health
     - 34-form-report
+    - 35-exercise-start
     - 40-food
     - 50-gym
     - 52-gym-pages

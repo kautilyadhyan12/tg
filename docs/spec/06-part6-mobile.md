@@ -420,8 +420,8 @@ has KWAZO Pro.", "No KWAZO Pro was found on this Apple Account.", "The App Store
 waits on an iPhone is one waiting to be approved (Ask to Buy): "The App Store is waiting for your purchase to be approved."
 The renew line says "until you cancel it in the App Store"; Settings says Manage in the App Store for a plan bought there,
 wherever it is read, and Manage in Google Play for one bought on Android. The iPhone's store app carries
-`IPHONE_PURCHASES_KEY` (`app.config.ts`), null until the release that sells on the iPhone (`RUNBOOK/app-store.md`, "Paying
-through the App Store"); until then its page says "Not available on this phone yet." What a business sells its members
+`IPHONE_PURCHASES_KEY` (`app.config.ts`), written in on 2026-12-31 (`RUNBOOK/app-store.md`, "Paying through the App Store");
+an iPhone version built before it says "Not available on this phone yet." What a business sells its members
 in the app is paid through Square: for what is used at the business, Apple's 3.1.3(e), *"If your app enables people to
 purchase physical goods or services that will be consumed outside of the app, you must use purchase methods other than
 in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry."* A live online class (17g),

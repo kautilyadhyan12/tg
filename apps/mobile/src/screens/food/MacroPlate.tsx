@@ -138,7 +138,7 @@ export function MacroPlate({ goal, eaten: eatenSoFar, left, planned = false }: {
             <Txt kind="strong" numberOfLines={1} fit style={styles.hubNumber}>
               {eaten === null ? NOT_KNOWN : count(eaten.kcal)}
             </Txt>
-            <Txt kind="tiny" colour="textSoft" numberOfLines={1} fit>
+            <Txt kind="tiny" colour="textSoft" numberOfLines={1} fit style={styles.hubWords}>
               {planned ? "kcal a day" : "kcal eaten"}
             </Txt>
           </View>
@@ -189,6 +189,8 @@ const styles = StyleSheet.create({
   plate: { width: SHOWN, height: SHOWN, alignItems: "center", justifyContent: "center" },
   hub: { position: "absolute", width: ((WORDED.hub * 2 - 6) * SHOWN) / SIZE, alignItems: "center" },
   hubNumber: { fontSize: 16, lineHeight: 20 },
+  // Under the number the middle is narrower than across its centre: on an iPhone the words ran over its edge (41p).
+  hubWords: { maxWidth: (WORDED.hub * 1.55 * SHOWN) / SIZE },
   parts: { flexDirection: "row", gap: 8 },
   part: { flex: 1, alignItems: "center", gap: 1 },
   partsPlanned: { justifyContent: "space-around", flexWrap: "wrap", rowGap: 6 },

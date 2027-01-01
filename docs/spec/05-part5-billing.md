@@ -416,7 +416,8 @@ as Google's test cards do. The extra scans' product has the same id in both stor
 21i-i's always allowed.
 
 **As built (ROADMAP Stage 5 21l, 2026-12-25; Kd, `rulings/2026-12-25-india-pro-price-plan.md`): what the stores sell, and for
-how much.** KWAZO Pro is $7.99 a month and $69.99 a year, and in India ₹199 and ₹1,499: the same plan, its price the store's
+how much.** KWAZO Pro is $7.99 a month and $69.99 a year, in India ₹199 and ₹1,499, and since 2026-12-31 its own price in 17 more
+countries (`LOCAL_PRO_PRICES`; Kd, `rulings/2026-12-31-app-store-selling.md`): the same plan, its price the store's
 own by the country of the person's store account, so the server never learns which was paid (`plans.price_minor` of
 `pro_us_m` and `pro_us_y` is the dollar price, and nothing says it to a person or counts it as money). Extra photo scans are
 150 for $1.99, and in India ₹99 (Kd, `rulings/2026-12-25-21l.md`), sold in every country: product `kwazo_scans_150`.

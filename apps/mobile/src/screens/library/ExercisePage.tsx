@@ -1,6 +1,6 @@
 import { kcalPerMinute, type PhoneLibraryEntry } from "@app/shared";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Button } from "../../look/Button";
 import { Segments } from "../../look/Choice";
 import { colours, shadows, sizes, stageGlow } from "../../look/colours";
@@ -93,6 +93,14 @@ export function ExercisePage({
   const mine = useMyWorkout();
   const layer = useWorkoutLayer();
   const [full, setFull] = useState(false);
+  // An iPhone opens no window of the tabs' (the workout's screen, the questions before a first Start) while this page, a window
+  // too, is up: Start only turned into Open workout until the page was closed by hand (41p, seen on GitHub's iPhone). There
+  // the page leaves first, and what was pressed goes on once it has gone. Android opens it over the page, as before.
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const over = (go: () => void) => {
+    if (Platform.OS === "ios") setLeaving(() => go);
+    else go();
+  };
   // The person's own numbers for this exercise (63g): only theirs, only this exercise's, in its unit; else the Library's.
   const ownSets = layer?.ownSets ?? null;
   const held = ownSets?.view.byExercise.get(entry.id);
@@ -212,7 +220,11 @@ export function ExercisePage({
   );
   return (
     <CoverPage
-      open
+      open={leaving === null}
+      onGone={() => {
+        onClose();
+        leaving?.();
+      }}
       title={en.name}
       onClose={onClose}
       hero={hero}
@@ -233,6 +245,7 @@ export function ExercisePage({
                   }
             }
             onOpenMine={onOpenMine}
+            over={over}
             onFull={() => {
               setFull(true);
             }}
@@ -399,6 +412,7 @@ function Foot({
   yours,
   sets,
   onOpenMine,
+  over,
   onFull,
 }: {
   entry: PhoneLibraryEntry;
@@ -411,6 +425,8 @@ function Foot({
    *  hold none), or "To start" (the Library's, before the account's list was ever heard on this phone). */
   sets: { line: string; said: "Your sets" | "Suggested" | "To start"; onChange: () => void } | null;
   onOpenMine: () => void;
+  /** Does what opens a window of the tabs': at once, or on an iPhone once this page has left. */
+  over: (go: () => void) => void;
   onFull: () => void;
 }) {
   const layer = useWorkoutLayer();
@@ -487,10 +503,15 @@ function Foot({
             kind="plain"
             icon="play"
             say={`Start ${entry.text.en.name} now`}
-            onPress={askFirst("training", "Start", () => {
-              const result = layer?.start(one.name, one.exercises);
-              setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
-            })}
+            onPress={() => {
+              const start = askFirst("training", "Start", () => {
+                const result = layer?.start(one.name, one.exercises);
+                setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
+              });
+              // The last workout still being kept: said on this page, which stays.
+              if ((layer?.keeping ?? null) !== null) start();
+              else over(start);
+            }}
           />
         ) : (
           <Button
@@ -498,7 +519,7 @@ function Foot({
             kind="plain"
             say="Open the workout in progress"
             onPress={() => {
-              layer?.open();
+              over(() => layer?.open());
             }}
           />
         )}

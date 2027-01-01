@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sizes } from "../src/look/colours";
-import { PAGE_MOST, READABLE_MOST, TODAY, WHOLE_PICTURE_LEAST, acrossFor, cameraSideSizes, columnSide, floorLineIn, lyingOnSide, modalHeight, pictureTopHeight, pictureTopSplit, sideKept, todayShape, underClock, wholePictureHeight, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+import { IPAD_BUTTONS, PAGE_MOST, READABLE_MOST, TODAY, WHOLE_PICTURE_LEAST, acrossFor, cameraSideSizes, columnSide, floorLineIn, ipadButtons, lyingOnSide, modalHeight, pictureTopHeight, pictureTopSplit, sideKept, todayShape, underClock, wholePictureHeight, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
 
 // 21h-iii-a: on a big screen a page uses the screen, up to a column of PAGE_MOST, its boxes several a row; a phone's page is as
 // it was. The widths are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm
@@ -309,5 +309,20 @@ describe("the camera screen on a phone lying on its side", () => {
     // The clip, 14 from the phone's side, ends before the words at the foot begin, and they keep a line's room.
     expect(sizes.tile.width + 14).toBeLessThanOrEqual(sizes.beside);
     expect(width - sizes.beside * 2).toBeGreaterThanOrEqual(300);
+  });
+});
+
+// An iPad draws its own buttons over an iPhone app's window, top left, where a page has its ✕ (41p, seen on iPadOS 27.2: pressing
+// ✕ opened them, and the page stayed). Sizes as GitHub's iPad said them.
+describe("the room an iPad's window buttons need", () => {
+  it.each([
+    ["an iPad, in a window", "iPadOS", 410, 820, IPAD_BUTTONS],
+    ["an iPad on its side, in a window", "iPadOS", 410, 1180, IPAD_BUTTONS],
+    ["an iPad showing the app alone", "iPadOS", 375, 375, 0],
+    ["an iPhone", "iOS", 440, 440, 0],
+    ["the iPhone Duo with something beside the app", "iOS", 380, 760, 0],
+    ["Android, split screen", undefined, 400, 800, 0],
+  ])("%s", (_, system, window, screen, room) => {
+    expect(ipadButtons(system, window, screen)).toBe(room);
   });
 });

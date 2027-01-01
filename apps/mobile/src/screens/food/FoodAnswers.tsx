@@ -21,11 +21,13 @@ interface FoodAnswersProps {
   onClose: () => void;
   /** Both answered and saved. */
   onDone: () => void;
+  /** Once the box has left the screen. */
+  onGone?: () => void;
 }
 
-export function FoodAnswers({ open, done, onClose, onDone }: FoodAnswersProps) {
+export function FoodAnswers({ open, done, onClose, onDone, onGone }: FoodAnswersProps) {
   return (
-    <Sheet open={open} title="How do you eat?" onClose={onClose}>
+    <Sheet open={open} title="How do you eat?" onClose={onClose} onGone={onGone}>
       {open ? <Answers done={done} onDone={onDone} /> : null}
     </Sheet>
   );

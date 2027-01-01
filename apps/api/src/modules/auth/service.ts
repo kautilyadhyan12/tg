@@ -598,7 +598,7 @@ export async function requestEmailCode(
   input: { email: string; purpose: CodePurpose; boundTo?: string; robot?: codes.RobotAnswer },
   send: CodeSender,
 ): Promise<{ resendAfterSeconds: number; expiresInSeconds: number }> {
-  // Only sign-in can be the reviewers' code, so these doors answer as they always have.
+  // Apple's reviewers' code can come through the delete door, emailing nothing; `emailed` is left out, so no reply tells.
   const sent = await codes.requestCode(deps, input, send);
   return { resendAfterSeconds: sent.resendAfterSeconds, expiresInSeconds: sent.expiresInSeconds };
 }

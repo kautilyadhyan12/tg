@@ -284,6 +284,26 @@ set together (`apps/api/src/config.ts`; the rule is `reviewersCode` in `modules/
   account, even if the setting names its address.
 - If the address is ever seen anywhere else, make a new pair and change both places.
 
+## Apple's reviewers' sign-ins (Stage 5 41q)
+
+Apple's reviewer signs in as three made-up people: Alex (KWAZO alone), Sam (a member of KWAZO Demo Gym) and Jordan (a former
+member). `APPLE_REVIEW_SIGN_INS` in `infra/api.env` holds them, `address:six digits` with a comma between
+(`apps/api/src/config.ts`; the rule is `reviewersCode` in `modules/auth/codes.ts`).
+
+- Each code signs in its own address and, unlike Google's, deletes its account from Settings too: Apple asks that an account
+  can be deleted in the app (5.1.1(v)) and its reviewer tries it. No code is emailed for either; after a deletion the undo email still goes to that
+  address, which has no inbox.
+- Online, only an address at getkwazo.com is taken, so a slip can never give a real person's address a fixed code; never the
+  admin's account. The addresses are made as Google's is, `apple-<name>-<random>@getkwazo.com`, each with a random code, on
+  the laptop in `~/.kwazo/apple-review.txt`; the line is copied into the server's `infra/api.env`, never printed, then
+  `$C up -d --force-recreate api worker` (a running server keeps its old settings); given to Apple in the Notes alone.
+- **After a reviewer deletes one,** it cannot sign in until it is put back (14 days at most), and nobody is told: the api's log says
+  `auth.code.reviewers` with `purpose` `delete_account`. So **every day while the app is in review**, on the machine, in
+  `/srv/kwazo/app`: `$C run --rm --no-deps -T -v /srv/kwazo/app/apps/api/tools:/app/apps/api/tools:ro api node --import tsx tools/reviewers-again.ts`
+  (the image leaves `tools` out, so the folder is lent to it for the run; tried 2027-01-01). It brings back each deleted one with the membership
+  the deletion ended, says what is wrong with one it cannot (its email changed, its account gone), prints no address and no code, and
+  run again changes nothing. A class it had booked is booked again by hand.
+
 ## Phone notifications: Firebase
 
 `FIREBASE_SERVICE_ACCOUNT_FILE=/run/kwazo-secrets/firebase.json` in `api.env`: the file is

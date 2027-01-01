@@ -3,6 +3,13 @@
 import { appleIdSchema } from "@app/shared";
 import { z } from "zod";
 
+/** One reviewer's sign-in: a made-up person's address, kept in small letters, and the code that never changes there. */
+const reviewSignIn = z.object({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  code: z.string().regex(/^\d{6}$/),
+});
+export type ReviewSignIn = Readonly<z.infer<typeof reviewSignIn>>;
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -287,6 +294,27 @@ const envSchema = z.object({
   // (`modules/auth/codes.ts`). Set together, and only in the server's own secret settings.
   REVIEW_EMAIL: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
   REVIEW_CODE: z.string().regex(/^\d{6}$/, "REVIEW_CODE must be six digits").optional(),
+  // Apple's reviewers sign in as made-up people, "address:six digits" each, a comma between them. Each code signs its own
+  // address in and, unlike Google's, deletes its account too: Apple asks that an account can be deleted in the app
+  // (5.1.1(v)) and its reviewer tries it. `tools/reviewers-again.ts` brings a deleted one back. Never an address of
+  // anybody's: online, only ones at the website's own name are taken (below).
+  APPLE_REVIEW_SIGN_INS: z
+    .string()
+    .optional()
+    .transform((written, ctx): readonly ReviewSignIn[] => {
+      if (written === undefined) return [];
+      const read = written.split(",").map((one) => {
+        const at = one.lastIndexOf(":");
+        return reviewSignIn.safeParse({ email: one.slice(0, Math.max(at, 0)), code: one.slice(at + 1).trim() });
+      });
+      const good = read.flatMap((one) => (one.success ? [one.data] : []));
+      if (good.length !== read.length || new Set(good.map((one) => one.email)).size !== good.length) {
+        // Said without what was typed: a code must never reach a log.
+        ctx.addIssue({ code: "custom", message: "APPLE_REVIEW_SIGN_INS must be address:six digits, a comma between them, no address twice" });
+        return z.NEVER;
+      }
+      return good;
+    }),
 });
 
 export type AppConfig = Readonly<z.infer<typeof envSchema>>;
@@ -369,6 +397,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     .refine((c) => (c.REVIEW_EMAIL === undefined) === (c.REVIEW_CODE === undefined), {
       path: ["REVIEW_CODE"],
       message: "REVIEW_EMAIL and REVIEW_CODE are set together",
+    })
+    .refine((c) => c.APPLE_REVIEW_SIGN_INS.every((one) => one.email !== c.REVIEW_EMAIL), {
+      path: ["APPLE_REVIEW_SIGN_INS"],
+      message: "APPLE_REVIEW_SIGN_INS must not hold Google's reviewers' address (REVIEW_EMAIL)",
+    })
+    .refine((c) => c.NODE_ENV !== "production" || c.APPLE_REVIEW_SIGN_INS.every((one) => one.email.endsWith(`@${new URL(c.WEB_ORIGIN).hostname}`)), {
+      path: ["APPLE_REVIEW_SIGN_INS"],
+      message: "APPLE_REVIEW_SIGN_INS may name only addresses at the website's own name",
     })
     .refine((c) => c.MAP_SOURCE !== "protomaps" || (c.MAP_PROTOMAPS_FILE !== undefined && c.MAP_PROTOMAPS_GLYPHS !== undefined), {
       path: ["MAP_PROTOMAPS_FILE"],

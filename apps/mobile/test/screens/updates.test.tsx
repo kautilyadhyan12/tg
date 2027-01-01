@@ -288,8 +288,8 @@ describe("the posts, as the browser shows them", () => {
     expect(within(page().getByTestId(`post-${P1}`)).queryByTestId(`place-circle-${IRON.id}`)).toBeNull();
     expect(within(page().getByTestId(`post-${P2}`)).getByText(/Iron House/)).toBeTruthy();
     expect(page().getByText(/hidden/i)).toBeTruthy();
-    // On Iron House's 12-hour clock, in this phone's own zone (each zone's words are tested in test/updates.test.ts).
-    expect(within(page().getByTestId(`post-${P1}`)).getByText(/^· Staff · 28 Oct, [0-9]{1,2}:[0-9]{2} [ap]m$/)).toBeTruthy();
+    // On Iron House's 12-hour clock, in this phone's own zone (each zone's words, and the year a past year's post carries, are tested in test/updates.test.ts).
+    expect(within(page().getByTestId(`post-${P1}`)).getByText(/^· Staff · 28 Oct(?: 2026)?, [0-9]{1,2}:[0-9]{2} [ap]m$/)).toBeTruthy();
     expect(page().getByText("help@example.org")).toBeTruthy();
   });
 

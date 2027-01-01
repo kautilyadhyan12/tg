@@ -214,7 +214,7 @@ describe("the camera screen asks for the phone on its side, and the app is uprig
     expect(text(join(mobile, "modules", "pose-camera", "ios", "PoseCameraView.swift"))).toContain("case .landscapeRight: return .topLeft");
     expect(swift).toContain("supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {\n    ScreenTurn.allowed\n  }");
     // A page over the app that allowed upright alone would close the app while it is on its side.
-    expect(text(join(mobile, "src", "look", "Modal.tsx"))).toMatch(/<PhoneModal \{\.\.\.props\} onDismiss=\{gone\} supportedOrientations=\{BOTH_WAYS\}>/);
+    expect(text(join(mobile, "src", "look", "Modal.tsx"))).toMatch(/<PhoneModal \{\.\.\.props\} visible=\{visible\} onDismiss=\{gone\} supportedOrientations=\{BOTH_WAYS\}>/);
     expect(text(join(mobile, "src", "look", "Modal.tsx"))).toContain('= ["portrait", "landscape"];');
     // Two readers of the motion: this one asks as often as the camera does, or the camera's own could come too seldom (round one, L1).
     const every = /private let motionEvery = ([\d.]+)/.exec(text(join(mobile, "modules", "pose-camera", "ios", "PoseOpening.swift")))?.[1];
