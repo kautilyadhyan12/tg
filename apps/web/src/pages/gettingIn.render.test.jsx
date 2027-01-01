@@ -165,7 +165,10 @@ const offline = () => Object.assign(new Error('Network Error'), { code: 'ERR_NET
 /** Switch person at the top of the page, and Sign out in the box it opens. */
 async function switchPerson() {
   fireEvent.click(within(screen.getByTestId('console-bar')).getByRole('button', { name: 'Switch person' }));
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Switch person' })).getByRole('button', { name: 'Sign out' }));
+  const box = await screen.findByRole('dialog', { name: 'Switch person' });
+  // A person reads the question before they answer it; a press at once is the second of a double press.
+  await settle();
+  fireEvent.click(within(box).getByRole('button', { name: 'Sign out' }));
   await screen.findByLabelText('Email');
 }
 

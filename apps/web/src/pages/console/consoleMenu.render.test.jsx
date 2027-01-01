@@ -376,7 +376,18 @@ describe('Switch person', () => {
 
   // It asks first (Kd, 2026-12-27: "yes it should ask"), wherever it is pressed.
   const question = () => screen.queryByRole('dialog', { name: 'Switch person' });
-  const answer = (name) => fireEvent.click(within(question()).getByRole('button', { name }));
+  const press = (name) => fireEvent.click(within(question()).getByRole('button', { name }));
+  /** A person reads the question before they answer it. */
+  const answer = (name) => {
+    vi.advanceTimersByTime(700);
+    press(name);
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const pressIn = (box) => fireEvent.click(within(box).getByRole('button', { name: 'Switch person' }));
   /** Your businesses, where no business is chosen yet and a phone's top bar holds the button. */
   async function openYourBusinesses() {
@@ -398,9 +409,9 @@ describe('Switch person', () => {
     ['in a phone’s top bar, before a business is chosen', openYourBusinesses, () => pressIn(screen.getByTestId('console-topbar'))],
   ];
 
-  it.each(PLACES)('%s: one press signs nobody out, it asks; Stay signed in changes nothing', async (_place, draw, press) => {
+  it.each(PLACES)('%s: one press signs nobody out, it asks; Stay signed in changes nothing', async (_place, draw, pressThere) => {
     await draw();
-    press();
+    pressThere();
     expect(within(question()).getByText('Sign out so somebody else can sign in on this device?')).toBeTruthy();
     expect(within(question()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign out', 'Stay signed in']);
     expect(document.activeElement.textContent).toBe('Stay signed in');
@@ -411,9 +422,9 @@ describe('Switch person', () => {
     expect(readSharedTick()).toBe(false);
   });
 
-  it.each(PLACES)('%s: Sign out signs out of this computer and opens the sign-in page, Shared computer ticked', async (_place, draw, press) => {
+  it.each(PLACES)('%s: Sign out signs out of this computer and opens the sign-in page, Shared computer ticked', async (_place, draw, pressThere) => {
     await draw();
-    press();
+    pressThere();
     answer('Sign out');
     expect(await screen.findByText('THE SIGN-IN PAGE')).toBeTruthy();
     expect(logout).toHaveBeenCalledTimes(1);
@@ -431,14 +442,18 @@ describe('Switch person', () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
-  it('a double press only asks: its second press, landing on the box or beside it, answers nothing', async () => {
-    await openWithSignIn();
-    pressIn(screen.getByTestId('console-bar'));
-    fireEvent.click(within(question()).getByRole('button', { name: 'Sign out' }), { detail: 2 });
-    fireEvent.click(screen.getByTestId('box-outside'), { detail: 2 });
+  // On a phone the box rises over the button, so a double tap's second tap can land on Sign out.
+  it.each(PLACES)('%s: a double press only asks; its second press, on the box or beside it, answers nothing', async (_place, draw, pressThere) => {
+    await draw();
+    pressThere();
+    vi.advanceTimersByTime(300);
+    press('Sign out');
+    press('Stay signed in');
+    fireEvent.click(screen.getByTestId('box-outside'));
     expect(question()).not.toBeNull();
     expect(logout).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('box-outside'), { detail: 1 });
+    vi.advanceTimersByTime(400);
+    fireEvent.click(screen.getByTestId('box-outside'));
     expect(question()).toBeNull();
   });
 

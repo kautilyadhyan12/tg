@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { UsersRound } from 'lucide-react';
 import { OpenUnder } from './ConsoleBoxes';
 
@@ -6,8 +6,9 @@ import { OpenUnder } from './ConsoleBoxes';
 // one, with Shared computer ticked. It asks first, in a box under itself (Kd, 2026-12-27: "yes it should ask"): one
 // press of it used to end the sign-in of somebody who only wanted to see what it was.
 
-/** The second press of a double press lands on whatever the first one opened: it answers nothing and closes nothing. */
-const isSecondPress = (event) => event?.detail > 1;
+/** A press this soon after the box opens is the second of a double press, not an answer: on a phone the box rises over
+ *  the button, and that second tap can land on one of the box's own. */
+const DOUBLE_PRESS_MS = 500;
 
 /** The button alone. What a press does is its caller's. */
 export function SwitchPersonPress({ className, onClick, disabled, buttonRef = undefined, expanded = undefined }) {
@@ -32,11 +33,17 @@ export function SwitchPersonPress({ className, onClick, disabled, buttonRef = un
 /** The question. `onSwitch` signs out, and says whether that has begun; where a page holding changes not saved asks
  *  about them instead, this box gives way to it. */
 export function SwitchPersonAsk({ anchorRef, onClose, onSwitch, busy }) {
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = performance.now();
+  }, []);
+  const tooSoon = () => performance.now() - openedAt.current < DOUBLE_PRESS_MS;
+  // A press hands its event; Escape, which is no press, hands none and closes at once.
   const stay = (event) => {
-    if (!busy && !isSecondPress(event)) onClose();
+    if (!busy && !(event !== undefined && tooSoon())) onClose();
   };
-  const go = (event) => {
-    if (!isSecondPress(event) && !onSwitch()) onClose();
+  const go = () => {
+    if (!tooSoon() && !onSwitch()) onClose();
   };
   return (
     <OpenUnder anchorRef={anchorRef} label="Switch person" onClose={stay}>
