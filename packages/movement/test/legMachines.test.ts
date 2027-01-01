@@ -2,11 +2,12 @@
 // and horizontal leg press folders, four movements of their own. The worst thing: a proper rep refused, or something else counted as
 // one (standing up from the seat opens the knees as a leg press does). The real videos first; then each rule, drawn on its own.
 import { describe, expect, it } from "vitest";
-import { KP, mistakeMark, type Movement } from "@app/shared/movement";
+import { KP, mistakeMark, type Movement, type MovementFrame } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkedOf, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofVideos, readExercise, readMovement, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { MOVEMENT_VIDEOS, forMovement } from "../scripts/movementVideos.js";
+import { tempo } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { phoneFrames, turnedBy } from "./helpers/shakenAndTurned.js";
 
@@ -91,15 +92,60 @@ describe("the more bent knee: whichever leg the model calls it, the curling leg"
     expect([bent.length > 10, Math.max(...bent) < 125]).toEqual([true, true]);
   });
 
-  /** Held at the top, the curled leg unread on the picture for longer than `BENT_HOLD`, its shin still far more bent in 3D: the standing
-   *  leg read in its place ended the rep there, and the way down could begin another. The phone's own reading, from 24 degrees further
-   *  round, where his video ends at the top of a second curl. */
+  /** Held at the top, the curled leg unread on the picture: the standing leg read in its place ended the rep there, and the way down could
+   *  begin another. The phone's own reading, from 24 degrees further round, where his video ends at the top of a second curl. */
   it("a curl held at its top with the curled leg out of sight is not ended by the standing leg", () => {
     const frames = turnedBy(phoneFrames(v.entry) ?? [], -24);
     expect(frames.length).toBeGreaterThan(200);
     expect(runMovement(STANDING, { ...v.video, frames }).count).toBe(1);
     const last = runOf({ ...v.video, frames }).measured.slice(-5).map((m) => (["left knee", "more bent knee"] as const).map((n) => m.readings.get(n)?.flat ?? null));
     expect(last).toEqual(last.map(() => [null, null]));
+  });
+
+  const CURLED = [[KP.left_knee, KP.left_ankle, KP.left_heel, KP.left_foot_index], [KP.right_knee, KP.right_ankle, KP.right_heel, KP.right_foot_index]] as const;
+  /** Which leg is the more bent on this picture, and its knee's angle there. */
+  const moreBent = (f: MovementFrame): { readonly side: 0 | 1; readonly knee: number } => {
+    const angle = (side: 0 | 1): number => {
+      const [hip, knee, ankle] = ([[KP.left_hip, KP.left_knee, KP.left_ankle], [KP.right_hip, KP.right_knee, KP.right_ankle]] as const)[side].map((i) => f.people[0]?.points[i]);
+      if (hip === undefined || knee === undefined || ankle === undefined) return 180;
+      const [ax, ay, bx, by] = [(hip[0] - knee[0]) * f.aspect, hip[1] - knee[1], (ankle[0] - knee[0]) * f.aspect, ankle[1] - knee[1]];
+      return (Math.acos((ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by))) * 180) / Math.PI;
+    };
+    const [l, r] = [angle(0), angle(1)];
+    return l < r ? { side: 0, knee: l } : { side: 1, knee: r };
+  };
+  /** The set with the curled leg out of sight for `ms` about the top of every curl. */
+  const topsHidden = (set: ProofVideo, frames: readonly MovementFrame[], ms: number): MovementFrame[] => {
+    const tops = runMovement(STANDING, { ...set.video, frames })
+      .reps.filter((r) => r.verdict === "counted")
+      .map((r) => frames.filter((f) => f.t >= r.start && f.t <= r.end).reduce((a, b) => (moreBent(b).knee < moreBent(a).knee ? b : a)).t);
+    return frames.map((f) => {
+      if (!tops.some((t) => Math.abs(f.t - t) <= ms / 2)) return f;
+      const gone = new Set<number>(CURLED[moreBent(f).side]);
+      return { ...f, people: f.people.map((p, n) => (n > 0 ? p : { ...p, points: p.points.map((q, i): typeof q => (gone.has(i) ? [q[0], q[1], q[2], 0.02, 0.02] : q)) })) };
+    });
+  };
+  const STOOD_SETS = judgedOf(STANDING).flatMap((set) => ([["laptop", set.video.frames], ["phone", phoneFrames(set.entry) ?? []]] as const).map(([who, frames]) => [`${set.video.label}, the ${who}'s reading`, set, frames] as const));
+
+  it.each(STOOD_SETS)("%s: the curled leg out of sight about the top, for 0.2 to 1 s: never one curl more, and told nothing but that it was not seen whole", (_label, set, frames) => {
+    const got = [200, 400, 600, 800, 1000].map((ms) => runMovement(STANDING, { ...set.video, frames: topsHidden(set, frames, ms) }));
+    expect(got.map((r) => r.count).filter((n) => n > (set.entry.reps ?? 0))).toEqual([]);
+    expect(got.flatMap((r) => told(r.reps)).filter((w) => w !== "Keep your whole body in view.")).toEqual([]);
+  });
+
+  /** The name that read the curled leg reads the standing one in the next picture, the other unread: 96 degrees, then 150, then 162. */
+  it.each([0.7, 0.75, 1.7, 3])("the phone's own reading of his curl, %d times its time: one", (k) => {
+    expect(runMovement(STANDING, { ...v.video, frames: tempo(k)(phoneFrames(v.entry) ?? []) }).reps.map((r) => r.verdict)).toEqual(["counted"]);
+  });
+});
+
+describe("a curl is over only once the leg has stayed back", () => {
+  /** On its way down the phone reads the knee 109 degrees, 150 in the next picture, then 142, 133 and 120 (round one, H1). */
+  it.each([1, 1.7, 2, 3, 4])("the phone's own reading of leg_curl_lying_1, %d times its time: one, and told nothing", (k) => {
+    const set = VIDEOS.find((x) => x.entry.file === "movement-points/leg_curl_lying_1");
+    if (set === undefined) throw new Error("leg_curl_lying_1");
+    const run = runMovement(LYING, { ...set.video, frames: tempo(k)(phoneFrames(set.entry) ?? []) });
+    expect([run.count, told(run.reps)]).toEqual([1, []]);
   });
 });
 
@@ -223,6 +269,19 @@ describe("each machine, drawn as Kd's people use it", () => {
     const slowly = (start: Pose, end: Pose): Shape => (t) => mixed(start, end, t < 1500 ? 0 : t < 6500 ? (t - 1500) / 5000 : t < 7000 ? 1 : Math.max(0, 1 - (t - 7000) / 1200));
     const got = REAL.map(([m, start, end, far]) => reps(m, slowly(start, end), far, 10_000));
     expect(got.map((r) => [r.filter((x) => x.verdict === "counted").length, told(r)])).toEqual(REAL.map(() => [1, []]));
+  });
+
+  /** One picture, or three, in which the knee on its way back is misread as all the way back. */
+  it.each([40, 100])("a curl's knee misread straight for %d ms on the way down: still one", (ms) => {
+    for (const [m, start, end, far] of REAL.slice(1, 3)) {
+      const way = drawn(start, end, 4800);
+      expect([m.name, reps(m, (t) => (t >= 3500 && t < 3500 + ms ? start : way(t)), far, 7000)]).toEqual([m.name, COUNTED]);
+    }
+  });
+
+  it("two curls with the leg back for only a quarter of a second between them: two", () => {
+    const back = (t: number): number => (t < 1500 ? 0 : t < 2100 ? (t - 1500) / 600 : t < 2700 ? 1 - (t - 2100) / 600 : t < 2950 ? 0 : t < 3550 ? (t - 2950) / 600 : t < 4150 ? 1 - (t - 3550) / 600 : 0);
+    for (const [m, start, end, far] of REAL.slice(1, 3)) expect([m.name, reps(m, (t) => mixed(start, end, back(t)), far)]).toEqual([m.name, [...COUNTED, ...COUNTED]]);
   });
 
   it.each([5800, 8800])("the way back taken slowly, over seconds, to %d ms: one rep, never two", (backAt) => {

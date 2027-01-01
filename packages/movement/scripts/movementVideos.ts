@@ -718,13 +718,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/fresh_lunge_reverse_dumbbell_1",
     movement: "lunge",
-    under: {
-      "standing-leg-curl": {
-        told:
-          "54r: done twice as slowly, her back foot drawn in to the front one with the hips still up bends that knee 45 degrees, three quarters of the way to the standing leg " +
-          "curl's 60, and it is told \"Curl all the way up to count.\" once, never counted. As filmed and under every other replay it says nothing.",
-      },
-    },
     person: "woman, dumbbells, white studio",
     view: "between",
     reps: 3,
@@ -5087,7 +5080,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
   { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { "kettlebell-snatch": { told: SNATCH_LOSES("as the video ends he comes to the phone, out of the picture from 24.8 s") }, curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
-  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your upper body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your upper body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
+  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your upper body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your upper body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." }, "standing-leg-curl": { told: "54r: done 1.5 times as slowly, as he stands on one leg and puts the other knee on the chair, a standing leg curl's own movement, and that leg goes out of sight, it is told \"Keep your whole body in view.\" once, never counted. As filmed and under every other replay it says nothing." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
     movement: "sit-up",

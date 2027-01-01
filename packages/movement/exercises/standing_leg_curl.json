@@ -14,7 +14,7 @@
       "name": "Pushing the hips back off the pad",
       "source": "Research file, \"Multi-Gym Leg Curl\": \"Hips lifting off the bench or rising into a pike. This takes load off the hamstrings and strains the lower back.\" Standing, the hips come back off the pad.",
       "camera": "not checked",
-      "why": "Two people set no line: one leans 35 degrees and the other 63, and each shifts up to 8 as he curls. Hips that sink, or a thigh that swings 13 degrees or more, make it another movement, silent."
+      "why": "Two people set no line: one leans 35 degrees and the other 63, and each shifts up to 8 as he curls. Hips that sink, or a thigh that swings more than 14 degrees, make it another movement, silent."
     },
     {
       "id": "back_heaves",

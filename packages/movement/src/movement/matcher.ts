@@ -840,6 +840,8 @@ interface Rep {
   /** Since when the person has been back in the start position with the drive back too, in 3D where the picture refuses it (a
    *  movement whose start position is left as the rep begins); null while they are not. */
   inStart: number | null;
+  /** Since when the drive has stayed back (`Movement.backFor`); null while it is not. */
+  backSince: number | null;
   /** For each foot point, when it was last seen in this rep, ms. */
   seenAt: (number | null)[];
   /** For each foot point, lost for the rest of this rep: hidden longer than a break (`gap`, or 1.5 frame steps). A
@@ -1267,8 +1269,11 @@ export class MovementMatcher {
         // of a leg and more from the 3D points), and three dumbbell cleans in a row were one long rep (54t-ii, round one H1).
         // A movement that ends in a hop is back so too, anywhere above its depth: on the feet with the hands off the floor.
         rep.inStart = this.poisedNow && drop !== null && ((this.fromPosition && drop <= line) || (this.hop !== null && drop < this.depth)) ? (rep.inStart ?? t) : null;
-        if ((dropOnPicture !== null && dropOnPicture <= line) || this.standsTall() || (rep.inStart !== null && t - rep.inStart >= this.longestBreak(rep))) {
-          rep.back = t;
+        // A picture that does not give the drive neither ends the stay nor adds to it.
+        if (dropOnPicture !== null) rep.backSince = dropOnPicture <= line ? (rep.backSince ?? t) : null;
+        const stayed = dropOnPicture !== null && rep.backSince !== null && t - rep.backSince >= (this.movement.backFor?.ms ?? 0);
+        if (stayed || this.standsTall() || (rep.inStart !== null && t - rep.inStart >= this.longestBreak(rep))) {
+          rep.back = stayed ? (rep.backSince ?? t) : t;
           if (this.returning !== null) this.returning = { ...this.returning, shown: onPicture !== null };
         }
       } else if (dropOnPicture !== null && dropOnPicture >= (this.hop !== null ? this.depth : L.startShare * this.depth) + this.stillBy && !this.standsTall() && this.beginsHere(t)) {
@@ -1285,7 +1290,7 @@ export class MovementMatcher {
         }
         // Read on the move, the next rep stands where the person stood upright between the two (`movingStanding`).
         const origin = this.originOf(this.onTheMove ? (this.movingStanding() ?? rep.standing) : rep.standing);
-        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
+        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, backSince: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
         this.tops = [];
         this.spreads = [];
         const fromOrigin = drive === null ? null : origin.drive - drive;
@@ -1351,7 +1356,7 @@ export class MovementMatcher {
     if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(t)) {
       this.outIn3D = null;
       const origin = this.originOf(standing);
-      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
+      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, backSince: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
       this.tops = [];
       this.spreads = [];

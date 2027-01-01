@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import type { Movement, MovementFrame } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
-import { REPLAYS, shaken } from "../scripts/replays.js";
+import { REPLAYS, shaken, tempo } from "../scripts/replays.js";
 import { saidOf } from "../scripts/coachCheck.js";
 import { drawnTo, hipsLifted, perRep } from "../scripts/mistakes.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
@@ -45,6 +45,15 @@ describe("under every replay that must hold", () => {
     expect(theirs.flat().filter((r) => r.count !== 0 || told(r.reps).length > 0).map((r) => `${r.replay.name}: ${String(r.count)} ${told(r.reps).join(" / ")}`)).toEqual([]);
   });
 
+  it.each(SETS)("%s, as the phone's own pose model read it: every rep counted, nothing said", (_label, own, v) => {
+    const frames = phoneFrames(v.entry) ?? [];
+    expect(frames.length).toBeGreaterThan(100);
+    const [rows = []] = replayTables([{ movement: own, exercise: null }], [{ ...v, video: { ...v.video, frames } }], HELD);
+    expect(rows.length).toBe(HELD.length);
+    const wrong = rows.filter((r) => r.count < r.least || r.count > r.most || told(r.reps).some((w) => r.replay.hides === undefined || w !== HIDDEN));
+    expect(wrong.map((r) => `${r.replay.name}: ${String(r.count)} ${told(r.reps).join(" / ")}`)).toEqual([]);
+  });
+
   it("from a phone on the floor: every rep of every set counts, nothing said", () => {
     const rows = SETS.map(([label, own, v]) => {
       const [[row] = []] = replayTables([{ movement: own, exercise: null }], [v], FLOOR);
@@ -69,7 +78,7 @@ describe("one rep never counts as two, and none is lost unseen: shaken, and the 
     "leg_extension_3 2.6-8.7 s": ["laptop -32: 0", "phone -32: 0"],
     "leg_curl_lying_3 0-6.95 s": ["laptop -32: 1", "phone -32: 1"],
     // His video ends at the top of a second curl, the curled leg out of sight behind the standing one.
-    leg_curl_standing_1: ["phone -20: 1, told", "phone -24: 1, told", "phone -28: 1, told"],
+    leg_curl_standing_1: ["laptop -20: 1, told", "laptop -24: 1, told", "laptop -28: 1, told", "phone -20: 1, told", "phone -24: 1, told", "phone -28: 1, told"],
   };
   const ANGLES = [2, 4, 6, 8, 12, 16, 20, 24, 28, 32].flatMap((d) => [-d, d]);
 
@@ -108,12 +117,22 @@ describe("done slowly", () => {
     });
   };
 
-  it.each(SETS)("%s, three and four times as slowly: its own count, nothing said", (_label, own, v) => {
-    const got = [3, 4].map((k) => runMovement(own, { ...v.video, frames: slowed(v.video.frames, k) }));
-    expect(got.map((r) => [r.count, told(r.reps)])).toEqual([
-      [v.entry.reps, []],
-      [v.entry.reps, []],
-    ]);
+  it.each(SETS)("%s, three and four times as slowly, on the laptop's reading and the phone's: its own count, nothing said", (_label, own, v) => {
+    const got = [v.video.frames, phoneFrames(v.entry) ?? []].flatMap((frames) => [3, 4].map((k) => runMovement(own, { ...v.video, frames: slowed(frames, k) })));
+    expect(got.map((r) => [r.count, told(r.reps)])).toEqual(got.map(() => [v.entry.reps, []]));
+  });
+
+  /** The same pictures closer together or further apart (`tempo`), the model's misreadings with them, and the phone to 12 degrees further round. */
+  it.each(SETS)("%s, from seven tenths of its time to four times it, on both readings, turned and not: never one more", (_label, own, v) => {
+    const more = ([["laptop", v.video.frames], ["phone", phoneFrames(v.entry) ?? []]] as const).flatMap(([who, frames]) =>
+      [0.7, 0.75, 0.9, 1.5, 1.75, 2, 3, 4].flatMap((k) =>
+        [-12, 0, 12].flatMap((degrees) => {
+          const { count } = runMovement(own, { ...v.video, frames: turnedBy(tempo(k)(frames), degrees) });
+          return count > (v.entry.reps ?? 0) ? [`${who}, ${String(k)} times, ${String(degrees)} degrees: ${String(count)}`] : [];
+        }),
+      ),
+    );
+    expect(more).toEqual([]);
   });
 });
 
