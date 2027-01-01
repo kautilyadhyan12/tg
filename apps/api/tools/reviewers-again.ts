@@ -1,6 +1,5 @@
 // Apple's reviewers' accounts made ready again: each that a reviewer deleted is put back as it was, its membership with it.
-// Run on the server, where the addresses are (RUNBOOK/test-server.md, "Apple's reviewers' sign-ins"):
-//   $C exec api node --import tsx tools/reviewers-again.ts
+// Run on the server, where the addresses are; the command is in RUNBOOK/test-server.md, "Apple's reviewers' sign-ins".
 // It touches only the addresses of APPLE_REVIEW_SIGN_INS, prints none of them and no code, and run again changes nothing.
 import postgres from "postgres";
 import { loadConfig } from "../src/config.js";
