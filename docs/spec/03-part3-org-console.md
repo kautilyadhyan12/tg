@@ -8849,6 +8849,30 @@ Where this differs from §17.11, §16.10 or the website builder's sections, this
 - **Staff who cannot open the member list** read who their Members page counts: "Members who use the app", "3 members in the app", and that
   those who haven't joined the app aren't listed there.
 
+### 17.18 Getting in and out (33g, 2027-01-01)
+
+Where this differs from §17.5 or §17.11, this stands. No feature, button, field, route or permission is gone.
+
+- **One business opens by itself.** Somebody who owns or works for exactly one business goes straight to its Overview after signing in, by
+  the emailed code, by Google, or by opening the site's own address while still signed in. Two or more: Your businesses. None: Create your
+  business. A business they are only a member of does not count. The one business they have, closed by KWAZO, opens the page that says why.
+- **What goes first.** A console page they were opening when asked to sign in still opens. A staff invitation they have not answered is shown
+  first, on Your businesses; one they said No thanks to holds nobody there.
+- **Only signing in does this.** Your businesses stays under the person's name, and in More on a phone, for everybody, with Create another on it;
+  pressed there it always shows the list. Once the list has been shown nothing moves by itself, on Back and after a reload too.
+- **Whose business it is** is asked of the server again at each sign-in, never taken from what the page kept of the last visit or the last person.
+  Where their businesses cannot be read, or have not answered in 8 seconds, the page says so with Try again, and nothing opens until it is
+  pressed or the page is opened again; where the invitations cannot be, the list opens.
+- **A sign-out the server has not heard** (no connection, or the page closed meanwhile). The browser may still hold that person's sign-in, so it
+  is kept in the browser that a sign-out is owed: every page loaded after that asks for it again first and opens nobody's account. The
+  sign-in page, the admin page and a check-in desk say "KWAZO couldn't finish signing out on this device. Check the internet connection, then
+  press Try again." The next person can sign in meanwhile, which replaces the old sign-in; Continue with Google finishes the sign-out first.
+  After a shared computer's own 30 minutes it is owed the same way, and the sign-in page says only why they were signed out.
+- **Switch person asks.** At the top of the page, under the person's name, in More and in a phone's top bar it opens a box under itself (from the
+  bottom on a phone): "Sign out so somebody else can sign in on this device?", with Sign out and Stay signed in. Escape or a press
+  beside it closes it. A press in its first half second answers nothing, so a double press only asks. A page holding changes not saved
+  asks about them after Sign out is pressed. Sign out itself does not ask.
+
 ## 18. Members, redesigned (5b-v)
 
 Planned 2026-09-27 (RULINGS 2026-09-26, "Members is redesigned before anything more is built

@@ -35,7 +35,8 @@ export function useConsoleSignOut() {
     });
 
   // SWITCH PERSON (Kd, 2026-12-04): the same sign-out, of this computer only, and the sign-in page opens for the
-  // next person with Shared computer ticked.
+  // next person with Shared computer ticked. Its button asks first (`SwitchPerson.jsx`). Says whether the sign-out
+  // has begun, or a page holding changes not saved is asking about them.
   const switchPerson = () =>
     leaveOr(async () => {
       setSigningOut(true);

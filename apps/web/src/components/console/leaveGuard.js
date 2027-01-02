@@ -13,8 +13,12 @@ export function holdLeaving(onAsk) {
   };
 }
 
-/** Leave now, or let the page ask first. */
+/** Leave now, or let the page ask first. Says whether it left at once. */
 export function leaveOr(go) {
-  if (ask === null) go();
-  else ask(go);
+  if (ask === null) {
+    go();
+    return true;
+  }
+  ask(go);
+  return false;
 }
