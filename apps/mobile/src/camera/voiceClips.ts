@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 33) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 34) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -204,9 +204,11 @@ import clip_hips_on_bench_1 from "../../assets/voice/hips_on_bench_1.m4a";
 import clip_hips_on_bench_2 from "../../assets/voice/hips_on_bench_2.m4a";
 import clip_place_phone_near_leg_1 from "../../assets/voice/place_phone_near_leg_1.m4a";
 import clip_place_phone_near_leg_2 from "../../assets/voice/place_phone_near_leg_2.m4a";
+import clip_legs_still_1 from "../../assets/voice/legs_still_1.m4a";
+import clip_legs_still_2 from "../../assets/voice/legs_still_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 33;
+export const VOICE_CLIPS_VERSION = 34;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -276,4 +278,5 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   push_legs: [clip_push_legs_1, clip_push_legs_2],
   hips_on_bench: [clip_hips_on_bench_1, clip_hips_on_bench_2],
   place_phone_near_leg: [clip_place_phone_near_leg_1, clip_place_phone_near_leg_2],
+  legs_still: [clip_legs_still_1, clip_legs_still_2],
 };

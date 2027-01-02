@@ -1,0 +1,94 @@
+{
+  "format": 1,
+  "id": "weighted_parallel_bar_dip",
+  "version": 1,
+  "movement": "dip",
+  "research": "Kd's research file, \"Weighted Parallel-Bar Dip\" (his folder, Parallel-Bar Dip/Weighted Parallel-Bar Dip), its nine common mistakes (54q-ii).",
+  "cue": {
+    "words": "Let the weight hang still, arms straight. Lower slowly until your upper arms are level, then press back up.",
+    "source": "Research file, \"Weighted Parallel-Bar Dip\": let the weight settle and stop swinging before the first rep; arms straight, shoulders down; lower over 2 to 3 seconds until the upper arms are about parallel to the floor; press until the arms are straight again, without bouncing out of the bottom."
+  },
+  "mistakes": [
+    {
+      "id": "weight_too_early",
+      "name": "Adding weight too early",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Adding weight too early, before you have shoulder control and basic strength\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the dip (a short one) is judged as its own."
+    },
+    {
+      "id": "dips_too_deep",
+      "name": "Going too deep",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Going too deep under load, which stresses the front of the shoulder and the pec tendon\"",
+      "camera": "not checked",
+      "why": "The camera sees how low a dip goes, and cannot say what is too low: Kd's four people's proper dips all take the upper arms 0 to 20 degrees past level, and the file's own line is the shoulder's: stop sooner if it pinches."
+    },
+    {
+      "id": "drops_into_bottom",
+      "name": "Dropping into the bottom",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Dropping fast into the bottom position\"",
+      "camera": "not checked",
+      "why": "No video shows a dip dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's four people come down in 0.8 to 1.3."
+    },
+    {
+      "id": "shoulders_roll_or_shrug",
+      "name": "Rolling or shrugging the shoulders",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Shoulders rolling forward or shrugging up toward the ears\"",
+      "camera": "cannot see",
+      "why": "The camera reads one point at each shoulder: a shoulder shrugged or rolled forward a few centimetres looks the same to it as one pressed down."
+    },
+    {
+      "id": "legs_swing",
+      "name": "Swinging the legs or body",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Swinging or kipping to complete reps\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atMost": 32,
+      "standard": {
+        "at": 30,
+        "source": "The legs swung a third of the way from hanging to level, a kick anybody beside them would see. Not fitted: no video shows it, and read side on Kd's four people's legs move 14 degrees at the most in a proper dip, as filmed, replayed and from further round."
+      },
+      "coach": {
+        "words": "Keep your legs still."
+      },
+      "from": "Set by form-check: the further out of the form standard, 30 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (10.49; 7 reps as filmed, 3 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (63 reps): 1.04; rounded outward."
+    },
+    {
+      "id": "hanging_weight_swings",
+      "name": "Letting the chain or weight swing",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Letting the chain or weight swing and pull you off balance\"",
+      "camera": "cannot see",
+      "why": "The camera reads the body, not the weight hanging from it."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Elbows flaring too wide, which increases shoulder stress\"",
+      "camera": "cannot see",
+      "why": "From the side, where the phone stands, an elbow going out to the side points at the camera or away from it, and hardly moves on the picture."
+    },
+    {
+      "id": "partial_range",
+      "name": "Cutting the range short",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Cutting the range short with partial reps just to handle more weight\"",
+      "camera": "counting",
+      "rule": "upper arms level"
+    },
+    {
+      "id": "weight_slips",
+      "name": "Letting the weight slip",
+      "source": "Research file, \"Weighted Parallel-Bar Dip\": \"Dropping the dumbbell or plate when it slips from the feet or belt\"",
+      "camera": "cannot see",
+      "why": "The camera reads the body, not the weight hanging from it."
+    }
+  ]
+}

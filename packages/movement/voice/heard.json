@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 34,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -3502,6 +3502,114 @@
       "by": "ggml-base.en",
       "sha256": "09e6265bb5a56690d8eddf41decdeae859620c329ff3d0b342914e96e327e49c",
       "seconds": 2.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_parallel_bar_dip_1.m4a",
+      "words": "Parallel-bar dip.",
+      "heard": "parallel bar dip",
+      "by": "ggml-base.en",
+      "sha256": "bcf29d3db714f092b246aee26dad84e23f1311e150761c5ce68d58f2834fbe1a",
+      "seconds": 1.44,
+      "lufs": -16
+    },
+    {
+      "file": "name_band_assisted_parallel_bar_dip_1.m4a",
+      "words": "Band-assisted parallel-bar dip.",
+      "heard": "Band assisted parallel bar dip.",
+      "by": "ggml-base.en",
+      "sha256": "4cea14e692acdeff632a64c4f489fc30e86265e36716dc63f6f19daf7e1f0ece",
+      "seconds": 2.2,
+      "lufs": -16
+    },
+    {
+      "file": "name_weighted_parallel_bar_dip_1.m4a",
+      "words": "Weighted parallel-bar dip.",
+      "heard": "Weighted parallel bar dip.",
+      "by": "ggml-base.en",
+      "sha256": "4258fb94932e76fe5df334b6dcf5323ec28e842d16d56d4da09c710586b0387a",
+      "seconds": 1.9,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_l_sit_1.m4a",
+      "words": "L-sit.",
+      "heard": "Else it.",
+      "by": "ggml-base.en",
+      "sha256": "4a887c795cefdf1914a903290a624364f12e948bdfa71aa23a081811722e9d16",
+      "seconds": 0.87,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_parallel_bar_support_hold_1.m4a",
+      "words": "Parallel-bar support hold.",
+      "heard": "Parallel bar support hold.",
+      "by": "ggml-base.en",
+      "sha256": "44fe03266fdb3b64fae9a995226c7be21c0e71b815c1af5ade68e183aff9c5f5",
+      "seconds": 1.9,
+      "lufs": -16
+    },
+    {
+      "file": "how_parallel_bar_dip_1.m4a",
+      "words": "Arms straight, shoulders down. Lower until your upper arms are level with the floor, then press back up.",
+      "heard": "Arms straight, shoulders down. Lower until your upper arms are level with the floor. Then press back up.",
+      "by": "ggml-base.en",
+      "sha256": "0a87e6329e6ecf078210cc6b77babcee4318707a572bfea80d4cfc56e6e8739a",
+      "seconds": 6.32,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_band_assisted_parallel_bar_dip_1.m4a",
+      "words": "Knees in the band, arms straight. Lower until your upper arms are level with the floor, then press up smoothly.",
+      "heard": "Knees in the band, arms straight. Lower until your upper arms are level with the floor. Then press up smoothly.",
+      "by": "ggml-base.en",
+      "sha256": "3fffe1ff3ef88a176a2131387fb075a341a809e3afad6aa77bc97df48ab49574",
+      "seconds": 6.71,
+      "lufs": -16
+    },
+    {
+      "file": "how_weighted_parallel_bar_dip_1.m4a",
+      "words": "Let the weight hang still, arms straight. Lower slowly until your upper arms are level, then press back up.",
+      "heard": "Let the weight hang still, arms straight. Lower slowly until your upper arms are level, then press back up.",
+      "by": "ggml-base.en",
+      "sha256": "39d63eea89cac4966a7dae8a43155ec113b9b0cba00c60e05eefcee5133dca03",
+      "seconds": 6.94,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_l_sit_1.m4a",
+      "words": "Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level.",
+      "heard": "Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level.",
+      "by": "ggml-base.en",
+      "sha256": "002a7f0432855b822660fdec9a836c165a802cbcfafa339830654dc57549c2eb",
+      "seconds": 6.84,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_parallel_bar_support_hold_1.m4a",
+      "words": "Hands on the bars, arms straight, shoulders pushed down. Hold your body still with your feet off the floor.",
+      "heard": "Hands on the bars, arms straight, shoulders pushed down. Hold your body still with your feet off the floor.",
+      "by": "ggml-base.en",
+      "sha256": "76f330edee8a44a71142bddf654799c0929cbe07b3d012f73c11532baa1866d3",
+      "seconds": 6.62,
+      "lufs": -16.2
+    },
+    {
+      "file": "legs_still_1.m4a",
+      "words": "Keep your legs still.",
+      "heard": "Keep your legs still.",
+      "by": "ggml-base.en",
+      "sha256": "e4871a3631a81310dfafbb5323c320cf37495e4a7e398e3d44b2ac88f74c509c",
+      "seconds": 1.51,
+      "lufs": -16
+    },
+    {
+      "file": "legs_still_2.m4a",
+      "words": "Don't swing your legs.",
+      "heard": "Don't swing your legs.",
+      "by": "ggml-base.en",
+      "sha256": "db8d85b45c569bb2b5bce1660f4cd455898e66c9f3f9c7261dba6014edb0a712",
+      "seconds": 1.63,
       "lufs": -16.1
     }
   ]

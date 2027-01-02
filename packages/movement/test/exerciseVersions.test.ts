@@ -33,6 +33,9 @@ const PINS = [
   ["lying_leg_curl", 1, "801c4a322372e8f9d6a0ef0e279c39c898a4a4326f77d7855f12498f8e80d00b"],
   ["standing_leg_curl", 1, "3fff8a8e57d9f7ae3513349b02e9bdf44296703285b3d2d90b75cbb8fce97cdc"],
   ["horizontal_leg_press", 1, "15846b5fbeb71bd3d5e0dcd5ac93a6b3fc62b61abcd42983ec509d6657487fc9"],
+  ["parallel_bar_dip", 1, "272e016e786b0fb4954fca4b62a715cb71aaa1cc18158a6b571cacce5f08ab69"],
+  ["band_assisted_parallel_bar_dip", 1, "b452be300d025675d5a6ea6b415cdb6ce81bb85dd72ce422e5d9dbf9cf5654e1"],
+  ["weighted_parallel_bar_dip", 1, "ce7e85fe4b670abda8ccda1ff77e1c58c63d8e0e3d14a6eb9793ed71a74f8ca9"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

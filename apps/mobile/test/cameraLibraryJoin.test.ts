@@ -18,6 +18,8 @@ import { realLibrary } from "./realLibrary";
 // to change good form. That comes first, against the real Library files and the real camera files, whatever their number.
 
 const LIBRARY = realLibrary();
+/** How to do the exercise each hold and timer is, from its movement's file (54q-ii). */
+const OWN_HOW_TOS = readFiles().movements.flatMap(({ file }) => ("howTo" in file && file.howTo !== undefined ? [file.howTo] : []));
 const libraryIds = new Set(LIBRARY.map((e) => e.id));
 /** Whether the exercise's own camera file checks a mistake (a form score it gives either way, 65i-a). */
 const checks = (e: CameraExercise): boolean => checkedOf(e.camera).length > 0;
@@ -84,8 +86,21 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
 
   it("every Library exercise has its name recorded for the coach, and no name is of an exercise that is not (53j)", () => {
     expect(LIBRARY.filter((e) => !VOICE.lines.some((l) => l.id === `${NAME}${e.id}`)).map((e) => `${e.id}: record its name (a "${NAME}${e.id}" line in packages/movement/voice/lines.json)`)).toEqual([]);
-    const known = new Set([...LIBRARY.map((e) => e.id), ...readFiles().exercises.map((e) => e.id)]);
+    // A hold and a timer have no camera file: the exercise each is, its movement's file names (54q-ii).
+    const known = new Set([...LIBRARY.map((e) => e.id), ...readFiles().exercises.map((e) => e.id), ...OWN_HOW_TOS.map((h) => h.exercise)]);
     expect(VOICE.lines.filter((l) => l.when === "name" && !known.has(l.id.slice(NAME.length))).map((l) => l.id)).toEqual([]);
+  });
+
+  // 54q-ii: an exercise that is a hold or a timer has no camera file to say how to do it, and its movement's file does.
+  it("a hold's and a timer's how-to and name are found by their exercise, each heard saying its own words", () => {
+    expect(OWN_HOW_TOS.map((h) => h.exercise).sort()).toEqual(["l_sit", "parallel_bar_support_hold"]);
+    const heard = readHeard();
+    if (heard === null) throw new Error("nothing recorded");
+    const clip = (file: string | null | undefined) => heard.clips.find((c) => `${c.sha256}.m4a` === file);
+    for (const h of OWN_HOW_TOS) {
+      const voice = exerciseVoiceOf(heard, h.exercise, h.words);
+      expect([clip(voice?.howTo)?.words, clip(voice?.name)?.file]).toEqual([h.words, `${NAME}${h.exercise}_1.m4a`]);
+    }
   });
 
   // 53k's review, T1: a name line recorded for one exercise with another's name would be said just before the lift.
@@ -101,6 +116,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     const written = [
       ...LIBRARY.map((e) => [e.id, e.text.en.name] as const),
       ...CAMERA_EXERCISES.flatMap((e) => (e.camera === null ? [] : [[e.camera.id, e.name] as const])),
+      ...CAMERA_EXERCISES.flatMap((e) => ("hold" in e.counts && e.counts.hold.howTo !== undefined ? [[e.counts.hold.howTo.exercise, e.name] as const] : [])),
     ];
     expect(written.length).toBeGreaterThan(LIBRARY.length + 60);
     const wrong = written.flatMap(([id, name]) => {

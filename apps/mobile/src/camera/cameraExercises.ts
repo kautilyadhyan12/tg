@@ -75,6 +75,9 @@ import legExtensionCamera from "@app/movement/exercises/leg_extension.json";
 import lyingLegCurlCamera from "@app/movement/exercises/lying_leg_curl.json";
 import standingLegCurlCamera from "@app/movement/exercises/standing_leg_curl.json";
 import horizontalLegPressCamera from "@app/movement/exercises/horizontal_leg_press.json";
+import parallelBarDipCamera from "@app/movement/exercises/parallel_bar_dip.json";
+import bandAssistedParallelBarDipCamera from "@app/movement/exercises/band_assisted_parallel_bar_dip.json";
+import weightedParallelBarDipCamera from "@app/movement/exercises/weighted_parallel_bar_dip.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
 import squatCamera from "@app/movement/exercises/squat.json";
@@ -100,6 +103,7 @@ import legExtension from "@app/movement/movements/leg-extension.json";
 import legPress from "@app/movement/movements/leg-press.json";
 import lyingLegCurl from "@app/movement/movements/lying-leg-curl.json";
 import standingLegCurl from "@app/movement/movements/standing-leg-curl.json";
+import dip from "@app/movement/movements/dip.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
@@ -335,6 +339,10 @@ const legExtensionWithCamera = withCamera(legExtension, legExtensionCamera);
 const lyingLegCurlWithCamera = withCamera(lyingLegCurl, lyingLegCurlCamera);
 const standingLegCurlWithCamera = withCamera(standingLegCurl, standingLegCurlCamera);
 const horizontalLegPressWithCamera = withCamera(legPress, horizontalLegPressCamera);
+// The dips (54q-ii), one movement: the body sinks between the hands and comes back up.
+const parallelBarDipWithCamera = withCamera(dip, parallelBarDipCamera);
+const bandAssistedParallelBarDipWithCamera = withCamera(dip, bandAssistedParallelBarDipCamera);
+const weightedParallelBarDipWithCamera = withCamera(dip, weightedParallelBarDipCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
@@ -432,7 +440,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "lying-leg-curl", name: "Lying Leg Curl", ...lyingLegCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
   { key: "standing-leg-curl", name: "Standing Leg Curl", ...standingLegCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "near leg" },
   { key: "horizontal-leg-press", name: "Horizontal Leg Press", ...horizontalLegPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
-  { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
+  { key: "parallel-bar-dip", name: "Parallel-Bar Dip", ...parallelBarDipWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 8, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "band-assisted-parallel-bar-dip", name: "Band-Assisted Parallel-Bar Dip", ...bandAssistedParallelBarDipWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 8, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "weighted-parallel-bar-dip", name: "Weighted Parallel-Bar Dip", ...weightedParallelBarDipWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 6, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "l-sit", name: "L-Sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed", side: "side on" },
 ];
 
 /** Whether the camera gives this exercise a form score as well as counting it (Kd, 2026-12-25: "once an exercise gives a score its

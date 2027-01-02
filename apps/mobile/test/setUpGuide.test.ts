@@ -781,6 +781,10 @@ describe("what is said, and shown", () => {
       ["lying-leg-curl", "side on"],
       ["standing-leg-curl", "near leg"],
       ["horizontal-leg-press", "side on"],
+      ["parallel-bar-dip", "side on"],
+      ["band-assisted-parallel-bar-dip", "side on"],
+      ["weighted-parallel-bar-dip", "side on"],
+      ["l-sit", "side on"],
     ]);
   });
 

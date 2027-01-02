@@ -228,17 +228,19 @@ export class Coach {
   private quietReps = 0;
   private beganAt: number | null = null;
 
-  /** `said`: how often each line was said, by its first wording; the host hands in one map for all the sets of a workout. */
+  /** `said`: how often each line was said, by its first wording; the host hands in one map for all the sets of a workout. `howTo`: the
+   *  words that say how to do it, where they are not its camera file's own: a hold has none, and its movement's file says them (54q-ii). */
   constructor(
     exercise: ExerciseCamera | null,
     private readonly words: CoachWords,
     private readonly limits: CoachLimits = COACH_LIMITS,
     private readonly said: Map<string, number> = new Map<string, number>(),
+    howTo: string | null = null,
   ) {
     const out = new Map<string, string>();
     if (exercise !== null) for (const m of checkedOf(exercise)) if ("words" in m.coach) out.set(m.id, m.coach.words);
     this.corrections = out;
-    this.howToWords = exercise?.cue?.words ?? null;
+    this.howToWords = exercise?.cue?.words ?? howTo;
   }
 
   /** The exercise's how-to (its camera file's `cue`), once: the app asks for it while the exercise's first set is set up,
