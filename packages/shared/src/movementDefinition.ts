@@ -210,7 +210,7 @@ export const movementRuleSchema = z
     atMost: z.number().optional(),
     /** "always": the camera must see it, or the rep decides nothing. "when-seen": checked where the camera can see it
      *  from where the phone stands, and marked "the camera cannot see this from here" where it cannot. "or another
-     *  movement", a "match" rule only: the camera must see it, and where it cannot, the rep is another movement, with no
+     *  movement", a "match" rule, or a count rule on how far a rep reached (54p): the camera must see it, and where it cannot, the rep is another movement, with no
      *  word: what hides it is a body moving another way (side on, a lunge's far leg is hidden behind the near one only
      *  when the legs are together, as in a squat; a jump's feet go unread only where the body was not carried up). */
     seen: z.enum(["always", "when-seen", "or another movement"]),
@@ -270,7 +270,7 @@ export const movementRuleSchema = z
   .refine((r) => r.shortAlways === undefined || (r.role === "count" && r.read.kind !== "drop"), { message: "only a count rule, and never how far the drive went, tells every rep short of it" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
   .refine((r) => (r.seen === "always") === (r.unseen !== undefined), { message: "a rule the camera must see, and only such a rule, says what to do when it could not" })
-  .refine((r) => r.seen !== "or another movement" || r.role === "match", { message: "only a match rule makes a rep it cannot see another movement" })
+  .refine((r) => r.seen !== "or another movement" || r.role === "match" || (r.role === "count" && r.at === "reached"), { message: "only a match rule, or how far a rep reached, makes a rep it cannot see another movement" })
   .refine((r) => r.role !== "words" || r.seen === "when-seen", { message: "a words rule never changes a count, so what it could not see decides nothing" })
   .refine((r) => r.standard === undefined || r.role === "count" || r.standard.room === "none", {
     message: "only a count rule is set from a form standard moved by the camera's room",
@@ -549,7 +549,8 @@ export const checkedMistakeSchema = z
     at: z.enum(["bottom", "way up", "rep", "top"]),
     /** Where the picture shows it: "side", a lean, only in frames where the body stands side on to the phone (a lean
      *  forward from the front points at the phone, and the picture shows a knee moving sideways as if it moved
-     *  forward); "front", a width across the body, wherever the picture shows the body's line from left to right. Either
+     *  forward); "front", a width across the body, or the forearm against its own upper arm where the arms are held out to the sides (54p),
+     *  wherever the picture shows the body's line from left to right. Either
      *  way the judge allows for the body's turn, which shortens what the picture shows. */
     view: z.enum(["side", "front"]),
     /** What the reading is taken against: nothing (the reading itself), the same reading while the person stood ready

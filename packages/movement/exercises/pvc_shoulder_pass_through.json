@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "id": "pvc_shoulder_pass_through",
+  "version": 1,
+  "movement": "pass-through",
+  "research": "Kd's research file, \"PVC Shoulder Pass-Through\" (his folder, crossfit/PVC Shoulder Pass-Through), its nine common mistakes; its clip is made from PVC Shoulder Pass-Through4.mp4, filmed side on, with a band in place of the pipe (54p).",
+  "cue": {
+    "words": "Hold the pipe wide, arms straight. Take it over your head and down behind you, then bring it back to the front.",
+    "source": "Research file, \"PVC Shoulder Pass-Through\", setup and movement: hold the PVC in front of your thighs, much wider than shoulder-width, arms straight; raise it forward and up, pass it overhead and down toward your lower back; reverse the same path back to the front of your thighs."
+  },
+  "mistakes": [
+    {
+      "id": "narrow_grip",
+      "name": "Grip too narrow",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Grip too narrow: forces bent elbows, a rounded back, or shoulder pain. Go wider.\"",
+      "camera": "not checked",
+      "why": "From the side the pipe points at the phone, so how wide the hands are is not read there. What a grip too narrow does, the elbows bending, is checked under its own name."
+    },
+    {
+      "id": "elbows_bent",
+      "name": "Bending the elbows",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Bending the elbows: this removes the stretch. Keep your arms straight.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "forearms lean"
+        ],
+        "less": [
+          "upper arms lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "nothing",
+      "atLeast": -40,
+      "coach": {
+        "words": "Keep your arms straight."
+      },
+      "from": "Not fitted: the forearm 40 degrees nearer hanging than the upper arm, as an elbow bends with the pipe going behind the head. Proper pass-throughs seen side on read -15 at the least (Kd's two people the camera sees so)."
+    },
+    {
+      "id": "rib_flare",
+      "name": "Arching the lower back and flaring the ribs",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Arching the lower back and flaring the ribs: this fakes range. Brace the core and keep the ribs down.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat, round or arched."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Shrugging the shoulders toward the ears: keep them relaxed and down.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "leans_or_twists",
+      "name": "Leaning forward or twisting",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Leaning forward or twisting to get the bar through: keep the torso upright and still.\"",
+      "camera": "not checked",
+      "why": "The woman of the clip leans up to 9 degrees as the band passes behind her, and no source gives a lean that is too far. A torso that moves past 30 degrees is another movement, silent."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Jerking or rushing the movement: go slow and smooth.\"",
+      "camera": "not checked",
+      "why": "Kd's four people take 2.4 to 4.9 seconds from half way over to back, the research file asks 3 to 4 each way, and no source gives a pace that is a mistake."
+    },
+    {
+      "id": "forces_pain",
+      "name": "Forcing through pain",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Forcing through pinching or sharp pain: stop and widen your grip.\"",
+      "camera": "cannot see",
+      "why": "Pain is not something the body's points show."
+    },
+    {
+      "id": "head_juts",
+      "name": "Pushing the head forward",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Head poking forward: keep a neutral chin and neck.\"",
+      "camera": "cannot see",
+      "why": "The camera reads no measure of the head or the neck."
+    },
+    {
+      "id": "hand_drifts_ahead",
+      "name": "Letting one hand drift ahead",
+      "source": "Research file, \"PVC Shoulder Pass-Through\": \"Letting one hand drift ahead: keep the bar level and both hands moving evenly.\"",
+      "camera": "not checked",
+      "why": "From the side the far arm is hidden behind the body for most of the way, so one hand is not compared with the other."
+    }
+  ]
+}

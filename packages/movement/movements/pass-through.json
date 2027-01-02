@@ -1,0 +1,221 @@
+{
+  "format": 1,
+  "name": "pass-through",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side on or half turned, your head, arms and hips in the picture, with room above your head.",
+  "still": {
+    "at": 15,
+    "from": "Not fitted: the arms go 290 to 350 degrees round in a pass-through and hardly rest in front between two: Kd's four people's move 2 to 12 degrees in their stillest 0.2 s there (54p)."
+  },
+  "longest": {
+    "ms": 30000,
+    "from": "The research file asks 3 to 4 seconds each way and a pause at the end of the range, and Kd's half-turned man takes 4.9 from half way over to back: done three times as slowly, past the 15 seconds any other rep may take."
+  },
+  "drive": {
+    "measure": "arms round",
+    "toward": "higher",
+    "read": "either",
+    "sides": "each",
+    "hiddenArm": "may be misread"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "arms round"
+        ]
+      },
+      "atMost": 50,
+      "from": "The pipe in front of the thighs: the arm at most 50 degrees round from hanging (not fitted): Kd's four people's read 0 to 48 there."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 125,
+      "seen": "when-seen",
+      "from": "The arms straight: the elbow within 55 degrees of straight where seen (not fitted); Kd's people's read 137 or more, the far arm's in 3D the least."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 25,
+      "from": "Standing or sitting tall (not fitted): at most 25 degrees from upright; Kd's people's read 9 at the most."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 220,
+      "seen": "always",
+      "standard": {
+        "at": 220,
+        "room": "none",
+        "source": "Not fitted: well past overhead, where the line behind (\"pipe comes down behind\") is reached from 50 degrees round as from hanging. Kd's people go 288 to 348."
+      },
+      "short": "Take the pipe all the way behind you to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 220 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 286.87."
+    },
+    {
+      "name": "pipe comes down behind",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "arms round"
+        ]
+      },
+      "atLeast": 290,
+      "seen": "when-seen",
+      "standard": {
+        "at": 290,
+        "room": "none",
+        "source": "The research file: the arms end 45 to 60 degrees behind the body, 300 to 315 round from hanging in front; 10 less for the camera. Level behind the shoulders is 270. Kd's four people reach 336 or more."
+      },
+      "short": "Take the pipe all the way behind you to count.",
+      "from": "Set by movement-check from the form standard, 290 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 333.65."
+    },
+    {
+      "name": "arms go behind",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "arms round"
+        ]
+      },
+      "atLeast": 240,
+      "seen": "when-seen",
+      "standard": {
+        "at": 240,
+        "room": "none",
+        "source": "Not fitted: 60 degrees past overhead, so that only somebody on the way down behind is told to go further: the hands behind a head, or a wide bar held overhead, read up to 231 round on Kd's squatters and snatchers."
+      },
+      "from": "Set by movement-check from its standard, 240 (its source beside it), used as it is. The people's furthest rep reads 333.65."
+    },
+    {
+      "name": "arms pass overhead",
+      "role": "match",
+      "at": "before the bottom",
+      "read": {
+        "kind": "held",
+        "position": [
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "upper arms lean"
+              ]
+            },
+            "atLeast": 100
+          }
+        ]
+      },
+      "atLeast": 0.05,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.05,
+        "room": "none",
+        "source": "Not fitted: the arm above level on the way, 0.47 seconds or more on Kd's people: an arm first followed from the wrong side of the body jumps a whole turn and passes nothing."
+      },
+      "before": 200,
+      "from": "Set by movement-check from its standard, 0.05 (its source beside it), used as it is. The people's furthest rep reads 0.33."
+    },
+    {
+      "name": "arms come back over",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 100,
+      "seen": "when-seen",
+      "standard": {
+        "at": 100,
+        "room": "none",
+        "source": "Not fitted: back the way they went, above level again, 135 degrees from hanging or more on Kd's people, a wide grip the least: an arm swung on round in a circle comes back to the front from below."
+      },
+      "from": "Set by movement-check from its standard, 100 (its source beside it), used as it is. The people's furthest rep reads 131.82."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 30,
+      "seen": "when-seen",
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Not fitted: bent over past it, it is another movement. Kd's people's torso moves 8 degrees at the most."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 8.67."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 1,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1,
+        "room": "none",
+        "source": "Not fitted: under half the quickest of Kd's people's, 2.4 seconds: an arm flung round."
+      },
+      "from": "Set by movement-check from its standard, 1 (its source beside it), used as it is. The people's furthest rep reads 2.33."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.01 of their set's own best (78 reps of 3 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Pipe not back at your thighs",
+      "next": "Bring the pipe back down to your thighs every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0 of where their set's first ones did, as a share of how far they go (40 reps of 2 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Torso moved",
+        "next": "Stand tall and move only your arms.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.04 of the rule's line or less (60 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

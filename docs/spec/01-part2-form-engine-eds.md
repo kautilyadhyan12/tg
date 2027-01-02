@@ -4355,7 +4355,7 @@ straight-arm pulldowns of 3, 4 face pulls of 2, and 2 more filmed from straight 
   begins, half way to an incline bench's 27 (its flies and presses lower the arms the same way); the knees open 57 or more, half way to a Sots presser's deep squat.
   It begins with the upper arm 110 degrees or more from hanging and the forearm 135. Another movement, silent: the elbow left open (122), the hand below the elbow (67),
   the trunk moving 40, and the hands opening 0.75 of a trunk or more from overhead to the chest: on a bar they stay where they grip it, however wide, and in a fly they open.
-- **The straight-arm pulldown** counts from 75 degrees ("Bring the bar down to your thighs to count."). It begins leaning forward 10 degrees or more, half
+- **The straight-arm pulldown** counts from 75 degrees ("Bring your hands down to your thighs to count."; "the bar" until 54p). It begins leaning forward 10 degrees or more, half
   way between the research file's least, 15, and the 5 Kd's front raisers stand within: a front raise lowered from the top brings the arms down the same way. Another movement, silent: the elbow bent at the
   thighs (121), the forearm not down (67), the knees moving 25, the trunk 30.
 - **The face pull** counts from 65 degrees of the elbow closing ("Pull the rope to your face to count."). Another movement, silent: the upper arm under 62 from hanging at the
@@ -4398,6 +4398,45 @@ straight-arm pulldowns of 3, 4 face pulls of 2, and 2 more filmed from straight 
   (2027-01-02): it takes picking the wrong exercise. A
   straight-arm pulldown done standing upright (under 10 degrees) never begins, and nothing is said but "No reps counted yet.". A pull that takes over 15 s
   is another movement.
+**As built, the straight arms (54p, 2027-01-02; `rulings/2027-01-02-54p.md`).** Kd's Weight-Plate Halo, Kettlebell Halo, PVC Shoulder Pass-Through and Chest-Supported Dumbbell
+Reverse Fly folders, four exercises on three movements of their own (`movements/halo.json`, `pass-through.json`, `reverse-fly.json`), each a camera file of its research file's every
+mistake with its how-to (voice lines version 36, Kd's recording): the Weight-Plate Halo (`exercises/weight_plate_halo.json`, 8), the Kettlebell Halo (`kettlebell_halo.json`, 5), the PVC
+Shoulder Pass-Through (`pvc_shoulder_pass_through.json`, 9) and the Chest-Supported Dumbbell Reverse Fly (`chest_supported_dumbbell_reverse_fly.json`, 5). A camera job: no page, picture or clip;
+the four wait for theirs, and their camera is KWAZO Pro's. **The videos:** 13, two of them kept before as other movements', each counted by eye from pictures at 3 to 5 a second: 14
+circles of 6 people, 9 pass-throughs of 4 and 7 reverse flies of 3.
+- **The halo is counted from the higher arm** (`drive` "higher upper arm lean"), from the weight at the chest. One circle, either way round, is one. **What makes it a circle is that the weight passes
+  one ear and then the other:** the arm across the face is the higher first, and the other arm after it, 28 degrees or more each way (Kd's people 52 or more); taken behind the head and back the same
+  way, or straight over and down behind, it passes one ear or neither. Count: 80 degrees up, both arms 115 or more at once ("Circle all the way around your head to count."). Another movement, silent: no arm past
+  149, the hands more than 0.82 of a trunk over the shoulders (`hands over shoulders`, a new measure every movement may use: in trunks, so that it is read with the legs out of the picture), the
+  hands 1.55 apart, the trunk moving 25, and, where no elbow is folded past 105, the forearms pointing up past 155. That last is for a halo filmed from the side, whose far arm shows for half of the circle: a
+  press's forearms point straight up all the way. Tried and not kept: the hands' place round the head seen from above (facing the phone the plate's sides read 0.06 to 0.3 of a trunk from it, and the way round
+  wandered), and the elbows alone (from the side a wide plate opens the near one to 157).
+- **The pass-through is counted from each arm's way round its own shoulder** (`arms round`, new): 0 hanging, 90 in front, 180 overhead, 270 behind and on to 360. An arm's lean from hanging is the same in front as
+  behind, a pipe at the thighs and one behind the hips both 20 to 35, so the way is followed on from picture to picture, in 3D, in the body's own frame. Kd's people go from 0 to 48 round to 336 to 358 and back, whatever
+  the phone's place. Over, down behind to 290 or more ("Take the pipe all the way behind you to count.", told from 240) and back over is one; it may take 30 seconds. Drawn on three of them: arms swung in circles
+  either way, 1 to 4 seconds a circle, and arms raised overhead and let down, count nothing and say nothing.
+- **The reverse fly is counted from each upper arm rising out to the side,** 67 degrees or more ("Raise your arms to shoulder height to count."; the same with each person left out), the body leaning forward 20 or more all
+  through, the hands 0.8 of a trunk further apart than they hung, the elbows 100 or more. Somebody standing who raises the arms to the sides is never ready. Done bent over with no bench it counts the same.
+- **Where the phone goes.** The halos count from in front, half turned and from the side, so no place is named; the pass-through says "side on to you"; the reverse fly has a place of its own, `Place.side` "head end": "Place
+  your phone in front of the bench, where it can see your face."
+- **Three corrections, each drawn and tried on every proper rep; no video shows the mistakes.** The torso moving 15 degrees or more in a halo, seen side on alone ("Keep your torso still.", and past the movement's own 25 the same
+  words); the elbows bending as the pipe goes behind, the forearm 40 degrees nearer hanging than the upper arm, side on ("Keep your arms straight."); and the same by 50 at the top of a reverse fly, from in front ("Keep your
+  arms almost straight."). **For the last, the form judge may now read the forearm against its own upper arm from in front** (`checkExercise`; until then widths alone): arms held out to the sides lie across the picture there.
+- **Three changes every movement gets.** A rule on how far a rep reached (`at` "reached"), read only where seen, is asked nothing where its readings broke off before its line. The higher arm (`higherNow`) is waited for, half
+  a second, while either arm just read well above the other is out of sight, not only the one last read as the higher: with the rising arm hidden for 0.4 s one circle was two. It changes the reading in 1 to 46
+  pictures of 43 other kept videos, each time to none in place of the lower arm's. And the number tool has steps for the two new drives.
+- **The straight-arm pulldown mended:** it counted 4 of the 7 reverse flies, straight arms let down in front of a leaning body being its own movement. It now asks that the hands begin no more than 1.75 trunks apart (flies 2.10 to
+  2.83; its own people 0.65). Its words say "your hands", since one of them pulls a rope. Its camera file is version 2.
+- **Measured:** every judged set counts by eye under its own files, as filmed, with its person left out, under every replay that must hold and from a phone on the floor, nothing marked or said. Every other movement's video counts 0
+  under the three and is told nothing, as filmed, under every held replay and with the phone 10 and 20 degrees further round either way. No older movement counts a rep of the 13 as filmed; three say or count
+  something under some replays, each written on its video (the face pull; the calf raise, where the phone slid beside a woman).
+- **Shaken, turned, at other speeds:** twenty shakes of 1 cm, the phone to 30 degrees further round either way, from seven tenths of its time to four times it, and an arm or both hidden for 0.2 to 1 s about the bottom: no rep is ever two.
+  PHONE_LINE
+- **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers.
+- **What the camera does not check** (each with why in its file): the head, the shoulder blades, the wrists, the lower back's shape, the grip's width, how wide the circle or the elbows are, the pace, the weight, the breath and pain.
+- **Limits, in plain sight:** the halo filmed from the side rests on one woman; from 35 degrees further behind than side on one of her two is lost. No video shows any of the three mistakes. A set of pass-throughs begun and ended
+  with the arms behind counts one fewer than the passes made: each counts as the pipe comes back to the front. The torso's correction is never said of a halo seen from in front. Seen from 10 to 20 degrees further round,
+  a reverse fly done with the Barbell Power Snatch or the Bent-Over Barbell Row chosen counts once on one video each.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
@@ -5353,7 +5392,7 @@ measurement, never read from this table.
 | 54n-iii | The chest fly and the press at a machine, new (measured apart from the dumbbell flies 2026-12-22) | Multi-Gym Chest Fly (5) · Multi-Gym Chest Press (4) | 2 | 9 |
 | 54o-i | The row, new: bent over and seated, two movements (measured 2026-12-28) | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable, with seated row variation look at vid (4) · seated plate loaded low row (4) | 4 | 15 |
 | 54o-ii | The pull from above, new: three movements (measured 2027-01-01) | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (3) · atraught arm Lat Pulldown (3) · cable face pull (3) (Kd took four out on 2027-01-01) | 4 | 12 |
-| 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
+| 54p | Straight arms, new: the halo, the pass-through, the reverse fly (three movements, measured 2027-01-02) | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
 | 54q-i | The leg raise, new: the body held up or lying, the legs rise | Captain's Chair Knee Raise (2) · Captain's Chair Oblique Knee Raise (1) · Captain's Chair Straight-Leg Raise (3) · Parallel-Bar Knee Raise (4) · Parallel-Bar Leg Raise (3) · Decline-Bench Reverse Crunch (5) | 6 | 18 |
 | 54q-ii | The dip, new; the support hold (timed only, 52c-ii) and the L-sit (both videos of the tuck's folder show the legs straight) | Parallel-Bar Dip (2) · Band-Assisted Parallel-Bar Dip (2) · Weighted Parallel-Bar Dip (1) · Parallel-Bar Support Hold (1) · Parallel-Bar Tuck L-Sit (2) | 5 | 8 |
 | 54r | The knee alone at a machine, and the leg press, new: four movements (measured 2027-01-01) | leg extension (3) · lying Leg Curl (4; one went out of his folder that day) · Multi-Gym Leg Curl (2) · horizontal leg press (3) | 4 | 12 |

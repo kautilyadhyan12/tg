@@ -113,6 +113,10 @@ export const VIDEOS_OF: Readonly<Record<string, readonly string[]>> = {
   reverse_grip_lat_pulldown: ["reverse_pulldown"],
   straight_arm_lat_pulldown: ["straight_arm_pulldown"],
   cable_face_pull: ["face_pull"],
+  weight_plate_halo: ["halo_plate"],
+  kettlebell_halo: ["halo_kettlebell"],
+  pvc_shoulder_pass_through: ["pass_through"],
+  chest_supported_dumbbell_reverse_fly: ["reverse_fly"],
   "l-sit": ["l_sit_bars"],
 };
 

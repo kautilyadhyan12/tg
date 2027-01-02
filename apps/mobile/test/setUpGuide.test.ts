@@ -723,7 +723,7 @@ describe("what is said, and shown", () => {
     const lines = (["place", "step back", "start position", "no reps"] as const).flatMap((line) =>
       (["whole", "upper"] as const).flatMap((needs) =>
         (["free", "fixed"] as const).flatMap((spot) =>
-          ([undefined, "side on", "near hand", "near hand, dumbbell", "near leg", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
+          ([undefined, "side on", "near hand", "near hand, dumbbell", "near leg", "in front", "head end"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
         ),
       ),
     );
@@ -735,9 +735,9 @@ describe("what is said, and shown", () => {
 
   it("no line says a phone matches a picture, or that the angle is wrong (Kd, 2026-12-17)", () => {
     const words = VOICE.lines.filter((l) => /^(place_phone|step_back|phone_back|start_position|no_reps)/.test(l.id)).flatMap((l) => l.wordings);
-    expect(words.length).toBe(34);
+    expect(words.length).toBe(36);
     for (const w of [...words, NO_REPS_WORDS]) expect(w).not.toMatch(/phone matches|match(es)? the picture|wrong/i);
-    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.includes("near hand") || l.when.endsWith("near leg") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.includes("near hand") || l.when.endsWith("near leg") || l.when.endsWith("in front") || l.when.endsWith("head end")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
   });
 
   // 54t-i's round one (H1, H2): with no picture of its own, an exercise counted only side on is told so ("facing you" was false: a
@@ -775,6 +775,9 @@ describe("what is said, and shown", () => {
       // The pulls from above (54o-ii): the lat pulldowns count from in front and to one side, from behind and from the side, so no place is named.
       ["straight-arm-lat-pulldown", "side on"],
       ["cable-face-pull", "side on"],
+      // The straight arms (54p): the halos count from in front, half turned and from the side, so no place is named.
+      ["pvc-shoulder-pass-through", "side on"],
+      ["chest-supported-reverse-fly", "head end"],
       ["two-handed-kettlebell-swing", "side on"],
       ["one-handed-kettlebell-swing", "near hand"],
       ["kettlebell-snatch", "near hand"],

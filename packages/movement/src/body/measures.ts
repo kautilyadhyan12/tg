@@ -598,6 +598,20 @@ const overHands: Of = (s) => {
   return sides.length === 0 ? null : sides.reduce((a, b) => a + b, 0) / sides.length / s.perMetre / s.leg;
 };
 
+/** How high the hands stand over the shoulders, along "down", in trunks: each hand over its own shoulder, the mean of the sides read (54p).
+ *  `overHands` the other way up, and in trunks, so that it is read with the legs out of the picture: round the head the hands stay by it, and
+ *  at the top of a press or the start of a pulldown they are an arm's length up. */
+const handsOver: Of = (s) => {
+  const d = s.down();
+  if (d === null || s.trunk === null) return null;
+  const sides = SIDES.flatMap((side) => {
+    const shoulder = s.point(side.shoulder);
+    const hand = s.point(side.wrist);
+    return shoulder === null || hand === null ? [] : [dot(shoulder, d) - dot(hand, d)];
+  });
+  return sides.length === 0 ? null : sides.reduce((a, b) => a + b, 0) / sides.length / s.perMetre / s.trunk;
+};
+
 /** How high a hand stands over the middle of the picture, along "down", in trunks (54q-ii, a dip): the hands stay where they hold the
  *  bars while the body sinks between them and comes up again, and in every pull, row or raise it is the hands that move. Counted from
  *  the middle as the shoulders' place is (`shouldersUp`). In trunks, never in legs: a person dipping with the knees bent in a band is
@@ -625,9 +639,33 @@ const ownPlace: Of = () => 0;
 const PICTURE_DEFS = [
   { name: "shoulders up the picture", unit: "legs", of: shouldersUp },
   { name: "shoulders over hands", unit: "legs", of: overHands },
+  { name: "hands over shoulders", unit: "trunks", of: handsOver },
   { name: "left hand up the picture", unit: "trunks", of: handUp(LEFT), check: ownPlace },
   { name: "right hand up the picture", unit: "trunks", of: handUp(RIGHT), check: ownPlace },
 ] as const satisfies readonly Measure[];
+
+/**
+ * Each arm's way round its own shoulder, seen from the body's side, degrees (54p, the shoulder pass-through): 0 hanging, 90 straight out in
+ * front, 180 overhead, 270 straight out behind and on towards 360, hanging behind the back. An arm's lean from hanging (`upper arm lean`)
+ * is the same in front as behind: a pipe at the thighs and one behind the hips both read 20 to 35. So the way is followed on: which side
+ * of the body a hand is on is read in 3D, along the line out of the chest, and each picture's way is the one nearest the last (`waysNow`).
+ * On Kd's four people's pass-throughs the arm nearer the phone goes from 0 to 48 in front to 336 to 358 behind and back, never turning
+ * round on the way.
+ */
+const ARM_WAYS = [
+  { name: "left arm round", unit: "degrees", side: LEFT, lean: "left upper arm lean" },
+  { name: "right arm round", unit: "degrees", side: RIGHT, lean: "right upper arm lean" },
+] as const satisfies readonly { readonly name: string; readonly unit: Unit; readonly side: Side; readonly lean: (typeof DEFS)[number]["name"] }[];
+
+/** With nothing to follow on from, an arm's way lies from this on, over one whole turn: a hand hanging at the thighs is read a little
+ *  behind the shoulder now and then (to -4 on Kd's four), a pipe held out behind the hips at 300 and more. */
+const WAY_FIRST = -30;
+/** The furthest behind an arm goes from hanging without passing overhead first, and the furthest past hanging having passed it: beyond
+ *  either, the arm was followed from the wrong side, and is a whole turn from there. A shoulder takes a straight arm back about 60 degrees. */
+const WAY_LEAST = -75;
+const WAY_MOST = 380;
+/** How long an arm's last way stands for it while it goes unread, ms: as long as the possible-body check remembers a bone. */
+const WAY_HOLD = 3000;
 
 /**
  * Measures of both sides as one, read from the two sides' own readings (54d): the arms whose rep is the movement, side
@@ -659,10 +697,12 @@ const BOTH_SIDES = [
   { name: "shins lean", unit: "degrees", sides: ["left shin lean", "right shin lean"] },
   // The dip's hands on the bars (54q-ii).
   { name: "hands up the picture", unit: "trunks", sides: ["left hand up the picture", "right hand up the picture"] },
+  // The pass-through's arms (54p), each read by itself: from the side the far arm is hidden behind the body for most of the way.
+  { name: "arms round", unit: "degrees", sides: ["left arm round", "right arm round"] },
 ] as const satisfies readonly {
   readonly name: string;
   readonly unit: Unit;
-  readonly sides: readonly ((typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"] | (typeof PICTURE_DEFS)[number]["name"])[];
+  readonly sides: readonly ((typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"] | (typeof PICTURE_DEFS)[number]["name"] | (typeof ARM_WAYS)[number]["name"])[];
 }[];
 
 /**
@@ -713,13 +753,14 @@ export type MeasureName =
   | (typeof DEFS)[number]["name"]
   | (typeof FOOT_DEFS)[number]["name"]
   | (typeof PICTURE_DEFS)[number]["name"]
+  | (typeof ARM_WAYS)[number]["name"]
   | (typeof BOTH_SIDES)[number]["name"]
   | (typeof HIGHER_ARM)[number]["name"]
   | (typeof STRAIGHTER_ELBOW)[number]["name"]
   | (typeof MORE_BENT_KNEE)[number]["name"];
 
 /** The fixed list, in order, with each measure's unit. */
-export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS, ...BOTH_SIDES, ...HIGHER_ARM, ...STRAIGHTER_ELBOW, ...MORE_BENT_KNEE].map((m) => ({ name: m.name, unit: m.unit }));
+export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS, ...ARM_WAYS, ...BOTH_SIDES, ...HIGHER_ARM, ...STRAIGHTER_ELBOW, ...MORE_BENT_KNEE].map((m) => ({ name: m.name, unit: m.unit }));
 
 /** The measures of both sides (`BOTH_SIDES`), by name. */
 export const BOTH_SIDES_MEASURES: ReadonlySet<string> = new Set<string>(BOTH_SIDES.map((b) => b.name));
@@ -1021,8 +1062,8 @@ function lowestFeet(points: readonly (Vec | null)[], down: Vec | null): (number 
 export class BodyMeasures {
   private readonly limits: MeasureLimits;
   private lastT: number | null = null;
-  /** The arm last read as the higher one, when, and how high (`higherNow`). */
-  private higherLast: { readonly side: number; readonly t: number; readonly at: number } | null = null;
+  /** How high each arm was last read, and when (`higherNow`). */
+  private armsLast: ({ readonly t: number; readonly at: number } | null)[] = ARMS.map(() => null);
   /** Each arm's elbow as the picture last gave it, and when (`straighterNow`). */
   private elbowsLast: ({ readonly t: number; readonly at: number } | null)[] = ARMS.map(() => null);
   /** The straighter elbow as given on the picture over the last `STRAIGHTER_HOLD` (`straighterNow`). */
@@ -1030,6 +1071,8 @@ export class BodyMeasures {
   /** The more bent knee as last given on the picture, and when the two knees were last read `LEGS_APART` or more apart on it (`bentNow`). */
   private bentLast: { readonly t: number; readonly flat: number | null; readonly world: number } | null = null;
   private legsApartAt: number | null = null;
+  /** Each arm's way round its shoulder as last read, and when (`waysNow`). */
+  private waysLast: ({ readonly t: number; readonly at: number } | null)[] = ARM_WAYS.map(() => null);
   private lengths = new Map<number, Memory>();
   private readonly flatFloor = new Floor();
   private readonly worldFloor = new Floor();
@@ -1044,19 +1087,22 @@ export class BodyMeasures {
   /** The arm raised higher (`higherArm`), holding its place while it goes unread for a moment: with one bell overhead and the
    *  free arm out, a passer-by hid the person and the bell's arm came back unread for two pictures while the free arm (48
    *  degrees) was read, and the press read as back down at its top and counted twice (Kettlebell Push Press2, the passer-by at
-   *  the bottom of a rep). So while the arm last read as the higher one is unread, within `HIGHER_HOLD` of when it was, there is
-   *  no reading, unless the other arm reads higher than it did. */
+   *  the bottom of a rep). So while an arm read well above it is unread, within `HIGHER_HOLD` of when it was, there is
+   *  no reading, unless the other arm reads higher than it did. Either arm, not only the one last read as the higher (54p): as a bell
+   *  goes round the head one arm comes down while the other goes up, and with the rising one out of sight for 0.4 s the halo read as over
+   *  and another begun where it came back. */
   private higherNow(t: number, readings: ReadonlyMap<MeasureName, Reading>): { lean: Reading; elbow: Reading } | null {
     const found = higherArm(readings);
-    const last = this.higherLast;
-    const lastArm = last === null ? undefined : ARMS[last.side];
-    const lastLean = lastArm === undefined ? undefined : readings.get(lastArm.lean);
-    const lastRead = lastLean !== undefined && (lastLean.flat ?? lastLean.world) !== null;
-    // Held: the arm last read as the higher one is unread now, a moment ago, and the arm read instead reads well below it.
-    const held = found !== null && last !== null && found.side !== last.side && !lastRead && t - last.t <= HIGHER_HOLD && found.at < last.at - HIGHER_GAP;
-    if (held) return null;
-    if (found !== null) this.higherLast = { side: found.side, t, at: found.at };
-    return found;
+    const read = ARMS.map((arm) => {
+      const lean = readings.get(arm.lean);
+      return lean === undefined ? null : (lean.flat ?? lean.world);
+    });
+    // Held: an arm unread now was read a moment ago well above the one read instead.
+    const held = found !== null && this.armsLast.some((last, side) => last !== null && read[side] === null && t - last.t <= HIGHER_HOLD && found.at < last.at - HIGHER_GAP);
+    read.forEach((at, side) => {
+      if (at !== null) this.armsLast[side] = { t, at };
+    });
+    return held ? null : found;
   }
 
   /** The straighter elbow (`straighterElbow`), no reading while the arm that is likely the straighter goes unread for a moment. As a man
@@ -1106,15 +1152,49 @@ export class BodyMeasures {
     return found;
   }
 
+  /** Each arm's way round its own shoulder (`ARM_WAYS`), from the 3D points, in the body's own frame: along the trunk, and out of the chest, square
+   *  to it and to the line of the shoulders. What lies to the side is left out, so a wide grip goes the same way round as a narrow one. On
+   *  the picture only where the picture itself gives that upper arm, its lean within a joint's limit of the 3D points': the 3D reading
+   *  alone begins no rep. */
+  private waysNow(t: number, world: readonly (Vec | null)[], readings: ReadonlyMap<MeasureName, Reading>): readonly Reading[] {
+    const none: Reading = { flat: null, world: null, shown: null, off: null };
+    const ls = world[KP.left_shoulder] ?? null;
+    const rs = world[KP.right_shoulder] ?? null;
+    const lh = world[KP.left_hip] ?? null;
+    const rh = world[KP.right_hip] ?? null;
+    const up = ls === null || rs === null || lh === null || rh === null ? null : unit([ls[0] + rs[0] - lh[0] - rh[0], ls[1] + rs[1] - lh[1] - rh[1], ls[2] + rs[2] - lh[2] - rh[2]]);
+    const line = ls === null || rs === null ? null : minus(ls, rs);
+    const along = up === null || line === null ? 0 : dot(line, up);
+    const left = up === null || line === null ? null : unit([line[0] - along * up[0], line[1] - along * up[1], line[2] - along * up[2]]);
+    if (up === null || left === null) return ARM_WAYS.map(() => none);
+    const ahead: Vec = [left[1] * up[2] - left[2] * up[1], left[2] * up[0] - left[0] * up[2], left[0] * up[1] - left[1] * up[0]];
+    return ARM_WAYS.map((arm, k) => {
+      const shoulder = world[arm.side.shoulder] ?? null;
+      const hand = world[arm.side.wrist] ?? null;
+      if (shoulder === null || hand === null) return none;
+      const v = minus(hand, shoulder);
+      let at = Math.atan2(dot(v, ahead), -dot(v, up)) * DEG;
+      const last = this.waysLast[k] ?? null;
+      if (last !== null && t - last.t <= WAY_HOLD) at += 360 * Math.round((last.at - at) / 360);
+      else if (at < WAY_FIRST) at += 360;
+      if (at < WAY_LEAST) at += 360;
+      else if (at > WAY_MOST) at -= 360;
+      this.waysLast[k] = { t, at };
+      const lean = readings.get(arm.lean) ?? none;
+      return { flat: lean.flat === null ? null : at, world: at, shown: lean.shown, off: lean.off };
+    });
+  }
+
   next(body: SteadyBody): MeasuredBody {
     const { t, aspect, size: perMetre, points, fresh } = body;
     const limits = this.limits;
     if (fresh || (this.lastT !== null && t < this.lastT)) {
-      this.higherLast = null;
+      this.armsLast = ARMS.map(() => null);
       this.elbowsLast = ARMS.map(() => null);
       this.straighterGiven = [];
       this.bentLast = null;
       this.legsApartAt = null;
+      this.waysLast = ARM_WAYS.map(() => null);
       this.lengths = new Map();
       this.flatFloor.reset();
       this.worldFloor.reset();
@@ -1195,6 +1275,11 @@ export class BodyMeasures {
       }
       readings.set(m.name, { flat: onPicture, world: inWorld, shown, off });
     }
+    const ways = this.waysNow(t, world, readings);
+    ARM_WAYS.forEach((arm, k) => {
+      const way = ways[k];
+      if (way !== undefined) readings.set(arm.name, way);
+    });
     for (const b of BOTH_SIDES) readings.set(b.name, bothSides(b.sides.flatMap((s) => readings.get(s) ?? [])));
     const higher = this.higherNow(t, readings);
     const none: Reading = { flat: null, world: null, shown: null, off: null };

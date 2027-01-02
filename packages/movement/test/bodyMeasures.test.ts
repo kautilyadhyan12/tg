@@ -404,7 +404,7 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
   });
 
   it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
-    const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture", "shoulders up the picture", "shoulders over hands", "left hand up the picture", "right hand up the picture"];
+    const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture", "shoulders up the picture", "shoulders over hands", "hands over shoulders", "left hand up the picture", "right hand up the picture", "left arm round", "right arm round"];
     expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([
       ...own,
       "upper arms lean",
@@ -418,13 +418,14 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
       "thighs lean",
       "shins lean",
       "hands up the picture",
+      "arms round",
       "higher upper arm lean",
       "higher arm elbow",
       "straighter elbow",
       "more bent knee",
       "more bent knee thigh lean",
     ]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 25);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 29);
   });
 });
 

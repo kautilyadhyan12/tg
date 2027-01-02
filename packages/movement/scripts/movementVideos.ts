@@ -5198,8 +5198,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-04 (54h; Kd's 1 Dumbbells (continued)/Standing Dumbbell Calf Raise/Standing Dumbbell Calf Raise): the one woman side on, a dumbbell in each hand. The camera drifts 9 cm in its first 2.6 s and slides up to 19 cm a second after 4.7 s: a moving camera, reported, never judged.",
   },
-  other("movement-points/halo_kettlebell", "kettlebell halo", "front", "A kettlebell halo."),
-  other("movement-points/halo_plate", "weight-plate halo", "front", "2026-12-02 (54d), 16 frames drawn: Kd's Weight-Plate Halo, the one woman facing the phone, the plate circled round her head with her elbows bent, its sides at her chest between circles."),
   other("body-points/bicycle_crunch_reference", "Kd's bicycle crunch", "side", "Kd's bicycle crunch reference, on the floor."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),
   {
@@ -5740,5 +5738,221 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-28 (54u; Kd's crossfit/Bar-Facing Burpee4, the video the clip members are shown was made from): the one bald man side on to the phone, a red " +
       "T-shirt and blue shorts, a bar with green plates end-on, a dark gym. Stands 0 to 0.4 s, chest on the floor 1.2 to 1.5, over the bar 2.7; stands and " +
       "bends 3.3 to 4.0, down 4.8 to 5.4, over 8.1, standing 9.0: two. Played to 9.3 s, before the picture fades out.",
+  },
+  // ── The halos (54p): Kd's Weight-Plate Halo and Kettlebell Halo folders, one movement ─────────────────────────────────────
+  {
+    file: "movement-points/halo_plate",
+    movement: "halo",
+    person: "weight-plate halo",
+    view: "front",
+    reps: 4,
+    sets: true,
+    sha256: "7a5e3dcff4ce39f1e2cbd45342be6af1e59a1d118afeebe29c781cc2e2c7adc7",
+    seen:
+      "2027-01-02 (54p; Kd's Weight-Plate Halo, the source of the clip members are shown; kept in 54d as another movement): one woman facing " +
+      "the phone and a little to her right, a black plate held by its sides. Plate at her chest (0 to 0.33 s), behind her head (1.33), chest " +
+      "(2.33 to 2.67), behind (3.67), chest (5.0 to 5.33), behind (6.33 to 6.67), chest (7.67 to 8.0), behind (9.0) and chest (10.33): four " +
+      "circles, two each way.",
+  },
+  {
+    file: "movement-points/halo_plate_1",
+    movement: "halo",
+    person: "woman, grey T-shirt, plate halo",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "712f96d8b971e06fb58d06638b1edde2660a01f60837e1538c9b5db46035a596",
+    seen:
+      "2027-01-02 (54p; Kd's Weight-Plate Halo1): one woman side on and then turned a little to the phone, a play button over her until 0.5 s. " +
+      "Plate at her belly (0 s), behind her head (1.17 to 1.33), chest (2.0 to 2.67), behind (3.5 to 3.67) and belly (4.67 to 6.0): two.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54p: the phone drifts 7 cm in its first 5 s and slides up to 9 cm a second from 4.2 s. A halo is read from the arms against the body, " +
+        "never from where the body lies on the picture, so a sliding picture changes none of it; both circles are judged.",
+    },
+  },
+  {
+    file: "movement-points/halo_plate_2",
+    cut: [0.95, 6.2],
+    movement: "halo",
+    person: "woman, black top, patterned leggings, plate halo",
+    view: "between",
+    reps: 2,
+    sets: false,
+    sha256: "6dd381a46c9cf317d717770884fceb480b804f3cb2eea2e980fa51ce0c10bd0b",
+    seen:
+      "2027-01-02 (54p; Kd's Weight-Plate Halo2): one woman half turned, her feet below the picture, the plate as wide as her shoulders. Plate " +
+      "at her thighs (0 to 0.33 s), chest (1.0), behind her head (2.17 to 2.33), chest (3.33 to 3.67), behind (4.83 to 5.0) and chest (6.0): " +
+      "two. The plate covers her face at 3.0 to 3.2 and 4.3 s, and the model finds nobody in three pictures, so it sets no number.",
+  },
+  {
+    file: "movement-points/halo_kettlebell_0",
+    cut: [0.5, 3.97],
+    movement: "halo",
+    person: "man, bare chest, red shorts, kettlebell halo",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "706762eeee66fcf4f07dc79a95548e5ad50df41e755c1e260458bf104dc1b4c9",
+    seen:
+      "2027-01-02 (54p; Kd's Kettlebell Halo, the source of the clip members are shown): one man half turned, a yellow bell held bottom up by " +
+      "the horns, a caption over his thighs. He comes round from behind as it begins, so it is played from 0.5 s, where the bell first rests, as a live set begins; bell at his chest (0.45 to 0.6 s), behind his head (1.4), " +
+      "chest (2.2), behind (2.9 to 3.0) and chest (3.8 to 3.97): two, one each way.",
+  },
+  {
+    file: "movement-points/halo_kettlebell",
+    movement: "halo",
+    person: "man, black T-shirt, kettlebell halo",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "f5fe818b6aad541d2e8ab52b770f657fe0ec73f06032d9740a19f84f09289006",
+    seen:
+      "2027-01-02 (54p; Kd's Kettlebell Halo1; kept since 52a as another movement): one man half turned, a black bell held bottom up. Bell at " +
+      "his chest (0 s), behind his head (1.33 to 1.5), chest (2.67 to 3.67), behind (5.0 to 5.33) and chest (6.5 to 6.97): two, one each way.",
+  },
+  {
+    file: "movement-points/halo_kettlebell_2",
+    movement: "halo",
+    under: {
+      "face-pull": {
+        told:
+          "54p: with fewer pictures, or done more slowly, under the face pull the bell coming round her head to her chin is an elbow closing at her face, short of a pull: " +
+          'told "Pull the rope to your face to count.", never counted, and as filmed told nothing.',
+      },
+    },
+    person: "woman, black vest, mirror, kettlebell halo",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "336f6aa775c946bed394630812939f61f22334d14973e322ec37fd2766c74cd1",
+    seen:
+      "2027-01-02 (54p; Kd's Kettlebell Halo2): one woman half turned, her reflection from behind in the mirror beside her, never followed. " +
+      "Bell behind her head as it begins; at her chin (1.67 to 2.0 s), behind (3.0 to 3.33), chin (4.33 to 4.67), behind (5.67) and chest " +
+      "(7.0): two, one each way.",
+  },
+  // ── The pass-throughs (54p): Kd's PVC Shoulder Pass-Through folder ────────────────────────────────────────────────────────
+  {
+    file: "movement-points/pass_through_1",
+    movement: "pass-through",
+    under: {
+      "face-pull": {
+        told:
+          "54p: done twice as slowly, under the face pull his far arm, guessed behind his body, closes as the pipe passes level, short of a pull: " +
+          'told "Pull the rope to your face to count.", never counted, and as filmed told nothing.',
+      },
+    },
+    person: "man, black T-shirt, pass-through",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "c44d2e1aa98acbf5ee68eb39ae5a5bd8e1247a5df1bd5454fce2330e5e201769",
+    seen:
+      "2027-01-02 (54p; Kd's PVC Shoulder Pass-Through1): one man about 65 degrees from facing, a white pipe. Pipe at his hips (0 to 0.33 s), " +
+      "behind him (2.33), in front (4.0), behind (5.67), in front (7.0), behind (9.0) and coming down in front as it ends (10.2): three.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54p: the phone drifts 6 cm over the 10 s, slowly. A pass-through is read from the arms against the body, never from where the body lies " +
+        "on the picture.",
+    },
+  },
+  {
+    file: "movement-points/pass_through_2",
+    cut: [0, 11.65],
+    movement: "pass-through",
+    person: "man, white vest, pass-through",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "0686ea7e724bc6e13c7d511867ead0e82e60b799b5df4126caeb114b512c8a7e",
+    seen:
+      "2027-01-02 (54p; Kd's PVC Shoulder Pass-Through2): one man half turned, a black pipe held very wide. Pipe rising in front as it begins; " +
+      "behind his hips (2.67 to 2.93 s), at his thighs (5.6), behind (8.67 to 8.8) and at his thighs (11.6): two. The video jumps to a title at " +
+      "11.7 s.",
+  },
+  {
+    file: "movement-points/pass_through_3",
+    movement: "pass-through",
+    person: "man, teal T-shirt, cap, pass-through",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "42fed3fceb7d773cc3cf8ce2537e8238049737c9d3f680c8a16959f7de029e40",
+    seen:
+      "2027-01-02 (54p; Kd's PVC Shoulder Pass-Through3): one man half turned, a black pipe. Pipe at his thighs (0 to 0.67 s), behind him " +
+      "(2.33), thighs (4.0), behind (5.5), thighs (7.0), behind (8.8) and thighs (10.33): three.",
+  },
+  {
+    file: "movement-points/pass_through_4",
+    cut: [0, 12.25],
+    movement: "pass-through",
+    under: {
+      "calf-raise": {
+        told:
+          "54p: the phone slides down 9 cm beside her as the band comes back over her head, 10.3 to 11.0 s, so she seems to rise, her heels read 5 cm up: under the calf raise " +
+          'told "Rise higher onto your toes to count.", as filmed and under most replays. A phone standing still shows no such rise.',
+        replayOpen: {
+          replays: ["shaky", "slower"],
+          why: "54p: the same slide of the phone, its rise read a little further under these two: one calf raise counted. The phone's, never hers: no job.",
+        },
+      },
+    },
+    person: "woman, black T-shirt, band pass-through",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "af941d4538abdac8697bded5505ed140aa34e7e058f35c1e020c9923b2d8a42f",
+    seen:
+      "2027-01-02 (54p; Kd's PVC Shoulder Pass-Through4, the source of the clip members are shown): one woman side on, facing left, a purple " +
+      "band held wide. Overhead as it begins, on its way behind; behind her (2.33 to 2.67 s), at her thighs (5.33 to 6.0), behind (8.9 to 9.3) " +
+      "and at her thighs (12.0): one whole pass-through from the front, after half of one. The video jumps to another take at 12.3 s.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54p: the phone drifts 16 cm over the 12 s, slowly. A pass-through is read from the arms against the body, never from where the body lies " +
+        "on the picture.",
+    },
+  },
+  // ── The chest-supported reverse flies (54p): Kd's Chest-Supported Dumbbell Reverse Fly folder ─────────────────────────────
+  {
+    file: "movement-points/reverse_fly_1",
+    movement: "reverse-fly",
+    person: "man, navy T-shirt, cap, reverse fly",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "be643d24676ff1864b0ff710d6d36c9da51aa3f7824448cb95d6f41437ba767b",
+    seen:
+      "2027-01-02 (54p; Kd's Chest-Supported Dumbbell Reverse Fly1, the source of the clip members are shown): one man chest down on an incline " +
+      "bench, filmed from in front of its head end. Dumbbells together under him (0 to 0.27 s), arms out wide (1.0), together (1.9 to 2.1), out " +
+      "(2.7) and nearly together as it ends (3.47): two.",
+  },
+  {
+    file: "movement-points/reverse_fly_2",
+    movement: "reverse-fly",
+    person: "man, grey hair, reverse fly",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "fee1f5cb600a9590fe4485357a9ec62df88297a9c8bd7ca12ee69fbd0edc57c2",
+    seen:
+      "2027-01-02 (54p; Kd's Chest-Supported Dumbbell Reverse Fly2): one man chest down on an incline bench, three quarters from in front, a " +
+      "caption under him. Arms hanging (0 to 0.67 s), out (1.33 to 1.67), hanging (2.33 to 3.33), out (4.0 to 4.33), hanging (5.0 to 7.0), out " +
+      "(7.67) and hanging (8.33 to 8.67): three.",
+  },
+  {
+    file: "movement-points/reverse_fly_3",
+    movement: "reverse-fly",
+    person: "man, black T-shirt, green tick, reverse fly",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "01b14a73f72221efbecdd915f2a66f76d52d087eb70cabeafffc69c07bb72448",
+    seen:
+      "2027-01-02 (54p; Kd's Chest-Supported Dumbbell Reverse Fly3): one man chest down on an incline bench, from in front of its head end, his " +
+      "legs hidden, a green tick drawn over his left hand at the top. On his way up as it begins; arms hanging (1.27 to 2.27 s), out (2.77 to " +
+      "3.0), hanging (3.77 to 4.0), out (4.77 to 5.0) and hanging (5.5): two from hanging to hanging.",
   },
 ];

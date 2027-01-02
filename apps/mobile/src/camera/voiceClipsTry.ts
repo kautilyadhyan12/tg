@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 35) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 36) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_how_squat_1 from "@app/movement/voice/clips/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "@app/movement/voice/clips/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "@app/movement/voice/clips/how_sumo_squat_1.m4a";
@@ -101,6 +101,10 @@ import clip_how_lat_pulldown_1 from "@app/movement/voice/clips/how_lat_pulldown_
 import clip_how_reverse_grip_lat_pulldown_1 from "@app/movement/voice/clips/how_reverse_grip_lat_pulldown_1.m4a";
 import clip_how_straight_arm_lat_pulldown_1 from "@app/movement/voice/clips/how_straight_arm_lat_pulldown_1.m4a";
 import clip_how_cable_face_pull_1 from "@app/movement/voice/clips/how_cable_face_pull_1.m4a";
+import clip_how_weight_plate_halo_1 from "@app/movement/voice/clips/how_weight_plate_halo_1.m4a";
+import clip_how_kettlebell_halo_1 from "@app/movement/voice/clips/how_kettlebell_halo_1.m4a";
+import clip_how_pvc_shoulder_pass_through_1 from "@app/movement/voice/clips/how_pvc_shoulder_pass_through_1.m4a";
+import clip_how_chest_supported_dumbbell_reverse_fly_1 from "@app/movement/voice/clips/how_chest_supported_dumbbell_reverse_fly_1.m4a";
 
 /** Every exercise's how-to, by its line's id, for Try the camera in a folder's copy: taken only by tryHowTos.ts. */
 export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -205,4 +209,8 @@ export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_reverse_grip_lat_pulldown: [clip_how_reverse_grip_lat_pulldown_1],
   how_straight_arm_lat_pulldown: [clip_how_straight_arm_lat_pulldown_1],
   how_cable_face_pull: [clip_how_cable_face_pull_1],
+  how_weight_plate_halo: [clip_how_weight_plate_halo_1],
+  how_kettlebell_halo: [clip_how_kettlebell_halo_1],
+  how_pvc_shoulder_pass_through: [clip_how_pvc_shoulder_pass_through_1],
+  how_chest_supported_dumbbell_reverse_fly: [clip_how_chest_supported_dumbbell_reverse_fly_1],
 };

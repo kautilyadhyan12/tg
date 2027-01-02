@@ -79,6 +79,10 @@ const UNIT: ReadonlyMap<string, string> = new Map(MEASURE_LIST.map((m) => [m.nam
 const isLean = (name: string): boolean => UNIT.get(name) === "degrees" && name.endsWith(" lean");
 /** A width across the body: what a mistake read facing the phone reads. */
 const isWidth = (name: string): boolean => UNIT.get(name) === "trunks" && name.endsWith(" apart");
+/** The arms' own leans, read facing the phone only as one against the other (54p, a reverse fly): the forearm against its own upper arm,
+ *  both held out to the sides, across the picture. Never an arm's lean alone, which one reaching for the phone shows wrongly. */
+const ARM_LEANS: ReadonlySet<string> = new Set(["upper arms lean", "left upper arm lean", "right upper arm lean", "forearms lean", "left forearm lean", "right forearm lean"]);
+const isArmFold = (read: MistakeRead): boolean => read.kind === "gap" && namesOf(read).every((n) => ARM_LEANS.has(n));
 
 /** Why a checked mistake may not name this rule as the one that refuses it past its line (`refused`), or null: the rule
  *  must be one of the movement's "match" rules, read where the mistake is read, the same measures read the same way (as
@@ -104,7 +108,7 @@ function refusedWrong(m: CheckedMistake, movement: Movement): string | null {
 /** Refuses an exercise the engine cannot read rightly: on another movement, naming a measure the engine does not have,
  *  leaving a mistake to a rule the movement does not have, reading from a side what that side does not shorten as the
  *  judge allows for (side on, leans only, as they are, against the bottom or, since 54m-i-b, against standing; facing the
- *  phone, widths only), or naming as a mistake's refusing rule one that does not read it (`refusedWrong`); two mistakes
+ *  phone, widths, and since 54p the forearm against its own upper arm), or naming as a mistake's refusing rule one that does not read it (`refusedWrong`); two mistakes
  *  refused by one rule. */
 export function checkExercise(exercise: ExerciseCamera, movement: Movement): void {
   if (exercise.movement !== movement.name) throw new Error(`${exercise.id} uses the movement ${exercise.movement}, not ${movement.name}.`);
@@ -116,7 +120,7 @@ export function checkExercise(exercise: ExerciseCamera, movement: Movement): voi
       const unknown = names.filter((n) => !KNOWN.has(n)).map((n) => `"${m.id}" reads ${n}, which the engine does not have`);
       if (unknown.length > 0) return unknown;
       if (m.view === "side" && !names.every(isLean)) return [`"${m.id}" is read side on, which takes leans only`];
-      if (m.view === "front" && !names.every(isWidth)) return [`"${m.id}" is read facing the phone, which takes widths only`];
+      if (m.view === "front" && !names.every(isWidth) && !isArmFold(m.read)) return [`"${m.id}" is read facing the phone, which takes widths, or the forearm against its upper arm`];
       const refused = refusedWrong(m, movement);
       return refused === null ? [] : [refused];
     }

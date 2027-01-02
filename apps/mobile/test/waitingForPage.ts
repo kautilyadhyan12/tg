@@ -15,6 +15,13 @@ export const WAITING_FOR_PAGE: readonly string[] = [
   "reverse_grip_lat_pulldown",
   "straight_arm_lat_pulldown",
   "cable_face_pull",
+  // 54p, straight arms (2027-01-02). The reverse fly has no `final` folder: its clip is `reverse_fly_final.mp4` and its picture
+  // `Modest racerback workout portrait.png` in `D:\vidoe referene\chest supported reverse fly`. The pass-through's clip begins with the
+  // arms behind: begun from its 2.0 s, the loop starts in front, where a set does.
+  "weight_plate_halo",
+  "kettlebell_halo",
+  "pvc_shoulder_pass_through",
+  "chest_supported_dumbbell_reverse_fly",
   // 54q-ii, the dips and the L-Sit (2027-01-02). The L-Sit's clip is in the folder named `parallel-bar tuck l-sit1`: it shows the legs
   // straight, as both of Kd's videos in his Tuck L-Sit folder do (`rulings/2027-01-02-54q-ii.md`). The Support Hold, a plain timer with
   // no line in the app, needs a page too.

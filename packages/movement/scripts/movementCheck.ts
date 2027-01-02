@@ -118,12 +118,23 @@ export const MEASURING_ELBOW = 40;
  *  the trunk's 15, a man talking with his legs out at the leg press, his knees giving 28 degrees, was a rep to set the depth from. */
 export const MEASURING_KNEE = 40;
 
+/** The same for a drive on an arm's way round its shoulder (54p, the pass-through), degrees: a rep starts at half of it, 90, the pipe level in
+ *  front. Kd's people go 288 to 348 round and back; with the trunk's 15, every settling of the arms at the thighs was a rep. */
+export const MEASURING_ROUND = 180;
+
+/** The same for a drive raising the higher arm whose own line is this or more (54p, the halo's 80), degrees: a rep starts at half of it. Between
+ *  two circles the weight moves about at the chest, 30 degrees and more, and with the trunk's 15 each such move was a rep. The push press and
+ *  the Sots press, whose line is 60, keep the 15 their numbers were set with. */
+export const MEASURING_HIGHER_ARM = 75;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
   if (movement.drive.measure === "both elbows") return MEASURING_ELBOW;
   if (movement.drive.measure === "both knees" || movement.drive.measure === "more bent knee") return MEASURING_KNEE;
   if (UPPER_ARM_DRIVES.has(movement.drive.measure) && movement.drive.toward === "lower") return MEASURING_UPPER_ARM;
+  if (movement.drive.measure === "arms round") return MEASURING_ROUND;
+  if (movement.drive.measure === "higher upper arm lean" && movement.drive.toward === "higher" && movement.rules.some((r) => r.read.kind === "drop" && r.role === "count" && (r.standard?.at ?? 0) >= MEASURING_HIGHER_ARM)) return MEASURING_HIGHER_ARM;
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
   if (movement.drive.measure === "wrists height") return MEASURING_HANDS;
   if (movement.drive.measure === "hands apart") return MEASURING_WIDTH;

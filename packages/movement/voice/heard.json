@@ -1,5 +1,5 @@
 {
-  "version": 35,
+  "version": 36,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -3704,12 +3704,12 @@
     },
     {
       "file": "bar_to_thighs_1.m4a",
-      "words": "Bring the bar down to your thighs to count.",
-      "heard": "Bring the bar down to your thighs to count.",
+      "words": "Bring your hands down to your thighs to count.",
+      "heard": "Bring your hands down to your thighs to count.",
       "by": "ggml-base.en",
-      "sha256": "3926e06e938d9cdd8329f0d3d9cce65267369d179795d04de91b1852a1a98f7d",
-      "seconds": 2.59,
-      "lufs": -16.1
+      "sha256": "109f516a4615b71df245ca66198dfd91b2835397a8d22109375b3493c2ccdd21",
+      "seconds": 2.48,
+      "lufs": -16.2
     },
     {
       "file": "bar_to_thighs_2.m4a",
@@ -3791,6 +3791,186 @@
       "sha256": "199e0a643b2cea2fc88be8593994fa5e872b4c2591cc533a389d277427fa4c4e",
       "seconds": 2.39,
       "lufs": -16.1
+    },
+    {
+      "file": "name_weight_plate_halo_1.m4a",
+      "words": "Weight-plate halo.",
+      "heard": "Weight plate halo.",
+      "by": "ggml-base.en",
+      "sha256": "db88f3e332e76c675c38b39766dafe2764a9491433e20c91a824a8085e5e67af",
+      "seconds": 1.43,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_kettlebell_halo_1.m4a",
+      "words": "Kettlebell halo.",
+      "heard": "kettlebell halo",
+      "by": "ggml-base.en",
+      "sha256": "8de6bcaf980f9518e62ee38a262123dbbd5f621b0013891a20bcfb6280f0f83a",
+      "seconds": 1.26,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_pvc_shoulder_pass_through_1.m4a",
+      "words": "PVC shoulder pass-through.",
+      "heard": "PVC shoulder pass through.",
+      "by": "ggml-base.en",
+      "sha256": "6f1495189a8e9c3bbbf6fefd30433fa554357cd0d92d786300aff8a95c17a1a4",
+      "seconds": 2.83,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_chest_supported_dumbbell_reverse_fly_1.m4a",
+      "words": "Chest-supported dumbbell reverse fly.",
+      "heard": "Chest supported dumbbell reverse fly.",
+      "by": "ggml-small.en",
+      "sha256": "bff246666f22a3c07e1c10d04b9188281d0d5949f90b01c05398cb076addca3a",
+      "seconds": 2.41,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_weight_plate_halo_1.m4a",
+      "words": "Hold the plate at your chest, elbows bent. Circle it around your head, close to you, then back to your chest.",
+      "heard": "Hold the plate at your chest, elbows bent. Circle it around your head, close to you, then back to your chest.",
+      "by": "ggml-base.en",
+      "sha256": "dfe436117e561efa9d8fc63e1fba620fbd62c2b8847aca79c046162ba32e9fdd",
+      "seconds": 6.73,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_kettlebell_halo_1.m4a",
+      "words": "Hold the kettlebell at your chest, elbows in. Circle it around your head, close to you, then back to your chest.",
+      "heard": "Hold the kettlebell at your chest. Elbows in. Circle it around your head, close to you, then back to your chest.",
+      "by": "ggml-base.en",
+      "sha256": "5aa33640f760b2adf1a08e9af41167fa6cb50870f8fd62e1c24f8e7e14d8ae03",
+      "seconds": 6.91,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_pvc_shoulder_pass_through_1.m4a",
+      "words": "Hold the pipe wide, arms straight. Take it over your head and down behind you, then bring it back to the front.",
+      "heard": "Hold the pipe wide, arms straight. Take it over your head and down behind you, then bring it back to the front.",
+      "by": "ggml-base.en",
+      "sha256": "36dcb013bfbc59486c31d5a4a40b8f680a35c6a06092676a3a916f71f2160f48",
+      "seconds": 6.87,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_chest_supported_dumbbell_reverse_fly_1.m4a",
+      "words": "Lie chest down on the bench, arms hanging. Raise them out wide to shoulder height, then lower slowly.",
+      "heard": "Lie chest down on the bench, arms hanging. Raise them out wide to shoulder height, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "25879a448d06a74aef1c1423c9ba013c9097070eb04094ec56fbe97b44e7c477",
+      "seconds": 6.43,
+      "lufs": -16.2
+    },
+    {
+      "file": "circle_around_1.m4a",
+      "words": "Circle all the way around your head to count.",
+      "heard": "Circle all the way around your head to count.",
+      "by": "ggml-base.en",
+      "sha256": "b99e37d1bb5e1ce5056307afd134d43bd1db38d38f89b8707f4e854c000b217e",
+      "seconds": 2.62,
+      "lufs": -16.2
+    },
+    {
+      "file": "circle_around_2.m4a",
+      "words": "Take it behind your head and back to your chest to count.",
+      "heard": "Take it behind your head and back to your chest to count.",
+      "by": "ggml-base.en",
+      "sha256": "1a793ae57cb8f3b08248e769c7bfe89bab3c60856621fca0e0e398f4f4fbf2b4",
+      "seconds": 3.2,
+      "lufs": -16.1
+    },
+    {
+      "file": "pipe_behind_1.m4a",
+      "words": "Take the pipe all the way behind you to count.",
+      "heard": "Take the pipe all the way behind you to count.",
+      "by": "ggml-base.en",
+      "sha256": "9f6f7f8deb0214c8d97fce5762248efa8afbe9851f3576bd730167a370131233",
+      "seconds": 2.67,
+      "lufs": -16.1
+    },
+    {
+      "file": "pipe_behind_2.m4a",
+      "words": "Bring the pipe over your head and down behind you to count.",
+      "heard": "Bring the pipe over your head and down behind you to count.",
+      "by": "ggml-base.en",
+      "sha256": "a6a7bb90f8edfdf562dfb1843d4982acd9aa21cb390a74064e73c9f40de86b30",
+      "seconds": 3.46,
+      "lufs": -16
+    },
+    {
+      "file": "arms_to_shoulder_height_1.m4a",
+      "words": "Raise your arms to shoulder height to count.",
+      "heard": "Raise your arms to shoulder height to count.",
+      "by": "ggml-base.en",
+      "sha256": "b0fb0e1e974292a25baf037a611783b73311e9dfa23797264a914adf5dbed9ae",
+      "seconds": 2.41,
+      "lufs": -16.2
+    },
+    {
+      "file": "arms_to_shoulder_height_2.m4a",
+      "words": "Lift the weights higher to count.",
+      "heard": "Lift the weights higher to count.",
+      "by": "ggml-base.en",
+      "sha256": "59cd433cc573eb234e574ee5ab5d4919fff6491faa6aaa1d93ad8cca76edc045",
+      "seconds": 2.04,
+      "lufs": -16.1
+    },
+    {
+      "file": "torso_still_standing_1.m4a",
+      "words": "Keep your torso still.",
+      "heard": "Keep your torso still.",
+      "by": "ggml-base.en",
+      "sha256": "8ded91e85fd2f40f369a68244bf98a32b67ab52e59e7bfde16db58d5bfabb9fa",
+      "seconds": 1.62,
+      "lufs": -16
+    },
+    {
+      "file": "torso_still_standing_2.m4a",
+      "words": "Stand tall. Move only your arms.",
+      "heard": "Stand tall. Move only your arms.",
+      "by": "ggml-base.en",
+      "sha256": "29d5cf28ed36772c83a13a1a4f2e69044605788493ce76c39043fa6e9138e1e5",
+      "seconds": 2.98,
+      "lufs": -16
+    },
+    {
+      "file": "arms_kept_straight_1.m4a",
+      "words": "Keep your arms straight.",
+      "heard": "Keep your arms straight.",
+      "by": "ggml-base.en",
+      "sha256": "16b1143e39f0f3c41d275ff0b749502dbd1d10f139ffdc721260d66eabd305b0",
+      "seconds": 1.51,
+      "lufs": -16
+    },
+    {
+      "file": "arms_kept_straight_2.m4a",
+      "words": "Hold the pipe wider so your arms stay straight.",
+      "heard": "Hold the pipe wider so your arms stay straight.",
+      "by": "ggml-base.en",
+      "sha256": "94f276d5d840c2f4393997dc5a8900568f70e1a7e399303204653c2aa162e4dc",
+      "seconds": 2.8,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_head_end_1.m4a",
+      "words": "Place your phone in front of the bench, where it can see your face.",
+      "heard": "Place your phone in front of the bench where it can see your face.",
+      "by": "ggml-base.en",
+      "sha256": "866f14dd88ac0afb9adfe74c53b079773b9d94ed84bdb5f07674c2234a774e34",
+      "seconds": 3.12,
+      "lufs": -16
+    },
+    {
+      "file": "place_phone_head_end_2.m4a",
+      "words": "Stand your phone a few steps past the head of the bench, facing you.",
+      "heard": "Stand your phone a few steps past the head of the bench, facing you.",
+      "by": "ggml-base.en",
+      "sha256": "2a88683528571ab41ccc5d7f673896473d8e7d2eab5d74dae4859e1cc3434b1b",
+      "seconds": 3.81,
+      "lufs": -16.2
     }
   ]
 }

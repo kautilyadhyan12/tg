@@ -1,0 +1,193 @@
+{
+  "format": 1,
+  "name": "reverse-fly",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, in front of the bench, 2 to 3 metres past its head end, where it can see your face, both arms in the picture when they are held out wide.",
+  "still": {
+    "at": 6,
+    "from": "Not fitted: the pulls' own (54o-ii): with the arms hanging Kd's three people's move 1 to 4 degrees in their stillest 0.2 s, and 6 leaves a live phone's shake room (54p)."
+  },
+  "drive": {
+    "measure": "upper arms lean",
+    "toward": "higher",
+    "read": "either",
+    "sides": "each",
+    "hiddenArm": "may be misread"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 45,
+      "from": "The arms hanging under the bench: the upper arm at most 45 degrees from hanging (not fitted); Kd's people's read 1 to 31."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 50,
+      "from": "The hands hanging under the elbows: the forearm at most 50 degrees from hanging (not fitted), so a weight held at the shoulder is never ready."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 130,
+      "seen": "when-seen",
+      "from": "The arms almost straight: the elbow within 50 degrees of straight where seen (not fitted); Kd's people's read 148 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 20,
+      "from": "Chest down on a bench set 30 to 45 degrees, or bent over: the torso at least 20 degrees from upright (not fitted), so somebody standing who raises the arms to the sides is never ready; Kd's people's read 26 or more, three quarters from in front the least."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 67,
+      "seen": "always",
+      "short": "Raise your arms to shoulder height to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 70 reps: a quarter of the way back towards standing from the shallowest rep (90.63; standing 0)."
+    },
+    {
+      "name": "hands open",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atLeast": 1.1,
+      "seen": "or another movement",
+      "standard": {
+        "at": 1.1,
+        "room": "none",
+        "source": "Not fitted: the hands go out to the sides, 1.45 trunks further apart or more on Kd's people; a one-arm row done with the elbow out reads 0.85, and a bar or a straight-arm pulldown seen backwards keeps the hands where they were."
+      },
+      "from": "Set by movement-check from its standard, 1.1 (its source beside it), used as it is. The people's furthest rep reads 1.45."
+    },
+    {
+      "name": "elbows stay open",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 105,
+      "seen": "when-seen",
+      "standard": {
+        "at": 105,
+        "room": "none",
+        "source": "Not fitted: a fly keeps the elbows nearly straight, 126 degrees or more on Kd's people, as filmed and replayed; a row closes them to 40 to 100."
+      },
+      "from": "Set by movement-check from its standard, 105 (its source beside it), used as it is. The people's furthest rep reads 126.70."
+    },
+    {
+      "name": "stays leaning forward",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: standing ready's own line: chest down on the bench all through."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 25.61."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 30,
+      "seen": "when-seen",
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Not fitted: the chest on the pad. Kd's people's torso reads 13 degrees moved at the most as filmed and 24 with the phone 24 degrees further round."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 13.34."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.4,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.4,
+        "room": "none",
+        "source": "Not fitted: under half the quickest of Kd's people's, 0.93 seconds."
+      },
+      "from": "Set by movement-check from its standard, 0.4 (its source beside it), used as it is. The people's furthest rep reads 1.20."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.02 of their set's own best (70 reps of 3 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Arms not let down fully",
+      "next": "Let your arms hang straight down before the next rep.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0 of where their set's first ones did, as a share of how far they go (20 reps of 1 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Chest moved",
+        "next": "Keep your chest on the bench as you raise your arms.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.03 of the rule's line or less (30 reps of 1 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}
