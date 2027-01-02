@@ -142,8 +142,8 @@ const NUMBERS: Readonly<Record<string, string>> = {
 };
 
 /** Words a reader writes as one or as two, which sound the same, each read as the two (54t-iii: "side on to it" was heard as "side onto it"
- *  by both models; 54o-i: "free hand on a bench" as "freehand on a bench"). */
-const ONE_WORD: Readonly<Record<string, string>> = { onto: "on to", freehand: "free hand" };
+ *  by both models; 54o-i: "free hand on a bench" as "freehand on a bench"; 54o-ii: "pulldown" as "pull down"). */
+const ONE_WORD: Readonly<Record<string, string>> = { onto: "on to", freehand: "free hand", pulldown: "pull down" };
 /** An exercise's name that a reader writes as other words with the very same sounds (54q-ii: "L-sit." was heard as "Else it." by both
  *  models). No line says those words, so none can be taken for it. */
 const SAME_SOUND: readonly (readonly [RegExp, string])[] = [[/\belse it\b/g, "l sit"]];

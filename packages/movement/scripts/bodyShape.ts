@@ -116,6 +116,10 @@ export const VIDEOS_OF: Readonly<Record<string, readonly string[]>> = {
   one_arm_kettlebell_row: ["row_kettlebell", "fresh_row_kettlebell"],
   seated_cable_row: ["row_cable"],
   plate_loaded_low_row: ["row_plate"],
+  lat_pulldown: ["lat_pulldown"],
+  reverse_grip_lat_pulldown: ["reverse_pulldown"],
+  straight_arm_lat_pulldown: ["straight_arm_pulldown"],
+  cable_face_pull: ["face_pull"],
   "l-sit": ["l_sit_bars"],
 };
 

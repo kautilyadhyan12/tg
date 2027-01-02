@@ -28,6 +28,10 @@ const PINS = [
   ["bent_over_barbell_row", 1, "e7e0d3c3ffe3a2cdd81a7b32de7c7efc3fc63c9533a21ac6f8f502bb736f0590"],
   ["one_arm_kettlebell_row", 1, "5cd2e7fc08b5c36928af689559fefa9053812960a3b267f26e4d13e775e45eba"],
   ["seated_cable_row", 1, "393f386a31822f8bf96dd67a67e2b1f52406b7aed8055edb9ee45f8adab48cbe"],
+  ["lat_pulldown", 1, "7861c32dbe11cf7ac0d549267ea65adad5995f20016771ec469a2195198ce209"],
+  ["reverse_grip_lat_pulldown", 1, "c649ca69e5e0f885002468144cec60161477b6dfed3960378b0bae4bbdedcf5b"],
+  ["straight_arm_lat_pulldown", 1, "f5afd224511cad72c6d78d266d951c2704d3fd66fcb5218cc57ddb822d22761c"],
+  ["cable_face_pull", 1, "bf633898f71a7e572a3c130a3de54d2d84b6c3d5cb4d8d124fe684edde319106"],
   ["plate_loaded_low_row", 1, "018dc34a6b5dec3c966d6592e7d94bfb4cc64ce61e1650b62f87e689e5fe307c"],
   ["leg_extension", 1, "65179f4f3df676567712a78070839cd4510f85fe97e82eb31ca0b80eafe819af"],
   ["lying_leg_curl", 1, "801c4a322372e8f9d6a0ef0e279c39c898a4a4326f77d7855f12498f8e80d00b"],
@@ -36,6 +40,12 @@ const PINS = [
   ["parallel_bar_dip", 1, "272e016e786b0fb4954fca4b62a715cb71aaa1cc18158a6b571cacce5f08ab69"],
   ["band_assisted_parallel_bar_dip", 1, "b452be300d025675d5a6ea6b415cdb6ce81bb85dd72ce422e5d9dbf9cf5654e1"],
   ["weighted_parallel_bar_dip", 1, "ce7e85fe4b670abda8ccda1ff77e1c58c63d8e0e3d14a6eb9793ed71a74f8ca9"],
+  ["captains_chair_knee_raise", 1, "600c0d1c782b771f520a0a1561f06afab2ba74818c59b3081f119f3c0089f9f2"],
+  ["captains_chair_oblique_knee_raise", 1, "cbeeb00b17f1326cc1ce29ce92cfe5d22227148e8e5a553a1e499bc3a85b6f83"],
+  ["captains_chair_straight_leg_raise", 1, "a1220a28ac378f8417c59e3fb9c18a215c1e079b37549e57a2ccda1ec138a500"],
+  ["parallel_bar_knee_raise", 1, "23d499044e330d80e1a84f070f3f1594ceb511d7c105b91477ace605dee3bcff"],
+  ["parallel_bar_leg_raise", 1, "18a4df5e76b82ecdf7a78b64b221a65e744196f5de23f6cc7370bcd5285936dc"],
+  ["decline_bench_reverse_crunch", 1, "ef0f93689ae3811a6d1c9d904f886b83fd97010445328448767ca34a01ad361e"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

@@ -94,6 +94,7 @@ const LOWERED: RangeWords = { said: (by) => `Lowered ${by} less`, next: "Lower t
 const PRESSED: RangeWords = { said: (by) => `Pressed ${by} less`, next: "Press as high as you did in your best reps." };
 const PULLED: RangeWords = { said: (by) => `Pulled ${by} less`, next: "Pull the weight as high as you did in your best reps." };
 const ROWED: RangeWords = { said: (by) => `Pulled ${by} less`, next: "Pull your elbows back as far as you did in your best reps." };
+const PULLED_DOWN: RangeWords = { said: (by) => `Pulled ${by} less`, next: "Pull the bar down as far as you did in your best reps." };
 const RAISED: RangeWords = { said: (by) => `Went up ${by} less`, next: "Finish every rep as high as your best ones." };
 const HINGED: RangeWords = { said: (by) => `Bent ${by} less`, next: "Push your hips back as far as you did in your best reps." };
 /** For an exercise a newer server knows and this copy of the app does not. */
@@ -127,6 +128,9 @@ export const RANGE_WORDS: Readonly<Record<string, RangeWords>> = {
   "leg-press": { said: (by) => `Pushed ${by} less`, next: "Push as far as you did in your best reps." },
   "lying-leg-curl": { said: (by) => `Curled ${by} less`, next: "Curl your heels as far as you did in your best reps." },
   "standing-leg-curl": { said: (by) => `Curled ${by} less`, next: "Curl your heel as far as you did in your best reps." },
+  "lat-pulldown": PULLED_DOWN,
+  "straight-arm-pulldown": PULLED_DOWN,
+  "face-pull": { said: (by) => `Pulled ${by} less`, next: "Pull the rope as close to your face as in your best reps." },
   curl: { said: (by) => `Curled ${by} less`, next: "Curl as high as you did in your best reps." },
   "front-raise": { said: (by) => `Raised ${by} less`, next: "Raise the weight as high as you did in your best reps." },
   "overhead-press": PRESSED,

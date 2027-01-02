@@ -772,6 +772,9 @@ describe("what is said, and shown", () => {
       ["one-arm-kettlebell-row", "near hand"],
       ["seated-cable-row", "side on"],
       ["plate-loaded-low-row", "side on"],
+      // The pulls from above (54o-ii): the lat pulldowns count from in front and to one side, from behind and from the side, so no place is named.
+      ["straight-arm-lat-pulldown", "side on"],
+      ["cable-face-pull", "side on"],
       ["two-handed-kettlebell-swing", "side on"],
       ["one-handed-kettlebell-swing", "near hand"],
       ["kettlebell-snatch", "near hand"],
@@ -807,15 +810,18 @@ describe("what is said, and shown", () => {
   });
 
   // 54r: the leg extension's clip is drawn from half in front, where the roller hides both feet and the camera counts nothing: told "like the
-  // picture", a member would put the phone there.
-  it("the leg extension's phone goes to the side, said with its picture on the screen too, first and when no rep has counted; no other side-on exercise's is", () => {
-    const e = CAMERA_EXERCISES.find((x) => x.key === "leg-extension");
-    if (e === undefined) throw new Error("no leg extension");
+  // picture", a member would put the phone there. 54o-ii: and the face pull's is drawn from behind, where the camera loses reps.
+  const OVER_PICTURE = ["cable-face-pull", "leg-extension"];
+  it.each(OVER_PICTURE)("%s: its phone goes to the side, said with its picture on the screen too, first and when no rep has counted", (key) => {
+    const e = CAMERA_EXERCISES.find((x) => x.key === key);
+    if (e === undefined) throw new Error(`no ${key}`);
     for (const picture of [true, false]) {
       expect([guideWhen("place", setUpOf(e), picture), guideWhen("no reps", setUpOf(e), picture)]).toEqual(["place the phone side on", "place the phone side on"]);
       expect(placeWords(setUpOf(e), picture)).toBe("Stand your phone a few steps away, side on to you.");
     }
-    expect(CAMERA_EXERCISES.filter((x) => x.overPicture === true).map((x) => x.key)).toEqual(["leg-extension"]);
+  });
+  it("no other side-on exercise's is", () => {
+    expect(CAMERA_EXERCISES.filter((x) => x.overPicture === true).map((x) => x.key).sort()).toEqual(OVER_PICTURE);
   });
 
   // 54t-iii: the same for one dumbbell, in its own words: two of Kd's five dumbbell squat snatchers hold it in the far hand, and the camera

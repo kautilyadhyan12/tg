@@ -13,13 +13,14 @@ import { KP, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
-import { forMovement } from "../scripts/movementVideos.js";
+import { MOVEMENT_VIDEOS, forMovement } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 
 const CLEAN = readMovement("clean");
 const HIGH_PULL = readMovement("high-pull");
 const CLEAN_AND_JERK = readMovement("clean-and-jerk");
-const VIDEOS = proofVideos();
+/** The three movements' own, and the two others named below: every kept video held at once took this file past GitHub's 4 GB (54o-ii). */
+const VIDEOS = proofVideos(MOVEMENT_VIDEOS.filter((e) => ["clean", "high-pull", "clean-and-jerk"].includes(e.movement ?? "") || /\/(prisoner_squat_1|thruster_barbell_3)$/.test(e.file)));
 /** Each exercise, its movement and the sets of its own folder, by their labels in the proof. */
 const FILES = {
   barbell_hang_power_clean: [CLEAN, /^hang_power_clean_barbell_/],

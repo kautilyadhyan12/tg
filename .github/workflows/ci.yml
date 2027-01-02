@@ -289,7 +289,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [replays-squat, replays-presses, replays-rest, references-squats, references-legs, references-hinges, references-arms, references-presses, references-machines, person, camera, holds-floor, quality, rest]
+        part: [replays-squat, replays-presses, replays-rest, references-squats, references-legs, references-hinges, references-arms, references-presses, references-pulls, references-machines, person, camera, holds-floor, quality, rest]
     steps:
       - uses: actions/checkout@v4
         with:

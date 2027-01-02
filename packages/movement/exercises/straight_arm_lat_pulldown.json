@@ -1,0 +1,120 @@
+{
+  "format": 1,
+  "id": "straight_arm_lat_pulldown",
+  "version": 1,
+  "movement": "straight-arm-pulldown",
+  "research": "Kd's research file, \"Straight-Arm Lat Pulldown\" (his folder, Multi-Gym/atraught arm Lat Pulldown), its thirteen common mistakes; its clip is made from atraught arm Lat Pulldown1.mp4, filmed from the side (54o-ii).",
+  "cue": {
+    "words": "Lean forward a little, arms almost straight. Sweep the bar down to your thighs, then let it rise slowly.",
+    "source": "Research file, \"Straight-Arm Lat Pulldown\", procedure: hinge forward slightly at the hips, about 15 to 30 degrees, with a flat back; keep your arms almost straight and your elbow bend constant; bring the bar to your thighs; let the bar rise back along the same arc, taking 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "elbows_bend_pulling",
+      "name": "Bending the elbows as you pull",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Bending the elbows during the pull: This turns it into a triceps pushdown. Keep the elbow angle fixed.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "forearms lean"
+        ],
+        "less": [
+          "upper arms lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 60,
+      "coach": {
+        "words": "Keep your arms almost straight."
+      },
+      "from": "Not fitted: 60, the bend at which standing ready no longer calls an arm almost straight; a triceps pushdown's is 90. form-check sets 52 (the furthest good rep 42.6, the camera's room 9.25), and 36 with the clip's own woman left out, which marked one of her good reps under one replay: a line that near is not sure of somebody new (54o-ii)."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Loading too heavy: This forces you to bend your elbows and swing. Use a light to moderate weight you can control.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (bent elbows, a short one) is judged as its own."
+    },
+    {
+      "id": "body_swings",
+      "name": "Swinging the body",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Swinging the torso or using momentum: Your body should stay in the same position throughout. Don't rock back and forth.\"",
+      "camera": "not checked",
+      "why": "The clip members are shown dips the back about 15 degrees as the arms rise, as the woman it is made from does, so a line near the research file's still body would correct everybody who copies it. A back that moves past 30 degrees is another movement, silent."
+    },
+    {
+      "id": "stands_too_close",
+      "name": "Standing too close to the machine",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Standing too close to the machine: The path becomes more vertical and the lat stretch is lost. Step back a bit.\"",
+      "camera": "not checked",
+      "why": "The machine is not a body point: the camera does not see how far away it stands."
+    },
+    {
+      "id": "stands_too_far",
+      "name": "Standing too far away",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Standing too far away: This pulls you off balance and bends your back. Find a distance where the cable stays taut.\"",
+      "camera": "not checked",
+      "why": "The machine is not a body point: the camera does not see how far away it stands."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Rounding the lower back: This stresses the spine. Keep your chest up and your spine neutral.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat, round or arched."
+    },
+    {
+      "id": "lower_back_arches",
+      "name": "Arching the lower back",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Arching the lower back or flaring the ribs at the top: This also stresses the spine. Keep your ribs down and your core braced.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat, round or arched."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Shrugging the shoulders toward your ears: This moves the work to the upper traps. Keep your shoulders down.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "bar_behind_hips",
+      "name": "Pulling the bar behind your hips",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Pulling the bar behind your hips: This takes the tension off the lats. Stop at your thighs.\"",
+      "camera": "not checked",
+      "why": "An arm's lean is read from hanging, the same in front of the line as behind it, and leant forward with the bar at the thighs a proper arm already points back, up to 35 degrees."
+    },
+    {
+      "id": "wrists_lead",
+      "name": "Using only the wrists or hands",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Using only your wrists or hands: The forearms tire before the lats. Think of the movement as coming from your shoulders and back.\"",
+      "camera": "cannot see",
+      "why": "Which muscle tires first is not something the body's points show."
+    },
+    {
+      "id": "elbows_locked",
+      "name": "Locking the elbows",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Locking the elbows completely straight: This stresses the elbow joint. Keep the slight soft bend.\"",
+      "camera": "cannot see",
+      "why": "A soft bend of 10 degrees is less than the camera's own error on an elbow, so a locked arm and a soft one read alike."
+    },
+    {
+      "id": "bar_yanks_arms",
+      "name": "Letting the bar yank your arms up",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Letting the bar yank your arms up on the return: Control the weight so the stack doesn't pull on the shoulder joint.\"",
+      "camera": "not checked",
+      "why": "How fast the bar goes back up is not timed for form: no video in Kd's folders shows the stack let go to set a line from."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Holding your breath: Exhale on the pull and inhale on the return.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see or hear breathing."
+    }
+  ]
+}

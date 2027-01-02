@@ -75,6 +75,10 @@ import legExtensionCamera from "@app/movement/exercises/leg_extension.json";
 import lyingLegCurlCamera from "@app/movement/exercises/lying_leg_curl.json";
 import standingLegCurlCamera from "@app/movement/exercises/standing_leg_curl.json";
 import horizontalLegPressCamera from "@app/movement/exercises/horizontal_leg_press.json";
+import latPulldownCamera from "@app/movement/exercises/lat_pulldown.json";
+import reverseGripLatPulldownCamera from "@app/movement/exercises/reverse_grip_lat_pulldown.json";
+import straightArmLatPulldownCamera from "@app/movement/exercises/straight_arm_lat_pulldown.json";
+import cableFacePullCamera from "@app/movement/exercises/cable_face_pull.json";
 import parallelBarDipCamera from "@app/movement/exercises/parallel_bar_dip.json";
 import bandAssistedParallelBarDipCamera from "@app/movement/exercises/band_assisted_parallel_bar_dip.json";
 import weightedParallelBarDipCamera from "@app/movement/exercises/weighted_parallel_bar_dip.json";
@@ -109,6 +113,9 @@ import legExtension from "@app/movement/movements/leg-extension.json";
 import legPress from "@app/movement/movements/leg-press.json";
 import lyingLegCurl from "@app/movement/movements/lying-leg-curl.json";
 import standingLegCurl from "@app/movement/movements/standing-leg-curl.json";
+import latPulldown from "@app/movement/movements/lat-pulldown.json";
+import straightArmPulldown from "@app/movement/movements/straight-arm-pulldown.json";
+import facePull from "@app/movement/movements/face-pull.json";
 import dip from "@app/movement/movements/dip.json";
 import legRaise from "@app/movement/movements/leg-raise.json";
 import reverseCrunch from "@app/movement/movements/reverse-crunch.json";
@@ -347,6 +354,10 @@ const legExtensionWithCamera = withCamera(legExtension, legExtensionCamera);
 const lyingLegCurlWithCamera = withCamera(lyingLegCurl, lyingLegCurlCamera);
 const standingLegCurlWithCamera = withCamera(standingLegCurl, standingLegCurlCamera);
 const horizontalLegPressWithCamera = withCamera(legPress, horizontalLegPressCamera);
+const latPulldownWithCamera = withCamera(latPulldown, latPulldownCamera);
+const reverseGripLatPulldownWithCamera = withCamera(latPulldown, reverseGripLatPulldownCamera);
+const straightArmLatPulldownWithCamera = withCamera(straightArmPulldown, straightArmLatPulldownCamera);
+const cableFacePullWithCamera = withCamera(facePull, cableFacePullCamera);
 // The dips (54q-ii), one movement: the body sinks between the hands and comes back up.
 const parallelBarDipWithCamera = withCamera(dip, parallelBarDipCamera);
 const bandAssistedParallelBarDipWithCamera = withCamera(dip, bandAssistedParallelBarDipCamera);
@@ -433,6 +444,12 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "one-arm-kettlebell-row", name: "One-Arm Kettlebell Row", ...oneArmKettlebellRowWithCamera, libraryId: "one_arm_kettlebell_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "near hand" },
   { key: "seated-cable-row", name: "Seated Cable Row", ...seatedCableRowWithCamera, libraryId: "seated_cable_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
   { key: "plate-loaded-low-row", name: "Plate-Loaded Low Row", ...plateLoadedLowRowWithCamera, libraryId: "plate_loaded_low_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  // The lat pulldowns need the legs in view (54o-ii): sat down is what tells them from an overhead press lowered from the top.
+  { key: "lat-pulldown", name: "Lat Pulldown", ...latPulldownWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
+  { key: "reverse-grip-lat-pulldown", name: "Reverse-Grip Lat Pulldown", ...reverseGripLatPulldownWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
+  { key: "straight-arm-lat-pulldown", name: "Straight-Arm Lat Pulldown", ...straightArmLatPulldownWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  // Its clip is drawn from behind, where the camera guesses the elbow: the phone goes at the side, said with that picture too (Kd, 2027-01-01).
+  { key: "cable-face-pull", name: "Cable Face Pull", ...cableFacePullWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on", overPicture: true },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: "barbell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: "kettlebell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: "barbell_push_jerk", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
