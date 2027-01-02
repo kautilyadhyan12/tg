@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { pickLine, pickedLine } from '../../test-pickers';
 
 const svc = { list: vi.fn(), saveSettings: vi.fn(), sendMessage: vi.fn(), sendOwnMessage: vi.fn() };
 const orgApi = { getMine: vi.fn(), getMemberList: vi.fn() };
@@ -113,7 +114,7 @@ describe('the list', () => {
       expect(within(row(name)).getByRole('button', { name: 'Open their page' })).toBeTruthy();
     }
     expect(row('Pat Paper').textContent).toContain("Not in the app, so Pat can't be messaged here.");
-    expect(row('Hal Household').textContent).toContain('More than one person uses this record in the app');
+    expect(row('Hal Household').textContent).toContain("More than one person in the app shares these details, so a message can't go to just one of them.");
 
     fireEvent.click(within(row('Pat Paper')).getByRole('button', { name: 'Open their page' }));
     expect(screen.getByRole('dialog', { name: 'person e-pat' })).toBeTruthy();
@@ -133,6 +134,12 @@ describe('the list', () => {
     expect(rows().length).toBe(50);
     fireEvent.click(screen.getByRole('button', { name: 'Show 10 more' }));
     expect(rows().length).toBe(60);
+    // What opens closes again, in the same place (33f-ii), with the keyboard on the button left there.
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(rows().length).toBe(25);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show 25 more' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 25 more' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 10 more' }));
     expect(screen.getByText('Showing the first 60 of 312, the most regular first.')).toBeTruthy();
   });
 
@@ -257,7 +264,7 @@ describe('the gym’s two numbers', () => {
     await screen.findByTestId('at-risk-headline');
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Not come in for'), { target: { value: '21' } });
+    pickLine('No visit in the last', '21 days');
     expect(save.disabled).toBe(false);
     expect(screen.getByText('Not saved yet.')).toBeTruthy();
     expect(svc.saveSettings).not.toHaveBeenCalled();
@@ -274,17 +281,17 @@ describe('the gym’s two numbers', () => {
     svc.saveSettings.mockRejectedValue({ response: { status: 500, data: {} } });
     open();
     await screen.findByTestId('at-risk-headline');
-    fireEvent.change(screen.getByLabelText('After coming in at least'), { target: { value: '3' } });
+    pickLine('Before that, came in at least', '3 of their last 4 weeks');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe("We couldn't save that. Try again.");
-    expect(screen.getByLabelText('After coming in at least').value).toBe('3');
+    expect(pickedLine('Before that, came in at least')).toBe('3 of their last 4 weeks');
   });
 
   it('staff who cannot change them have no pickers and are told who can', async () => {
     open(TRAINER);
     await screen.findByTestId('at-risk-headline');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.queryByLabelText('Not come in for')).toBeNull();
+    expect(screen.queryByLabelText('No visit in the last')).toBeNull();
     expect(screen.getByText('The owner can change how many days and weeks this list uses.')).toBeTruthy();
   });
 });

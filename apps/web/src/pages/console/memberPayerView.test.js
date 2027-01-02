@@ -17,7 +17,7 @@ describe("the box's line", () => {
     ['pays for one', { paidBy: null, paysFor: [person('a', 'Aarav')] }, 'Priya Sharma', 'Priya Sharma pays their own bills and for 1 other person.'],
     ['pays for three', { paidBy: null, paysFor: [person('a', 'A'), person('b', 'B'), person('c', 'C')] }, 'Priya Sharma', 'Priya Sharma pays their own bills and for 3 other people.'],
     ['neither', { paidBy: null, paysFor: [] }, 'Ravi Kumar', 'Ravi Kumar pays their own bills.'],
-    ['no name typed', { paidBy: person('p', ''), paysFor: [] }, '', 'No name on their record pays for No name on their record.'],
+    ['no name typed', { paidBy: person('p', ''), paysFor: [] }, '', 'No name pays for No name.'],
   ])('%s', (_what, answer, name, line) => expect(payerLine(answer, name)).toBe(line));
 });
 

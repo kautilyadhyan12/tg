@@ -18,6 +18,8 @@ import {
   xpNext,
   xpShare,
   xpWhy,
+  badgeRows,
+  badgesOf,
 } from "../src/screens/workout/afterWords";
 
 // A workout's last screen (64a-iii): its words, worked out from the sets the phone holds and the server's numbers, and
@@ -138,21 +140,44 @@ describe("the numbers' words", () => {
     expect(kcalLine(kcal, kg, units)).toBe(words);
   });
 
+  it("the badges a workout moved up: one line each, at the highest stage, upgrades first; one this phone does not know is left out", () => {
+    const after = {
+      badges: ["early_bird", "fifty_workouts", "moon_landing", "form_perfect", "form_perfect_5"],
+      stages: [{ code: "fifty_workouts", target: 50 }, { code: "form_perfect", target: 1 }, { code: "form_perfect_5", target: 5 }, { code: "early_bird", target: 5 }],
+    };
+    expect(badgeRows(after)).toEqual([
+      { code: "fifty_workouts", title: "Workouts is now Gold", line: "You finished 50 workouts." },
+      { code: "early_bird", title: "New badge: Early Bird", line: "You started 5 workouts before 8 am." },
+      { code: "form_perfect_5", title: "New badge: Perfect Form", line: "You finished 5 workouts with form 100." },
+    ]);
+    // A stage whose number did not come is named by its metal, never a number of our own.
+    expect(badgeRows({ badges: ["ten_workouts"], stages: [] })).toEqual([{ code: "ten_workouts", title: "Workouts is now Silver", line: "Silver." }]);
+    expect(badgeRows({ badges: [], stages: [] })).toEqual([]);
+    // Two stages of one badge are one badge in "for 4 badges"; one unknown is still counted, as its XP is.
+    expect([badgesOf(after.badges), badgesOf([])]).toEqual([4, 0]);
+  });
+
   it("XP, the level and the streak", () => {
-    expect(xpWhy(50, 0, 10, 0)).toBe("50 for the workout · 10 for your streak");
-    expect(xpWhy(50, 0, 0, 0)).toBe("50 for the workout");
-    expect(xpWhy(50, 0, 0, 50)).toBe("50 for the workout · 50 for a new badge");
-    expect(xpWhy(50, 0, 10, 1_150)).toBe("50 for the workout · 10 for your streak · 1,150 for a new badge");
-    // The form's bonus on its own (64b-ii-b), in the drawing's order.
-    expect(xpWhy(50, 20, 10, 0)).toBe("50 for the workout · 20 for form · 10 for your streak");
-    expect(xpWhy(50, 50, 0, 150)).toBe("50 for the workout · 50 for form · 150 for a new badge");
+    const why = (forWorkout: number, forForm: number, forWeek: number, forPerfectWeek: number, forBadges: number, badges = 0, challenges = 0) =>
+      xpWhy({ forWorkout, forForm, forWeek, forPerfectWeek, forChallenges: 150 * challenges, challenges, forBadges, earned: 0, unpaid: null, view: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 } }, badges);
+    expect(why(50, 0, 30, 0, 0)).toBe("50 for the workout · 30 for the week");
+    expect(why(50, 0, 0, 0, 0)).toBe("50 for the workout");
+    expect(why(50, 20, 0, 100, 50, 1)).toBe("50 for the workout · 20 for form · 100 for a perfect week · 50 for a badge");
+    expect(why(50, 50, 30, 100, 1_150, 4)).toBe("50 for the workout · 50 for form · 30 for the week · 100 for a perfect week · 1,150 for 4 badges");
+    expect(why(50, 0, 0, 0, 50, 1, 1)).toBe("50 for the workout · 150 for a weekly challenge · 50 for a badge");
+    expect(why(50, 0, 0, 0, 0, 0, 2)).toBe("50 for the workout · 300 for 2 weekly challenges");
+    // A third workout in a day earns nothing itself, and can still move a badge up.
+    expect(why(0, 0, 0, 0, 0)).toBe("");
+    expect(why(0, 0, 0, 0, 100, 1)).toBe("100 for a badge");
     expect(xpNext({ level: 3, xpInLevel: 184, xpForNext: 374 })).toBe("184/374 XP → Level 4");
     expect(xpNext({ level: 11, xpInLevel: 1_240, xpForNext: 1_500 })).toBe("1,240/1,500 XP → Level 12");
     expect(xpShare({ progressPct: 49.2 })).toBeCloseTo(0.492);
     expect([xpShare({ progressPct: -3 }), xpShare({ progressPct: 140 })]).toEqual([0, 1]);
-    expect([streakWords(5), streakNext(5, true)]).toEqual(["5-day streak", "Train tomorrow to make it 6"]);
-    // Round one L4: the streak's last day is yesterday (read after midnight, or saved later): today keeps it.
-    expect(streakNext(5, false)).toBe("Train today to keep it");
+    expect([streakWords(5), streakNext(5, true, false)]).toEqual(["5-week streak", "This week counts. Train next week to make it 6."]);
+    // Round one L4: a workout saved later, from an earlier week: this week still has to be kept.
+    expect(streakNext(5, false, false)).toBe("Train this week to keep it.");
+    // Safe mode (45b's round one, L5): never asked to train, as on the Dashboard.
+    expect([streakNext(5, true, true), streakNext(5, false, true)]).toEqual(["This week counts.", null]);
   });
 
   it("an idea's totals, and the water in the person's units", () => {

@@ -173,6 +173,7 @@ export async function insertCostEvent(
 export async function getLiveGymId(sql: Sql, userId: string): Promise<string | null> {
   const rows = await sql<{ gym_id: string }[]>`
     SELECT m.gym_id FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     WHERE m.user_id = ${userId} AND m.removed_at IS NULL
@@ -696,6 +697,14 @@ export async function foodDays(
     fiberG: { amount: Number(r.fiber), notKnown: r.fiber_unknown },
     sodiumMg: { amount: Number(r.sodium), notKnown: r.sodium_unknown },
   }));
+}
+
+/** The protein eaten on each day with a meal, by the day of the person's own time zone: every day they ever logged. */
+export async function proteinByDay(sql: SqlOrTx, userId: string, timeZone: string): Promise<{ day: string; proteinG: number }[]> {
+  const rows = await sql<{ day: string; protein_g: string }[]>`
+    SELECT (taken_at AT TIME ZONE ${timeZone})::date::text AS day, coalesce(sum(protein_g), 0)::text AS protein_g
+    FROM meal_logs WHERE user_id = ${userId} GROUP BY 1`;
+  return rows.map((r) => ({ day: r.day, proteinG: Number(r.protein_g) }));
 }
 
 /** The targets kept on each of the days `from` to `to`. */

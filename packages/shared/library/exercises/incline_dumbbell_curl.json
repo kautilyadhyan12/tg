@@ -36,6 +36,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 263240,
+    "page": "https://strengthlevel.com/strength-standards/incline-dumbbell-curl",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Incline Dumbbell Curl",

@@ -4,7 +4,7 @@ import { PT_ENDING_FIRST, PT_ENDING_MOVED, PT_ENDING_NOT_TOLD, ptEndBoxWords, pt
 
 // PERSONAL TRAINING SESSIONS THAT WILL BE CANCELLED (ROADMAP 17e-iv-a; CLAUDE.md §4's screen
 // rule): the part of a Remove box, or of a membership's cancel, that names the sessions
-// before anything happens: the first few, "and N more", See all, what happens to them and
+// before anything happens: the first few, "and N more", View all, what happens to them and
 // what stays. `ending` is the server's own answer, which carries the sessions. `onePerson`:
 // the box is about one person it has already named, so each line leads with when.
 
@@ -33,7 +33,7 @@ export default function PtSessionsEnding({ ending, clockFormat, moved = false, o
         <p className="c-s14 c-t2 m-0">
           {`and ${(hidden + words.unlisted).toLocaleString('en')} more · `}
           <button type="button" className="c-btn-link c-w6" onClick={() => setAll(true)}>
-            See all
+            View all
           </button>
         </p>
       ) : words.unlisted > 0 ? (
@@ -60,7 +60,7 @@ export function PtSessionsEndDialog({ name, ending, clockFormat, from = 'app', m
         aria-label={box.heading.replace(/\?$/, '')}
         data-testid="pt-sessions-end-box"
         className="c-sheet absolute inset-x-0 bottom-0 md:top-24 md:bottom-auto md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[560px] max-h-[calc(100%-64px)] flex flex-col rounded-t-[20px] md:rounded-[20px] border"
-        style={{ borderColor: 'var(--card-line)' }}
+        style={{ borderColor: 'var(--raise-line)' }}
       >
         <div className="flex items-center gap-3 pl-4 pr-2 pt-3 md:px-7 md:pt-6 md:pb-2">
           <h2 className="c-h2 flex-grow" style={{ fontSize: 22, lineHeight: '28px', fontWeight: 700 }}>

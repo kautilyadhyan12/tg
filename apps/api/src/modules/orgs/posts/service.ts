@@ -98,7 +98,7 @@ export type Limit = () => Promise<boolean>;
 const TICK = "posts.manage";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const postNotFound = (): OrgsError => new OrgsError(404, "post_not_found", GYM_POST_WORDS.not_found);
 
 const noReactions = (): GymPostReactionCounts => ({ like: 0, strong: 0, fire: 0, love: 0 });

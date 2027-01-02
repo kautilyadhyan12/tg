@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, Loader2, Search, Upload, UserMinus, UserPlus } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Search, Upload, UserMinus, UserPlus } from 'lucide-react';
 import { PtSessionsEndDialog } from '../../components/console/PtSessionsEnding';
 import { ptSessionsAsked } from './ptSessionsEndView';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import LoadMore from '../../components/console/LoadMore';
 import ScrollJump from '../../components/console/ScrollJump';
 import { orgService, errorText } from '../../api/orgsApi';
 import { useConsoleOrg } from './useConsoleOrg';
@@ -28,7 +29,7 @@ import {
   offListView,
   seatIsFree,
 } from './consoleView';
-import { canMakeRoomNow, consoleIsReadOnly, memberMeterText, readOnlyNote, seatMeter } from './billingView';
+import { canMakeRoomNow, consoleIsReadOnly, planSizeLine, readOnlyNote, seatMeter } from './billingView';
 import { initialsOf, shortWhen } from './memberListPeople';
 import { addMembershipFrom } from './leadsView';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
@@ -36,6 +37,8 @@ import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SH
 import { canManageStaff } from './staffView';
 import PlanChoiceDialog from '../../components/console/PlanChoiceDialog';
 import ApplicationsQueue from './ApplicationsQueue';
+import { avatarClass } from './personTone';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // The Members screen (spec Part 3 §4.3, §18.2), drawn from `console.css` (spec §17):
 // the title with the plan meter, Import and Add member, Waiting to join (drawn only while
@@ -55,13 +58,13 @@ import ApplicationsQueue from './ApplicationsQueue';
 /** One person in the app, as Leads shows a lead: their name, since when, and one tag.
  *  Everything to do with them is on their panel (`RosterSheet`). `picked` is null where
  *  staff can't tick people (a trainer, a read-only gym). */
-function RosterRow({ member, words, onOpen, picked = null, onTick }) {
+function RosterRow({ member, words, timeZone, onOpen, picked = null, onTick }) {
   // An app member the gym's list does not hold (3a-vi-b). Only staff who may see the
   // list are sent it.
-  const off = offListView(member.offList);
+  const off = offListView(member.offList, timeZone);
   return (
     <li
-      className={`flex items-center border-t first:border-t-0 ${picked === null ? '' : 'pl-1'} ${picked ? 'c-picked' : ''}`}
+      className={`c-lit flex items-center border-t first:border-t-0 ${picked === null ? '' : 'pl-1'} ${picked ? 'c-picked' : ''}`}
       style={{ borderColor: 'var(--line)' }}
       data-testid={off ? 'member-off-list' : undefined}
     >
@@ -70,16 +73,16 @@ function RosterRow({ member, words, onOpen, picked = null, onTick }) {
         type="button"
         onClick={onOpen}
         data-testid="roster-row"
-        className={`grid flex-grow min-w-0 text-left min-h-11 py-3.5 gap-x-3 items-center ${picked === null ? 'px-4 md:px-5' : 'pr-4 md:pr-5'}`}
+        className={`grid flex-grow min-w-0 text-left min-h-11 py-2.5 md:py-1 gap-x-3 items-center ${picked === null ? 'px-4 md:px-5' : 'pr-4 md:pr-5'}`}
         style={{ gridTemplateColumns: 'minmax(0, 1fr) auto 18px' }}
       >
         <span className="flex items-center gap-3 min-w-0">
-          <span className="c-avatar c-avatar-sm c-avatar-md flex-shrink-0" aria-hidden="true">
+          <span className={avatarClass(member.displayName, 'c-avatar-sm c-avatar-md flex-shrink-0')} aria-hidden="true">
             {initialsOf(member.displayName)}
           </span>
           <span className="flex flex-col gap-0.5 min-w-0">
             <span className="c-s15 c-w6 c-t1 c-ell">{member.displayName}</span>
-            <span className="c-s14 c-t2 c-ell">In the app since {shortWhen(member.joinedAt)}</span>
+            <span className="c-s14 c-t2 c-ell">In the app since {shortWhen(member.joinedAt, null, timeZone)}</span>
           </span>
         </span>
         <span>
@@ -104,10 +107,10 @@ function RosterRow({ member, words, onOpen, picked = null, onTick }) {
  *  them on the list, or Remove (One Remove, RULINGS 2026-09-27: someone on the list moves
  *  to past members AND leaves the app in the same step). A side panel on a computer, the
  *  whole screen on a phone, as a lead's panel is. */
-function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer, readOnly, busy, onClose, onRemove, onPutOnList, onOpenRecord, onOpenStaff }) {
+function RosterSheet({ member, words, timeZone, seesList, canRemove, managesStaff, viewer, readOnly, busy, onClose, onRemove, onPutOnList, onOpenRecord, onOpenStaff }) {
   const [asking, setAsking] = useState(false);
   const [alsoStaff, setAlsoStaff] = useState(false);
-  const off = offListView(member.offList);
+  const off = offListView(member.offList, timeZone);
   const free = seatIsFree(member);
   // Staff and the owner are removed here too since 4a-ii, by the owner alone.
   const staff = staffRemoveView(member, words, viewer);
@@ -125,7 +128,7 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
   return (
     <SidePanel
       title={member.displayName}
-      sub={`In the app since ${shortWhen(member.joinedAt)}${groupLabelText(member) === '—' ? '' : ` · ${groupLabelText(member)}`}`}
+      sub={`In the app since ${shortWhen(member.joinedAt, null, timeZone)}${groupLabelText(member) === '—' ? '' : ` · ${groupLabelText(member)}`}`}
       onClose={onClose}
       busy={busy}
       saveLabel={null}
@@ -136,8 +139,8 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
             <>
               <p className="c-s14 c-t2">
                 <span className="c-tag c-tag-soft mr-2">{staffTag(member, words)}</span>
-                {member.staff.role === 'owner' ? `Runs this ${words.it}.` : 'Also works here.'} Their place in the app counts in
-                your plan, like any {words.person}&apos;s.
+                {member.staff.role === 'owner' ? `Runs this ${words.it}.` : 'Also works here.'} They count towards
+                your plan&apos;s {words.person} limit.
                 {managesStaff ? ' Their role and what they can do are on the Staff tab.' : ''}
               </p>
               {/* The Staff tab is the owner's: nobody else is sent to it. */}
@@ -150,7 +153,7 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
           ) : free ? (
             <p className="c-s14 c-t2">
               <span className="c-tag c-tag-soft mr-2">Complimentary</span>
-              This place in the app is free and isn&apos;t counted in your plan.
+              Their app access is free and doesn&apos;t count towards your plan&apos;s {words.person} limit.
             </p>
           ) : null}
           {/* The name on the gym's own list, beside the name they gave the app. The email on
@@ -183,7 +186,7 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
                 greys it rather than hiding it (the server's 403 enforces both). Staff and
                 the owner only for someone who manages staff. */}
             {mayRemove && !asking ? (
-              <button type="button" onClick={() => setAsking(true)} disabled={busy || readOnly} className="c-btn c-btn-s">
+              <button type="button" onClick={() => setAsking(true)} disabled={busy || readOnly} className="c-btn c-btn-d">
                 Remove
               </button>
             ) : null}
@@ -243,7 +246,7 @@ const NOTHING = () => undefined;
 
 /** "Already in the app · 3" under an empty list (`MembersEmpty`). Each name opens that
  *  person's panel on "In the app", as a row there does (4a-ii click-through). */
-function AlreadyInApp({ items, words, onOpen }) {
+function AlreadyInApp({ items, words, timeZone, onOpen }) {
   if (items.length === 0) return null;
   return (
     <section className="c-card overflow-hidden" aria-labelledby="already-title">
@@ -252,14 +255,14 @@ function AlreadyInApp({ items, words, onOpen }) {
       </h2>
       <ul>
         {items.map((m) => (
-          <li key={m.userId} className="border-t" style={{ borderColor: 'var(--line)' }}>
+          <li key={m.userId} className="c-lit border-t" style={{ borderColor: 'var(--line)' }}>
             <button
               type="button"
               onClick={() => onOpen(m)}
               className="w-full text-left flex flex-col md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-1 md:gap-4 md:items-center min-h-11 px-5 py-3.5"
             >
               <span className="c-s15 c-w6 c-t1 c-ell">{m.displayName}</span>
-              <span className="c-s14 c-t2">In the app since {shortWhen(m.joinedAt)}</span>
+              <span className="c-s14 c-t2">In the app since {shortWhen(m.joinedAt, null, timeZone)}</span>
               <span>
                 {staffTag(m, words) !== null ? (
                   <span className="c-tag c-tag-soft">{staffTag(m, words)}</span>
@@ -527,7 +530,8 @@ export default function Members() {
   const location = useLocation();
   const [startAddMembership, setStartAddMembership] = useState(null);
   useEffect(() => {
-    if (personParam === null) return undefined;
+    // Who may see the list is not known until the business has loaded: the link waits for it.
+    if (personParam === null || !org) return undefined;
     const carried = canSeeList ? addMembershipFrom(location.state, personParam) : null;
     setSearchParams(
       (was) => {
@@ -545,9 +549,9 @@ export default function Members() {
       setStartPerson(personParam);
     }
     return undefined;
-  }, [personParam, canSeeList, setSearchParams, location.state]);
+  }, [personParam, org, canSeeList, setSearchParams, location.state]);
 
-  // Search's "See all in Members" (`?search=`) fills the list's box, and a staff member picked
+  // Search's "View all in Members" (`?search=`) fills the list's box, and a staff member picked
   // in search (`?staff=`) opens their panel on the Staff tab, once each.
   const searchParam = searchParams.get('search');
   const staffParam = searchParams.get('staff');
@@ -589,7 +593,7 @@ export default function Members() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -606,9 +610,9 @@ export default function Members() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -665,10 +669,13 @@ export default function Members() {
   // Somebody with a record of their own opens the same page as on "Your list" (Kd,
   // 2026-09-27: "those personal card should be same in both"); the rest open their panel.
   const openFromRoster = (m) => (canSeeList && m.recordId ? setOpenRecord(m.recordId) : setOpenUserId(m.userId));
-  const countLabel = memberCountLabel({ items: state.items, nextCursor: state.nextCursor }, org?.orgType);
-  // §4.3's header meter, off the org row: null for a gym on no plan and a capless band.
+  // Staff who cannot open the member list see only who has joined the app: every count and line here says so (33f-ii).
+  const counted = memberCountLabel({ items: state.items, nextCursor: state.nextCursor }, org?.orgType);
+  const countLabel = canSeeList ? counted : `${counted} in the app`;
+  // §4.3's header meter, off the org row: null for a gym on no plan and a capless band, and for staff who cannot
+  // manage the plan while there is room.
   const meter = seatMeter(org);
-  const meterText = memberMeterText(meter, org?.orgType);
+  const meterText = planSizeLine(org);
   const press = (what) => {
     showTab('list');
     setAction(what);
@@ -676,7 +683,7 @@ export default function Members() {
 
   return (
     <div className="c-page">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-1.5 min-w-0">
           <p className="c-eyebrow">People</p>
           <h1 className="c-h1">{membersPageName(viewerPrivileges(org), org?.orgType)}</h1>
@@ -765,6 +772,7 @@ export default function Members() {
             <AlreadyInApp
               items={state.items}
               words={words}
+              timeZone={org.timezone}
               onOpen={(m) => {
                 showTab('app');
                 openFromRoster(m);
@@ -816,6 +824,12 @@ export default function Members() {
       ) : null}
 
       {/* Search and, with people ticked, the bar stay at the top on a computer (as on the list). */}
+      {tab === 'app' && !canSeeList ? (
+        <div className="flex flex-col gap-1 min-w-0" data-testid="in-app-only">
+          <h2 className="c-h2 m-0">{`${words.peopleCap} who use the app`}</h2>
+          <p className="c-s14 c-t2 m-0">{`${words.peopleCap} who haven't joined the app aren't listed here.`}</p>
+        </div>
+      ) : null}
       {tab === 'app' ? (
         <div className="flex flex-col gap-3 c-sticky-tools">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -858,11 +872,18 @@ export default function Members() {
       ) : null}
 
       {tab === 'app' && !state.loading && state.error === null && state.items.length === 0 && rosterQuery === '' ? (
-        <section className="c-card p-5 md:p-6 flex flex-col gap-1">
-          <p className="c-s15 c-w6 c-t1">Nobody has joined yet.</p>
-          <p className="c-s14 c-t2">
-            {canSeeList ? `Invite ${words.people} from Your list. They appear here once they join.` : 'They appear here once they join.'}
-          </p>
+        <section className="c-card p-5 md:p-6">
+          <EmptyPage
+            page="members"
+            words={canSeeList ? 'Nobody has joined yet.' : `No ${words.people} use the app yet.`}
+            note={canSeeList ? `Invite ${words.people} from Your list. They appear here once they join.` : 'They appear here once they join the app.'}
+          >
+            {canSeeList ? (
+              <button type="button" onClick={() => showTab('list')} className="c-btn c-btn-p">
+                Open Your list
+              </button>
+            ) : null}
+          </EmptyPage>
         </section>
       ) : null}
 
@@ -886,6 +907,7 @@ export default function Members() {
                 key={m.userId}
                 member={m}
                 words={words}
+                timeZone={org.timezone}
                 onOpen={() => openFromRoster(m)}
                 picked={canTick ? rosterTicked.has(m.userId) : null}
                 onTick={() => tickRosterRow(m.userId)}
@@ -937,6 +959,7 @@ export default function Members() {
           key={openMember.userId}
           member={openMember}
           words={words}
+          timeZone={org.timezone}
           seesList={canSeeList}
           canRemove={canRemove}
           managesStaff={managesStaff}
@@ -975,11 +998,9 @@ export default function Members() {
         />
       ) : null}
 
+      {/* The server pages these without a total, so the line says how many are drawn and no more. */}
       {tab === 'app' && state.nextCursor !== null ? (
-        <button type="button" onClick={loadMore} disabled={loadingMore} className="c-btn c-btn-s c-btn-lg w-full md:w-auto md:self-start">
-          {loadingMore ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
+        <LoadMore shown={`Showing the first ${state.items.length.toLocaleString('en')}`} busy={loadingMore} onClick={loadMore} />
       ) : null}
     </div>
   );

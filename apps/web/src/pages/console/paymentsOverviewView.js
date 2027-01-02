@@ -1,7 +1,7 @@
 import { MEMBER_PAYMENT_METHOD_WORDS, SQUARE_TERMINAL_COUNTRIES, formatMinor, orgWords } from '@app/shared';
 import { canOpenPlace, placeFor } from './consolePlaces';
 import { totalWords } from './failedPaymentsView';
-import { isSubscribed, isTrialing, planHeadline, trialEndDateLabel } from './billingView';
+import { freeTrialZone, isSubscribed, isTrialing, planHeadline, trialEndDateLabel } from './billingView';
 import { ownerOnlyLine, paymentsElsewhereLine, paymentsSummary } from './paymentsView';
 import { rateLabel } from './sellView';
 import { PAST_PAYMENT_DUE_SHOW } from './weekView';
@@ -113,7 +113,7 @@ export function overviewTiles({ orgSlug, register, attention, payments, privileg
       tone: 'good',
       title: 'Revenue today',
       figure: formatMinor(register.totals.totalMinor, register.currency ?? 'USD'),
-      note: count === 0 ? 'Nothing taken yet today' : plural(count, 'payment', 'payments'),
+      note: count === 0 ? 'No payments yet today' : plural(count, 'payment', 'payments'),
       to: null,
     });
   }
@@ -226,7 +226,7 @@ export function planState(org, now = Date.now()) {
   const sub = org?.subscription ?? null;
   if (sub === null) return null;
   if (isTrialing(org) && !isSubscribed(org)) {
-    const ends = trialEndDateLabel(sub.trialEndsAt);
+    const ends = trialEndDateLabel(sub.trialEndsAt, freeTrialZone(org));
     if (ends === null) return quiet('Free trial');
     return new Date(sub.trialEndsAt).getTime() <= now ? { text: `Free trial · ended ${ends}`, tone: 'warn' } : quiet(`Free trial · ends ${ends}`);
   }

@@ -43,7 +43,7 @@ export interface AtRiskDeps {
   now: () => Date;
 }
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 
 /** What the Members list reads for somebody who is not expected: their membership is
  *  frozen, or it is over and Reports already counts them as left. */

@@ -38,39 +38,40 @@
 }
 
 /* ── Colours ────────────────────────────────────────────────────────────── */
-/* The third look (spec Part 3 §17.11; docs/design/console-v3/kit3.css). The board writes the
-   dark look's boxes and words as white at a strength; here each is the solid colour it makes
-   on the ground it sits on, so consoleCss.test.js can measure it. Flat colour only: no
-   gradient, no glow, no haze. In the light look the menu is light too. */
+/* The third look (spec Part 3 §17.11; docs/design/console-v3/kit3.css), in the softer pieces Kd approved on
+   2026-12-27 (docs/design/console-sweep/approved-look.html): a box is told apart by its fill, never by an outline
+   round it. Every colour is solid, so consoleCss.test.js can measure it. Flat colour only: no gradient, no glow,
+   no haze. In the light look the menu is light too. */
 
 .t-dark {
   --rail-bg: #0D0C0B;
-  --rail-line: #1E1D1C;
+  --rail-line: #211E1B;
+  --rail-divide: #3E3935;
   --rail-t1: #F3F3F3;
   --rail-t2: #CCCCCB;
   --rail-t3: #AFAEAE;
   --rail-tab: #AFAEAE;
-  --rail-card: #151514;
-  --rail-card-line: #1E1D1C;
+  --rail-card: #171513;
+  --rail-card-line: #171513;
   --rail-on: #2A1B0D;
   --rail-on-line: #58320F;
   --rail-on-t: #FFA552;
-  --rail-seg: #252524;
+  --rail-seg: #2A2724;
   --rail-gym: #FF8A1F;
   --rail-on-gym: #1B1005;
   --rail-warn: #FFD66B;
-  --rail-hover: #191817;
+  --rail-hover: #1E1B18;
   /* A group's name is told apart from its lines by colour (Kd, 2026-11-29, V11-a). */
   --rail-grp: #FFA552;
 
   --page: #0A0908;
   --grp: #FFA552;
-  --card: #131211;
-  --card-line: #1E1D1C;
-  --line: #1E1D1C;
-  --raise: #242322;
-  --raise-line: #2C2B2B;
-  --ctl-line: #2C2B2B;
+  --card: #171513;
+  --card-line: #171513;
+  --line: #2A2724;
+  --raise: #211E1B;
+  --raise-line: #34302C;
+  --ctl-line: #34302C;
   --input: #0F0E0D;
   /* An input's edge stays 3 to 1 on the page (the board's 16 % white is 1.5). */
   --input-line: #6B6865;
@@ -83,25 +84,44 @@
   --soft: #27180B;
   --soft-line: #58320F;
   --soft-t: #FFA552;
-  --good: #4ADE80;
-  --good-bg: #152B1C;
+  --good: #5FE08F;
+  --good-bg: #12301F;
   --warn: #FFD66B;
-  --warn-bg: #322B1D;
+  --warn-bg: #33280F;
   --bad: #FA9090;
   --bad-bg: #321918;
   --bad-line: #5C1E1E;
   --on-bad: #1B0A08;
-  --info: #82B8FF;
-  --info-bg: #1F2A36;
+  --info: #8EC0FF;
+  --info-bg: #16263A;
   /* A button not ready yet. The second look's board measured 3.43:1; this shade passes. */
-  --dis-bg: #242322;
+  --dis-bg: #211E1B;
   --dis-t: #9C9B9B;
+  --violet: #B9A5FF;
+  --violet-bg: #251E3D;
+  --pink: #FF9CC4;
+  --pink-bg: #371A2A;
+  /* What sits inside a box, the everyday grey button, a row of tabs with its lit one, and the scroll bar. */
+  --inner: #1E1B18;
+  --inner-line: #1E1B18;
+  --choice-line: #2A2724;
+  /* The edge of the one chosen, 3 to 1 on a box in each look. */
+  --choice-on: #FF8A1F;
+  --btn: #2A2724;
+  --btn-on: #34302C;
+  --btn-in: #34302C;
+  --btn-in-on: #3E3935;
+  --accent-on: #FF9C42;
+  --seg: #1E1B18;
+  --seg-on: #34302C;
+  --scroll: #6B6865;
+  --scroll-on: #8B8783;
   --sel: #F3F3F3;
   --on-sel: #0A0908;
   --shadow: none;
   --pop: 0 30px 80px rgba(0, 0, 0, 0.72);
   --scrim: rgba(5, 4, 3, 0.72);
-  --sheet: #151311;
+  --sheet: #1A1715;
   --cl-orange: #FF8A1F;
   --cl-blue: #4C8DFF;
   --cl-green: #34C77B;
@@ -116,16 +136,17 @@
 .t-light {
   --rail-bg: #FFFFFF;
   --rail-line: #EBEAE9;
+  --rail-divide: #D3CFCA;
   --rail-t1: #191613;
   --rail-t2: #3F3A35;
   --rail-t3: #534E48;
   --rail-tab: #534E48;
-  --rail-card: #FFFFFF;
-  --rail-card-line: #EBEAE9;
+  --rail-card: #F6F4F1;
+  --rail-card-line: #F6F4F1;
   --rail-on: #FFEBD6;
   --rail-on-line: #F3C596;
   --rail-on-t: #813A07;
-  --rail-seg: #EFEFEE;
+  --rail-seg: #EDE8E1;
   --rail-gym: #FF8A1F;
   --rail-on-gym: #1B1005;
   --rail-warn: #7A5600;
@@ -135,14 +156,14 @@
   --page: #F6F4F1;
   --grp: #813A07;
   --card: #FFFFFF;
-  --card-line: #EBEAE9;
-  --line: #EBEAE9;
+  --card-line: #FFFFFF;
+  --line: #EBE6DF;
   --raise: #F1EEE9;
-  --raise-line: #D7D5D4;
-  --ctl-line: #D7D5D4;
+  --raise-line: #DDD7CF;
+  --ctl-line: #DDD7CF;
   --input: #FFFFFF;
   /* An input's edge stays 3 to 1 on the page (the board's is 1.4). */
-  --input-line: #948C83;
+  --input-line: #8A837B;
   --t1: #191613;
   --t2: #3F3A35;
   --t3: #534E48;
@@ -152,23 +173,40 @@
   --soft: #FFEBD6;
   --soft-line: #F3C596;
   --soft-t: #813A07;
-  --good: #115A35;
-  --good-bg: #E3F4EA;
-  --warn: #684900;
-  --warn-bg: #FBEFCB;
+  --good: #0B4A26;
+  --good-bg: #D8F3E2;
+  --warn: #5C4000;
+  --warn-bg: #FFEFC2;
   --bad: #8E2A22;
   /* The board's #FBE6E3 measured 4.45:1 under red words; this shade passes. */
   --bad-bg: #FCE9E6;
   --bad-line: #F0B8B1;
   --on-bad: #FFFFFF;
-  --info: #194B97;
-  --info-bg: #E4EDFB;
+  --info: #0B3A75;
+  --info-bg: #DCEBFF;
   /* The second look's board measured 2.94:1; this shade passes. */
   --dis-bg: #ECE8E2;
   --dis-t: #6B645C;
+  --violet: #3B2A8C;
+  --violet-bg: #E8E1FF;
+  --pink: #7A1B4B;
+  --pink-bg: #FFE1EE;
+  --inner: #F8F6F3;
+  --inner-line: #E9E4DD;
+  --choice-line: #E4DFD8;
+  --choice-on: #D96A00;
+  --btn: #EDE8E1;
+  --btn-on: #E4DED5;
+  --btn-in: #FFFFFF;
+  --btn-in-on: #FBF9F6;
+  --accent-on: #FF9C42;
+  --seg: #EDE8E1;
+  --seg-on: #FFFFFF;
+  --scroll: #8A837B;
+  --scroll-on: #6B645C;
   --sel: #191613;
   --on-sel: #FFFFFF;
-  --shadow: 0 1px 2px rgba(30, 22, 14, 0.04), 0 10px 28px rgba(30, 22, 14, 0.05);
+  --shadow: 0 1px 2px rgba(30, 22, 14, 0.06), 0 10px 28px rgba(30, 22, 14, 0.06);
   --pop: 0 30px 80px rgba(30, 22, 14, 0.26);
   --scrim: rgba(25, 20, 15, 0.42);
   --sheet: #FFFFFF;
@@ -181,6 +219,71 @@
   --chart-bar: #958D85;
   --cl-amber: #B87E00;
   --cl-slate: #64748B;
+}
+
+.t-dark { color-scheme: dark; }
+.t-light { color-scheme: light; }
+
+/* Each part of the menu has a colour of its own (Kd's picture, 2026-12-27): its heading, its lit line, its icons' tiles
+   and its empty pages. Orange stays the main button's, and Overview's. */
+.c-part-home { --part: var(--soft-t); --part-bg: var(--soft); }
+.c-part-today { --part: var(--warn); --part-bg: var(--warn-bg); }
+.c-part-people { --part: var(--info); --part-bg: var(--info-bg); }
+.c-part-money { --part: var(--good); --part-bg: var(--good-bg); }
+.c-part-community { --part: var(--violet); --part-bg: var(--violet-bg); }
+.c-part-manage { --part: var(--pink); --part-bg: var(--pink-bg); }
+
+/* The browser's own page behind the console, in its look: a page shorter than the window, a pull past its end, and the
+   page's scroll bar (useConsoleLook.js names the look on <html> while a console page is drawn). */
+html[data-console-look='dark'] { --scroll: #6B6865; --scroll-on: #8B8783; background: #0A0908; color-scheme: dark; }
+html[data-console-look='light'] { --scroll: #8A837B; --scroll-on: #6B645C; background: #F6F4F1; color-scheme: light; }
+html[data-console-look] body { background: transparent; }
+
+/* One slim round scroll bar with no arrows, on the page and on every box that scrolls, wider under the mouse so it is
+   easy to take hold of. The page itself takes its bar from <body> in Chrome. Your website's two long panes keep their
+   wide one (`.c-wb-body`, below). */
+html[data-console-look]::-webkit-scrollbar,
+html[data-console-look] body::-webkit-scrollbar,
+:is(.c-console, .c-lock) ::-webkit-scrollbar { width: 14px; height: 10px; }
+html[data-console-look]::-webkit-scrollbar-track,
+html[data-console-look] body::-webkit-scrollbar-track,
+html[data-console-look]::-webkit-scrollbar-corner,
+html[data-console-look] body::-webkit-scrollbar-corner,
+:is(.c-console, .c-lock) ::-webkit-scrollbar-track,
+:is(.c-console, .c-lock) ::-webkit-scrollbar-corner { background: transparent; }
+html[data-console-look]::-webkit-scrollbar-button,
+html[data-console-look] body::-webkit-scrollbar-button,
+:is(.c-console, .c-lock) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+html[data-console-look]::-webkit-scrollbar-thumb,
+html[data-console-look] body::-webkit-scrollbar-thumb,
+:is(.c-console, .c-lock) ::-webkit-scrollbar-thumb {
+  min-height: 44px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: var(--scroll) padding-box;
+}
+html[data-console-look]::-webkit-scrollbar-thumb:hover,
+html[data-console-look] body::-webkit-scrollbar-thumb:hover,
+html[data-console-look]::-webkit-scrollbar-thumb:active,
+html[data-console-look] body::-webkit-scrollbar-thumb:active,
+:is(.c-console, .c-lock) ::-webkit-scrollbar-thumb:hover,
+:is(.c-console, .c-lock) ::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background: var(--scroll-on) padding-box;
+}
+/* A finger scrolls the page itself: the bar only shows where it is. */
+@media (pointer: coarse) {
+  html[data-console-look]::-webkit-scrollbar,
+  html[data-console-look] body::-webkit-scrollbar,
+  :is(.c-console, .c-lock) ::-webkit-scrollbar { width: 6px; height: 6px; }
+  html[data-console-look]::-webkit-scrollbar-thumb,
+  html[data-console-look] body::-webkit-scrollbar-thumb,
+  :is(.c-console, .c-lock) ::-webkit-scrollbar-thumb { border-width: 1px; }
+}
+/* Firefox has no such bar to draw: its own thin one, in the look's colour. */
+@supports not selector(::-webkit-scrollbar) {
+  html[data-console-look],
+  :is(.c-console, .c-lock) * { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 }
 
 /* ── The shell: menu on the left from 768 px, gym name on top and tabs below under it ── */
@@ -221,19 +324,32 @@
 }
 
 /* The pages, in five groups (spec Part 3 §17.10 rule 7). The list scrolls on its own, so the
-   foot under it, your name, stays on screen. */
+   foot under it (Settings, and your name) stays on screen. */
+.c-rail-box {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .c-rail-nav {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rail-card-line) transparent;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0 -6px;
-  padding: 0 6px;
+  /* The scroll bar keeps to the menu's edge. */
+  margin: 0 -14px 0 -6px;
+  padding: 0 0 0 6px;
+  scrollbar-gutter: stable;
+}
+/* Every line of the open menu is as wide as the next, whatever the scroll bar takes (14 px by mouse, 6 by touch): the
+   menu's 248 px less its border and its edges. */
+.c-rail > *,
+.c-rail-nav > * {
+  box-sizing: border-box;
+  max-width: 221px;
 }
 .c-rail-group {
   display: flex;
@@ -257,7 +373,7 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--rail-grp);
+  color: var(--part, var(--rail-grp));
 }
 .c-rail-grp-btn {
   display: flex;
@@ -269,7 +385,7 @@
   padding: 0 10px;
   box-sizing: border-box;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -303,9 +419,36 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-top: 10px;
+  padding-top: 6px;
   border-top: 1px solid var(--rail-line);
 }
+/* More of the menu below (33d-i): the names of the parts further down, on the line under the list. */
+.c-rail-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 5px 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: var(--rail-seg);
+  color: var(--rail-t1);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+.c-rail-more:hover { background: var(--rail-on); color: var(--rail-on-t); }
+.c-rail-more svg { flex: none; }
+.c-rail-more-short { display: none; }
+/* At the end of the list: the strip's room stays, empty, and the line under the list is under it. */
+.c-rail-more.c-rail-more-end { border-bottom: 1px solid var(--rail-line); border-radius: 0; background: none; }
+.c-rail-foot:has(> .c-rail-more-end) { border-top-color: transparent; }
 
 /* You: your initials, your name and role. Pressing it opens Your account, Your organisations
    and Sign out. */
@@ -319,7 +462,7 @@
   padding: 8px;
   box-sizing: border-box;
   border: 0;
-  border-radius: 12px;
+  border-radius: 16px;
   background: transparent;
   color: var(--rail-t1);
   font: inherit;
@@ -333,7 +476,6 @@
 .c-rail-me-on,
 .c-rail-me-on:hover {
   background: var(--rail-on);
-  box-shadow: inset 0 0 0 1px var(--rail-on-line);
 }
 .c-rail-me > svg {
   flex: none;
@@ -343,7 +485,7 @@
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -375,11 +517,11 @@
   padding: 0 12px;
   box-sizing: border-box;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: var(--t1);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   text-align: left;
 }
@@ -405,7 +547,7 @@
   padding: 0 10px;
   box-sizing: border-box;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: var(--rail-t2);
   font-size: 14px;
@@ -420,14 +562,13 @@
   color: var(--rail-t1);
 }
 .c-nav:disabled {
-  opacity: 0.5;
+  color: var(--dis-t);
 }
 .c-nav-on,
 .c-nav-on:hover {
-  background: var(--rail-on);
-  color: var(--rail-on-t);
+  background: var(--part-bg, var(--rail-on));
+  color: var(--part, var(--rail-on-t));
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--rail-on-line);
 }
 
 .c-switcher {
@@ -435,12 +576,19 @@
   align-items: center;
   gap: 10px;
   padding: 8px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--rail-card);
   border: 1px solid var(--rail-card-line);
   color: var(--rail-t1);
   min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  flex: none;
+  font: inherit;
+  text-align: left;
 }
+.c-switcher:hover { background: var(--rail-hover); }
+.c-switcher-arrows { flex: none; color: var(--rail-t2); }
 
 .c-switcher-text {
   display: flex;
@@ -453,7 +601,7 @@
 .c-gymicon {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--rail-gym);
   color: var(--rail-on-gym);
   display: flex;
@@ -496,7 +644,7 @@
 .c-topbar-gym .c-gymicon {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 11px;
 }
 
 .c-tabbar {
@@ -525,12 +673,11 @@
   font-weight: 500;
 }
 .c-tab-on {
-  color: var(--rail-on-t);
+  color: var(--part, var(--rail-on-t));
   font-weight: 600;
 }
 .c-tab-on .c-tab-icon {
-  background: var(--rail-on);
-  box-shadow: inset 0 0 0 1px var(--rail-on-line);
+  background: var(--part-bg, var(--rail-on));
 }
 
 @media (min-width: 768px) {
@@ -544,8 +691,8 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px 12px 12px;
+    gap: 8px;
+    padding: 12px 14px 8px 12px;
     overflow: hidden;
     background: var(--rail-bg);
     border-right: 1px solid var(--rail-line);
@@ -573,8 +720,8 @@
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
-    min-height: 64px;
-    padding: 10px 32px;
+    min-height: 56px;
+    padding: 6px 32px;
     box-sizing: border-box;
     border-bottom: 1px solid var(--line);
   }
@@ -603,7 +750,7 @@
     white-space: nowrap;
   }
 }
-.c-who-av { width: 36px; height: 36px; font-size: 14px; }
+.c-who-av { width: 36px; height: 36px; font-size: 14px; border-radius: 13px; }
 .c-who-text { display: flex; flex-direction: column; min-width: 0; }
 /* Switch person and Sign out in a phone's top bar, where there is no business yet. On a narrow phone they take the
    bar, and the page's own heading says where this is: the console's name cut to "Gym ..." would say nothing. */
@@ -620,29 +767,37 @@
 
 /* A window under 600 px tall (a phone turned sideways, a laptop zoomed in, a short screen):
    the list would show only a few lines above the foot, so the whole menu scrolls as one, and
-   you and Sign out stay at the bottom edge over it. */
+   its foot stays at the bottom edge over it. */
 @media (min-width: 768px) and (max-height: 599px) {
   .c-rail {
     overflow-y: auto;
-    gap: 2px;
+    scrollbar-gutter: stable;
+    padding-right: 0;
     padding-bottom: 0;
+    /* The foot lies over the last lines: Tab stops above it. */
+    scroll-padding-bottom: 148px;
+  }
+  .c-rail-box {
+    flex: 1 0 auto;
   }
   .c-rail-nav {
-    flex: none;
+    flex: 1 0 auto;
+    margin-right: 0;
     overflow: visible;
-    margin: 10px -6px;
   }
   .c-rail-foot {
-    display: contents;
-  }
-  .c-rail-me {
     position: sticky;
     bottom: 0;
     z-index: 1;
-    margin-top: 10px;
-    padding: 10px 0 12px 12px;
-    border-top: 1px solid var(--rail-line);
+    padding-bottom: 6px;
     background: var(--rail-bg);
+  }
+}
+
+/* A phone turned sideways: the lines have the room, and the menu still scrolls. */
+@media (min-width: 768px) and (max-height: 479px) {
+  .c-rail-more {
+    display: none;
   }
 }
 
@@ -654,14 +809,261 @@
   }
 }
 
-/* A mouse (spec §17.11): a menu line is 36 px and a group's heading 32. A touch screen, or one
-   that cannot tell, keeps 44. */
+/* A mouse (spec §17.11): a menu line is 32 px and a group's heading 26, so a big monitor shows the
+   whole menu and a laptop most of it (33d-i). A touch screen, or one that cannot tell, keeps 44. */
 @media (hover: hover) and (pointer: fine) {
   .c-nav {
-    height: 36px;
+    height: 32px;
+  }
+  .c-rail-nav,
+  .c-rail-group,
+  .c-rail-list {
+    gap: 0;
+  }
+  .c-rail-grp {
+    margin: 7px 0 0;
   }
   .c-rail-grp-btn {
+    min-height: 26px;
+  }
+  .c-rail-more {
+    min-height: 30px;
+  }
+  .c-rail .c-nav:has(> .c-setup-tag) {
     min-height: 32px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    row-gap: 2px;
+  }
+}
+
+/* The collapsed menu (33d-i): one column, everything in it centred on the same line. On a computer it is pictures, and a
+   page's name comes up beside the pointer (`RailTip`); on a tablet or by touch each name is under its picture
+   (`c-slim-named`). A thin line stands where a group's heading was. Which of the two menus shows is `slimMenu.js`'s. */
+.c-rail-tip {
+  position: fixed;
+  left: calc(var(--rail-w, 72px) + 8px);
+  z-index: 60;
+  transform: translateY(-50%);
+  /* A long business name takes a second line. */
+  width: max-content;
+  max-width: min(340px, calc(100vw - var(--rail-w, 72px) - 24px));
+  padding: 6px 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--t1);
+  color: var(--page);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+@media (min-width: 768px) {
+  .c-slim {
+    --rail-w: 72px;
+    --rail-tile: 44px;
+  }
+  .c-slim-named {
+    --rail-w: 112px;
+    --rail-tile: 100px;
+  }
+  .c-slim .c-rail {
+    width: var(--rail-w);
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0 8px;
+    scrollbar-width: none;
+  }
+  .c-slim .c-main {
+    margin-left: var(--rail-w);
+  }
+  .c-slim .c-rail-box {
+    width: 100%;
+  }
+  .c-slim .c-rail-nav {
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    scrollbar-width: none;
+  }
+  .c-slim .c-rail-group,
+  .c-slim .c-rail-list {
+    align-items: center;
+    gap: 2px;
+  }
+  .c-slim .c-rail-grp {
+    display: none;
+  }
+  .c-slim .c-rail-group::before {
+    content: '';
+    width: 24px;
+    height: 1px;
+    margin: 5px 0;
+    background: var(--rail-divide);
+  }
+  .c-slim .c-rail .c-nav {
+    position: relative;
+    justify-content: center;
+    width: var(--rail-tile);
+    padding: 0;
+  }
+  .c-slim .c-rail .c-nav > svg {
+    width: 20px;
+    height: 20px;
+  }
+  /* A name that is not shown is still read out. */
+  .c-slim:not(.c-slim-named) .c-rail .c-nav > .c-ell,
+  .c-slim:not(.c-slim-named) .c-rail .c-switcher-text,
+  .c-slim:not(.c-slim-named) .c-rail .c-rail-you {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* What waits sits on the picture's corner. */
+  .c-slim .c-rail .c-nav > .c-count {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 3px);
+    min-width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0 5px;
+    box-shadow: 0 0 0 2px var(--rail-bg);
+  }
+  .c-slim .c-rail .c-nav > .c-glow-dot,
+  .c-slim:not(.c-slim-named) .c-rail .c-nav > .c-setup-tag {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 8px);
+    width: 8px;
+    min-width: 0;
+    height: 8px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--rail-warn);
+    color: transparent;
+    box-shadow: 0 0 0 2px var(--rail-bg);
+  }
+
+  .c-slim .c-rail .c-switcher {
+    flex-direction: column;
+    gap: 3px;
+    width: 52px;
+    padding: 6px 0 3px;
+  }
+  .c-slim .c-rail-title {
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  .c-slim .c-rail-foot {
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding-top: 8px;
+  }
+  .c-slim .c-rail-more {
+    justify-content: center;
+    gap: 4px;
+    width: var(--rail-tile);
+    padding: 0;
+  }
+  .c-slim .c-rail-more-end {
+    width: 100%;
+  }
+  .c-slim .c-rail-more-names {
+    display: none;
+  }
+  .c-slim .c-rail .c-rail-me {
+    justify-content: center;
+    width: var(--rail-tile);
+    min-height: 44px;
+    padding: 0;
+  }
+  .c-slim .c-rail .c-rail-me > svg {
+    display: none;
+  }
+
+  /* With its names, on a tablet or by touch. */
+  .c-slim-named .c-rail .c-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 3px;
+    height: auto;
+    min-height: 52px;
+    padding: 6px 2px;
+    line-height: 17px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-nav > .c-ell {
+    flex: none;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .c-slim-named .c-rail .c-nav > .c-setup-tag {
+    margin: 1px 0 0;
+  }
+  .c-slim-named .c-rail .c-switcher {
+    width: var(--rail-tile);
+    padding: 8px 4px 4px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-switcher-text {
+    flex: none;
+    align-self: stretch;
+  }
+  .c-slim-named .c-rail .c-switcher-text > :first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 19px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .c-slim-named .c-rail .c-switcher-text > :nth-child(2),
+  .c-slim-named .c-rail .c-rail-you > :nth-child(2) {
+    display: none;
+  }
+  .c-slim-named .c-rail-more-short {
+    display: inline;
+  }
+  .c-slim-named .c-rail .c-rail-me {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 2px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-rail-you {
+    flex: none;
+    align-self: stretch;
+  }
+}
+/* With a mouse the pictures stand closer: 36 px, so a full-size monitor shows them all, and 40 where there is room for it. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .c-slim:not(.c-slim-named) .c-rail .c-nav {
+    height: 40px;
+    min-height: 0;
+    padding: 0;
+  }
+  .c-slim .c-rail-more {
+    min-height: 26px;
+  }
+}
+@media (min-width: 768px) and (max-height: 1039px) and (hover: hover) and (pointer: fine) {
+  .c-slim:not(.c-slim-named) .c-rail .c-nav {
+    height: 36px;
+  }
+}
+@media (min-width: 768px) and (max-height: 599px) {
+  .c-slim .c-rail {
+    padding-bottom: 0;
   }
 }
 
@@ -691,7 +1093,7 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--grp);
+  color: var(--part, var(--grp));
 }
 .c-more-list {
   padding: 0 16px;
@@ -723,10 +1125,16 @@
   width: 100%;
   max-width: 760px;
 }
+/* The top of a page is short, so what the page is for is in sight when it opens (33d-i). */
 @media (min-width: 768px) {
   .c-page {
-    gap: 24px;
-    padding: 36px 48px 48px;
+    gap: 18px;
+    padding: 18px 48px 48px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .c-page {
+    padding: 18px 32px 40px;
   }
 }
 
@@ -789,8 +1197,19 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--link);
+  /* A page's part, over its title, in the colour the menu gives it. */
+  color: var(--part, var(--link));
 }
+/* A page's title block (33d-i): the small label on its own line, then the title with its one line beside it, or under it
+   where there is no room. Only a block that holds those and nothing more. */
+.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a)) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a)) > .c-eyebrow { flex: 0 0 100%; }
+.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a)) > .c-sub { flex: 0 1 auto; min-width: 0; }
 .c-t1 { color: var(--t1); }
 .c-t2 { color: var(--t2); }
 .c-t3 { color: var(--t3); }
@@ -815,7 +1234,7 @@
 .c-card {
   background: var(--card);
   border: 1px solid var(--card-line);
-  border-radius: 18px;
+  border-radius: 22px;
   box-shadow: var(--shadow);
 }
 
@@ -833,21 +1252,21 @@
   border-top: 1px solid var(--line);
 }
 
-/* Orange means "press here": one `c-btn-p` a box at most; `c-btn-soft` is the second
-   action; `c-btn-s` is outlined. Round ends, flat colour. */
+/* Orange means "press here": one `c-btn-p` a box at most, the biggest; `c-btn-soft` is the second
+   action; `c-btn-s` is a soft grey. Round ends, flat colour, no outline. 44 px, never under 36. */
 .c-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 18px;
+  height: 44px;
+  padding: 0 20px;
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--t1);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -859,33 +1278,66 @@
   box-shadow: none;
   cursor: not-allowed;
 }
-.c-btn-p { background: var(--accent); color: var(--on-accent); }
-.c-btn-s { background: var(--card); border-color: var(--ctl-line); }
-.c-btn-soft { background: var(--soft); border-color: var(--soft-line); color: var(--soft-t); }
+.c-btn-p { height: 48px; padding: 0 24px; background: var(--accent); color: var(--on-accent); }
+.c-btn-s { background: var(--btn); }
+.c-btn-soft { background: var(--soft); color: var(--soft-t); }
+/* On a grey or a coloured box the everyday button is a shade further from it, or it is lost there. */
+:is(.c-banner, .c-callout, .c-strip, .c-inbox, .c-how, .c-setpay-setup, .c-setnames, .c-ev-people, [style*='var(--raise)']) {
+  --btn: var(--btn-in);
+  --btn-on: var(--btn-in-on);
+  /* The same for a chip and a way to pay (`--pill`), and for a card or a tick line to pick (`--well`). */
+  --pill: var(--btn-in);
+  --pill-on: var(--btn-in-on);
+  --well: var(--card);
+}
 .c-btn-danger { background: var(--bad-bg); color: var(--bad); }
 .c-btn-ghost { color: var(--t2); }
 .c-btn-lg { height: 48px; padding: 0 24px; font-size: 15px; }
-.c-btn-sm { height: 32px; padding: 0 13px; font-size: 14px; }
+/* Cancel beside a form's main button is as tall as it. */
+.c-btn-p:not(.c-btn-sm, .c-btn-xs) ~ .c-btn-s:not(.c-btn-sm, .c-btn-xs) { height: 48px; }
+.c-btn-sm { height: 40px; padding: 0 16px; font-size: 14px; }
 /* The smallest: a row of actions under one name in a list (still 44 px tall on a phone). */
-.c-btn-xs { height: 28px; padding: 0 10px; font-size: 14px; }
+.c-btn-xs { height: 36px; padding: 0 12px; font-size: 14px; }
 /* An action written as a word, with no box: a time slot's Edit and Cancel, Add time slot.
    `c-btn-link` is orange text, `c-btn-quiet` grey; still 44 px tall on a phone. */
 .c-btn-link,
 .c-btn-quiet {
   height: auto;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0;
   border: 0;
 }
 .c-btn-link { color: var(--link); }
 .c-btn-quiet { color: var(--t2); font-weight: 500; }
+/* The same, where it takes something away. */
+.c-btn-away { color: var(--bad); font-weight: 600; }
 .c-btn-link:disabled,
 .c-btn-quiet:disabled { background: transparent; }
-/* Red takes something away: outlined, kept apart from the everyday buttons and asking first.
+/* Red takes something away: a red fill, kept apart from the everyday grey and asking first.
    Solid red only inside the question that asks. */
-.c-btn-d { border-color: var(--bad-line); color: var(--bad); }
+.c-btn-d { color: var(--bad); background: var(--bad-bg); }
 .c-btn-ds { background: var(--bad); color: var(--on-bad); }
 .c-btn-w { width: 100%; }
+@media (hover: hover) and (pointer: fine) {
+  .c-btn-p:not(:disabled, [aria-disabled='true']):hover { background: var(--accent-on); }
+  .c-btn-s:not(:disabled):hover { background: var(--btn-on); }
+  .c-btn-ghost:not(:disabled):hover { background: var(--btn); color: var(--t1); }
+}
+/* A button dips a little when pressed. While it does, the room it gave up at its edge is still the button, so a press at
+   the very edge is not lost. Only what is itself pressed: a chip that holds two buttons (a role the business made, and its
+   X) would cover them both, and neither would hear the press. */
+.c-btn,
+.c-icon-btn,
+.c-chip,
+.c-bell { transition: transform 0.08s ease-out; }
+:is(button, a, label, summary):is(.c-btn:not(.c-btn-link, .c-btn-quiet), .c-icon-btn, .c-chip, .c-bell):not(:disabled, :has(:disabled)):active { transform: scale(0.97); }
+:is(button, a, label, summary):is(.c-btn:not(.c-btn-link, .c-btn-quiet), .c-icon-btn, .c-chip, .c-bell):not(:disabled, :has(:disabled)):active::after { content: ''; position: absolute; inset: -8px; }
+@media (prefers-reduced-motion: reduce) {
+  .c-btn,
+  .c-icon-btn,
+  .c-chip,
+  .c-bell { transition: none; }
+}
 
 .c-icon-btn {
   display: inline-flex;
@@ -900,47 +1352,58 @@
   background: transparent;
   color: var(--t2);
 }
+@media (hover: hover) and (pointer: fine) {
+  .c-icon-btn:not(:disabled):hover { background: var(--btn); color: var(--t1); }
+}
 
 .c-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  height: 40px;
   padding: 0 14px;
   box-sizing: border-box;
-  border: 1px solid var(--ctl-line);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: transparent;
+  background: var(--pill, var(--raise));
   color: var(--t2);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
 }
 .c-chip-on {
-  background: var(--sel);
-  border-color: var(--sel);
-  color: var(--on-sel);
+  background: var(--soft);
+  color: var(--soft-t);
   font-weight: 600;
+  box-shadow: inset 0 0 0 2px var(--choice-on);
 }
+/* A chip, a tick or an answer that cannot be pressed just now: its words turn the "off" colour, which still reads, and
+   only the tick itself fades. Never a whole line faded. */
+.c-chip:is(:disabled, :has(input:disabled)) { background: var(--dis-bg); color: var(--dis-t); cursor: default; }
+.c-mayoff:disabled { color: var(--dis-t); cursor: default; }
+:is(.c-mayoff, .c-setag-tick):disabled :is(.c-t1, .c-t2, .c-hint) { color: var(--dis-t); }
+:is(.c-mayoff, .c-setag-tick):disabled .c-check { opacity: 0.5; }
+/* Somebody who is not on the board (its row says why): the quieter colour, never faded words. */
+.c-board-hid .c-t1 { color: var(--t3); font-weight: 500; }
 /* A count inside a chip. */
 .c-n {
   font-variant-numeric: tabular-nums;
-  opacity: 0.72;
 }
 
-/* Colour always has a meaning, and always comes with a word. */
+/* A status: a coloured pill with a dot, and always its word (StatusPill). Colour is never the only thing that says it. */
 .c-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px;
   box-sizing: border-box;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1;
   font-weight: 600;
   white-space: nowrap;
+  max-width: 100%;
 }
 .c-tag-good { background: var(--good-bg); color: var(--good); }
 .c-tag-warn { background: var(--warn-bg); color: var(--warn); }
@@ -948,12 +1411,22 @@
 .c-tag-plain { background: var(--raise); color: var(--t2); }
 .c-tag-soft { background: var(--soft); color: var(--soft-t); }
 .c-tag-info { background: var(--info-bg); color: var(--info); }
-.c-tag-line { border: 1px solid var(--ctl-line); color: var(--t2); }
+.c-tag-violet { background: var(--violet-bg); color: var(--violet); }
+.c-tag-line { background: var(--raise); color: var(--t2); }
+:is(.c-tag-good, .c-tag-warn, .c-tag-bad, .c-tag-info, .c-tag-violet):not(:has(svg))::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.c-tag > .c-ell { min-width: 0; line-height: 20px; }
 
 /* A time or small fact in a grey box. */
 .c-tc {
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--raise);
   color: var(--t2);
   font-size: 14px;
@@ -992,11 +1465,11 @@
 .c-input,
 .c-sel {
   width: 100%;
-  height: 44px;
-  padding: 0 14px;
+  height: 48px;
+  padding: 0 16px;
   box-sizing: border-box;
-  border: 1px solid var(--input-line);
-  border-radius: 12px;
+  border: 1.5px solid var(--input-line);
+  border-radius: 14px;
   background: var(--input);
   color: var(--t1);
   font-size: 15px;
@@ -1024,10 +1497,10 @@
 .c-opt[aria-selected="true"] { background: var(--soft); color: var(--soft-t); font-weight: 600; }
 .c-area {
   width: 100%;
-  padding: 10px 14px;
+  padding: 11px 16px;
   box-sizing: border-box;
-  border: 1px solid var(--input-line);
-  border-radius: 12px;
+  border: 1.5px solid var(--input-line);
+  border-radius: 14px;
   background: var(--input);
   color: var(--t1);
   font-size: 15px;
@@ -1046,25 +1519,153 @@
 }
 .c-search .c-input {
   padding-left: 42px;
+  height: 44px;
 }
 
 .c-check {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   box-sizing: border-box;
-  border: 1.5px solid var(--input-line);
-  border-radius: 6px;
+  border: 2px solid var(--input-line);
+  border-radius: 8px;
   background: var(--input);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(button, label):not(:disabled):hover > .c-check:not(.c-check-on) { border-color: var(--accent); }
 }
 .c-check-on {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
 }
+
+/* The browser's own box or dot under a control the console draws: there for the keys and a screen reader. */
+.c-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A tick box as a whole line to press. */
+.c-tickline {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--inner-line);
+  border-radius: 14px;
+  background: var(--well, var(--inner));
+  color: var(--t1);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.c-tickline-on { background: var(--soft); border-color: var(--soft); }
+.c-tickline-words { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+/* One of two or more to pick, as cards; the chosen one is outlined. */
+.c-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; min-width: 0; }
+.c-cards-stack { grid-template-columns: minmax(0, 1fr); }
+.c-cards-two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.c-pickcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 48px;
+  min-width: 0;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--choice-line);
+  border-radius: 16px;
+  background: var(--well, var(--inner));
+  color: var(--t1);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.c-pickcard-on { border-color: var(--choice-on); background: var(--soft); }
+.c-pickchip { position: relative; cursor: pointer; }
+.c-tickline:has(:disabled),
+.c-pickcard:has(:disabled),
+.c-pickchip:has(:disabled) { background: var(--dis-bg); color: var(--dis-t); cursor: default; }
+.c-tickline:has(:focus-visible),
+.c-pickcard:has(:focus-visible),
+.c-pickchip:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .c-pickcard:not(.c-pickcard-on, :has(:disabled)):hover { border-color: var(--input-line); }
+}
+/* Pick one from a list: the field, and the list over the page, each line full size and the chosen one ticked. */
+.c-picklist { position: relative; min-width: 0; }
+.c-picklist-list {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.c-picklist-up { top: auto; bottom: calc(100% + 8px); }
+.c-pickline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.c-pickline-at { background: var(--raise); }
+.c-pickline[aria-disabled='true'] { color: var(--dis-t); cursor: default; }
+/* The words over a group of its lines ("No longer on staff"), told apart from them by colour. */
+.c-pickgroup { padding: 12px 14px 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--link); }
+/* A tick alone in its row, its keys' ring round the square. */
+.c-tickbox { position: relative; cursor: pointer; }
+.c-tickbox:has(:disabled) { cursor: default; }
+.c-tickbox:has(:disabled) .c-check { background: var(--dis-bg); color: var(--dis-t); border-color: transparent; }
+.c-tickbox:has(:focus-visible) .c-check { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The time: a field that says it, and the numbers to press under it, all of them in sight with no list to scroll. */
+.c-timepick { display: block; width: 168px; max-width: 100%; }
+.c-clock-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.c-clock-grid .c-clock-n { height: 44px; min-width: 0; padding: 0; justify-content: center; font-size: 15px; }
+.c-clock-grid .c-clock-end { grid-column: 1 / -1; }
+/* The time zones found, scrolling inside their box under the search. */
+.c-zone-list { min-height: 0; max-height: 308px; overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; }
+/* A counted number: a minus and a plus beside it, and the number still typed. */
+.c-count-in { display: inline-flex; align-items: center; gap: 10px; }
+.c-count-in .c-input { width: 84px; padding: 0 8px; text-align: center; font-size: 18px; font-weight: 600; }
+.c-count-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--t1);
+}
+.c-count-btn:is(:disabled, [aria-disabled='true']) { background: var(--dis-bg); color: var(--dis-t); cursor: default; }
 
 .c-switch {
   position: relative;
@@ -1103,9 +1704,9 @@
   padding: 4px;
   box-sizing: border-box;
   overflow-x: auto;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--card);
+  background: var(--seg);
 }
 .c-utab {
   height: 44px;
@@ -1124,12 +1725,12 @@
   white-space: nowrap;
 }
 .c-utab-on {
-  background: var(--raise);
+  background: var(--seg-on);
   color: var(--t1);
 }
 @media (hover: hover) and (pointer: fine) {
   .c-utab {
-    height: 34px;
+    height: 36px;
   }
 }
 
@@ -1173,7 +1774,9 @@
   .c-member-grid {
     /* The third look's four columns (board `Members`, V3a-i): Name, Membership with when it
        renews or ends under it, Status with the payment, App. */
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 20px;
+    /* Status is wide enough for its two pills side by side ("Active", "Overdue"), so a person is
+       two lines high, not three (33d-ii). */
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 1.25fr) minmax(0, 0.9fr) 20px;
     grid-template-areas: "who type status app go";
     column-gap: 16px;
     row-gap: 4px;
@@ -1188,6 +1791,48 @@
   .c-member-table > * {
     min-width: 700px;
   }
+}
+
+/* The App word at the end of a phone row's own line, a step from the words before it. */
+.c-member-app { display: inline-flex; vertical-align: middle; margin-left: 6px; max-width: 100%; }
+
+/* The quick filters: on a phone one line that slides sideways to the edges of the screen, in
+   place of three lines of chips; from 768 px they wrap as they did (33d-ii). */
+.c-quick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.c-quick > * { flex: none; }
+@media (min-width: 768px) {
+  .c-quick { flex-wrap: wrap; }
+}
+@media (max-width: 767px) {
+  .c-quick {
+    flex: 1 0 calc(100% + 32px);
+    max-width: calc(100% + 32px);
+    margin: 0 -16px;
+    padding: 3px 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .c-quick::-webkit-scrollbar { display: none; }
+}
+
+/* "Showing 100 of 183" and Load more, in the middle under a long list. */
+.c-loadmore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 20px;
+}
+.c-loadmore .c-btn { min-width: 220px; }
+@media (max-width: 767px) {
+  .c-loadmore { flex-direction: column; }
+  .c-loadmore .c-btn { width: 100%; }
 }
 
 /* Selecting people (§18.5): a tick box's cell, 44 px square so a thumb finds it, on each
@@ -1314,9 +1959,9 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--card-line);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--card);
+  background: var(--btn);
   color: var(--t1);
   box-shadow: var(--shadow);
 }
@@ -1357,9 +2002,36 @@
   display: flex;
   gap: 12px;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--warn-bg);
   color: var(--t1);
+}
+
+/* The notices over a list, in one box (33e): the first, and at its end the button for the rest, which scroll inside the
+   box, so however many there are the list stays in the window. */
+.c-signs { display: flex; align-items: flex-start; border-radius: 16px; background: var(--warn-bg); color: var(--t1); }
+.c-signs-rows { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.c-signs-all { max-height: min(45vh, 360px); overflow-y: auto; }
+.c-signs-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
+.c-signs-fold { flex: none; justify-content: flex-end; min-width: 190px; min-height: 0; padding: 9px 16px; }
+/* A notice, in one line where it fits (33d-i): what it is and its button, then why. */
+.c-sign { display: flex; align-items: baseline; gap: 12px; padding: 9px 16px; }
+.c-sign-words { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
+.c-sign-words .c-btn-link { min-height: 0; }
+@media (pointer: coarse), (max-width: 767px) {
+  .c-sign-words .c-btn-link,
+  .c-sign-words .c-lk { display: inline-flex; align-items: center; min-height: 44px; }
+  .c-signs-fold { min-height: 44px; }
+}
+/* On a phone what it is takes the line, with its button at the end of it. */
+@media (max-width: 767px) {
+  .c-signs { flex-direction: column; }
+  .c-signs-rows { width: 100%; }
+  .c-signs-fold { justify-content: flex-start; padding: 0 14px 0 34px; }
+  .c-sign { padding: 4px 14px 10px; }
+  .c-sign-words > :first-child { flex: 1 1 100%; flex-wrap: nowrap; }
+  .c-sign-words > :first-child > :first-child { flex: 1; min-width: 0; }
+  .c-sign-words > :first-child > :nth-child(2) { flex: none; }
 }
 
 /* Review needed (5b-v-d-iv): an amber dot while anybody is left to review, on Members in the
@@ -1395,30 +2067,36 @@
   right: 8px;
 }
 
-/* The banner above every page (Part 3 §4.2): a problem, a deadline or a wall, news. A rounded
-   box at the top of the page (the board `Banners`, V5-c): its picture in the tone's colour, its
-   words in the darkest grey, Open Plan and Dismiss at its end; on a phone the buttons go under
-   the words. */
-.c-banner-at { padding: 12px 16px 0; }
+/* The banner above every page (Part 3 §4.2): a problem, a deadline or a wall, news. One slim
+   line at the top of the page (33d-i): its picture in the tone's colour, its words in the darkest
+   grey, Open Plan and Dismiss at its end. On a phone it has no picture, so its words have the
+   width, and the buttons stay beside them until a very narrow screen puts them under. */
+.c-banner-at { padding: 8px 16px 0; }
 .c-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  padding: 12px 16px;
+  gap: 4px 12px;
+  min-height: 40px;
+  padding: 3px 5px 3px 14px;
+  box-sizing: border-box;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
 }
-.c-banner-ic { flex: none; width: 20px; height: 20px; }
-.c-banner-text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
-.c-banner-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.c-banner-danger { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-line); }
+.c-banner-ic { display: none; flex: none; width: 18px; height: 18px; }
+.c-banner-text { flex: 1 1 150px; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
+.c-banner-text:last-child { padding-right: 8px; }
+.c-banner-acts { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.c-banner .c-btn { height: 36px; padding: 0 14px; }
+.c-banner .c-icon-btn { width: 36px; height: 36px; }
+.c-banner-danger { background: var(--bad-bg); color: var(--bad); }
 .c-banner-warn { background: var(--warn-bg); color: var(--warn); }
 .c-banner-info { background: var(--raise); color: var(--t2); }
 @media (min-width: 768px) {
-  .c-banner-at { padding: 16px 32px 0; }
-  .c-banner { padding: 12px 18px; }
+  .c-banner-at { padding: 8px 32px 0; }
+  .c-banner-ic { display: block; }
 }
+.c-banner-at + .c-banner-at { padding-top: 4px; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-banner .c-btn { height: auto; min-height: 44px; }
   .c-banner .c-icon-btn { width: 44px; height: 44px; }
@@ -1430,7 +2108,7 @@
 .c-plan-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 /* Your website's memberships (Q4): each in a box of its own, its Online payment switch in plain sight. */
 .c-sale-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.c-sale-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--ctl-line); min-width: 0; }
+.c-sale-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--inner-line); min-width: 0; background: var(--inner); }
 .c-sale-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .c-plan-row {
   display: flex;
@@ -1439,12 +2117,13 @@
   justify-content: space-between;
   gap: 10px 16px;
   padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--ctl-line);
+  border-radius: 16px;
+  border: 1px solid var(--inner-line);
   min-width: 0;
+  background: var(--inner);
 }
 .c-plan-row-own { background: var(--raise); }
-.c-plan-row-on { border-color: var(--accent); background: var(--soft); }
+.c-plan-row-on { border-color: var(--choice-on); background: var(--soft); box-shadow: inset 0 0 0 1px var(--choice-on); }
 .c-plan-row-words { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .c-plan-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; flex: 0 1 auto; max-width: 100%; }
 /* Why a payment for this size didn't go through, under its own button (4b-ii). */
@@ -1464,9 +2143,16 @@
    own colour, so nothing behind it can be read; its parts split by a line; its two ways out pinned
    at the foot. */
 .c-scrim.c-scrim-shut { background: var(--page); opacity: 0.96; }
+/* On a computer the box is wide and its sizes stand two beside each other, so all of them are in sight (33d-i). */
+@media (min-width: 768px) {
+  .c-ask.c-plan-gate { width: min(880px, calc(100vw - 48px)); max-width: none; gap: 14px; }
+  .c-plan-gate .c-plan-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c-plan-gate .c-plan-row { padding: 10px 12px 10px 16px; }
+}
 .c-plan-gate-part { padding-top: 16px; border-top: 1px solid var(--line); }
 .c-plan-gate-part:empty { display: none; }
-.c-plan-gate-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.c-plan-gate-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.c-plan-gate-more { display: flex; flex: 1 1 100%; align-items: center; justify-content: center; gap: 6px; margin: 0; padding-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--link); }
 @media (pointer: coarse), (max-width: 767px) {
   .c-plan-gate-foot .c-btn { min-height: 44px; }
 }
@@ -1475,7 +2161,7 @@
 .c-btn-w { height: auto; min-height: 44px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: center; }
 .c-btn-lg.c-btn-w { min-height: 48px; }
 /* A button sized to its words that wraps them rather than run past a narrow screen (a section's long title; Q10). */
-.c-btn-wrap { height: auto; min-height: 32px; max-width: 100%; padding-top: 6px; padding-bottom: 6px; white-space: normal; text-align: left; }
+.c-btn-wrap { height: auto; min-height: 36px; max-width: 100%; padding-top: 6px; padding-bottom: 6px; white-space: normal; text-align: left; }
 /* Change size, a size chosen: what it costs and its Confirm and Back, together in the pinned foot. */
 .c-plan-foot { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 /* A box in the middle with nothing to put at its foot (a list of sizes before one is chosen). */
@@ -1493,43 +2179,14 @@
   }
 }
 
-/* Light · Dark · Auto, in the menu (`c-seg`) and on More (`c-seg2`). */
-.c-seg {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--rail-card);
-  border: 1px solid var(--rail-card-line);
-}
-.c-seg button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--rail-t3);
-  font-size: 14px;
-  font-weight: 500;
-}
-.c-seg button[aria-checked='true'] {
-  background: var(--rail-seg);
-  color: var(--rail-t1);
-  font-weight: 600;
-}
+/* Two or three to pick from in one row: Light · Dark · Auto under your name and on More, a website's look. */
 .c-seg2 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  border: 1px solid var(--ctl-line);
-  background: var(--card);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--seg);
 }
 .c-seg2 button {
   display: flex;
@@ -1539,17 +2196,20 @@
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 12px;
   background: transparent;
   color: var(--t2);
   font-size: 14px;
   font-weight: 500;
 }
 .c-seg2 button[aria-checked='true'] {
-  background: var(--sel);
-  color: var(--on-sel);
+  background: var(--seg-on);
+  color: var(--t1);
   font-weight: 600;
 }
+/* The look, under your name: its name, then the three. */
+.c-look { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.c-menu-list + .c-look { padding-top: 16px; border-top: 1px solid var(--line); }
 
 /* The console's leaderboard (19a-iii): a row is place, name, the week's circles, the number
    and what members see; on a phone the circles go and the tag sits under the name. */
@@ -1604,10 +2264,11 @@
   gap: 10px;
   min-width: 0;
   padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
+  border-radius: 16px;
+  border: 1px solid var(--inner-line);
+  background: var(--inner);
 }
-.c-podium-1 { border-color: #E0A800; background: color-mix(in srgb, #E0A800 9%, transparent); }
+.c-podium-1 { border-color: transparent; background: color-mix(in srgb, #E0A800 16%, transparent); }
 .c-avatar {
   display: inline-flex;
   align-items: center;
@@ -1615,11 +2276,52 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: 16px;
   background: var(--soft);
   color: var(--soft-t);
   font-size: 16px;
   font-weight: 700;
+}
+
+/* A person's initials sit on one soft colour that is always theirs (personTone.js works it out from their name). */
+.c-tone-blue { background: var(--info-bg); color: var(--info); }
+.c-tone-green { background: var(--good-bg); color: var(--good); }
+.c-tone-violet { background: var(--violet-bg); color: var(--violet); }
+.c-tone-pink { background: var(--pink-bg); color: var(--pink); }
+.c-tone-amber { background: var(--warn-bg); color: var(--warn); }
+.c-tone-orange { background: var(--soft); color: var(--soft-t); }
+
+/* A picture in the page's own part colour: More's lines, and an empty page. */
+.c-part-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 13px;
+  background: var(--part-bg, var(--soft));
+  color: var(--part, var(--soft-t));
+}
+/* A page with nothing on it yet: a picture, one plain line, and the button that starts it. */
+.c-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-width: 0; }
+.c-empty-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 22px;
+  background: var(--part-bg, var(--soft));
+  color: var(--part, var(--soft-t));
+}
+.c-empty-words { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.c-empty-t { margin: 0; font-size: 17px; line-height: 24px; font-weight: 650; letter-spacing: -0.012em; color: var(--t1); }
+
+/* A line of a list that opens something: softly lit under the mouse, with round ends. */
+@media (hover: hover) and (pointer: fine) {
+  .c-lit { position: relative; isolation: isolate; }
+  .c-lit::before { content: ''; position: absolute; inset: 3px 6px; z-index: -1; border-radius: 16px; background: transparent; }
+  .c-lit:hover::before { background: var(--raise); }
 }
 
 /* ── A receipt (18g-i) ── */
@@ -1628,8 +2330,8 @@
    at the end of each. */
 .c-receipt {
   background: var(--raise);
-  border: 1px solid var(--raise-line);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
   padding: 16px;
   color: var(--t1);
   max-width: 420px;
@@ -1720,7 +2422,7 @@
   right: 0;
   bottom: 0;
   max-height: calc(100dvh - 48px);
-  border-radius: 22px 22px 0 0;
+  border-radius: 24px 24px 0 0;
   padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 .c-grab {
@@ -1737,7 +2439,7 @@
     right: auto;
     bottom: auto;
     width: min(380px, calc(100vw - 32px));
-    border-radius: 20px;
+    border-radius: 22px;
     padding-bottom: 20px;
   }
   .c-pop .c-grab { display: none; }
@@ -1789,6 +2491,8 @@
 }
 /* A panel with nothing to save and no buttons at its foot (a person opened from In the app). */
 .c-panel-f:empty { display: none; }
+/* Wraps beside the buttons, never under them, where it would lift them away from the finger (33d-ii). */
+.c-panel-note { flex: 1 1 130px; min-width: 0; }
 @media (min-width: 768px) {
   .c-panel { width: min(600px, 100%); border-left: 1px solid var(--raise-line); }
   .c-panel-h { padding: 28px 28px 4px; }
@@ -1819,7 +2523,7 @@
   overscroll-behavior: contain;
   padding: 20px 16px;
   padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  border-radius: 22px 22px 0 0;
+  border-radius: 24px 24px 0 0;
   border: 1px solid var(--raise-line);
   background: var(--sheet);
   color: var(--t1);
@@ -1841,7 +2545,7 @@
     max-height: calc(100dvh - 32px);
     transform: translate(-50%, -50%);
     padding: 28px;
-    border-radius: 20px;
+    border-radius: 24px;
   }
   .c-ask .c-grab { display: none; }
   .c-ask-a { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
@@ -1913,7 +2617,7 @@
 /* A question box a page draws (cancel, freeze, refund, void, waive): a raised box under what was
    pressed, or, inside the middle box (V2b-ii), the sheet itself, its question the box's title and
    its last row of buttons the box's foot. */
-.c-inbox { border-radius: 14px; padding: 12px; background: var(--raise); overflow-wrap: break-word; }
+.c-inbox { border-radius: 18px; padding: 16px; background: var(--raise); overflow-wrap: break-word; }
 .c-inbox-a { display: flex; flex-wrap: wrap; gap: 8px; }
 .c-ask .c-inbox { border-radius: 0; padding: 0; background: none; }
 .c-ask .c-inbox-t { font-size: 17px; line-height: 22px; font-weight: 650; letter-spacing: -0.012em; }
@@ -1921,7 +2625,7 @@
 .c-ask .c-inbox-a .c-btn { width: 100%; height: auto; min-height: 44px; white-space: normal; }
 @media (min-width: 768px) {
   .c-ask .c-inbox-a { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
-  .c-ask .c-inbox-a .c-btn { width: auto; min-height: 40px; }
+  .c-ask .c-inbox-a .c-btn { width: auto; min-height: 44px; }
 }
 /* A receipt with something to add under it (its address, a tax number) is longer than a laptop's window: Print and Close
    stay at the box's foot, side by side on a phone too. */
@@ -1947,11 +2651,70 @@
   .c-person .c-inbox-a .c-btn { width: 100%; height: auto; min-height: 44px; white-space: normal; }
   /* Scrolled to (by the keys or the page), a box's button and field stop above the 64 px menu at the foot. */
   .c-person .c-inbox .c-btn,
-  .c-person .c-inbox input,
-  .c-person .c-inbox select { scroll-margin-bottom: 80px; }
+  .c-person .c-inbox .c-sel,
+  .c-person .c-inbox input { scroll-margin-bottom: 80px; }
+  /* The browser's own box is at the top of its chip, its card or its tick line. */
+  .c-person .c-inbox .c-unseen { scroll-margin-bottom: 160px; }
 }
 /* A search field with its magnifier inside, at its left (Merge duplicate's search). */
 .c-input.c-input-icon { padding-left: 36px; }
+
+/* 5. The whole window, handed to a member to sign (33e): only the paper and its buttons. The console behind it is
+   hidden whole, so nothing staff wrote can be read, found or reached on the screen in their hands. */
+[data-signing] > :not(.c-handed) { visibility: hidden !important; }
+.c-handed {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--page);
+  color: var(--t1);
+}
+.c-handed-b,
+.c-handed-f {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: max(16px, calc((100% - 760px) / 2));
+}
+.c-handed-b { flex: 1 0 auto; display: flex; flex-direction: column; gap: 16px; padding-block: 24px; }
+.c-handed-t { outline: none; overflow-wrap: anywhere; }
+.c-handed-paper {
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--card);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.c-handed-f {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--page);
+}
+/* A long choice of who signs takes two lines on a narrow phone, never the page past its edge. */
+.c-handed .c-chip { max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; white-space: normal; text-align: start; }
+/* Done stands at the other end from Sign: a second press where Sign was does not open the console to the member. */
+.c-handed-done { margin-left: auto; }
+/* Given the keys by the page, never by Tab: no ring round a line nobody can press. */
+.c-back-to:focus { outline: none; }
+/* "Still there?" on a shared computer asks over everything, the page to sign included. */
+.c-lock .c-scrim,
+.c-lock .c-ask { z-index: 80; }
+/* What has the keys is never under the pinned buttons. */
+.c-handed-b :is(input, button) { scroll-margin-bottom: 160px; }
+@media (min-width: 768px) {
+  .c-handed-b { padding-block: 40px 32px; gap: 20px; }
+  .c-handed-paper { padding: 28px 32px; }
+}
 
 /* 4. A page of its own: a big setup in numbered parts, and a summary that fills in beside
    them on a wide screen, under them otherwise. */
@@ -1973,8 +2736,7 @@
   border-radius: 999px;
   background: var(--soft);
   color: var(--soft-t);
-  box-shadow: inset 0 0 0 1px var(--soft-line);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 .c-sum { margin: 0; display: flex; flex-direction: column; gap: 14px; }
@@ -2023,9 +2785,9 @@
   min-height: 44px;
   padding: 0 14px;
   box-sizing: border-box;
-  border: 1px solid var(--ctl-line);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: transparent;
+  background: var(--raise);
   color: var(--t2);
   font-size: 14px;
   font-weight: 550;
@@ -2034,12 +2796,12 @@
 }
 .c-snav svg { width: 18px; height: 18px; flex: none; color: var(--t3); }
 .c-snav [aria-current='true'] {
-  background: var(--sel);
-  border-color: var(--sel);
-  color: var(--on-sel);
+  background: var(--soft);
+  color: var(--soft-t);
   font-weight: 650;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-.c-snav [aria-current='true'] svg { color: var(--on-sel); }
+.c-snav [aria-current='true'] svg { color: var(--soft-t); }
 @media (min-width: 1024px) {
   .c-side { grid-template-columns: 232px minmax(0, 1fr); gap: 40px; }
   .c-snav-wrap { position: sticky; top: 24px; display: flex; flex-direction: column; }
@@ -2060,17 +2822,18 @@
     min-height: 40px;
     padding: 0 12px;
     border: 0;
-    border-radius: 10px;
-    font-size: 14.5px;
+    border-radius: 14px;
+    font-size: 15px;
     text-align: left;
     white-space: normal;
+    background: transparent;
   }
   .c-snav [aria-current='true'] {
-    background: var(--raise);
-    color: var(--t1);
-    box-shadow: inset 3px 0 0 var(--accent);
+    background: var(--soft);
+    color: var(--soft-t);
+    box-shadow: none;
   }
-  .c-snav [aria-current='true'] svg { color: var(--accent); }
+  .c-snav [aria-current='true'] svg { color: var(--soft-t); }
 }
 @media (pointer: coarse) {
   .c-snav a,
@@ -2101,7 +2864,7 @@
 /* A folded group's heading carries the count of the page inside it, beside the name. */
 .c-rail-grp-name .c-count { margin-left: 0; }
 /* Payments overview's Set up (V1-f), where a count would sit. */
-.c-setup-tag { margin-left: auto; flex: none; height: 20px; padding: 0 8px; font-size: 12px; }
+.c-setup-tag { margin-left: auto; flex: none; height: 22px; padding: 0 8px; font-size: 12px; gap: 6px; }
 .c-rail-grp-name .c-setup-tag { margin-left: 0; }
 /* In the menu the name stays whole: Set up takes a line of its own under it. */
 .c-nav:has(> .c-setup-tag) {
@@ -2129,8 +2892,8 @@
   width: 44px;
   height: 44px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card);
+  border: 1px solid transparent;
+  background: var(--btn);
   color: var(--t2);
   display: inline-flex;
   align-items: center;
@@ -2139,7 +2902,7 @@
 }
 .c-bell:hover { color: var(--t1); }
 .c-bell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.c-topbar .c-bell { border-color: var(--rail-line); background: transparent; color: var(--rail-t2); }
+.c-topbar .c-bell { background: transparent; color: var(--rail-t2); }
 .c-bell-pip {
   position: absolute;
   top: -4px;
@@ -2170,9 +2933,9 @@
   margin-right: auto;
   padding: 0 8px 0 14px;
   box-sizing: border-box;
-  border: 1px solid var(--line);
+  border: 1.5px solid transparent;
   border-radius: 999px;
-  background: var(--input);
+  background: var(--card);
   color: var(--t3);
 }
 .c-findbar:hover { border-color: var(--raise-line); }
@@ -2192,15 +2955,18 @@
   font-size: 14px;
 }
 .c-findbar-input::placeholder { color: var(--t3); }
+/* A hint longer than its box ends in "…", never in the middle of what it says. */
+.c-console input:placeholder-shown { text-overflow: ellipsis; }
 .c-findbar-keys {
   flex: none;
   padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 0;
+  border-radius: 8px;
   font: inherit;
   font-size: 12px;
   line-height: 16px;
   color: var(--t3);
+  background: var(--raise);
 }
 .c-findbar-close {
   flex: none;
@@ -2233,7 +2999,7 @@
   box-sizing: border-box;
   background: var(--sheet);
   border: 1px solid var(--raise-line);
-  border-radius: 18px;
+  border-radius: 22px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 /* The phone: the box fills the top bar; the results fill the screen under it, over the tabs. */
@@ -2275,7 +3041,7 @@
   min-height: 44px;
   padding: 6px 12px;
   box-sizing: border-box;
-  border-radius: 10px;
+  border-radius: 14px;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -2288,9 +3054,10 @@
   min-width: 0;
 }
 .c-find-av {
-  width: 32px;
-  height: 32px;
-  font-size: 12px;
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+  border-radius: 13px;
 }
 .c-find-text {
   display: flex;
@@ -2383,6 +3150,7 @@
   justify-content: space-between;
   gap: 16px;
 }
+.c-pay-head > :first-child { flex: 1 1 320px; }
 .c-pay-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2399,14 +3167,14 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
 }
 .c-pay-ic-l {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 .c-pay-ic-good { background: var(--good-bg); color: var(--good); }
 .c-pay-ic-warn { background: var(--warn-bg); color: var(--warn); }
@@ -2455,7 +3223,6 @@
   flex-direction: column;
   gap: 20px;
   padding: 20px;
-  border-color: var(--soft-line);
 }
 .c-pay-steps {
   display: grid;
@@ -2470,10 +3237,10 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--raise);
 }
-.c-pay-step-on { box-shadow: inset 0 0 0 1px var(--soft-line); }
+.c-pay-step-on { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (max-width: 1439px) {
   .c-pay-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -2503,6 +3270,8 @@
   justify-content: space-between;
   gap: 16px;
 }
+/* The greeting keeps its room beside Check in; the business's line goes under it where there is none. */
+.c-ov-head > :first-child { flex: 1 1 320px; }
 .c-ov-start {
   display: flex;
   flex-wrap: wrap;
@@ -2651,7 +3420,7 @@ button.c-ov-money-who {
   gap: 6px;
   margin-top: 6px;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--raise);
 }
 .c-ov-money-ask-bad { background: var(--bad-bg); }
@@ -2665,7 +3434,6 @@ button.c-ov-money-who {
 }
 .c-ov-ok { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--good); }
 .c-ov-warn-t { color: var(--warn); }
-.c-ov-plan { border-color: var(--soft-line); }
 /* The members bar: grey while there is room, the orange once it is nearly full. */
 .c-bar-fill-plain { background: var(--t3); }
 .c-ov-plan-acts {
@@ -2688,7 +3456,7 @@ button.c-ov-money-who {
 .c-ov-money .c-btn,
 .c-ov-plan .c-btn {
   height: auto;
-  min-height: 40px;
+  min-height: 44px;
   padding-top: 8px;
   padding-bottom: 8px;
   white-space: normal;
@@ -2796,18 +3564,17 @@ button.c-ov-money-who {
 .c-ov-val-best { color: var(--soft-t); }
 .c-ov-axis { padding-top: 8px; }
 .c-ov-axis > span { overflow-wrap: anywhere; }
-.c-ov-ask { border-color: var(--soft-line); }
 .c-ov-cheer {
   display: inline-grid;
   place-items: center;
   min-width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--soft);
   font-size: 16px;
   line-height: 1;
 }
-.c-ov-cheer-on { box-shadow: inset 0 0 0 1px var(--soft-line); background: var(--raise); }
+.c-ov-cheer-on { box-shadow: inset 0 0 0 2px var(--accent); background: var(--raise); }
 .c-ov-cheer-box {
   position: absolute;
   right: 0;
@@ -2821,7 +3588,7 @@ button.c-ov-money-who {
   max-width: min(320px, calc(100vw - 48px));
   margin-top: 6px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 18px;
   border: 1px solid var(--raise-line);
   background: var(--sheet);
   box-shadow: var(--pop);
@@ -2864,9 +3631,9 @@ button.c-ov-money-who {
 
 /* ── A member's page (V2a; spec Part 3 §17.11, the Person board) ──
    A page of its own beside the menu: the way back, the head with the name, its buttons and the
-   next step, then three columns (who they are · what they have · who pays and their card) where
-   the page is wide enough, two below that, one on a phone. Measured on the page's own width, so a
-   folding phone opened, a tablet and a laptop zoomed in each get what fits. */
+   next step, then two columns (33e): who they are and who pays, beside what they have, which is the
+   long one and takes the room; one on a phone. Measured on the page's own width, so a folding phone
+   opened, a tablet and a laptop zoomed in each get what fits. */
 .c-person {
   padding: 16px 16px 32px;
 }
@@ -2904,9 +3671,10 @@ button.c-ov-money-who {
 }
 /* Initials beside a name in a list (Members, V3a-i). */
 .c-avatar-sm {
-  width: 34px;
-  height: 34px;
-  font-size: 12px;
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+  border-radius: 14px;
 }
 /* Initials drawn only from 768 px: on a phone the name has the room. Two classes, so it wins over
    .c-avatar's own display, which the stylesheet sets after Tailwind's .hidden. */
@@ -2929,6 +3697,7 @@ button.c-ov-money-who {
   width: 64px;
   height: 64px;
   font-size: 22px;
+  border-radius: 20px;
 }
 .c-person-cols {
   display: grid;
@@ -2948,18 +3717,13 @@ button.c-ov-money-who {
 .c-person-pays { grid-area: pays; }
 @container (min-width: 700px) {
   .c-person-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-rows: auto 1fr;
     grid-template-areas: 'who have' 'pays have';
   }
 }
-/* The board's columns: who they are and who pays at 300 px, what they have in the rest. */
 @container (min-width: 960px) {
-  .c-person-cols {
-    grid-template-columns: 300px minmax(0, 1fr) 300px;
-    grid-template-rows: auto;
-    grid-template-areas: 'who have pays';
-  }
+  .c-person-cols { grid-template-columns: 360px minmax(0, 1fr); }
 }
 /* A box drawn inside a column has the column's width, never more. */
 .c-person-col > * { min-width: 0; }
@@ -2971,7 +3735,7 @@ button.c-ov-money-who {
   align-items: center;
   gap: 12px 16px;
   padding: 14px 18px;
-  border-radius: 16px;
+  border-radius: 18px;
   color: var(--t1);
 }
 .c-strip-warn { background: var(--warn-bg); }
@@ -2990,6 +3754,49 @@ button.c-ov-money-who {
 .c-strip-good .c-strip-detail { color: var(--good); }
 .c-strip-plain .c-strip-detail { color: var(--t2); }
 .c-strip-good .c-strip-title { color: var(--good); }
+/* Record payment pressed in the strip opens under it (33e), and the strip's own button waits while it is open. */
+.c-strip-box:empty { display: none; }
+.c-strip:has(+ .c-strip-box > [data-open]) > .c-btn { display: none; }
+.c-paying { display: flex; flex-direction: column; gap: 10px; }
+/* Its buttons stay in sight, over a phone's tabs too, however tall the form is. */
+.c-paying .c-inbox-a { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px -16px; padding: 12px 16px 16px; border-radius: 0 0 18px 18px; background: var(--raise); }
+@media (max-width: 767px) {
+  .c-paying .c-inbox-a { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+}
+/* A phone number on one line, a space drawn between its groups: copied, it is the number as it is kept. */
+.c-phone { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-phone > span + span { margin-left: 0.3em; }
+/* A membership's name, the first thing seen of it (Kd, 2026-12-30): large and orange beside its badge, with nothing
+   drawn behind it. One that is over keeps the size and is not orange. The name over its bills is orange too. */
+.c-held-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.c-held-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.c-held-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--grp);
+  overflow-wrap: anywhere;
+}
+.c-held-top-over .c-held-mark { background: var(--raise); color: var(--t2); }
+.c-held-top-over .c-held-name { color: var(--t1); }
+.c-held-whose { color: var(--grp); }
 /* A membership's price, dates and payment (V2a-ii): side by side where they fit, each at least
    160 px, one under another in a narrow column or on a phone. */
 .c-held-facts {
@@ -3006,7 +3813,7 @@ button.c-ov-money-who {
   gap: 2px;
   min-width: 0;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--raise);
   overflow-wrap: anywhere;
 }
@@ -3018,6 +3825,51 @@ button.c-ov-money-who {
 .c-held-fact-bad { background: var(--bad-bg); }
 .c-held-fact-bad .c-held-fact-label,
 .c-held-fact-bad .c-held-fact-value { color: var(--bad); }
+/* A membership's bills as a year of months (33e-ii): six across, four on a phone, fewer where "Refunded" would not fit. Each
+   month is filled in the colour of what it says, one with no bill an outline, and the one on view has a white edge. */
+.c-bills-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; }
+.c-bills-steps { display: flex; align-items: center; gap: 4px; }
+.c-bills-name { min-width: 52px; text-align: center; }
+.c-icon-btn.c-bills-step { position: relative; width: 44px; height: 44px; color: var(--t1); }
+.c-icon-btn.c-bills-step[aria-disabled='true'] { background: transparent; color: var(--dis-t); cursor: default; }
+.c-bills-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.c-bills-year { container-type: inline-size; }
+.c-bills-months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+@container (max-width: 321px) {
+  .c-bills-months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 245px) {
+  .c-bills-months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 520px) {
+  .c-bills-months { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+}
+.c-bills-m {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 60px;
+  padding: 7px 0 7px 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--inner);
+  color: var(--t2);
+  text-align: left;
+}
+.c-bills-m-none { padding: 8px 0 8px 7px; border: 1px solid var(--line); background: transparent; }
+@container (min-width: 600px) {
+  .c-bills-m { padding: 7px 0 7px 10px; }
+  .c-bills-m-none { padding: 8px 0 8px 11px; }
+}
+.c-bills-m-says { max-width: 100%; overflow-wrap: anywhere; }
+.c-bills-m-green { background: var(--good-bg); color: var(--good); }
+.c-bills-m-orange { background: var(--warn-bg); color: var(--warn); }
+.c-bills-m-red { background: var(--bad-bg); color: var(--bad); }
+.c-bills-m-soft { background: var(--soft); color: var(--soft-t); }
+.c-bills-m[aria-pressed='true'] { border-color: var(--t1); }
 /* A form or a question on a member's page keeps a form's width. */
 .c-person-narrow { width: 100%; max-width: 720px; }
 /* Drawn outside the console (a test drawing it alone): over the whole window. */
@@ -3052,28 +3904,28 @@ button.c-ov-money-who {
   height: auto;
   white-space: normal;
 }
-.c-person .c-btn { min-height: 40px; }
+.c-person .c-btn { min-height: 44px; }
 .c-person .c-btn-lg { min-height: 48px; }
-.c-person .c-btn-sm { min-height: 32px; }
-.c-person .c-btn-xs { min-height: 28px; }
-.c-person .c-chip { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+.c-person .c-btn-xs { min-height: 36px; }
+.c-person .c-chip { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
 @media (pointer: coarse) {
   .c-person .c-btn,
   .c-person .c-chip { min-height: 44px; }
 }
 .c-person .c-btn-link,
-.c-person .c-btn-quiet { min-height: 32px; }
+.c-person .c-btn-quiet { min-height: 36px; }
 @media (pointer: coarse) {
   .c-person .c-btn-link,
   .c-person .c-btn-quiet { min-height: 44px; }
 }
 
 /* Sell's Register (V4a-i; the Sell and PhoneSell boards): a till. The products to press on the
-   left, the sale on the right, as long as what is in it: nothing scrolls inside it (Kd,
-   2026-12-25: it was "getting sqezed with scroll" in his laptop's window). It follows the page
-   (Sell.jsx sets `top`), and Take payment, with the total on it, stays at the bottom of the
-   screen, above the phone's tab bar, while the sale is in view. Under 1100 px the sale comes
-   under the products. */
+   left, the sale on the right, up to the height of the window, and each scrolls by itself (Kd,
+   2026-12-27: "main page scroling and the side page scroling should be different"). All of the
+   sale scrolls, never a strip of it under a held part: that was "getting sqezed with scroll"
+   (Kd, 2026-12-25). With a product in it, a small bar with the total stays at the bottom of the
+   screen, above the phone's tab bar, until the payment method and Take payment are in sight
+   (33a). Under 1100 px the sale comes under the products and scrolls with the page. */
 .c-till {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
@@ -3089,11 +3941,18 @@ button.c-ov-money-who {
   min-width: 0;
   position: sticky;
   top: 16px;
+  box-sizing: border-box;
+  max-height: calc(100vh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 20px;
 }
+.c-till-sale > * { flex: none; }
+.c-till-sale-own { overscroll-behavior: contain; }
+.c-till-sale-later { overflow-y: hidden; }
 .c-sale-b { display: flex; flex-direction: column; gap: 16px; }
 /* The foot's parts are the card's own, so Take payment can stay at the bottom of the screen for as long as the sale is in
    view. */
@@ -3108,6 +3967,102 @@ button.c-ov-money-who {
   border-top: 1px solid var(--line);
 }
 .c-sale-take .c-btn-take { width: 100%; height: auto; min-height: 48px; white-space: normal; }
+/* The payment method, what to collect and the button, in that order at the end of the sale. Held at the bottom of the
+   screen as one they folded the sale away under them on a laptop (Kd, 2026-12-27), so only the bar is held there. */
+.c-sale-pay { display: contents; }
+.c-sale-pay-on { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.c-sale-pay-on .c-sale-take { position: static; margin: 0; padding: 0; border-top: 0; }
+.c-btn-take { scroll-margin: 24px 0 36px; }
+/* Waiting for the page to be still after the bar's press (Sell.jsx, `tooSoon`). */
+.c-btn-take[aria-disabled='true'] {
+  background: var(--dis-bg);
+  border-color: transparent;
+  color: var(--dis-t);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+/* Clear of the bar when the Tab key brings one into sight. */
+:where(.c-till-sale) :is(input, select, button, a) { scroll-margin-bottom: 90px; }
+/* Room above the bar for the names it finds. */
+.c-find-buyer { scroll-margin-bottom: 240px; }
+/* A long name and email wraps inside the sale box: a fieldset is otherwise as wide as its longest line. */
+.c-buyer { min-width: 0; }
+/* Walk-in and A member side by side, so the sale under them stays in sight. */
+.c-buyer .c-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.c-buyer > legend { margin-bottom: 8px; }
+/* A sale's own count goes to 99 at most: narrow enough that Remove stays beside it. */
+.c-line-count .c-count-in { gap: 6px; }
+.c-line-count .c-count-in .c-input { width: 58px; }
+.c-btn.c-person-found {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.c-sale-after { display: flex; flex-direction: column; gap: 12px; scroll-margin-bottom: 16px; }
+.c-sale-after:empty { display: none; }
+.c-ways { display: grid; grid-template-columns: repeat(var(--ways, 4), minmax(0, 1fr)); gap: 8px; }
+/* In a payment's or a refund's box: as many to a line as fit, however many there are, so one that comes late or goes away
+   moves none of the others; two at the least, in a side box or on the narrowest phone. */
+.c-ways-kept { grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 4px), 132px), 1fr)); }
+.c-way { position: relative; display: flex; min-width: 0; cursor: pointer; }
+.c-way input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.c-way-face {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--t1);
+  background: var(--pill, var(--raise));
+  border: 1px solid transparent;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.c-way input:checked + .c-way-face { background: var(--soft); border-color: transparent; box-shadow: inset 0 0 0 2px var(--choice-on); color: var(--soft-t); }
+.c-way input:focus-visible + .c-way-face { outline: 2px solid var(--soft-t); outline-offset: 2px; }
+/* Windows high contrast draws its own colours: the chosen one takes the system's. */
+@media (forced-colors: active) {
+  .c-way input:checked + .c-way-face { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
+}
+.c-way input:disabled { cursor: default; }
+.c-way input:disabled + .c-way-face { color: var(--dis-t); background: var(--dis-bg); }
+@media (hover: hover) and (pointer: fine) {
+  .c-way input:not(:disabled):not(:checked):hover + .c-way-face {
+    background: var(--pill-on, var(--btn)); }
+}
+/* As wide as the sale beside the products, and over its foot: it takes no room of its own there. */
+.c-till-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: sticky;
+  bottom: 0;
+  z-index: 16;
+  box-sizing: border-box;
+  width: 400px;
+  min-height: 73px;
+  margin: -73px 0 0 auto;
+  padding: 12px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+}
+.c-till-bar-off { visibility: hidden; }
+.c-till-bar-words { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.c-till-bar .c-btn { flex: none; }
 .c-till-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .c-tiles {
   display: grid;
@@ -3130,17 +4085,19 @@ button.c-ov-money-who {
   text-align: left;
   color: var(--t1);
   background: var(--raise);
-  border: 1px solid var(--ctl-line);
-  border-radius: 14px;
+  border: 1px solid transparent;
+  border-radius: 18px;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.c-tile-on { border-color: var(--soft-line); background: var(--soft); }
+.c-tile-on { background: var(--soft); box-shadow: inset 0 0 0 2px var(--choice-on); }
+.c-tile-on .c-tag-soft { background: var(--card); }
 .c-tile:disabled { cursor: default; background: var(--dis-bg); border-color: transparent; }
 .c-tile:disabled > * { color: var(--dis-t); }
 .c-tile:focus-visible { outline: 2px solid var(--soft-t); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
-  .c-tile:not(:disabled):hover { border-color: var(--soft-line); }
+  .c-tile:not(:disabled):hover {
+    background: var(--btn); }
 }
 .c-sell .c-btn { max-width: 100%; }
 @media (pointer: coarse) {
@@ -3155,7 +4112,17 @@ button.c-ov-money-who {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "pick" "sale" "below";
   }
-  .c-till-sale { position: static; }
+  .c-till-sale,
+  .c-till-sale-later { position: static; max-height: none; overflow: visible; }
+  .c-till-bar {
+    bottom: 12px;
+    width: auto;
+    margin: 12px 0 0;
+    padding: 12px 12px 12px 20px;
+    background: var(--sheet);
+    border: 1px solid var(--soft-line);
+    border-radius: 22px;
+  }
 }
 @media (max-width: 767px) {
   .c-till { gap: 20px; }
@@ -3163,11 +4130,19 @@ button.c-ov-money-who {
   .c-sell .c-utab { height: 44px; }
   .c-till-sale { padding: 16px; }
   .c-sale-take { bottom: 64px; margin: 0 -16px; padding: 12px 16px; }
+  .c-btn-take { scroll-margin-bottom: 96px; }
+  :where(.c-till-sale) :is(input, select, button, a) { scroll-margin-bottom: 160px; }
+  .c-sale-after { scroll-margin-bottom: 80px; }
+  .c-till-bar { bottom: 72px; }
+}
+/* A folded phone: two methods a line. */
+@media (max-width: 339px) {
+  .c-ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* A sale (V4a-ii, the boards `SellSale` and `SellDay`): the Terminal's steps, numbered in a frame; the Revenue card's
    ways of paying; a row of the day's list with its amount at the right. */
-.c-steps-at { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.c-steps-at { padding: 12px 14px; border: 1px solid var(--inner-line); border-radius: 16px; background: var(--inner); }
 .c-step-n {
   display: grid;
   place-items: center;
@@ -3195,11 +4170,44 @@ button.c-ov-money-who {
 /* Sell's Products, Tax and Discounts tabs, and Memberships' Tax and Discounts (V4a-iii; boards
    `SellProducts`, `SellTax`, `Discounts`). A thing in a list is a box of its own; a choice of two
    is two boxes, the picked one lit; a box's Save stays on screen while its list is longer. */
-.c-item { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+.c-item { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; border: 1px solid var(--inner-line); border-radius: 16px; min-width: 0; background: var(--inner); }
 .c-items { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* The same list inside a box with no padding of its own, in line with the box's title. */
+.c-items-in { padding: 0 16px 16px; }
+@media (min-width: 768px) { .c-items-in { padding: 0 24px 24px; } }
+/* A line that opens in place (33d-ii): the press is the whole line, its name the button under it; what sits at the
+   side keeps its own presses. */
+.c-item-line { padding: 8px 16px 8px 12px; gap: 10px; }
+.c-oline { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.c-oline-mark { width: 18px; height: 18px; flex: none; color: var(--t2); transition: transform 0.12s ease; }
+.c-oline-mark-on { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .c-oline-mark { transition: none; } }
+.c-oline-words { display: flex; flex-direction: column; flex: 1 1 240px; min-width: 0; }
+.c-oline-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.c-oline-h { margin: 0; min-width: 0; font: inherit; letter-spacing: 0; }
+.c-oline-btn { display: block; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.c-oline-btn::after { content: ''; position: absolute; inset: -8px -16px -8px -12px; border-radius: 16px; }
+.c-oline-btn:focus-visible { outline: none; }
+.c-oline-btn:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.c-oline-side { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 16px; min-width: 0; pointer-events: none; }
+.c-oline-side :is(button, a) { pointer-events: auto; }
+.c-oline-in { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-left: 28px; }
+@media (hover: hover) and (pointer: fine) {
+  .c-item-line:has(.c-oline-btn:hover) { background: var(--raise); }
+}
+@media (min-width: 1024px) {
+  .c-oline-beside { flex-direction: row; align-items: center; gap: 24px; min-height: 28px; }
+  .c-oline-beside > .c-oline-top { flex: 0 1 44%; }
+  .c-oline-beside > :last-child:not(.c-oline-top) { flex: 1 1 0; min-width: 0; }
+}
+@media (max-width: 767px) {
+  .c-oline-side { flex: 1 1 100%; justify-content: space-between; column-gap: 12px; padding-left: 28px; }
+  .c-oline-side > :first-child { flex: 1 1 120px; min-width: 0; }
+  .c-oline-in { padding-left: 0; }
+}
 .c-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; }
-.c-choice { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--ctl-line); border-radius: 14px; color: var(--t1); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
-.c-choice-on { border-color: var(--soft-line); background: var(--soft); }
+.c-choice { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 2px solid var(--choice-line); border-radius: 16px; color: var(--t1); cursor: pointer; min-width: 0; overflow-wrap: anywhere; background: var(--inner); }
+.c-choice-on { border-color: var(--choice-on); background: var(--soft); }
 .c-choice input { margin-top: 2px; flex: none; }
 /* A tab's panel on Memberships (V4b-i): its boxes keep the page's own gap; hidden is hidden. */
 .c-tabpanel { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
@@ -3221,14 +4229,14 @@ button.c-ov-money-who {
    box that opens it; Create kept in sight at the foot of the screen. */
 .c-pick { flex-direction: column; gap: 4px; text-align: left; font: inherit; }
 .c-pick:not(.c-choice-on) { background: var(--card); }
-.c-invite { display: flex; align-items: flex-start; gap: 18px; padding: 24px; border-color: var(--soft-line); }
+.c-invite { display: flex; align-items: flex-start; gap: 18px; padding: 24px; }
 .c-invite-ic, .c-org-ic {
   display: grid;
   place-items: center;
   flex: none;
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--soft);
   color: var(--soft-t);
 }
@@ -3238,7 +4246,8 @@ button.c-ov-money-who {
 }
 .c-orgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .c-org { display: flex; flex-direction: column; gap: 16px; height: 100%; box-sizing: border-box; padding: 22px; color: var(--t1); }
-.c-org:hover { border-color: var(--ctl-line); }
+.c-org:hover {
+  background: var(--raise); }
 .c-org:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .c-org-name { overflow-wrap: anywhere; }
 .c-org-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); min-height: 44px; box-sizing: border-box; }
@@ -3247,7 +4256,7 @@ button.c-ov-money-who {
 .c-after { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .c-after li { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 20px; color: var(--t2); }
 /* The console's own dropdown list (the country on Create): a box over the page in the look's colours. */
-.c-sel-list { background: var(--sheet); border: 1px solid var(--ctl-line); box-shadow: var(--pop); }
+.c-sel-list { background: var(--sheet); border: 1px solid var(--raise-line); box-shadow: var(--pop); }
 .c-opt-on { background: var(--soft); color: var(--soft-t); font-weight: 600; }
 
 /* Sign in and the staff invitation's link: the door on the left, the picture beside it from 1024 px. */
@@ -3268,10 +4277,10 @@ button.c-ov-money-who {
 .c-door-card { padding: 24px; }
 .c-door-pic { display: none; }
 @media (min-width: 1024px) {
-  .c-door-side { padding: 48px; }
+  .c-door-side { padding: 16px 48px; }
   .c-door-pic { display: block; position: relative; flex: 1 1 0; max-width: 55%; min-height: 100vh; overflow: hidden; }
   .c-door-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
-  .c-door-pic-box { position: absolute; left: 40px; right: 40px; bottom: 48px; padding: 24px; border-radius: 18px; background: var(--card); border: 1px solid var(--card-line); }
+  .c-door-pic-box { position: absolute; left: 40px; right: 40px; bottom: 48px; padding: 24px; border-radius: 22px; background: var(--card); border: 1px solid var(--card-line); }
 }
 /* The code: one field drawn as six boxes. The field lies over the boxes, its own words unseen. */
 .c-otp { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 52px)); gap: 8px; }
@@ -3279,8 +4288,8 @@ button.c-ov-money-who {
   display: grid;
   place-items: center;
   height: 56px;
-  border: 1px solid var(--input-line);
-  border-radius: 12px;
+  border: 1.5px solid var(--input-line);
+  border-radius: 14px;
   background: var(--input);
   color: var(--t1);
   font-size: 24px;
@@ -3328,7 +4337,7 @@ button.c-ov-money-who {
   }
 }
 /* A name on At risk opens their page: 32 px with a mouse, 44 to touch. */
-.c-atrisk-name { height: auto; min-height: 32px; }
+.c-atrisk-name { height: auto; min-height: 36px; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-atrisk-name { min-height: 44px; }
 }
@@ -3347,9 +4356,7 @@ button.c-ov-money-who {
 .c-attend-row > .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .c-attend-tm { flex: none; min-width: 76px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .c-attend-day { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.c-attend-date { display: flex; align-items: center; gap: 8px; min-width: 0; height: 44px; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--input-line); border-radius: 12px; background: var(--input); color: var(--t1); cursor: pointer; }
-.c-attend-date input { min-width: 0; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; outline: none; cursor: pointer; }
-.c-attend-date:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+.c-attend-pick { flex: 0 1 220px; min-width: 0; }
 .c-attend-who { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; width: 100%; padding: 13px 20px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; text-align: left; cursor: pointer; min-height: 44px; box-sizing: border-box; }
 .c-attend-who:hover { background: var(--raise); }
 .c-attend-who[aria-expanded='true'] { background: var(--soft); }
@@ -3398,8 +4405,6 @@ button.c-ov-money-who {
   .c-desk-say { font-size: 26px; line-height: 32px; }
 }
 /* The browser's own calendar in a day box follows the look. */
-.c-attend-date input { color-scheme: dark; }
-.t-light .c-attend-date input { color-scheme: light; }
 /* Check-in history: the people run edge to edge of the box; the search sits at the title's end where
    it fits, under the title otherwise. */
 .c-attend-head { flex-wrap: wrap; }
@@ -3417,8 +4422,6 @@ button.c-ov-money-who {
 }
 /* The box itself opens the calendar (its icon and the arrow at its end say so): the browser's own small
    calendar button is not drawn a second time. */
-.c-attend-date input::-webkit-calendar-picker-indicator { display: none; }
-.c-attend-date > svg:last-child { color: var(--t2); }
 /* A box that asks, scrolled into the window when it opens: clear of the bar at the top, and of the tabs at
    a phone's foot. */
 .c-attend-ask { scroll-margin-top: 96px; scroll-margin-bottom: 16px; }
@@ -3441,19 +4444,32 @@ button.c-ov-money-who {
 @media (min-width: 768px) {
   .c-cls-top { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
 }
-.c-cls-slot { border: 1px solid var(--card-line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.c-cls-slot { border: 1px solid var(--inner-line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--inner); }
 /* A question opened under what was pressed comes fully into the window: clear of the bar at the top, and of a
    phone's tabs. */
+/* An open class's time slots, two across where there is room; one's own question grows it alone. */
+.c-cls-slots { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
+@media (min-width: 1024px) {
+  .c-cls-slots:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .c-cls-ask { scroll-margin-top: 96px; scroll-margin-bottom: 16px; }
 @media (max-width: 767px) {
   .c-cls-ask { scroll-margin-top: 72px; scroll-margin-bottom: 84px; }
 }
 /* The Calendar: a week in one box, each class a card. */
 .c-week-bar { display: flex; flex-direction: column; gap: 12px; }
+/* The two steps carry their names; on a phone the week's own name sits over them. */
+.c-week-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.c-btn.c-week-step { flex: 1 1 0; gap: 6px; padding: 0 12px; white-space: nowrap; }
+.c-week-name { order: -1; flex: 1 1 100%; text-align: center; }
+@media (min-width: 640px) {
+  .c-btn.c-week-step { flex: none; padding: 0 14px; }
+  .c-week-name { order: 0; flex: none; min-width: 10rem; }
+}
 .c-week-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .c-week-day { padding: 0 2px 6px; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t2); }
 .c-week-day-on { border-bottom: 2px solid var(--accent); color: var(--link); }
-.c-week-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--card-line); border-left-width: 3px; background: var(--raise); color: var(--t1); cursor: pointer; }
+.c-week-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid transparent; border-left-width: 3px; background: var(--raise); color: var(--t1); cursor: pointer; }
 .c-week-card[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: -1px; }
 .c-week-card > span { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 @media (min-width: 1280px) {
@@ -3491,8 +4507,13 @@ button.c-ov-money-who {
 @media (max-width: 1023px) {
   .c-pt-later { display: none; }
 }
-.c-pt-day-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1 1 0; min-width: 0; min-height: 76px; padding: 8px 2px; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); color: var(--t1); cursor: pointer; }
-.c-pt-day-tab[aria-pressed='true'] { background: var(--soft); border-color: var(--accent); }
+.c-pt-day-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1 1 0; min-width: 0; min-height: 76px; padding: 8px 2px; border-radius: 16px; border: 1px solid transparent; background: var(--card); color: var(--t1); cursor: pointer; }
+.c-pt-day-tab[aria-pressed='true'] { background: var(--soft); box-shadow: inset 0 0 0 2px var(--choice-on); }
+/* "Today" is the longest word of the seven: on a phone its day is a little wider than the others. */
+@media (max-width: 639px) {
+  .c-pt-day-tab { padding: 8px 0; }
+  .c-pt-day-tab.c-pt-today { flex-grow: 1.4; }
+}
 /* On a touch screen every button on these pages is 44 px to touch, as on Attendance. */
 @media (pointer: coarse) {
   .c-classes .c-btn, .c-pt .c-btn { height: auto; min-height: 44px; }
@@ -3506,7 +4527,7 @@ button.c-ov-money-who {
 .c-panel ~ .c-ask { z-index: 63; }
 /* A day's available times wrap onto two lines rather than run off a narrow column. A link in a line of words
    (`c-touch`: a person's name, View all) and a class's colour are 44 px to touch. */
-.c-pt-time { height: auto; min-height: 40px; white-space: normal; }
+.c-pt-time { height: auto; min-height: 40px; white-space: normal; padding: 0 10px; gap: 6px; }
 .c-swatch { width: 32px; height: 32px; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-pt-time { min-height: 44px; }
@@ -3553,14 +4574,12 @@ button.c-ov-money-who {
 }
 /* Who reacted (up to 100 names) scrolls inside its box under the reactions, at every width. */
 .c-upd-who { max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
-/* A box that scrolls on these pages draws a thin bar in the look's own colours. */
-.c-upd-many, .c-upd-who, .c-ev-many { scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
 /* Events: a coming event's date as a small calendar leaf beside its name. */
-.c-ev-date { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: flex-start; flex: none; width: 64px; min-height: 76px; padding: 8px 4px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--raise); }
+.c-ev-date { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: flex-start; flex: none; width: 64px; min-height: 76px; padding: 8px 4px; border: 1px solid transparent; border-radius: 16px; background: var(--raise); }
 .c-ev-mon { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--link); }
 .c-ev-day { font-size: 26px; line-height: 30px; font-weight: 700; color: var(--t1); font-variant-numeric: tabular-nums; }
 .c-ev-wd { font-size: 14px; line-height: 18px; color: var(--t2); }
-.c-ev-poster { width: 132px; max-height: 176px; border-radius: 12px; object-fit: contain; background: var(--raise); flex: none; align-self: flex-start; }
+.c-ev-poster { width: 132px; max-height: 176px; border-radius: 16px; object-fit: contain; background: var(--raise); flex: none; align-self: flex-start; }
 @media (max-width: 639px) {
   .c-ev-poster { width: 100%; max-height: 240px; }
 }
@@ -3569,7 +4588,7 @@ button.c-ov-money-who {
 }
 /* Who's coming and the waitlist: side by side from 1024 px, each list scrolling inside its own box, never taller
    than the window (up to 1,000 each); one under the other, the first few show until View all. */
-.c-ev-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; border-radius: 14px; background: var(--raise); }
+.c-ev-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; border-radius: 18px; background: var(--raise); }
 .c-ev-rows { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
 .c-ev-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 40px; border-bottom: 1px solid var(--line); }
 @media (min-width: 1024px) {
@@ -3620,7 +4639,6 @@ button.c-ov-money-who {
 @media (max-width: 1279px) {
   .c-lb-later { display: none; }
 }
-.c-lb-many, .c-chl-ask { scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
 /* A challenge's form: what it is so far stays beside the form on a laptop, never taller than the window. */
 @media (min-width: 1024px) {
   .c-chl-sum { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
@@ -3637,6 +4655,50 @@ button.c-ov-money-who {
 .c-board-grid .c-tag { white-space: normal; max-width: 100%; }
 /* Column names on the Leaderboard are words a person reads: 14 px, as every other word (V9b). */
 .c-com .c-th { font-size: 14px; line-height: 20px; }
+/* Kd's admin page: its tables' column names are words he reads (14c). */
+.c-admin .c-th { font-size: 14px; line-height: 20px; }
+/* The site's own headings are white, for its dark pages: here they are the look's. */
+.c-admin :is(h1, h2, h3, h4) { color: var(--t1); }
+
+/* Businesses on the admin page (14b): the owners in a list of their own, and beside it the one picked, each business in a box
+   of its own. The list keeps its place and scrolls inside itself while the owner beside it is read. Below 900 px it is the
+   list, or the owner with a way back. */
+.c-own { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.c-own-list { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); overflow: hidden; box-sizing: border-box; }
+.c-own-find { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
+.c-own-rows { display: flex; flex-direction: column; gap: 4px; min-height: 0; margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
+.c-own-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; box-sizing: border-box; border: 0; border-radius: 14px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
+.c-own-row[aria-current='true'] { background: var(--raise-line); }
+@media (hover: hover) and (pointer: fine) {
+  .c-own-row:not([aria-current='true']):hover { background: var(--raise); }
+}
+.c-own-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 0; }
+.c-own-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.c-own-one { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
+.c-own-back { display: none; align-self: flex-start; }
+.c-own-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 20px; background: var(--raise); }
+.c-own-name { font-size: 21px; line-height: 28px; font-weight: 700; letter-spacing: -0.012em; }
+.c-own-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.c-own-biz { overflow: hidden; }
+.c-own-biz-head { display: flex; align-items: center; gap: 14px; padding: 18px 20px 14px; }
+.c-own-icon { background: var(--raise); color: var(--t2); }
+.c-own-biz-foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 24px; padding: 14px 20px 18px; border-top: 1px solid var(--line); }
+.c-own-facts { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; }
+.c-own-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.c-own-open { container-type: inline-size; border-top: 1px solid var(--line); }
+/* The warnings and the codes, a line each side by side above the owners; one opened takes the whole width. */
+.c-own-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.c-own-tools:has(> section > button[aria-expanded='true']) { grid-template-columns: minmax(0, 1fr); }
+.c-own-tools > section > button { min-height: 100%; }
+.c-own-tools > section > button[aria-expanded='true'] { min-height: 0; }
+@media (max-width: 899px) {
+  .c-own, .c-own-tools { grid-template-columns: minmax(0, 1fr); }
+  .c-own[data-picked='false'] .c-own-row[aria-current='true'] { background: transparent; }
+  .c-own[data-picked='false'] > .c-own-one { display: none; }
+  .c-own[data-picked='true'] > .c-own-list { display: none; }
+  .c-own-list { position: static; max-height: none; }
+  .c-own-back { display: inline-flex; }
+}
 /* The question before moving people between teams, in that bar: never more than half the window; its names
    scroll inside it. */
 .c-chl-ask { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
@@ -3665,7 +4727,7 @@ button.c-ov-money-who {
   }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-  .c-rep-side .c-snav-wrap { margin: -8px -48px 0; padding: 8px 48px; }
+  .c-rep-side .c-snav-wrap { margin: -8px -32px 0; padding: 8px 32px; }
 }
 /* A part pressed in the side list comes to the top, clear of the row above it on a phone or tablet. */
 .c-rep-part { scroll-margin-top: 76px; }
@@ -3673,7 +4735,7 @@ button.c-ov-money-who {
   .c-rep-part { scroll-margin-top: 24px; }
 }
 /* How a figure is worked out, opened under it in a box of its own. */
-.c-how { padding: 12px 14px; border-radius: 12px; background: var(--raise); }
+.c-how { padding: 12px 14px; border-radius: 16px; background: var(--raise); }
 /* Column names are words a person reads: 14 px, as every other word (V9b's Leaderboard). */
 .c-rep-side .c-th { font-size: 14px; line-height: 20px; }
 /* A busy list never stretches the page (CLAUDE.md §4). A table that can grow (classes, memberships, products, staff,
@@ -3683,8 +4745,6 @@ button.c-ov-money-who {
   max-height: max(320px, calc(100vh - 220px));
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--raise-line) transparent;
 }
 .c-rep-many thead th { position: sticky; top: 0; z-index: 1; background: var(--card); }
 
@@ -3695,7 +4755,7 @@ button.c-ov-money-who {
 .c-set { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .c-set-nav { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .c-set-grp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.c-set-grp ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+.c-set-grp ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid transparent; border-radius: 22px; background: var(--card); overflow: hidden; }
 .c-set-grp li + li { border-top: 1px solid var(--line); }
 /* A group's name reads as a heading, never as one more line (Kd, 2026-11-29: "can not be differinted from
    the other text at all"): orange small capitals, as a page's eyebrow, a line above it from the second group. */
@@ -3727,11 +4787,11 @@ button.c-ov-money-who {
   .c-set-grp + .c-set-grp { padding-top: 16px; border-top: 1px solid var(--line); }
   .c-set-grp-t { padding: 0 12px; }
   .c-set { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start; }
-  .c-set-nav { position: sticky; top: 24px; gap: 16px; max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+  .c-set-nav { position: sticky; top: 24px; gap: 12px; max-height: var(--fit, calc(100vh - 48px)); overflow-y: auto; overscroll-behavior: contain; }
   .c-set-grp ul { gap: 2px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
   .c-set-grp li + li { border-top: 0; }
-  .c-set-item { min-height: 0; padding: 9px 12px; border-radius: 12px; }
-  .c-set-item[aria-current='true'] { background: var(--soft); box-shadow: inset 0 0 0 1px var(--soft-line); }
+  .c-set-item { min-height: 0; padding: 9px 12px; border-radius: 14px; }
+  .c-set-item[aria-current='true'] { background: var(--soft); }
   .c-set-item[aria-current='true'] .c-set-item-t { color: var(--soft-t); }
   .c-set-item-go,
   .c-set-back { display: none; }
@@ -3742,12 +4802,9 @@ button.c-ov-money-who {
 /* A section whose insides are still in the old look (V11-b to -e): its words are written for a dark
    ground, so in the light look they sit on the old card's own dark box until their part redraws them. */
 .t-light .c-set-old { padding: 16px; border-radius: 12px; background: #121110; color-scheme: dark; }
-.c-set-native { color-scheme: dark; }
-.t-light .c-set-native { color-scheme: light; }
-.c-set-radios { display: flex; flex-wrap: wrap; gap: 10px; }
-.c-set-radio { flex: 1 1 180px; align-items: center; min-height: 48px; }
+
 /* When we're open: a day folds on its own and its folded row still says its times. */
-.c-set-day { border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+.c-set-day { border: 1px solid var(--inner-line); border-radius: 16px; min-width: 0; background: var(--inner); }
 .c-set-day-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border: 0; background: transparent; text-align: left; cursor: pointer; }
 /* Two lines at most in the folded row: opening the day shows every time. */
 .c-set-day-sum { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; text-align: right; overflow-wrap: anywhere; }
@@ -3757,16 +4814,16 @@ button.c-ov-money-who {
 .c-set-close { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .c-set-close > .c-field { flex: 1 1 160px; }
 .c-set-close > .c-set-close-why { flex: 2 1 200px; }
-.c-set-closures { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 14px; }
+.c-set-closures { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--inner-line); border-radius: 16px; background: var(--inner); }
 .c-set-closure { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
 .c-set-closure + .c-set-closure { border-top: 1px solid var(--line); }
 /* View all: every date, in a box that scrolls on its own, never taller than the window. */
-.c-set-closures-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-set-closures-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
 /* Payments (V11-b): the section's line with its dot, the connected account's facts, the Terminals,
    the locations to choose from (up to 300, in a box that scrolls), Disconnect at the foot. */
 .c-setpay-state { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .c-dot-bad { background: var(--bad); }
-.c-setpay-facts { display: flex; flex-direction: column; margin: 0; padding: 2px 16px; border-radius: 14px; background: var(--raise); }
+.c-setpay-facts { display: flex; flex-direction: column; margin: 0; padding: 2px 16px; border-radius: 16px; background: var(--raise); }
 .c-setpay-fact { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; font-size: 14px; line-height: 20px; }
 .c-setpay-fact + .c-setpay-fact { border-top: 1px solid var(--line); }
 .c-setpay-fact dt { color: var(--t2); }
@@ -3774,18 +4831,16 @@ button.c-ov-money-who {
 .c-setpay-terms { border-top: 1px solid var(--line); }
 .c-setpay-none { padding-top: 12px; }
 /* Up to 20 Terminals: the list scrolls in its own box, never taller than the window. */
-.c-setpay-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setpay-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
 .c-setpay-term { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; min-width: 0; }
 .c-setpay-term + .c-setpay-term { border-top: 1px solid var(--line); }
-.c-setpay-term-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--raise); color: var(--t2); }
+.c-setpay-term-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 14px; background: var(--raise); color: var(--t2); }
 .c-setpay-term-words { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-.c-setpay-pick { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.c-setpay-pick > legend { padding: 0; margin-bottom: 12px; }
-.c-setpay-locs { display: flex; flex-direction: column; gap: 8px; max-height: min(440px, 55vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
-.c-setpay-locs > .c-choice { align-items: center; min-height: 48px; flex: none; }
-.c-setpay-setup { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: var(--raise); }
+.c-setpay-pick { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.c-setpay-locs { max-height: min(440px, 55vh); overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.c-setpay-setup { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: var(--raise); }
 .c-setpay-setup > .c-btn { align-self: flex-start; margin-top: 4px; }
-.c-setpay-wrap { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: left; }
+.c-setpay-wrap { height: auto; min-height: 44px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: left; }
 @media (max-width: 767px), (pointer: coarse) {
   .c-setpay-wrap { min-height: 44px; }
 }
@@ -3797,26 +4852,32 @@ button.c-ov-money-who {
    switch is 44 px to press, its track 26; what a member reads sits in its own grey box. */
 .c-setmsg-intro { padding-bottom: 14px; }
 .c-setmsg-intro + .c-setmsg-intro { padding-top: 0; }
-.c-setmsg,
 .c-setref-gift,
 .c-setref-switch { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--line); }
 .c-setmsg-h { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
 .c-setmsg-h-words { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.c-setmsg-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
+/* A row View fewer has put out of sight, still there with what was typed in it. */
+li.c-later { display: none; }
+/* The ten messages, one line each (33f-ii): the switch stays at the line's end, on a phone too. */
+.c-setmsgs { padding-bottom: 16px; }
+.c-setmsg { margin: 0; }
+.c-setmsg .c-oline { flex-wrap: nowrap; }
+.c-setmsg .c-oline-words { flex: 1 1 0; }
+.c-setmsg .c-oline-side { flex: none; flex-wrap: nowrap; padding-left: 0; column-gap: 12px; }
+.c-setmsg .c-oline-side > :first-child { flex: none; }
+.c-setmsg-on { min-width: 26px; text-align: right; }
+.c-setmsg-in { gap: 12px; padding-bottom: 8px; }
 .c-set-card .c-switch { height: 44px; background: transparent; }
 .c-set-card .c-switch::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 26px; border-radius: 999px; background: var(--raise-line); }
 .c-set-card .c-switch-on::before { background: var(--accent); }
 .c-set-card .c-switch::after { top: 12px; }
 .c-set-card .c-switch:disabled { opacity: 0.5; cursor: default; }
 .c-setmsg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.c-setmsg-chip { cursor: pointer; }
-.c-setmsg-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.c-setmsg-chip:has(input:disabled) { cursor: default; opacity: 0.6; }
 .c-setmsg-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.c-setmsg-sel { width: auto; min-width: 120px; max-width: 100%; }
+.c-setmsg-sel { flex: 0 1 180px; min-width: 120px; }
 .c-setmsg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 .c-setmsg-row-words { flex: 1 1 220px; min-width: min(100%, 200px); margin: 0; overflow-wrap: anywhere; }
-.c-set-read { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--raise); white-space: pre-line; overflow-wrap: anywhere; }
+.c-set-read { margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--raise); white-space: pre-line; overflow-wrap: anywhere; }
 .c-set-foot-line { flex: 1 1 100%; min-width: 0; }
 .c-setref-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .c-setref-num { width: 140px; flex: none; }
@@ -3837,27 +4898,22 @@ button.c-ov-money-who {
 .c-setbk-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 24px; align-items: start; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .c-setbk-words { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 @media (min-width: 1000px) {
-  .c-setbk-row { grid-template-columns: minmax(0, 1fr) minmax(0, 330px); }
+  .c-setbk-row { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); }
 }
 .c-setbk-boxes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
-.c-setbk-num { width: 84px; flex: none; }
-.c-setbk-unit { width: auto; min-width: 120px; flex: none; }
+.c-setbk-unit { width: 124px; flex: none; }
 .c-setbk-money { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .c-setbk-amount { width: 120px; }
 .c-setbk-pick { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.c-setbk-choice { align-items: flex-start; min-height: 48px; }
-.c-setbk-choice input { accent-color: var(--accent); }
-.c-setbk-choice:has(input:disabled) { cursor: default; }
-.c-setbk-choice input:disabled { opacity: 0.5; }
-.c-setnames { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 14px; background: var(--raise); overflow-wrap: anywhere; }
+.c-setnames { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 16px; background: var(--raise); overflow-wrap: anywhere; }
 .c-setnames-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.c-setnames-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setnames-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
 .c-setnames-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; margin: 0; }
 .c-setnames-part { flex: 1 1 220px; min-width: min(100%, 200px); }
-.c-setdev-link { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: 14px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--soft-line); overflow-wrap: anywhere; }
+.c-setdev-link { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: 16px; background: var(--soft); overflow-wrap: anywhere; }
 .c-setdev-copy { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .c-setdev-url { flex: 1 1 220px; width: auto; min-width: 0; }
-.c-setdev-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setdev-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; }
 .c-setdev { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 0; }
 .c-setdev + .c-setdev { border-top: 1px solid var(--line); }
 .c-setdev-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
@@ -3870,36 +4926,36 @@ button.c-ov-money-who {
    under it; the rows, the memberships to tick and the kept forms each scroll in their own box, never
    taller than the window. With an agreement open, its list grows to nearly the window's height, the
    agreement is brought to its top, and the form's Save stays pinned at the foot of the box. */
-.c-setag-list { position: relative; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setag-list { position: relative; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; }
 .c-setag-list:has(.c-setag-form) { max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); }
 .c-setag-list .c-box-foot { bottom: 0; }
 .c-setag { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px 0 12px; scroll-margin-top: 16px; }
 .c-setag + .c-setag { border-top: 1px solid var(--line); padding-top: 12px; }
-.c-setag-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; box-sizing: border-box; border: 0; border-radius: 12px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
+.c-setag-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; box-sizing: border-box; border: 0; border-radius: 14px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
 .c-setag-row:hover { background: var(--raise); }
 .c-setag-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .c-setag-go { width: 20px; height: 20px; flex: none; color: var(--t2); transition: transform 0.15s; }
 .c-setag-said { padding: 0 12px; }
-.c-setag-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 16px 16px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow-wrap: anywhere; }
+.c-setag-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 16px 16px 0; border: 1px solid var(--inner-line); border-radius: 18px; background: var(--inner); overflow-wrap: anywhere; }
 .c-setag-text { min-height: 180px; max-height: 50vh; resize: vertical; font-size: 15px; line-height: 22px; }
-.c-setag-ticks { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-height: min(360px, 45vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
-.c-setag-tick { display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 44px; padding: 10px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
+.c-setag-ticks { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-height: min(360px, 45vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.c-setag-tick { display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 44px; padding: 10px 8px; border: 0; border-radius: 14px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
 .c-setag-tick:hover { background: var(--raise); }
-.c-setag-tick:disabled { cursor: default; opacity: 0.6; }
+.c-setag-tick:disabled { cursor: default; }
 .c-setag-tick-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.c-setag-foot { margin: 0 -16px; padding-left: 16px; padding-right: 16px; border-radius: 0 0 14px 14px; }
+.c-setag-foot { margin: 0 -16px; padding-left: 16px; padding-right: 16px; border-radius: 0 0 18px 18px; background: var(--inner); }
 .c-setag-off { display: flex; padding: 12px 0 16px; border-top: 1px solid var(--line); }
 .c-setdf-pad { padding-bottom: 16px; }
 .c-setdf-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; min-width: 0; }
 .c-setdf-find { flex: 1 1 240px; min-width: 0; }
 .c-setdf-box { position: relative; display: block; }
 .c-setdf-ic { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--t2); pointer-events: none; }
-.c-setdf-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(620px, 70vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setdf-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(620px, 70vh); overflow-y: auto; overscroll-behavior: contain; }
 .c-setdf { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 0; }
 .c-setdf + .c-setdf { border-top: 1px solid var(--line); }
 .c-setdf-h { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; min-width: 0; }
 .c-setdf-words { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.c-setdf-open { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: 14px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.c-setdf-open { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: 16px; border: 1px solid var(--inner-line); overflow-wrap: anywhere; background: var(--inner); }
 .c-setdf-terms { max-height: min(320px, 40vh); overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; }
 /* KWAZO's Business Terms (15c): each document a row, its name and version, then Read; the next under a line. */
 .c-bt-doc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; padding: 16px 0; }
@@ -3909,10 +4965,10 @@ button.c-ov-money-who {
 .c-legal-doc { --legal-ink: var(--t1); --legal-accent: var(--link); --legal-line: var(--line); --legal-head: var(--raise); --legal-muted: var(--t2); color: var(--t1); overflow-wrap: break-word; }
 /* Your account (V11-e; board `Account`): each business the person owns, its line and its own button under it;
    up to 100 (what the app sends) scroll in their own box, never taller than the window, Cancel under it. */
-.c-acct-owned { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0 4px 0 0; list-style: none; max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-acct-owned { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0 4px 0 0; list-style: none; max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
 .c-acct-gym { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
 .c-acct-gym + .c-acct-gym { padding-top: 14px; border-top: 1px solid var(--line); }
-.c-acct-gym > .c-btn { height: auto; min-height: 40px; white-space: normal; text-align: left; }
+.c-acct-gym > .c-btn { height: auto; min-height: 44px; white-space: normal; text-align: left; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-acct-gym > .c-btn { min-height: 44px; }
 }
@@ -3932,7 +4988,6 @@ button.c-ov-money-who {
   .c-set-card-h { padding: 18px 12px 14px; }
   .c-set-card-b { padding: 0 12px 4px; }
   .c-set-day-b { padding: 0 6px 12px; }
-  .c-set-session { --tp-num: 58px; --tp-ampm: 66px; }
 }
 /* Overview's join code and Join codes (V11-f): the code to hand out large; every code a row with its state
    tag and its buttons. Up to 100 codes (the server's limit) scroll in their own box, never taller than the
@@ -3946,7 +5001,7 @@ button.c-ov-money-who {
 .c-jcodes-code { font-size: 18px; line-height: 24px; letter-spacing: 0.2em; }
 .c-jcode-off { color: var(--t2); }
 .c-jcodes-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.c-jcodes-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-jcodes-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; }
 .c-jcodes-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 4px 14px 0; }
 .c-jcodes-row + .c-jcodes-row { border-top: 1px solid var(--line); }
 .c-jcodes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
@@ -3972,24 +5027,25 @@ button.c-ov-money-who {
   .c-jcode .c-btn, .c-jcodes .c-btn, .c-sqback .c-btn { min-height: 44px; }
   .c-jcodes .c-btn-sm { height: 44px; }
 }
-/* The console's calendar (DatePick): a day and the month arrows are 44 px on a touch screen of any width (a
-   tablet, an opened folding phone), 40 with a mouse from 768 px. */
-.c-dp-day { height: 44px; }
-@media (min-width: 768px) {
-  .c-dp-day { height: 40px; }
+/* The console's calendar (DatePick): a day and the month arrows are 44 px, with a mouse as with a thumb. */
+.c-dp-cal { width: 358px; box-sizing: border-box; }
+.c-dp-day { height: 44px; padding: 0; }
+.c-dp-nav { width: 44px; height: 44px; }
+.c-dp-year { width: 112px; font-weight: 500; }
+.c-dp-year .c-sel { height: 44px; padding: 0 12px; }
+.c-dp-year .c-pickline { padding: 8px 10px; white-space: nowrap; }
+.c-dp-year .c-picklist-list { left: -16px; right: -16px; }
+@media (max-width: 359px) {
+  .c-dp-year { width: 88px; }
+  .c-dp-year .c-sel { padding: 0 8px; }
 }
-@media (pointer: coarse) {
-  .c-dp-day { height: 44px; }
-  .c-dp-nav { width: 44px; height: 44px; }
+/* A folded phone's 280 px cover: the year goes under the month, so both arrows stay inside the calendar. */
+@media (max-width: 319px) {
+  .c-dp-title { flex-direction: column; gap: 2px; }
 }
 /* Share the invitation (V11-f): in a short window (a phone turned sideways, a laptop zoomed in) the invitation's
    words shrink and scroll inside their box, so Copy and Back stay in the window; Copy still copies all of them. */
 .c-share-words { max-height: max(66px, calc(100dvh - 320px)); }
-/* The calendar brought into view as it opens stops clear of the top bar and of a phone's tabs. */
-.c-dp-cal { scroll-margin: 96px 0 16px; }
-@media (max-width: 767px) {
-  .c-dp-cal { scroll-margin: 72px 0 84px; }
-}
 
 /* ── Your website (Q3): built full screen, a question at a time, with the website itself beside it ──
    The bar along the top, the side panel with the question or the part's box and, pinned at its foot, Next or Publish;
@@ -4053,9 +5109,9 @@ button.c-ov-money-who {
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
-  border: 1px solid var(--ctl-line);
-  border-radius: 12px;
-  background: var(--sheet);
+  border: 1px solid var(--inner-line);
+  border-radius: 16px;
+  background: var(--inner);
   color: var(--t1);
   text-align: left;
   font: inherit;
@@ -4063,14 +5119,14 @@ button.c-ov-money-who {
 }
 .c-wb-idea > span { flex: 1 1 auto; min-width: 0; }
 .c-wb-idea:hover:not(:disabled) { border-color: var(--accent); }
-.c-wb-idea-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.c-wb-idea-on > svg { color: var(--accent); }
+.c-wb-idea-on { border-color: var(--choice-on); box-shadow: inset 0 0 0 1px var(--choice-on); background: var(--soft); }
+.c-wb-idea-on > svg { color: var(--choice-on); }
 /* An idea that cannot be added (the list is full): its words in the switched-off colour, 4.5 to 1. One added stays lit. */
 .c-wb-idea:disabled { cursor: default; }
 .c-wb-idea:disabled:not(.c-wb-idea-on) .c-t1,
 .c-wb-idea:disabled:not(.c-wb-idea-on) .c-t2 { color: var(--dis-t); }
 /* One highlight or question being written (Q9-b): its boxes and buttons together in a frame. */
-.c-wb-item { scroll-margin-top: 80px; padding: 14px; border: 1px solid var(--ctl-line); border-radius: 12px; background: var(--sheet); }
+.c-wb-item { scroll-margin-top: 80px; padding: 14px; border: 1px solid var(--inner-line); border-radius: 16px; background: var(--inner); }
 /* A tick that cannot be pressed yet (the address's while its box is empty, Q9-a): its square greyed, its words in the
    switched-off colour, 4.5 to 1, never faded below it. */
 .c-wb-tick:disabled { cursor: default; }
@@ -4142,13 +5198,13 @@ button.c-ov-money-who {
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--ctl-line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--raise);
   cursor: pointer;
 }
 .c-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .c-card-thumb:hover { border-color: var(--accent); }
-.c-card-thumb-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.c-card-thumb-on { border-color: var(--choice-on); box-shadow: 0 0 0 2px var(--choice-on); }
 .c-card-thumb-tick {
   position: absolute;
   top: 6px;
@@ -4171,8 +5227,8 @@ button.c-ov-money-who {
   gap: 16px;
   align-items: start;
   padding: 16px;
-  border: 1px solid var(--soft-line);
-  border-radius: 16px;
+  border: 1px solid transparent;
+  border-radius: 18px;
   background: var(--soft);
 }
 .c-share-pic {
@@ -4182,8 +5238,8 @@ button.c-ov-money-who {
   width: 112px;
   aspect-ratio: 1;
   overflow: hidden;
-  border: 1px solid var(--soft-line);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 14px;
   background: var(--sheet);
   color: var(--accent);
 }
@@ -4193,8 +5249,8 @@ button.c-ov-money-who {
   flex-direction: column;
   gap: 14px;
   padding: 16px;
-  border: 1px solid var(--raise-line);
-  border-radius: 16px;
+  border: 1px solid transparent;
+  border-radius: 18px;
   background: var(--raise);
 }
 .c-visit-bar { display: block; height: 6px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--card); }
@@ -4269,4 +5325,18 @@ button.c-hours-row:hover { background: var(--raise); }
 @media (max-width: 479px) {
   .c-hours-day { grid-template-columns: minmax(0, 1fr) auto; }
   .c-hours-entries { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Windows high contrast draws its own colours and drops every fill and shadow, so the one chosen has the system's own edge. */
+@media (forced-colors: active) {
+  .c-chip-on,
+  .c-pickcard-on,
+  .c-tile-on,
+  .c-plan-row-on,
+  .c-choice-on,
+  .c-wb-idea-on,
+  .c-card-thumb-on,
+  .c-seg2 button[aria-checked='true'],
+  .c-pt-day-tab[aria-pressed='true'],
+  .c-bills-m[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: -3px; }
 }

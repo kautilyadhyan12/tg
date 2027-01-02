@@ -104,8 +104,8 @@ describe('which column holds what', () => {
 
 describe('dates', () => {
   it('says a day the way people write it', () => {
-    expect(dayWords('2026-04-03')).toBe('3 April 2026');
-    expect(dayWords('1990-12-25')).toBe('25 December 1990');
+    expect(dayWords('2026-04-03')).toBe('3 Apr 2026');
+    expect(dayWords('1990-12-25')).toBe('25 Dec 1990');
   });
 
   it.each([
@@ -120,16 +120,16 @@ describe('dates', () => {
     };
     expect(datesToCheck(preview)).toEqual(
       shown
-        ? [{ column: 3, order: 'dayFirst', read: '03/04/2026 is read as 3 April 2026', other: 'Change to 4 March 2026', columnName: 'Joined' }]
+        ? [{ column: 3, order: 'dayFirst', read: '03/04/2026 is read as 3 Apr 2026', other: 'Change to 4 Mar 2026', columnName: 'Joined' }]
         : [],
     );
   });
 
   it.each([
-    ['day first', { raw: '03/04/2024', read: '2024-04-03' }, '03/04/2024 is read as 3 April 2024', 'Change to 4 March 2024'],
-    ['month first', { raw: '03/04/2024', read: '2024-03-04' }, '03/04/2024 is read as 4 March 2024', 'Change to 3 April 2024'],
+    ['day first', { raw: '03/04/2024', read: '2024-04-03' }, '03/04/2024 is read as 3 Apr 2024', 'Change to 4 Mar 2024'],
+    ['month first', { raw: '03/04/2024', read: '2024-03-04' }, '03/04/2024 is read as 4 Mar 2024', 'Change to 3 Apr 2024'],
     ['the same day both ways', { raw: '05/05/2024', read: '2024-05-05' }, '05/05/2024 is read as 5 May 2024', 'Change to 5 May 2024'],
-    ['no other reading', { raw: '04/13/2024', read: '2024-04-13' }, '04/13/2024 is read as 13 April 2024', 'Switch day and month'],
+    ['no other reading', { raw: '04/13/2024', read: '2024-04-13' }, '04/13/2024 is read as 13 Apr 2024', 'Switch day and month'],
   ])('says what a date was read as, and names the other reading (%s)', (_what, example, read, other) => {
     expect(dateReading(example)).toEqual({ read, other });
   });

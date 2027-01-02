@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { GYM_CHALLENGE_WORDS, offeredSubjects } from '@app/shared';
 import { closureDateLabel } from './hoursView';
 import { sentChallenge } from '../../components/gym/__fixtures__/sentChallenge';
+import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 const svc = { list: vi.fn(), subjects: vi.fn(), board: vi.fn(), add: vi.fn(), change: vi.fn(), setCancelled: vi.fn(), setScores: vi.fn() };
 /** What the server offers the form: its own list, and three of the library. */
@@ -132,6 +133,10 @@ describe("the console's Challenges page", () => {
     expect(screen.getByText(/A challenge is a contest with a start and an end/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add challenge' })).toBeTruthy();
     expect(svc.list).toHaveBeenCalledWith('g1');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a challenge' }));
+    await aboutAsked();
+    expect(form().getByLabelText('Challenge name').value).toBe('');
+    expect(svc.add).not.toHaveBeenCalled();
   });
 
   it('draws each challenge: its tag, days, how it is won, who is in it and its prize', async () => {
@@ -188,7 +193,7 @@ describe("the console's Challenges page", () => {
     // It opens on the commonest challenge.
     expect(picked(ABOUT)).toBe('VisitsDays a member is checked in, at your front desk or by your staff.');
     expect(within(form().getByRole('radiogroup', { name: ABOUT })).getAllByRole('radio').map((r) => r.textContent.split('Days')[0].split('One')[0].split('Anything')[0])).toEqual(['Visits', 'Workouts in the app', 'An exercise', 'Something else']);
-    expect(picked('Who counts it')).toBe("The appIt counts visits by itself. Your staff don't enter any numbers.");
+    expect(picked('Who counts it')).toBe("The appIt counts visits automatically. Your staff don't enter any numbers.");
     expect(svc.subjects).toHaveBeenCalledWith('g1');
     expect(picked('How it is won')).toBe('Most visits winsThe member with the most visits when it ends comes 1st.');
     expect(picked('Who is in it')).toContain('Everyone in the app');
@@ -308,7 +313,7 @@ describe("the console's Challenges page", () => {
     await waitFor(() => expect(cards()).toHaveLength(2));
     fireEvent.click(within(cardOf('Joiners')).getByRole('button', { name: 'Cancel Joiners' }));
     const box = within(within(cardOf('Joiners')).getByRole('group', { name: 'Cancel Joiners?' }));
-    expect(box.getByText('Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing straight away.')).toBeTruthy();
+    expect(box.getByText('Your members see it marked Cancelled for 7 days, then it leaves their list. Its board stops showing right away.')).toBeTruthy();
     expect(box.getByText(/^24 people have joined\. The app doesn't tell them yet/)).toBeTruthy();
     expect(box.getByText(/You can un-cancel it until Sun 11 Oct\.$/)).toBeTruthy();
     // The other challenge has no box and still has its own buttons.
@@ -366,7 +371,7 @@ describe("the console's Challenges page", () => {
       '—No name yetHidden until they add a name2 visits',
       '—Zed ZeroNothing counted yet0 visits',
     ]);
-    expect(board.getByText('Updated 12:00 pm')).toBeTruthy();
+    expect(board.getByText('Updated 12:00')).toBeTruthy();
     fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'Hide the board: October Week' }));
     expect(screen.queryByTestId('challenge-board')).toBeNull();
   });
@@ -425,10 +430,8 @@ describe("the console's Challenges page", () => {
     await openAdd();
     pick(ABOUT, 'An exercise');
     // A list to pick from, never a box to type in; nothing picked yet.
-    const which = form().getByLabelText('Which exercise');
-    expect(which.tagName).toBe('SELECT');
-    expect(which.value).toBe('');
-    expect(within(which).getAllByRole('option').map((o) => o.textContent)).toEqual(['Pick an exercise', 'Chair Squats', 'Plank', 'Squats']);
+    expect(pickedLine('Which exercise', form())).toBe('');
+    expect(linesOf('Which exercise', form())).toEqual(['Chair Squats', 'Plank', 'Squats']);
     // The app is shown switched off, with its reason; the staff count it.
     const app = within(form().getByRole('radiogroup', { name: 'Who counts it' })).getByRole('radio', { name: /^The app/ });
     expect(app.disabled).toBe(true);
@@ -442,7 +445,7 @@ describe("the console's Challenges page", () => {
     fireEvent.click(form().getByRole('button', { name: 'Add challenge' }));
     expect(form().getByRole('alert').textContent).toBe('Pick the exercise.');
     expect(svc.add).not.toHaveBeenCalled();
-    fireEvent.change(which, { target: { value: 'squat' } });
+    pickLine('Which exercise', 'Squats', form());
     expect(form().getByLabelText('What your staff count').value).toBe('squats');
     expect(app.textContent).toBe("The appThe camera can't count Squats yet, so your staff count it.");
     expect(within(screen.getByTestId('challenge-summary')).getAllByRole('definition')[2].textContent).toBe('Squats · counted by your staff');
@@ -478,7 +481,7 @@ describe("the console's Challenges page", () => {
     expect(reading.queryByRole('textbox')).toBeNull();
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
     const board = await openedBoard();
-    expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.")).toBeTruthy();
+    expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number right away.")).toBeTruthy();
     const box = (name) => board.getByLabelText(`${name}: number`);
     expect([box('Asha Rao').value, box('Bilal Khan').value, box('Chen Wu').value, box('Hema Hidden').value]).toEqual(['60', '40', '', '']);
 
@@ -733,6 +736,9 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
     expect(board.getAllByTestId('challenge-row')).toHaveLength(100);
     expect(board.getByText('Showing 1–100 of 125')).toBeTruthy();
+    fireEvent.click(board.getByRole('button', { name: 'View fewer' }));
+    expect(board.getAllByTestId('challenge-row')).toHaveLength(10);
+    fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'a', 2));
     await waitFor(() => expect(board.getAllByTestId('challenge-row')).toHaveLength(10));
@@ -750,29 +756,31 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     fireEvent.click(section.getByRole('button', { name: 'View all 50 past challenges' }));
     expect(section.getAllByTestId('challenge')).toHaveLength(50);
     expect(section.queryByRole('button', { name: /^View all/ })).toBeNull();
+    fireEvent.click(section.getByRole('button', { name: 'View fewer' }));
+    expect(section.getAllByTestId('challenge')).toHaveLength(10);
   });
 
-  it('Save and Close are in the bar at the foot; Close asks first only after a change, and nothing is sent', async () => {
+  it('Save and Cancel are in the bar at the foot; Cancel asks first only after a change, and nothing is sent', async () => {
     await openAdd();
     const bar = () => within(screen.getByTestId('challenge-form-bar'));
     expect(bar().getByRole('button', { name: 'Add challenge' })).toBeTruthy();
     // The bar is the page's own, pinned to the foot of the window.
     expect(screen.getByTestId('page-bar').classList.contains('c-save-stuck')).toBe(true);
     expect(screen.getByTestId('page-bar').contains(screen.getByTestId('challenge-form-bar'))).toBe(true);
-    // Nothing typed: Close closes.
-    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    // Nothing typed: Cancel closes.
+    fireEvent.click(bar().getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('challenge-form')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add challenge' }));
     await aboutAsked();
     type('Challenge name', 'Push-up minute');
     expect(bar().getByRole('status').textContent).toBe("You have changes that aren't saved.");
-    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    fireEvent.click(bar().getByRole('button', { name: 'Cancel' }));
     const ask = within(bar().getByRole('group', { name: 'Close without saving?' }));
     fireEvent.click(ask.getByRole('button', { name: 'Keep editing' }));
     expect(form().getByLabelText('Challenge name').value).toBe('Push-up minute');
     // Asked again, then a change to the form: they are editing, and the question goes.
-    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    fireEvent.click(bar().getByRole('button', { name: 'Cancel' }));
     pick(ABOUT, 'Workouts in the app');
     expect(bar().queryByRole('group', { name: 'Close without saving?' })).toBeNull();
     // The way back at the top asks the same.

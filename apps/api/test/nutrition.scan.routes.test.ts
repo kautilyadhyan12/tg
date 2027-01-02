@@ -30,6 +30,7 @@ import * as repo from "../src/modules/nutrition/repo.js";
 import { importUsda } from "../tools/usda-table.js";
 import { USDA_NUTRIENTS, type UsdaEntry, type UsdaNutrient, type UsdaPortion, type UsdaRelease } from "../tools/usda-files.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const sentry = vi.hoisted(() => ({ init: vi.fn(), captureException: vi.fn(), httpIntegration: vi.fn() }));
 vi.mock("@sentry/node", () => sentry);
@@ -444,6 +445,7 @@ d("the scanner prices every food it sees (real Postgres)", () => {
   const sessionOn = async (target: App, email: string): Promise<string> => {
     await injectOn(target, "POST", "/v1/auth/register", "", { email, password: PASSWORD, displayName: "Scan fixture" });
     const login = await injectOn(target, "POST", "/v1/auth/login", "", { email, password: PASSWORD });
+    await allowAiPhotosByEmail(sql, email);
     // A free account scans once a day (RULINGS 2026-09-22); these tests price what a scan sees,
     // so every person is on the $10 plan.
     await sql`

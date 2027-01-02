@@ -16,6 +16,7 @@ import {
   GYM_POST_WORDS,
   postLength,
 } from '@app/shared';
+import { dayOf, timeOf } from '../../utils/dayAndTime';
 
 export function canManagePosts(privileges) {
   return Array.isArray(privileges) && privileges.includes('posts.manage');
@@ -41,9 +42,10 @@ export function authorTag(post) {
 }
 
 /** "7 Oct, 12:05 pm", with the year when it is not this one. In the reader's own time zone
- *  unless one is given. */
-export function postedText(createdAt, now = new Date(), timeZone = undefined) {
+ *  unless one is given. The console gives the business's clock and reads "7 Oct, 12:05" or "7 Oct, 12:05 PM" (33f-i). */
+export function postedText(createdAt, now = new Date(), timeZone = undefined, clockFormat = null) {
   const at = new Date(createdAt);
+  if (clockFormat !== null) return `${dayOf(at, timeZone, dayOf(at, timeZone).slice(-4) !== dayOf(now, timeZone).slice(-4))}, ${timeOf(at, timeZone, clockFormat)}`;
   const zone = timeZone === undefined ? {} : { timeZone };
   const year = (d) => new Intl.DateTimeFormat('en-GB', { year: 'numeric', ...zone }).format(d);
   const day = new Intl.DateTimeFormat('en-GB', {
@@ -119,7 +121,7 @@ export function stoppedNote(feed) {
 
 /** Under the member's box: who sees a post, and the day's limit. */
 export function memberPostHint(gymName) {
-  return `Everyone at ${gymName} in the app sees it straight away. You can post ${GYM_MEMBER_POSTS_A_DAY} times in any 24 hours, with up to ${GYM_MEMBER_PHOTOS_A_DAY} photos. Where a photo was taken is never kept.`;
+  return `Everyone at ${gymName} in the app sees it right away. You can post ${GYM_MEMBER_POSTS_A_DAY} times in any 24 hours, with up to ${GYM_MEMBER_PHOTOS_A_DAY} photos. Where a photo was taken is never kept.`;
 }
 
 /** The list with the member's new post at the top of the unpinned ones; never twice. */

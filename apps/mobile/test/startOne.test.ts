@@ -122,9 +122,9 @@ describe("65g's review, L2: a lift done one hand a set says so when the hands ch
     expect(nextWords(run, "metric")).toBe("Set 2 of 4 · 8 reps · change hands");
   });
 
-  it("the three lifts done one hand a set, and no other of the Library's", () => {
+  it("the five lifts done one hand a set, and no other of the Library's", () => {
     const says = LIBRARY.filter((e) => oneExercise(e, NO_CAMERA)?.exercises[0]?.changeHands === true).map((e) => e.id).sort();
-    expect(says).toEqual(["kettlebell_push_press", "kettlebell_snatch", "one_handed_kettlebell_swing"]);
+    expect(says).toEqual(["dumbbell_squat_snatch", "kettlebell_push_press", "kettlebell_snatch", "one_arm_kettlebell_row", "one_handed_kettlebell_swing"]);
     expect(setLine({ ...runOf("two_handed_kettlebell_swing"), set: 1 }, "metric")).toBe("Set 2 of 4 · 10 reps");
   });
 });

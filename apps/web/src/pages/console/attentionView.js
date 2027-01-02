@@ -84,7 +84,8 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       count: count + past,
       tone: 'warn',
       title: count > 0 ? `${plural(count, words.person, words.people)} with a payment due` : `${pastPeople} with a payment due`,
-      note: count > 0 && past > 0 ? `Plus ${pastPeople}` : null,
+      // Counted from the business's own list, not from who has the app.
+      note: count === 0 ? null : `On your ${words.person} list${past > 0 ? `, plus ${pastPeople}` : ''}`,
       money: null,
       button: 'View',
       to: `${base}/members?show=${count > 0 ? PAYMENT_DUE_SHOW : PAST_PAYMENT_DUE_SHOW}`,
@@ -108,10 +109,23 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       count: a.appPayments.count,
       tone: 'warn',
       title: appPaymentChecksHeadline(a.appPayments.count),
-      note: a.appPayments.more ? 'Charged in the app, not applied here. More appear as you resolve these' : 'Charged in the app, not applied here',
+      note: a.appPayments.more ? 'Paid in the app, but not added to a membership yet. More appear as you review these' : 'Paid in the app, but not added to a membership yet',
       money: null,
       button: 'Review',
       to: `${base}#${OVERVIEW_BOX.appPayments}`,
+    });
+  }
+  // On the member list, not on their pages: Members says which, each with its button (33d-ii).
+  if ((a.membershipsToGive?.count ?? 0) > 0) {
+    lines.push({
+      key: 'memberships-to-give',
+      count: a.membershipsToGive.count,
+      tone: 'warn',
+      title: plural(a.membershipsToGive.count, 'membership to give', 'memberships to give'),
+      note: a.membershipsToGive.count === 1 ? `On your ${words.person} list, not on their page yet` : `On your ${words.person} list, not on their pages yet`,
+      money: null,
+      button: 'View',
+      to: `${base}/members`,
     });
   }
   if (a.atRisk !== null && a.atRisk.count > 0) {

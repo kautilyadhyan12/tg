@@ -13,7 +13,8 @@
 //     never creates one — the account is created when the code is PROVED
 //   · one address the server's settings name, for Google's reviewers, signs in
 //     with a code that never changes and is emailed nothing; the rules above
-//     still hold there (ROADMAP Stage 5 21c-i, `reviewersCode`)
+//     still hold there (ROADMAP Stage 5 21c-i, `reviewersCode`). Apple's
+//     reviewers have some of their own, which delete their accounts too
 //
 // The same mechanism serves five purposes: the sign-in door, the code
 // Settings asks for before deleting an account (bound to the account), the one the website's Delete
@@ -133,15 +134,22 @@ function refuseIfOverRules(recent: SignInCodeRow[], now: number, robot: RobotAns
 /** Whether this request passed the robot check; a door with none passes undefined. */
 export type RobotAnswer = "passed" | "not_passed";
 
-/** The reviewers' code in place of a new one (ROADMAP Stage 5 21c-i): only to sign in, only at the one
- *  address the server's settings name, compared whole (the address arrives trimmed and in small letters,
- *  as the setting is kept), and never for the admin's account. Null: an ordinary code, emailed. */
+/** The reviewers' code in place of a new one (ROADMAP Stage 5 21c-i): only at an address the server's
+ *  settings name, compared whole (the address arrives trimmed and in small letters, as the settings are
+ *  kept), and never for the admin's account. It signs in; at Apple's addresses alone it also deletes the
+ *  account that holds the address, asked for from inside that account. Null: an ordinary code, emailed. */
 async function reviewersCode(deps: CodeDeps, input: { email: string; purpose: CodePurpose; boundTo?: string }): Promise<string | null> {
-  const { REVIEW_EMAIL, REVIEW_CODE, ADMIN_USER_ID } = deps.config;
-  if (REVIEW_EMAIL === undefined || REVIEW_CODE === undefined) return null;
-  if (input.purpose !== "sign_in" || input.boundTo !== undefined || input.email !== REVIEW_EMAIL) return null;
-  if (ADMIN_USER_ID !== undefined && (await repo.findUserByEmail(deps.sql, input.email))?.id === ADMIN_USER_ID) return null;
-  return REVIEW_CODE;
+  const { REVIEW_EMAIL, REVIEW_CODE, APPLE_REVIEW_SIGN_INS, ADMIN_USER_ID } = deps.config;
+  const apples = APPLE_REVIEW_SIGN_INS.find((one) => one.email === input.email)?.code;
+  const code = apples ?? (input.email === REVIEW_EMAIL ? REVIEW_CODE : undefined);
+  if (code === undefined) return null;
+  const signingIn = input.purpose === "sign_in" && input.boundTo === undefined;
+  const deleting = input.purpose === "delete_account" && input.boundTo !== undefined && apples !== undefined;
+  if (!signingIn && !deleting) return null;
+  const holder = (await repo.findUserByEmail(deps.sql, input.email))?.id;
+  if (ADMIN_USER_ID !== undefined && holder === ADMIN_USER_ID) return null;
+  if (deleting && holder !== input.boundTo) return null;
+  return code;
 }
 
 /** What asking for a code answers. `emailed` is false only for the reviewers' code, which nobody emails
@@ -180,7 +188,7 @@ export async function requestCode(
 
   // The reviewers know their code already, and nobody reads that address: nothing is emailed.
   if (reviewers !== null) {
-    deps.log.info({ event: "auth.code.reviewers" }, "the reviewers' sign-in code was issued");
+    deps.log.info({ event: "auth.code.reviewers", purpose: input.purpose }, "the reviewers' code was issued");
     return { resendAfterSeconds: SIGN_IN_CODE_RULES.resendAfterSeconds, expiresInSeconds: SIGN_IN_CODE_RULES.ttlSeconds, emailed: false };
   }
 

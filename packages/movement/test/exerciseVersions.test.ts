@@ -23,6 +23,12 @@ const PINS = [
   ["incline_dumbbell_chest_fly", 3, "084b813e477e74492600a4c381616e8086afcd1e48891cb84c8b42999a14a6e4"],
   ["incline_dumbbell_triceps_extension", 4, "43cffdd451888eca7c2cfe60786c0c3552cfd0a3f514705d2a5b578679095eb9"],
   ["lying_ez_bar_triceps_extension", 4, "8195d90a9afa002f4e0b954b63362ccdcdd291adf58929174f96d3cee16699b7"],
+  ["machine_chest_fly", 1, "efa1992b9c2e02d03ff894ad54a00ca838ee21655c689f9133ce36f987fa0521"],
+  ["machine_chest_press", 2, "edec8ce2107aeed83460615d2cca738c5a738575b2bc74c35f9f362dcec01acc"],
+  ["bent_over_barbell_row", 1, "e7e0d3c3ffe3a2cdd81a7b32de7c7efc3fc63c9533a21ac6f8f502bb736f0590"],
+  ["one_arm_kettlebell_row", 1, "5cd2e7fc08b5c36928af689559fefa9053812960a3b267f26e4d13e775e45eba"],
+  ["seated_cable_row", 1, "393f386a31822f8bf96dd67a67e2b1f52406b7aed8055edb9ee45f8adab48cbe"],
+  ["plate_loaded_low_row", 1, "018dc34a6b5dec3c966d6592e7d94bfb4cc64ce61e1650b62f87e689e5fe307c"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {
@@ -33,7 +39,7 @@ describe("each camera file's version is raised whenever it or its movement chang
   it("every exercise's file is pinned here or beside its own tests", () => {
     const tests = readdirSync(import.meta.dirname).filter((f) => f.endsWith(".test.ts")).map((f) => readFileSync(join(import.meta.dirname, f), "utf8")).join("\n");
     const ids = readdirSync(EXERCISES).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -".json".length));
-    expect(ids.length).toBeGreaterThanOrEqual(77);
+    expect(ids.length).toBeGreaterThanOrEqual(79);
     expect(ids.filter((id) => !tests.includes(madeOf(id)))).toEqual([]);
   });
 });

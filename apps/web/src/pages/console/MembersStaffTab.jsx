@@ -12,6 +12,7 @@ import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
 import { staffRoleText } from './consoleView';
 import { StaffInvitePanel, StaffPersonPanel } from './MembersStaffPanels';
 import { handOverNote, privilegesDiffer, sentAgainNotice, staffCountLabel, staffInviteView, staffSeatsNote, viewerIsGymOwner } from './staffView';
+import { avatarClass } from './personTone';
 
 // The Members screen's Staff tab (spec Part 3 §10.3, §18; ROADMAP 4a-ii, 23c-ii): everyone
 // who runs the gym, the owner first, and the invitations still out. Invite staff opens the
@@ -28,7 +29,7 @@ import { handOverNote, privilegesDiffer, sentAgainNotice, staffCountLabel, staff
 /** Initials beside a row, from 768 px (as on In the app); an invitation's from its address. */
 function RowInitials({ name }) {
   return (
-    <span className="c-avatar c-avatar-sm c-avatar-md flex-shrink-0" aria-hidden="true">
+    <span className={avatarClass(name, 'c-avatar-sm c-avatar-md flex-shrink-0')} aria-hidden="true">
       {initialsOf(name)}
     </span>
   );
@@ -67,7 +68,7 @@ function InvitedList({ invites, gym, orgType, viewerIsOwner, busyId, readOnly, n
       <h2 className="c-s14 c-t2 px-5 pt-4 pb-3">Invited</h2>
       <ul className="flex flex-col m-0 p-0 list-none">
         {invites.list.map((invite) => {
-          const view = staffInviteView(invite, orgType);
+          const view = staffInviteView(invite, orgType, gym?.timezone);
           const off = busyId !== null || readOnly;
           return (
             <li
@@ -460,7 +461,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
     setNotice(null);
     try {
       const res = await orgService.resendStaffInvite(gymId, invitation.id);
-      setRowNote({ id: invitation.id, good: true, message: sentAgainNotice(res.data.invite), retryable: false });
+      setRowNote({ id: invitation.id, good: true, message: sentAgainNotice(res.data.invite, gym?.timezone), retryable: false });
       await read();
     } catch (err) {
       // The server's sentence says why and what to do (a bounced address, the week's
@@ -498,7 +499,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
     <div className="c-staff flex flex-col gap-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
         <p className="c-s14 c-t2 m-0" style={{ maxWidth: 640 }}>
-          The people who run your {words.it}. {staffSeatsNote()} Those who also train here are on In the app too.
+          The people who run your {words.it}. {staffSeatsNote(orgType)} Those who also train here are listed under In the app too.
         </p>
         <div className="flex flex-col gap-2 w-full md:w-auto md:flex-row flex-shrink-0">
         {/* Which worker did what and when (4d): a list of its own, opened from here. */}
@@ -552,7 +553,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
             {count !== null ? <h2 className="c-s14 c-t2 px-5 pt-4 pb-3">{count}</h2> : null}
             <ul className="flex flex-col m-0 p-0 list-none">
               {staff.list.map((person) => (
-                <li key={person.userId} className="border-t" style={{ borderColor: 'var(--line)' }}>
+                <li key={person.userId} className="c-lit border-t" style={{ borderColor: 'var(--line)' }}>
                   <button
                     type="button"
                     data-testid={`staff-tab-${person.userId}`}
@@ -614,6 +615,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
           roles={roles}
           orgType={orgType}
           words={words}
+          timeZone={gym?.timezone}
           gymName={gym?.name ?? ''}
           viewerIsOwner={viewerIsOwner}
           readOnly={readOnly}

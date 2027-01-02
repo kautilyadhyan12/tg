@@ -1,9 +1,9 @@
 // The admin page (ROADMAP Stage 2 item 14a-i) against the local Postgres.
 //
 // THE WORST THING THIS JOB COULD DO (its plan, Kd's yes 2026-11-08): somebody who is not Kd reads
-// everyone's name and email, or gives themselves more scans. So the first test: a signed-out
+// everyone's name and email, or takes a business's website down. So the first test: a signed-out
 // visitor, a stranger, a gym owner and a gym's staff each meet the not-found reply at every admin
-// address, the same reply as an address that does not exist, and nobody's numbers change.
+// address, the same reply as an address that does not exist.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
@@ -13,7 +13,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import { quotaKey, refundUse, requireQuota, type CountedUse } from "../src/modules/quotas/service.js";
 import { createDoorPassword } from "../src/modules/admin/repo.js";
 import { saveMinutes } from "../src/modules/appMinutes/repo.js";
-import { getEntitlements } from "../src/modules/entitlements/service.js";
+import { bustEntitlements, getEntitlements } from "../src/modules/entitlements/service.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 
 const url = process.env["DATABASE_URL"];
@@ -109,12 +109,6 @@ d("the admin page (real Postgres)", () => {
   };
   const mealScan = async (p: Person) =>
     (await call(must(app), { url: "/v1/entitlements/me", access: p.access })).json<{ entitlements: { meal_scan: unknown; route_gen: unknown } }>().entitlements;
-  const limitsRows = async () =>
-    await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM usage_limits l JOIN users u ON u.id = l.user_id WHERE u.email LIKE ${`${PREFIX}%`}`;
-  const audits = async (target: string) =>
-    await sql<{ actor_user_id: string; meta: { feature: string; from: number | null; to: number | null } }[]>`
-      SELECT actor_user_id, meta FROM audit_log WHERE action = 'admin.usage_limit_set' AND target_id = ${target} ORDER BY id`;
-
   const clean = async () => {
     const mine = sql`SELECT id FROM users WHERE email LIKE ${`${PREFIX}%`} OR email LIKE ${`${BULK}%`}`;
     await sql`DELETE FROM audit_log WHERE action LIKE 'admin.%' AND target_id IN (SELECT id::text FROM users WHERE email LIKE ${`${PREFIX}%`})`;
@@ -189,7 +183,7 @@ d("the admin page (real Postgres)", () => {
     if (setup !== undefined) await setup.close();
     await clean();
     await sql.end({ timeout: 5 });
-  });
+  }, 180_000);
 
   const ADDRESSES = (target: string) => [
     { method: "GET" as const, url: "/v1/admin/door" },
@@ -198,12 +192,33 @@ d("the admin page (real Postgres)", () => {
     { method: "POST" as const, url: "/v1/admin/door/lock" },
     { method: "GET" as const, url: "/v1/admin/people" },
     { method: "GET" as const, url: `/v1/admin/people?search=${PREFIX}` },
-    { method: "PUT" as const, url: "/v1/admin/limits", body: { userIds: [target], feature: "meal_scan", perDay: 100 } },
-    { method: "PUT" as const, url: "/v1/admin/limits", body: { userIds: [target], feature: "route_gen", perDay: 100 } },
     { method: "GET" as const, url: `/v1/admin/people/${target}/days?zone=UTC` },
     { method: "GET" as const, url: `/v1/admin/people/${target}/days?zone=UTC&before=2026-11-01` },
     { method: "GET" as const, url: "/v1/admin/days/2026-11-08?zone=UTC" },
     { method: "GET" as const, url: "/v1/admin/days/2026-11-08?zone=UTC&from=50" },
+    { method: "GET" as const, url: "/v1/admin/people?show=paying" },
+    { method: "GET" as const, url: "/v1/admin/people?show=blocked" },
+    { method: "POST" as const, url: `/v1/admin/people/${target}/block`, body: { reason: "abuse", note: "" } },
+    { method: "POST" as const, url: `/v1/admin/people/${target}/unblock` },
+    { method: "POST" as const, url: "/v1/admin/blocked-sign-ins/lift", body: { email: "somebody@example.com" } },
+    { method: "GET" as const, url: "/v1/admin/people/summary?zone=UTC" },
+    { method: "GET" as const, url: "/v1/admin/changes" },
+    { method: "GET" as const, url: "/v1/admin/businesses" },
+    { method: "GET" as const, url: "/v1/admin/businesses/summary" },
+    { method: "POST" as const, url: `/v1/admin/businesses/${target}/trial-day`, body: { lastDay: "2027-01-31", seen: null } },
+    { method: "POST" as const, url: `/v1/admin/businesses/${target}/close`, body: { reason: "fraud", note: "" } },
+    { method: "POST" as const, url: `/v1/admin/businesses/${target}/open` },
+    { method: "GET" as const, url: "/v1/admin/looks" },
+    { method: "POST" as const, url: `/v1/admin/looks/${target}/clear`, body: { clues: [{ kind: "address", gymId: target }] } },
+    { method: "GET" as const, url: "/v1/admin/trial-codes" },
+    { method: "POST" as const, url: "/v1/admin/trial-codes", body: { pressId: target, days: 60, count: 1, note: "", lastDay: "2027-01-31", zone: "UTC" } },
+    { method: "POST" as const, url: "/v1/admin/trial-codes/second", body: { pressId: target, email: "somebody@example.com", note: "" } },
+    { method: "POST" as const, url: `/v1/admin/trial-codes/${target}/cancel` },
+    { method: "GET" as const, url: "/v1/admin/websites" },
+    { method: "GET" as const, url: "/v1/admin/reports" },
+    { method: "POST" as const, url: `/v1/admin/websites/${target}/take-down` },
+    { method: "POST" as const, url: `/v1/admin/websites/${target}/put-back` },
+    { method: "POST" as const, url: `/v1/admin/reports/${target}/done` },
   ];
 
   /** What a caller can tell apart: the status, the body with its address taken out, and which headers came. */
@@ -245,7 +260,6 @@ d("the admin page (real Postgres)", () => {
         }
       }
     }
-    expect((await limitsRows())[0]?.n).toBe(0);
     // Nothing behind the check ran for them: their Lock presses, holding the admin's door, did not close it.
     expect((await asAdmin({ url: "/v1/admin/door" })).json<{ open: boolean }>().open).toBe(true);
     expect(await sql`SELECT 1 FROM admin_passwords WHERE user_id <> ${admin.userId} AND user_id IN (SELECT id FROM users WHERE email LIKE ${`${PREFIX}%`})`).toHaveLength(0);
@@ -269,7 +283,6 @@ d("the admin page (real Postgres)", () => {
     expect((await call(must(app), { url: "/v1/admin/door", access })).statusCode).toBe(200);
     await must(app).inject({ method: "POST", url: "/v1/auth/logout", cookies: { accessToken: access, refreshToken: refresh } });
     expect((await call(must(app), { url: "/v1/admin/door", access })).statusCode).toBe(404);
-    expect((await limitsRows())[0]?.n).toBe(0);
   });
 
   it("THE DOOR: the page is locked without the admin's own open door; only the hash is kept; 12 hours", { timeout: 60_000 }, async () => {
@@ -277,9 +290,8 @@ d("the admin page (real Postgres)", () => {
     expect(locked.statusCode).toBe(403);
     expect(locked.json<{ error: string }>().error).toBe("admin_locked");
     expect(locked.body).not.toContain("@example.com");
-    expect((await call(must(app), { method: "PUT", url: "/v1/admin/limits", access: admin.access, body: { userIds: [admin.userId], feature: "meal_scan", perDay: 100 } })).statusCode).toBe(403);
+    expect((await call(must(app), { method: "POST", url: `/v1/admin/websites/${admin.userId}/take-down`, access: admin.access })).statusCode).toBe(403);
     expect((await call(must(app), { url: "/v1/admin/people", access: admin.access, door: "made-up-door" })).statusCode).toBe(403);
-    expect((await limitsRows())[0]?.n).toBe(0);
     const state = await asAdmin({ url: "/v1/admin/door" });
     expect(state.headers["cache-control"]).toBe("no-store");
     const body = state.json<{ passwordSet: boolean; open: boolean; openUntil: string; fresh: boolean }>();
@@ -392,12 +404,12 @@ d("the admin page (real Postgres)", () => {
     const res = await asAdmin({ url: `/v1/admin/people?search=${PREFIX}` });
     expect(res.statusCode).toBe(200);
     expect(res.headers["cache-control"]).toBe("no-store");
-    const body = res.json<{ people: { id: string; email: string; ownPlan: string | null; gyms: string[]; mealScans: unknown; routePlans: unknown; signedUpAt: string }[]; next: string | null }>();
+    const body = res.json<{ people: { id: string; email: string; own: unknown; gyms: string[]; mealScans: unknown; routePlans: unknown; signedUpAt: string }[]; next: string | null }>();
     const byId = new Map(body.people.map((p) => [p.id, p]));
     expect(byId.has(gone)).toBe(false);
-    expect(byId.get(stranger.userId)).toMatchObject({ email: `${PREFIX}stranger@example.com`, ownPlan: null, gyms: [], mealScans: { window: "month", limit: 3, yours: false }, routePlans: { window: "month", limit: 2, yours: false } });
-    expect(byId.get(member.userId)).toMatchObject({ ownPlan: null, gyms: ["A14i Gym"], mealScans: { window: "day", limit: 7, yours: false } });
-    expect(byId.get(payer.userId)).toMatchObject({ ownPlan: "month", gyms: [], mealScans: { window: "day", limit: 15, yours: false } });
+    expect(byId.get(stranger.userId)).toMatchObject({ email: `${PREFIX}stranger@example.com`, own: null, gyms: [], mealScans: { window: "month", limit: 3 }, routePlans: { window: "month", limit: 2 } });
+    expect(byId.get(member.userId)).toMatchObject({ own: null, gyms: ["A14i Gym"], mealScans: { window: "day", limit: 7 } });
+    expect(byId.get(payer.userId)).toMatchObject({ own: { interval: "month", from: "elsewhere", status: "active" }, gyms: [], mealScans: { window: "day", limit: 15 } });
     // Newest sign-up first.
     const times = body.people.map((p) => p.signedUpAt);
     expect([...times].sort().reverse()).toEqual(times);
@@ -414,10 +426,10 @@ d("the admin page (real Postgres)", () => {
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${oldGymId}, ${lapsedId})`;
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('user', ${staff.userId}, ${await planId("pro_us_y")}, 'canceled', 'pilot')`;
     try {
-      const listed = (await asAdmin({ url: `/v1/admin/people?search=${PREFIX}` })).json<{ people: { id: string; gyms: string[]; ownPlan: string | null; mealScans: { window: string; limit: number }; routePlans: { window: string; limit: number } }[] }>().people;
+      const listed = (await asAdmin({ url: `/v1/admin/people?search=${PREFIX}` })).json<{ people: { id: string; gyms: string[]; own: unknown; mealScans: { window: string; limit: number }; routePlans: { window: string; limit: number } }[] }>().people;
       const byId = new Map(listed.map((p) => [p.id, p]));
       expect(byId.get(lapsedId)).toMatchObject({ gyms: [], mealScans: { window: "month", limit: 3 } });
-      expect(byId.get(staff.userId)).toMatchObject({ ownPlan: null, mealScans: { window: "month", limit: 3 } });
+      expect(byId.get(staff.userId)).toMatchObject({ own: null, mealScans: { window: "month", limit: 3 } });
       for (const p of [stranger, owner, staff, member, payer]) {
         const one = await mealScan(p);
         const row = byId.get(p.userId);
@@ -462,70 +474,6 @@ d("the admin page (real Postgres)", () => {
     expect(second.people.every((p) => /^a14ibulk[1-4]@/.test(p.email))).toBe(true);
   });
 
-  it("sets a person's meal scans higher than their plan: the plan check, the scan count and the record all follow at once", { timeout: 60_000 }, async () => {
-    const res = await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [stranger.userId], feature: "meal_scan", perDay: 15 } });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ changed: 1, unchanged: 0, notFound: 0 });
-    expect((await mealScan(stranger)).meal_scan).toEqual({ window: "day", limit: 15 });
-    const left = await call(must(app), { url: "/v1/nutrition/photo-scans", access: stranger.access });
-    expect(left.json()).toEqual({ window: "day", limit: 15, left: 15 });
-    for (let n = 1; n <= 15; n++) expect((await call(must(app), { url: "/test/a14i/meal", access: stranger.access })).statusCode).toBe(200);
-    expect((await call(must(app), { url: "/test/a14i/meal", access: stranger.access })).statusCode).toBe(429);
-    expect(await audits(stranger.userId)).toEqual([{ actor_user_id: admin.userId, meta: { feature: "meal_scan", from: null, to: 15 } }]);
-    // The same press again changes nothing and writes nothing.
-    const again = await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [stranger.userId], feature: "meal_scan", perDay: 15 } });
-    expect(again.json()).toEqual({ changed: 0, unchanged: 1, notFound: 0 });
-    expect(await audits(stranger.userId)).toHaveLength(1);
-    const listed = (await asAdmin({ url: `/v1/admin/people?search=${encodeURIComponent(`${PREFIX}stranger`)}` })).json<{ people: { mealScans: unknown }[] }>();
-    expect(listed.people[0]?.mealScans).toEqual({ window: "day", limit: 15, yours: true });
-  });
-
-  it("sets a gym member lower than their gym's 7, and route plans to 0; taking one back keeps the other", { timeout: 60_000 }, async () => {
-    expect((await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [member.userId], feature: "meal_scan", perDay: 3 } })).json()).toEqual({ changed: 1, unchanged: 0, notFound: 0 });
-    expect((await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [member.userId], feature: "route_gen", perDay: 0 } })).json()).toEqual({ changed: 1, unchanged: 0, notFound: 0 });
-    expect(await mealScan(member)).toMatchObject({ meal_scan: { window: "day", limit: 3 }, route_gen: { window: "day", limit: 0 } });
-    expect((await call(must(app), { url: "/test/a14i/route", access: member.access })).statusCode).toBe(429);
-    expect((await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [member.userId], feature: "meal_scan", perDay: null } })).json()).toEqual({ changed: 1, unchanged: 0, notFound: 0 });
-    expect(await mealScan(member)).toMatchObject({ meal_scan: { window: "day", limit: 7 }, route_gen: { window: "day", limit: 0 } });
-    expect((await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [member.userId], feature: "route_gen", perDay: null } })).json()).toEqual({ changed: 1, unchanged: 0, notFound: 0 });
-    expect(await mealScan(member)).toMatchObject({ meal_scan: { window: "day", limit: 7 }, route_gen: { window: "day", limit: 2 } });
-    const rows = await sql`SELECT 1 FROM usage_limits WHERE user_id = ${member.userId}`;
-    expect(rows).toHaveLength(0);
-    expect((await audits(member.userId)).map((a) => a.meta)).toEqual([
-      { feature: "meal_scan", from: null, to: 3 },
-      { feature: "route_gen", from: null, to: 0 },
-      { feature: "meal_scan", from: 3, to: null },
-      { feature: "route_gen", from: 0, to: null },
-    ]);
-  });
-
-  it("several people at once: each changed once, the already-so left alone, an unknown or deleted account counted apart", { timeout: 30_000 }, async () => {
-    await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [payer.userId], feature: "route_gen", perDay: 5 } });
-    const res = await asAdmin({
-      method: "PUT",
-      url: "/v1/admin/limits",
-      body: { userIds: [payer.userId, owner.userId, gone, "00000000-0000-4000-8000-000000000000"], feature: "route_gen", perDay: 5 },
-    });
-    expect(res.json()).toEqual({ changed: 1, unchanged: 1, notFound: 2 });
-    expect((await mealScan(owner)).route_gen).toEqual({ window: "day", limit: 5 });
-    expect(await sql`SELECT 1 FROM usage_limits WHERE user_id = ${gone}`).toHaveLength(0);
-  });
-
-  it("refuses what is not a setting: over 100, below 0, a fraction, the same person twice, none, over 100 people, another feature, another key", async () => {
-    const bodies = [
-      { userIds: [stranger.userId], feature: "meal_scan", perDay: 101 },
-      { userIds: [stranger.userId], feature: "meal_scan", perDay: -1 },
-      { userIds: [stranger.userId], feature: "meal_scan", perDay: 1.5 },
-      { userIds: [stranger.userId, stranger.userId], feature: "meal_scan", perDay: 4 },
-      { userIds: [], feature: "meal_scan", perDay: 4 },
-      { userIds: Array.from({ length: 101 }, (_x, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`), feature: "meal_scan", perDay: 4 },
-      { userIds: [stranger.userId], feature: "coach", perDay: 4 },
-      { userIds: [stranger.userId], feature: "meal_scan", perDay: 4, window: "month" },
-      { userIds: ["not-an-id"], feature: "meal_scan", perDay: 4 },
-    ];
-    for (const body of bodies) expect((await asAdmin({ method: "PUT", url: "/v1/admin/limits", body })).statusCode).toBe(400);
-    expect((await mealScan(stranger)).meal_scan).toEqual({ window: "day", limit: 15 });
-  });
   // ── 14a-ii: each person's days ─────────────────────────────────────────────
   // THE WORST THING (14a-ii's plan, Kd's go 2026-11-08): somebody other than Kd sees a person's days
   // (the addresses above), or one person's minutes or scans are shown under another person's name.
@@ -875,32 +823,7 @@ d("the admin page (real Postgres)", () => {
     expect(await sql`SELECT minutes FROM app_minutes WHERE user_id = ${cap.userId} AND day = ${today}::date`).toEqual([{ minutes: 20 }]);
   });
 
-  it("limits pressed at once (integrity L1): each person's record reads in the order the number changed", { timeout: 60_000 }, async () => {
-    await redis.del(`rl:admin_write:id:${admin.userId}`);
-    const one = await session(`${PREFIX}race-one@example.com`, "A14i Race One");
-    const two = await session(`${PREFIX}race-two@example.com`, "A14i Race Two");
-    const numbers = [3, 5, null, 7, 9];
-    const presses = Array.from({ length: 20 }, (_x, n) =>
-      asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: n % 3 === 0 ? [one.userId] : n % 3 === 1 ? [two.userId, one.userId] : [two.userId], feature: "meal_scan", perDay: numbers[n % numbers.length] ?? null } }),
-    );
-    expect((await Promise.all(presses)).map((r) => r.statusCode)).toEqual(Array.from({ length: 20 }, () => 200));
-    for (const p of [one, two]) {
-      const rows = await sql<{ meta: { from: number | null; to: number | null } }[]>`
-        SELECT meta FROM audit_log WHERE action = 'admin.usage_limit_set' AND target_id = ${p.userId} ORDER BY at, id`;
-      expect(rows.length).toBeGreaterThan(1);
-      const held = await sql<{ n: number | null }[]>`SELECT meal_scans_a_day AS n FROM usage_limits WHERE user_id = ${p.userId}`;
-      let was: number | null = null;
-      for (const r of rows) {
-        expect(r.meta.from).toBe(was);
-        was = r.meta.to;
-      }
-      expect(was).toBe(held[0]?.n ?? null);
-    }
-    for (const p of [one, two]) await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [p.userId], feature: "meal_scan", perDay: null } });
-  });
-
-  it("a plan check that read the old number just before a save cannot keep it (integrity L2)", { timeout: 60_000 }, async () => {
-    await redis.del(`rl:admin_write:id:${admin.userId}`);
+  it("a plan check that read the old plan just before it changed cannot keep it (integrity L2)", { timeout: 60_000 }, async () => {
     const pat = await session(`${PREFIX}race-pat@example.com`, "A14i Race Pat");
     await redis.del(`ent:v2:${pat.userId}`);
     let atWrite: () => void = () => undefined;
@@ -920,12 +843,13 @@ d("the admin page (real Postgres)", () => {
     };
     const stalled = getEntitlements({ sql, redis: stalling }, pat.userId);
     await reached;
-    expect((await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [pat.userId], feature: "meal_scan", perDay: 10 } })).statusCode).toBe(200);
+    // Pat's plan starts, and what they get is cleared, as every change of a plan does.
+    await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('user', ${pat.userId}, ${await planId("pro_us_m")}, 'active', 'pilot')`;
+    await bustEntitlements(redis, pat.userId);
     release();
     expect((await stalled).entitlements.meal_scan).toEqual({ window: "month", limit: 3 });
-    expect((await getEntitlements({ sql, redis }, pat.userId)).entitlements.meal_scan).toEqual({ window: "day", limit: 10 });
-    expect((await mealScan(pat)).meal_scan).toEqual({ window: "day", limit: 10 });
-    await asAdmin({ method: "PUT", url: "/v1/admin/limits", body: { userIds: [pat.userId], feature: "meal_scan", perDay: null } });
+    expect((await getEntitlements({ sql, redis }, pat.userId)).entitlements.meal_scan).toEqual({ window: "day", limit: 15 });
+    expect((await mealScan(pat)).meal_scan).toEqual({ window: "day", limit: 15 });
   });
 
   it("one use given back twice at once gives back one, and the page's count stays the limit's (integrity L3)", { timeout: 60_000 }, async () => {

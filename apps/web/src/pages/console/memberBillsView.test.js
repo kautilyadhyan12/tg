@@ -13,7 +13,6 @@ import {
   billDays,
   billRow,
   billToCancel,
-  billsToDraw,
   canRecordPayments,
   cancelBillBody,
   cancelBillWords,
@@ -186,9 +185,9 @@ describe('each state the server sends has its own word, and no other', () => {
   });
 
   it('Due says when, and Overdue says when it was due', () => {
-    expect(billRow(bill({ dueOn: '2026-11-04' }), 'GBP', TODAY)).toMatchObject({ tag: 'Due', tone: 'orange', when: 'Due 4 November 2026' });
+    expect(billRow(bill({ dueOn: '2026-11-04' }), 'GBP', TODAY)).toMatchObject({ tag: 'Due', tone: 'orange', when: 'Due 4 Nov 2026' });
     expect(billRow(bill({ dueOn: TODAY }), 'GBP', TODAY)).toMatchObject({ tag: 'Due', when: 'Due today' });
-    expect(billRow(bill({ state: 'overdue' }), 'GBP', TODAY)).toMatchObject({ tag: 'Overdue', tone: 'red', when: 'Due 4 October 2026' });
+    expect(billRow(bill({ state: 'overdue' }), 'GBP', TODAY)).toMatchObject({ tag: 'Overdue', tone: 'red', when: 'Due 4 Oct 2026' });
   });
 
   it('a part-paid bill says what was paid and what is left, in money', () => {
@@ -218,10 +217,10 @@ describe('the amount typed is the amount sent', () => {
     expect(paymentDraft(m, () => 'key-1')).toEqual({ requestKey: 'key-1', amount: '49.99', method: '', target: { periodIndex: 0, leftMinor: 4999, covers: bill().covers, dueOn: '2026-10-04' } });
     expect(paymentWords(m, 'Ada Lovelace', TODAY, payTarget(m))).toEqual({
       title: "Record a payment for Ada Lovelace's Gold Monthly",
-      detail: '£49.99 is due for 4 October 2026 to 3 November 2026. This only writes it in your records: no money is taken.',
+      detail: '£49.99 is due for 4 Oct 2026 to 3 Nov 2026. This only writes it in your records: no money is taken.',
       // Card on Terminal takes the money (18d-vi-a): its box keeps what is left and drops the last sentence.
       takeTitle: "Take a payment for Ada Lovelace's Gold Monthly",
-      left: '£49.99 is due for 4 October 2026 to 3 November 2026.',
+      left: '£49.99 is due for 4 Oct 2026 to 3 Nov 2026.',
     });
     expect(payLabel(m, TODAY)).toBe('Record payment');
   });
@@ -230,7 +229,7 @@ describe('the amount typed is the amount sent', () => {
     const next = membership({}, { pay: { periodIndex: 1, covers: { from: '2026-11-04', to: '2026-12-03' }, leftMinor: 4999, dueOn: '2026-11-04', state: 'due' } });
     expect(payLabel(next, TODAY)).toBe('Record payment early');
     expect(paymentWords(next, 'Ada Lovelace', TODAY, payTarget(next)).detail).toBe(
-      '£49.99 is due for 4 November 2026 to 3 December 2026. It is not due until 4 November 2026. This only writes it in your records: no money is taken.',
+      '£49.99 is due for 4 Nov 2026 to 3 Dec 2026. It is not due until 4 Nov 2026. This only writes it in your records: no money is taken.',
     );
     // Due today is not early.
     expect(payLabel(next, '2026-11-04')).toBe('Record payment');
@@ -269,15 +268,15 @@ describe('taking a payment back', () => {
     const m = membership({}, { bills: [bill({ state: 'paid', paidMinor: 4999, payments: [payment()] })], pay: null, undo: { kind: 'payment', paymentId: payment().id } });
     expect(undoWords(m, 'Ada Lovelace', m.billing.undo)).toMatchObject({
       link: 'Void payment',
-      question: "Void the £49.99 payment recorded on 4 October 2026 for Ada Lovelace's Gold Monthly?",
+      question: "Void the £49.99 payment recorded on 4 Oct 2026 for Ada Lovelace's Gold Monthly?",
       button: 'Void payment',
     });
-    expect(undoWords(m, 'Ada Lovelace', m.billing.undo).detail).toContain('No money moves: to give money back, use Note a refund instead.');
+    expect(undoWords(m, 'Ada Lovelace', m.billing.undo).detail).toContain('No money moves: to give money back, use Record a refund instead.');
   });
 
   it('an older mark with no payment behind it keeps its own words', () => {
     const m = membership({}, { bills: [], undo: { kind: 'mark', paidPeriods: 1 } });
-    expect(undoWords(m, 'Ada Lovelace', m.billing.undo)).toMatchObject({ link: 'Undo mark paid', question: "Take back the last payment noted for Ada Lovelace's Gold Monthly?" });
+    expect(undoWords(m, 'Ada Lovelace', m.billing.undo)).toMatchObject({ link: 'Undo mark paid', question: "Take back the last payment recorded for Ada Lovelace's Gold Monthly?" });
   });
 });
 
@@ -308,9 +307,9 @@ describe('who may, and the gym\'s own days of grace', () => {
     expect(graceChoices(0).map((c) => c.label)).toEqual(['None', '1 day', '2 days', '3 days', '5 days', '7 days', '10 days', '14 days', '21 days', '30 days', '45 days', '60 days']);
     expect(graceChoices(9).map((c) => c.value)).toEqual([0, 1, 2, 3, 5, 7, 9, 10, 14, 21, 30, 45, 60]);
     // Due on its due day and through the days of grace; Overdue from the day after.
-    expect(graceExample(0)).toBe("A bill due on 1 March reads Overdue from 2 March if it isn't paid.");
-    expect(graceExample(7)).toBe("A bill due on 1 March reads Overdue from 9 March if it isn't paid.");
-    expect(graceExample(30)).toBe("A bill due on 1 March reads Overdue from 1 April if it isn't paid.");
+    expect(graceExample(0)).toBe("A bill due on 1 Mar reads Overdue from 2 Mar if it isn't paid.");
+    expect(graceExample(7)).toBe("A bill due on 1 Mar reads Overdue from 9 Mar if it isn't paid.");
+    expect(graceExample(30)).toBe("A bill due on 1 Mar reads Overdue from 1 Apr if it isn't paid.");
   });
 });
 
@@ -322,8 +321,8 @@ describe('who may, and the gym\'s own days of grace', () => {
 describe('a cancelled bill and a refunded one say what happened, in their own words', () => {
   it('a bill staff cancelled says when, why and who; one cancelled with its membership says that', () => {
     const cancelled = billRow(bill({ state: 'void', cancelled: { reason: 'not_charging', on: '2026-10-12', by: 'Sam Owner' } }), 'GBP', TODAY);
-    expect([cancelled.tag, cancelled.cancelled]).toEqual(['Voided', 'Voided 12 October 2026 by Sam Owner · Not charging for this one']);
-    expect(billRow(bill({ state: 'void', cancelled: { reason: 'mistake', on: '2026-10-12', by: null } }), 'GBP', TODAY).cancelled).toBe('Voided 12 October 2026 · Billed by mistake');
+    expect([cancelled.tag, cancelled.cancelled]).toEqual(['Voided', 'Voided 12 Oct 2026 by Sam Owner · Not charging for this one']);
+    expect(billRow(bill({ state: 'void', cancelled: { reason: 'mistake', on: '2026-10-12', by: null } }), 'GBP', TODAY).cancelled).toBe('Voided 12 Oct 2026 · Billed by mistake');
     expect(billRow(bill({ state: 'void' }), 'GBP', TODAY).cancelled).toBe('Voided when the membership was cancelled');
     for (const state of ['paid', 'due', 'overdue', 'refunded']) expect(billRow(bill({ state }), 'GBP', TODAY).cancelled, state).toBeNull();
   });
@@ -341,21 +340,21 @@ describe('a cancelled bill and a refunded one say what happened, in their own wo
 
   it('a month let off by a cancelled bill never reads Paid on the membership line', () => {
     const m = (payment, renewsOn, notCharged) => ({ notCharged, view: { renewsOn, payment } });
-    expect(paymentLine(m({ state: 'paid', until: '2026-11-04' }, '2026-11-04', true), TODAY)).toEqual({ text: 'Nothing to pay now · next payment due 4 November 2026', due: false });
+    expect(paymentLine(m({ state: 'paid', until: '2026-11-04' }, '2026-11-04', true), TODAY)).toEqual({ text: 'Nothing to pay now · next payment due 4 Nov 2026', due: false });
     expect(paymentLine(m({ state: 'paid', until: '2026-11-04' }, null, true), TODAY).text).toBe('Nothing more to pay');
     expect(paymentLine(m({ state: 'paid', until: null }, null, true), TODAY).text).toBe('Nothing to pay');
     // Paid for by a payment: as before.
-    expect(paymentLine(m({ state: 'paid', until: '2026-11-04' }, '2026-11-04', false), TODAY).text).toBe('Paid · next payment due 4 November 2026');
+    expect(paymentLine(m({ state: 'paid', until: '2026-11-04' }, '2026-11-04', false), TODAY).text).toBe('Paid · next payment due 4 Nov 2026');
     // All of the newest month's money given back: "Refunded", never "Paid".
     const back = (payment, renewsOn) => ({ notCharged: false, refundedInFull: true, view: { renewsOn, payment } });
-    expect(paymentLine(back({ state: 'paid', until: '2026-11-04' }, '2026-11-04'), TODAY)).toEqual({ text: 'Refunded · next payment due 4 November 2026', due: false });
+    expect(paymentLine(back({ state: 'paid', until: '2026-11-04' }, '2026-11-04'), TODAY)).toEqual({ text: 'Refunded · next payment due 4 Nov 2026', due: false });
     expect(paymentLine(back({ state: 'paid', until: '2026-11-04' }, null), TODAY).text).toBe('Refunded');
     expect(paymentLine(back({ state: 'paid', until: null }, null), TODAY).text).toBe('Refunded');
     // Still with Square: the line waits for it, as the bill does.
-    expect(paymentLine({ ...back({ state: 'paid', until: '2026-11-04' }, '2026-11-04'), refundPending: true }, TODAY).text).toBe('Refund pending · next payment due 4 November 2026');
-    expect(paymentLine(back({ state: 'due', since: '2026-10-04' }, '2026-11-04'), TODAY).text).toBe('Payment due since 4 October 2026');
+    expect(paymentLine({ ...back({ state: 'paid', until: '2026-11-04' }, '2026-11-04'), refundPending: true }, TODAY).text).toBe('Refund pending · next payment due 4 Nov 2026');
+    expect(paymentLine(back({ state: 'due', since: '2026-10-04' }, '2026-11-04'), TODAY).text).toBe('Payment due since 4 Oct 2026');
     // Owing again the month after: owing is said, whatever became of the month before.
-    expect(paymentLine(m({ state: 'due', since: '2026-10-04' }, '2026-11-04', true), TODAY).text).toBe('Payment due since 4 October 2026');
+    expect(paymentLine(m({ state: 'due', since: '2026-10-04' }, '2026-11-04', true), TODAY).text).toBe('Payment due since 4 Oct 2026');
   });
 });
 
@@ -370,23 +369,17 @@ describe("a member's Refer a friend gift on a bill (20e-ii-b-ii-a)", () => {
   });
 });
 
-describe('which bills are drawn', () => {
-  const b = (periodIndex, state) => bill({ id: `bill-${String(periodIndex)}`, periodIndex, state });
-  const pay = (periodIndex) => ({ periodIndex, covers: null, leftMinor: 4999, dueOn: '2026-07-04', state: 'overdue' });
-
-  it('the two newest, and the rest behind Show all', () => {
-    const bills = [b(3, 'paid'), b(2, 'paid'), b(1, 'paid'), b(0, 'paid')];
-    expect(billsToDraw({ bills, pay: null }, false)).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
-    expect(billsToDraw({ bills, pay: null }, true)).toEqual({ bills, hidden: 0 });
-  });
-
-  it('the bill a payment can be taken for is never folded away, however old it is', () => {
-    const bills = [b(3, 'overdue'), b(2, 'overdue'), b(1, 'overdue'), b(0, 'overdue')];
-    expect(billsToDraw({ bills, pay: pay(0) }, false)).toEqual({ bills: [bills[0], bills[1], bills[3]], hidden: 1 });
-    // Already among the newest: drawn once.
-    expect(billsToDraw({ bills, pay: pay(3) }, false)).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
-    // A payment for a period with no bill yet adds nothing.
-    expect(billsToDraw({ bills, pay: pay(4) }, false).bills).toHaveLength(2);
+describe('a bill still to be paid', () => {
+  it('says so, whatever became of the part that was paid: Square can give that back while the rest is owed', () => {
+    const back = (state) => payment({ amountMinor: 2000, refunds: [{ id: 'r-1', amountMinor: 2000, method: 'card_square', refundedOn: '2026-10-05', reason: 'other', by: null, receiptNumber: 5, square: { state, card: null, late: false, pressId: null } }] });
+    for (const [state, tag, tone] of [['due', 'Due', 'orange'], ['overdue', 'Overdue', 'red']]) {
+      for (const refund of ['pending', 'completed']) {
+        const row = billRow(bill({ state, paidMinor: 2000, refundedMinor: 2000, payments: [back(refund)] }), 'GBP', '2026-10-20');
+        expect([row.tag, row.tone]).toEqual([tag, tone]);
+      }
+    }
+    // Paid in full, the same refund is what the bill says.
+    expect(billRow(bill({ state: 'paid', paidMinor: 4999, refundedMinor: 2000, payments: [back('pending')] }), 'GBP', '2026-10-20').tag).toBe('Refund pending');
   });
 });
 
@@ -404,7 +397,7 @@ describe('Void bill (was Cancel this bill)', () => {
     expect(cancelBillWords(owing, 'Ada Lovelace', true, billToCancel(owing))).toEqual({
       question: "Void this £49.99 bill for Ada Lovelace's Gold Monthly?",
       detail:
-        "It is the bill for 4 October 2026 to 3 November 2026. Ada Lovelace will owe nothing for it. Ada Lovelace keeps the membership and its dates. The bill stays on this page, marked Voided, with who voided it and why. This can't be undone.",
+        "It is the bill for 4 Oct 2026 to 3 Nov 2026. Ada Lovelace will owe nothing for it. Ada Lovelace keeps the membership and its dates. The bill stays on this page, marked Voided, with who voided it and why. This can't be undone.",
       button: 'Void bill',
       done: 'That £49.99 bill was voided. Nothing is outstanding for it.',
     });
@@ -422,7 +415,7 @@ describe('Void bill (was Cancel this bill)', () => {
   });
 });
 
-describe('Note a refund', () => {
+describe('Record a refund', () => {
   const paid = payment({ refunds: [], voidedRefunds: [], refundableMinor: 4999 });
   const m = membership({}, { bills: [bill({ state: 'paid', paidMinor: 4999, payments: [paid] })], pay: null });
   const key = () => '99999999-9999-4999-8999-999999999999';
@@ -436,12 +429,12 @@ describe('Note a refund', () => {
 
   it('says which payment, that no money moves, and that the membership is kept', () => {
     expect(refundWords(m, 'Ada Lovelace', paid, true)).toEqual({
-      title: "Note a refund for Ada Lovelace's Gold Monthly",
+      title: "Record a refund for Ada Lovelace's Gold Monthly",
       detail:
-        'This is for the £49.99 paid on 4 October 2026. It only writes the refund in your records: give the money back yourself. Ada Lovelace keeps the membership and its dates: to end it, use Cancel membership.',
+        'This is for the £49.99 paid on 4 Oct 2026. It only writes the refund in your records: give the money back yourself. Ada Lovelace keeps the membership and its dates: to end it, use Cancel membership.',
     });
     const some = refundWords(m, 'Ada Lovelace', { ...paid, refundableMinor: 2999 }, false).detail;
-    expect(some).toBe('This is for the £49.99 paid on 4 October 2026. £29.99 of it can still be refunded. It only writes the refund in your records: give the money back yourself.');
+    expect(some).toBe('This is for the £49.99 paid on 4 Oct 2026. £29.99 of it can still be refunded. It only writes the refund in your records: give the money back yourself.');
   });
 
   it('sends the amount typed, to the penny, and never more than can be refunded', () => {
@@ -454,7 +447,7 @@ describe('Note a refund', () => {
     for (const amount of ['', '0', '-5', 'abc', '1.999']) expect(refundBody(m, paid, draft({ amount })).body, amount).toBeNull();
     expect(refundBody(m, paid, draft({ method: '' })).problem).toBe('Pick how you gave it back.');
     expect(refundBody(m, paid, draft({ reason: '' })).problem).toBe('Pick why it was refunded.');
-    expect(refundedWords(m, 2000)).toBe('£20.00 noted as refunded.');
+    expect(refundedWords(m, 2000)).toBe('£20.00 recorded as refunded.');
     expect(REFUND_REASON_CHOICES.map((r) => r.label)).toEqual(['Paid twice', 'Charged too much', 'Leaving or cancelled', 'Something else']);
   });
 
@@ -462,7 +455,7 @@ describe('Note a refund', () => {
     const refund = { id: 'r1', amountMinor: 2000, method: 'cash', refundedOn: '2026-10-12', reason: 'other', by: null, receiptNumber: 5 };
     const with1 = membership({}, { bills: [bill({ state: 'paid', paidMinor: 4999, refundedMinor: 2000, payments: [{ ...paid, refunds: [refund] }] })] });
     expect(voidRefundWords(with1, 'Ada Lovelace', paid.id, 'r1')).toMatchObject({
-      question: "Void the £20.00 refund noted on 12 October 2026 for Ada Lovelace's Gold Monthly?",
+      question: "Void the £20.00 refund recorded on 12 Oct 2026 for Ada Lovelace's Gold Monthly?",
       button: 'Void refund',
       done: 'That refund was voided.',
     });
@@ -501,11 +494,11 @@ describe('a void (18o)', () => {
 
   it('says when, who and why, and leaves out what is not known', () => {
     const words = { wrong_amount: 'Wrong amount' };
-    expect(voidedLine({ reason: 'wrong_amount', on: '2026-10-15', by: 'Priya Desk' }, words)).toBe('Voided 15 October 2026 by Priya Desk · Wrong amount');
-    expect(voidedLine({ reason: null, on: '2026-10-15', by: 'Priya Desk' }, words)).toBe('Voided 15 October 2026 by Priya Desk');
+    expect(voidedLine({ reason: 'wrong_amount', on: '2026-10-15', by: 'Priya Desk' }, words)).toBe('Voided 15 Oct 2026 by Priya Desk · Wrong amount');
+    expect(voidedLine({ reason: null, on: '2026-10-15', by: 'Priya Desk' }, words)).toBe('Voided 15 Oct 2026 by Priya Desk');
     // Not this bill (18d-iii-b-i) voids nothing: the payment is off the bill and its money still in Square.
-    expect(voidedLine({ reason: 'not_this_bill', on: '2026-10-15', by: 'Priya Desk' }, words)).toBe('Taken off this bill 15 October 2026 by Priya Desk. The money is still in Square.');
-    expect(voidedLine({ reason: 'wrong_amount', on: '2026-10-15', by: null }, words)).toBe('Voided 15 October 2026 · Wrong amount');
+    expect(voidedLine({ reason: 'not_this_bill', on: '2026-10-15', by: 'Priya Desk' }, words)).toBe('Taken off this bill 15 Oct 2026 by Priya Desk. The money is still in Square.');
+    expect(voidedLine({ reason: 'wrong_amount', on: '2026-10-15', by: null }, words)).toBe('Voided 15 Oct 2026 · Wrong amount');
   });
 
   it('a voided payment sits among the payments by its receipt number, crossed out and never refundable', () => {
@@ -514,7 +507,7 @@ describe('a void (18o)', () => {
     delete voided.refundableMinor;
     const row = billRow(bill({ state: 'paid', paidMinor: 4999, payments: [payment()], voidedPayments: [voided] }), 'GBP', TODAY);
     expect(row.payments.map((p) => [p.id, p.refundable, p.voided])).toEqual([
-      ['v1', false, 'Voided 5 October 2026 by Sam Owner · Recorded by mistake'],
+      ['v1', false, 'Voided 5 Oct 2026 by Sam Owner · Recorded by mistake'],
       [payment().id, true, null],
     ]);
   });
@@ -560,13 +553,13 @@ describe('a freeze fee on the bills (18z)', () => {
     for (const [over, words] of [
       [{}, why],
       [{ appPayment: page }, `${why} It comes off once their payment page in the app closes, if nothing was paid.`],
-      [{ terminalWaiting: true }, `${why} It comes off by itself if the payment on the Terminal does not go through.`],
-      [{ charging: true }, `${why} It comes off by itself if the card payment does not go through.`],
+      [{ terminalWaiting: true }, `${why} It comes off automatically if the payment on the Terminal does not go through.`],
+      [{ charging: true }, `${why} It comes off automatically if the card payment does not go through.`],
       [{ appCheck: { why: 'gone' } }, `${why} Waive this fee once you have checked Square.`],
       // Square never answered a payment for it: staff check Square before they waive it.
       [{ cardUnchecked: { brand: 'VISA', last4: '1111', on: '2026-10-21' } }, `${why} Waive this fee once you have checked Square.`],
       [{ terminalUnchecked: { on: '2026-10-21' } }, `${why} Waive this fee once you have checked Square.`],
-      [{ state: 'overdue', terminalWaiting: true }, `${why} It comes off by itself if the payment on the Terminal does not go through.`],
+      [{ state: 'overdue', terminalWaiting: true }, `${why} It comes off automatically if the payment on the Terminal does not go through.`],
       // Still owed: nothing is waited for, whatever is being paid.
       [{ stillOwed: true, terminalWaiting: true }, null],
       [{ stillOwed: true, charging: true }, null],
@@ -585,7 +578,7 @@ describe('a freeze fee on the bills (18z)', () => {
   });
 
   it('a late cancel fee still says its one day', () => {
-    expect(feeForWords({ ...fee, fee: 'late_cancel', of: 'class', forName: 'Yoga', to: null })).toBe('Yoga on 22 October 2026');
+    expect(feeForWords({ ...fee, fee: 'late_cancel', of: 'class', forName: 'Yoga', to: null })).toBe('Yoga on 22 Oct 2026');
   });
 
   it('the freeze fee box: typed amounts and 0 for none; anything else is not an amount', () => {
@@ -685,14 +678,6 @@ describe('M2: a box acts only on what it showed when it opened', () => {
     const opened = { id: 'fee-1', amountMinor: 500, can: { pay: true, waive: true, voidPaymentId: null } };
     const draft = { ...feePayDraft(opened, () => 'k'), method: 'cash' };
     expect(feePayBody(draft, { ...opened, amountMinor: 700 }).body).toEqual({ requestKey: 'k', amountMinor: 500, method: 'cash' });
-  });
-
-  it('the bill a box is open on is always drawn, however old', () => {
-    const b = (periodIndex) => bill({ id: `bill-${String(periodIndex)}`, periodIndex, state: 'paid' });
-    const bills = [b(3), b(2), b(1), b(0)];
-    expect(billsToDraw({ bills, pay: null }, false, 'bill-0')).toEqual({ bills: [bills[0], bills[1], bills[3]], hidden: 1 });
-    expect(billsToDraw({ bills, pay: null }, false, 'bill-3')).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
-    expect(billsToDraw({ bills, pay: null }, false, 'not-here')).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
   });
 });
 

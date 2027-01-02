@@ -1,39 +1,24 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Check, Loader2 } from 'lucide-react';
-import { WAIVER_NAME_MAX_CHARS, waiverReadyToSign } from '@app/shared';
+import { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { waiverReadyToSign } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
+import { SignPage } from '../../components/console/ConsoleBoxes';
+import { SignHere, SignPaper, WhoSigns } from './SignParts';
 import { deskBoxWords, deskSignedLine, deskSigner, deskWaiverParts } from './waiverView';
 
 // A WAIVER SIGNED AT THE DESK (ROADMAP 3e-ii; spec Part 3 §10.10), on a person's page.
 // The card says whether this record has signed the waiver the gym asks for today; Sign
-// waiver opens the box under it, where staff hand the screen over and the person, or for
-// somebody under 18 a parent or guardian, reads the gym's words and types their own name.
+// waiver opens a page over the whole window (`SignPage`): staff hand the screen over and the
+// person, or for somebody under 18 a parent or guardian, reads the gym's words and types their
+// own name, and nothing staff wrote is on the screen in their hands until staff press Done.
 
 const WAIVER_TAG = { good: 'c-tag-good', warn: 'c-tag-warn' };
 
-function Tick({ checked, onChange, disabled, children }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      disabled={disabled}
-      className="self-start flex items-start gap-3 min-h-11 text-left"
-    >
-      <span className={checked ? 'c-check c-check-on mt-px' : 'c-check mt-px'}>
-        {checked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : null}
-      </span>
-      <span className="c-s15 c-w5 c-t1">{children}</span>
-    </button>
-  );
-}
-
 // `when` writes a day in the gym's own calendar. `onSigned` takes the signature made.
 // `ask`: a press of Sign waiver in the strip under the person's name (V2a), new each press: the
-// box opens as its own button opens it, and is brought into view.
-export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask = 0 }) {
-  const nameId = useId();
+// box opens as its own button opens it, and is brought into view. `onScreen` is told whether the page to
+// sign is up, so the person's page keeps this drawn until it is done with.
+export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask = 0, onScreen }) {
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -44,10 +29,13 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const [done, setDone] = useState(null);
+  /** Signed, and the screen still in the member's hands. */
+  const [thanks, setThanks] = useState(false);
   // Drawn afresh, the press it was drawn with counts as seen: only a new press opens the box.
   const [askSeen, setAskSeen] = useState(ask);
   const [askOpened, setAskOpened] = useState(0);
   const sectionRef = useRef(null);
+  const titleRef = useRef(null);
   if (ask !== askSeen) {
     setAskSeen(ask);
     if (ask !== 0 && !readOnly && entry.waiverDesk == null) {
@@ -59,6 +47,13 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
   useEffect(() => {
     if (askOpened !== 0) sectionRef.current?.scrollIntoView?.({ block: 'center' });
   }, [askOpened]);
+
+  const signing = open || thanks;
+  useEffect(() => {
+    if (!signing) return undefined;
+    onScreen?.(true);
+    return () => onScreen?.(false);
+  }, [signing, onScreen]);
 
   // The box reads the gym's words each time it opens, and again after they changed.
   useEffect(() => {
@@ -99,6 +94,7 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
     try {
       const res = await orgService.signAtDesk(gymId, entry.entryId, { waiverId: box.waiver.id, signer, name });
       close();
+      setThanks(true);
       setDone(deskSignedLine(entry.fullName ?? ''));
       onSigned(res.data.signed);
     } catch (err) {
@@ -119,7 +115,9 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
 
   return (
     <section ref={sectionRef} className="c-card px-4 py-3 md:px-5 md:py-4" data-testid="desk-waiver">
-      <h3 className="c-h2 mb-1">Waiver</h3>
+      <h3 ref={titleRef} tabIndex={-1} className="c-h2 c-back-to mb-1">
+        Waiver
+      </h3>
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 c-s14 c-t2 m-0" data-testid="waiver-line">
         <span className={`c-tag ${WAIVER_TAG[parts.tone]}`}>{parts.label}</span>
         <span>{parts.rest}</span>
@@ -129,13 +127,43 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
           {done}
         </p>
       ) : null}
-      {entry.waiverDesk == null && !open ? (
+      {entry.waiverDesk == null ? (
         <button type="button" onClick={() => { setDone(null); setOpen(true); }} disabled={readOnly} className="c-btn c-btn-s mt-3">
           Sign waiver
         </button>
       ) : null}
-      {open ? (
-        <div className="mt-3 flex flex-col gap-3" role="group" aria-label="Sign the waiver">
+      {signing ? (
+        <SignPage
+          label="Sign the waiver"
+          title={box === null || box.waiver === null ? 'Waiver' : `${box.gymName}'s waiver`}
+          thanks={thanks ? 'Thank you. The waiver is signed.' : null}
+          onDone={() => setThanks(false)}
+          backTo={titleRef}
+          foot={
+            loadError !== null || box?.waiver === null ? (
+              <button type="button" onClick={close} className="c-btn c-btn-s c-btn-lg">
+                Close
+              </button>
+            ) : (
+              <>
+                {problem !== null ? (
+                  <p className="c-banner-warn rounded-xl px-3 py-2 c-s14 m-0 w-full" role="alert">
+                    {problem}
+                  </p>
+                ) : null}
+                {box !== null ? (
+                  <button type="button" onClick={sign} disabled={!canSign} className="c-btn c-btn-p c-btn-lg">
+                    {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+                    {busy ? 'Signing…' : 'Sign'}
+                  </button>
+                ) : null}
+                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-s c-btn-lg">
+                  Cancel
+                </button>
+              </>
+            )
+          }
+        >
           {loadError !== null ? (
             <p className="c-banner-danger rounded-xl px-3 py-2 c-s14 m-0" role="alert">
               {loadError}
@@ -149,83 +177,26 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
           ) : (
             <>
               {box.minor === null ? (
-                <div className="flex flex-col gap-2" role="radiogroup" aria-label="Who is signing?">
-                  <span className="c-label">Who is signing?</span>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { value: 'person', label: box.personName === '' ? 'This person' : box.personName },
-                      { value: 'guardian', label: 'A parent or guardian, for someone under 18' },
-                    ].map((choice) => (
-                      <button
-                        key={choice.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={picked === choice.value}
-                        onClick={() => {
-                          setPicked(choice.value);
-                          setName('');
-                          setAgreed(false);
-                        }}
-                        className={picked === choice.value ? 'c-chip c-chip-on' : 'c-chip'}
-                      >
-                        {choice.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <WhoSigns
+                  personName={box.personName}
+                  picked={picked}
+                  onPick={(who) => {
+                    setPicked(who);
+                    setName('');
+                    setAgreed(false);
+                  }}
+                />
               ) : null}
               {words !== null ? (
                 <>
-                  <p className="c-s15 c-w6 c-t1 m-0">{words.handOver}</p>
-                  <div
-                    role="region"
-                    aria-label={`${box.gymName}'s waiver`}
-                    tabIndex={0}
-                    className="c-area c-s14 c-t1 max-h-72 overflow-y-auto"
-                    style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-                  >
-                    {box.waiver.text}
-                  </div>
-                  <label htmlFor={nameId} className="flex flex-col gap-1.5">
-                    <span className="c-label">{words.nameLabel}</span>
-                    <input
-                      id={nameId}
-                      type="text"
-                      autoComplete="off"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      disabled={busy}
-                      maxLength={WAIVER_NAME_MAX_CHARS}
-                      className="c-input"
-                    />
-                  </label>
-                  <Tick checked={agreed} onChange={setAgreed} disabled={busy}>
-                    {words.agree}
-                  </Tick>
+                  <p className="c-s16 c-w6 c-t1 m-0">{words.handOver}</p>
+                  <SignPaper label={`${box.gymName}'s waiver`} text={box.waiver.text} />
+                  <SignHere nameLabel={words.nameLabel} name={name} onName={setName} agree={words.agree} agreed={agreed} onAgree={setAgreed} disabled={busy} />
                 </>
               ) : null}
-              {problem !== null ? (
-                <p className="c-banner-warn rounded-xl px-3 py-2 c-s14 m-0" role="alert">
-                  {problem}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={sign} disabled={!canSign} className="c-btn c-btn-p">
-                  {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-                  {busy ? 'Signing…' : 'Sign'}
-                </button>
-                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-ghost">
-                  Cancel
-                </button>
-              </div>
             </>
           )}
-          {loadError !== null || box?.waiver === null ? (
-            <button type="button" onClick={close} className="c-btn c-btn-ghost self-start">
-              Close
-            </button>
-          ) : null}
-        </div>
+        </SignPage>
       ) : null}
     </section>
   );

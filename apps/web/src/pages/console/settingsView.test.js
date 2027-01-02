@@ -67,12 +67,12 @@ describe('the section an address names', () => {
 
 describe('the lines in the side list', () => {
   it.each([
-    [{ city: 'Austin', timezone: 'America/Chicago' }, 'Austin · America/Chicago'],
-    [{ city: '  ', timezone: 'America/Chicago' }, 'America/Chicago'],
-    [{ city: null, timezone: 'Asia/Kolkata' }, 'Asia/Kolkata'],
+    [{ city: 'Austin', timezone: 'America/Chicago' }, 'Austin · Chicago, United States · GMT-6'],
+    [{ city: '  ', timezone: 'America/Chicago' }, 'Chicago, United States · GMT-6'],
+    [{ city: null, timezone: 'Asia/Kolkata' }, 'India · GMT+5:30'],
     [{}, ''],
   ])('Gym details %j', (org, line) => {
-    expect(detailsLine(org)).toBe(line);
+    expect(detailsLine(org, new Date('2026-12-28T12:00:00.000Z'))).toBe(line);
   });
 
   const day = (n) => ({ weekday: n, sessions: [{ opens: '06:00', closes: '22:00' }] });
@@ -84,7 +84,7 @@ describe('the lines in the side list', () => {
     [{ mode: 'scheduled', week: [day(1)] }, false, 'Set for 1 day a week'],
     [{ mode: 'scheduled', week: [1, 2, 3, 4, 5].map(day) }, false, 'Set for 5 days a week'],
     [{ mode: 'scheduled', week: [1, 2, 3, 4, 5, 6, 7].map(day) }, false, 'Set for every day'],
-  ])("When we're open %j", (hours, loading, line) => {
+  ])("Opening hours %j", (hours, loading, line) => {
     expect(hoursLine(hours, loading)).toBe(line);
   });
 

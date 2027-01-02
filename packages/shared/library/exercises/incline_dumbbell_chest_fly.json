@@ -41,6 +41,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 221548,
+    "page": "https://strengthlevel.com/strength-standards/incline-dumbbell-fly",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Incline Dumbbell Chest Fly",
@@ -325,6 +330,5 @@
         0.704
       ]
     ]
-  },
-  "starter": true
+  }
 }

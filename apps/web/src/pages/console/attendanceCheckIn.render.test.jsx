@@ -6,6 +6,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, act, within } from '@testing-library/react';
 import { Link, MemoryRouter, Routes, Route } from 'react-router-dom';
+import { pickDay } from '../../test-pickers';
 
 const api = {
   getMine: vi.fn(),
@@ -246,8 +247,8 @@ describe('check someone in', () => {
     expect(screen.queryByRole('heading', { name: 'Check in' })).toBeNull();
     expect(screen.queryByLabelText('Find someone to check in')).toBeNull();
     // The page's first line promises only what this person can do.
-    expect(screen.getByText(/^Who came in, by day\./)).toBeTruthy();
-    expect(screen.queryByText(/Check people in/)).toBeNull();
+    expect(screen.getByText(/^View each day's visits\./)).toBeTruthy();
+    expect(screen.queryByText(/Check members in/)).toBeNull();
   });
 });
 
@@ -275,13 +276,21 @@ describe('fixing a visit on Attendance', () => {
     drawScreen();
     const dayBox = await screen.findByLabelText('Day they came');
     expect(dayBox.value).toBe(today);
-    expect(dayBox.max).toBe(today);
-    expect(dayBox.min).toBe(addDays(today, -62));
-    // A press on the box opens the calendar.
-    dayBox.showPicker = vi.fn();
+    // A press on the box opens the calendar: up to today, and 62 days back.
     fireEvent.click(dayBox);
-    expect(dayBox.showPicker).toHaveBeenCalledTimes(1);
-    fireEvent.change(dayBox, { target: { value: yesterday } });
+    const dayName = (day) => new RegExp(`^[A-Z][a-z]{2} ${String(Number(day.slice(8)))} `);
+    const sheet = within(screen.getByLabelText('Day they came: pick a date'));
+    const tomorrow = addDays(today, 1);
+    if (tomorrow.slice(0, 7) === today.slice(0, 7)) expect(sheet.getByLabelText(dayName(tomorrow)).disabled).toBe(true);
+    else expect(sheet.getByLabelText('Next month').disabled).toBe(true);
+    const first = addDays(today, -62);
+    const months = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - (Number(first.slice(0, 4)) * 12 + Number(first.slice(5, 7)));
+    for (let turns = 0; turns < months; turns += 1) fireEvent.click(sheet.getByLabelText('Previous month'));
+    expect(sheet.getByLabelText(dayName(first)).disabled).toBe(false);
+    if (first.slice(8) !== '01') expect(sheet.getByLabelText(dayName(addDays(first, -1))).disabled).toBe(true);
+    fireEvent.click(dayBox);
+    pickDay('Day they came', yesterday);
+    expect(dayBox.value).toBe(yesterday);
     await typeSearch('Kumar');
     await screen.findByText('Anita Kumar');
     expect(screen.queryByRole('button', { name: 'Check in Anita Kumar' })).toBeNull();
@@ -306,7 +315,8 @@ describe('fixing a visit on Attendance', () => {
   it('Cancel adds nothing; a day that already counts says nothing was added; a refusal is in the server\'s words', async () => {
     api.findCheckinPeople.mockResolvedValue({ data: { people: [ANIL] } });
     drawScreen();
-    fireEvent.change(await screen.findByLabelText('Day they came'), { target: { value: yesterday } });
+    await screen.findByLabelText('Day they came');
+    pickDay('Day they came', yesterday);
     await typeSearch('Anil');
     fireEvent.click(await screen.findByRole('button', { name: 'Add a visit for Anil Kumar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -326,12 +336,13 @@ describe('fixing a visit on Attendance', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain("That person isn't on your list any more."));
   });
 
-  it('a date box emptied goes back to today, where the button checks in', async () => {
+  it('today picked again is back to today, where the button checks in', async () => {
     api.findCheckinPeople.mockResolvedValue({ data: { people: [ANIL] } });
     drawScreen();
     const dayBox = await screen.findByLabelText('Day they came');
-    fireEvent.change(dayBox, { target: { value: yesterday } });
-    fireEvent.change(dayBox, { target: { value: '' } });
+    pickDay('Day they came', yesterday);
+    expect(dayBox.value).toBe(yesterday);
+    pickDay('Day they came', today);
     expect(dayBox.value).toBe(today);
     await typeSearch('Anil');
     expect(await screen.findByRole('button', { name: 'Check in Anil Kumar' })).toBeTruthy();
@@ -373,7 +384,8 @@ describe('fixing a visit on Attendance', () => {
     api.findCheckinPeople.mockResolvedValue({ data: { people: [ANIL, ANITA] } });
     api.addVisit.mockResolvedValue({ data: { result: 'added', person: { name: 'Anil Kumar' }, day: yesterday } });
     drawScreen();
-    fireEvent.change(await screen.findByLabelText('Day they came'), { target: { value: yesterday } });
+    await screen.findByLabelText('Day they came');
+    pickDay('Day they came', yesterday);
     await typeSearch('Kumar');
     fireEvent.click(await screen.findByRole('button', { name: 'Add a visit for Anil Kumar' }));
     const box = screen.getByRole('group', { name: 'Add a visit for Anil Kumar' });
@@ -716,7 +728,7 @@ describe('checked in today', () => {
       drawScreen();
       fireEvent.click(await screen.findByRole('button', { name: "Remove Asha App's 07:02 check-in" }));
       expect(asked).toHaveBeenCalledWith("Remove Asha App's check-in", { block: 'nearest' });
-      fireEvent.change(screen.getByLabelText('Day they came'), { target: { value: yesterday } });
+      pickDay('Day they came', yesterday);
       await typeSearch('Anil');
       fireEvent.click(await screen.findByRole('button', { name: 'Add a visit for Anil Kumar' }));
       expect(asked).toHaveBeenCalledWith('Add a visit for Anil Kumar', { block: 'nearest' });

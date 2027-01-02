@@ -3,7 +3,9 @@ import { PRO_ONLY } from "@app/shared";
 import { App } from "../../src/App";
 import type { BuyAnswer, Interval, PricesAnswer, PurchaseStore } from "../../src/purchases/port";
 import { PRO_WORDS } from "../../src/screens/pro/ProPage";
+import * as ProState from "../../src/screens/pro/ProState";
 import { PRO_LINES, SEE_PRO } from "../../src/screens/pro/ProTeaser";
+import { Nutrients } from "../../src/screens/food/MoreFigures";
 import { PaceCard } from "../../src/screens/running/RunParts";
 import { RAVI, dayKey, fakeServer, kept, memoryStore, tokens, type Reply, type Route } from "../kit";
 
@@ -189,15 +191,14 @@ describe("a free person", () => {
     expect(await within(recommended).findByTestId("pro-teaser-eat")).toBeTruthy();
     expect(within(recommended).getByText("Recommended For You")).toBeTruthy();
     expect(within(recommended).getByText(PRO_LINES.eat)).toBeTruthy();
-    // Food's What to eat: KWAZO Pro, Kd's own line and the button, with the example marked.
+    // Food's What to eat: KWAZO Pro, Kd's own line and the button.
     await openWhatToEat();
     const eat = await screen.findByTestId("pro-teaser-eat");
     expect(within(eat).getByText("KWAZO Pro")).toBeTruthy();
     expect(within(eat).getByRole("button", { name: SEE_PRO })).toBeTruthy();
-    expect(within(eat).getByText("EXAMPLE", { includeHiddenElements: true })).toBeTruthy();
     // The example's foods are a look only: a screen reader hears KWAZO Pro, the line and the button.
-    expect(within(eat).queryByText("Oatmeal (cooked)")).toBeNull();
-    expect(within(eat).getByText("Oatmeal (cooked)", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(eat).queryByText("Quinoa (cooked)")).toBeNull();
+    expect(within(eat).getByText("Quinoa (cooked)", { includeHiddenElements: true })).toBeTruthy();
     // Progress's predictions.
     await openTab("Me");
     await fireEvent.press(await screen.findByRole("button", { name: "Progress" }));
@@ -281,6 +282,125 @@ describe("a free person", () => {
       expect(asks(s, "/v1/entitlements/me")).toBeGreaterThan(before);
     });
     expect(await screen.findByTestId("pro-teaser-eat")).toBeTruthy();
+  });
+});
+
+// ROADMAP Stage 5 21o (Kd, 2026-12-29: "in see kwazo pro there is something as EXAMPLE that is not needed to write"). The mark
+// was what told a look from the person's own, so with it gone nothing in a look may read as theirs.
+describe("with no EXAMPLE on it, a look never reads as the person's own", () => {
+  /** Every word and number drawn in a look, those a screen reader is never told included. */
+  const drawnIn = (testID: string): string[] => within(screen.getByTestId(testID)).queryAllByText(/./, { includeHiddenElements: true }).map((one) => [one.props.children as unknown].flat(3).join(""));
+  /** The foods the law names on a label (the nine of the US, the fourteen of the EU), and oats, sold as gluten. */
+  const NAMED_ON_LABELS = /milk|yogh?urt|cheese|butter|whey|egg|fish|salmon|tuna|shrimp|prawn|crab|lobster|squid|mussel|oyster|nut|almond|cashew|pecan|pistachio|peanut|soy|tofu|wheat|bread|barley|rye|oat|gluten|sesame|tahini|celery|mustard|lupin|sulphite|sulfite/i;
+
+  it("WORST THING: the sample meal has no food an allergy law names, so nobody can take a peanut for their own plan", async () => {
+    const s = server({ pro: false });
+    await open(s);
+    await openWhatToEat();
+    await screen.findByTestId("pro-teaser-eat");
+    const words = drawnIn("pro-teaser-eat");
+    expect(words).toContain("Quinoa (cooked)");
+    expect(words.filter((w) => NAMED_ON_LABELS.test(w))).toEqual([]);
+  });
+
+  it("all eight looks: the word EXAMPLE is on none of them", async () => {
+    const s = server({ pro: false });
+    await open(s);
+    // The word alone, as the mark had it: the person's own address on Me is at example.com.
+    const marks = () => screen.queryAllByText(/^\s*example\s*$/i, { includeHiddenElements: true }).length;
+    await screen.findByTestId("pro-teaser-eat");
+    expect(marks()).toBe(0);
+    await fireEvent.press(await screen.findByRole("radio", { name: "Running" }));
+    await screen.findByTestId("pro-teaser-runPlan");
+    expect(marks()).toBe(0);
+    await openTab("Workout");
+    await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
+    await screen.findByTestId("run-plan-box");
+    expect(marks()).toBe(0);
+    await openTab("Food");
+    await fireEvent.press(await screen.findByLabelText("Change your daily numbers"));
+    await fireEvent.press(await screen.findByText("My own"));
+    await screen.findByTestId("pro-teaser-ownNumbers");
+    expect(marks()).toBe(0);
+    await screen.unmount();
+
+    // What to eat, then Progress.
+    await open(s);
+    await openWhatToEat();
+    await screen.findByTestId("pro-teaser-eat");
+    expect(marks()).toBe(0);
+    await openTab("Me");
+    await fireEvent.press(await screen.findByRole("button", { name: "Progress" }));
+    await screen.findByTestId("pro-teaser-predictions");
+    expect(marks()).toBe(0);
+    await screen.unmount();
+
+    // The Nutrients page and a run's pace.
+    const free = jest.spyOn(ProState, "useProState").mockReturnValue({ now: "free", pastDays: null, pastFrom: null, pastHeard: null, again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined });
+    await render(<Nutrients items={[]} daily={null} />);
+    free.mockRestore();
+    expect(screen.getByTestId("pro-teaser-nutrients")).toBeTruthy();
+    expect(marks()).toBe(0);
+    await screen.unmount();
+    await render(<PaceCard paceLine={[]} hillLine={[]} distanceM={5200} movingS={1560} units="metric" locked />);
+    expect(screen.getByTestId("pro-teaser-pace")).toBeTruthy();
+    expect(marks()).toBe(0);
+  });
+
+  // 21o's review, L4: a free person has no plan, so no look calls one theirs, nor counts its calories for them.
+  it("the sample plans are named for what they are, never as the person's own, and the meal has no calories", async () => {
+    const s = server({ pro: false });
+    await open(s);
+    await screen.findByTestId("pro-teaser-eat");
+    const meal = drawnIn("pro-teaser-eat");
+    expect(meal).toContain("Meal plan");
+    expect(meal.filter((w) => /your plan|picked for you|kcal|calorie|protein|carbs/i.test(w))).toEqual([]);
+    await fireEvent.press(await screen.findByRole("radio", { name: "Running" }));
+    await screen.findByTestId("pro-teaser-runPlan");
+    const run = drawnIn("pro-teaser-runPlan");
+    expect(run).toContain("Run plan");
+    expect(run.filter((w) => /your plan|picked for you|today/i.test(w))).toEqual([]);
+  });
+
+  it("daily numbers, nutrients, predictions and a pace show no number, and no day trained or time of day as theirs", async () => {
+    const s = server({ pro: false });
+    await open(s);
+    await openTab("Food");
+    await fireEvent.press(await screen.findByLabelText("Change your daily numbers"));
+    await fireEvent.press(await screen.findByText("My own"));
+    const own = within(await screen.findByTestId("pro-teaser-ownNumbers"));
+    expect(own.getAllByLabelText(/./, { includeHiddenElements: true }).map((one) => one.props.value as unknown).filter((v) => typeof v === "string" && v !== "")).toEqual([]);
+    expect(drawnIn("pro-teaser-ownNumbers").filter((w) => /\d/.test(w))).toEqual([]);
+    await screen.unmount();
+
+    await open(s);
+    await openTab("Me");
+    await fireEvent.press(await screen.findByRole("button", { name: "Progress" }));
+    await screen.findByTestId("pro-teaser-predictions");
+    expect(drawnIn("pro-teaser-predictions")).toContain("Next 7 days");
+    expect(drawnIn("pro-teaser-predictions").filter((w) => /\d/.test(w.replace("Next 7 days", "")) || /morning|afternoon|evening|night|steady|on track/i.test(w))).toEqual([]);
+    await screen.unmount();
+
+    const free = jest.spyOn(ProState, "useProState").mockReturnValue({ now: "free", pastDays: null, pastFrom: null, pastHeard: null, again: () => undefined, open: () => undefined, waiting: false, setWaiting: () => undefined });
+    await render(<Nutrients items={[]} daily={null} />);
+    free.mockRestore();
+    expect(drawnIn("pro-teaser-nutrients")).toContain("Fibre");
+    expect(drawnIn("pro-teaser-nutrients").filter((w) => /\d|recommended|limit|no data/i.test(w))).toEqual([]);
+    await screen.unmount();
+
+    await render(<PaceCard paceLine={[]} hillLine={[]} distanceM={5200} movingS={1560} units="metric" locked />);
+    expect(drawnIn("pro-teaser-pace").filter((w) => /\d+:\d\d/.test(w))).toEqual([]);
+  });
+
+  it("the sample training plan is one not begun: week 1, and no run ticked as done", async () => {
+    const s = server({ pro: false });
+    await open(s);
+    await openTab("Workout");
+    await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
+    const box = within(await screen.findByTestId("run-plan-box"));
+    expect(box.getByText("10K plan · Week 1 · 20 km", { includeHiddenElements: true })).toBeTruthy();
+    expect(box.queryAllByLabelText(/run done/, { includeHiddenElements: true })).toEqual([]);
+    expect(box.getAllByLabelText(/run planned/, { includeHiddenElements: true })).toHaveLength(4);
   });
 });
 

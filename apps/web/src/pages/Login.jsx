@@ -1,14 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTransition } from '../context/TransitionContext';
 import { Dumbbell, ArrowRight, Loader2, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/shared';
-import { afterSignIn } from './landingRoute';
+import { ACCOUNT_BLOCKED, LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/shared';
+import { JUST_SIGNED_IN, afterSignIn } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
-import { consoleLook } from './console/consoleMenu';
-import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
+import { useConsoleLook } from '../components/console/useConsoleLook';
+import { authService } from '../api/authApi';
+import { readBlockedNotice } from '../context/blockedNotice';
+import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, readSignOutOwed, rememberSharedTick } from '../context/sharedComputer';
+import SignOutOwed from '../context/SignOutOwed';
 
 // ONE "GET STARTED" SCREEN (Kd, 2026-09-07). Sign-up and sign-in are the same
 // act: type your email, type the 6-digit code we send, you are in — a new
@@ -52,17 +55,28 @@ const TOO_SOON = {
 const TOO_SOON_WORDS = `You asked for a code ${TOO_SOON.when} ${TOO_SOON.next}`;
 
 export default function Login() {
-  const { sendCode, verifyCode } = useAuth();
+  const { sendCode, verifyCode, finishSignOut } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const { triggerTransition } = useTransition();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // KWAZO has blocked this person (14e): their sign-in was ended, or Google's was refused. It stays on the page, unlike the
+  // passing word below, until they ask for a code.
+  const [blocked, setBlocked] = useState(() => readBlockedNotice());
+  const askedWhy = useRef(null);
 
   // Surface a Google sign-in error passed back by the OAuth callback, once.
   useEffect(() => {
     const error = searchParams.get('error');
     if (!error) return;
-    toast.error(GOOGLE_ERROR_MESSAGES[error] ?? 'Sign-in failed. Please try again.');
+    const failed = () => toast.error(GOOGLE_ERROR_MESSAGES[error] ?? 'Sign-in failed. Please try again.');
+    const why = searchParams.get('why');
+    if (error !== ACCOUNT_BLOCKED || !why) failed();
+    else if (askedWhy.current !== why) {
+      // Only the server says somebody is blocked, never the address: anybody can write an address.
+      askedWhy.current = why;
+      authService.googleRefused(why).then(setBlocked, failed);
+    }
     setSearchParams({}, { replace: true }); // clear so a refresh won't re-toast
   }, [searchParams, setSearchParams]);
 
@@ -78,6 +92,29 @@ export default function Login() {
   const [signedOutUnused] = useState(() => readSignedOutUnused());
   useEffect(() => {
     forgetSignedOutUnused();
+  }, []);
+
+  // Google's sign-in comes back as a new page, where a sign-out still owed would sign this person out: it is finished
+  // first. Where it cannot be, the page stays and says so (SignOutOwed). Read at the press: another tab may owe it.
+  const [leaving, setLeaving] = useState(false);
+  const continueWithGoogle = async () => {
+    if (readSignOutOwed()) {
+      setLeaving(true);
+      const ended = await finishSignOut();
+      setLeaving(false);
+      if (!ended) return;
+    }
+    window.location.href = googleLoginUrl(shared);
+  };
+
+  // Whether this page is still on the screen when the picture ends. The guard around it (PublicRoute) has taken the
+  // person on by then, and going again would open their page a second time, over what they had begun there.
+  const stillHere = useRef(false);
+  useEffect(() => {
+    stillHere.current = true;
+    return () => {
+      stillHere.current = false;
+    };
   }, []);
 
   // Two steps: the address, then the code.
@@ -230,7 +267,10 @@ export default function Login() {
       if (res.isNewAccount) toast.success('Welcome! Your account is ready.');
       // The console page they were opening, when sign-in was asked for on the way (19b-ii), or the console.
       const dest = afterSignIn();
-      triggerTransition(() => navigate(dest));
+      triggerTransition(() => {
+        // Only where nothing else took them on: the guard does, as soon as they are signed in.
+        if (stillHere.current) navigate(dest, { state: JUST_SIGNED_IN });
+      });
     } catch (err) {
       setProblem(messageFrom(err, 'That code did not work. Please try again.'));
       setCode('');
@@ -245,7 +285,7 @@ export default function Login() {
     setProblem('');
   };
 
-  const look = consoleLook(location.search, import.meta.env.DEV);
+  const look = useConsoleLook();
 
   return (
     <div className={`c-console t-${look} c-door-page`}>
@@ -265,9 +305,17 @@ export default function Login() {
             </p>
           )}
 
+          <SignOutOwed />
+
+          {blocked !== null && step === 'email' && (
+            <p role="alert" className="c-s15 c-w6 c-door-p" style={{ color: 'var(--bad)' }} data-testid="account-blocked">
+              {blocked}
+            </p>
+          )}
+
           <div className="c-stack-xs">
-            <h1 className="c-h1">Get started.</h1>
-            <p className="c-sub">Sign in to manage your gym, studio or fitness business.</p>
+            <h1 className="c-h1">Sign in or create an account</h1>
+            <p className="c-sub">Manage your gym, studio or fitness business.</p>
           </div>
 
           {/* ── Shared computer: for email and Google alike ─────────────────── */}
@@ -443,9 +491,8 @@ export default function Login() {
 
           <button
             type="button"
-            onClick={() => {
-              window.location.href = googleLoginUrl(shared);
-            }}
+            onClick={() => void continueWithGoogle()}
+            disabled={leaving}
             className="c-btn c-btn-lg c-btn-s c-door-wide"
           >
             {/* Google G logo */}

@@ -11,6 +11,7 @@ import { gymToday } from './hoursView';
 import { canManagePosts } from '../../components/gym/postsView';
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
+import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import {
   WHAT_IT_COUNTS,
@@ -24,6 +25,9 @@ import {
   pageLine,
   rowTag,
 } from './leaderboardStaffView';
+import EmptyPage from '../../components/console/EmptyPage';
+import PickList from '../../components/console/PickList';
+import ViewAll from '../../components/console/ViewAll';
 
 // The gym's leaderboard, for staff (ROADMAP 19a-iii; spec Part 3 §15.5): everyone with a
 // number by full name, the people members do not see marked with the reason; a person's
@@ -109,6 +113,8 @@ export default function Leaderboard() {
   /** The board, period and page whose every row is shown under View all; any other shows its first few. */
   const [allFor, setAllFor] = useState(null);
   const [period, setPeriod] = useState('this_week');
+  // Checking somebody in puts nobody on the workout board, nor on a week or a month that is over.
+  const checkInTo = readOnly || boardId === 'workout_days' || period.startsWith('last_') ? null : placeFor(orgSlug, viewerPrivileges(org), 'checkIn');
   const [pageNo, setPageNo] = useState(1);
   // Each answer carries what it was asked for, so a slow answer to an earlier tab is never
   // drawn under a later one.
@@ -247,7 +253,7 @@ export default function Leaderboard() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -262,9 +268,9 @@ export default function Leaderboard() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -316,14 +322,8 @@ export default function Leaderboard() {
               ))}
             </div>
             {boardId !== 'streak' ? (
-              <div className="w-full lg:w-[200px] lg:flex-shrink-0">
-                <select aria-label="Period" value={period} onChange={(e) => pick(boardId, e.target.value)} className="c-sel">
-                  {PERIODS.map((p) => (
-                    <option key={p.id} value={p.id} className="c-opt">
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+              <div className="w-full lg:w-auto lg:flex-shrink-0">
+                <PickList label="Period" value={period} onChange={(next) => pick(boardId, next)} options={PERIODS.map((p) => ({ value: p.id, label: p.label }))} />
               </div>
             ) : null}
           </div>
@@ -335,7 +335,7 @@ export default function Leaderboard() {
             <div className="c-lb-grid">
               <div className="c-lb-main">
               <p className="c-s14 c-t2" data-testid="board-dates">
-                {datesLine(board)} · {updatedText(board.asOf, board.timezone)}
+                {datesLine(board)} · {updatedText(board.asOf, board.timezone, org.clockFormat === '12h' ? '12h' : '24h')}
                 {count !== null ? ` · ${count}` : ''}
                 {flames !== null ? ` · ${flames}` : ''}
               </p>
@@ -349,7 +349,13 @@ export default function Leaderboard() {
 
               {board.rows.length === 0 ? (
                 <section className="c-card p-5 md:p-6">
-                  <p className="c-s15 c-t2">{emptyLine(board)}</p>
+                  <EmptyPage page="leaderboard" words={emptyLine(board)}>
+                    {checkInTo !== null ? (
+                      <Link to={checkInTo} className="c-btn c-btn-p">
+                        Check in
+                      </Link>
+                    ) : null}
+                  </EmptyPage>
                 </section>
               ) : (
                 <section className="c-card overflow-hidden">
@@ -376,7 +382,7 @@ export default function Leaderboard() {
                     {board.rows.map((r, i) => {
                       const said = rowTag(r, board);
                       return (
-                      <li key={r.userId} className={`${i > 0 ? 'border-t' : 'lg:border-t'}${i >= ROWS_FIRST && !all ? ' c-lb-later' : ''}`} style={{ borderColor: 'var(--line)' }}>
+                      <li key={r.userId} className={`c-lit ${i > 0 ? 'border-t' : 'lg:border-t'}${i >= ROWS_FIRST && !all ? ' c-lb-later' : ''}`} style={{ borderColor: 'var(--line)' }}>
                         <button
                           type="button"
                           data-testid="board-row"
@@ -384,8 +390,7 @@ export default function Leaderboard() {
                             setNotice(null);
                             setOpen(r);
                           }}
-                          className="c-board-grid grid w-full text-left min-h-11 px-4 md:px-5 py-3"
-                          style={r.hidden !== null ? { opacity: 0.62 } : undefined}
+                          className={`c-board-grid grid w-full text-left min-h-11 px-4 md:px-5 py-3${r.hidden !== null ? ' c-board-hid' : ''}`}
                         >
                           <span className="c-s15 c-w6 c-num c-t1" style={{ gridArea: 'place' }}>
                             {r.place === null ? '—' : ordinal(r.place)}
@@ -412,11 +417,14 @@ export default function Leaderboard() {
                       );
                     })}
                   </ul>
-                  {many && !all ? (
-                    <button type="button" onClick={() => setAllFor(key)} className="c-btn c-btn-link c-lb-all c-touch mx-4 md:mx-5 my-2">
-                      {`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
-                    </button>
-                  ) : null}
+                  <ViewAll
+                    all={all}
+                    onChange={(next) => setAllFor(next ? key : null)}
+                    count={board.rows.length}
+                    first={ROWS_FIRST}
+                    label={`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
+                    className="c-btn c-btn-link c-lb-all c-touch mx-4 md:mx-5 my-2"
+                  />
                 </section>
               )}
 

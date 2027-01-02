@@ -7,11 +7,13 @@ import { Button } from "../../look/Button";
 import { Segments } from "../../look/Choice";
 import { colours, raisedOrangeGradient, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
+import { LevelWreath } from "../../look/LevelWreath";
 import { Rise, useGrow, useMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { pictures } from "../../look/pictures";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { Txt } from "../../look/Txt";
+import { MedalImage } from "../achievements/BadgeBoxes";
 import { libraryFile } from "../../library/files";
 import type { Units } from "../../library/records";
 import { readKept } from "../../library/store";
@@ -24,6 +26,7 @@ import { useNamed, useSetupFacts } from "../library/useLibrary";
 import { SharePage } from "../share/SharePage";
 import { SharePill } from "../share/SharePill";
 import {
+  UNPAID_WORDS,
   exerciseBlocks,
   ideaTotals,
   kcalLine,
@@ -37,6 +40,8 @@ import {
   xpNext,
   xpShare,
   xpWhy,
+  badgeRows,
+  badgesOf,
 } from "./afterWords";
 import { ReportPage } from "./ReportPage";
 import { clock } from "./words";
@@ -373,6 +378,8 @@ function Waiting({ saving, words, onAgain }: { saving: boolean; words: string; o
 }
 
 function XpBox({ after }: { after: WorkoutAfter }) {
+  const why = xpWhy(after.xp, badgesOf(after.badges));
+  const next = streakNext(after.streak.weeks, after.streak.thisWeek, after.safeMode);
   const share = useGrow(xpShare(after.xp.view), 300, 1100);
   const width = share.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] });
   return (
@@ -384,14 +391,10 @@ function XpBox({ after }: { after: WorkoutAfter }) {
           </View>
           <View style={styles.grow}>
             <Txt kind="big" colour="ledAmber" style={styles.digits}>{`+${String(after.xp.earned)} XP`}</Txt>
-            <Txt kind="small">{xpWhy(after.xp.forWorkout, after.xp.forForm, after.xp.forStreak, after.xp.forBadges)}</Txt>
+            {why === "" ? null : <Txt kind="small">{why}</Txt>}
+            {after.xp.unpaid === null ? null : <Txt kind="small">{UNPAID_WORDS[after.xp.unpaid]}</Txt>}
           </View>
-          <View style={styles.levelSide}>
-            <Txt kind="eyebrow" colour="textSoft">
-              Level
-            </Txt>
-            <Txt kind="big">{String(after.xp.view.level)}</Txt>
-          </View>
+          <LevelWreath level={after.xp.view.level} size={62} />
         </View>
         <View style={styles.bar} accessible accessibilityLabel={`Level ${String(after.xp.view.level)}, ${xpNext(after.xp.view)}`}>
           <Animated.View style={[styles.barFill, { width }]} />
@@ -399,13 +402,26 @@ function XpBox({ after }: { after: WorkoutAfter }) {
         <Txt kind="small" style={styles.digits}>
           {xpNext(after.xp.view)}
         </Txt>
-        {after.streak.days > 0 ? (
+        {badgeRows(after).map((b) => (
+          <View key={b.code} testID={`badge-row-${b.code}`} style={[styles.row, styles.streak]}>
+            <View style={styles.lineArt}>
+              <MedalImage code={b.code} earned width={46} />
+            </View>
+            <View style={styles.grow}>
+              <Txt kind="strong">{b.title}</Txt>
+              <Txt kind="small">{b.line}</Txt>
+            </View>
+          </View>
+        ))}
+        {after.streak.weeks > 0 ? (
           <View style={[styles.row, styles.streak]}>
-            <Icon name="flame" size={22} colour="orange" filled />
+            <View style={after.badges.length > 0 ? styles.lineArt : null}>
+              <Icon name="flame" size={22} colour="orange" filled />
+            </View>
             {/* One under the other: side by side, a small phone cut the streak's own words. */}
             <View style={styles.grow}>
-              <Txt kind="strong">{streakWords(after.streak.days)}</Txt>
-              <Txt kind="small">{streakNext(after.streak.days, after.streak.today)}</Txt>
+              <Txt kind="strong">{streakWords(after.streak.weeks)}</Txt>
+              {next === null ? null : <Txt kind="small">{next}</Txt>}
             </View>
           </View>
         ) : null}
@@ -504,7 +520,8 @@ const styles = StyleSheet.create({
   waitRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
   box: { gap: 10, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.raised },
   coin: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colours.gold },
-  levelSide: { alignItems: "flex-end" },
+  // A line's medal, and the flame under it, one column.
+  lineArt: { width: 46, alignItems: "center" },
   bar: { height: 8, borderRadius: sizes.round, backgroundColor: colours.track, overflow: "hidden" },
   barFill: { height: "100%", borderRadius: sizes.round, backgroundColor: colours.ledAmber },
   streak: { paddingTop: 12, borderTopWidth: 1, borderTopColor: colours.line },

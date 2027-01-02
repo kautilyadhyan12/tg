@@ -81,7 +81,7 @@ export async function applyStorePlan(
   }
   const recordId = answer.customer.subscriber.original_app_user_id;
   const recorded = readStorePlan(answer.customer);
-  // Somebody may have paid for something this server does not sell, or been given it for life: Kd must look.
+  // Somebody may have paid for something this server does not sell: Kd must look.
   if (recorded.kind === "unknown") {
     deps.log.error({ event: "store_plan.unreadable_plan", why: recorded.why, productId: recorded.productId }, "a store plan this server cannot read");
   }

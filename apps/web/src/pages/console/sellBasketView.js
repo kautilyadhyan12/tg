@@ -1,6 +1,7 @@
 import { MEMBER_GIFT_SALE_NAME, SALE_LINES_MAX, basketAmounts, formatMinor, memberGiftOff, taxRoundedOnceIn } from '@app/shared';
 import { applyPromoCode, discountsFor, promoCodeNote } from './sellDiscountsView';
 import { discountMinorFor, productRates, quantityMax, rateLabel, saleProblem, saleSummary } from './sellView';
+import { say } from '../../utils/ownWords';
 
 // A BASKET AT SELL (spec Part 3 §14.3; ROADMAP 18q): several products rung up as one sale, with
 // one payment and one receipt, as Square, Mindbody and Gymdesk do. Each line keeps its own
@@ -147,7 +148,7 @@ export function basketView({ page, lines, who, person, memberGift = null, giftRe
   const rows = pricedTogether(page, alone, country);
 
   let problem = rows.length === 0 ? 'Add a product.' : (rows.find((r) => r.problem !== null)?.problem ?? null);
-  if (problem === null && who === 'member' && (person === null || person === undefined)) problem = 'Find and pick the member, or choose Walk-in.';
+  if (problem === null && who === 'member' && (person === null || person === undefined)) problem = say('Find and pick the member, or choose Walk-in.');
   if (problem === null && rows.length > SALE_LINES_MAX) problem = `One sale can hold up to ${String(SALE_LINES_MAX)} products.`;
 
   const summary = basketSummary(page, rows);
@@ -198,6 +199,12 @@ function basketSummary(page, rows) {
   lines.push({ label: 'Total', value: money(total), strong: true });
   if (page.tax.included) for (const t of taxes.values()) lines.push({ label: `Includes ${rateLabel(t.rate)}`, value: money(t.minor) });
   return { totalMinor: total, total: money(total), lines };
+}
+
+/** How many are in the sale, for the bar at the foot of the window. A number still being typed counts as one. */
+export function basketCountWords(rows) {
+  const count = rows.reduce((n, row) => n + (Number.isInteger(row.quantity) && row.quantity > 0 ? row.quantity : 1), 0);
+  return count === 1 ? '1 item' : `${String(count)} items`;
 }
 
 /** The sale as the server takes it. Call only when the basket has no problem. */

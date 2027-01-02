@@ -6,7 +6,7 @@ export const WHO_CHOICES = [
   {
     value: 'everyone',
     label: 'Everyone on your list',
-    hint: 'Anyone on your Members list is checked in, whatever their membership status.',
+    hint: 'Anyone on your list is checked in, whatever their membership status.',
   },
   {
     value: 'current_membership',
@@ -75,7 +75,7 @@ export function stoppedLine(person) {
 
 const people = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`;
 
-/** How many names the box shows before "See all". */
+/** How many names the box shows before "View all". */
 export const PREVIEW_NAMES_SHOWN = 3;
 
 /** What the box says about today under the choices picked. `changed`: they are not saved
@@ -85,7 +85,7 @@ export function previewWords(preview, changed) {
   const { listed, stopped } = preview;
   const would = changed ? 'would be' : 'are';
   if (listed === 0) {
-    return { title: 'Nobody is on your Members list yet.', rest: null };
+    return { title: 'Nobody is on your list yet.', rest: null };
   }
   if (stopped === 0) {
     const all = listed === 1 ? 'the 1 person' : `all ${people(listed)}`;
@@ -112,11 +112,11 @@ export function previewWords(preview, changed) {
 export function notListedLine(preview, changed) {
   const n = typeof preview?.notListed === 'number' ? preview.notListed : 0;
   if (n <= 0) return null;
-  const who = n === 1 ? '1 person in the app who is not on your Members list' : `${n.toLocaleString('en')} people in the app who are not on your Members list`;
+  const who = n === 1 ? '1 person in the app who is not on your list' : `${n.toLocaleString('en')} people in the app who are not on your list`;
   return `${who} ${changed ? 'would also be' : n === 1 ? 'is also' : 'are also'} sent to staff.`;
 }
 
-/** The names to draw: the first few, or every one sent once See all is pressed. */
+/** The names to draw: the first few, or every one sent once View all is pressed. */
 export function previewNames(preview, all) {
   const list = Array.isArray(preview?.people) ? preview.people : [];
   const shown = all ? list : list.slice(0, PREVIEW_NAMES_SHOWN);
@@ -124,7 +124,7 @@ export function previewNames(preview, all) {
   return {
     shown: shown.map((person) => ({ entryId: person.entryId, name: person.name === '' ? 'No name' : person.name, reason: CHECKIN_STOP_WORDS[person.reason] ?? '' })),
     more: stopped - shown.length,
-    /** Whether See all has more to show than is on screen. */
+    /** Whether View all has more to show than is on screen. */
     canSeeAll: !all && list.length > shown.length,
     /** How many of the people stopped were not sent by name (a very long list). */
     notSent: stopped - list.length,

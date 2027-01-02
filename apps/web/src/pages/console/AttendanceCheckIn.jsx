@@ -12,10 +12,11 @@
 // what it counts for before either happens.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CHECKIN_LOG_LIMIT, VISIT_ADD_DAYS_BACK } from '@app/shared';
-import { CalendarDays, Check, CheckCircle2, ChevronDown, Loader2, Plus, Search } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, Loader2, Plus, Search } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { orgService, errorText, isRetryable } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import DatePick from '../../components/console/DatePick';
 import { visitTimeLabel } from '../../components/gym/attendanceView';
 import { dayLabel } from '../../components/gym/leaderboardView';
 import { deskAnswer } from '../checkin/deskView';
@@ -25,6 +26,8 @@ import { gymToday } from './hoursView';
 import { addVisitWindow } from './leaderboardStaffView';
 import { initialsOf } from './memberListPeople';
 import { msToGymMidnight, useLiveNews } from './liveNews';
+import { avatarClass } from './personTone';
+import { say } from '../../utils/ownWords';
 
 const SEARCH_WAIT_MS = 250;
 /** Today's check-ins listed on a tablet or a phone before View all. */
@@ -44,15 +47,6 @@ const MIDNIGHT_TRIES = 10;
 /** The longest one wait for midnight is set for: the wait is worked out again each hour, so a day
  *  that is 23 or 25 hours long at a clock change is still met at its midnight. */
 const HOUR_MS = 3_600_000;
-
-// A click anywhere on the box opens the calendar, not only its small icon.
-const openCalendar = (e) => {
-  try {
-    e.currentTarget.showPicker();
-  } catch {
-    // An older browser: the box is still typed into.
-  }
-};
 
 /** A box that asks opens under the row pressed and comes fully into the window, its buttons above a
  *  phone's tabs (Kd, 2026-11-27: a button a person must press is never out of sight). */
@@ -135,7 +129,6 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
   const asked = useRef(0);
   const input = useRef(null);
   const findId = useId();
-  const dayId = useId();
   // New, in the bar across the top, opens here (`#check-in`): the box in view, ready to type.
   // Each press is a new visit (`key`), so pressing it again on the same address works too.
   const { hash, key: visit } = useLocation();
@@ -227,7 +220,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
       title="Check in"
       note={<span className="c-s14 c-t2">For a {words.person} without the app or without their pass. Find them, then press Check in.</span>}
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
         <div className="c-field min-w-0">
           <label className="c-label" htmlFor={findId}>
             Find someone to check in
@@ -245,7 +238,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
                 setAdding(null);
               }}
               // A list person's email is searched only for staff who keep the list.
-              placeholder={keepsList ? 'Name, member number or email' : 'Name or member number'}
+              placeholder={keepsList ? say('Name, member number or email') : say('Name or member number')}
               maxLength={100}
               className="c-input"
             />
@@ -259,36 +252,29 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
           ) : null}
         </div>
         <div className="c-field min-w-0">
-          <label className="c-label" htmlFor={dayId}>
-            Day they came
-          </label>
-          <label className="c-attend-date">
-            <CalendarDays aria-hidden="true" className="w-4 h-4 flex-shrink-0" />
-            <input
-              id={dayId}
-              type="date"
-              value={day}
-              min={range.min}
-              max={today}
-              // A date box cleared with Backspace gives '': back to today.
-              onChange={(e) => {
-                setPicked(e.target.value === '' || e.target.value >= today ? null : e.target.value);
-                setAdding(null);
-                // The last answer was about another day.
-                setAnswer(null);
-              }}
-              onClick={openCalendar}
-              aria-label="Day they came"
-              className="flex-1"
-            />
-            <ChevronDown aria-hidden="true" className="w-4 h-4 flex-shrink-0" />
-          </label>
-          <span className="c-s14 c-t2">
-            {earlier
-              ? `${dayLabel(day)}: a missed visit is added for that day.`
-              : `Today. Pick an earlier day, up to ${VISIT_ADD_DAYS_BACK} days back, to add a visit they missed.`}
-          </span>
+          <span className="c-label">Day they came</span>
+          <DatePick
+            floating
+            label="Day they came"
+            value={day}
+            min={range.min}
+            max={today}
+            today={today}
+            yearSelect
+            onChange={(next) => {
+              setPicked(next >= today ? null : next);
+              setAdding(null);
+              // The last answer was about another day.
+              setAnswer(null);
+            }}
+          />
         </div>
+        {/* Across both, so the people found stand higher. */}
+        <span className="c-s14 c-t2 md:col-span-2">
+          {earlier
+            ? `${dayLabel(day)}: a missed visit is added for that day.`
+            : `Today. Pick an earlier day, up to ${VISIT_ADD_DAYS_BACK} days back, to add a visit they missed.`}
+        </span>
       </div>
 
       {answer !== null ? (
@@ -322,7 +308,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
             return (
               <li key={key} className="min-w-0">
                 <div className="c-attend-row items-center flex-wrap">
-                  <span className="c-avatar c-avatar-sm c-avatar-md" aria-hidden="true">
+                  <span className={avatarClass(person.name, 'c-avatar-sm c-avatar-md')} aria-hidden="true">
                     {initialsOf(person.name)}
                   </span>
                   <span className="grow" style={{ flexBasis: 200 }}>
@@ -340,7 +326,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
                     }}
                     disabled={busy !== null || asking}
                     aria-label={earlier ? `Add a visit for ${person.name}` : `Check in ${person.name}`}
-                    className="c-btn c-btn-p c-btn-sm flex-shrink-0"
+                    className="c-btn c-btn-p flex-shrink-0"
                   >
                     {busy === key ? (
                       <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
@@ -609,7 +595,7 @@ export function CheckedInToday({ gymId, words, refreshSignal, canFix, onRemoved 
                         setRemoveError(null);
                       }}
                       aria-label={`Remove ${name}'s ${time} check-in`}
-                      className="c-btn c-btn-s c-btn-sm flex-shrink-0"
+                      className="c-btn c-btn-d c-btn-sm flex-shrink-0"
                     >
                       Remove
                     </button>

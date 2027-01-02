@@ -4,14 +4,17 @@
 // the policy names, or said here to send nothing about a person; and every table the Day-14 purge keeps
 // (privacy/tables.ts) is covered by a line of "How long we keep it". A new outside service or a new kept
 // table fails here until the policy says so.
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  AI_PHOTOS_WORDS,
   BACKUP_MOST_DAYS,
   KEPT_AFTER_DELETION,
   KWAZO_IS,
   LEGAL_FACTS,
+  LEGAL_UPDATED_ON,
   OPENAI_ABUSE_KEEP_DAYS,
   OUTSIDE_SERVICES,
   SERVER_LOG_MOST_MEGABYTES,
@@ -27,9 +30,19 @@ import {
   GYM_CAN_SEE,
   GYM_NEVER_SEES,
   GYM_SEES_IF_YOU_ALLOW,
+  adminBusinessesResponseSchema,
+  adminCloseResponseSchema,
+  adminLooksResponseSchema,
+  adminOpenResponseSchema,
+  adminChangesResponseSchema,
+  adminCodeResponseSchema,
+  adminCodesResponseSchema,
   adminDayResponseSchema,
+  adminMakeCodesResponseSchema,
   adminPeopleResponseSchema,
   adminPersonDaysResponseSchema,
+  adminSecondTrialResponseSchema,
+  adminTrialDayResponseSchema,
   WEIGH_IN_KG_LEAST,
   WEIGH_IN_KG_MOST,
   WEIGH_INS_BACK_DAYS,
@@ -137,6 +150,7 @@ const SENDS_NOTHING_ABOUT_A_PERSON: Record<string, string> = {
   SUPPORT_EMAIL: "our own address",
   REVIEW_EMAIL: "our own address, for Google's reviewers",
   REVIEW_CODE: "the code of our own address for Google's reviewers",
+  APPLE_REVIEW_SIGN_INS: "our own addresses and their codes, for Apple's reviewers",
   POSTHOG_API_KEY: "nothing calls it: no event is sent (checked below)",
   POSTHOG_HOST: "nothing calls it: no event is sent (checked below)",
   ORS_API_KEY: "route planning: no screen asks the server for a route today (checked below; the policy adds OpenRouteService when one does)",
@@ -155,6 +169,7 @@ const SENDS_NOTHING_ABOUT_A_PERSON: Record<string, string> = {
 const KEPT_TABLES: Record<string, KeptAfterDeletionId> = {
   users: "tombstone",
   consent_log: "consent",
+  blocked_sign_ins: "blocked_sign_in",
   gym_waiver_signatures: "signed_papers",
   gym_waiver_desk_signatures: "signed_papers",
   gym_agreement_signatures: "signed_papers",
@@ -615,6 +630,19 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(OUTSIDE_SERVICES.find((s) => s.id === "openai")?.gets).toContain("OpenAI does not retain these photographs");
   });
 
+  it("OpenAI gets a photo only with its person's permission: the policy, the list of services and Washington's page say so, and how to withdraw it", () => {
+    // What makes it true is run in `aiPhotos.routes.test.ts`: each route that sends a photo, with and without a yes.
+    const meals = clauseText(privacyPolicy(), "3.8");
+    expect(meals).toContain("KWAZO shares your photographs with OpenAI only with your permission. The Application asks you the first time, under the photograph, before it is sent, and asks separately");
+    expect(meals).toContain("asks separately for photographs of meals and food labels and for the photographs described in Section 3.14");
+    expect(meals).toContain(`You can also give either permission, and withdraw it at any time, under ${AI_PHOTOS_WORDS.title} in Settings.`);
+    expect(clauseText(privacyPolicy(), "3.14")).toContain("If you have not given the permission for these photographs described in Section 3.8, the photo is not checked and is not added.");
+    expect(clauseText(privacyPolicy(), "3.16")).toContain("give or withdraw a permission described in Section 3.8");
+    expect(clauseText(privacyPolicy(), "4.2")).toContain(`turning off ${AI_PHOTOS_WORDS.title} in Settings`);
+    expect(OUTSIDE_SERVICES.find((s) => s.id === "openai")?.gets).toMatch(/^Photographs only with the person's permission/);
+    expect(JSON.stringify(washingtonHealthDataPolicy().sections.find((s) => s.id === "shared"))).toContain("A photograph is sent to it only with your permission");
+  });
+
   it("an inactive business: the Privacy Policy gives the sweep's own months and notices", () => {
     const said = clauseText(privacyPolicy(), "8.4");
     expect(said).toContain(`for ${String(GONE_AFTER_MONTHS)} consecutive months`);
@@ -655,6 +683,15 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(said).not.toMatch(/workout/i);
   });
 
+  it("the words move with their date: Last updated, and the version a person agrees to, never name two different texts", () => {
+    const words = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy()].map((d) => ({ title: d.title, lead: d.lead, sections: d.sections }));
+    const hash = createHash("sha256").update(JSON.stringify(words)).digest("hex").slice(0, 16);
+    // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
+    // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
+    // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2027-01-02", hash: "1db71272280c5218" });
+  });
+
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
     const saved = /function savedBetween[\s\S]*?\r?\n}\r?\n/.exec(repoText("apps/api/src/modules/admin/repo.ts"))?.[0] ?? "";
     const tables = [...saved.matchAll(/ FROM ([a-z_]+) [a-z]+\r?$/gm)].map((m) => m[1] ?? "");
@@ -673,35 +710,71 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(said).toContain("saved each day, without their contents");
   });
 
-  it("everything the admin page's three people routes send about a person is a line of 8.5's list", () => {
+  it("everything the admin page's people, businesses and codes routes send about a person is a line of 8.5's list", () => {
     const fields = (s: unknown, at: string): string[] => {
       if (s instanceof z.ZodObject) return Object.entries(s.shape).flatMap(([k, v]) => [`${at}${k}`, ...fields(v, `${at}${k}.`)]);
       if (s instanceof z.ZodArray) return fields(s.element, at);
       if (s instanceof z.ZodNullable || s instanceof z.ZodOptional) return fields(s.unwrap(), at);
+      if (s instanceof z.ZodUnion) return s.options.flatMap((o) => fields(o, at));
       return [];
     };
-    const sent = [adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema].flatMap((s) => fields(s, ""));
+    const sent = [
+      adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema, adminChangesResponseSchema,
+      adminBusinessesResponseSchema, adminTrialDayResponseSchema, adminCodesResponseSchema, adminCodeResponseSchema, adminMakeCodesResponseSchema, adminSecondTrialResponseSchema,
+      adminCloseResponseSchema, adminOpenResponseSchema, adminLooksResponseSchema,
+    ].flatMap((s) => fields(s, ""));
     const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
     const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
+    const plan = "Subscription or plan information.";
+    const blocked = "Whether KWAZO has blocked the account, with the date, the reason, and KWAZO's own note.";
+    const closed = "Whether KWAZO has closed a business they own, with the date, the reason, and KWAZO's own note.";
     // Each field, and the line of 8.5 that names it; null for what says nothing about a person (lists, pages, a day's totals).
     const LINE: Record<string, string | null> = {
+      changes: null, "changes.kind": null, "changes.id": null, "changes.at": null, "changes.business": null, "changes.person": null,
+      "changes.person.name": "Name.", "changes.person.email": "Email address.",
       people: null, next: null, day: null, today: null, days: null, "days.day": null, person: null, totals: null,
       "totals.people": null, "totals.minutes": null, "totals.mealScans": null, "totals.routePlans": null, "totals.costMicro": null,
       id: null, "person.id": null, "people.id": null,
+      // 14e: blocks. The businesses they own, for the box that blocks them; the address searched for, still blocked with no account.
+      "people.block": blocked, "people.block.at": blocked, "people.block.reason": blocked, "people.block.note": blocked, "people.block.told": blocked,
+      "people.staff": "The businesses they belong to.", "people.sameMailbox": "Email address.",
+      "people.owns": null, "people.owns.name": "The businesses they belong to.", "people.owns.alone": "The businesses they belong to.",
+      "people.emailProved": "Email address.", "people.you": null,
+      kept: blocked, "kept.email": "Email address.", "kept.reason": blocked, "kept.until": blocked, "changes.reason": blocked,
       name: "Name.", "person.name": "Name.", "people.name": "Name.",
       email: "Email address.", "person.email": "Email address.", "people.email": "Email address.",
       signedUpAt: "Account registration or sign-up date.", "people.signedUpAt": "Account registration or sign-up date.",
       lastSeenAt: "Most recent visit or activity.", "people.lastSeenAt": "Most recent visit or activity.",
-      "people.ownPlan": "Subscription or plan information.",
       "people.gyms": "The businesses they belong to.",
       zone: "Their device's time zone.", zoneFromPhone: "Their device's time zone.",
       "days.minutes": "Time spent using the Application.", "people.minutes": "Time spent using the Application.",
       "days.costMicro": "The cost to KWAZO of each user's meal scans and route plans.",
       "people.costMicro": "The cost to KWAZO of each user's meal scans and route plans.",
     };
-    const lineOf = (field: string): string | null | undefined => {
+    const lineOf = (whole: string): string | null | undefined => {
+      // 14b: a "have a look" warning names a business and the older ones it is like, with the row of the list it is about.
+      // The list is by owner (14b): each with their name, address, day of joining, whether they are blocked, and their businesses.
+      const field = whole.replace(/^(?:looks\.business|owners\.businesses)(?=\.|$)/, "business");
+      if (/^owners\.(?:name|email|joinedAt|blocked)$/.test(field)) return { name: "Name.", email: "Email address.", joinedAt: "Account registration or sign-up date.", blocked }[field.slice("owners.".length)];
+      if (/^owners\.(?:id|total)$/.test(field)) return null;
+      if (/^looks(?:\.(?:gymId|name|city|trialStartedOn|clues(?:\.(?:kind|gymId|name|plan))?))?$/.test(field)) return null;
+      if (field === "looks.ownerEmail") return "Email address.";
+      if (/^(?:took|total|emailed|plan)$/.test(field) || field === "owners") return null;
+      if (/^business(?:es)?\.closure(?:\.(?:at|reason|note|told|canOpen|planCarriesOn))?$/.test(field)) return closed;
+      if (/^business(?:es)?\.owners$/.test(field)) return "Name.";
+      if (/^business(?:es)?\.ownersEmailed$/.test(field)) return "Email address.";
       if (Object.hasOwn(LINE, field)) return LINE[field];
-      if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit|yours))?$/.test(field)) return usage;
+      if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit))?$/.test(field)) return usage;
+      if (/^people\.(?:own(?:\.(?:interval|from|status|renews|periodEnd|test))?)$/.test(field)) return plan;
+      if (/^changes\.(?:feature|perDay)$/.test(field)) return usage;
+      // 14d: a business's owner is a person; the business itself, its plan and its free trial codes are not. Kd's own note on a
+      // code can name whoever it is for.
+      if (/^business(?:es)?\.ownerName$/.test(field) || /^(?:changes|codes?)\.note$/.test(field)) return "Name.";
+      if (/^business(?:es)?\.ownerEmail$/.test(field)) return "Email address.";
+      if (/^business(?:es)?(?:\.(?:id|name|city|signedUpAt|members|plan(?:\.(?:kind|lastDay|state|on|paid))?|give|today))?$/.test(field)) return null;
+      if (/^changes\.(?:from|to|count|days|firstLetters)$/.test(field)) return null;
+      if (/^codes?(?:\.(?:id|code|firstLetters|days|madeAt|usableUntil|state|used(?:\.(?:business|at))?))?$/.test(field)) return null;
+      if (field === "usableUntil" || field === "hasAccount") return null;
       if (/^(?:days|people)\.used(?:\.[a-zA-Z]+)?$/.test(field)) return saved;
       return undefined;
     };

@@ -58,7 +58,7 @@ describe('the box of who gets it', () => {
     expect(box?.groups.map((g) => [g.title, g.people.map((p) => p.line)])).toEqual([
       ['Will be emailed (2)', ['Ana Ruiz · to be emailed 7 Nov · renews 10 Nov', 'Kim Child, paid by Tom Payer · to be emailed 8 Nov · renews 11 Nov']],
       ['Already emailed (1)', ['Sam Sent · emailed 5 Nov · renews 8 Nov']],
-      ['Not emailed: no email address on the record of whoever pays (1)', ['Nell Phone']],
+      ['Not emailed: whoever pays has no email address (1)', ['Nell Phone']],
       ['Not emailed: their membership will not renew (1)', ['Ben Stops']],
     ]);
     expect(renewalReminderBox({ people: [] }, 'term_end')?.empty).toBe('Nobody holds this membership yet.');
@@ -75,11 +75,11 @@ describe("a person's page", () => {
   it('says when it was or will be emailed, and why it cannot be; nothing where there is nothing to say', () => {
     expect(reminderStatusLine(status('sent', '2026-11-05', '2026-11-08'))).toBe('Renewal reminder emailed on 5 Nov.');
     expect(reminderStatusLine(status('will_send', '2026-11-07', '2026-11-10'))).toBe('Renewal reminder will be emailed on 7 Nov.');
-    expect(reminderStatusLine(status('no_email', null, '2026-11-10'))).toBe('No renewal reminder can be emailed: whoever pays for it has no email address on their record.');
+    expect(reminderStatusLine(status('no_email', null, '2026-11-10'))).toBe('No renewal reminder can be emailed: whoever pays for it has no email address.');
     for (const quiet of ['frozen', 'not_renewing', 'no_term']) expect(reminderStatusLine(status(quiet))).toBeNull();
     expect(reminderStatusLine(status('billed_elsewhere'))).toBe('No renewal reminder is emailed: it is paid in your other software.');
     expect(reminderStatusLine(null)).toBeNull();
     expect(reminderStatusLine(status('sent', '2026-11-05', '2027-11-02'), 'term_end')).toBe('Minimum term reminder emailed on 5 Nov.');
-    expect(reminderStatusLine(status('no_email'), 'term_end')).toBe('No minimum term reminder can be emailed: whoever pays for it has no email address on their record.');
+    expect(reminderStatusLine(status('no_email'), 'term_end')).toBe('No minimum term reminder can be emailed: whoever pays for it has no email address.');
   });
 });

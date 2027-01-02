@@ -41,6 +41,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 2106645,
+    "page": "https://strengthlevel.com/strength-standards/dumbbell-shoulder-press",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Dumbbell Shoulder Press",

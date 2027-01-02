@@ -52,6 +52,9 @@ import {
   UNANSWERED_HEALTH_SCREENING,
 } from "./schemas.js";
 import {
+  AI_PHOTOS_OFF_WORDING,
+  AI_PHOTOS_VERSION,
+  AI_PHOTOS_WORDINGS,
   DELETE_PAGE_WORDS,
   LEGAL_FACTS,
   START_WORDS,
@@ -62,9 +65,11 @@ import {
   countryOfTimeZone,
   genderSchema,
   ownedGymLine,
+  type AiPhotosResponse,
   type DateOfBirthChange,
   type DateOfBirthChanged,
   type Gender,
+  type SetAiPhotosRequest,
   type StartRequest,
   type StartResponse,
 } from "@app/shared";
@@ -167,6 +172,12 @@ export async function getUserAgeAndGender(sql: Sql, userId: string): Promise<{ a
 export async function getUserFitnessLevel(sql: Sql, userId: string): Promise<"beginner" | "intermediate" | "advanced" | null> {
   const profile = await repo.getFitnessProfile(sql, userId);
   return fitnessLevelSchema.nullable().parse(profile?.fitnessLevel ?? null);
+}
+
+/** The training days a week the person chose in setup, for the perfect week (45a): null until answered. */
+export async function getUserTrainingDays(sql: repo.SqlOrTx, userId: string): Promise<number | null> {
+  const days = (await repo.getFitnessProfile(sql, userId))?.exerciseFrequency ?? null;
+  return days !== null && days >= 1 && days <= 7 ? days : null;
 }
 
 /** Typed failure for the central error mapper (R8.1); message client-safe. */
@@ -645,6 +656,26 @@ export async function recordConsent(
 export async function listConsents(deps: UsersDeps, userId: string): Promise<ConsentListResponse> {
   const { rows, total } = await repo.listConsents(deps.sql, userId, CONSENT_LIST_LIMIT);
   return consentListResponseSchema.parse({ consents: rows.map(toConsent), total });
+}
+
+// ── AI Photo Analysis (41n) ─────────────────────────────────────────────────
+
+export async function aiPhotos(deps: UsersDeps, userId: string): Promise<AiPhotosResponse> {
+  return await repo.aiPhotosAllowed(deps.sql, userId);
+}
+
+/** One use agreed to, in words this app has shown for it, or turned off. */
+export async function setAiPhotos(deps: UsersDeps, userId: string, body: SetAiPhotosRequest): Promise<AiPhotosResponse> {
+  const shown = AI_PHOTOS_WORDINGS[body.use];
+  const wording = body.allowed ? (Object.hasOwn(shown, body.wordingVersion) ? shown[body.wordingVersion] : undefined) : AI_PHOTOS_OFF_WORDING[body.use];
+  if (wording === undefined) throw new UsersError(400, "unknown_wording", "That wording version is not one this app has shown.");
+  const now = await repo.setAiPhotos(deps.sql, userId, body.use, body.allowed, {
+    wordingVersion: body.allowed ? body.wordingVersion : AI_PHOTOS_VERSION.photo,
+    wording,
+    appVersion: body.appVersion,
+  });
+  if (now === null) throw new UsersError(401, "unauthorized", "authentication required");
+  return now;
 }
 
 /** "Iron House", "Iron House and Lotus Yoga", "Iron House, Lotus Yoga and Pulse". */

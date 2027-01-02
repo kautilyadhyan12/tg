@@ -104,13 +104,13 @@ describe('the words of the Tags box', () => {
     expect(add.keptHeading).toBe("4 won't change");
     expect(add.kept.map((group) => [group.count, group.line])).toEqual([
       [1, 'Already have this tag.'],
-      [1, 'Already have 20 tags or more, the most one person can have. Take a tag off them first.'],
+      [1, 'Already have 20 tags or more, the most one person can have. Remove one from them first.'],
       [2, 'No longer on your list.'],
     ]);
 
     const off = tagBoxWords({ action: 'remove', tag: { id: VIP.id, name: 'VIP' }, selected: 1, changeCount: 1, change: [person('1')], kept: [] });
-    expect(off.heading).toBe('1 person will lose the tag “VIP”');
-    expect(off.button).toBe('Take tag off 1 person');
+    expect(off.heading).toBe('The tag “VIP” will be removed from 1 person');
+    expect(off.button).toBe('Remove tag from 1 person');
     expect(off.keptHeading).toBeNull();
     expect(off.newTag).toBeNull();
 
@@ -129,7 +129,7 @@ describe('the words of the Tags box', () => {
   it('says what a press did', () => {
     expect(tagDoneLine({ action: 'add', tag: VIP, changed: 12, kept: [] })).toBe('“VIP” added to 12 people.');
     expect(tagDoneLine({ action: 'remove', tag: VIP, changed: 1, kept: [{ reason: 'not_on_them', count: 2 }, { reason: 'gone', count: 1 }] })).toBe(
-      "“VIP” taken off 1 person. 3 didn't change.",
+      "“VIP” removed from 1 person. 3 didn't change.",
     );
   });
 });

@@ -39,6 +39,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 385610,
+    "page": "https://strengthlevel.com/strength-standards/goblet-squat",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Kettlebell Goblet Squat",

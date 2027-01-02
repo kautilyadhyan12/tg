@@ -46,6 +46,8 @@ $C logs --tail 100 api
 **The server and the app go out together** (Kd, 2026-12-05, `rulings/2026-12-05-14e-i.md`): new code goes on this machine
 only with a store version built from the same commit, sent to Google Play the same day. A phone still on the older app
 talks to a server that no longer understands it (14e-i: the old app's setup cannot finish and it never asks a date of birth).
+The same goes for a new day on the Privacy Policy or the Terms (`LEGAL_UPDATED_ON`): an app built before that day cannot sign up
+anybody new, it says to update. While a version is at Apple or Google, compare its day with `master`'s before updating the server.
 
 From the repository on the laptop, at the commit to send:
 
@@ -61,10 +63,12 @@ console) and swapping the folders:
 ```
 cd /srv/kwazo && for f in api.env db.env .env; do cp -p app/infra/$f app.new/infra/; done && cp -a app/infra/web app.new/infra/web
 rm -rf app.old && mv app app.old && mv app.new app && cd app
-$C build api && $C up -d --force-recreate caddy api live worker
+$C build api && $C up -d --no-deps --force-recreate caddy api live worker
 ```
 
-The api, worker and live share one image. Caddy is recreated as well: it reads its two files through
+`--no-deps` leaves Postgres and Redis running (41k-iv: the compose file pins Postgres's image, and the running one is an
+earlier pull of the same tag). Run the migrations after the build and before the `up`, so the old code meets the new tables for
+seconds only. The api, worker and live share one image. Caddy is recreated as well: it reads its two files through
 single-file mounts, and an update that writes a new file leaves the running Caddy on the old one,
 even after a reload. `app.old` is the way back until the next update.
 
@@ -126,6 +130,14 @@ ssh -i ~/.ssh/kwazo_oracle -f -N -o ServerAliveInterval=30 -L 15432:127.0.0.1:54
 PW=$(ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 "grep ^POSTGRES_PASSWORD= /srv/kwazo/app/infra/db.env | cut -d= -f2-")
 DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm run migrate
 DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm run seed
+```
+
+**Once, on the update that brings the new rewards (ROADMAP 45a and 45b, migration `rewards`):** straight after that seed, from the same
+folder and tunnel, work everybody's streak, badges and points out. Without it the first workout a tester saves says it earned every badge
+their whole history reaches, and their phone is told of them all. It tells nobody anything, and a second run changes nothing:
+
+```
+DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm exec tsx tools/settle-rewards.ts
 ```
 
 The seed also publishes the Exercise Library (`packages/shared/library/`). After an update that changes an
@@ -196,7 +208,11 @@ key, or one OpenAI refuses, no member can add a photo: they read "Try again in a
 
 **Once, on the first version with 44e** (owed until then): photos members added before it were never checked. After the
 switch: `$C exec api node --import tsx src/modules/orgs/photoCheck/checkOldPhotos.ts`. It changes nothing and prints ids only.
-"fine" and nothing else is done; for one it names, tell Kd, and it is removed on that business's Updates page.
+"fine" and nothing else is done; for one it names, tell Kd, and it is removed on that business's Updates page. Since 41n a
+photo whose person has not agreed to AI Photo Analysis is not sent, and is named "not agreed": look at it on that page.
+
+**On the first version with 41n** the server refuses every photo of somebody who has not agreed, and only an app of that
+version or later can ask them: put both apps out the same day. An older app says "Photo scanning didn't work. Try again."
 
 - **Make it with no expiry**: on platform.openai.com, API keys, Create new secret key, and leave its
   expiry at "Never". The first key had a 30-day life, expired on 27 Nov 2026, and every photo scan
@@ -270,6 +286,26 @@ set together (`apps/api/src/config.ts`; the rule is `reviewersCode` in `modules/
   account, even if the setting names its address.
 - If the address is ever seen anywhere else, make a new pair and change both places.
 
+## Apple's reviewers' sign-ins (Stage 5 41q)
+
+Apple's reviewer signs in as three made-up people: Alex (KWAZO alone), Sam (a member of KWAZO Demo Gym) and Jordan (a former
+member). `APPLE_REVIEW_SIGN_INS` in `infra/api.env` holds them, `address:six digits` with a comma between
+(`apps/api/src/config.ts`; the rule is `reviewersCode` in `modules/auth/codes.ts`).
+
+- Each code signs in its own address and, unlike Google's, deletes its account from Settings too: Apple asks that an account
+  can be deleted in the app (5.1.1(v)) and its reviewer tries it. No code is emailed for either; after a deletion the undo email still goes to that
+  address, which has no inbox.
+- Online, only an address at getkwazo.com is taken, so a slip can never give a real person's address a fixed code; never the
+  admin's account. The addresses are made as Google's is, `apple-<name>-<random>@getkwazo.com`, each with a random code, on
+  the laptop in `~/.kwazo/apple-review.txt`; the line is copied into the server's `infra/api.env`, never printed, then
+  `$C up -d --force-recreate api worker` (a running server keeps its old settings); given to Apple in the Notes alone.
+- **After a reviewer deletes one,** it cannot sign in until it is put back (14 days at most), and nobody is told: the api's log says
+  `auth.code.reviewers` with `purpose` `delete_account`. So **every day while the app is in review**, on the machine, in
+  `/srv/kwazo/app`: `$C run --rm --no-deps -T -v /srv/kwazo/app/apps/api/tools:/app/apps/api/tools:ro api node --import tsx tools/reviewers-again.ts`
+  (the image leaves `tools` out, so the folder is lent to it for the run; tried 2027-01-01). It brings back each deleted one with the membership
+  the deletion ended, says what is wrong with one it cannot (its email changed, its account gone), prints no address and no code, and
+  run again changes nothing. A class it had booked is booked again by hand.
+
 ## Phone notifications: Firebase
 
 `FIREBASE_SERVICE_ACCOUNT_FILE=/run/kwazo-secrets/firebase.json` in `api.env`: the file is
@@ -305,7 +341,7 @@ Apple's Sign in with Apple key goes in a folder of its own, `/srv/kwazo/secrets/
 (`infra/docker-compose.selfhost.yml`): the api asks Apple for each sign-in's token with it, the worker gives tokens back
 when an account is deleted. Kd made it on 2026-12-16 (Keys, "KWAZO Sign in with Apple", Sign in with Apple, primary App ID
 `com.kwazo.app`); his copies are `~/.kwazo/signin-<Key ID>.p8` and his Google Drive. It goes on the machine with the first
-server update that carries 41k-i's code (41k-ii), before the api is started, since production refuses to start without it:
+server update that carries 41k-i's code (41k-iv), before the api is started, since production refuses to start without it:
 
 ```
 ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'mkdir -p /srv/kwazo/secrets/apple-sign-in && chmod 700 /srv/kwazo/secrets/apple-sign-in'

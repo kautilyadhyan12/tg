@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
+import { LEAD_STATUSES } from '@app/shared';
 import {
   leadSourceLine,
   addedDay,
@@ -26,6 +30,8 @@ import {
   addMembershipFrom,
   wantsLine,
   wantsTag,
+  statusTone,
+  statusWord,
 } from './leadsView';
 
 const WORDS = { people: 'members', person: 'member', peopleCap: 'Members' };
@@ -44,6 +50,9 @@ const lead = {
   statusChangedAt: '2026-09-20T10:00:00.000Z',
   followUp: { sent: 0, dueOn: null, dueNow: false, overdue: false, lastSentAt: null },
 };
+
+/** The business's zone, and this test's own (`vitest.config.js`). */
+const ZONE = 'Asia/Kolkata';
 
 describe('the Leads screen', () => {
   it('draws All and every status with the server counts, zeros included', () => {
@@ -67,7 +76,7 @@ describe('the Leads screen', () => {
     const draft = { fullName: '', email: '', phone: '', source: '', notes: '' };
     expect(leadProblem(draft)).toBe("Add the person's name.");
     expect(leadProblem({ ...draft, fullName: 'Tom' })).toMatch(/email address or a phone number/);
-    expect(leadProblem({ ...draft, fullName: 'Tom', phone: '07700' })).toBe('Choose where they heard of you.');
+    expect(leadProblem({ ...draft, fullName: 'Tom', phone: '07700' })).toBe('Choose a source.');
     expect(leadProblem({ ...draft, fullName: 'Tom', phone: '07700', source: 'other' })).toBeNull();
   });
 
@@ -93,16 +102,16 @@ describe('the Leads screen', () => {
 
   it("writes the day added in the viewer's own calendar: Today, Yesterday, then the date", () => {
     const now = new Date(2026, 8, 26, 0, 10);
-    expect(addedDay(new Date(2026, 8, 26, 0, 1).toISOString(), now)).toBe('Today');
-    expect(addedDay(new Date(2026, 8, 25, 23, 30).toISOString(), now)).toBe('Yesterday');
-    expect(addedDay(new Date(2026, 8, 24, 23, 59).toISOString(), now)).toBe('24 Sept');
-    expect(addedDay(new Date(2025, 11, 31, 22, 0).toISOString(), new Date(2026, 0, 1, 8, 0))).toBe('Yesterday');
-    expect(addedDay(new Date(2025, 11, 30, 22, 0).toISOString(), new Date(2026, 0, 1, 8, 0))).toBe('30 Dec 2025');
-    expect(addedDay('not a date', now)).toBe('');
-    expect(addedWords(new Date(2026, 8, 26, 9, 0).toISOString(), new Date(2026, 8, 26, 18, 0))).toBe('Added today');
-    expect(addedWords(new Date(2026, 8, 25, 9, 0).toISOString(), new Date(2026, 8, 26, 18, 0))).toBe('Added yesterday');
-    expect(addedWords('2026-09-20T10:00:00.000Z', new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sept');
-    expect(addedWords('2025-09-20T10:00:00.000Z', new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sept 2025');
+    expect(addedDay(new Date(2026, 8, 26, 0, 1).toISOString(), ZONE, now)).toBe('Today');
+    expect(addedDay(new Date(2026, 8, 25, 23, 30).toISOString(), ZONE, now)).toBe('Yesterday');
+    expect(addedDay(new Date(2026, 8, 24, 23, 59).toISOString(), ZONE, now)).toBe('24 Sep');
+    expect(addedDay(new Date(2025, 11, 31, 22, 0).toISOString(), ZONE, new Date(2026, 0, 1, 8, 0))).toBe('Yesterday');
+    expect(addedDay(new Date(2025, 11, 30, 22, 0).toISOString(), ZONE, new Date(2026, 0, 1, 8, 0))).toBe('30 Dec 2025');
+    expect(addedDay('not a date', ZONE, now)).toBe('');
+    expect(addedWords(new Date(2026, 8, 26, 9, 0).toISOString(), ZONE, new Date(2026, 8, 26, 18, 0))).toBe('Added today');
+    expect(addedWords(new Date(2026, 8, 25, 9, 0).toISOString(), ZONE, new Date(2026, 8, 26, 18, 0))).toBe('Added yesterday');
+    expect(addedWords('2026-09-20T10:00:00.000Z', ZONE, new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sep');
+    expect(addedWords('2025-09-20T10:00:00.000Z', ZONE, new Date('2026-10-01T10:00:00.000Z'))).toBe('Added 20 Sep 2025');
   });
 
   it("saves an open lead's status and details without its notes, which save on their own", () => {
@@ -125,8 +134,8 @@ describe('the Leads screen', () => {
 
   it('says what Joined did in the gym words', () => {
     expect(joinedWords('added', 'Tom', WORDS)).toBe('Tom is on your list of members now.');
-    expect(joinedWords('linked', 'Tom', WORDS)).toBe('Tom is on your list of members, as the record that was already there.');
-    expect(joinedWords('restored', 'Tom', { ...WORDS, people: 'clients' })).toBe("Tom's record is back on your list of clients.");
+    expect(joinedWords('linked', 'Tom', WORDS)).toBe('Tom is on your list of members already, so nobody was added twice.');
+    expect(joinedWords('restored', 'Tom', { ...WORDS, people: 'clients' })).toBe("Tom is back on your list of clients.");
   });
 });
 
@@ -166,44 +175,44 @@ describe('the follow-up emails (20c-ii)', () => {
 
   it('says which is due and when, what went, and why they stopped', () => {
     const now = new Date('2026-09-27T12:00:00');
-    expect(followUpState(due({}), now)).toEqual({ next: 1, headline: 'Email 1 of 3 is due today', due: true, sentLine: null, note: null });
+    expect(followUpState(due({}), ZONE, now)).toEqual({ next: 1, headline: 'Email 1 of 3 is due today', due: true, sentLine: null, note: null });
     // Before its day it is only announced: nothing to send yet.
-    expect(followUpState(due({ sent: 1, dueOn: '2026-09-30', dueNow: false, overdue: false, lastSentAt: '2026-09-27T09:00:00.000Z' }), now)).toEqual({
+    expect(followUpState(due({ sent: 1, dueOn: '2026-09-30', dueNow: false, overdue: false, lastSentAt: '2026-09-27T09:00:00.000Z' }), ZONE, now)).toEqual({
       next: null,
-      headline: 'Email 2 of 3 is due Wed 30 Sept',
+      headline: 'Email 2 of 3 is due Wed 30 Sep',
       due: false,
       sentLine: '1 of 3 sent, the last today.',
       note: null,
     });
-    expect(followUpState(due({ sent: 3, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-20T09:00:00.000Z' }), now)).toMatchObject({
+    expect(followUpState(due({ sent: 3, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-20T09:00:00.000Z' }), ZONE, now)).toMatchObject({
       next: null,
       headline: 'All 3 follow-up emails sent',
-      sentLine: '3 of 3 sent, the last on 20 Sept.',
+      sentLine: '3 of 3 sent, the last on 20 Sep.',
     });
-    expect(followUpState({ ...due({ sent: 1, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-26T09:00:00.000Z' }), status: 'contacted' }, now)).toMatchObject({
+    expect(followUpState({ ...due({ sent: 1, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-26T09:00:00.000Z' }), status: 'contacted' }, ZONE, now)).toMatchObject({
       next: null,
       headline: "Follow-up emails stopped: they're marked Contacted",
       sentLine: '1 of 3 sent, the last yesterday.',
     });
-    expect(followUpState({ ...due({ sent: 2, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-26T09:00:00.000Z' }), mayEmail: false }, now).headline).toBe(
+    expect(followUpState({ ...due({ sent: 2, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-26T09:00:00.000Z' }), mayEmail: false }, ZONE, now).headline).toBe(
       'Follow-up emails stopped: the "Happy to hear from us" tick is off',
     );
     // Late: still sent now, and says so.
-    expect(followUpState(due({ dueOn: '2026-09-07', overdue: true }), now)).toEqual({
+    expect(followUpState(due({ dueOn: '2026-09-07', overdue: true }), ZONE, now)).toEqual({
       next: 1,
-      headline: 'Email 1 of 3 was due Mon 7 Sept',
+      headline: 'Email 1 of 3 was due Mon 7 Sep',
       due: true,
       sentLine: null,
       note: null,
     });
     // A due day on a lead that is not New, or has no tick, is never offered.
-    expect(followUpState({ ...due({}), status: 'lost' }, now).next).toBeNull();
-    expect(followUpState({ ...due({}), mayEmail: false }, now)).toBeNull();
+    expect(followUpState({ ...due({}), status: 'lost' }, ZONE, now).next).toBeNull();
+    expect(followUpState({ ...due({}), mayEmail: false }, ZONE, now)).toBeNull();
   });
 
   it('with "Send them for me" on, says when the app sends it and offers nothing to press (20c-v)', () => {
     const now = new Date('2026-09-27T12:00:00');
-    expect(followUpState(due({ by: 'app', appWhen: 'today' }), now)).toEqual({
+    expect(followUpState(due({ by: 'app', appWhen: 'today' }), ZONE, now)).toEqual({
       next: null,
       headline: 'Email 1 of 3 will be sent for you today',
       due: false,
@@ -212,55 +221,55 @@ describe('the follow-up emails (20c-ii)', () => {
       // The note says where replies go; the screen puts a button to that box under it.
       notePlace: 'leadEmails',
     });
-    expect(SENT_FOR_YOU_NOTE).toBe('Sent for you from 8 in the morning, by your clock. Replies go to your reply address.');
+    expect(SENT_FOR_YOU_NOTE).toBe('Sent for you from 8 in the morning, your time. Replies go to your reply address.');
     // After 8 in the evening by the gym's clock, it goes in the morning (round one, H3).
-    expect(followUpState(due({ by: 'app', appWhen: 'tomorrow' }), now).headline).toBe('Email 1 of 3 will be sent for you tomorrow morning');
+    expect(followUpState(due({ by: 'app', appWhen: 'tomorrow' }), ZONE, now).headline).toBe('Email 1 of 3 will be sent for you tomorrow morning');
     // Held for another try, or its day gone by in the sending hours: waiting, never "today".
-    expect(followUpState(due({ by: 'app', appWhen: 'waiting' }), now)).toEqual({
+    expect(followUpState(due({ by: 'app', appWhen: 'waiting' }), ZONE, now)).toEqual({
       next: null,
       headline: 'Email 1 of 3 is waiting to be sent for you (due today)',
       due: false,
       sentLine: null,
       note: WAITING_FOR_YOU_NOTE,
     });
-    expect(followUpState(due({ by: 'app', appWhen: 'waiting', dueOn: '2026-09-25', overdue: true }), now).headline).toBe(
-      'Email 1 of 3 is waiting to be sent for you (due Fri 25 Sept)',
+    expect(followUpState(due({ by: 'app', appWhen: 'waiting', dueOn: '2026-09-25', overdue: true }), ZONE, now).headline).toBe(
+      'Email 1 of 3 is waiting to be sent for you (due Fri 25 Sep)',
     );
     expect(
-      followUpState(due({ by: 'app', sent: 1, dueOn: '2026-09-30', dueNow: false, lastSentAt: '2026-09-27T09:00:00.000Z' }), now),
+      followUpState(due({ by: 'app', sent: 1, dueOn: '2026-09-30', dueNow: false, lastSentAt: '2026-09-27T09:00:00.000Z' }), ZONE, now),
     ).toEqual({
       next: null,
-      headline: 'Email 2 of 3 will be sent for you on Wed 30 Sept',
+      headline: 'Email 2 of 3 will be sent for you on Wed 30 Sep',
       due: false,
       sentLine: '1 of 3 sent, the last today.',
       note: SENT_FOR_YOU_NOTE,
       notePlace: 'leadEmails',
     });
     // One that is waiting names no place, so it has no button.
-    expect(followUpState(due({ by: 'app', appWhen: 'waiting' }), now).notePlace).toBeUndefined();
+    expect(followUpState(due({ by: 'app', appWhen: 'waiting' }), ZONE, now).notePlace).toBeUndefined();
   });
 
   it('when the app could not send one, staff get it back with the reason', () => {
     const now = new Date('2026-09-27T12:00:00');
-    expect(followUpState(due({ by: 'you', notSent: 'bounced' }), now)).toEqual({
+    expect(followUpState(due({ by: 'you', notSent: 'bounced' }), ZONE, now)).toEqual({
       next: 1,
       headline: 'Email 1 of 3 is due today',
       due: true,
       sentLine: null,
       note: 'Emails to this address bounce. Check the address with them.',
     });
-    expect(followUpState(due({ by: 'you', notSent: 'refused' }), now).note).toBe("Our email service won't send to this address. Check the address with them.");
-    expect(followUpState(due({ by: 'you', notSent: 'on_member_list' }), now).note).toBe(
+    expect(followUpState(due({ by: 'you', notSent: 'refused' }), ZONE, now).note).toBe("Our email service won't send to this address. Check the address with them.");
+    expect(followUpState(due({ by: 'you', notSent: 'on_member_list' }), ZONE, now).note).toBe(
       'Not sent for you: this email address is on your member list.',
     );
-    expect(followUpState(due({ by: 'you', notSent: 'something_new' }), now).note).toBe("Not sent for you: our email service didn't take it.");
+    expect(followUpState(due({ by: 'you', notSent: 'something_new' }), ZONE, now).note).toBe("Not sent for you: our email service didn't take it.");
   });
 
   it('a person who asked to stop is said so, with or without any sent', () => {
     const now = new Date('2026-09-27T12:00:00');
     const stopped = { ...lead, mayEmail: false, followUp: { sent: 1, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-26T09:00:00.000Z', by: null, notSent: null, optedOutAt: '2026-09-26T10:00:00.000Z' } };
-    expect(followUpState(stopped, now).headline).toBe('Follow-up emails stopped: they asked not to get your emails through KWAZO');
-    expect(followUpState({ ...stopped, followUp: { ...stopped.followUp, sent: 0, lastSentAt: null } }, now)).toMatchObject({
+    expect(followUpState(stopped, ZONE, now).headline).toBe('Follow-up emails stopped: they asked not to get your emails through KWAZO');
+    expect(followUpState({ ...stopped, followUp: { ...stopped.followUp, sent: 0, lastSentAt: null } }, ZONE, now)).toMatchObject({
       next: null,
       headline: 'Follow-up emails stopped: they asked not to get your emails through KWAZO',
       sentLine: null,
@@ -270,20 +279,20 @@ describe('the follow-up emails (20c-ii)', () => {
   it('a lead tagged on the list for its address says so on its panel, with or without a follow-up to come (20c-v-b)', () => {
     const now = new Date('2026-09-27T12:00:00');
     const none = { ...lead, mayEmail: false, emailProblem: 'bounced', followUp: { sent: 0, dueOn: null, dueNow: false, overdue: false, lastSentAt: null, by: null, notSent: null, optedOutAt: null } };
-    expect(followUpState(none, now)).toEqual({ next: null, headline: 'Emails to this address bounce. Check the address with them.', due: false, sentLine: null, note: null });
+    expect(followUpState(none, ZONE, now)).toEqual({ next: null, headline: 'Emails to this address bounce. Check the address with them.', due: false, sentLine: null, note: null });
     const allSent = { ...none, emailProblem: 'refused', followUp: { ...none.followUp, sent: 3, lastSentAt: '2026-09-26T09:00:00.000Z' } };
-    expect(followUpState(allSent, now)).toMatchObject({
+    expect(followUpState(allSent, ZONE, now)).toMatchObject({
       headline: 'All 3 follow-up emails sent',
       note: "Our email service won't send to this address. Check the address with them.",
     });
-    expect(followUpState({ ...none, emailProblem: null }, now)).toBeNull();
+    expect(followUpState({ ...none, emailProblem: null }, ZONE, now)).toBeNull();
   });
 
   it('a person who marked an email as spam is said so, not that they pressed Stop', () => {
     const now = new Date('2026-09-27T12:00:00');
     const spam = { ...lead, mayEmail: false, followUp: { sent: 1, dueOn: null, dueNow: false, overdue: false, lastSentAt: '2026-09-26T09:00:00.000Z', by: null, notSent: null, optedOutAt: '2026-09-26T10:00:00.000Z', optedOutHow: 'complained' } };
-    expect(followUpState(spam, now).headline).toBe('Follow-up emails stopped: they marked one of your emails as spam');
-    expect(followUpState({ ...spam, followUp: { ...spam.followUp, optedOutHow: 'unsubscribed' } }, now).headline).toBe(
+    expect(followUpState(spam, ZONE, now).headline).toBe('Follow-up emails stopped: they marked one of your emails as spam');
+    expect(followUpState({ ...spam, followUp: { ...spam.followUp, optedOutHow: 'unsubscribed' } }, ZONE, now).headline).toBe(
       'Follow-up emails stopped: they asked not to get your emails through KWAZO',
     );
   });
@@ -297,8 +306,8 @@ describe('the follow-up emails (20c-ii)', () => {
   });
 
   it('a lead who never said yes and has had none gets no box, and nothing to send', () => {
-    expect(followUpState(lead)).toBeNull();
-    expect(followUpState({ ...lead, status: 'lost' })).toBeNull();
+    expect(followUpState(lead, ZONE)).toBeNull();
+    expect(followUpState({ ...lead, status: 'lost' }, ZONE)).toBeNull();
   });
 
   it('"Email due" asks the server for due leads only', () => {
@@ -326,7 +335,7 @@ describe('people who asked to join on the page (Q1)', () => {
   });
 
   it('the message says what was asked for', () => {
-    const lines = enquiryLines({ createdAt: '2026-12-08T10:00:00.000Z', fullName: 'Maya Patel', email: 'maya@example.com', phone: null, source: null, mayEmail: false, message: '', ask: { kind: 'join', name: 'Gold Monthly' } });
+    const lines = enquiryLines({ createdAt: '2026-12-08T10:00:00.000Z', fullName: 'Maya Patel', email: 'maya@example.com', phone: null, source: null, mayEmail: false, message: '', ask: { kind: 'join', name: 'Gold Monthly' } }, ZONE);
     expect(lines.said).toEqual(['Asked to join: Gold Monthly']);
   });
 
@@ -403,5 +412,20 @@ describe('who invited a lead (20e-ii-a)', () => {
     [{ source: 'friend', invitedBy: { name: null, member: false } }, 'Invited by a member who has since deleted their account'],
   ])('%j reads %s', (lead, words) => {
     expect(leadSourceLine(lead)).toBe(words);
+  });
+});
+
+// 33b: the pill each status is drawn in. Its word is always on it (`statusWord`); a colour that is not in the stylesheet
+// would leave the word on nothing.
+describe('the colour of a lead’s status', () => {
+  const css = readFileSync(resolve(cwd(), 'src/components/console/console.css'), 'utf8');
+  it('is one of the stylesheet’s own for every status, and says no more than the word', () => {
+    expect(LEAD_STATUSES.map((status) => [status, statusTone(status)])).toEqual([['new', 'info'], ['contacted', 'plain'], ['on_trial', 'violet'], ['joined', 'good'], ['lost', 'plain']]);
+    for (const status of LEAD_STATUSES) {
+      expect(css, status).toContain(`\n.c-tag-${statusTone(status)} { background:`);
+      expect(statusWord(status)).toMatch(/\w/);
+    }
+    // One the app does not know yet: plain, never a guess.
+    expect(statusTone('waiting')).toBe('plain');
   });
 });

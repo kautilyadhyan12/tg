@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { registerService } from '../../api/registerApi';
 import { errorCode, errorText } from '../../api/orgsApi';
+import ChoiceCards from '../../components/console/ChoiceCards';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import TickLine from '../../components/console/TickLine';
 import ReceiptTop from './ReceiptTop';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
@@ -29,6 +31,7 @@ import {
   taxNameHint,
 } from './sellView';
 import { TAX_NUMBER_MAX, TAX_RATES_MAX } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // TAXES (spec Part 3 §14.3 and §14.9; ROADMAP 18b-iii, 30a-i): ONE box, the same on Sell and on Memberships and nowhere
 // else (Kd, 2026-12-26), since products and memberships both charge them. First what is at the top of every receipt (the
@@ -170,7 +173,7 @@ const CHARGE_GROUPS = [
 
 /** Tick what charges one rate: the gym's products and its membership types, in one box. */
 function ChargeBox({ gymId, page, rate, onPage, onDone, onCancel }) {
-  const groups = CHARGE_GROUPS.map((g) => ({ ...g, choices: chargeChoices(page, rate, g.use) }));
+  const groups = CHARGE_GROUPS.map((g) => ({ ...g, note: g.note === null ? null : say(g.note), choices: chargeChoices(page, rate, g.use) }));
   const choices = groups.flatMap((g) => g.choices);
   const [ticked, setTicked] = useState(() => new Set(choices.filter((c) => c.on).map((c) => c.id)));
   const [state, setState] = useState({ busy: false, error: null });
@@ -205,16 +208,12 @@ function ChargeBox({ gymId, page, rate, onPage, onDone, onCancel }) {
           {g.choices.length === 0 ? (
             <p className="c-s14 c-t2 m-0 py-2">{g.none}</p>
           ) : (
-            <ul className="list-none m-0 p-0 flex flex-col">
+            <ul className="list-none m-0 p-0 flex flex-col gap-2 mt-2">
               {g.choices.map((c) => (
                 <li key={c.id}>
-                  <label className="flex items-start gap-3 c-s15 c-t1 py-2" style={{ minHeight: 44 }}>
-                    <input type="checkbox" className="mt-1" checked={ticked.has(c.id)} disabled={state.busy} onChange={() => toggle(c.id)} />
-                    <span className="flex flex-col">
-                      {c.name}
-                      {c.note !== null ? <span className="c-hint">{c.note}</span> : null}
-                    </span>
-                  </label>
+                  <TickLine checked={ticked.has(c.id)} disabled={state.busy} onChange={() => toggle(c.id)} note={c.note}>
+                    {c.name}
+                  </TickLine>
                 </li>
               ))}
             </ul>
@@ -250,7 +249,6 @@ function TaxMode({ gymId, page, locked, onPage }) {
   const was = page.tax.included ? 'included' : 'added';
   const [mode, setMode] = useState(was);
   const [state, setState] = useState({ saving: false, error: null, saved: false });
-  const group = useId();
   const changed = mode !== was;
   const save = async () => {
     setState({ saving: true, error: null, saved: false });
@@ -266,28 +264,16 @@ function TaxMode({ gymId, page, locked, onPage }) {
     <div className="flex flex-col gap-3 pt-4" style={LINE}>
       <fieldset className="flex flex-col gap-3" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="c-h3" style={{ marginBottom: 12 }}>How the tax is charged</legend>
-        <div className="c-choices">
-        {taxModes(page.currency, page.tax.rates[0] ?? null).map((m) => (
-          <label key={m.value} className={`c-choice c-s15${mode === m.value ? ' c-choice-on' : ''}`}>
-            <input
-              type="radio"
-              className="mt-1"
-              name={group}
-              value={m.value}
-              checked={mode === m.value}
-              disabled={locked || state.saving}
-              onChange={() => {
-                setMode(m.value);
-                setState({ saving: false, error: null, saved: false });
-              }}
-            />
-            <span className="flex flex-col gap-1">
-              <span className="c-w6">{m.label}</span>
-              <span className="c-s14 c-t2">{m.hint}</span>
-            </span>
-          </label>
-        ))}
-        </div>
+        <ChoiceCards
+          label="How the tax is charged"
+          choices={taxModes(page.currency, page.tax.rates[0] ?? null).map((m) => ({ value: m.value, title: m.label, line: m.hint }))}
+          value={mode}
+          onChange={(value) => {
+            setMode(value);
+            setState({ saving: false, error: null, saved: false });
+          }}
+          disabled={locked || state.saving}
+        />
       </fieldset>
       {/* While a choice waits for Save, Save stays on screen. */}
       <div className={changed ? 'c-box-foot' : 'flex flex-wrap items-center gap-3'}>
@@ -296,7 +282,7 @@ function TaxMode({ gymId, page, locked, onPage }) {
           {state.saving ? 'Saving…' : 'Save'}
         </button>
         <p className="c-s14 c-t2 m-0" role="status">
-          {state.saved && !changed ? 'Saved. New sales and new memberships use this. Members who already hold a membership keep how it was sold.' : changed ? 'Not saved yet.' : 'Nothing changed yet.'}
+          {state.saved && !changed ? say('Saved. New sales and new memberships use this. Members who already hold a membership keep how it was sold.') : changed ? 'Not saved yet.' : 'Nothing changed yet.'}
         </p>
         {state.error !== null ? (
           <div className="w-full">
@@ -473,7 +459,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                         <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => edit(rate)} aria-label={`Edit ${rate.name}`}>
                           Edit
                         </button>
-                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setAsking(rate.id); setChoosing(null); clear(); }} aria-label={`Remove ${rate.name}`}>
+                        <button type="button" className="c-btn c-btn-d c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setAsking(rate.id); setChoosing(null); clear(); }} aria-label={`Remove ${rate.name}`}>
                           Remove
                         </button>
                       </div>

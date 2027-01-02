@@ -1640,7 +1640,7 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    rule come from measuring the videos, since an article's angle is not measured the way
    the camera measures it. A safety claim is checked against one proper source (§11.3
    step 5).
-5. The proof of §12.5, then the voice script (§12.6), then the clip (§11.3 step 8). **Two lines are
+5. The proof of §12.5, then the voice script (§12.6); the clip (§11.3 step 8) is the page job's (the list below). **Two lines are
    recorded for every exercise, together: its how-to (`how_<exercise>`) and its name
    (`name_<exercise>`, written as it is said, "Easy bar curl.")**, which the coach says after "Next
    exercise." (Kd, 2026-12-17, 53j). An exercise with no name recorded fails GitHub's checks
@@ -1649,6 +1649,49 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    "upper") and whether the person can step back (`spot`: "free" or "fixed")** (53l): the app does not compile without them. An
    exercise that needs something else in view (the legs alone, at a machine) adds that word to `BodyNeeded` (`inPicture.ts`) and
    records its two lines, "Step back until ..." and "Move the phone back until ...", in its own job.
+
+**What every finished camera exercise has** (Kd, 2026-12-27, `rulings/2026-12-27-exercise-list.md`). Both exercise folders. An
+exercise job's plan shows Kd this list as a small table, each part marked done, planned or left to the page job; an exercise is not
+finished while one is missing. **A job in any folder that gives exercises something new adds its line here in the same pull request**,
+and to the check where a test can see it.
+
+**Two kinds of job make it, never one job both** (Kd, 2026-12-28, `rulings/2026-12-28-camera-and-page-jobs.md`). The page, the pictures, the app on the
+phone and the walk cost a job nearly the same for two exercises as for fourteen, so they are done for many exercises together.
+
+- **A camera job** is the camera's work alone: the parts marked "camera" below. It makes no Library page, picture or clip. It names
+  each of its exercises in `apps/mobile/test/waitingForPage.ts` (`WAITING_FOR_PAGE`): by its camera file's id, or, for a hold, which has
+  no camera file, by the `key` of its line in `CAMERA_EXERCISES`. Its camera is KWAZO Pro's: which exercises are free is Kd's fixed
+  list of 20 (63h, §13.2), and no job adds to it.
+- **A page job** makes the parts marked "page" for the exercises that wait, as many as Kd says, when he says, in whichever exercise
+  folder he asks. It takes each off the waiting list, and writes how common each is (`lifts`, §13.2).
+- **No member meets an exercise that waits**: the camera opens only from an exercise's page (`cameraFor`), and Try the camera is in a
+  folder's own copy alone. Every exercise job's plan and its last message say how many wait, by name.
+
+| The part | Its job | Where it is | What catches it missing |
+|---|---|---|---|
+| Its reference, the clip and picture members see, watched whole and held against its research file and the real videos: the right exercise, good form, where the phone stands, and, held beside the real video it was made from, nobody real in it (65l); what is wrong told to Kd, who decides whether it is made again (Kd, 2026-12-28, `rulings/2026-12-28-54o-i.md`) | camera, before its plan; the page job again, before it uses them | Kd's `final` folder, `D:\vidoe referene\<exercise>\final` | by eye, named clip by clip in the plan |
+| The camera counts it, proven on Kd's real videos and read the same by the phone (§12.5) | camera | `packages/movement/movements`, `exercises` | the proof |
+| Every common mistake of its research file, checked or marked with why; its page shows the same list | camera; its page shows the list once the page job makes it | its camera file, its Library file | `cameraLibraryJoin.test.ts` |
+| Its line in the app: what of the body the camera needs, who moves back, where the phone goes | camera, with `libraryId: null`; the page job joins it to its page | `CAMERA_EXERCISES` | the app does not compile; `finishedExercise.test.ts` |
+| Whether its body lies wide, from its real videos, so that somebody cut off at the sides of an upright phone may be told it can be turned (53q-ii, §12.6) | camera: name its videos in `scripts/bodyShape.ts`, then `body-shape --write` | `packages/movement/wide-exercises.json` | `bodyShape.test.ts` |
+| Its Library page: the name, other names, what it is in plain words, steps, muscles, equipment, level, sources (§13.2) | page | `packages/shared/library/exercises` | `finishedExercise.test.ts` |
+| Its picture, its clip, and the picture with the body's lines, shown before the camera starts | page | `apps/api/tools/library-media.ts`, from Kd's `final` folder | `finishedExercise.test.ts` |
+| The coach's voice: its name and how to do it, recorded by Kd | camera | `packages/movement/voice` | `finishedExercise.test.ts` |
+| How common it is: its count of lifts on Strength Level, its page there and the day it was read, or `null` where the site has none for this very exercise; it is the Library's order (63h) | page | `lifts` in its Library file | the Library's check refuses a file that does not say |
+| The form score: how far, how steady, how still a proper rep is, from the real videos (§13.10) | camera | `quality` in the movement's file, by `quality-check` | the file is refused without it |
+| The form report: the words for a rep that went less far | camera | `RANGE_WORDS` | `finishedExercise.test.ts`, `formReport.test.ts` |
+| The form report's tags on the right parts of its picture | page | the report's page | by eye, on the phone |
+| A lift counted with the weight in the near hand is one hand a set | page | `changeHandsEachSet` | `cameraLibraryJoin.test.ts` |
+| A short look on Kd's phone, in the folder's own copy: each new exercise opens its camera screen from Try the camera | camera | | by eye, in the job's own sheet |
+| Walked on Kd's phone in four shapes: the page, the picture before the camera, the camera opened, and its report from a sample workout | page |  | by eye, in the job's own sheet |
+| Its pictures and clips copied to the online server before the next update's seed | page | `RUNBOOK/test-server.md` | named in the job's handoff |
+
+`finishedExercise.test.ts` (`apps/mobile/test`) starts from the camera files on the disk, so no hand-kept list can leave one out: a
+camera file with no page is red unless `WAITING_FOR_PAGE` names it, and there it owes every "camera" part a test can see. So is a
+line of `CAMERA_EXERCISES` with no camera file and no page, but the four that were in Try the camera alone before 2026-12-28 (the
+plain lunge, sit-up and hip thrust, and the L-sit). One named
+there that has a page is red, so the list is always what is true and a half-made page is never let through as waiting. An
+exercise is let off the camera there only by Kd's own ruling that it is counted by hand.
 
 ### 12.5 The proof table (it replaces §11.2 tool 4 and §11.6)
 
@@ -2703,7 +2746,7 @@ measured with (0.5), at 480 by 640, on the main chip's 4 cores (`PoseCameraCores
 its own name): the pick the phone proof counts with (`phoneCounts.ts`, "cpu.t4"); the graphics chip is taken only once the
 proof passes on its own points (53a's round one). The screen shows each picture the
 model has read, across its view and mirrored as a selfie camera shows a person, and the phone itself draws the body's lines,
-joints, corners and "TRACKING YOU" on it in the same frame, by the app's own rules, words and colours handed over once
+joints, corners and a tag over them ("YOU" since 53q-i) on it in the same frame, by the app's own rules, words and colours handed over once
 (`BODY_RULES`, `BODY_DRAWING`): drawn by the app's script they reached the screen after the picture and fell further behind
 (Kd: "the lines lagging a lot again"). The model reads the picture as the
 camera took it, upright and **never mirrored**, as the proof videos were filmed, so its left is the person's own left (51b-ii
@@ -4192,6 +4235,108 @@ movement. **The videos:** 7 measured, 6 judged, 14 reps of 5 men, each counted b
 - **The proof table's memory:** `proofTable` plays each other movement's video from a copy of its pictures, so its working readings go with
   its row. Kept for every video at once they came to 3.8 GB of a test's 4 (what the program still held after a forced clean-up at the end of one table), and `movementKinds.test.ts` and `movementKindsLunge.test.ts` ran out with these
   7 videos added; now 2.4 GB, every table the same to the last digit (the squat jump's, the lunge's and the bench press's compared).
+**As built, the machine chest fly and the machine chest press (54n-iii, 2026-12-27; `rulings/2026-12-27-54n-iii.md`).** Kd's Multi-Gym Chest Fly
+and Multi-Gym Chest Press folders, two exercises on two movements of their own (`movements/machine-fly.json`, `movements/machine-press.json`), each
+a camera file of its research file's every mistake with its how-to (voice lines version 28, Kd's recordings): the Machine Chest Fly
+(`exercises/machine_chest_fly.json`, 13: the research file's twelve, the too-heavy, short one split in two) and the Machine Chest Press
+(`machine_chest_press.json`, 12). Each rep starts the way the machine does, a fly from the arms open, a press from the hands at the chest, so ten pushes
+count ten. **The videos:** 9 measured, each counted by eye from pictures at 3 or 4 a second. Judged: one fly from in front (3 reps, its clip's source) and
+three presses from in front and to one side (9 reps of 3 men; Press3, its clip's source, is played from 6.0 s, where his hands are first closed on the
+handles at his chest, to 15.15). Written open, counted 0 and told nothing: two flies side on, the far hand hidden, and a press filmed almost straight in
+front. Reported: two flies under 3 s with no whole rep. With one flyer every line of the fly is written from a stated reason, never fitted.
+- **What every movement gets:** a drive may read how far apart two parts are (`drive.measure` "hands apart"; its stillness 0.05 of a trunk, `stillWidth`),
+  never the hips' own line, which only a turn changes; and a body measure, **the straighter elbow** (`STRAIGHTER_ELBOW`): of two arms pushing one
+  machine's handles, the near one points at the lens and its reading comes and goes on the picture, nearly 60 degrees more bent than the far arm's when
+  it comes, which threw the middle of the two and cut one press in two. Where the picture gives neither, the middle of both in 3D. **No reading while
+  the likely straighter arm is lost for a moment** (`straighterNow`, round one, 2026-12-28): the far arm, still straight, went unread on the way back, the near one read
+  105 where it had read 162, and one press ended and another began: Press3 counted 4 or 5 of its 3 in 14 of 20 copies of the phone's reading with every point shaken
+  1 cm, and 4 with the phone 8 degrees or more further round. So nothing is read, for at most 0.4 s, where the elbow read bends 10 degrees or more below what was
+  read just before and the arm unread was itself that much straighter then, or still lies so in 3D. The other movements do not read it.
+- **The fly is counted from how far apart the hands are,** from open (2.12 to 2.39 trunks) to together (0.32 to 0.35): standing ready, the hands 1.5
+  apart or more, the forearms level and the elbows nearly straight; **depth** 1 trunk and **hands together** within 0.9 ("Bring the handles together to
+  count."). Another movement, silent: the elbows opening 15 or more (a press), the upper arms past 105 or the forearms past 120 (a dumbbell fly on a
+  bench), and **hands stay up**, the forearms at least 40 degrees from hanging all through the rep (read only as the hands met, a kettlebell snatch
+  facing the phone counted one at 8 pictures a second).
+- **The press is counted from the straighter elbow** opening from the chest (91 in the middle) to nearly straight (158 or more): **depth** 41 degrees, the same with
+  each person left out, and **arms almost straight** 125, half way between the two ("Push until your arms are almost straight to count."). Standing ready
+  asks for both hands seen, 0.7 apart or more (a fly's meet at 0.53 at the most), the forearms neither hanging nor racked, and the thighs level where
+  seen. Another movement, silent: the upper arms not coming up (10), the forearms or the upper arms overhead (140, 123), the hands past 1.7 apart or
+  unseen (a fly's open arms; the near arm alone seemed to press while a man rested), and **stays sat down** (a lifter standing up from a clean's catch).
+- **Tried and not kept, each measured:** the press from the upper arms' lean (the near arm's reading, 28 to 37 on the picture and 55 to 58 in 3D, came and
+  went between two presses, and they read as more: 4 to 9 counted of his 5 under six held replays); each arm by itself (the far arm unread for up to 0.8 s at every lockout, the near one's guesses:
+  3 of 5 and 0 of 4 as filmed); a line low enough for the woman facing the phone, whose elbows open 19 to 35 degrees where the others' open 56 to 95 (two presses then
+  ran together, or a slow way back was taken as standing ready half way and counted twice).
+- **Measured:** every judged set counts by eye under its own file, nothing marked or said, as filmed, with each person left out, under every replay that
+  must hold, and done three and four times as slowly; neither is ever counted as the other; every other movement's video counts 0 under both and is told nothing, as filmed
+  and under every held replay (7,336 rows on 299 other sets). From a phone on the floor (shown) 11 of the 12 reps count. Every other movement counts
+  0 on the nine videos, as filmed and under every held replay; the curl tells one, done twice as slowly, "Curl all the way up to count." (written on it).
+  The phone's own reading of the nine (Kd's phone, 306 s, `phone-test --kind machine`, kept by `keep-phone-points`) counts and says what the laptop's does
+  under both files.
+- **Shaken and turned** (round one; `test/helpers/shakenAndTurned.ts`, held by `machineChestProof.test.ts`): with every point shaken 1 cm afresh, 40 draws of the laptop's reading
+  and 40 of the phone's for each presser, and with the phone 6 to 18 degrees further round either way, no press is counted twice; the first of Press2's four is
+  lost in 3 of 40 and at most turns (he rests 0.7 s before it, his far arm hidden). The fly counts its 3 in 20 draws of each reading.
+- **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers; the rooms are the least the rule gives.
+- **Limits, in plain sight:** the fly counts from in front only and the press from in front and a little to one side, where each one's picture shows
+  the phone; from the side a fly and a press are one arm going out and back, so neither begins; almost straight in front the arms point at the lens and a press counts nothing. A pec deck with
+  pads for the forearms, the elbows square, is not counted: the page says so. One arm at a time is not counted. The fly rests on one man. A seated row
+  is the press's arm movement begun from the other end: 54o-i measures the two against each other. The fly's phone may stand about 30 degrees off facing: turned further to one side
+  its open hands are read in 3D only and no rep begins (3 counted at 12 degrees more than filmed, 2 at 14, none from 16; the other way 3 still at 40). A press with the hands nearer than about 31 cm or
+  wider than about 75 (0.7 and 1.7 of a trunk of 44 cm) counts nothing and is told nothing. After a full first rep, reps that stop well short of the start run together and are told nothing, as in
+  every movement (the matcher's quarter rule): a press about 30 degrees or more short of the chest, a fly 0.5 of a trunk or more short of open.
+**As built, the rows (54o-i, 2026-12-28; `rulings/2026-12-28-54o-i.md`).** Kd's Bent-Over Barbell Row, One-Arm Kettlebell Row, low row cable
+and seated plate loaded low row folders, four exercises on two movements of their own (`movements/bent-over-row.json`, `movements/seated-row.json`),
+each a camera file of its research file's every mistake with its how-to (voice lines version 31, Kd's recording): the Bent-Over Barbell Row
+(`exercises/bent_over_barbell_row.json`, 6), the One-Arm Kettlebell Row (`one_arm_kettlebell_row.json`, 10), the Seated Cable Row
+(`seated_cable_row.json`, 11, the one on weight and range split in two) and the Plate-Loaded Low Row (`plate_loaded_low_row.json`, 10). His fifth folder,
+"seated row variation look at vid", is the cable row with other handles (his go to the plan): its two videos, each one man filmed twice in one picture, were cut
+into their four views on the laptop, never kept, and make that row's count stronger. The first camera job: no page, picture or clip; the four wait for theirs.
+**The videos:** 15, two kept before as other movements' and 13 measured, each counted by eye from pictures at 2 to 6 a second. Judged: 8 bent-over sets of 6
+people, 14 rows, and 9 seated sets of 6 people, 40 rows; a plate row filmed by somebody walking round the man is reported.
+- **Two movements, measured first.** Bent over, the arm hangs and the elbow goes up: the upper arm turns from 2 to 32 degrees from hanging to 82 to 108, the forearm
+  hanging all through. Seated, the arm is held out and the elbow comes back past the body, so the upper arm's lean falls and rises again: there the elbow's own
+  angle is the rep, 144 to 180 degrees held out and 40 to 97 pulled (one short first row 115).
+- **Each arm by itself** (`drive.sides` "each", the curl's): one arm rowing with the other braced on a bench, two arms on one bar, or the far arm hidden, is one row.
+- **The bent-over row** begins only bent over (the trunk 30 to 110 degrees from upright), the arm hanging and all but straight. **Depth** 50 degrees ("Pull your elbows
+  further back to count."). Another movement, silent: the elbow not bent (125), the forearm raised as in a curl (65), standing up out of it (the trunk under 20 from
+  upright, or moved 45), or the thighs past 60 from hanging: a burpee let down slowly on planted hands draws the elbows back as a row does, its body to the floor (its thighs 76 or more, rowers' 42 at the most;
+  found as 54u was taken in: one row counted under a replay or more of each of its four videos).
+- **The seated row** begins straight from the arms held out (`startPosition` "left as the rep begins", its stillness 5 degrees), sat down, the back no more than 48 degrees
+  from upright, the upper arm 10 to 92 from hanging, the forearm 35 to 112. **Depth** 44 degrees, the same words. Another movement, silent: the forearm turning more than 0.7 for each degree the
+  elbow closes (a curl's 0.89 or more, a row's 0.48 at the most), the forearm past 125 or under 45, the arm not come back (62), standing up, the back moved 50.
+- **High or low handles (round one, H1).** The start was first set to his four machines (the upper arm 25 to 74, the forearm to 95): drawn with the handles 6 to 10 degrees higher or lower
+  (`armsRaised`), sets counted nothing. A row from high handles goes as a chest press machine's comes back, and the arms part them nowhere; the hips do. With the arms held out Kd's rowers' hips read 54 to 109
+  degrees, reaching forward, and a machine press's or fly's 110 or more from where it was filmed, the back on its pad. So the hips where the rep began (a reading of its own, `stood`) are at most 130, and at most 105
+  where it began with the upper arms 74 or more from hanging or the forearms 95 or more. Handles 14 degrees higher or lower now count on every set but the lowest machine's, which loses one of 5 from 6 lower and
+  3 of 5 at 14 lower on the phone's reading.
+- **One row, not two (round one, H2).** The phone 28 to 45 degrees further round, the hidden far elbow is read out and back once more as the near arm lets the bar go: seven rows counted eleven. Where a movement
+  says its hidden arm may be misread (`drive.hiddenArm`, the seated row alone, both hands on one handle), two arms' reps are one too where one is at most 0.6 as long as the other and at least 0.45 of it lies inside it (`MatchLimits`
+  `brief`, `inside`; the misread ones 0.24 to 0.54 as long). Every other movement joins as before: on the curl it took a quick curl of one arm, begun as the other was let down, for part of that one (the re-check, B1). Two arms
+  taking turns at the seated row still count two. Past about 50 degrees off side on, the wide bar can still count one too many.
+- **One correction, on the two bent-over rows:** the trunk rising 23 degrees or more from where the row began, side on: "Keep your torso still as you pull." after the second. The
+  furthest proper row rises 17.1, the camera's room 5.6; nothing is marked on any good row, each person left out too. Drawn on three real sets, rows rising 30 count and are told,
+  rows rising 19.5 are not. No video shows it: the coach's own take of it is not read by the model.
+- **None on the cable row for swinging the back** (the plan he agreed to): the clip members are shown swings about 60 degrees, his research file allows 5 to 10.
+- **Two older movements mended.** The machine press counted 12 of 22 cable rows filmed from the side and a little in front, the way back from a pull being a push: a rep whose
+  upper arms end 78 degrees or less from hanging must end with the hips at least 110 ("back on the pad where the arms end low"; rows hold the arms out at 70 at the most, presses end at 79 at the least, their hips 111 to 116).
+  Its first line, on the arms alone, lost presses from handles 15 degrees lower (round one, L2). As filmed no row counts as a press; from 20 degrees further in front the rope row still counts 2 or 3 of its 4,
+  and from about 40 the row with two handles 1. The curl told rowers "Curl all the way up to count.": "forearm does the bending", the elbow closing at most 1.6 degrees for each the forearm rises (curls 1.12 at the
+  most, rows 1.96 at the least). So as filmed; from a phone 10 to 20 degrees further round the rope row still counts 1 or 2 curls of
+  its 4, the wide bar 1 or 2 of 7 at 20, and one plate set is told to curl higher (round one, L1). Its "elbow bends" is the tool's 130 now (133), the rows on its list; no real curl reads over 121.3. Their nine camera files go up a version.
+- **The tools:** a drive on both elbows is measured in steps of 40 degrees (`MEASURING_ELBOW`); a row standing up can be drawn (`standUpPulling`), and both arms held higher or lower (`armsRaised`); the voice reader takes "freehand" as "free hand".
+- **Measured:** every judged set counts by eye under both its files, as filmed, with its person left out, under every replay that must hold but one row written on its video, from a phone
+  on the floor, and done three and four times as slowly; nothing marked or said. Every other movement's video counts 0 under both and is told nothing, as filmed and under every held
+  replay (8,064 rows), but the three written below; no other movement counts a row under any (7,140 rows), and one word is told (the curl, the rope row at half speed).
+- **Shaken and turned** (`test/helpers/shakenAndTurned.ts`): with every point shaken 1 cm afresh, 20 draws of the laptop's reading and 20 of the phone's for each of the 17 sets, and with the phone 8 to 35
+  degrees further round either way, no row is ever counted twice; one of the green machine's five is lost in a few draws. Every bent-over set holds its count at every such angle; the seated ones but where `rowsProof.test.ts`
+  writes it, angle by angle: four of the nine sets, all with the phone carried the one way. The phone's own reading of the 15 new files (Kd's phone, 810 s, `phone-test --kind
+  rows`, kept by `keep-phone-points`) counts and says what the laptop's does on all 18 sets under the four files. Every proper set scores 100, but one whose first row is shorter, 94.
+- **Written open, each on its video:** the rope row at 8 pictures a second loses one of 4 (the picture gives neither elbow as he pulls). A pec machine used with Seated Row chosen, filmed from the side, counts
+  one: one arm opening is an arm pulling back there, and every line that kept it out lost real rows (from in front it never counts since round one: its hips). A moment of one of Kd's floor
+  videos, and one of a burpee at half speed, are told a word by the bent-over row, one replay each.
+- **What the camera does not check** (each with why in its file): the back's shape, the shoulder blades, which muscle pulls, the bar's path, flared elbows, a twist, the pace, the pad, the seat, the grip and the weight.
+- **Limits, in plain sight:** the bent-over row from the side or up to 35 degrees off where Kd's were filmed. The seated row from the side, to about 45 degrees round in front and about 20 behind; the rope row,
+  its elbows high, to about 20 in front. Handles more than about 14 degrees above or below his machines', or above the shoulders, are not tried, and a rower sat with the hips opened past 105 degrees at high handles counts nothing. With the bell in the far hand nothing counts and nothing is said, so the coach says before the first set to hold it in the hand nearer the phone.
+  A row with the back nearer upright than 30 degrees never begins.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
@@ -4375,7 +4520,7 @@ rows in the same order: 1,008 rows of 18 movements on 4 videos took 231 s the ol
 what has not changed": counted run by run from GitHub's own times, that would have saved 34 in 100, and nothing on a run
 that changed the engine, as 8 of the last 12 exercise jobs did). **The proof files:** one for each group of videos
 (`test/helpers/videoGroups.ts`: the squat's; the squat's kin, set from the squat's people too; the presses; the hinges; the
-arms; everyday clips; and "rest", every other video, a new movement's too), each playing its videos under every replay for
+arms; since 54o-i the chest and back; everyday clips; and "rest", every other video, a new movement's too), each playing its videos under every replay for
 every movement (`test/helpers/replayProofs.ts`): the 15 movements of `test/helpers/heldReplayCases.ts`, which holds what
 each one's own file held (how many videos, the rows written on other movements' videos, the rows a replay leaves untried),
 the two floor-work movements, the squat with its camera file on every other movement, and the weight-plate lunge's file on
@@ -4550,6 +4695,126 @@ Reported, never judged: two high pulls that reach only the lower chest or the be
   middle of both hands (its how-to says dumbbells). A clean and jerk quicker than 4 s, bar down and all, is not counted, silent.
   Try the camera has the four; none has a Library page yet.
 
+**As built, the snatches (54t-iii, 2026-12-27; `rulings/2026-12-27-54t-iii.md`).** Kd's crossfit folders Barbell Power Snatch, Barbell Squat
+Snatch, Dumbbell Squat Snatch and Barbell Snatch Balance, four exercises on three movements of their own (`movements/snatch.json`,
+`movements/squat-snatch.json`, `movements/snatch-balance.json`), each a camera file of its research file's every mistake with its how-to (voice
+lines version 29, Kd's recording): the Barbell Power Snatch (`exercises/barbell_power_snatch.json`, 10), the Barbell Squat Snatch
+(`barbell_squat_snatch.json`, 12), the Dumbbell Squat Snatch (`dumbbell_squat_snatch.json`, 12) and the Barbell Snatch Balance
+(`barbell_snatch_balance.json`, 11, one of them, a half squat, the counting's own). Their references, each its clip's source: Barbell Power
+Snatch1 and Barbell Snatch Balance1 (facing), Barbell Squat Snatch1 (half turned), Dumbbell Squat Snatch4 (side on). **The videos:** 15, all
+new, each counted by eye from 16 pictures drawn with the model's points. Judged: 2 power snatch sets of 2 people, 4 snatches; 7 squat snatch
+sets of 6, 10; 4 snatch balance sets of 3, 5. Reported, never judged: Dumbbell Squat Snatch2 and 5, the dumbbell in the hand away from the phone,
+its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
+- **The snatch and the squat snatch, counted from each hand's own height** (`drive` "wrists height", "each"; toward higher, "either"), so a bar
+  and one dumbbell are one movement: standing ready as a clean's (the forearm within 45 degrees of hanging, the elbow within 40 of straight, the
+  hips 0.3 of a leg up or more: a lifter sets up at the bar with them at 0.39), the hand still within 0.15 of a leg (`still`: a dumbbell lowered and
+  lifted again within half a second is never stiller, and at 0.1 the set was lost with the phone 3 to 8 degrees further round). Their lines: depth, the hands rising 1.0 of a leg ("Take it all the way overhead to count."; the least, from
+  the hang, 1.38); the upper arm 115 degrees from hanging or more at the top (a snatch 130.60 at the least, a wide overhead squat 119); one lift
+  (below); standing tall from the top on. **The snatch** has two more, each telling it from a pull: the elbows straight (141, the high pull's own
+  line the other way) and a catch, the hips sinking 0.1 of a leg or more. **The squat snatch** has two: the clean's own catch, the
+  knees bending again 24 degrees or more, so that a high pull is told nothing; and a full squat, the hips sinking 0.36 or more ("Catch it in a
+  full squat to count."), between a power snatch's most, 0.31, and a squat snatch's least, 0.39.
+- **"One lift", and a new reading for every movement ("held"):** how long, seconds, in one stretch, the body held a position on the way to the
+  rep's bottom, a break shorter than a break may be bridged. The position here is the hand at shoulder height with the arm below overhead. A
+  snatch passes it in 0.13 to 0.33 s; a clean and jerk rests the bar there 3.87 to 7.13. No other reading parts the two: a snatch caught in a
+  full squat holds the bar no higher above the floor than a clean racked by somebody standing. Until this job the clean and jerk counted three of
+  the four barbell squat snatch videos; it now asks a rest of 1 s or more ("rests on the shoulders") and the snatches one of 1 s or less, so
+  every lift is one or the other.
+- **The snatch balance, counted from the hips as the squat is:** depth 0.36, the squat snatch's line; at the bottom the arms overhead (110) and
+  straight (104, half way to a prisoner squat's 77); in the two seconds before, the bar on the shoulders for 0.7 s or more ("held") and the hands
+  never hanging (at most 0.1 s, "held"); the shins within 22 degrees of each other, half way between an overhead squat's 18 and a split jerk's 27.
+- **Begun in 3D where a movement says so (`drive.begins` "either", the snatch balance alone):** from a phone standing nearly upright on the floor she
+  drops so fast that the picture stops giving the hips' height before they are half way to the line, and a rep began only on the picture: Barbell
+  Snatch Balance4 counted 0 at five of nine leans tried, 3 to 14.5 degrees. Its rep now also begins once the hips have read past that line
+  in 3D for longer than a break, the picture refusing them; one picture's 3D throw, or three, begins nothing. She counts at all nine.
+- **Never forgotten behind the plates (every movement whose start position is left as the rep begins):** as a bar leaves the floor its plates can
+  hide a half-turned lifter's feet, and no height is read without a foot. Over half a second of it the person was waited for afresh, though the
+  arms were plainly hanging, and Barbell Squat Snatch4 pulled 1.5 times as slowly counted 0. In the start position the person is now never lost.
+- **Two arms' reps joined by the longest they share (every movement read on each arm: the curls, the triceps extensions, the two snatches;
+  round one, H1):** one arm's reading went out and back for a picture as the lift began, and the other arm's rep was joined with that stray, the first
+  it lay together with; its own arm's rep then counted alone, and with the phone 18 to 26 degrees further round one snatch was two (Barbell Squat
+  Snatch1). A rep is now joined with the one of the other arm it shares the longest time with, judged before it, in the same picture or still in progress.
+- **Shaken and turned:** no held replay turns the phone, so the snatches' proof does: every judged set on both readings, twenty shakes of 1 cm and the phone to
+  24 degrees further round either way, in steps of 2 and less, counts by eye. At 30 one is lost (Barbell Squat Snatch4).
+- **Measured:** as filmed every judged set counts by eye under its own files, nothing marked and the coach saying only the count; the two squat
+  snatches' files count each other's sets (twins); under every replay that must hold every snatch and snatch balance counts by eye, each
+  person's own videos left out of the numbers too; every other video of the 323 counts 0 under the three, but the rows written. The form score:
+  every proper set 100, as filmed and under every replay (179 runs, none moved). On Kd's phone's own reading of the 15 videos (898 s of phone time, 50 ms a picture) every set is counted, marked and told as on the laptop, under the four files
+  and under the clean and jerk, the clean, the push press, the kettlebell snatch and the squat: no difference to write.
+- **Limits, in plain sight, each written on its video:** a dumbbell in the hand away from the phone is not counted (two of Kd's five sets); the
+  snatch counts every squat snatch, the same lift caught lower, and a kettlebell snatch caught in a dip (one as filmed, reported; another under seven replays); the squat counts a
+  snatch's catch on 7 videos as filmed and a snatch balance's squat on one, and under some replays on 3 more, one of them from the
+  floor view too (Kd ruled 2026-12-22 that a
+  clean's catch counts as a squat, and said go to a plan that said a snatch's does), and tells two snatch balancers "Go lower to count." as
+  their knees give under the bar coming down; the push press counts each snatch balance facing or half turned the same way as the jerk it
+  begins as: a line on how far the hips drop would refuse a deep split jerk (0.48 of a leg against a snatch balance's 0.51); a power snatch
+  short of a full squat is told so under the squat snatch; the kettlebell snatch counts one dumbbell snatch swung from between the legs, the
+  good morning one bend and the calf raise one drive onto the toes of a snatch balance; and under some replays the thruster one power snatch,
+  the swing one dumbbell snatch, and the curl's "Curl all the way up to count." is told to one snatch balancer. A catch higher than 0.1 of a
+  leg is a muscle snatch, another lift, silent. On the phone's own reading one split jerk (Barbell Split Jerk7, filmed by a sliding
+  camera) counts one under the snatch and is told to catch it in a full squat under the squat snatch. A bar pressed up from the upper back and, within 0.6 s, taken down in an overhead squat counts as
+  a snatch balance (drawn, on no video): only how long the bar stands overhead parts the two.
+- **The coach says where the dumbbell goes:** `Place.side` "near hand, dumbbell": "Stand side on to your phone, the dumbbell in the hand nearer
+  it." (`place_phone_near_hand_dumbbell`), the kettlebell's line saying "bell". The Dumbbell Squat Snatch is one hand a set (`changeHandsEachSet`).
+- **Their Library pages** came with them (the list of §12.4): checked against CrossFit's pages on the power snatch, the snatch and the dumbbell
+  power snatch and Catalyst Athletics' on the snatch balance, BarBend's on a missed snatch and the NSCA's on lowering the dumbbell; ExRx's refuse a reader without a browser and are not named. Starters: the Barbell
+  Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance, one for each movement.
+
+**As built, the bar-facing burpee (54u, 2026-12-28; `rulings/2026-12-28-54u.md`).** Kd's crossfit folder Bar-Facing Burpee, one exercise on
+a movement of its own (`movements/burpee.json`), with its camera file of its research file's every mistake and its how-to
+(`exercises/bar_facing_burpee.json`, 10; voice lines version 30, Kd's recording). The first camera job (§12.4): no Library page, picture or
+clip; it waits for a page job (`waitingForPage.ts`) and is its movement's free exercise. Its reference is its clip's source, Bar-Facing
+Burpee4, side on from the end of the bar. **The videos:** four, all new, each counted by eye from 16 pictures drawn with the model's points:
+11 burpees of 4 men, all side on. The folder held six; Kd took two out that day, and nothing is kept of them, so no video is filmed from
+half in front.
+- **The shoulders' place on the picture is the drive** (`shoulders up the picture`, a new measure for every movement; toward lower,
+  "either"): a person who stands filling an upright phone's picture lies down with their feet out of the side of it, and no height over the
+  floor is read without a foot. Counted from the picture's middle, not its top as the hips' place is, so a body's size misread in a fast
+  turn moves it little.
+- **Nobody stands still, and one of the four never stands upright:** a burpee starts on the feet with the hands off the floor (the hips 0.6
+  of a leg up, the hands 0.5), read on the move as a squat jump's is, with no floor line asked of a drive that stands on none.
+- **Its lines,** each from a stated reason, never fitted: depth, the shoulders down 0.7 of a leg, where hands on the floor put them ("Go
+  lower to count.", hardly ever said: a rep that never got so low was no burpee, and is another movement with no word, below); **chest
+  down**, the shoulders within 0.44 of a leg of the hands (`shoulders over hands`, new: 0.05 to 0.26 on the floor, 0.62 over straight arms;
+  "Lower your chest to the floor to count."); **the jump**, 0.16 m ("Jump over the bar with both feet to count."); and, another movement and
+  silent, the trunk 50 to 135 degrees from upright (never head down, as somebody who bends to pick up their phone) and both shins 67 or more
+  at the bottom (his four's 78 at the least; the most of any other exercise 57).
+- **What every movement may use:** a **hop** that ends a rep: how far both ankles rise over the line from where they left the floor to where
+  they land, once the person is up, whatever the feet did before. An ankle the camera loses lies between where it was read before and after,
+  so a step's standing foot stays down; one it never read on one side of the hop leaves the other to count only as far as the hips rose with
+  it. Where no foot was seen to stay down for longer than a break, the camera may have missed the jump, and says so, never that there was
+  none. `reached`, the furthest a rep went anywhere it was down; `shortAlways`, a rule told however little of it was done, since somebody
+  who steps over the bar has not half jumped it. A rep that ends in a hop is judged as the person lands. It waits for their jump for 8 s of
+  standing upright (`after.standing`), and bent over, hands on the knees, for as long as the rep may last, 30 s: tired people rest there
+  first. Only a rep that has been the movement until then is waited for, as low as it asks and breaking no rule that says it was another:
+  any other is judged another movement, with no word, as soon as the person is up, so squats done with the burpee chosen are three other
+  movements in a row and the member is told how to do a burpee (98 of 100 such kept sets). One never jumped is told so at the end of that
+  wait, or as they go down again.
+- **`travels`, for a movement that carries the person about (the burpee alone):** the lock gives a person 0.95 m round one place, and a
+  burpee moves the trunk about 2 m. Lost for a picture or two (0.25 s, not counting the time somebody passes in front of them), they are
+  found again anywhere they were followed in the last 10 s, and nobody who comes there later is. Without it one man was somebody else for
+  the rest of his set under three replays. Every other movement's lock is as it was.
+- **The report's range** is whole for every counted burpee (`quality.range.met`): it counts only with the chest on the floor, and how low
+  the shoulders lie on the picture beside another rep's says where the phone stands.
+- **Measured:** as filmed each set counts by eye, nothing marked, the coach saying only the count, with each person left out too; under
+  every replay that must hold, but one row; from a phone on the floor at six leans, 3 to 14.5 degrees; every point shaken 1 cm, twenty
+  draws; the phone 2 to 24 degrees further round either way. Every other movement's video counts 0 under it, and no other movement counts a
+  burpee or says a word, as filmed and under every held replay. On the phone's own reading of the four (Kd's phone, 227 s, 69 ms a picture)
+  every set counts by eye as filmed, under every held replay, under the twenty shakes and at every turn to 24 degrees. The form score: every
+  set 100, none moved.
+- **Drawn, since no video shows it:** the jumps taken out, one foot always down: 0, told to jump; six tenths of each jump: all counted;
+  stopped in the plank: not counted, told to lower the chest; the standing foot unread for up to 0.4 s of a step, as filmed, and stepped
+  over from the floor at 6 to 15 degrees: 0, on both readings; a rest bent over for 1 to 20 s before the jump: all counted; the feet hidden
+  through a jump: "Keep your whole body in view.", never that they did not jump.
+- **Limits, in plain sight:** the camera does not see the bar, so a burpee that ends in a jump on the spot counts, and landing on the bar is
+  not seen; a leap off one foot counts as a jump does. A step whose standing foot stays hidden for 0.3 s or more seen from the floor, or 0.8
+  s and more as filmed, may count: of three men's drawn steps one man's did, and another's with it hidden for 1.6 s. Lost whole for longer
+  than 0.25 s in the middle of a burpee, the person may be held as somebody else for some reps, as in every movement (the longest real loss
+  on the four videos is 67 ms); and a partner doing burpees 1.2 to 2.2 m beside them, right by the bar, read in their stead in the next
+  pictures as they are lost, can be taken for them. All four are filmed side on: turned 26 degrees and more by drawing, some reps are lost,
+  and the most a member is told is to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 4 on the laptop's
+  reading, not on the phone's (written on his video). A person lying side on needs about 4 m of width, so the phone stands 3 to 4 m away.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 **Amended 2026-12-16 and 2026-12-17 (Kd, `rulings/2026-12-16-53j-plan.md`, `rulings/2026-12-17-53j.md`):** encouragement and an
@@ -4636,7 +4901,7 @@ somebody who has never used the camera, from the moment its screen opens until t
 |---|---|---|
 | The camera screen opens | "Place your phone like the picture. Match the same angle." | the first camera set of an exercise, in its first three workouts, then again after 30 days without it: counted beside the how-to, by itself (`placeOf`, the same file) |
 | The person is seen | how to do the exercise | the first camera set of an exercise, in every workout (53n), unless the rest before said it; never now to an empty room |
-| 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back | once a set |
+| 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back; "Move the phone back, or turn it on its side." where turning it would hold them (53q-ii, below) | once a set |
 | All of them seen, 6 s out of the start position | "Copy the starting position in the picture." | once a set |
 | 20 s in view, moving (`Stillness`), no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |
 
@@ -4767,6 +5032,69 @@ again only when they change), and the box's corners are shapes the graphics chip
 the new look alone it fell from 20 pictures a second to 5 or 6 within 12 seconds, its fast cores held at 1.23 of 2.21 GHz by its
 heat and two other apps at work. The old look was not run beside that one, so it says nothing of either.
 
+**As built, the camera screen turned with the phone (53q-i, 2026-12-30; `rulings/2026-12-29-phone-on-its-side-plan.md`,
+`rulings/2026-12-30-53q-i.md`).** The camera screen is upright or on its side, whichever way the phone is laid, on Android and iPhone; every
+other screen of a phone stays upright, but, since 53q-ii, the two others read from a distance (below). **Which way** is the phone's own gravity, read by
+`modules/screen-turn` about eight times a second while the camera screen is on, so it works with the phone's screen turning switched off;
+the rule is `phoneWay.ts`: within 30 degrees of a way, held 300 ms, and none (the way stays) for a phone within 37 degrees of flat, between
+two ways or upside down. Android's own rule says a phone tipped 30 degrees sideways while lying in the hand is on its side; ours does not.
+**When:** freely while the person sets up and while the set is paused; once the set counts, only while the phone itself moves
+or for a second after an answer that could not say whether it had (`LiveSet.mayTurn`, 53c's gyroscope: the camera's first answer after a
+Resume or a turn, since the phone may have been laid down while the camera was starting; a phone with no gyroscope turns by its tilt alone), so
+one standing in a set never turns. The camera starts once
+the phone has said how it is held and the screen is shown so, and after 0.9 s whichever way it is (`useCameraWay`). A big screen turns by
+itself, as before. **What the camera reads:** the picture is set up again for each turn, 480 by 640 upright as ever and 640 by 480 on its side,
+upright for the person both ways. **The count:** eight exercises on real people's sets count the same reps at the same moments with the same
+words both ways (`cameraTurned.test.ts`). A turn in the middle of a set lost every rep after it, as the engine stood: the person's place and
+size are kept in picture heights, and on the turned picture the same person is 1.33 times their size and up to 0.8 m from their place, past what
+the lock allows (1.35 times, 0.95 m). So a picture of another shape starts the body stages afresh as a moved phone does, and the lock's
+places and looks are carried over to it (`OnePerson.reshaped`; the same pixels, from the picture's middle); a stranger 1.3 m beside
+the member still never takes the set. A reference video's picture never changes shape, so no count of the proof can change by it.
+**The look** (`CameraSet.tsx`, Kd's drawing of 2026-12-30): the picture edge to edge, under the phone's hole too, the phone's clock hidden;
+the count, its target under it and the torch's lane at the left; the clip in its own shape, wide or tall, Follow along and the set's name at
+the right; the line and the bar between them. The words are smaller than upright, Kd's own ask (the coach 24 against 34, a long line 20, the
+amber and red line 22 against 30, the set-up 19 and 14). The set's box has its rows beside its buttons (`CameraBox`). To fill the screen the
+picture is cut above and below, about 0.4 of it as upright cuts the sides; three quarters of the cut is above, since a body on the floor or a
+bench is low on the picture (on Kd's wide videos the floor press lies between 0.59 and 0.83 of its height, the dumbbell hip thrust 0.38 and
+0.85). The camera reads all of it. **On Kd's phone** (Exercise 1, 2026-12-30, its own screen turning switched off): a recorded woman's
+hip thrusts in the camera's place were counted upright and on its side, and paused at 6, turned, went on to 7, 8 and 9; each picture cost the
+app 323 ms of chip time upright and 321 on its side (three turns each way in turn, the model 111 and 112 of them), so the wide
+screen does not slow the camera; the phone, short of memory, varied far more by itself.
+
+**As built, whichever way the phone stands (53q-ii, 2026-12-30; `rulings/2026-12-30-53q-ii.md`).** Kd: people turn a phone where it suits
+them and the room they are in; *"in whatevr the way they keep the mibile thngs should work properly"*. So the app never says which way to
+stand it, on no page, in no rest and by no voice, but in the one line below.
+- **The other two screens read from a distance turn with it** (`useTurnsWithPhone`, 53q-i's rule at any moment, since no camera counts on
+  them): Follow along, and the rest before or after a set the camera counts or that is followed. So a phone laid on its side stays so from
+  the first set to the last; it is upright again as the workout leaves them. A rest before a followed set is, upright, the workout's own
+  page as before, and on its side the wide rest. Screens used in the hand (the question, a set counted by hand, the results) stay upright.
+- **On its side** (Kd's drawings): the rest has the time and the set at the left, the clip, what comes next and the buttons at the right;
+  Follow along has the timer and its buttons at the left and the clip from the phone's top to its foot beside them. Every button upright
+  has is there, on the screen or in its box, Put workout away too; the workout's name and time, and the heart rate of somebody with a
+  monitor, stand on the workout's own page alone, never on a camera's screen or rest. The moment a phone takes to say its camera may be used
+  keeps the screen as it is turned. The rest says what the next set is: the camera, again or for the first time, or Follow along again. Its clip, both
+  ways up, is the exercise that comes next: the same one while sets of it are left, the next one once they are done (Kd, 2026-12-30). **The clip is always shown whole**, 9 by 16 or 16 by 9, its own wall and floor running on to the sides (41 of the
+  Library's clips are tall and 47 wide).
+- **The one line: "Move the phone back, or turn it on its side."** It takes the place of "Move the phone back until ..." only where all of
+  this holds for 2 s, 8 s after the phone stood: the phone stands upright; the exercise's body lies wide; what the exercise needs is cut
+  off at the picture's sides, left and right together past one of them (open arms, a hand past each side as a fly begins, are not a body lying
+  across the picture), and nothing of it below or above; and the phone turned where it stands would hold all of it, with a tenth of its picture's
+  height to spare over and under them, since the set moves them (`turnedHolds`, `packages/movement/src/body/inPicture.ts`). Once a set, and nothing after it but the usual lines. A sit-up whose ends are cut off a
+  little still counts, and hears nothing.
+- **Which exercises lie wide** is worked out from their real videos, never typed: how wide the whole body lies for how tall over the set, the
+  middle of each person's videos, then of the people; 1.1 or more is wide (from there a turned phone stands a tenth nearer, or more). Not one whose people stand up within the rep, on their
+  feet in over a tenth of the set (the burpee, 27 to 49 in 100 pictures): a turned phone's lower picture loses them each time. A
+  video whose body runs off the picture in half its frames measures nothing. `body-shape --write` puts them into
+  `packages/movement/wide-exercises.json`, which the app reads; `bodyShape.test.ts` holds the file to the videos and is red for a camera
+  file whose videos are not named (`VIDEOS_OF`). Eleven on 2026-12-30, one of them counted by hand.
+- **Measured:** four of Kd's sets, six crops, as a phone standing too near sees them, read by the phone's own model: a part past the picture's
+  side is put past it, and feet under the picture under it. Over every exercise's sets, seen from 75 places each, wherever the rule says turned
+  the turned picture holds every part (`turnedHolds.test.ts`). And over the whole set, counted as the app counts it: told from 281 places,
+  the turned phone counted more reps than the upright one in 135, as many in 146 and fewer in none (`setUpGuide.test.ts`). With the phone off
+  to one side or the other too, 2,444 places in all (2026-12-30): more in 1,309, as many in 1,130, fewer in 5: three of a floor press, where
+  the second re-check found the like to come of the test's own jump from the end of a set to its start (without it the turned phone counted 4 of
+  4), and two of a hip extension, not found again in 294 tellings.
+
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
   thing the engine detects and plays only when that has just happened; nothing plays on a
@@ -4867,7 +5195,7 @@ measurement, never read from this table.
 | 54n-i | The bench press, new: lying, the arms press up | Flat Barbell Bench Press (1) · Incline Barbell Bench Press (1) · Incline Barbell Bench Press (with a suitable rack) (2) · Decline Barbell Bench Press (with a suitable rack) (3) · Decline Dumbbell Bench Press (3) · Close-Grip Kettlebell Floor Press (3) | 6 | 13 |
 | 54n-ii | The dumbbell chest fly, new | Incline Dumbbell Chest Fly (1, and 3 Kd found for 54n-ii) · Decline Dumbbell Chest Fly (3) | 2 | 4 |
 | 54n-iii | The chest fly and the press at a machine, new (measured apart from the dumbbell flies 2026-12-22) | Multi-Gym Chest Fly (5) · Multi-Gym Chest Press (4) | 2 | 9 |
-| 54o-i | The row, new: bent over or seated, the elbows pull back | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable (2) · seated plate loaded low row (4) · seated row variation look at vid (2) | 5 | 15 |
+| 54o-i | The row, new: bent over and seated, two movements (measured 2026-12-28) | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable, with seated row variation look at vid (4) · seated plate loaded low row (4) | 4 | 15 |
 | 54o-ii | The pull from above, new | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (4) · atraught arm Lat Pulldown (4) · cable face pull (5) | 4 | 16 |
 | 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
 | 54q-i | The leg raise, new: the body held up or lying, the legs rise | Captain's Chair Knee Raise (2) · Captain's Chair Oblique Knee Raise (1) · Captain's Chair Straight-Leg Raise (3) · Parallel-Bar Knee Raise (4) · Parallel-Bar Leg Raise (3) · Decline-Bench Reverse Crunch (5) | 6 | 18 |
@@ -4878,7 +5206,7 @@ measurement, never read from this table.
 | 54t-i | The kettlebell swing and snatch, new | Two-Handed Kettlebell Swing (3) · One-Handed Kettlebell Swing (3) · Kettlebell Snatch (3) | 3 | 9 |
 | 54t-ii | The clean, new | Barbell Clean and Jerk (5) · Barbell Hang Power Clean (5) · Dumbbell Power Clean (3) · Barbell Sumo Deadlift High Pull (7) | 4 | 20 |
 | 54t-iii | The snatch, new | Barbell Power Snatch (2) · Barbell Squat Snatch (4) · Dumbbell Squat Snatch (5) · Barbell Snatch Balance (4) | 4 | 15 |
-| 54u | The burpee, new | Bar-Facing Burpee (6) | 1 | 6 |
+| 54u | The burpee, new | Bar-Facing Burpee (6; Kd took two out on 2026-12-28, 4 used) | 1 | 6 |
 
 Written here for their jobs: three pairs of folders read as one exercise under two names (the two Incline Barbell Bench
 Press folders; Barbell Overhead Press and Barbell Strict Shoulder Press; Dumbbell Shoulder Press standing and Dumbbell
@@ -4909,7 +5237,7 @@ that movements that look alike are measured in one folder, one after the other:
 - Each folder measures its own videos into its own `measured/` folder; nothing is copied between them.
 - Since 54x a new movement has no replay file of its own: it is one entry in `test/helpers/heldReplayCases.ts` (how many
   of its own videos, and each row written on another movement's video), its videos join the "rest" group by themselves
-  (`test/helpers/videoGroups.ts`), and its exercises' references join one of the "references" parts of
+  (`test/helpers/videoGroups.ts`; a chest or back movement is named for "chest-and-back" there, since "rest" is the longest), and its exercises' references join one of the "references" parts of
   `packages/movement/vitest.config.ts`. A branch begun before 54x that brings a `movementKindsReplays<Movement>.test.ts`
   turns it into that entry when it takes `master` in.
 
@@ -5013,7 +5341,8 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk |
+| How common it is | `lifts` (63h; Kd, `rulings/2026-12-29-no-card-until-pro.md`): how many of its lifts people have logged on Strength Level, the page that says so and the day it was read. Never left out: `null` where the site has no page for this very exercise (one page is one exercise's; the check refuses a second). It is the Library's order, most common first (§13.6); no number of it is shown |
+| Free | `"starter": true` on Kd's fixed 20 (63h; `rulings/2026-12-29-no-card-until-pro.md`, `rulings/2026-12-29-63h.md`): the camera counts them on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Missing is not free, and a new exercise is never free by itself: the list, held by name in `cameraStarters.test.ts`, changes only by Kd's word. No equipment: Squat, Squat Jump, Squat Jack, Calf Raise, Prisoner Squat, Sumo Squat. With equipment: Flat Bench Press (Medium Grip), Barbell Back Squat, Conventional Barbell Deadlift, Barbell Overhead Press, Barbell Curl, Incline Barbell Bench Press, Bent-Over Barbell Row, Dumbbell Shoulder Press, Barbell Front Squat, Barbell Hip Thrust, Barbell Romanian Deadlift, Sumo Barbell Deadlift, Machine Chest Press, Seated Cable Row. Until 63h it was one exercise of each movement, which "starter" and "its movement's free exercise" still mean in the "As built" notes before it |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5124,12 +5453,15 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   Cloudflare R2 (Stage 4 item 4). `GET /v1/library/media/<sha256>.<webp|mp4|m4a>` (the voice, `.m4a`: §12.6, 53k), signed in: 400 for any other name; 404 for a file no
   live, retired or hidden exercise names, one the server does not hold, or one whose bytes are not its name's sha256 and what its
   ending says (logged by its name alone); 304 to a phone that holds it; kept a year. A server without the files answers 404 and
-  the phone keeps the app's own picture.
+  the phone keeps the picture's own plain wall and floor.
 - **The check.** One exercise's picture or clip is never named by a second, and a clip and its picture are one shape; the phone's
   reading takes a picture or clip it cannot read as none.
 - **The phone.** It fetches a picture with the person's token the first time its exercise is shown, keeps it only when its
   sha256 is its name, in the documents folder under that name (the app's content, nobody's data, so it is kept for everybody on
-  the phone), and never asks again. Until then, and for an exercise with none, the app's picture of its kind is shown. The
+  the phone), and never asks again. Until then its own plain wall and floor stand alone (on its page its small picture where that
+  has come), never another exercise's photo; the app's picture of its kind is only for an exercise with none (21o; Kd,
+  2026-12-29). What the screen shows large is fetched in a line of its own, its pictures and its clips apart and the newest
+  asked first, ahead of the lists' small pictures (four at a time) and a workout's files. The
   exercise's page shows its picture whole under the top buttons, its own edge colour from the top of the phone and to both sides,
   the name under it; the card fits it whole beside the small muscle box, the kind word on a dark backing; My Workout, Saved
   workouts, the calendar's day and the workout's sets show it small. The workout screen's big picture changes in 62b, with the
@@ -5155,7 +5487,7 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   the new exercise's clip, its picture while the clip is still coming, and never the last one's.
 - **The page:** the clip over the picture, the same box; a pause button at the band's foot on the side away from KWAZO ("Pause the
   clip" / "Play the clip"). With the phone's Remove animations on it waits for Play, and nothing moves before that setting is read.
-  The page and a workout show the clip by one rule: once the exercise's own picture has come (it is small and comes first).
+  The page and a workout show the clip by one rule: once the clip has come, over the exercise's own picture or its plain wall and floor.
 - **A workout:** the exercise's own picture whole at the top on its own grey, the top's buttons above it, the clip over it, the
   line above the name and the name under it (`workoutPictureHeight`: its shape at the phone's width, at most 29 % of the screen's
   height, never under 160); an exercise with no picture of its own keeps the band of 64a-ii. In a rest it is the exercise coming up
@@ -5342,6 +5674,21 @@ chest flies.
 - **Energy:** the swings and the snatch, a swing carried on overhead, use the Compendium's kettlebell swings (02058, 9.8 MET); the rest its explosive
   lifts (02052, 5.0).
 - **A press's camera question shows the arms overhead** (`--at`): with the bar on the shoulders the lines of the arms lie over each other.
+
+**As built in 65l (2026-12-29; `rulings/2026-12-29-65l.md`).** The first page job: the five exercises the rows and the burpee (54o-i, 54u) left waiting.
+- **Five pages** (Bar-Facing Burpee; Bent-Over Barbell Row; One-Arm Kettlebell Row; Seated Cable Row; Plate-Loaded Low Row), from Kd's research files,
+  checked against the pages of CrossFit, ExRx, PureGym, ACE, Nuffield Health, Western University and RRC Polytech named in each file. Each is joined to its
+  camera file, its mistakes the camera file's in its order. Three are their movements' starters, as their camera jobs chose. Nothing waits for a page.
+- **The burpee is cardio** (its energy the Compendium's burpees, 02020, 7.5 MET); its page says that a step over the bar is not counted with the camera.
+- **The kettlebell row is one hand a set** (`changeHandsEachSet`). At a bench, turning round is not enough to keep the bell in the hand nearer the phone: its
+  page sends the person to the other end of the bench.
+- **The low row's seat** is set by where the hands finish, beside the lower ribs: the sources differ on where its handles begin (Kd's file mid-chest, Western
+  University the hips).
+- **The arm that pulls** (`holdingArm`, `apps/mobile/src/camera/bodyParts.ts`): in a row no hand comes up to its shoulder, so the report had no Range tag for the
+  kettlebell row; with neither hand raised it is the arm whose elbow is drawn higher, read only where both arms are seen whole.
+- **A clip with a real person in it was found and made again.** The Seated Cable Row's was the man of the video it was made from, his shirt and shoes taken off
+  by the maker: his face, his wristband, his shorts' logo. It had been passed as looking like a photo. A clip is held beside its real video from now on (§12.4's list). The
+  new one was made from a copy of that video with the man painted out as a grey figure (`reviews/65l-walk/faceless.py`, not in git), and nothing of him came through.
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
@@ -5686,7 +6033,7 @@ as the testers' store version (17 November) has no Start workout.
   be read is left out, never shown without them. Only live exercises are listed.
 - **Search** (`search.ts`, table-tested): the name (whole, its start, every word starting a word of it, then held in it with
   spaces and marks aside), then another name, then the muscles it works (main and also, never the steadying row), its
-  equipment or kind; A to Z within each. A search made of a muscle's plain name ("biceps") reads plain names only, so the
+  equipment or kind; within each the most common first (63h; A to Z until then). A search made of a muscle's plain name ("biceps") reads plain names only, so the
   hamstring's "biceps femoris" does not answer it.
 - **A card:** a picture (the app's own of that exercise, else of its kind, until job 62) shown whole in its own colours
   inside the card's top, never cut and never faded (Kd), a small figure lit, the level as plates, the main muscles' plain
@@ -5706,6 +6053,12 @@ as the testers' store version (17 November) has no Start workout.
   account. A Library not yet published (404) reads "Exercises aren't available yet". Search takes the muscle words people
   type ("quads", "core").
 - **Not in 63a:** the filter button and "Find by muscle" (63b); records, calories a minute and Add to workout (63c).
+
+**As built in 63h (2026-12-29; `rulings/2026-12-29-no-card-until-pro.md`, `rulings/2026-12-29-63h.md`).** The Library, its filters and Find by
+muscle list the most common exercise first, by `lifts` (§13.2); one with no count comes after the counted ones, and those and any two alike
+are A to Z. A search keeps its best match first, then the most common. The line over the cards, where one is shown, says "Most common
+first" where two or more of them have a count, "A to Z" where none has, and no order otherwise or for one exercise (`orderWords`). A list kept on the phone from before the counts is A to Z until the next one comes. The camera is free on 20 exercises by name
+(§13.2, "Free"). A workout already under way keeps the camera it began with: the mark is in the workout, never read again from the list.
 
 **As built in 63b (2026-11-19, Kd's second drawing after his click-through).** Two screens, each from its own place on
 the Library. **Find by muscle** (`FindByMuscle.tsx`; from the card, which shows the person's own figure front and back and
@@ -5840,7 +6193,7 @@ screen (`apps/mobile/src/screens/workout/Summary.tsx`, words `afterWords.ts`, ta
   (`workoutAfterSchema`, `apps/api/src/modules/training/summary.ts`), the person's own workout only (somebody else's, a broken
   id or none is 404), within the 120 reads a minute of the history. It gives the calories the save worked out and the weight
   they are reckoned at (null: 70 kg, said so, with Add your weight), the stars as kept, XP earned (the workout's 50 and its form
-  bonus, plus 10 for the day's first workout continuing the streak, the same rule the total counts) with the level now, the
+  bonus, 30 where it made its week count and 100 where it made it perfect, Part 7 §3.5) with the level now, the
   streak now, each new record with what it was (61b's records, the heaviest, the estimate and most lifted in grams, most reps,
   the longest hold in seconds), and the meal ideas after a workout (the one rule of 34d-ii) with the allergy warning, which
   the phone's reading refuses empty, so no idea is drawn without it. **Results:** XP with where it came from, the level bar,
@@ -5859,7 +6212,7 @@ screen (`apps/mobile/src/screens/workout/Summary.tsx`, words `afterWords.ts`, ta
   (`kcal_weight_grams`, migration 0246, empty where none was given; a weigh-in after the save never changes the line); a
   person who has given a weight since reads "Your weight is saved. Your next workouts use it." in place of Add your weight;
   the XP adds the badges the save awarded (`forBadges`: a badge a workout can earn, never a meal's, awarded within 10 s of
-  the workout's save and before the person's next workout or run; "· 50 for a new badge"); the streak says "Train today to keep it" where today is not yet one of its days (`streak.today`); a press of the
+  the workout's save and before the person's next workout or run; "· 50 for a badge"); the streak says "Train this week to keep it." where this week does not count yet (`streak.thisWeek`, 45a); a press of the
   stars counts as waiting until the server has it, and one the full list could not keep says "These stars couldn't be saved.
   Try again later."; a refused workout's Results says "This workout wasn't saved, so it earns no XP or records."; the shared
   waiting list takes `ready`, so stars waiting for their workout keep their place and never hold up another workout's.
@@ -5985,8 +6338,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   settings. The answer is kept for every exercise after it in this workout (`choice`; Kd, 2026-12-17, 53j), which the box says where
   the camera counts another ("Your choice is kept for this whole workout."); a new workout asks again. Start with camera in a set by
   hand changes it from there on. An exercise the camera does not count is by hand and leaves the choice as it was; Follow along is
-  for its own exercise. On the free plan the exercises that are not a movement's starter are by hand, and the first set of each says
-  why, with See KWAZO Pro (`proOnly`); the camera wanted at such an exercise still counts the starters after it. The plan is read as
+  for its own exercise. On the free plan the exercises that are not among the 20 free (§13.2) are by hand, and the first set of each says
+  why, with See KWAZO Pro (`proOnly`); the camera wanted at such an exercise still counts the free ones after it. The plan is read as
   each exercise begins and never kept in the workout, so KWAZO Pro bought in the middle counts from the next one. Where a camera set
   begins and the phone has not allowed its camera, the workout asks again, and Start with camera asks the phone (`askAgain`); once the
   camera has counted in the set, the rest of it is by hand.
@@ -6004,7 +6357,7 @@ The camera in the workout (§11.8 steps 3 to 6):
   on from them.
 - **The screens** (`screens/workout/WorkoutCamera.tsx`): the camera screen of 53a and its box, unchanged, inside the
   workout's own window; the rest after a camera set, read from 3 m: the countdown in big green digits, "Camera off", "Set 1
-  complete", its reps and form score as lit numbers, Next up, "Camera tracking resumes when the rest ends.", Skip rest, and a
+  complete", its reps and form score as lit numbers, Next up, "The camera starts again when the rest ends.", Skip rest, and a
   box with the rest's −15 and +15, the set just done put right, Pause, Sound and End. The camera's set and its engine are kept
   while the workout is put away (`createCameraKeep`); the camera is off while it is. A set counted by hand offers Start with
   camera between Reset set and Skip exercise; after the camera stopped it says "The camera stopped. Count this set yourself."
@@ -6071,7 +6424,7 @@ workout and in History:
   reply's shape refuses. The workout's page shows the same box from the workout's kept score; where any scored set has no
   `formCheck`, nothing is said of mistakes, never that there were none.
 - **XP:** the after-workout reply names the form bonus apart (`forForm`, `formBonusXp`: 20 from 80, 50 at 100); `forWorkout` is
-  the workout's 50 alone; the total is unchanged. The XP line reads "50 for the workout · 20 for form · 10 for your streak".
+  the workout's 50 alone; the total is unchanged. The XP line reads "50 for the workout · 20 for form · 30 for the week" (45a).
 - **End in sight** (Kd's click-through: would a person know End is inside "Rest, reps, pause"?): on a workout's three camera
   screens (a set the camera counts, Follow along, the rest after a camera set) End sits beside the box's button (`BoxFoot`), as
   the workout's own screen always shows it, and opens the same "End workout?"; it stays in the box too. Try the camera is
@@ -6103,7 +6456,7 @@ Read in the member web on 2026-11-16. Each line is ticked by the job named.
 
 | What a member does today | Job |
 |---|---|
-| Search exercises; filter by category and difficulty; A to Z; 20 at a time with Load more; "none found" with Clear filters; "could not load" with Try again | 63 |
+| Search exercises; filter by category and difficulty; A to Z (the most common first since 63h); 20 at a time with Load more; "none found" with Clear filters; "could not load" with Try again | 63 |
 | An exercise's card and page: picture, clips, difficulty, equipment, calories a minute, reps or time, sets, about, how to do it, common mistakes, main and other muscles; a link that opens one exercise | 63 (clips: 62b) |
 | What the camera can do for it, said on the card (was "AI Supported") | 63, from folder 1's data |
 | Add to workout, no repeats; My Workout with its count | 63, 64a |
@@ -6408,7 +6761,7 @@ with `--write`, and add it to one of the three `quality*Proof.test.ts` files (a 
 | the same under the 14 held replays, 3,010 runs | 2,951 the same score, 3,000 within 5 points; 2 under 80, one kettlebell lunge whose video begins in the middle of a step |
 | each person left out of the numbers | the same lines hold |
 | the last rep of six or more drawn three tenths less deep | its Range falls in 54 of 59 sets |
-| drawn two and a half times as fast | its Tempo falls in 71 of 82 |
+| drawn two and a half times as fast | its Tempo falls in 71 of 82, and in 73 of 85 since the machine fly and press (54n-iii). The fly's does not: his own reps take 1.2 to 1.6 s, and the fast one is read as 0.63 of his pace, which a proper rep may take |
 | every rep from the fourth on held 2 s at its furthest (the bar rested on the floor, a squat paused) | the first three lose nothing, no set under 90 |
 | the elbows drawn swinging in a set's second half | the strict reps lose nothing; Stability falls where the swing goes far enough |
 | 161 proper sets done four times over | 95 or more in over 98 of 100; under 90 only the video that jumps |

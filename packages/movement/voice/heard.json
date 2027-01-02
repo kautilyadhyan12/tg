@@ -1,5 +1,5 @@
 {
-  "version": 27,
+  "version": 32,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -1396,6 +1396,24 @@
       "by": "ggml-base.en",
       "sha256": "8db3b673fab290ef93f96b286f523c2e9afb1faa33270b8ddeac5a35d0a0e1da",
       "seconds": 3.9,
+      "lufs": -16.1
+    },
+    {
+      "file": "phone_back_or_turn_1.m4a",
+      "words": "Move the phone back, or turn it on its side.",
+      "heard": "Move the phone back or turn it on its side.",
+      "by": "ggml-base.en",
+      "sha256": "a04022663a3f783840900db74587bbb232a4017efae2f8d69c61e51c253d0f65",
+      "seconds": 2.66,
+      "lufs": -16.2
+    },
+    {
+      "file": "phone_back_or_turn_2.m4a",
+      "words": "Move your phone further back, or turn it sideways.",
+      "heard": "Move your phone further back or turn it sideways.",
+      "by": "ggml-base.en",
+      "sha256": "6ce88805a15ad4cfb3518bf92a3e164a1905e7fe960b33a926101a8942578262",
+      "seconds": 3.23,
       "lufs": -16.1
     },
     {
@@ -2980,6 +2998,357 @@
       "by": "ggml-base.en",
       "sha256": "44bd1b9bfbcf0417680f2193cb65f9294449204bb7227cfd2bc9d6627147faa7",
       "seconds": 2.62,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_machine_chest_fly_1.m4a",
+      "words": "Machine chest fly.",
+      "heard": "Machine chest fly.",
+      "by": "ggml-base.en",
+      "sha256": "4f9ce126544bae5039e62c162b94deabc3d6e419051ba24f938d587a13bce7c0",
+      "seconds": 1.54,
+      "lufs": -16
+    },
+    {
+      "file": "name_machine_chest_press_1.m4a",
+      "words": "Machine chest press.",
+      "heard": "Machine Chest Press",
+      "by": "ggml-base.en",
+      "sha256": "c01cd1bbe7a115e56de84e6f54c4e1a38c385d259bcfe0f794825c59e73ca525",
+      "seconds": 1.67,
+      "lufs": -16
+    },
+    {
+      "file": "how_machine_chest_fly_1.m4a",
+      "words": "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+      "heard": "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+      "by": "ggml-base.en",
+      "sha256": "2e96ff10b2cea319b3c1451dc53163bdae4c6bda78ca9b0cfd32590eb6657289",
+      "seconds": 7.6,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_machine_chest_press_1.m4a",
+      "words": "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
+      "heard": "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
+      "by": "ggml-base.en",
+      "sha256": "5c3293f390a5232935fc5ea21122dbbf0f8c72268573fccf2e242385449dac76",
+      "seconds": 7.45,
+      "lufs": -16
+    },
+    {
+      "file": "handles_together_1.m4a",
+      "words": "Bring the handles together to count.",
+      "heard": "Bring the handles together to count.",
+      "by": "ggml-base.en",
+      "sha256": "6666f4017d2a4abd4db726770161e8c0a8bb54c2f9ab9555ced73a3136e4b7dd",
+      "seconds": 2.3,
+      "lufs": -16
+    },
+    {
+      "file": "handles_together_2.m4a",
+      "words": "Bring your hands closer together to count.",
+      "heard": "Bring your hands closer together to count.",
+      "by": "ggml-base.en",
+      "sha256": "9220d999f7194425d527ffac7ecbe2bdaea617d2b05921e4e5cab86b8b20ff0a",
+      "seconds": 2.55,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_further_1.m4a",
+      "words": "Push until your arms are almost straight to count.",
+      "heard": "Push until your arms are almost straight to count.",
+      "by": "ggml-base.en",
+      "sha256": "501fb6647664fb7daddd7ff3c1dafad27a96827e20900147fa3e3faab577ba41",
+      "seconds": 3.12,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_further_2.m4a",
+      "words": "Push the handles further forward to count.",
+      "heard": "Push the handles further forward to count.",
+      "by": "ggml-base.en",
+      "sha256": "5d95a8aa254be3f772ed2427d019c022c69a42accaf4ea901c406a026f41e444",
+      "seconds": 2.77,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_power_snatch_1.m4a",
+      "words": "Barbell power snatch.",
+      "heard": "barbell power snatch",
+      "by": "ggml-base.en",
+      "sha256": "bc4cb82ec7566674e559d85097e6b78434306bc16e583582347623a996d5df57",
+      "seconds": 1.73,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_squat_snatch_1.m4a",
+      "words": "Barbell squat snatch.",
+      "heard": "barbell squat snatch",
+      "by": "ggml-base.en",
+      "sha256": "0cd33248b78c21ad30edb73a5b04f9633598d19e9975c0baab091ece90a31613",
+      "seconds": 1.64,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_dumbbell_squat_snatch_1.m4a",
+      "words": "Dumbbell squat snatch.",
+      "heard": "Dumbbell Squat Snatch",
+      "by": "ggml-base.en",
+      "sha256": "397a7aa7c7e64c3061b5f23598f4b7547f57808f03f9a0fb7657b51ebdc846c1",
+      "seconds": 1.62,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_snatch_balance_1.m4a",
+      "words": "Barbell snatch balance.",
+      "heard": "barbell snatch balance",
+      "by": "ggml-base.en",
+      "sha256": "f5db9af216b6cf99b9d379e7f9b5a5639a89120c1c0bd0c437ead2aad056c7ca",
+      "seconds": 1.89,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_power_snatch_1.m4a",
+      "words": "Wide grip, bar on the floor, back flat. Drive up with your legs and punch the bar overhead into a quarter squat.",
+      "heard": "Wide grip, bar on the floor, back flat. Drive up with your legs and punch the bar overhead into a quarter squat.",
+      "by": "ggml-base.en",
+      "sha256": "aca9249696ce4edf33b35551a2379c7c6809ef91f6d18a55a06b58cc92350320",
+      "seconds": 7.13,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_barbell_squat_snatch_1.m4a",
+      "words": "Wide grip, bar on the floor, back flat. Drive up, then drop under the bar into a full squat, arms locked.",
+      "heard": "Wide grip, bar on the floor, back flat. Drive up, then drop under the bar into a full squat, arms locked.",
+      "by": "ggml-base.en",
+      "sha256": "19f2eb70d0176c2e8c57a055132f62fc68a053f8b9c40ba0d88cc30b1267849e",
+      "seconds": 7.27,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_dumbbell_squat_snatch_1.m4a",
+      "words": "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
+      "heard": "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
+      "by": "ggml-base.en",
+      "sha256": "c69038ee2375b701fd428786e1997974528d682f9b409e39b24624695478f55a",
+      "seconds": 7.26,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_snatch_balance_1.m4a",
+      "words": "Bar on your upper back, wide grip. Dip and drive, then drop into a full squat with your arms locked.",
+      "heard": "Bar on your upper back wide grip. Dip and drive, then drop into a full squat with your arms locked.",
+      "by": "ggml-base.en",
+      "sha256": "7f263251c56c73fddaee9513e5b17c5588b7b1a6d08b17a89a749efc5d89a000",
+      "seconds": 6.22,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_near_hand_dumbbell_1.m4a",
+      "words": "Stand side on to your phone, the dumbbell in the hand nearer it.",
+      "heard": "Stand side onto your phone, the dumbbell in the hand nearer it.",
+      "by": "ggml-base.en",
+      "sha256": "3756e10b39bf759c4903ecaf5c4df653807e8d7af3dacfb775f45e477aca69c6",
+      "seconds": 3.69,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_near_hand_dumbbell_2.m4a",
+      "words": "Hold the dumbbell in the hand nearer your phone, side on to it.",
+      "heard": "Hold the dumbbell in the hand, nearer your phone, side onto it.",
+      "by": "ggml-base.en",
+      "sha256": "c76e0dc64a9ca3fe6039beab7662c5c3f4f1fab89a43651d828b014ea86e13c2",
+      "seconds": 3.32,
+      "lufs": -16.1
+    },
+    {
+      "file": "catch_in_full_squat_1.m4a",
+      "words": "Catch it in a full squat to count.",
+      "heard": "Catch it in a full squat to count.",
+      "by": "ggml-base.en",
+      "sha256": "5413f94cb44dcb05bce02f0dd0ff0f3fe5b8602a1b4a0d953acab86386e199b2",
+      "seconds": 2.07,
+      "lufs": -16
+    },
+    {
+      "file": "catch_in_full_squat_2.m4a",
+      "words": "Sit all the way down under it to count.",
+      "heard": "Sit all the way down under it to count.",
+      "by": "ggml-base.en",
+      "sha256": "634d116196a058ed86203345175b90780982bb40725bff5aef126703fdb29ff3",
+      "seconds": 2.46,
+      "lufs": -16.1
+    },
+    {
+      "file": "take_overhead_1.m4a",
+      "words": "Take it all the way overhead to count.",
+      "heard": "Take it all the way overhead to count.",
+      "by": "ggml-base.en",
+      "sha256": "6555d4a2041ad80146ace2f023dca7dd1fd62d0dfd6b0e15c9808f49d6b899ee",
+      "seconds": 2.15,
+      "lufs": -16
+    },
+    {
+      "file": "take_overhead_2.m4a",
+      "words": "Punch it all the way overhead to count.",
+      "heard": "Punch it all the way overhead to count.",
+      "by": "ggml-base.en",
+      "sha256": "61484e9bd36a859d1bcdbf2afdfcc6e8eb44f75e0e8ca5ec87d0a2a7f0622a7e",
+      "seconds": 3,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_bar_facing_burpee_1.m4a",
+      "words": "Bar-facing burpee.",
+      "heard": "Bar Facing Burpee",
+      "by": "ggml-base.en",
+      "sha256": "0f68bb46872ba1d0273450b01cc65f8e64b14ddd05eebd913f355e8c08680d52",
+      "seconds": 1.51,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_bar_facing_burpee_1.m4a",
+      "words": "Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it.",
+      "heard": "Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it.",
+      "by": "ggml-base.en",
+      "sha256": "aa01dbc1f5da1611d3b7536c63997a15139a23c8caa3ba162282bc288a3b1515",
+      "seconds": 5.93,
+      "lufs": -16.1
+    },
+    {
+      "file": "chest_to_floor_1.m4a",
+      "words": "Lower your chest to the floor to count.",
+      "heard": "Lower your chest to the floor to count.",
+      "by": "ggml-base.en",
+      "sha256": "2aed816d5434f6d052776d56b9733e3b3a6f3781a22c8110bccaae4c6bf68111",
+      "seconds": 2.01,
+      "lufs": -16.1
+    },
+    {
+      "file": "chest_to_floor_2.m4a",
+      "words": "Take your chest all the way to the floor to count.",
+      "heard": "Take your chest all the way to the floor to count.",
+      "by": "ggml-base.en",
+      "sha256": "f7d45bb74728fc9d4e015277ac61ac64b75f2af72f34739ef644a924e275b232",
+      "seconds": 2.8,
+      "lufs": -16.1
+    },
+    {
+      "file": "jump_over_bar_1.m4a",
+      "words": "Jump over the bar with both feet to count.",
+      "heard": "Jump over the bar with both feet to count.",
+      "by": "ggml-base.en",
+      "sha256": "8de9858df354078c559d86f5c6cffc11dcb0a1ac94468fa195845f2e40a4557b",
+      "seconds": 2.61,
+      "lufs": -16.1
+    },
+    {
+      "file": "jump_over_bar_2.m4a",
+      "words": "Finish with a two-foot jump over the bar to count.",
+      "heard": "Finish with a two foot jump over the bar to count.",
+      "by": "ggml-base.en",
+      "sha256": "b421c20ed5461f2a6fc263259b802ac5c99271ba6954dca810c035220422aca3",
+      "seconds": 3.06,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_bent_over_barbell_row_1.m4a",
+      "words": "Bent-over barbell row.",
+      "heard": "Bent over barbell row.",
+      "by": "ggml-small.en",
+      "sha256": "311a0bf9efb2e7bd4cfe3abed9f1d0727d96f365a89db5b8ac2c5c70f389e294",
+      "seconds": 1.8,
+      "lufs": -16
+    },
+    {
+      "file": "name_one_arm_kettlebell_row_1.m4a",
+      "words": "One-arm kettlebell row.",
+      "heard": "One-arm kettlebell row.",
+      "by": "ggml-base.en",
+      "sha256": "7a8b3f4a6e6c238e8ae1e823928dace75edeb148c75e7952119e9da3ae75c8f0",
+      "seconds": 1.67,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_seated_cable_row_1.m4a",
+      "words": "Seated cable row.",
+      "heard": "Seated cable row",
+      "by": "ggml-base.en",
+      "sha256": "6e37ef3ccfd027355c20425035400d43e6c345465ad4a7dfe5ff0aa9cf25e8ae",
+      "seconds": 1.49,
+      "lufs": -16
+    },
+    {
+      "file": "name_plate_loaded_low_row_1.m4a",
+      "words": "Plate-loaded low row.",
+      "heard": "Plate-loaded low row.",
+      "by": "ggml-base.en",
+      "sha256": "768d2e98d191bcd176ba54e8811ec404ad07ef10a806004ff30c2104204b655f",
+      "seconds": 1.65,
+      "lufs": -16
+    },
+    {
+      "file": "how_bent_over_barbell_row_1.m4a",
+      "words": "Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly.",
+      "heard": "Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly.",
+      "by": "ggml-base.en",
+      "sha256": "7b704181ac4368eb228a68351792c84fe522676410d74e81a6771ca8b1e6b441",
+      "seconds": 6.52,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_one_arm_kettlebell_row_1.m4a",
+      "words": "Hinge forward, back flat, free hand on a bench. Pull the bell to your hip, then lower it slowly.",
+      "heard": "Hinge forward, back flat, freehand on a bench. Pull the bell to your hip, then lower it slowly.",
+      "by": "ggml-small.en",
+      "sha256": "dd5e55883797e3a9fca5a09a4a689f517309818ee4304b19131300b58a4ea6df",
+      "seconds": 6.36,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_seated_cable_row_1.m4a",
+      "words": "Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly.",
+      "heard": "Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly.",
+      "by": "ggml-base.en",
+      "sha256": "06aa9d02fb65958581da26a9275954c4167190d2ebac12017c4a311d26a0b4d2",
+      "seconds": 7.25,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_plate_loaded_low_row_1.m4a",
+      "words": "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
+      "heard": "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
+      "by": "ggml-base.en",
+      "sha256": "2b6dc977d92edb521eb72e65bfce7635b2c02b6041afed5e24bb143f251760f4",
+      "seconds": 6.7,
+      "lufs": -16.2
+    },
+    {
+      "file": "pull_further_back_1.m4a",
+      "words": "Pull your elbows further back to count.",
+      "heard": "Pull your elbows further back to count.",
+      "by": "ggml-base.en",
+      "sha256": "6ece38c8a5894dfbfa8554d3555330db1be2d4435284033af7295a9f59fcb204",
+      "seconds": 2.25,
+      "lufs": -16.2
+    },
+    {
+      "file": "pull_further_back_2.m4a",
+      "words": "Pull a little further back to count.",
+      "heard": "Pull a little further back to count.",
+      "by": "ggml-base.en",
+      "sha256": "4ce7e2b7db8ef7976960b1f6d2c54eebcdfedc980438ead8c885e0a323c22ac4",
+      "seconds": 2.08,
+      "lufs": -16.1
+    },
+    {
+      "file": "torso_still_1.m4a",
+      "words": "Keep your torso still as you pull.",
+      "heard": "Keep your torso still as you pull.",
+      "by": "ggml-base.en",
+      "sha256": "6da5bba469a2a5e49a9a5b18dd2e303081479ed158dd1fbb78cb780d0b9fe8c3",
+      "seconds": 2.12,
       "lufs": -16.1
     }
   ]

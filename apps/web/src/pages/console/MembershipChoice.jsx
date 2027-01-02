@@ -1,7 +1,9 @@
 import DatePick from '../../components/console/DatePick';
+import PickField from '../../components/console/PickField';
 import { termLine } from './membershipTypesView';
 import { membershipChoice, startRange } from './heldMembershipsView';
 import { NO_PAYMENTS_LINE } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // THE CHOICE OF A MEMBERSHIP TO GIVE (ROADMAP 17a-ii): a type from the gym's price list, a
 // start date and the dates it will have, where a membership is added on a person's page. `value` is
@@ -13,15 +15,13 @@ export default function MembershipChoice({ types, today, value, onChange, canBil
   const range = startRange(today);
   return (
     <>
-      <label className="c-field">
-        <span className="c-label">Membership type</span>
-        <select className="c-sel" value={value.typeId} onChange={(e) => onChange({ ...value, typeId: e.target.value })}>
-          {types.length > 1 ? <option value="">Choose one</option> : null}
-          {types.map((t) => (
-            <option key={t.id} value={t.id}>{`${t.name} · ${termLine(t)}`}</option>
-          ))}
-        </select>
-      </label>
+      <PickField
+        label="Membership type"
+        placeholder="Choose one"
+        options={types.map((t) => ({ value: t.id, label: `${t.name} · ${termLine(t)}` }))}
+        value={value.typeId}
+        onChange={(typeId) => onChange({ ...value, typeId })}
+      />
       <div className="c-field">
         <span className="c-label">Start date</span>
         <DatePick
@@ -47,7 +47,7 @@ export default function MembershipChoice({ types, today, value, onChange, canBil
       </div>
       {type !== null && type.priceMinor > 0 && problem === null ? (
         <span className="c-hint" data-testid={canBill ? 'held-add-pay-later' : 'held-add-no-payments'}>
-          {canBill ? 'Once it is added, record the payment on its bill.' : `They will owe it until a payment is recorded. ${NO_PAYMENTS_LINE}`}
+          {canBill ? 'Once it is added, record the payment on its bill.' : `They will owe it until a payment is recorded. ${say(NO_PAYMENTS_LINE)}`}
         </span>
       ) : null}
     </>

@@ -123,6 +123,46 @@ export async function currentChallenges(sql: SqlOrTx, gymId: string, today: stri
   return rows.map(toRow);
 }
 
+/** The challenges whose finishers are due to be written (`finishers.ts`): ended `after` days ago or more, by who counts them,
+ *  and no longer ago than `days`; at an open business whose plan is live, as the result's post. */
+export async function dueForFinishers(sql: SqlOrTx, now: Date, after: { app: number; staff: number }, days: number, gymIds: readonly string[] | null): Promise<{ gymId: string; challengeId: string }[]> {
+  const rows = await sql<{ gym_id: string; id: string }[]>`
+    SELECT c.gym_id, c.id
+    FROM gym_challenges c JOIN gyms g ON g.id = c.gym_id
+    CROSS JOIN LATERAL (SELECT (${now}::timestamptz AT TIME ZONE g.timezone)::date AS today) d
+    WHERE c.finishers_at IS NULL AND c.cancelled_at IS NULL AND g.status = 'active'
+      ${gymIds === null ? sql`` : sql`AND c.gym_id = ANY(${[...gymIds]}::uuid[])`}
+      AND c.ends_on < d.today - (CASE c.counted_by WHEN 'staff' THEN ${after.staff}::int ELSE ${after.app}::int END)
+      AND c.ends_on >= d.today - ${days}::int
+      AND EXISTS (
+        SELECT 1 FROM subscriptions s
+        WHERE s.owner_type = 'gym' AND s.owner_id = g.id AND s.status IN ('trialing','active','past_due'))
+    ORDER BY c.ends_on, c.id`;
+  return rows.map((r) => ({ gymId: r.gym_id, challengeId: r.id }));
+}
+
+/** The moment a day ends on the gym's own clock. */
+export async function endOfDay(sql: SqlOrTx, day: string, timezone: string): Promise<Date> {
+  const rows = await sql<{ at: Date }[]>`SELECT (${day}::date + 1)::timestamp AT TIME ZONE ${timezone} AS at`;
+  const at = rows[0]?.at;
+  if (at === undefined) throw new Error("a day that does not end");
+  return at;
+}
+
+/** Writes a challenge's finishers once: null where another run already has, or it was cancelled meanwhile. */
+export async function writeFinishers(tx: TransactionSql, gymId: string, challengeId: string, userIds: readonly string[], now: Date): Promise<string[] | null> {
+  const mine = await tx`
+    UPDATE gym_challenges SET finishers_at = ${now}
+    WHERE gym_id = ${gymId} AND id = ${challengeId} AND finishers_at IS NULL AND cancelled_at IS NULL RETURNING 1`;
+  if (mine.length === 0) return null;
+  if (userIds.length === 0) return [];
+  const rows = await tx<{ user_id: string }[]>`
+    INSERT INTO gym_challenge_finishes (gym_id, challenge_id, user_id)
+    SELECT ${gymId}, ${challengeId}, u.id FROM users u WHERE u.id = ANY(${[...userIds]}::uuid[])
+    ON CONFLICT (challenge_id, user_id) DO NOTHING RETURNING user_id`;
+  return rows.map((r) => r.user_id);
+}
+
 /** The challenges that have ended, newest first. */
 export async function pastChallenges(sql: SqlOrTx, gymId: string, today: string, limit: number): Promise<ChallengeRow[]> {
   const rows = await sql<RawChallenge[]>`
@@ -265,14 +305,15 @@ export async function joinedBy(sql: SqlOrTx, gymId: string, challengeIds: readon
   return new Map(rows.map((row) => [row.challenge_id, new Set(row.user_ids.split(","))]));
 }
 
-/** How many live app members have joined each of the gym's `challengeIds`. */
+/** How many live app members have joined each of the gym's `challengeIds`: the people the boards are made of, so nobody Kd has
+ *  blocked (14e), as in the three counts below. */
 export async function joinedCounts(sql: SqlOrTx, gymId: string, challengeIds: readonly string[]): Promise<Map<string, number>> {
   if (challengeIds.length === 0) return new Map();
   const rows = await sql<{ challenge_id: string; n: number }[]>`
     SELECT p.challenge_id, count(*)::int AS n
     FROM gym_challenge_people p
     JOIN gym_members m ON m.gym_id = p.gym_id AND m.user_id = p.user_id AND m.removed_at IS NULL
-    JOIN users u ON u.id = p.user_id AND u.status = 'active'
+    JOIN users u ON u.id = p.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE p.gym_id = ${gymId} AND p.challenge_id = ANY(${[...challengeIds]}::uuid[])
     GROUP BY p.challenge_id`;
   return new Map(rows.map((r) => [r.challenge_id, r.n]));
@@ -294,7 +335,7 @@ export async function leave(sql: SqlOrTx, gymId: string, challengeId: string, us
 export async function inAppCount(sql: SqlOrTx, gymId: string): Promise<number> {
   const rows = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n
-    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active'
+    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL`;
   return rows[0]?.n ?? 0;
 }
@@ -327,7 +368,7 @@ export async function scoresOf(sql: SqlOrTx, gymId: string, challengeIds: readon
 export async function inChallenge(tx: TransactionSql, gymId: string, challengeId: string, joinedOnly: boolean, userIds: readonly string[]): Promise<Set<string>> {
   const rows = await tx<{ user_id: string }[]>`
     SELECT m.user_id
-    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active'
+    FROM gym_members m JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL AND m.user_id = ANY(${[...userIds]}::uuid[])
       AND (NOT ${joinedOnly} OR EXISTS (
         SELECT 1 FROM gym_challenge_people p WHERE p.gym_id = ${gymId} AND p.challenge_id = ${challengeId} AND p.user_id = m.user_id
@@ -417,7 +458,7 @@ export async function teamSizes(sql: SqlOrTx, gymId: string, challengeIds: reado
     FROM gym_challenge_team_people p
     JOIN gym_challenges c ON c.gym_id = p.gym_id AND c.id = p.challenge_id
     JOIN gym_members m ON m.gym_id = p.gym_id AND m.user_id = p.user_id AND m.removed_at IS NULL
-    JOIN users u ON u.id = p.user_id AND u.status = 'active'
+    JOIN users u ON u.id = p.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     WHERE p.gym_id = ${gymId} AND p.challenge_id = ANY(${[...challengeIds]}::uuid[])
       AND (c.who = 'everyone' OR EXISTS (
         SELECT 1 FROM gym_challenge_people j WHERE j.gym_id = p.gym_id AND j.challenge_id = p.challenge_id AND j.user_id = p.user_id

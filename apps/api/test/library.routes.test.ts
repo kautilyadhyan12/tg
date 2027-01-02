@@ -48,13 +48,13 @@ const cookieMap = (res: { cookies: { name: string; value: string }[] }) => Objec
 
 class RolledBack extends Error {}
 
-/** The real folder, with one more exercise: the barbell curl's file under another id and name, without its clip and pictures
- *  (each belongs to one exercise). */
+/** The real folder, with one more exercise: the barbell curl's file under another id and name, without its clip, pictures
+ *  and count of lifts (each belongs to one exercise). */
 function withExtra(input: LibraryInput, id: string, name: string): LibraryInput {
   const curl = input.exerciseFiles.find((f) => f.name === "barbell_curl.json");
   if (curl === undefined) throw new Error("the real folder has no barbell_curl.json");
   const file = exerciseFileSchema.parse(JSON.parse(curl.text));
-  const text = JSON.stringify({ ...file, clip: null, picture: null, tracked: undefined, id, text: { en: { ...file.text.en, name, otherNames: [] } } });
+  const text = JSON.stringify({ ...file, lifts: null, clip: null, picture: null, tracked: undefined, id, text: { en: { ...file.text.en, name, otherNames: [] } } });
   return { ...input, exerciseFiles: [...input.exerciseFiles, { name: `${id}.json`, text }] };
 }
 
@@ -232,7 +232,7 @@ d("the Exercise Library on the server (real Postgres)", () => {
     it("the real folder: the old exercises keep their row and id, a new one gets a row the old routes never show", async () => {
       const rows = await sql<{ slug: string; status: string; met: string; old_status: string; old_met: string; family: string | null }[]>`
         SELECT e.slug, l.status, l.met::text AS met, e.status AS old_status, e.met::text AS old_met, e.family
-        FROM library_exercises l JOIN exercises e ON e.id = l.exercise_id ORDER BY e.slug`;
+        FROM library_exercises l JOIN exercises e ON e.id = l.exercise_id ORDER BY e.slug COLLATE "C"`; // the files' order: the database's own passes over the underscore
       // Every file in the folder has its row (the Library grows file by file, job 65).
       expect(rows.map((r) => r.slug)).toEqual(real.exerciseFiles.map((f) => f.name.replace(/\.json$/, "")).sort());
       const of = (slug: string) => rows.find((r) => r.slug === slug);
@@ -391,10 +391,10 @@ d("the Exercise Library on the server (real Postgres)", () => {
         await publishLibrary(tx, withExtra(real, "zz_library_old_words", "Library Old Words"));
         const lift = await idOf(tx, "zz_library_old_words");
         await saveSet(tx, lift, "old-words");
-        // Its stored entry as an earlier word list wrote it.
+        // Its stored entry as an earlier word list wrote it, before entries had a count of lifts (63h).
         await tx`
           UPDATE library_exercises
-          SET entry = jsonb_set(entry, '{muscles}', ${tx.json({ main: ["biceps"], also: ["forearms"] })})
+          SET entry = jsonb_set(entry, '{muscles}', ${tx.json({ main: ["biceps"], also: ["forearms"] })}) - 'lifts'
           WHERE exercise_id = ${lift}`;
         expect(await publishLibrary(tx, real)).toMatchObject({ hidden: 1, removed: 0 });
         const rows = await tx<{ body: string }[]>`SELECT body FROM library_copies WHERE channel = 'live' ORDER BY version DESC LIMIT 1`;

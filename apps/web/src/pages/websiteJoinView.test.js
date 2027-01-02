@@ -1,6 +1,6 @@
 // Pay online on a business's website (Q7): the box's checks, what it says they pay, what Pay sends, and the page Square
 // sends them back to.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_PAY_ONLINE, codeProblem, paidParam, payBody, payOnlineProblem, returnWords, thenWords, dueToday } from './websiteJoinView';
 
 const LINE = {
@@ -52,17 +52,21 @@ describe('the box asks for what is missing before a code is sent', () => {
 });
 
 describe('what they pay', () => {
+  // Read in January 2026, so a day of that year has no year after it.
+  beforeEach(() => vi.useFakeTimers({ now: new Date('2026-01-20T12:00:00Z') }));
+  afterEach(() => vi.useRealTimers());
   it('due today, as a checkout shows it: the amount, then its joining fee or the days a part month covers', () => {
     expect(dueToday(LINE)).toEqual({ amount: '$135.00', detail: 'Includes a $45.00 joining fee.' });
     expect(dueToday({ ...LINE, firstPayment: { amountMinor: 9000, joiningFeeMinor: 0, part: false, covers: null } })).toEqual({ amount: '$90.00', detail: null });
-    const part = dueToday({ ...LINE, firstPayment: { amountMinor: 7500, joiningFeeMinor: 4500, part: true, covers: { from: '2026-01-18', to: '2026-01-31' } } });
+    const part = dueToday({ ...LINE, firstPayment: { amountMinor: 7500, joiningFeeMinor: 4500, part: true, covers: { from: '2026-01-18', to: '2026-01-31' } } }, 'US');
     expect(part.amount).toBe('$75.00');
-    expect(part.detail).toMatch(/^For (18 January|January 18) to (31 January|January 31)\. Includes a \$45\.00 joining fee\.$/);
+    expect(part.detail).toBe('For January 18 to January 31. Includes a $45.00 joining fee.');
   });
   it('after: a renewing one says how much, how often, from when and where it is paid; one paid once says nothing', () => {
     expect(thenWords(LINE, 'Canal Street Gym')).toBeNull();
     const monthly = { ...LINE, renews: { amountMinor: 9000, from: '2027-02-01', every: { count: 1, unit: 'month' } } };
-    expect(thenWords(monthly, 'Canal Street Gym')).toMatch(/^Then \$90\.00 every month from (1 February|February 1)(,)? 2027, paid in the KWAZO app or at Canal Street Gym\.$/);
+    expect(thenWords(monthly, 'Canal Street Gym', 'US')).toBe('Then $90.00 every month from February 1, 2027, paid in the KWAZO app or at Canal Street Gym.');
+    expect(thenWords(monthly, 'Canal Street Gym', 'GB')).toBe('Then $90.00 every month from 1 February 2027, paid in the KWAZO app or at Canal Street Gym.');
     const quarterly = { ...monthly, renews: { ...monthly.renews, every: { count: 3, unit: 'month' } } };
     expect(thenWords(quarterly, 'Canal Street Gym')).toContain('every 3 months');
   });

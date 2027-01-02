@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { ACCOUNT_BLOCKED, accountBlockedWords } from "@app/shared";
 import { AppState, Keyboard, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { App } from "../../src/App";
 import { DONE_SAYS } from "../../src/look/DoneBar";
@@ -8,6 +9,9 @@ import type { AppleAnswer, AskApple } from "../../src/session/apple";
 import { pictures } from "../../src/look/pictures";
 import { DASHBOARD_READS } from "../../src/screens/Dashboard";
 import { RAVI, fakeServer, kept, lost, memoryStore, refusal, tokens, type Route } from "../kit";
+
+/** The sign-in kept on the phone once the Dashboard has read that the person has no business (21o). */
+const keptAlone = (n: number) => JSON.stringify({ ...(JSON.parse(kept(n)) as Record<string, unknown>), belongs: false });
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const DASHBOARD_PATHS: string[] = Object.values(DASHBOARD_READS).map((path) => path.split("?")[0] ?? path);
@@ -127,7 +131,9 @@ describe("the worst thing, on the screen", () => {
     await press("Sign out");
     // Nothing happens until the person says so in the box from the bottom.
     expect(screen.getByText("Sign out?")).toBeTruthy();
-    expect(store.value).toBe(kept(2));
+    await waitFor(() => {
+      expect(store.value).toBe(keptAlone(2));
+    });
     await press("Cancel");
     expect(screen.queryByText("Sign out?")).toBeNull();
     expect(screen.getByText("ravi@example.com")).toBeTruthy();
@@ -158,6 +164,21 @@ describe("the worst thing, on the screen", () => {
     expect(
       await screen.findByText("You were signed out because your account was signed in on another phone."),
     ).toBeTruthy();
+    expect(screen.getByText("Get started.")).toBeTruthy();
+    expect(screen.queryByText(/ravi/i)).toBeNull();
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    expect(store.value).toBeNull();
+  });
+});
+
+describe("a person KWAZO has blocked (Stage 2 item 14e)", () => {
+  const words = accountBlockedWords("abuse");
+
+  it("a phone already signed in opens on the sign-in screen with the reason, and nothing of the person", async () => {
+    const { store } = await openApp({ "/v1/auth/refresh": () => refusal(401, ACCOUNT_BLOCKED, words) }, kept(1));
+    // As it stands, its new line too: the address is never cut in two.
+    expect(await screen.findByText(words, { normalizer: (text) => text })).toBeTruthy();
+    expect(words).toMatch(/\n\S+@\S+$/);
     expect(screen.getByText("Get started.")).toBeTruthy();
     expect(screen.queryByText(/ravi/i)).toBeNull();
     expect(screen.queryAllByRole("tab")).toEqual([]);
@@ -285,7 +306,9 @@ describe("signing in by email code", () => {
     ]);
     expect(signingIn.at(-1)?.headers.authorization).toBe("Bearer access-1");
     // The server said they ticked it, so the phone keeps that with the sign-in.
-    expect(store.value).toBe(kept(1));
+    await waitFor(() => {
+      expect(store.value).toBe(keptAlone(1));
+    });
     await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
     expect(await screen.findByText("ravi@example.com")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
@@ -542,7 +565,9 @@ describe("Continue with Google", () => {
       ["/v1/auth/google/phone/start", {}],
       ["/v1/auth/google/phone", { idToken: "google-answer", deviceKey: PHONE_KEY() }],
     ]);
-    expect(store.value).toBe(kept(1));
+    await waitFor(() => {
+      expect(store.value).toBe(keptAlone(1));
+    });
     await waitFor(() => {
       expect(waiting.value).toBeNull();
     });
@@ -661,7 +686,9 @@ describe("Continue with Apple (an iPhone's, 41k-i)", () => {
       ["/v1/auth/apple/phone/start", {}],
       ["/v1/auth/apple/phone", { identityToken: "apple-answer", authorizationCode: "c.0.code", givenName: "Ravi", familyName: "Kumar", deviceKey: PHONE_KEY() }],
     ]);
-    expect(store.value).toBe(kept(1));
+    await waitFor(() => {
+      expect(store.value).toBe(keptAlone(1));
+    });
   });
 
   it("is not offered where Apple's box is not (Android)", async () => {

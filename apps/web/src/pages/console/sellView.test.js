@@ -162,8 +162,8 @@ describe("the day's takings by kind (18q-ii)", () => {
         country: 'US',
         want: { title: 'Revenue on 9 Oct 2026', day: 'Fri 9 Oct', total: '$9.00', from: 'From 2 sales', methods: ['Card on Terminal $9.00', 'Cash $0.00', 'Card at the desk $0.00', 'Bank transfer $0.00'] },
       },
-      { name: 'nothing yet today', page: page({ kinds: { products: kind(), memberships: kind(), fees: kind() } }), country: 'US', want: { title: 'Revenue today', day: 'Mon 12 Oct', total: '$0.00', from: 'Nothing taken yet today.', methods: [] } },
-      { name: 'nothing on an earlier day', page: page({ day: '2026-11-01', today: '2026-11-02' }), country: 'US', want: { title: 'Revenue on 1 Nov 2026', day: 'Sun 1 Nov', total: '$0.00', from: 'Nothing was taken on 1 Nov.', methods: [] } },
+      { name: 'nothing yet today', page: page({ kinds: { products: kind(), memberships: kind(), fees: kind() } }), country: 'US', want: { title: 'Revenue today', day: 'Mon 12 Oct', total: '$0.00', from: 'No sales yet today.', methods: [] } },
+      { name: 'nothing on an earlier day', page: page({ day: '2026-11-01', today: '2026-11-02' }), country: 'US', want: { title: 'Revenue on 1 Nov 2026', day: 'Sun 1 Nov', total: '$0.00', from: 'No sales on 1 Nov.', methods: [] } },
       {
         name: 'only money in another currency: no false "nothing"',
         page: page({ currency: 'GBP', totals: totals({ otherCurrency: 1 }) }),
@@ -216,7 +216,7 @@ describe("the day's takings by kind (18q-ii)", () => {
   });
   it('each tab notes only its own tax, refunds and left-out rows', () => {
     expect(takingsNotes(day(), 'products')).toEqual(['$0.16 of the product sales is tax.']);
-    expect(takingsNotes(day(), 'memberships')).toEqual(['Refunds noted today: $10.00. They are not taken off the total above.']);
+    expect(takingsNotes(day(), 'memberships')).toEqual(['Refunds recorded today: $10.00. They are not taken off the total above.']);
     expect(takingsNotes(day(), 'fees')).toEqual([]);
     const busy = day({ paymentsNotShown: 3, kinds: { products: kind(), memberships: kind({ count: 103, notShown: 3 }), fees: kind({ count: 1 }) } });
     expect(takingsNotes(busy, 'memberships')).toContain('The list shows the newest. 3 earlier ones are not listed.');
@@ -271,7 +271,7 @@ describe('the sale as it is shown', () => {
   });
   it('a line on the Register that names a tab gets that tab; any other line none', () => {
     expect(sellTabNamed('Water is out of stock. Change its stock count under Products if you have more.')?.key).toBe('products');
-    expect(sellTabNamed('Staff cannot be used until its amount is saved again in GBP. Open it under Discounts and press Change.')?.key).toBe('discounts');
+    expect(sellTabNamed('Staff cannot be used until its amount is saved again in British pounds. Open it under Discounts and press Edit.')?.key).toBe('discounts');
     expect(sellTabNamed('Five off is a fixed amount in GBP. Open it under Discounts and save its amount again.')?.key).toBe('discounts');
     expect(sellTabNamed('The taxes on Water come to more than 30% together. Press Edit on Water under Products and untick one.')?.key).toBe('products');
     expect(sellTabNamed('Enter how many, 1 or more.')).toBeNull();
@@ -390,7 +390,7 @@ describe('the sale as it is shown', () => {
     expect(saleProblem({ ...ok, who: 'member', person: { entryId: 'e1', name: 'Maya' } })).toBeNull();
     // Priced in the money the gym used before it changed its country: not sold until saved again.
     expect(saleProblem({ ...ok, currency: 'USD' })).toBeNull();
-    expect(saleProblem({ ...ok, currency: 'GBP' })).toBe('Water is priced in USD, and you now sell in GBP. Open Water under Products and save its price in GBP.');
+    expect(saleProblem({ ...ok, currency: 'GBP' })).toBe('Water is priced in US dollars, and you now sell in British pounds. Open Water under Products and save its price in British pounds.');
   });
   it('what is said once it is sold', () => {
     expect(soldWords(sale())).toBe('Sold: 2 × Water to Maya Patel. $4.31, cash.');
@@ -414,7 +414,7 @@ describe("a member's Refer a friend gift on a sale (20e-ii-b-ii-a)", () => {
 
 describe('today', () => {
   it('says nothing was taken, or how much and how', () => {
-    expect(takingsWords(page())).toBe('Nothing taken yet today.');
+    expect(takingsWords(page())).toBe('No sales yet today.');
     expect(takingsWords(page({ totals: totals({ count: 1, totalMinor: 199, cash: 199 }) }))).toBe('Revenue today: $1.99 from 1 sale. Cash $1.99.');
     expect(takingsWords(page({ currency: 'INR', totals: totals({ count: 2, totalMinor: 350000, cash: 50000, upi: 300000 }) }))).toBe('Revenue today: ₹3,500.00 from 2 sales. Cash ₹500.00 · UPI ₹3,000.00.');
     expect(takingsWords(page({ totals: totals({ count: 3, payments: 1, totalMinor: 5596, cash: 398, card_at_desk: 4999, bank_transfer: 199 }) }))).toBe(
@@ -429,7 +429,7 @@ describe('today', () => {
     expect(takingsNotes(page())).toEqual([]);
     expect(takingsNotes(page({ salesNotShown: 2, paymentsNotShown: 1, totals: totals({ taxMinor: 33, refundedMinor: 1000 }) }))).toEqual([
       '$0.33 of the product sales is tax.',
-      'Refunds noted today: $10.00. They are not taken off the total above.',
+      'Refunds recorded today: $10.00. They are not taken off the total above.',
       'The list shows the newest. 3 earlier ones are not listed.',
     ]);
     expect(takingsNotes(page({ salesNotShown: 1 }))).toEqual(['The list shows the newest. 1 earlier one is not listed.']);
@@ -447,11 +447,11 @@ describe('today', () => {
     expect(rows.map((r) => [r.kind, r.title, r.amount, r.facts, r.canUndo, r.undone, r.voided])).toEqual([
       ['payment', '1 Month (membership)', '$49.99', 'Omar Diaz · Card at the desk · 10:30 AM', false, false, null],
       ['sale', '2 × Water', '$4.31', 'Maya Patel · Cash · 9:05 AM · by Sam Desk', true, false, null],
-      ['sale', '2 × Water', '$4.31', 'Walk-in · Cash · 4:00 AM', false, true, 'Voided 12 October 2026 by Priya Desk · Wrong product or quantity'],
+      ['sale', '2 × Water', '$4.31', 'Walk-in · Cash · 4:00 AM', false, true, 'Voided 12 Oct 2026 by Priya Desk · Wrong product or quantity'],
     ]);
     // One voided before reasons were kept says who and when; one whose voider left the app, when.
-    expect(saleVoidedLine(sale({ undone: true, voided: { reason: null, on: '2026-10-12', by: 'Sam Desk' } }))).toBe('Voided 12 October 2026 by Sam Desk');
-    expect(saleVoidedLine(sale({ undone: true, voided: { reason: 'returned', on: '2026-10-12', by: null } }))).toBe('Voided 12 October 2026 · Brought back');
+    expect(saleVoidedLine(sale({ undone: true, voided: { reason: null, on: '2026-10-12', by: 'Sam Desk' } }))).toBe('Voided 12 Oct 2026 by Sam Desk');
+    expect(saleVoidedLine(sale({ undone: true, voided: { reason: 'returned', on: '2026-10-12', by: null } }))).toBe('Voided 12 Oct 2026 · Brought back');
     expect(takingsRows(page({ sales: [sale()], payments: null }), 'Europe/London', '24h').map((r) => r.facts)).toEqual(['Maya Patel · Cash · 15:05 · by Sam Desk']);
   });
   it('a sale or payment of somebody deleted for good since reads "A deleted member", never Walk-in, and has no page to open', () => {
@@ -484,7 +484,7 @@ describe('today', () => {
       amount: '$4.31',
       facts: '12 Oct 2026 · Bank transfer',
       undone: true,
-      voided: 'Voided 12 October 2026 by Sam Desk · Recorded by mistake',
+      voided: 'Voided 12 Oct 2026 by Sam Desk · Recorded by mistake',
       refundTag: null,
       receiptNumber: 41,
     });
@@ -544,7 +544,7 @@ describe('products and tax', () => {
     const quebec = { included: false, rates: [rate({ id: 'gst', name: 'GST', pcm: 5000 }), rate({ id: 'qst', name: 'QST', pcm: 9975 })] };
     expect(productRow(water({ taxRateIds: ['gst', 'qst'] }), quebec)).toBe('$1.99 · plus GST 5% and QST 9.975% · stock not counted');
     expect(productRow(water(), NO_TAX, 'USD')).toBe('$1.99 · stock not counted');
-    expect(productRow(water(), NO_TAX, 'GBP')).toBe('$1.99 · priced in USD: save its price in GBP to sell it · stock not counted');
+    expect(productRow(water(), NO_TAX, 'GBP')).toBe('$1.99 · priced in US dollars: save its price in British pounds to sell it · stock not counted');
   });
   it('a tax rate form', () => {
     expect(emptyRateDraft()).toEqual({ id: null, name: '', rate: '', number: null });

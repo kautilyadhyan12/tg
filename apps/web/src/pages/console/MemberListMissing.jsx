@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import TickBox from '../../components/console/TickBox';
 import { goneWords, gymToday } from './memberListPeople';
 
 // The names of people a whole-list file leaves out, as the import's card has always shown
@@ -14,9 +14,9 @@ const ROWS = 100;
 
 const count = (n) => n.toLocaleString('en');
 
-export default function MemberListMissing({ people, ticked, onTicked, tickLabel, disabled, testId = 'missing-rows', rowTestId = 'missing-row' }) {
+export default function MemberListMissing({ people, timeZone = undefined, ticked, onTicked, tickLabel, disabled, testId = 'missing-rows', rowTestId = 'missing-row' }) {
   const [shown, setShown] = useState(ROWS);
-  const today = gymToday();
+  const today = gymToday(timeZone);
 
   const tick = (entryId, on) => {
     const next = new Set(ticked);
@@ -26,29 +26,14 @@ export default function MemberListMissing({ people, ticked, onTicked, tickLabel,
   };
 
   return (
-    <div className="rounded-xl overflow-hidden border" style={{ background: 'var(--raise)', borderColor: 'var(--raise-line)' }} data-testid={testId}>
+    <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--raise)' }} data-testid={testId}>
       <ul className="py-1 max-h-[360px] overflow-y-auto">
         {people.slice(0, shown).map((p) => {
-          const gone = p.onList === null ? null : goneWords(p, today);
+          const gone = p.onList === null ? null : goneWords(p, today, timeZone);
           const checked = ticked.has(p.entryId);
           return (
             <li key={p.entryId} className={`flex items-center gap-1 pl-1 pr-4 py-1 ${checked ? 'c-picked' : ''}`} data-testid={rowTestId}>
-              <label className="c-tickcell cursor-pointer">
-                <input
-                  type="checkbox"
-                  aria-label={tickLabel(p.fullName || 'No name')}
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={(e) => tick(p.entryId, e.target.checked)}
-                  className="sr-only peer"
-                />
-                <span
-                  aria-hidden="true"
-                  className={`${checked ? 'c-check c-check-on' : 'c-check'} peer-focus-visible:ring-2 peer-focus-visible:ring-[color:var(--accent)] peer-disabled:opacity-50`}
-                >
-                  {checked ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : null}
-                </span>
-              </label>
+              <TickBox label={tickLabel(p.fullName || 'No name')} checked={checked} disabled={disabled} onChange={(on) => tick(p.entryId, on)} />
               <div className="min-w-0 flex-1 py-1.5">
                 <div className="c-s14 c-w6 c-t1 c-ell">{p.fullName || 'No name'}</div>
                 <div className="c-s13 c-t2 c-ell">{p.email ?? p.phone ?? ''}</div>

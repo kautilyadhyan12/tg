@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import type { RunRecords, Units } from "@app/shared";
@@ -12,7 +12,7 @@ import { lastDaysWords, usePastDays } from "../pro/PastDays";
 import { dayWords } from "../running/RecordParts";
 import { RunPage } from "../running/RunPage";
 import { beatWords, shownRecords, type ShownRecord } from "../running/runRecords";
-import { pace, paceWord } from "../running/runWords";
+import { pace, paceWord, runPicture } from "../running/runWords";
 import { accountUnits } from "../setup/Setup";
 
 // Achievements → Badges' Running shelf (ROADMAP 37c-ii, Kd's "yes" to reviews/37c-ii-records-mock.png): the four
@@ -28,11 +28,17 @@ const ABOUT: Readonly<Record<ShownRecord["kind"], string>> = {
 };
 const METRES: Readonly<Record<ShownRecord["kind"], number>> = { k1: 1000, mile: 1609.344, k5: 5000, k10: 10_000, longest: 0 };
 
-export function RunningShelf({ records, again }: { records: RunRecords; again: () => void }) {
+/** A window over the shelves: a badge's box, a running record's, or a run's own page. */
+export type ShelfWindow = "badge" | "record" | "run";
+
+/** `onWindow`: one of them opens, or has left the screen. */
+export function RunningShelf({ records, again, onWindow }: { records: RunRecords; again: () => void; onWindow: (which: ShelfWindow, up: boolean) => void }) {
   const { state } = useSession();
   const units: Units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
   const [open, setOpen] = useState<ShownRecord | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
+  // Open run: the run's page comes up once the record's box has left, since an iPhone opens one window at a time.
+  const next = useRef<string | null>(null);
   const shown = shownRecords(records, units);
   const now = new Date();
   const rows = [shown.slice(0, 3), shown.slice(3)];
@@ -42,10 +48,10 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
     <View testID="running-shelf">
       <View style={styles.heading}>
         <Txt kind="eyebrow" style={styles.headingWords}>
-          Running
+          Running records
         </Txt>
         <View style={styles.headingLine} />
-        <Txt kind="tiny">{`${String(shown.filter((r) => r.record !== null).length)} of ${String(shown.length)}`}</Txt>
+        <Txt kind="tiny" colour="textSoft">{`${String(shown.filter((r) => r.record !== null).length)} of ${String(shown.length)}`}</Txt>
       </View>
       {pastDays === null ? null : <Txt kind="small">{`From ${lastDaysWords(pastDays)}`}</Txt>}
       {rows.map((row) => (
@@ -53,21 +59,33 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
           <View style={styles.ledge} />
           {row.map((r) => (
             <View key={r.kind} style={styles.third}>
-              <Medal r={r} onPress={() => { setOpen(r); }} />
+              <Medal r={r} onPress={() => { setOpen(r); onWindow("record", true); }} />
             </View>
           ))}
           {Array.from({ length: 3 - row.length }, (_, i) => <View key={`gap${String(i)}`} style={styles.third} />)}
         </View>
       ))}
-      <Sheet open={open !== null} title={open?.name ?? ""} picture={{ name: "greekrun", focus: 0.2 }} onClose={() => { setOpen(null); }}>
+      <Sheet
+        open={open !== null}
+        title={open?.name ?? ""}
+        picture={{ name: open?.record == null ? "greekrun" : runPicture(new Date(open.record.startedAt), open.record.name), focus: 0.2 }}
+        onClose={() => { setOpen(null); }}
+        onGone={() => {
+          onWindow("record", false);
+          if (next.current === null) return;
+          setRunId(next.current);
+          onWindow("run", true);
+          next.current = null;
+        }}
+      >
         {open === null ? null : (
           <RecordBox
             r={open}
             units={units}
             now={now}
             onOpenRun={(id) => {
+              next.current = id;
               setOpen(null);
-              setRunId(id);
             }}
           />
         )}
@@ -77,6 +95,7 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
         units={units}
         onClose={() => { setRunId(null); }}
         onChanged={again}
+        onGone={() => { onWindow("run", false); }}
       />
     </View>
   );
@@ -111,7 +130,7 @@ function Medal({ r, onPress }: { r: ShownRecord; onPress: () => void }) {
       <Txt kind="small" colour={lit ? "text" : "textSoft"} numberOfLines={2} style={styles.name}>
         {r.name}
       </Txt>
-      <Txt kind="tiny" colour={lit ? "orange" : "textFaint"} numberOfLines={1} fit style={styles.line}>
+      <Txt kind="tiny" colour={lit ? "orange" : "textSoft"} numberOfLines={1} fit style={styles.line}>
         {line}
       </Txt>
     </Pressable>

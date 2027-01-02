@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ConfirmInline } from './ConsoleStates';
 import { fitsUnder, placeUnder } from './consoleBoxesView';
+import { isFloating } from './floating';
+import { useSigning } from './signing';
+import { avatarClass } from '../../pages/console/personTone';
 
 /* The four ways a box opens in the second look (spec Part 3 §17.10; the Main board): under
    its button, from the right, in the middle, and a page of its own (StepsPage). Each one
@@ -61,7 +64,11 @@ function useBoxKeys(boxRef, onEscape, ready, opener = null) {
     const onKey = (event) => {
       const el = boxRef.current;
       if (el === null || OPEN_BOXES[OPEN_BOXES.length - 1] !== me) return;
+      // "Still there?" on a shared computer is over every box, and its keys are its own.
+      if (event.target instanceof Element && event.target.closest('.c-lock') !== null) return;
       if (event.key === 'Escape') {
+        // An open list or calendar in the box takes it, and closes alone.
+        if (isFloating()) return;
         event.stopPropagation();
         escape.current?.();
         return;
@@ -189,7 +196,7 @@ export function OpenUnder({ anchorRef, label, onClose, children }) {
  *  `cancelLabel` draws a button at the foot that closes it as the X does, asking first.
  *  `closeRef.current.close()` is that same close, for a button in the form that leaves it;
  *  `leave(then)` asks the same, and goes to `then` in place of `onClose`; `unsaved` is read
- *  by the page's own ways out (the browser's Back). `avatar`: initials beside the title (a lead). `accent`: a
+ *  by the page's own ways out (the browser's Back). `avatar`: initials beside the title (a lead), on the colour of `avatarName`. `accent`: a
  *  colour down the title's edge (a class, in its own colour). `closeLabel`: the X's spoken name.
  *  `ask`: the page's own words for that question (`{ question, confirm, cancel }`). `unsavedNote`:
  *  whether the foot says "You have changes that aren't saved." (by default, whenever `unsaved`). */
@@ -197,6 +204,7 @@ export function SidePanel({
   title,
   sub = null,
   avatar = null,
+  avatarName = null,
   accent = null,
   closeLabel = 'Close',
   ask = null,
@@ -242,7 +250,7 @@ export function SidePanel({
       <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="c-panel" data-testid={testId}>
         <div className="c-panel-h">
           {avatar !== null ? (
-            <span className="c-avatar" aria-hidden="true">
+            <span className={avatarClass(avatarName)} aria-hidden="true">
               {avatar}
             </span>
           ) : null}
@@ -287,13 +295,69 @@ export function SidePanel({
             </button>
           ) : null}
           {(unsavedNote ?? unsaved) ? (
-            <span role="status" className="c-s14 c-t2">
+            <span role="status" className="c-s14 c-t2 c-panel-note">
               You have changes that aren't saved.
             </span>
           ) : null}
         </div>
       </div>
     </>
+  );
+}
+
+/** 5. The whole window, handed to a member to sign (§17.15): only the paper and its buttons. The console behind it is
+ *  hidden whole, not only covered (`data-signing` on its root, console.css), so the keys, the browser's Find and a
+ *  screen reader meet none of it. It is left by its own buttons alone: Escape does nothing, and a person's page keeps
+ *  the browser's Back while one is open (`isSigning`). `foot`: its buttons, always in sight. `thanks`: signed, what the
+ *  member reads until staff have the screen back and press Done (`onDone`); null before that. `backTo`: what has the
+ *  keys after it, where the button that opened it is gone (signed, there is nothing left to press). */
+export function SignPage({ label, title, foot, thanks = null, onDone, backTo, children }) {
+  const boxRef = useRef(null);
+  const titleRef = useRef(null);
+  const { ready, draw } = useLookHost();
+  const [opener] = useState(() => document.activeElement);
+  useBoxKeys(boxRef, null, ready, opener);
+  useStillPage();
+  useSigning();
+  useEffect(
+    () => () => {
+      requestAnimationFrame(() => {
+        if (document.activeElement === null || document.activeElement === document.body) backTo?.current?.focus({ preventScroll: true });
+      });
+    },
+    [backTo],
+  );
+  useLayoutEffect(() => {
+    const root = boxRef.current?.parentElement ?? null;
+    if (root === null) return undefined;
+    root.setAttribute('data-signing', '');
+    return () => root.removeAttribute('data-signing');
+  }, [ready]);
+  // What takes its place in the window (the paper once it is read, the thanks once it is signed) starts at its top.
+  const heading = thanks ?? title;
+  useLayoutEffect(() => {
+    if (boxRef.current === null) return;
+    boxRef.current.scrollTop = 0;
+    titleRef.current.focus({ preventScroll: true });
+  }, [heading]);
+  return draw(
+    <div ref={boxRef} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className="c-handed">
+      <div className="c-handed-b">
+        <h1 ref={titleRef} tabIndex={-1} data-autofocus className="c-h1 c-handed-t">
+          {heading}
+        </h1>
+        {thanks !== null ? <p className="c-s16 c-t1 m-0">Please hand this screen back.</p> : children}
+      </div>
+      <div className="c-handed-f">
+        {thanks !== null ? (
+          <button type="button" onClick={onDone} className="c-btn c-btn-p c-btn-lg c-handed-done">
+            Done
+          </button>
+        ) : (
+          foot
+        )}
+      </div>
+    </div>,
   );
 }
 
@@ -402,7 +466,8 @@ export function AskSheet({ title, sub = null, testId, onClose, footer, busy = fa
 /** 3. In the middle: a question before a change to people or money (cancel, remove, give
  *  money back). `children` names who changes and what happens. The answer that takes
  *  something away is solid red, the only place solid red is used; Escape, pressing outside
- *  and the cancel answer change nothing. */
+ *  and the cancel answer change nothing. `other` is a third answer that is neither, such as Save before leaving
+ *  (`{ label, onPress, disabled }`): the main button, beside the other two. */
 export function Question({
   title,
   confirmLabel,
@@ -412,6 +477,7 @@ export function Question({
   busy = false,
   danger = true,
   error = null,
+  other = null,
   children,
 }) {
   const boxRef = useRef(null);
@@ -455,6 +521,11 @@ export function Question({
           <button type="button" onClick={cancel} disabled={busy} className="c-btn c-btn-lg c-btn-s" data-autofocus>
             {cancelLabel}
           </button>
+          {other === null ? null : (
+            <button type="button" onClick={other.onPress} disabled={busy || other.disabled === true} className="c-btn c-btn-lg c-btn-p">
+              {other.label}
+            </button>
+          )}
         </div>
       </div>
     </>

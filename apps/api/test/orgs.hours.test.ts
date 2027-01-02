@@ -470,7 +470,7 @@ d("gym opening hours (real Postgres)", () => {
       await put(`/v1/orgs/${org.org.id}/hours`, { mode: "open_24h" }, owner.cookies);
 
       // The form's source while the gym is 24-hour — this is what the owner
-      // sees the moment they pick "Set opening times" again.
+      // sees the moment they pick "Set opening hours" again.
       expect((await readHours(org.org.id, owner.cookies)).savedWeek).toEqual(week);
 
       // And on saving that mode back, with no week retyped by anybody, the

@@ -414,11 +414,11 @@ d("a gym's messages and the member's inbox (real Postgres)", () => {
       expect((await sentTo(lapsed)).map((r) => r.user_id)).toEqual([lara.userId]);
       expect(await sentTo(closed)).toEqual([]);
 
-      // Their members' inboxes: a gym on no plan shows none, and says so.
+      // Their members' inboxes: a gym on no plan shows none, and says so; a closed one is no place of theirs (14b).
       await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${lapsed.id}`;
       clock = days(NOON, 1);
       expect(await inbox(lapsed, lara)).toMatchObject({ status: "paused", messages: [], unread: 0 });
-      expect(await inbox(closed, cleo)).toMatchObject({ status: "paused", messages: [] });
+      expect((await inject("GET", path(closed.id), cleo.cookies)).statusCode).toBe(404);
       expect(JSON.parse((await inject("POST", `${path(lapsed.id)}/read`, lara.cookies, { upTo: clock.toISOString() })).body)).toEqual({ unread: 0 });
       expect((await sentTo(lapsed)).map((r) => r.read)).toEqual([false]);
     },
@@ -704,11 +704,12 @@ d("a gym's messages and the member's inbox (real Postgres)", () => {
       const now = await mine(maya);
       expect(now[gym.id]).toBe(1);
       expect(now[lapsed.id]).toBe(0);
-      // A closed gym is still on the list, and counts nothing.
-      expect(now).toHaveProperty(closed.id);
-      expect(now[closed.id]).toBe(0);
+      // A closed gym is no longer on the list (14b), so it counts nothing; opened again, the count is back with it.
+      expect(now).not.toHaveProperty(closed.id);
       expect((await inbox(lapsed, maya)).unread).toBe(0);
-      expect((await inbox(closed, maya)).unread).toBe(0);
+      await sql`UPDATE gyms SET status = 'active' WHERE id = ${closed.id}`;
+      expect((await mine(maya))[closed.id]).toBe(1);
+      await sql`UPDATE gyms SET status = 'archived' WHERE id = ${closed.id}`;
       // The plan is back: so is the count.
       await livePlan(lapsed.id);
       expect((await mine(maya))[lapsed.id]).toBe(1);

@@ -22,10 +22,10 @@ import { createRevenueCatApi } from "../src/modules/storePlans/revenuecat.js";
 import { applyStorePlan as applyByStoreId, type StorePlanDeps } from "../src/modules/storePlans/service.js";
 import { purgeUser } from "../src/modules/privacy/purge.js";
 import { buildUserExport } from "../src/modules/privacy/export.js";
-import { bustEntitlements } from "../src/modules/entitlements/service.js";
 import { asAnswered, storeIdsOf } from "./storeIds.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -136,6 +136,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     const reg = await inject({ method: "POST", url: "/v1/auth/register", body: { email, password: PASSWORD, displayName: name } });
     if (reg.statusCode !== 201) throw new Error(`register failed: ${reg.body}`);
     const login = await inject({ method: "POST", url: "/v1/auth/login", body: { email, password: PASSWORD } });
+    await allowAiPhotosByEmail(sql, email);
     const access = login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
     const id = reg.json<{ userId: string }>().userId;
     made.push(id);
@@ -182,7 +183,6 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await sql`DELETE FROM audit_log WHERE action LIKE 'scan_pack.%' AND target_id IN (SELECT id::text FROM scan_packs WHERE user_id IN (${mine}))`;
     await sql`DELETE FROM audit_log WHERE action LIKE 'store_plan.%' AND target_id IN (SELECT id::text FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine}))`;
     await sql`DELETE FROM scan_packs WHERE user_id IN (${mine})`;
-    await sql`DELETE FROM usage_limits WHERE user_id IN (${mine})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'user' AND owner_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${`${PREFIX}%`})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (SELECT id FROM gyms WHERE slug LIKE ${`${PREFIX}%`})`;
@@ -644,29 +644,6 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect((await view(priya.access)).left).toBe(spends ? 99 : 100);
   });
 
-  it("Kd's own number on the admin page holds whatever she bought: at 0 she scans nothing, at 3 she scans 3, and no pack is offered", async () => {
-    const own = async (userId: string, n: number) => {
-      await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${userId}, ${n})`;
-      await bustEntitlements(redis, userId);
-    };
-    const zero = await signedIn("Priya");
-    await memberOf(zero.id, "org_s200_in_m");
-    holds(zero.id, [bought("rc-tx-kd-zero")]);
-    await applyStorePlan(deps(), zero.id);
-    await own(zero.id, 0);
-    expect(await view(zero.access)).toEqual({ offered: false, onSale: ON_SALE, left: 100, usableToday: 0, mostADay: 15 });
-    expect((await scan(zero.access)).statusCode).toBe(429);
-    expect(await takeExtraScan(sql, { userId: zero.id, now: new Date(), scannedBefore: null, countedIn: thisMonth() })).toBeNull();
-    const three = await signedIn("Meera");
-    await memberOf(three.id, "org_s200_in_m");
-    holds(three.id, [bought("rc-tx-kd-three")]);
-    await applyStorePlan(deps(), three.id);
-    await own(three.id, 3);
-    for (let i = 0; i < 3; i++) expect((await scan(three.access)).statusCode).toBe(200);
-    expect((await scan(three.access)).statusCode).toBe(429);
-    expect(await view(three.access)).toEqual({ offered: false, onSale: ON_SALE, left: 100, usableToday: 0, mostADay: 15 });
-  });
-
   it("a person on the free plan, with a pack from when she was a member, scans her 3 a month and then extra scans", async () => {
     const asha = await signedIn("Asha");
     holds(asha.id, [bought("rc-tx-free")]);
@@ -727,22 +704,6 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
         false,
       ],
       ["neither: the free plan, offered KWAZO Pro instead", () => Promise.resolve(), false],
-      [
-        "a member of an Indian business whose scans Kd set on the admin page",
-        async (id) => {
-          await memberOf(id, "org_s50_in_m");
-          await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${id}, 10)`;
-        },
-        false,
-      ],
-      [
-        "a member of an Indian business whose route plans alone Kd set",
-        async (id) => {
-          await memberOf(id, "org_s100_in_m");
-          await sql`INSERT INTO usage_limits (user_id, route_plans_a_day) VALUES (${id}, 1)`;
-        },
-        true,
-      ],
     ];
     for (const [who, setUp, offered] of cases) {
       const person = await signedIn("Case");

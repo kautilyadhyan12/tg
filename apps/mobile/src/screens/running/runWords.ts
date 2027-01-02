@@ -1,5 +1,5 @@
 // The words and numbers a run is shown with (ROADMAP Stage 5 item 37a), in the person's own units.
-import { runNameAtHour, type Units } from "@app/shared";
+import { ranAfterDark, runNameAtHour, type Units } from "@app/shared";
 
 export const METRES_PER_MILE = 1609.344;
 
@@ -62,6 +62,13 @@ export function bestSplitOf(splits: readonly { m: number; s: number }[], units: 
 /** "Morning Run", by the hour the run began, in the phone's own time. */
 export function runName(startedAt: Date): string {
   return runNameAtHour(startedAt.getHours());
+}
+
+/** The painting over a run's own page (63h; Kd, 2026-12-29: "this pic should only be shown when night evening"): nightfall for a run
+ *  begun in the evening or at night, whenever and wherever the page is opened; the morning one for any other. `name`: the run's as
+ *  saved, which says its hour where it was run even when the phone is now in another time zone (round one, H1). */
+export function runPicture(startedAt: Date, name = ""): "greekrun" | "greeknight" {
+  return ranAfterDark(name, startedAt.getHours()) ? "greeknight" : "greekrun";
 }
 
 /** The line under a run with a stretch left out (a car, a bus, a train). */

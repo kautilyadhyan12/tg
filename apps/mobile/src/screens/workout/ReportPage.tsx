@@ -73,7 +73,7 @@ function OneReport({ open, exercise, sets, named, units, workoutId, onServer, on
       title={own.name}
       back="onPicture"
       onClose={onClose}
-      hero={<ReportTop exercise={exercise} name={own.name} kind={own.kind} tracked={own.tracked ?? null} room={roomOf(own)} tags={report.tags} />}
+      hero={<ReportTop exercise={exercise} name={own.name} kind={own.kind} tracked={own.tracked ?? null} room={roomOf(own)} tags={report.tags} oneHand={own.oneHand === true} />}
       foot={
         <View style={styles.foot}>
           {entry === null ? null : (
@@ -136,14 +136,14 @@ function roomOf({ picture, clip }: ReturnType<Named>): Room | null {
   return picture === null ? null : { ground: picture.ground, wall: clip?.wall ?? picture.wall, floor: clip?.floor ?? picture.floor };
 }
 
-/** The exercise as the camera sees it, the body's lines on it and a tag at each part it looked at; the app's picture of its kind until
- *  that has come, and for an exercise with none. */
-function ReportTop({ exercise, name, kind, tracked, room, tags }: { exercise: string; name: string; kind: string; tracked: Tracked | null; room: Room | null; tags: readonly ReportTag[] }) {
+/** The exercise as the camera sees it, the body's lines on it and a tag at each part it looked at; its room alone until that has come
+ *  (21o), and the app's picture of its kind for an exercise with none. */
+function ReportTop({ exercise, name, kind, tracked, room, tags, oneHand }: { exercise: string; name: string; kind: string; tracked: Tracked | null; room: Room | null; tags: readonly ReportTag[]; oneHand: boolean }) {
   const uri = useTrackedPicture(tracked);
   const { width, height, fontScale } = usePageSize();
   const clock = useSafeAreaInsets().top;
   const side = useColumnSide();
-  if (tracked === null || uri === null) return <PictureTop picture={exercisePicture(exercise, kind)} tall={REPORT_BAND.tall} eyebrow="Form report" title={name} />;
+  if (tracked === null || (uri === null && room === null)) return <PictureTop picture={exercisePicture(exercise, kind)} tall={REPORT_BAND.tall} eyebrow="Form report" title={name} />;
   const band = reportBand(width, height, clock);
   return (
     <View testID="report-top">
@@ -156,7 +156,7 @@ function ReportTop({ exercise, name, kind, tracked, room, tags }: { exercise: st
         clearFoot={band.clearFoot}
         calm
         room={room}
-        over={(on) => <Tags on={on} tags={tags} width={width} band={band} textScale={Math.min(Math.max(1, fontScale), MOST_TEXT_GROWTH)} />}
+        over={(on) => <Tags on={on} tags={tags} oneHand={oneHand} width={width} band={band} textScale={Math.min(Math.max(1, fontScale), MOST_TEXT_GROWTH)} />}
       />
       <OnPicture style={[styles.heading, { paddingHorizontal: side }]}>
         <FadesAtTop testID="report-title" style={styles.titles}>
@@ -168,20 +168,20 @@ function ReportTop({ exercise, name, kind, tracked, room, tags }: { exercise: st
   );
 }
 
-function Tags({ on, tags, width, band, textScale }: { on: PictureBody; tags: readonly ReportTag[]; width: number; band: ReturnType<typeof reportBand>; textScale: number }) {
+function Tags({ on, tags, oneHand, width, band, textScale }: { on: PictureBody; tags: readonly ReportTag[]; oneHand: boolean; width: number; band: ReturnType<typeof reportBand>; textScale: number }) {
   const tall = tagHeight(textScale);
   // Worked out once for a picture and a phone, not at every drawing of the page.
   const placed = useMemo(
     () =>
       placeTags(
-        tags.map((t) => ({ key: t.key, width: tagWidth(t.label, textScale), at: placesOf(t.part, on.points).map(on.at) })),
+        tags.map((t) => ({ key: t.key, width: tagWidth(t.label, textScale), at: placesOf(t.part, on.points, oneHand).map(on.at) })),
         tall,
         band.room,
         [band.back],
         { ...on.body, head: headOf(on.points, on.at, on.drawn) },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tags, on.points, width, band.height, band.clearTop, textScale],
+    [tags, oneHand, on.points, width, band.height, band.clearTop, textScale],
   );
   return (
     <View testID="report-tags" style={StyleSheet.absoluteFill} pointerEvents="none" accessible accessibilityLabel={`The camera looked at: ${tags.map((t) => t.label).join(", ")}`}>
@@ -190,7 +190,7 @@ function Tags({ on, tags, width, band, textScale }: { on: PictureBody; tags: rea
           <Line key={p.key} x1={p.from[0]} y1={p.from[1]} x2={p.to[0]} y2={p.to[1]} stroke={colours.textSoft} strokeWidth={1} strokeDasharray="3 3" />
         ))}
         {placed.map((p) => (
-          <Circle key={p.key} cx={p.from[0]} cy={p.from[1]} r={3} fill={colours.text} />
+          <Circle key={p.key} testID={`report-at-${p.key}`} cx={p.from[0]} cy={p.from[1]} r={3} fill={colours.text} />
         ))}
       </Svg>
       {placed.map((p) => {

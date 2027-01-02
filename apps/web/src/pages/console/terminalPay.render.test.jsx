@@ -6,8 +6,10 @@
 // on screen, nothing is recorded by hand, and the bill reads paid only on the server's "paid".
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { answered, pickLine, pickWay, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, terminalPaymentSchema } from '@app/shared';
+import { giveHeldMembership, heldMembershipView, terminalPaymentSchema } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -76,7 +78,7 @@ function held(n, paid) {
   };
 }
 const page = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships,
@@ -113,7 +115,11 @@ const draw = () =>
       <MemberMemberships gymId={GYM} entryId={TARA} name="Tara Singh" readOnly={false} checkEveryMs={5} />
     </MemoryRouter>,
   );
-const rowSoon = async () => (await screen.findAllByTestId('held-membership'))[0];
+const rowSoon = async () => {
+  const [row] = await screen.findAllByTestId('held-membership');
+  await answered(orgService.getTerminalPayments);
+  return row;
+};
 /** Opens Record payment on the bill. */
 const openPay = async () => {
   const row = await rowSoon();
@@ -121,7 +127,6 @@ const openPay = async () => {
   return within(await screen.findByTestId('held-pay'));
 };
 const howPaid = (form) => form.getByLabelText('Payment method');
-const optionsOf = (select) => [...select.querySelectorAll('option')].map((o) => o.textContent);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -138,8 +143,8 @@ describe('Take payment on Terminal: the worst thing first', () => {
       .mockResolvedValue({ data: { payment: payment({ pickedUp: true, step: 'done', outcome: 'paid', receiptNumber: 12 }) } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))[1]).toBe('Card on Terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayWords(howPaid(form))[0]).toBe('Card on Terminal'));
+    pickWay(howPaid(form), 'terminal');
     expect(form.getByText("Take a payment for Tara Singh's Gold Monthly")).toBeTruthy();
     expect(form.getByText(/The Terminal shows the amount and Tara pays by card\.$/)).toBeTruthy();
     // The by-hand line says no money is taken, which is false here.
@@ -170,7 +175,7 @@ describe('Take payment on Terminal: the form', () => {
     draw();
     const form = await openPay();
     await waitFor(() => expect(orgService.getTerminalPayments).toHaveBeenCalled());
-    expect(optionsOf(howPaid(form))).toEqual(['Choose one', 'Cash', 'Card at the desk', 'Bank transfer']);
+    expect(wayWords(howPaid(form))).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
     expect(form.getByRole('button', { name: 'Record payment' })).toBeTruthy();
   });
 
@@ -180,12 +185,12 @@ describe('Take payment on Terminal: the form', () => {
     orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: payment({ terminal: BACK }) } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on Terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on Terminal'));
+    pickWay(howPaid(form), 'terminal');
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
     expect(await form.findByText('Choose a Terminal.')).toBeTruthy();
     expect(orgService.startTerminalPayment).not.toHaveBeenCalled();
-    fireEvent.change(form.getByLabelText('Terminal'), { target: { value: BACK.id } });
+    pickLine('Terminal', /108CS7654321/, form);
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
     await waitFor(() => expect(orgService.startTerminalPayment.mock.calls[0]?.[3]?.terminalId).toBe(BACK.id));
     expect((await screen.findByTestId('terminal-pay-wait')).textContent).toContain('Square Terminal · Serial 108CS7654321');
@@ -199,12 +204,12 @@ describe('Take payment on Terminal: how it ends', () => {
     orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: payment({ pickedUp: true, step: 'done', outcome: 'cancelled_on_terminal' }) } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on Terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on Terminal'));
+    pickWay(howPaid(form), 'terminal');
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
     const ended = within(await screen.findByTestId('terminal-pay-ended'));
     expect(ended.getByRole('alert').textContent).toBe('Not paid. Tara cancelled on the Terminal. Nothing was charged.');
-    expect(ended.getAllByRole('button').map((b) => b.textContent)).toEqual(['Try again', 'Record another way', 'Back']);
+    expect(ended.getAllByRole('button').map((b) => b.textContent)).toEqual(['Try again', 'Record another way', 'Close']);
 
     orgService.startTerminalPayment.mockResolvedValue({ data: { payment: payment({ id: '55555555-5555-4555-8555-000000000002' }) } });
     orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: payment({ id: '55555555-5555-4555-8555-000000000002' }) } });
@@ -222,8 +227,8 @@ describe('Take payment on Terminal: how it ends', () => {
     orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: payment({ pickedUp: true, step: 'done', outcome: 'not_recorded' }) } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on Terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on Terminal'));
+    pickWay(howPaid(form), 'terminal');
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
     const ended = within(await screen.findByTestId('terminal-pay-ended'));
     expect(ended.getByRole('alert').textContent).toBe(
@@ -239,6 +244,66 @@ describe('Take payment on Terminal: how it ends', () => {
     draw();
     expect(await screen.findByText('$10.00 paid by card on the Terminal. $39.99 is still due.')).toBeTruthy();
     expect(screen.queryByText(/That bill is paid/)).toBeNull();
+  });
+
+  // 33e: the form's buttons are pinned over its foot, so a line it adds landed behind them, "charged … as soon as you
+  // press Charge" with them.
+  it('a line the form adds while it is open is brought clear of its buttons: which Terminal, and what the card is charged', async () => {
+    const card = { brand: 'VISA', last4: '1111', expired: false, payerName: null, ref: 'c'.repeat(64) };
+    orgService.getTerminalPayments.mockReturnValue(Promise.resolve({ data: { terminals: [DESK, BACK], waiting: [], cardOnFile: card, keepsCard: true } }));
+    const seen = [];
+    let grown = () => undefined;
+    const was = { into: Element.prototype.scrollIntoView, at: Element.prototype.getBoundingClientRect, tall: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight') };
+    let tall = 300;
+    // The buttons are pinned at 534 in a window 609 tall; `ends`: where the form's last line ends.
+    let ends = 600;
+    Element.prototype.getBoundingClientRect = function at() {
+      const foot = this.classList.contains('c-inbox-a');
+      return { top: foot ? 534 : 500, bottom: foot ? 609 : ends, left: 0, right: 0, width: 0, height: 0 };
+    };
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => tall });
+    Element.prototype.scrollIntoView = function scrolled() {
+      seen.push(this.textContent);
+    };
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn) {
+          grown = fn;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      draw();
+      const form = await openPay();
+      await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on file · Visa ending 1111'));
+      seen.length = 0;
+      pickWay(howPaid(form), 'card_on_file');
+      tall = 340;
+      grown();
+      expect(form.getByText(/^\$49\.99 is charged to/).style.scrollMarginBottom).toBe(`${String(window.innerHeight - 534 + 8)}px`);
+      expect(seen).toEqual([expect.stringMatching(/^\$49\.99 is charged to .*Visa ending 1111 as soon as you press Charge/)]);
+      pickWay(howPaid(form), 'terminal');
+      tall = 420;
+      grown();
+      expect(seen).toHaveLength(2);
+      expect(seen[1]).toMatch(/autopay|card/i);
+      // Shorter again, the same, or grown with its last line clear of the buttons: the page is left where it is.
+      tall = 380;
+      grown();
+      grown();
+      ends = 530;
+      tall = 400;
+      grown();
+      expect(seen).toHaveLength(2);
+    } finally {
+      Element.prototype.scrollIntoView = was.into;
+      Element.prototype.getBoundingClientRect = was.at;
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', was.tall);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('Cancel stops it; a payment already waiting when the page opens is shown in its box', async () => {
@@ -285,9 +350,27 @@ describe('Take payment on Terminal for a fee', () => {
   /** Opens Record payment on the fee. */
   const openFeePay = async () => {
     const item = within(await screen.findByTestId('held-fee'));
+    await answered(orgService.getTerminalPayments);
     fireEvent.click(item.getByRole('button', { name: 'Record payment · $10.00' }));
     return { item, form: within(item.getByTestId('held-fee-pay')) };
   };
+
+  it("a fee's payment waiting on a Terminal opens under the fee, never inside the bill whose payment was just refused as changed", async () => {
+    const m = held(1, false);
+    orgService.getHeldMemberships.mockResolvedValue(page([{ ...m, billing: { ...m.billing, fees: [fee()] } }]));
+    orgService.getTerminalPayments.mockReturnValue(terminals([DESK]));
+    orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: feePayment({ pickedUp: true }) } });
+    orgService.changeHeldMembership.mockRejectedValue(Object.assign(new Error('refused'), { response: { status: 409, data: { error: 'held_membership_changed', message: 'It changed.' } } }));
+    draw();
+    const form = await openPay();
+    pickWay(howPaid(form), 'cash');
+    // Somebody sent the fee to the Terminal from another screen meanwhile.
+    orgService.getTerminalPayments.mockReturnValue(terminals([DESK], [feePayment({ pickedUp: true })]));
+    fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
+    const wait = await screen.findByTestId('terminal-pay-wait');
+    expect(wait.closest('[data-testid="held-fee"]')).not.toBeNull();
+    expect(wait.closest('[data-testid="held-bill"]')).toBeNull();
+  });
 
   it('the worst thing first: sends exactly the fee, membership, amount and Terminal on screen, records nothing by hand, and reads paid only on the server\'s "paid"', async () => {
     orgService.getHeldMemberships.mockResolvedValue(page([owingFee()]));
@@ -298,10 +381,10 @@ describe('Take payment on Terminal for a fee', () => {
       .mockResolvedValue({ data: { payment: feePayment({ pickedUp: true, step: 'done', outcome: 'paid', receiptNumber: 14 }) } });
     draw();
     const { item, form } = await openFeePay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toEqual(['Choose one', 'Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toEqual(['Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']));
+    pickWay(howPaid(form), 'terminal');
     expect(form.getByText('Take $10.00 for the no-show fee')).toBeTruthy();
-    expect(form.getByText('It is for Spin on 14 October 2026. The Terminal shows the amount and Tara pays by card.')).toBeTruthy();
+    expect(form.getByText('It is for Spin on 14 Oct 2026. The Terminal shows the amount and Tara pays by card.')).toBeTruthy();
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
 
     await waitFor(() => expect(orgService.startTerminalFeePayment).toHaveBeenCalledTimes(1));
@@ -328,12 +411,12 @@ describe('Take payment on Terminal for a fee', () => {
     orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: feePayment({ pickedUp: true, step: 'done', outcome: 'timed_out' }) } });
     draw();
     const { item, form } = await openFeePay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on Terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on Terminal'));
+    pickWay(howPaid(form), 'terminal');
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
     const ended = within(await item.findByTestId('terminal-pay-ended'));
     expect(ended.getByRole('alert').textContent).toBe('Not paid. Time ran out on the Terminal. Nothing was charged.');
-    expect(ended.getAllByRole('button').map((b) => b.textContent)).toEqual(['Try again', 'Record another way', 'Back']);
+    expect(ended.getAllByRole('button').map((b) => b.textContent)).toEqual(['Try again', 'Record another way', 'Close']);
 
     fireEvent.click(ended.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(orgService.startTerminalFeePayment).toHaveBeenCalledTimes(2));
@@ -401,8 +484,8 @@ describe('The card kept from a Terminal payment (18d-vi-c)', () => {
   const offered = (cardOnFile = null, keepsCard = true) => Promise.resolve({ data: { terminals: [DESK], waiting: [], cardOnFile, keepsCard } });
   const onTerminal = async () => {
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))[1]).toBe('Card on Terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayWords(howPaid(form))[0]).toBe('Card on Terminal'));
+    pickWay(howPaid(form), 'terminal');
     return form;
   };
   const ends = (card) => {

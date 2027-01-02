@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { bringInSight } from '../../components/console/floating';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle, Loader2, Plus, Search, X } from 'lucide-react';
-import { aCoach, orgWords } from '@app/shared';
+import { PT_SESSION_MINUTES_MAX, PT_SESSION_MINUTES_MIN, aCoach, orgWords } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { OpenUnder, SidePanel } from '../../components/console/ConsoleBoxes';
 import { intoView } from '../../components/console/intoView';
 import DatePick from '../../components/console/DatePick';
+import ZoneNow from '../../components/console/ZoneNow';
 import BookingRulesLine from '../../components/console/BookingRulesLine';
 import PlaceLink from '../../components/console/PlaceLink';
 import TimePick from '../../components/console/TimePick';
-import { DateField, Tick } from './ClassFields';
+import CountInput from '../../components/console/CountInput';
+import PickList from '../../components/console/PickList';
+import TickLine from '../../components/console/TickLine';
+import ViewAll from '../../components/console/ViewAll';
+import { DateField } from './ClassFields';
 import { useConsoleOrg } from './useConsoleOrg';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
@@ -82,6 +89,7 @@ import {
   trainerSummary,
   weekTitle,
 } from './personalTrainingView';
+import { say } from '../../utils/ownWords';
 
 // PERSONAL TRAINING (spec Part 3 §13.5; ROADMAP 17e-i): each trainer's hours, the free
 // times those hours make, and the sessions booked with them. Staff who run the timetable
@@ -99,12 +107,15 @@ const TIMES_FIRST = 8;
 /** One trainer's hours, as a form from the right. Everything in it waits for Save. */
 function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClose }) {
   const [draft, setDraft] = useState(() => hoursDraft(trainer));
+  /** The hours just added, which come into sight; the ones there when the panel opened do not. */
+  const [added, setAdded] = useState(null);
   const problem = hoursFormProblem(draft);
   const closeRef = useRef(null);
   return (
     <SidePanel
       title={`Hours for ${trainerName(trainer)}`}
       avatar={initialsOf(trainer?.name ?? '') || null}
+      avatarName={trainer?.name ?? null}
       onClose={onClose}
       unsaved={JSON.stringify(draft) !== JSON.stringify(hoursDraft(trainer))}
       unsavedNote={false}
@@ -119,7 +130,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
             Save hours
           </button>
           <button type="button" onClick={() => closeRef.current?.close()} disabled={saving} className="c-btn c-btn-s c-btn-lg">
-            Close
+            Cancel
           </button>
           {error !== null ? (
             <p className="c-s14 c-w5 m-0 w-full" role="alert" style={{ color: 'var(--bad)' }}>
@@ -135,24 +146,24 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
       }
     >
     <div className="flex flex-col gap-5" data-testid="pt-hours-form">
-      <Tick checked={draft.offers} onChange={(on) => setDraft({ ...draft, offers: on })} disabled={saving}>
+      <TickLine checked={draft.offers} onChange={(on) => setDraft({ ...draft, offers: on })} disabled={saving}>
         Takes personal training sessions
-      </Tick>
+      </TickLine>
 
       <div className="c-field">
         <label className="c-label" htmlFor="pt-session-length">
           How long is one session? (minutes)
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <CountInput
             id="pt-session-length"
+            label="How long is one session? (minutes)"
+            min={PT_SESSION_MINUTES_MIN}
+            max={PT_SESSION_MINUTES_MAX}
+            step={5}
             value={draft.sessionMinutes}
-            onChange={(e) => setDraft({ ...draft, sessionMinutes: e.target.value })}
+            onChange={(typed) => setDraft({ ...draft, sessionMinutes: typed.slice(0, 3) })}
             disabled={saving}
-            inputMode="numeric"
-            maxLength={3}
-            className="c-input"
-            style={{ width: 104 }}
           />
           {SESSION_LENGTH_USUAL.map((minutes) => (
             <button
@@ -185,7 +196,10 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                 {canAddRange(draft, day.iso) ? (
                   <button
                     type="button"
-                    onClick={() => setDraft(addRange(draft, day.iso))}
+                    onClick={() => {
+                      setDraft(addRange(draft, day.iso));
+                      setAdded(`${String(day.iso)}-${String(ranges.length)}`);
+                    }}
                     disabled={saving}
                     aria-label={`Add hours on ${day.label}`}
                     className="c-btn c-btn-sm c-btn-s"
@@ -196,7 +210,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
               </div>
               {ranges.length === 0 ? <span className="c-s14 c-t2">Not training this day</span> : null}
               {ranges.map((range, index) => (
-                <div key={`${String(day.iso)}-${String(index)}`} className="flex flex-wrap items-end gap-3">
+                <div key={`${String(day.iso)}-${String(index)}`} ref={added === `${String(day.iso)}-${String(index)}` ? intoView : null} className="flex flex-wrap items-end gap-3">
                   <div className="c-field">
                     <span className="c-label">From</span>
                     <TimePick
@@ -206,7 +220,6 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                       clockFormat={clockFormat}
                       onChange={(value) => setDraft(setRange(draft, day.iso, index, { from: value }))}
                       disabled={saving}
-                      newLook
                     />
                   </div>
                   <div className="c-field">
@@ -218,7 +231,6 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                       clockFormat={clockFormat}
                       onChange={(value) => setDraft(setRange(draft, day.iso, index, { to: value }))}
                       disabled={saving}
-                      newLook
                     />
                   </div>
                   <button
@@ -247,7 +259,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
   );
 }
 
-/** The sessions or the classes inside a time off being added: the first few, then See all. */
+/** The sessions or the classes inside a time off being added: the first few, then View all. */
 function InTimeOffList({ label, found, kind, clockFormat, today }) {
   const [all, setAll] = useState(false);
   if (found.count === 0) return null;
@@ -349,6 +361,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
       title={`Time off for ${trainerName(trainer)}`}
       sub={TIME_OFF_INTRO}
       avatar={initialsOf(trainer?.name ?? '') || null}
+      avatarName={trainer?.name ?? null}
       onClose={onClose}
       unsaved={!locked && !untouched}
       unsavedNote={false}
@@ -366,7 +379,8 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
             </button>
           )}
           <button type="button" onClick={() => closeRef.current?.close()} disabled={busy} className="c-btn c-btn-s c-btn-lg">
-            Close
+            {/* With nothing typed there is nothing to cancel: the panel is then a list of the time off coming. */}
+            {locked || untouched ? 'Close' : 'Cancel'}
           </button>
           {error !== null ? (
             <p className="c-s14 c-w5 m-0 w-full" role="alert" style={{ color: 'var(--bad)' }}>
@@ -399,7 +413,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
                       }}
                       disabled={busy}
                       aria-label={`Remove time off ${line}`}
-                      className="c-btn c-btn-sm c-btn-s flex-shrink-0"
+                      className="c-btn c-btn-sm c-btn-d flex-shrink-0"
                     >
                       Remove
                     </button>
@@ -476,11 +490,11 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
               <>
                 <div className="c-field">
                   <span className="c-label">From</span>
-                  <TimePick label="Time off from" kind="opens" value={draft.from} clockFormat={clockFormat} onChange={(value) => change({ from: value })} disabled={busy} newLook />
+                  <TimePick label="Time off from" kind="opens" value={draft.from} clockFormat={clockFormat} onChange={(value) => change({ from: value })} disabled={busy} />
                 </div>
                 <div className="c-field">
                   <span className="c-label">To</span>
-                  <TimePick label="Time off to" kind="closes" value={draft.to} clockFormat={clockFormat} onChange={(value) => change({ to: value })} disabled={busy} newLook />
+                  <TimePick label="Time off to" kind="closes" value={draft.to} clockFormat={clockFormat} onChange={(value) => change({ to: value })} disabled={busy} />
                 </div>
               </>
             )}
@@ -497,7 +511,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
               aria-label="Sessions and classes in this time off"
               className="c-cls-ask rounded-xl p-4 flex flex-col gap-3"
               ref={intoView}
-              style={{ background: 'var(--raise)', border: '1px solid var(--card-line)' }}
+              style={{ background: 'var(--raise)' }}
               data-testid="pt-time-off-box"
             >
               <p className="c-s15 c-w6 c-t1 m-0">{timeOffBoxTitle(asked, trainer)}</p>
@@ -746,8 +760,8 @@ function SessionRow({
           )}
         </div>
         {!locked && appointment.cancel !== null && !asking ? (
-          <button type="button" onClick={onAsk} aria-label={`Cancel ${row.name}'s session`} className="c-btn c-btn-sm c-btn-s flex-shrink-0">
-            Cancel
+          <button type="button" onClick={onAsk} aria-label={`Cancel ${row.name}'s session`} className="c-btn c-btn-sm c-btn-d flex-shrink-0">
+            Cancel session
           </button>
         ) : null}
       </div>
@@ -826,6 +840,8 @@ export default function PersonalTraining() {
   // Whose hours form is open: a member of staff's id, one at a time.
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState('');
+  // Where somebody on the staff is picked to be added: the first step's button brings it into view.
+  const addBox = useRef(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   // Whose time off is open: a trainer's id, and never beside an hours form.
@@ -920,7 +936,7 @@ export default function PersonalTraining() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -935,9 +951,9 @@ export default function PersonalTraining() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -992,6 +1008,16 @@ export default function PersonalTraining() {
     setWeekHidden(false);
     show(userId);
     scrollFor.current = userId;
+  };
+  /** The first step's own button: the picker comes into view with `pick` in it (the only person there is to pick), and the
+   *  keyboard on what is pressed next. */
+  const startAdding = (pick) => {
+    if (pick !== '') flushSync(() => setAdding(pick));
+    const box = addBox.current;
+    if (box === null) return;
+    bringInSight(box);
+    const next = pick === '' ? '[role="combobox"]' : '.c-btn-p';
+    box.querySelector(next)?.focus({ preventScroll: true });
   };
   const openHours = (userId) => {
     setSaveError(null);
@@ -1132,7 +1158,7 @@ export default function PersonalTraining() {
                     setBooking(null);
                     setCancelling(null);
                     setDayWanted(date);
-                    // A day outside the week on screen starts the week it is read from.
+                    // A day outside the week on screen reads the week it is in.
                     if (date < shownWeek.data.from || date > shownWeek.data.to) setFrom(date);
                   }}
                   newLook
@@ -1143,7 +1169,7 @@ export default function PersonalTraining() {
                 type="button"
                 onClick={() => setFrom(addDays(shownWeek.data.from, -7))}
                 disabled={!canGoEarlier(shownWeek.data)}
-                className="c-btn c-btn-s"
+                className="c-btn c-btn-s c-week-step"
               >
                 <ChevronLeft aria-hidden="true" className="w-4 h-4" /> {PREVIOUS_WEEK}
               </button>
@@ -1151,7 +1177,7 @@ export default function PersonalTraining() {
                 type="button"
                 onClick={() => setFrom(addDays(shownWeek.data.from, 7))}
                 disabled={!canGoLater(shownWeek.data)}
-                className="c-btn c-btn-s"
+                className="c-btn c-btn-s c-week-step"
               >
                 {NEXT_WEEK} <ChevronRight aria-hidden="true" className="w-4 h-4" />
               </button>
@@ -1164,7 +1190,7 @@ export default function PersonalTraining() {
 
         {shownWeek?.data ? (
           <>
-            <p className="c-s14 c-t2 m-0">{pastDaysNote(shownWeek.data) ?? bookableUntil(shownWeek.data)}</p>
+            <p className="c-s14 c-t2 m-0">{[bookableUntil(shownWeek.data), pastDaysNote(shownWeek.data)].filter((words) => words !== null).join(' ')}</p>
             {noTimesNote(shownWeek.data, trainer) !== null ? (
               <section className="c-card p-5">
                 <p className="c-s15 c-t2 m-0">{noTimesNote(shownWeek.data, trainer)}</p>
@@ -1172,7 +1198,7 @@ export default function PersonalTraining() {
             ) : null}
             {!list.canBook && !readOnly ? (
               <p className="c-s14 c-t2 m-0">
-                You can see and cancel these sessions. To book one, ask a manager: booking picks a person from the member list.
+                {say('You can see and cancel these sessions. To book one, ask a manager: booking picks a person from the member list.')}
               </p>
             ) : null}
             {(() => {
@@ -1184,11 +1210,11 @@ export default function PersonalTraining() {
               const canBook = list.canBook && !readOnly && minutes !== null;
               const dayOff = day.timeOff ?? [];
               const allOfDay = shownAll.day === day.localDate ? shownAll.lists : [];
-              const showAllOf = (what) => setShownAll({ day: day.localDate, lists: [...allOfDay, what] });
+              const showAllOf = (what, all) => setShownAll({ day: day.localDate, lists: all ? [...allOfDay, what] : allOfDay.filter((list) => list !== what) });
               return (
                 <>
                   {/* One day at a time: the seven days across, each with what is on it. */}
-                  <div className="flex gap-1.5 md:gap-2" role="group" aria-label="Days of this week" data-testid="pt-days">
+                  <div className="flex gap-0.5 sm:gap-1.5 md:gap-2" role="group" aria-label="Days of this week" data-testid="pt-days">
                     {dayTabs(shownWeek.data).map((tab) => {
                       const on = tab.localDate === day.localDate;
                       return (
@@ -1203,7 +1229,7 @@ export default function PersonalTraining() {
                             setDayWanted(tab.localDate);
                           }}
                           data-testid="pt-day-tab"
-                          className="c-pt-day-tab md:px-2"
+                          className={tab.today ? 'c-pt-day-tab c-pt-today md:px-2' : 'c-pt-day-tab md:px-2'}
                         >
                           <span className={on ? 'c-s14 c-w6 c-t1' : 'c-s14 c-w5 c-t2'}>{tab.today ? 'Today' : tab.weekday}</span>
                           <span className="c-w7 c-t1 c-num" style={{ fontSize: 20, lineHeight: '24px' }}>
@@ -1283,11 +1309,14 @@ export default function PersonalTraining() {
                               ))}
                             </ul>
                           )}
-                          {day.appointments.length > SESSIONS_FIRST && !allOfDay.includes('booked') ? (
-                            <button type="button" onClick={() => showAllOf('booked')} className="c-btn c-btn-link c-pt-all self-start">
-                              View all {day.appointments.length} sessions
-                            </button>
-                          ) : null}
+                          <ViewAll
+                            all={allOfDay.includes('booked')}
+                            onChange={(all) => showAllOf('booked', all)}
+                            count={day.appointments.length}
+                            first={SESSIONS_FIRST}
+                            label={`View all ${String(day.appointments.length)} sessions`}
+                            className="c-btn c-btn-link c-pt-all self-start"
+                          />
                         </div>
 
                         {day.classes.length > 0 ? (
@@ -1349,10 +1378,15 @@ export default function PersonalTraining() {
                             })}
                           </div>
                         )}
-                        {day.free.length > TIMES_FIRST && minutes !== null && !allOfDay.includes('times') ? (
-                          <button type="button" onClick={() => showAllOf('times')} className="c-btn c-btn-link c-pt-all self-start">
-                            View all {day.free.length} available times
-                          </button>
+                        {minutes !== null ? (
+                          <ViewAll
+                            all={allOfDay.includes('times')}
+                            onChange={(all) => showAllOf('times', all)}
+                            count={day.free.length}
+                            first={TIMES_FIRST}
+                            label={`View all ${String(day.free.length)} available times`}
+                            className="c-btn c-btn-link c-pt-all self-start"
+                          />
                         ) : null}
                       </div>
                     </div>
@@ -1385,12 +1419,19 @@ export default function PersonalTraining() {
   return (
     <div className="c-page c-pt flex flex-col gap-5">
       <header className="flex flex-col gap-1.5 min-w-0">
-        <p className="c-eyebrow">Today</p>
-        <h1 className="c-h1">{PT_TITLE}</h1>
-        <p className="c-sub">
-          {org.name}
-          {list?.timezone ? ` · ${list.timezone} time` : ''}
-        </p>
+        <div>
+          <p className="c-eyebrow">Today</p>
+          <h1 className="c-h1">{PT_TITLE}</h1>
+          <p className="c-sub">
+            {org.name}
+            {list?.timezone ? (
+              <>
+                {' · '}
+                <ZoneNow zone={list.timezone} />
+              </>
+            ) : null}
+          </p>
+        </div>
         {list !== null ? <p className="c-s15 c-t2 m-0">{list.canManage ? ptIntroManager(org.orgType) : PT_INTRO_OWN}</p> : null}
         {list !== null ? <BookingRulesLine org={org} orgSlug={orgSlug} privileges={privileges} of="pt" freeCancelMinutes={list.freeCancelMinutes} /> : null}
       </header>
@@ -1412,7 +1453,7 @@ export default function PersonalTraining() {
               {setupCount(steps)}
             </span>
           </div>
-          <p className="c-s14 c-t2 m-0">Each step is ticked by itself once it&apos;s done.</p>
+          <p className="c-s14 c-t2 m-0">Each step is ticked automatically once it&apos;s done.</p>
           <ol className="m-0 p-0 list-none flex flex-col">
             {steps.rows.map((row, index) => (
               <li
@@ -1438,17 +1479,28 @@ export default function PersonalTraining() {
                     <span className="c-s14 c-t2">{row.line}</span>
                   </div>
                 </div>
-                {row.action === null ? null : row.action.changes && readOnly ? (
-                  <button type="button" disabled className="c-btn c-btn-s c-btn-sm ml-8 md:ml-0 self-start flex-shrink-0">
-                    {row.action.label}
-                  </button>
-                ) : (
-                  <PlaceLink
-                    to={row.action.to}
-                    className={`c-btn ${row.next ? 'c-btn-p' : 'c-btn-s'} c-btn-sm ml-8 md:ml-0 self-start flex-shrink-0`}
-                  >
-                    {row.action.label}
-                  </PlaceLink>
+                {row.action === null && !row.start ? null : (
+                  <div className="flex flex-wrap gap-2 ml-8 md:ml-0 self-start flex-shrink-0">
+                    {row.start ? (
+                      <button
+                        type="button"
+                        onClick={() => startAdding(row.start.pick)}
+                        disabled={readOnly || editingTrainer !== null || timeOffPanel !== null}
+                        className={`c-btn ${row.next ? 'c-btn-p' : 'c-btn-s'} c-btn-sm`}
+                      >
+                        {row.start.label}
+                      </button>
+                    ) : null}
+                    {row.action === null ? null : row.action.changes && readOnly ? (
+                      <button type="button" disabled className="c-btn c-btn-s c-btn-sm">
+                        {row.action.label}
+                      </button>
+                    ) : (
+                      <PlaceLink to={row.action.to} className={`c-btn ${row.next && !row.start ? 'c-btn-p' : 'c-btn-s'} c-btn-sm`}>
+                        {row.action.label}
+                      </PlaceLink>
+                    )}
+                  </div>
                 )}
               </li>
             ))}
@@ -1534,19 +1586,21 @@ export default function PersonalTraining() {
           )}
 
           {!readOnly && groups.others.length > 0 && editingTrainer === null && timeOffPanel === null ? (
-            <div className="flex flex-col gap-2 pt-3" style={{ borderTop: '1px solid var(--line)' }}>
-              <label className="c-label" htmlFor="pt-add-trainer">
+            <div ref={addBox} className="flex flex-col gap-2 pt-3" style={{ borderTop: '1px solid var(--line)' }}>
+              <span className="c-label" aria-hidden="true">
                 {`Add ${aCoach(org.orgType)}`}
-              </label>
+              </span>
               <div className="flex flex-wrap items-center gap-2">
-                <select id="pt-add-trainer" value={adding} onChange={(e) => setAdding(e.target.value)} className="c-input" style={{ maxWidth: 320 }}>
-                  <option value="">Choose a member of staff</option>
-                  {groups.others.map((t) => (
-                    <option key={t.userId} value={t.userId}>
-                      {trainerName(t)}
-                    </option>
-                  ))}
-                </select>
+                <div className="min-w-0" style={{ flex: '0 1 320px' }}>
+                  <PickList
+                    chips={false}
+                    label={`Add ${aCoach(org.orgType)}`}
+                    placeholder="Choose a member of staff"
+                    options={[...(adding === '' ? [] : [{ value: '', label: 'Nobody' }]), ...groups.others.map((t) => ({ value: t.userId, label: trainerName(t) }))]}
+                    value={adding}
+                    onChange={setAdding}
+                  />
+                </div>
                 <button type="button" onClick={() => openHours(adding)} disabled={adding === ''} className="c-btn c-btn-p">
                   Set their hours
                 </button>

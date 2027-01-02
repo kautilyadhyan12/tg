@@ -86,8 +86,8 @@ describe("the person's page", () => {
   });
 
   it('names the contract and its last day, and a release with its reason', () => {
-    expect(contractShownLine(held())).toBe('Minimum term: 12 months, until 3 October 2027');
-    expect(contractShownLine({ ...held(), view: { ...held().view, contract: { until: '2027-10-03', then: 'ends' } } })).toBe('Minimum term: 12 months, until 3 October 2027, then it ends');
+    expect(contractShownLine(held())).toBe('Minimum term: 12 months, until 3 Oct 2027');
+    expect(contractShownLine({ ...held(), view: { ...held().view, contract: { until: '2027-10-03', then: 'ends' } } })).toBe('Minimum term: 12 months, until 3 Oct 2027, then it ends');
     expect(contractShownLine({ ...held(), view: { ...held().view, contract: null } })).toBeNull();
     expect(releaseShownLine(held({ release: 'medical' }))).toBe('Released early: Medical or disability');
     expect(releaseShownLine(held())).toBeNull();
@@ -95,17 +95,17 @@ describe("the person's page", () => {
 
   it('asks End or release inside a contract, and the plain question outside one', () => {
     const words = askWords('cancel', held(), 'Ada', '2026-11-03');
-    expect(words).toMatchObject({ endButton: 'End on 3 October 2027', releaseLaterButton: 'Release on 3 December 2026', releaseButton: 'Release today' });
+    expect(words).toMatchObject({ endButton: 'End on 3 Oct 2027', releaseLaterButton: 'Release on 3 Dec 2026', releaseButton: 'Release today' });
     const ends = held();
     ends.view = { ...ends.view, contract: { until: '2027-10-03', then: 'ends' }, can: { ...ends.view.can, cancelAtContractEnd: null } };
     expect(askWords('cancel', ends, 'Ada', '2026-11-03')).toMatchObject({
       endButton: null,
-      detail: 'Ada is in their minimum term until 3 October 2027, when it ends. To stop it sooner, release them early.',
+      detail: 'Ada is in their minimum term until 3 Oct 2027, when it ends. To stop it sooner, release them early.',
     });
     const free = held();
     free.view = { ...free.view, contract: null, can: { ...free.view.can, releaseNeeded: false } };
-    expect(askWords('cancel', free, 'Ada', '2026-11-03')).toMatchObject({ button: 'Cancel today', laterButton: 'Cancel on 3 December 2026' });
-    expect(doneWords('cancelContract', held())).toBe('Gold 12 months ends on 3 October 2027, at the end of its minimum term.');
+    expect(askWords('cancel', free, 'Ada', '2026-11-03')).toMatchObject({ button: 'Cancel today', laterButton: 'Cancel on 3 Dec 2026' });
+    expect(doneWords('cancelContract', held())).toBe('Gold 12 months ends on 3 Oct 2027, at the end of its minimum term.');
   });
 });
 
@@ -129,12 +129,12 @@ describe("round one's findings, on screen", () => {
   };
 
   it('L2: paid up to the last day of the term, there is no Release on that day', () => {
-    expect(askWords('cancel', base, 'Ada', '2027-10-10')).toMatchObject({ endButton: 'End on 2 November 2027', releaseLaterButton: null, releaseButton: 'Release today' });
+    expect(askWords('cancel', base, 'Ada', '2027-10-10')).toMatchObject({ endButton: 'End on 2 Nov 2027', releaseLaterButton: null, releaseButton: 'Release today' });
   });
 
   it("H2: billed from the gym's day, the term says from when its whole payments run", () => {
     expect(contractShownLine({ ...base, fullFrom: '2026-11-01', view: { ...base.view, contract: { until: '2027-10-31', then: 'renews' } } })).toBe(
-      'Minimum term: 12 months from 1 November 2026, until 31 October 2027',
+      'Minimum term: 12 months from 1 Nov 2026, until 31 Oct 2027',
     );
   });
 
@@ -169,8 +169,8 @@ describe('the re-check (H1b)', () => {
       },
     };
     expect(askWords('cancel', m, 'Ada', '2027-09-20')).toMatchObject({
-      detail: 'Ada has paid until 14 February 2028, past their minimum term. End it then, with no more payments; or release them early.',
-      endButton: 'End on 14 February 2028',
+      detail: 'Ada has paid until 14 Feb 2028, past their minimum term. End it then, with no more payments; or release them early.',
+      endButton: 'End on 14 Feb 2028',
       endWhen: 'period_end',
       endDone: 'cancelLater',
       releaseLaterButton: null,

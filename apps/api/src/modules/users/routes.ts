@@ -9,6 +9,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
 import {
+  AI_PHOTOS_PATH,
   DELETE_PAGE_WORDS,
   EMAIL_CHANGE_WORDS,
   SIGN_IN_ROBOT_WORDS,
@@ -23,6 +24,7 @@ import {
   dateOfBirthChangeSchema,
   dateOfBirthChangedSchema,
   onboardingQuerySchema,
+  setAiPhotosRequestSchema,
   type ChangeEmailResponse,
   type DeleteAccountResponse,
 } from "@app/shared";
@@ -37,7 +39,7 @@ import type { RedisLike } from "../../redis.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
 import type { PhotoStore } from "../orgs/gymPage/photoStore.js";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
-import { onHealthAnswered } from "../gamification/service.js";
+import { onHealthAnswered, onTimeZoneChanged } from "../gamification/service.js";
 import { keepTodaysTargetsAfterChange } from "../nutrition/service.js";
 import { createLogOnlyUsersEmailSender, type UsersEmailSender } from "./email.js";
 import { changeEmail, requestChangeEmailCode, type ChangeEmailDeps } from "./changeEmail.js";
@@ -173,13 +175,18 @@ export function registerUserRoutes(
       if (patch === null) return;
       // What a gym shows, as it was, read under the save's own lock: only a change is news to the
       // person's gyms.
-      const seen: { was: { displayName: string; leaderboardOptOut: boolean } | null } = { was: null };
+      const seen: { was: { displayName: string; leaderboardOptOut: boolean; timezone: string | null } | null } = { was: null };
       const user = await service.updateProfile(usersDeps, authedUserId(req), patch, (before) => {
         seen.was = before;
       });
       // A weight or a time zone can move today's food targets: Week reads today against what they became.
       if (patch.weightKg !== undefined || patch.timezone !== undefined) await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
       const was = seen.was;
+      if (was !== null && user.timezone !== was.timezone) {
+        await onTimeZoneChanged({ sql: deps.sql }, authedUserId(req)).catch((err: unknown) => {
+          app.log.warn({ event: "gamification.zone_settle_failed", errName: err instanceof Error ? err.name : typeof err }, "rewards not worked out again after a change of time zone");
+        });
+      }
       const nameChanged = was !== null && user.displayName !== was.displayName;
       const optOutChanged = was !== null && user.leaderboardOptOut !== was.leaderboardOptOut;
       counted.changed = nameChanged || optOutChanged;
@@ -366,6 +373,29 @@ export function registerUserRoutes(
     if (body === null) return;
     const consent = await service.recordConsent(usersDeps, authedUserId(req), body);
     return reply.status(201).send({ consent });
+  });
+
+  // AI Photo Analysis (41n): the person's own answer, read before a photo is sent and changed by nobody else. Each change
+  // adds to the consent log, so a yes has a ceiling of its own. Turning it off is never refused (round one, L1): it writes
+  // only after a yes, so the ceiling on those holds it too.
+  const aiPhotosLimit = createDualRateLimit({
+    name: "ai_photos",
+    max: 30,
+    ipMax: 3000,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.get(AI_PHOTOS_PATH, { preHandler: [app.authenticate] }, async (req, reply) => reply.status(200).send(await service.aiPhotos(usersDeps, authedUserId(req))));
+  const limitYes = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    const off = setAiPhotosRequestSchema.safeParse(req.body);
+    if (off.success && !off.data.allowed) return;
+    await aiPhotosLimit(req, reply);
+  };
+  app.put(AI_PHOTOS_PATH, { preHandler: [app.authenticate, limitYes] }, async (req, reply) => {
+    const body = parseBody(setAiPhotosRequestSchema, req, reply);
+    if (body === null) return;
+    return reply.status(200).send(await service.setAiPhotos(usersDeps, authedUserId(req), body));
   });
 
   // Changing the address and deleting the account need a sign-in that is still live: an Undo this

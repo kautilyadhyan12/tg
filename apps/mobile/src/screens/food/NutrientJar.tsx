@@ -105,11 +105,12 @@ function Parts({ parts }: { parts: readonly Part[] }) {
   );
 }
 
-/** One nutrient's picture, filled to its share, with the share in a small badge at its top. */
-export function NutrientJar({ nutrient, share, limit, incomplete = false, size = 62 }: { nutrient: MoreNutrient; share: number | null; limit: boolean; incomplete?: boolean; size?: number }) {
+/** One nutrient's picture, filled to its share, with the share in a small badge at its top; `plain`, with no badge (the look
+ *  under KWAZO Pro, 21o). */
+export function NutrientJar({ nutrient, share, limit, incomplete = false, plain = false, size = 62 }: { nutrient: MoreNutrient; share: number | null; limit: boolean; incomplete?: boolean; plain?: boolean; size?: number }) {
   const id = useId().replace(/[^A-Za-z0-9]/g, "");
   const shape = SHAPES[nutrient];
-  const words = shareWords(share, incomplete);
+  const words = plain ? null : shareWords(share, incomplete);
   const top = fillTop(nutrient, share);
   const y = top?.level ?? 0;
   const wave = `M-2,${r1(y)} Q4,${r1(y - (top?.swell ?? 0))} 10,${r1(y)} T22,${r1(y)} T34,${r1(y)} T46,${r1(y)} T58,${r1(y)}`;

@@ -13,6 +13,9 @@ import {
   leadFollowUpLetter,
   leadGreeting,
 } from '@app/shared';
+import { dayLabel } from '../../components/gym/leaderboardView';
+import { wallClock, writtenDay } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 /** The chips over the list: All, then each status, with the server's counts. */
 export function statusChips(counts) {
@@ -97,28 +100,29 @@ export const STATUS_CHOICES = ['new', 'contacted', 'on_trial', 'lost'].map((stat
 }));
 
 export const statusWord = (status) => LEAD_STATUS_WORDS[status] ?? status;
+/** The colour of a lead's status pill: new is blue, on trial violet, joined green, the rest grey. Its word is always in it. */
+export const statusTone = (status) => ({ new: 'info', on_trial: 'violet', joined: 'good' })[status] ?? 'plain';
 export const sourceWord = (source) => LEAD_SOURCE_WORDS[source] ?? source;
 
 /** Where a lead came from as Leads says it: the member who invited them, by name, where
  *  they came by a member's invite link (20e-ii-a); else where they heard of you. */
-export const leadSourceLine = (lead) => (lead.invitedBy ? invitedByWords(lead.invitedBy) : sourceWord(lead.source));
+export const leadSourceLine = (lead) => (lead.invitedBy ? invitedByWords(lead.invitedBy, say('member')) : sourceWord(lead.source));
 
-/** The day a lead was added, in the viewer's own calendar: "Today", "Yesterday",
- *  "3 Sept" (this year) or "3 Sept 2025". */
-export function addedDay(iso, now = new Date()) {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const daysAgo = Math.round((day(now) - day(at)) / 86_400_000);
+/** The day a lead was added, on the business's own calendar: "Today", "Yesterday",
+ *  "3 Sep" (this year) or "3 Sep 2025". */
+export function addedDay(iso, timeZone, now = new Date()) {
+  const at = wallClock(iso, timeZone);
+  if (at === null) return '';
+  const today = wallClock(now, timeZone).day;
+  const daysAgo = (Date.parse(today) - Date.parse(at.day)) / 86_400_000;
   if (daysAgo === 0) return 'Today';
   if (daysAgo === 1) return 'Yesterday';
-  const sameYear = at.getFullYear() === now.getFullYear();
-  return at.toLocaleDateString('en-GB', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  return writtenDay(at.day, at.day.slice(0, 4) !== today.slice(0, 4));
 }
 
-/** "Added today", "Added yesterday", "Added 3 Sept". */
-export function addedWords(iso, now = new Date()) {
-  const day = addedDay(iso, now);
+/** "Added today", "Added yesterday", "Added 3 Sep". */
+export function addedWords(iso, timeZone, now = new Date()) {
+  const day = addedDay(iso, timeZone, now);
   if (day === '') return '';
   return `Added ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day}`;
 }
@@ -147,7 +151,7 @@ export const leadDraft = (lead) => ({
 export function leadProblem(draft) {
   if (draft.fullName.trim() === '') return "Add the person's name.";
   if (draft.email.trim() === '' && draft.phone.trim() === '') return 'Add an email address or a phone number, so you can reach them.';
-  if (draft.source === '') return 'Choose where they heard of you.';
+  if (draft.source === '') return 'Choose a source.';
   return null;
 }
 
@@ -193,9 +197,9 @@ export const MAY_EMAIL_HINT = "Tick only if they said yes. They're due 3 follow-
 /** What Joined did, in one sentence. */
 export function joinedWords(outcome, name, words) {
   if (outcome === 'added') return `${name} is on your list of ${words.people} now.`;
-  if (outcome === 'restored') return `${name}'s record is back on your list of ${words.people}.`;
+  if (outcome === 'restored') return `${name} is back on your list of ${words.people}.`;
   if (outcome === 'already_joined') return `${name} was already on your list.`;
-  return `${name} is on your list of ${words.people}, as the record that was already there.`;
+  return `${name} is on your list of ${words.people} already, so nobody was added twice.`;
 }
 
 /** One record to choose from: its name (or "No name") and how to reach it. */
@@ -209,11 +213,11 @@ export function candidateLine(candidate) {
 // on in Settings, the app sends them instead, for up to 100 new leads a month; the
 // server says which lead's next one is whose (`followUp.by`).
 
-/** "Tue 30 Sept", for a YYYY-MM-DD day of the gym's. */
+/** "Tue 30 Sep", for a YYYY-MM-DD day of the gym's. */
 export function dueDayWords(day) {
   const at = new Date(`${day}T12:00:00Z`);
   if (Number.isNaN(at.getTime())) return '';
-  return at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return dayLabel(day);
 }
 
 /** Where the gym is, for the end of each email: its postal address, else its city. */
@@ -232,17 +236,17 @@ export function followUpEmail(step, lead, gym) {
   return { subject: letter.subject, body, href };
 }
 
-/** ", the last today", ", the last yesterday", ", the last on 3 Sept". */
-function lastSentWords(iso, now) {
+/** ", the last today", ", the last yesterday", ", the last on 3 Sep". */
+function lastSentWords(iso, timeZone, now) {
   if (iso === null) return '';
-  const day = addedDay(iso, now);
+  const day = addedDay(iso, timeZone, now);
   if (day === '') return '';
   return `, the last ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : `on ${day}`}`;
 }
 
 /** Under a follow-up the app will send: when, and where replies go. The screen puts a
  *  button to that box in Settings under it (`notePlace`), for whoever may open it. */
-export const SENT_FOR_YOU_NOTE = 'Sent for you from 8 in the morning, by your clock. Replies go to your reply address.';
+export const SENT_FOR_YOU_NOTE = 'Sent for you from 8 in the morning, your time. Replies go to your reply address.';
 
 /** Under one the app is waiting to send. */
 export const WAITING_FOR_YOU_NOTE = "We'll keep trying. If it can't go within a week, it comes back to you here.";
@@ -259,18 +263,18 @@ export const ADDRESS_NOTES = {
  *  `note` a line under it: the app sends it, or why the app did not. Whenever the lead's
  *  address cannot be emailed, that is the note, and the box shows even with nothing
  *  else to say: the list tags such a lead, so opening it always explains the tag (20c-v-b). */
-export function followUpState(lead, now = new Date()) {
-  const story = followUpStory(lead, now);
+export function followUpState(lead, timeZone, now = new Date()) {
+  const story = followUpStory(lead, timeZone, now);
   const addressNote = ADDRESS_NOTES[lead.emailProblem] ?? null;
   if (addressNote === null) return story;
   if (story === null) return { next: null, headline: addressNote, due: false, sentLine: null, note: null };
   return { ...story, note: addressNote };
 }
 
-function followUpStory(lead, now) {
+function followUpStory(lead, timeZone, now) {
   const f = lead.followUp;
   if (f === undefined || f === null) return null;
-  const sentLine = f.sent === 0 ? null : `${f.sent} of ${LEAD_FOLLOW_UPS} sent${lastSentWords(f.lastSentAt, now)}.`;
+  const sentLine = f.sent === 0 ? null : `${f.sent} of ${LEAD_FOLLOW_UPS} sent${lastSentWords(f.lastSentAt, timeZone, now)}.`;
   // The server says when one is due; only a New lead with the tick is ever offered one.
   if (f.dueOn !== null && lead.status === 'new' && lead.mayEmail) {
     const step = f.sent + 1;
@@ -290,7 +294,7 @@ function followUpStory(lead, now) {
     }
     const headline = f.overdue ? `${of} was due ${dueDayWords(f.dueOn)}` : f.dueNow ? `${of} is due today` : `${of} is due ${dueDayWords(f.dueOn)}`;
     const note = f.notSent
-      ? (ADDRESS_NOTES[f.notSent] ?? `Not sent for you: ${LEAD_EMAIL_NOT_SENT_WORDS[f.notSent] ?? LEAD_EMAIL_NOT_SENT_WORDS.could_not_send}.`)
+      ? (ADDRESS_NOTES[f.notSent] ?? `Not sent for you: ${say(LEAD_EMAIL_NOT_SENT_WORDS[f.notSent] ?? LEAD_EMAIL_NOT_SENT_WORDS.could_not_send)}.`)
       : null;
     // Before its day it is only announced: nothing to send yet.
     return { next: f.dueNow ? step : null, headline, due: f.dueNow, sentLine, note };
@@ -300,7 +304,7 @@ function followUpStory(lead, now) {
   if (f.sent === 0 && !lead.mayEmail && !optedOut) return null;
   if (f.sent === 0 && lead.status === 'new' && lead.mayEmail) return null;
   const why = optedOut
-    ? LEAD_EMAIL_NOT_SENT_WORDS[f.optedOutHow === 'complained' ? 'complained' : 'unsubscribed']
+    ? say(LEAD_EMAIL_NOT_SENT_WORDS[f.optedOutHow === 'complained' ? 'complained' : 'unsubscribed'])
     : !lead.mayEmail
       ? 'the "Happy to hear from us" tick is off'
       : `they're marked ${statusWord(lead.status)}`;
@@ -369,14 +373,14 @@ export function wantsTag(lead) {
 
 /** One message from the gym page's form, as the lead's panel lists it: when, then what
  *  the person typed that time, which may differ from the lead's own details. */
-export function enquiryLines(enquiry) {
+export function enquiryLines(enquiry, timeZone) {
   const contact = [enquiry.email, enquiry.phone].filter(Boolean).join(' · ');
   const said = [];
   if (enquiry.ask) said.push(enquiry.ask.kind === 'trial' ? `Asked for a trial: ${enquiry.ask.name}` : `Asked to join: ${enquiry.ask.name}`);
-  if (enquiry.source) said.push(`Heard of you from: ${sourceWord(enquiry.source)}`);
+  if (enquiry.source) said.push(`Source: ${sourceWord(enquiry.source)}`);
   if (enquiry.mayEmail) said.push('Happy to hear from you by email');
   return {
-    when: addedDay(enquiry.createdAt),
+    when: addedDay(enquiry.createdAt, timeZone),
     who: contact === '' ? enquiry.fullName : `${enquiry.fullName} · ${contact}`,
     said,
     message: enquiry.message,

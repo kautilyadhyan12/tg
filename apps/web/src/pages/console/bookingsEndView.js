@@ -11,6 +11,7 @@ import {
 } from '@app/shared';
 import { dayHeading } from './classesView';
 import { clockLabel } from './hoursView';
+import { say } from '../../utils/ownWords';
 
 // WHO IS BOOKED, BEFORE A CLASS GOES (spec Part 3 §13.4; ROADMAP 17c-ii-a). Cancelling a
 // class, cancelling a time slot, archiving a class or moving a time slot ends the bookings
@@ -255,7 +256,7 @@ export function currencySign(currency) {
 /** The closed section's one line: the settings as they stand, classes then personal training,
  *  each with its fees where any is set (18h-i, 18h-ii). */
 export function bookingSettingsSummary(settings, pt, fees = null, ptFees = null, overdue = null) {
-  if (settings === null || settings === undefined) return 'When members can book and cancel, and how the waitlist works';
+  if (settings === null || settings === undefined) return say('When members can book and cancel, and how the waitlist works');
   // No new bookings while a payment is overdue (17i), said last where the gym has it on.
   if (overdue === 'stop') return `${bookingSettingsSummary(settings, pt, fees, ptFees).replace(/\.$/, '')}. No new bookings while a payment is overdue.`;
   const waitlist = settings.waitlistMax === 0 ? 'no waitlist' : `waitlist of ${settings.waitlistMax}`;
@@ -293,7 +294,7 @@ export function bookingRulesLine(settings, orgType, fees = null) {
  *  where they are sent none. */
 export function bookingRulesOwnLine(freeCancelMinutes) {
   if (!Number.isInteger(freeCancelMinutes)) return null;
-  return `Members can cancel for free ${freeUntil(freeCancelMinutes)}. A manager can change the booking rules.`;
+  return say`Members can cancel for free ${freeUntil(freeCancelMinutes)}. A manager can change the booking rules.`;
 }
 
 /** What a save says once it is done: a shorter waitlist time can book waiting people. */
@@ -314,7 +315,7 @@ export const OVERDUE_BOOKING_CHOICES = [
 export const OVERDUE_BOOKING_HINT =
   'Members cannot book classes, join waitlists or book personal training in the app until they pay. Existing bookings are kept, and staff can still book sessions for them.';
 
-/** How many names the box shows before See all. */
+/** How many names the box shows before View all. */
 export const OVERDUE_NAMES_SHOWN = 3;
 
 /** The box's sentences about who has an overdue payment today, under the choice picked
@@ -330,7 +331,7 @@ export function overduePeopleWords(stopped, rule, changed) {
   return { title, rest: changed ? 'Once you save, they can book in the app again.' : 'They can still book in the app.' };
 }
 
-/** The names to draw: the first few, or every one sent once See all is pressed. */
+/** The names to draw: the first few, or every one sent once View all is pressed. */
 export function overdueNames(stopped, all) {
   const list = Array.isArray(stopped?.people) ? stopped.people : [];
   const shown = all ? list : list.slice(0, OVERDUE_NAMES_SHOWN);
@@ -347,7 +348,7 @@ export function overdueNames(stopped, all) {
 /** Said under the names when the server sent only the first of a very long list (V11-d), and
  *  where the rest are. */
 export function overduePartLine(sent, total) {
-  return `Showing the first ${sent.toLocaleString('en')} of ${total.toLocaleString('en')} by name. Everyone with a payment due is on Members, under Payment due.`;
+  return say`Showing the first ${sent.toLocaleString('en')} of ${total.toLocaleString('en')} by name. Everyone with a payment due is on Members, under Payment due.`;
 }
 
 /** The line on a person's page, beside their overdue bill, while the gym stops their new

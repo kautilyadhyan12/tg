@@ -4,7 +4,7 @@
 // before anything is sent, so a second run sends nothing twice), none from 9:30 pm to 8 am, none within 2
 // hours of any other notification reaching the phone, none on a day 3 already have, none to somebody who
 // has not opened the app for a week. The summary first on a Sunday at 6 pm, and it tells the week's new
-// badges; then the streak reminder at 7 pm; else waiting badges, told together. Nothing tells somebody in
+// badges; then the streak reminder, on a Saturday at 7 pm in a week with no training yet; else waiting badges, told together. Nothing tells somebody in
 // Safe mode to train: their streak reminder does not go.
 import {
   BADGE_TELL_DAYS,
@@ -12,8 +12,10 @@ import {
   NUDGE_FIRST_MINUTE,
   NUDGE_LAST_MINUTE,
   REMINDER_PAUSE_DAYS,
+  RUN_COUNTS_FROM_M,
   STREAK_REMINDER_LEAST,
   STREAK_REMINDER_MINUTE,
+  STREAK_REMINDER_WEEKDAY,
   STREAK_SEEN_AFTER_MINUTE,
   SUMMARY_MINUTE,
   TRAINING_PROGRESS_CHANNEL,
@@ -27,23 +29,18 @@ import {
   type TrainingNudgePushData,
 } from "@app/shared";
 import type { Sql } from "postgres";
-import { RUN_COUNTS_FROM_M, reconcile } from "../gamification/service.js";
+import { mondayOf, reconcile, trainingDaysIn } from "../gamification/service.js";
 import type { PhoneKind, PushSender } from "../push/sender.js";
 import * as push from "../push/repo.js";
 import { tellPhones, type PushSweepResult } from "../push/tell.js";
 import { getPlanHealth } from "../users/service.js";
-import { localClock, reminderZone, type LocalClock } from "./clock.js";
+import { localClock, reminderZone } from "./clock.js";
 import * as repo from "./nudgesRepo.js";
 
 const AT_ONCE = 10;
 /** People whose week is read in one query. */
 const WEEKS_AT_ONCE = 1000;
 const DAY_MS = 86_400_000;
-
-const mondayOf = (clock: LocalClock): string => {
-  const d = new Date(Date.parse(`${clock.day}T00:00:00Z`) - (clock.weekday - 1) * DAY_MS);
-  return d.toISOString().slice(0, 10);
-};
 
 interface Shown {
   kind: NudgeKind;
@@ -76,11 +73,12 @@ export async function sendTrainingNudges(deps: {
   const readable = zones.filter((zone) => zone === "UTC" || (zone !== "" && reminderZone(zone) !== "UTC"));
   const clocks = readable.map((zone) => {
     const clock = localClock(zone === "" ? null : zone, now);
-    return { zone, ...clock, monday: mondayOf(clock) };
+    return { zone, ...clock, monday: mondayOf(clock.day) };
   });
   const clockOf = new Map(clocks.map((c) => [c.zone, c]));
   const owed = await repo.owedNudges(sql, {
     clocks,
+    streakWeekday: STREAK_REMINDER_WEEKDAY,
     streakFrom: STREAK_REMINDER_MINUTE,
     summaryFrom: SUMMARY_MINUTE,
     due: NUDGE_DUE_MINUTES,
@@ -117,7 +115,7 @@ export async function sendTrainingNudges(deps: {
       lastWeekWorkouts: lastWeek.workouts,
       lastWeekRuns: lastWeek.runs,
       lastWeekVisits: lastWeek.visits,
-      streak: reconcile(person.streak, clock.day).current,
+      streak: reconcile(person.streak, clock.monday).current,
     };
   };
 
@@ -137,7 +135,7 @@ export async function sendTrainingNudges(deps: {
         return { kind: "summary", ...shown, open: "dashboard", monday: clock.monday, badges: person.untold };
       }
     }
-    if (person.pushStreak && nudgeDue(STREAK_REMINDER_MINUTE, clock.minute)) {
+    if (person.pushStreak && clock.weekday === STREAK_REMINDER_WEEKDAY && nudgeDue(STREAK_REMINDER_MINUTE, clock.minute)) {
       const shown = await streakShown(person, clock, zone);
       if (shown !== null) return shown;
     }
@@ -151,15 +149,15 @@ export async function sendTrainingNudges(deps: {
   };
 
   const streakShown = async (person: repo.NudgePerson, clock: repo.NudgeClock, zone: string): Promise<Shown | null> => {
-    const streak = reconcile(person.streak, clock.day);
-    if (streak.current < STREAK_REMINDER_LEAST || streak.lastActivityDate === clock.day) return null;
+    const streak = reconcile(person.streak, clock.monday);
+    if (streak.current < STREAK_REMINDER_LEAST || streak.lastWeek === clock.monday) return null;
     // Opened the app after 5 pm today: they know.
     const seen = localClock(zone, person.lastActiveAt);
     if (seen.day === clock.day && seen.minute >= STREAK_SEEN_AFTER_MINUTE) return null;
     // Safe mode: nothing tells them to train until a professional clears them.
     if ((await getPlanHealth(sql, person.userId))?.safeMode === true) return null;
-    if (await repo.activeOn(sql, person.userId, zone, clock.day, new Date(now.getTime() - 2 * DAY_MS), RUN_COUNTS_FROM_M)) return null;
-    const shown = streakNotification({ days: streak.current, freeze: streak.freezesAvailable > 0 });
+    if ((await trainingDaysIn(sql, person.userId, zone, clock.monday, clock.day)).length > 0) return null;
+    const shown = streakNotification({ weeks: streak.current, freeze: streak.freezesAvailable > 0 });
     return shown === null ? null : { kind: "streak", ...shown, open: "running", monday: null, badges: [] };
   };
 

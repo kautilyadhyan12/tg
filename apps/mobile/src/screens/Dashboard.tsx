@@ -37,7 +37,6 @@ import { fonts, Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { useZoneSaved } from "../session/TimeZoneSync";
 import {
-  activeDaysWords,
   barShare,
   challengeProgress,
   challengeWords,
@@ -48,8 +47,10 @@ import {
   waitingToday,
   type ActivityKind,
   type ActivityRow,
+  weekDaysWords,
+  weekLine,
   weekOf,
-  weekTrained,
+  weekSessions,
   xpToNext,
 } from "./dashboard/words";
 import { Clock } from "./dashboard/Clock";
@@ -61,7 +62,6 @@ import { MEAL_PAGE_SIZE, TARGETS_READ } from "./food/day";
 import { IDEAS_READ } from "./food/MealIdeas";
 import { Recommended } from "./food/MealPlan";
 import { ExampleMealPlan, RecommendedFrame } from "./pro/proExamples";
-import { ART_SIZE } from "./food/MealCard";
 import { GROUND, ProTeaser, useProNow } from "./pro/ProTeaser";
 import { useSetupFirst } from "./setupFirst";
 import { useMealOutbox } from "./food/MealOutbox";
@@ -81,6 +81,7 @@ import { LeaderboardPage, type LeaderboardPlace } from "./gym/Leaderboard";
 import { rankWords } from "./gym/leaderboardView";
 import { useGymRank } from "./gym/useGymRank";
 import { AchievementsPage } from "./achievements/AchievementsPage";
+import { MedalImage, StageWord } from "./achievements/BadgeBoxes";
 import { WORLDWIDE_SHOWN, type TabKey as AchievementsTab } from "./achievements/achievementsRules";
 import { greetingAt, typedName } from "./greeting";
 import { COMING_SOON } from "./Soon";
@@ -114,7 +115,7 @@ export const DASHBOARD_READS = {
 const PLACES_READ = "/v1/orgs/mine";
 
 export function DashboardScreen() {
-  const { state } = useSession();
+  const { state, session } = useSession();
   const go = useNavigation<NavigationProp<ParamListBase>>();
   // While the person looks at the app before setup (14d), a plan or a meal waits for setup.
   const first = useSetupFirst();
@@ -172,6 +173,13 @@ export function DashboardScreen() {
   // waits for users (WORLDWIDE_SHOWN).
   const places = useRead(PLACES_READ, myOrgsResponseSchema);
   const firstGym = places.read.kind === "ok" ? (places.read.data.orgs.find((org) => org.isMember) ?? null) : null;
+  // The phone keeps whether they belong to one, so the box waits for a member's place alone: somebody with no business never
+  // meets Your Rank, not even while their places are read (21o).
+  const belongsNow = places.read.kind === "ok" ? firstGym !== null : null;
+  const { shownRead } = places;
+  useEffect(() => {
+    if (belongsNow !== null) void session.keepBelongs(belongsNow, shownRead);
+  }, [belongsNow, shownRead, session]);
   const rank = useGymRank(firstGym?.id ?? null);
   const targets = useRead(DASHBOARD_READS.targets, nutritionTargetsResponseSchema);
   const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank, targets];
@@ -244,7 +252,7 @@ export function DashboardScreen() {
       <TodayNumbers today={todays} waiting={waiting} eaten={eaten} targets={targets.read} steps={steps.today} onFood={() => { go.navigate("Food", { meals: Date.now() }); }} />
       <Across least={440} most={2}>
         <Experience me={me.read} week={week.read} now={now} />
-        <ThisWeek week={week.read} now={now} />
+        <ThisWeek me={me.read} now={now} />
       </Across>
       <KindTabsContext.Provider value={<KindTabs kind={kind} onPick={setKind} />}>
         {kind === "running" ? (
@@ -263,7 +271,7 @@ export function DashboardScreen() {
         ) : pro === "free" ? (
           // Meal plans and meal ideas are KWAZO Pro's (21e-iii): an example's under KWAZO Pro, and no read of either.
           <RecommendedFrame kind="food">
-            <ProTeaser place="eat" ground={GROUND.raised} inset={14} peek={170} exampleTop={ART_SIZE + 6}>
+            <ProTeaser place="eat" ground={GROUND.raised} inset={14} peek={170}>
               <ExampleMealPlan art />
             </ProTeaser>
           </RecommendedFrame>
@@ -298,9 +306,9 @@ export function DashboardScreen() {
           <GymRank key={firstGym.id} place={{ id: firstGym.id, name: firstGym.name, clockFormat: firstGym.clockFormat }} read={rank.read} onClosed={rank.again} />
         ) : places.read.kind === "ok" ? (
           WORLDWIDE_SHOWN ? <RankBox big={null} /> : null
-        ) : (
+        ) : WORLDWIDE_SHOWN || session.belongs() === true ? (
           <RankBox big={null} waiting failed={places.read.kind === "failed"} />
-        )}
+        ) : null}
         <Badges
           me={me.read}
           onPress={() => {
@@ -380,7 +388,7 @@ function known<T, R>(read: Read<T>, pick: (data: T) => R): R | null {
 
 function Experience({ me, week, now }: { me: Read<GamificationMe>; week: Read<ProgressTrend>; now: Date }) {
   const data = known(me, (m) => m);
-  const thisWeek = known(week, (w) => weekTrained(w.points, weekOf(now), w.runDays).workouts);
+  const thisWeek = known(week, (w) => weekSessions(w.points, weekOf(now), w.runDays));
   const freezes = data?.streak.freezesAvailable ?? null;
   return (
     <Card style={styles.split}>
@@ -395,7 +403,7 @@ function Experience({ me, week, now }: { me: Read<GamificationMe>; week: Read<Pr
         </View>
         <View style={styles.three}>
           <Figure value={thisWeek === null ? null : count(thisWeek)} failed={week.kind === "failed"} label="this week" />
-          <Figure value={data === null ? null : count(data.streak.current)} failed={me.kind === "failed"} label="day streak" />
+          <Figure value={data === null ? null : count(data.streak.current)} failed={me.kind === "failed"} label="week streak" />
           <Figure value={freezes === null ? null : count(freezes)} failed={me.kind === "failed"} label={freezes === 1 ? "freeze left" : "freezes left"} />
         </View>
       </View>
@@ -427,9 +435,13 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-function ThisWeek({ week, now }: { week: Read<ProgressTrend>; now: Date }) {
+/** This Week's ticks, its count and its line are one list: the days that keep the streak, as the server counts them (45b). */
+function ThisWeek({ me, now }: { me: Read<GamificationMe>; now: Date }) {
   const days = weekOf(now);
-  const trained = known(week, (w) => weekTrained(w.points, days, w.runDays));
+  const data = known(me, (m) => m);
+  const trained = data === null ? null : days.filter((day) => data.week.days.includes(day.key)).length;
+  // Read before Monday came and not yet again, or an account whose time zone has it in another week: no word of this one.
+  const line = data === null || data.week.weekStart !== days[0]?.key ? null : weekLine(data);
   return (
     <Card style={styles.split}>
       <View style={[styles.grow, styles.inner]}>
@@ -438,11 +450,11 @@ function ThisWeek({ week, now }: { week: Read<ProgressTrend>; now: Date }) {
             <Icon name="calendar" size={16} colour="orange" />
             <Txt kind="h3" style={styles.boxTitle}>This Week</Txt>
           </View>
-          <Shown kind="tiny" width={72} failed={week.kind === "failed"} value={trained === null ? null : activeDaysWords(trained.days)} />
+          <Shown kind="tiny" width={72} failed={me.kind === "failed"} value={trained === null || data === null ? null : weekDaysWords(trained, data.week.plannedDays)} />
         </View>
         <View style={styles.days}>
-          {days.map((day, i) => {
-            const done = trained?.trained[i] === true;
+          {days.map((day) => {
+            const done = data?.week.days.includes(day.key) === true;
             return (
               <View
                 key={day.key}
@@ -466,6 +478,14 @@ function ThisWeek({ week, now }: { week: Read<ProgressTrend>; now: Date }) {
             );
           })}
         </View>
+        {line === null ? null : (
+          <View style={styles.weekLine} testID="week-line">
+            <Icon name="flame" size={15} colour={line.tone === "gold" ? "gold" : "orange"} filled />
+            <Txt kind="small" colour={line.tone} style={styles.weekWords}>
+              {line.words}
+            </Txt>
+          </View>
+        )}
       </View>
       <View style={styles.sideArtNarrow}>
         <Image source={pictures.thisweek} resizeMode="cover" style={styles.fill} accessible={false} />
@@ -633,10 +653,10 @@ function RankBox({ big, waiting = false, failed = false, of = null, line = null,
 }
 
 function Badges({ me, onPress }: { me: Read<GamificationMe>; onPress: () => void }) {
-  const names = known(me, (m) => latestBadges(m.achievements));
+  const latest = known(me, (m) => latestBadges(m.achievements));
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Latest Badges, View all" onPress={onPress} style={[styles.box, styles.badges]}>
-      <Image source={pictures.latestbadges} resizeMode="cover" style={styles.fill} accessible={false} />
+      <Image source={pictures.latestbadges} resizeMode="cover" style={styles.badgesArt} accessible={false} />
       <View style={styles.inner}>
         <View style={styles.between}>
           <View style={styles.titleRow}>
@@ -647,12 +667,20 @@ function Badges({ me, onPress }: { me: Read<GamificationMe>; onPress: () => void
             View all
           </Txt>
         </View>
-        {names === null ? (
+        {latest === null ? (
           <SoftBar width={96} failed={me.kind === "failed"} />
-        ) : names.length === 0 ? (
+        ) : latest.length === 0 ? (
           <Txt kind="small">No badges yet.</Txt>
         ) : (
-          names.map((name) => <Pill key={name} label={name} tone="gold" icon="star" />)
+          latest.map((b) => (
+            <View key={b.badge} style={styles.badge}>
+              <MedalImage code={b.code} earned width={46} />
+              <View style={styles.badgeWords}>
+                <Txt kind="strong">{b.name}</Txt>
+                <StageWord tier={b.tier} />
+              </View>
+            </View>
+          ))
         )}
       </View>
     </Pressable>
@@ -831,7 +859,13 @@ const styles = StyleSheet.create({
   challengeRow: { width: "52%" },
   rank: { width: 140, minHeight: 210, justifyContent: "flex-end" },
   rankNumber: { flexDirection: "row", alignItems: "flex-end", flexWrap: "wrap", gap: 6 },
-  badges: { width: 230, minHeight: 210 },
+  // Wide enough for the medals' words beside its picture, which stands at the box's right (45b).
+  badges: { width: 320, minHeight: 210 },
+  badgesArt: { position: "absolute", right: -22, bottom: 0, width: 230, height: 210 },
+  badge: { flexDirection: "row", alignItems: "center", gap: 10 },
+  badgeWords: { width: 108, alignItems: "flex-start" },
+  weekLine: { flexDirection: "row", gap: 7 },
+  weekWords: { flex: 1, fontFamily: fonts.medium },
   recent: { gap: 12 },
   // Beside the rows and never under them, as on Weekly Challenges.
   recentArt: { position: "absolute", top: 14, bottom: 14, right: 8, width: "30%" },

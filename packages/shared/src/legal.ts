@@ -11,7 +11,7 @@
 // A job that makes the app collect or send something new changes these words in the same pull request
 // (Kd, 2026-11-08, rulings/2026-11-08-21b-i.md), and they are read again whole before publishing.
 // KWAZO is a fitness and nutrition app, never called a health app (Kd, 2026-11-08).
-import { ACCOUNT_UNDO_DAYS, GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
+import { ACCOUNT_UNDO_DAYS, BLOCKED_SIGN_IN_KEEP_DAYS, GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
 import { SHARED_COMPUTER_RULES } from "./auth.js";
 import { OWNER_ALERT_KEEP_DAYS } from "./ownerAlerts.js";
 import { KNOWN_BROWSER_KEEP_DAYS, SIGN_IN_ALERT_KEEP_DAYS } from "./signInAlerts.js";
@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-27";
+export const LEGAL_UPDATED_ON = "2027-01-02";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -141,7 +141,7 @@ export const OUTSIDE_SERVICES = [
     businessData: false,
     name: "OpenAI",
     forWhat: "Identifies food items from meal photographs and product packaging labels, and verifies food names. Checks for nudity in the photographs members add of themselves and to their posts, before they are shown.",
-    gets: `Submitted photographs with location and capture-time metadata removed, together with food names and quantities. Names and email addresses are not provided. OpenAI may retain this content for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use it to train its models. For the nudity check: the photograph only, with location and capture-time metadata removed, and never a name or an email address. OpenAI does not retain these photographs and does not use them to train its models.`,
+    gets: `Photographs only with the person's permission, which the Application asks for before the first one and which can be withdrawn in Settings. Submitted photographs with location and capture-time metadata removed, together with food names and quantities. Names and email addresses are not provided. OpenAI may retain this content for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use it to train its models. For the nudity check: the photograph only, with location and capture-time metadata removed, and never a name or an email address. OpenAI does not retain these photographs and does not use them to train its models.`,
   },
   {
     id: "resend",
@@ -283,6 +283,11 @@ export const KEPT_AFTER_DELETION = [
     howLong: `Deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
   },
   {
+    id: "blocked_sign_in",
+    what: "If the account was blocked by KWAZO when it was deleted, or when a change of its email address was undone, a one-way coded form (a hash) of the email address it no longer has and of the Google or Apple account that was linked to it, with the reason for the block and without the user's name or email address, so that the same sign-in does not open a new account",
+    howLong: `Deleted ${String(BLOCKED_SIGN_IN_KEEP_DAYS)} days after the account deletion request or the undone change, or when the block ends.`,
+  },
+  {
     id: "totals",
     what: "Aggregated information without personal names, including daily business statistics, KWAZO's operating costs, and leaderboards with names removed",
     howLong: "Retained in a form that does not identify the individual and is therefore no longer associated with that person's identity.",
@@ -363,6 +368,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           ),
           p("If you sign in with Apple, KWAZO keeps a token that Apple gives for that sign-in, stored encrypted. KWAZO sends the token back to Apple, to end KWAZO's access to that Apple sign-in, and then deletes it, when you delete your account, when a change of your email address (or undoing one) ends the Apple sign-in, when the sign-in is not completed, and when you authorize KWAZO again at Apple and a new token replaces it."),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
+          p("If KWAZO blocks your account for breaking the Terms of Use, KWAZO keeps the date, the reason, which is given to you, the date the block ends, and any note KWAZO makes about its decision, for as long as you have your account."),
+          p("If KWAZO closes a business for breaking the Business Terms, KWAZO keeps the date, the reason, which is given to its owners, the date the business is opened again, and any note KWAZO makes about its decision. The note is deleted with the account of the business's owner."),
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, and afterwards on the pages that first use them, we collect information used to personalize fitness and nutrition features:"),
           list(
@@ -432,7 +439,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Your meal plans.",
           ),
           h3("3.8. Meal and Food Label Images"),
-          p("When you use meal scanning or food-label recognition, the photographs you submit are transmitted to our server, which sends them to OpenAI for food identification with their location and capture-time metadata removed."),
+          p("KWAZO shares your photographs with OpenAI only with your permission. The Application asks you the first time, under the photograph, before it is sent, and asks separately for photographs of meals and food labels and for the photographs described in Section 3.14. You can also give either permission, and withdraw it at any time, under AI Photo Analysis in Settings. Without the permission for meals and food labels, none of those photographs is sent to OpenAI, and you can still log food by barcode, by search, or with your own numbers."),
+          p("When you use meal scanning or food-label recognition with that permission, the photographs you submit are transmitted to our server, which sends them to OpenAI for food identification with their location and capture-time metadata removed."),
           p(`The photographs are discarded after processing and are not retained by KWAZO. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`),
           p("The food items identified from these photographs remain available for up to 24 hours so that you can review and save them."),
           h3("3.9. Body Measurements"),
@@ -481,7 +489,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           list("Your own photo, if you add one.", "Posts and photographs you publish.", "Comments and reactions.", "Reports you submit.", "Users you block."),
           p("You can add one photo of yourself. The Application cuts it to a small square on your device, without the place and time it was taken, before it is sent. It is shown beside your name to the members and staff of each participating business you belong to, and to nobody else. You can change or remove it at any time, and a business's staff can remove it. Members can report it, and a photo that several members have reported is hidden from that business's members, and stays hidden if you change it, until its staff decide. It stops being shown at a business when you leave that business, and it is deleted when you change it, when you or a business's staff remove it, if your date of birth or a business's member list comes to say you are under 18, or with your account. Of a photo that has been removed KWAZO keeps, until your account is deleted, only the random number it was sent with, so that it is not added again by mistake."),
           p("If your date of birth or a business's member list comes to say you are under 18, the photographs on the posts you published as a member are deleted too, and so is a post that was only photographs or was still waiting for the staff."),
-          p("A photo you add of yourself, or to a post you publish as a member, is checked for nudity before any other member can see it. Our server sends the photo to OpenAI without your name or email address, and without the place and time it was taken. OpenAI does not keep it and does not use it to train its models. The check is automatic and can be wrong. If it finds that a photo shows nudity, the photo is not shown and KWAZO does not keep it, unless you ask the staff to check it. KWAZO then keeps it, and the staff of the business where you posted it, or, for a photo of yourself, the staff of each participating business you belong to, can see it and decide whether to allow it or remove it; other members see it only where the staff have allowed it. The photographs a business's staff publish for the business are not checked."),
+          p("A photo you add of yourself, or to a post you publish as a member, is checked for nudity before any other member can see it. If you have not given the permission for these photographs described in Section 3.8, the photo is not checked and is not added. With it, our server sends the photo to OpenAI without your name or email address, and without the place and time it was taken. OpenAI does not keep it and does not use it to train its models. The check is automatic and can be wrong. If it finds that a photo shows nudity, the photo is not shown and KWAZO does not keep it, unless you ask the staff to check it. KWAZO then keeps it, and the staff of the business where you posted it, or, for a photo of yourself, the staff of each participating business you belong to, can see it and decide whether to allow it or remove it; other members see it only where the staff have allowed it. The photographs a business's staff publish for the business are not checked."),
           h3("3.15. Notification Information"),
           p("To deliver notifications, we collect:"),
           list(
@@ -489,7 +497,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Your notification preferences and which notifications you have switched on or off.",
           ),
           h3("3.16. Records of Acknowledgments and Agreements"),
-          p("When you acknowledge or accept a notice, statement, or other agreement in KWAZO, we keep:"),
+          p("When you acknowledge or accept a notice, statement, or other agreement in KWAZO, or give or withdraw a permission described in Section 3.8, we keep:"),
           list(
             "The text of the acknowledged statement.",
             "The version of that statement.",
@@ -522,7 +530,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("KWAZO processes the information needed to provide the features you request, including personalized fitness and nutrition plans, calculations, workout tracking, nutrition logging, running features, and the features of the fitness businesses you join. This processing is necessary to perform our agreement with you under the KWAZO Terms of Use."),
           h3("4.2. Consent"),
           p("Your health screening answer, your body weight and body measurements, and the heart rate, Google Health Connect, and Apple Health information you choose to share are processed with your consent. You give it by answering the screening question, entering the information, connecting a heart rate monitor, or setting up Google Health Connect or Apple Health."),
-          p("You may withdraw your consent at any time by deleting the information, disconnecting the monitor, Google Health Connect, or Apple Health, or deleting your account. Withdrawal does not affect processing carried out before it."),
+          p("Your photographs are shared with OpenAI with your consent, which you give when the Application asks you before the first one is sent."),
+          p("You may withdraw your consent at any time by deleting the information, disconnecting the monitor, Google Health Connect, or Apple Health, turning off AI Photo Analysis in Settings, or deleting your account. Withdrawal does not affect processing carried out before it."),
           p("Device permissions, such as location, camera, Bluetooth, and notifications, are requested when you first use a feature that needs them, and you can turn them off at any time in your device's settings."),
           h3("4.3. Security and Prevention of Misuse"),
           p("Based on KWAZO's legitimate interest in keeping the Services secure and available to everyone, we process:"),
@@ -621,8 +630,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("7.7. Leaving a Business or Deleting Your Account"),
           p("If you leave a participating business or delete your KWAZO account, the business retains its own records relating to the period during which you were associated with it, subject to the retention terms in Section 10."),
           h3("7.8. Information Visible to Other Members"),
-          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, your own photo, if you add one, and the posts and comments you publish on its page."),
-          p("You can hide yourself from the business's leaderboards at any time through:"),
+          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, your own photo, if you add one, and the posts and comments you publish on its page. On your profile they can also see how many workouts you have saved, the reps the camera counted, the distance you have run, your training streak in weeks, and the badges you earned for training. They are never shown your food, your weight, your calories, your run maps, or the badges you earned for food or calories."),
+          p("You can hide yourself from the business's leaderboards, and hide your training numbers and badges on your profile from its other members, at any time through:"),
           strong("Me → Settings → Hide me"),
         ],
       },
@@ -663,6 +672,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.",
             "The businesses they belong to.",
             "Their device's time zone.",
+            "Whether KWAZO has blocked the account, with the date, the reason, and KWAZO's own note.",
+            "Whether KWAZO has closed a business they own, with the date, the reason, and KWAZO's own note.",
           ),
           p("The administration page does not include the content of what a user records, such as:"),
           list(
@@ -985,7 +996,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "10. Account Deletion, Suspension, and Termination",
         blocks: [
           p("10.1. You may delete your account at any time, in the Application through Me → Settings → Delete account, or on the KWAZO website. If you own a business that uses KWAZO, you first make someone else the owner of each business you own. Your information is then handled as Section 10 of the Privacy Policy describes."),
-          p("10.2. KWAZO may suspend or terminate an account that materially violates these Terms, or where applicable law requires it."),
+          p("10.2. KWAZO may suspend (block) or terminate an account that materially violates these Terms, or where applicable law requires it. While an account is blocked, its user cannot sign in, and its posts, comments, photo, and leaderboard entries are not shown to other members. What its user posted for a business as its staff belongs to that business and stays, without the user's name. Nothing in the account is deleted because it is blocked, and its user may still delete it on the KWAZO website."),
           p("10.3. Where an account is suspended or terminated for a violation, KWAZO will provide the affected user with an explanation of the reason for that action, except where applicable law prohibits it."),
           p("10.4. Sections 3, 8.1, 9.3, 12, 13, and 14 survive the deletion or termination of an account."),
         ],
@@ -1129,7 +1140,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
             facts.hosting === null
               ? "Hosting Infrastructure Provider: the company that hosts KWAZO's servers and supports the operation of the Application."
               : `Hosting Infrastructure Provider: ${facts.hosting.company}, responsible for hosting KWAZO's servers and supporting the operation of the Application.`,
-            `OpenAI: processes submitted meal and food-label photographs, and the foods identified from them, to identify food. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
+            `OpenAI: processes submitted meal and food-label photographs, and the foods identified from them, to identify food. A photograph is sent to it only with your permission, which you can withdraw at any time in Settings. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
             "Google Firebase: delivers the Application's notifications, which may contain information about your workouts, training, meals, or payments you make in the Application.",
             "Apple Push Notification service: delivers the same notifications to iPhones.",
             "OpenFreeMap: provides the maps in the mobile Application, including while a run is recorded, and receives your IP address and the map area around you.",
@@ -1140,7 +1151,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           list("Workout information.", "Exercise form scores.", "Training streaks and participation in challenges."),
           p("The following is shared with the business only with your permission:"),
           list("Meals and nutritional information.", "Body weight.", "Body measurements."),
-          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, unless you hide yourself through Me → Settings → Hide me."),
+          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, and on your profile your counts of workouts, reps the camera counted, distance run, your training streak in weeks, and the badges you earned for training, unless you hide yourself through Me → Settings → Hide me."),
           h3("4.4. Cards You Share"),
           p("When you share a run, workout, or meal as a card, any consumer health data on it, such as calories or heart rate, goes from your device only to the application or person you choose; KWAZO does not send it. If you choose Add to Instagram story, Instagram also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO. On an iPhone, Instagram takes the card from your device's clipboard, where it stays on that device only, until you return to KWAZO and for no longer than five minutes. Your last two cards stay in the Application's temporary storage on your device until you make newer ones, sign out, or delete your account."),
         ],

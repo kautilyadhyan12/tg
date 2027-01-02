@@ -14,6 +14,7 @@
 import { z } from "zod";
 import { bpToPercentText, discountOff, DISCOUNT_KINDS, DISCOUNT_PERCENT_BP_MAX, type DiscountKind } from "./discounts.js";
 import { formatMinor, MEMBERSHIP_PRICE_MINOR_MAX } from "./memberships.js";
+import { dayWords } from "./paymentsDownload.js";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -124,39 +125,40 @@ export const leadMemberGiftSchema = z.discriminatedUnion("state", [
 export type LeadMemberGift = z.infer<typeof leadMemberGiftSchema>;
 
 /** The lead's line about the member's gift, for staff. `member` is the inviting member's
- *  name, `friend` the lead's first name; `on`, what a waiting gift of money comes off. */
-export function memberGiftLine(g: LeadMemberGift, member: string, friend: string, on: MemberGiftOn = "membership"): string {
+ *  name, `friend` the lead's first name; `on`, what a waiting gift of money comes off; `person`, what the business calls one
+ *  of its people. */
+export function memberGiftLine(g: LeadMemberGift, member: string, friend: string, on: MemberGiftOn = "membership", person = "member"): string {
   const gift = `${member}'s gift for inviting ${friend} (${g.words})`;
   const products = on === "products";
   switch (g.state) {
     case "used":
       return g.on.kind === "bill"
-        ? `${gift} came off their ${g.on.what} bill due ${fullDay(g.on.dueOn)}.`
-        : `${gift} came off their ${g.on.what} at Sell on ${fullDay(g.on.day)}.`;
+        ? `${gift} came off their ${g.on.what} bill due ${dayWords(g.on.dueOn)}.`
+        : `${gift} came off their ${g.on.what} at Sell on ${dayWords(g.on.day)}.`;
     case "days_added":
-      return `${gift} was added to their ${g.what} on ${fullDay(g.day)}.`;
+      return `${gift} was added to their ${g.what} on ${dayWords(g.day)}.`;
     case "waiting":
       return products
         ? `${gift} is filled in when they next buy at Sell.`
         : `${gift} comes off their next bill, or is filled in when they next add a membership.`;
     case "waiting_no_record":
       return products
-        ? `${gift} is waiting: ${member} is in the app but not on your Members list, so Sell cannot find them. Add them to your list and it is filled in when they next buy at Sell.`
-        : `${gift} is waiting: ${member} is in the app but not on your Members list, so there is no bill to take it off. Add them to your list and it comes off their next bill.`;
+        ? `${gift} is waiting: ${member} is in the app but not on your list, so Sell cannot find them. Add them to your list and it is filled in when they next buy at Sell.`
+        : `${gift} is waiting: ${member} is in the app but not on your list, so there is no bill to take it off. Add them to your list and it comes off their next bill.`;
     case "waiting_past":
       return products
-        ? `${gift} is waiting: ${member} is a past member. It is filled in at Sell if they come back.`
-        : `${gift} is waiting: ${member} is a past member, so there is no bill to take it off. It comes off their next bill if they come back.`;
+        ? `${gift} is waiting: ${member} is a past ${person}. It is filled in at Sell if they come back.`
+        : `${gift} is waiting: ${member} is a past ${person}, so there is no bill to take it off. It comes off their next bill if they come back.`;
     case "waiting_left":
       return products
-        ? `${gift} is waiting: ${member} is no longer a member here. It is filled in at Sell if they come back.`
-        : `${gift} is waiting: ${member} is no longer a member here. It comes off their next bill if they come back.`;
+        ? `${gift} is waiting: ${member} is no longer a ${person} here. It is filled in at Sell if they come back.`
+        : `${gift} is waiting: ${member} is no longer a ${person} here. It comes off their next bill if they come back.`;
     case "account_gone":
       return `${gift} will not be used: they have deleted their account.`;
     case "taken_back":
       return g.why === "voided"
-        ? `${gift} was taken back: ${friend}'s payment of ${fullDay(g.day)} was voided.`
-        : `${gift} was taken back: ${friend}'s payment of ${fullDay(g.day)} was refunded in full.`;
+        ? `${gift} was taken back: ${friend}'s payment of ${dayWords(g.day)} was voided.`
+        : `${gift} was taken back: ${friend}'s payment of ${dayWords(g.day)} was refunded in full.`;
   }
 }
 
@@ -185,7 +187,7 @@ export function memberGiftWaitingLine(gift: MemberGift): string {
   const why = gift.friendName === null ? "for inviting a friend who joined" : `for inviting ${gift.friendName}`;
   return gift.on === "products"
     ? `Refer a friend gift, ${gift.words} products, ${why}. It is filled in when you sell to them at Sell.`
-    : `Refer a friend gift, ${gift.words} a membership, ${why}. It comes off their next bill by itself, or is filled in when you add a membership.`;
+    : `Refer a friend gift, ${gift.words} a membership, ${why}. It comes off their next bill automatically, or is filled in when you add a membership.`;
 }
 
 /** Free days on a membership, under it on the person's page: who they were for inviting,

@@ -12,14 +12,13 @@
 // The memberships and bills are the person's page's own read (`readOwnHeld`), so the app and
 // the console never give two answers; what staff did and can do is left out here.
 //
-// An iPhone asks with `iphone` (41l-ii): at a business outside the United States, each membership
+// An iPhone asks with `iphone` (41l-ii): each membership
 // whose type can book an online class on the timetable says Apple's rule keeps its bills out of
 // the app (`notOnIphone`, `iphoneSales.ts`). Its fees buy nothing, and are paid in the app as before.
 import {
   PURCHASES_SHOWN,
   RECEIPT_WORDS,
   agreementSignable,
-  iphoneKeepsOnlineOut,
   membershipTerms,
   MY_CANCEL_WORDS,
   MY_KEEP_BUTTON,
@@ -59,7 +58,7 @@ export interface MyMembershipDeps {
   now: () => Date;
 }
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 
 type Limit = () => Promise<boolean>;
 
@@ -165,8 +164,8 @@ export async function getMyMembership(deps: MyMembershipDeps, userId: string, gy
   const [rows, cancelled, keptOut] = await Promise.all([
     heldRowsOf(deps.sql, gymId, ids),
     cancelsOf(deps.sql, gymId, ids),
-    // Apple's rule on an iPhone (41l-ii): asked only by an iPhone, and only outside the United States.
-    iphone && iphoneKeepsOnlineOut(reader.country) ? heldBookingOnline(deps.sql, gymId, ids, deps.now(), today) : Promise.resolve(new Set<string>()),
+    // Apple's rule on an iPhone (41l-ii): asked only by an iPhone.
+    iphone ? heldBookingOnline(deps.sql, gymId, ids, deps.now(), today) : Promise.resolve(new Set<string>()),
   ]);
   const apple = (m: MyMembership): MyMembership => (keptOut.has(m.id) ? { ...m, notOnIphone: true } : m);
   const followed = await followersOf(deps.sql, gymId, [...cancelled.keys()], today);

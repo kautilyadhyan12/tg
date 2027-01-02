@@ -1,5 +1,6 @@
 import { MEMBER_PAYMENT_METHOD_WORDS, formatMinor, paperDocumentName, pcmToTaxRateText } from '@app/shared';
 import { billDays, shortDay } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // A RECEIPT'S WORDS (spec Part 3 §14.3; ROADMAP 18g-i). Every line a receipt prints is made
 // here from what the server sent; the box only draws them. A receipt is what a front desk
@@ -214,7 +215,7 @@ export function receiptNotes(receipt) {
 /** Who it is for: their name, a walk-in, or somebody whose record was deleted for good. */
 export function receiptPerson(receipt) {
   if (receipt.person !== null) return receipt.person;
-  return receipt.personDeleted ? 'A deleted member' : 'Walk-in';
+  return receipt.personDeleted ? say('A deleted member') : 'Walk-in';
 }
 
 /** Who paid, where somebody else on the gym's list pays for this person (18i): "Paid by
@@ -222,9 +223,9 @@ export function receiptPerson(receipt) {
  *  themselves, and on a sale. */
 export function receiptPayer(receipt) {
   const label = receipt.kind === 'refund' ? 'Given back to' : 'Paid by';
-  if (receipt.paidByDeleted === true) return { label, name: 'A deleted member' };
+  if (receipt.paidByDeleted === true) return { label, name: say('A deleted member') };
   if (receipt.paidBy === null || receipt.paidBy === undefined) return null;
-  const name = receipt.paidBy.trim() === '' ? 'No name on their record' : receipt.paidBy;
+  const name = receipt.paidBy.trim() === '' ? 'No name' : receipt.paidBy;
   return { label, name };
 }
 

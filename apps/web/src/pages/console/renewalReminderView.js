@@ -1,5 +1,6 @@
 import { RENEWAL_REMINDER_DAYS, renewalReminderDaysOffered } from '@app/shared';
 import { shortDay } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // A REMINDER BEFORE A RENEWAL OR A MINIMUM TERM'S END (ROADMAP 18v-iv): a line's two picks, the box of who each
 // would email, the price list's lines and a person's page, from the server's answers.
@@ -39,7 +40,7 @@ const GROUPS = [
   ['will_send', 'Will be emailed'],
   ['sending', 'Being sent'],
   ['sent', 'Already emailed'],
-  ['no_email', 'Not emailed: no email address on the record of whoever pays'],
+  ['no_email', 'Not emailed: whoever pays has no email address'],
   ['address_blocked', 'Not emailed: their email address could not be delivered to'],
   ['not_sent', 'Not emailed: the email could not be delivered'],
   ['frozen', 'Not emailed while frozen'],
@@ -66,7 +67,7 @@ export function renewalReminderBox(preview, when) {
   if (preview === null || preview === undefined) return null;
   const groups = GROUPS.map(([state, title]) => {
     const people = preview.people.filter((p) => p.status.state === state).map((p) => ({ entryId: p.entryId, line: personLine(p, when) }));
-    return { key: state, title: `${title} (${String(people.length)})`, people };
+    return { key: state, title: `${say(title)} (${String(people.length)})`, people };
   }).filter((g) => g.people.length > 0);
   return {
     heading: 'Who gets the reminder',
@@ -75,7 +76,7 @@ export function renewalReminderBox(preview, when) {
   };
 }
 
-/** The names shown before See all. */
+/** The names shown before View all. */
 export const REMINDER_FEW = 3;
 
 /** A person's page, under a membership: what happens to one of its reminders; null where there is nothing to say. */
@@ -91,13 +92,13 @@ export function reminderStatusLine(status, when = 'every_renewal') {
     case 'will_send':
       return status.on === null ? null : `${noun} will be emailed on ${shortDay(status.on, false)}.`;
     case 'no_email':
-      return `No ${lower} can be emailed: whoever pays for it has no email address on their record.`;
+      return `No ${lower} can be emailed: whoever pays for it has no email address.`;
     case 'address_blocked':
       return `The ${lower} could not be emailed: their email address could not be delivered to.`;
     case 'not_sent':
       return `The ${lower} could not be delivered.`;
     case 'former_payer':
-      return `No ${lower} is emailed: whoever pays for it is a past member.`;
+      return say`No ${lower} is emailed: whoever pays for it is a past member.`;
     case 'billed_elsewhere':
       return `No ${lower} is emailed: it is paid in your other software.`;
     default:

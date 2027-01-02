@@ -9,6 +9,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
+import { pickLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -212,7 +213,7 @@ describe('what is sent is exactly what is ticked', () => {
     {
       name: 'the last box cleared sends an empty set of boxes, and the join-code tick held stays',
       person: MANAGER_TICKED,
-      press: /^See who's in the app/,
+      press: /^View who's in the app/,
       sent: ['codes.invite'],
     },
     {
@@ -242,7 +243,7 @@ describe('what is sent is exactly what is ticked', () => {
     {
       name: 'a leftover Manage staff on a manager is dropped, and nothing else',
       person: { ...MANAGER, privileges: ['members.read', 'codes.invite', 'staff.manage'] },
-      press: /^See who came in/,
+      press: /^View who came in/,
       sent: ['attendance.read', 'codes.invite', 'members.read'],
     },
   ])('$name', async ({ person, press, sent }) => {
@@ -256,6 +257,28 @@ describe('what is sent is exactly what is ticked', () => {
     expect(sentPrivileges()).toEqual([...sent].sort());
   });
 
+  // The lines are pressed anywhere (33c-i): a press on one line, its words or its note, ticks that one and no other.
+  it('every line, pressed in turn, changes its own permission alone, and what is saved is what is lit', async () => {
+    orgService.getStaff.mockResolvedValue({ data: { staff: [OWNER, MANAGER_TICKED] } });
+    const panel = await drawPerson();
+    const boxes = panel.getAllByRole('checkbox');
+    const lit = () => boxes.map((box) => box.checked);
+    expect(boxes.length).toBeGreaterThan(10);
+    for (const [i, box] of boxes.entries()) {
+      const before = lit();
+      const line = box.closest('label');
+      fireEvent.click(line.querySelector('.c-tickline-words').lastElementChild);
+      expect(lit(), line.textContent).toEqual(before.map((on, j) => (j === i ? !on : on)));
+      expect(line.classList.contains('c-tickline-on'), line.textContent).toBe(!before[i]);
+    }
+    fireEvent.click(panel.getByRole('button', { name: 'Save permissions' }));
+    await waitFor(() => expect(orgService.updateStaffPrivileges).toHaveBeenCalledTimes(1));
+    // It held one of the boxes and the join codes, which have none: every other box is on now, that one off.
+    expect(sentPrivileges()).not.toContain('members.read');
+    expect(sentPrivileges()).toContain('codes.invite');
+    expect(sentPrivileges()).toHaveLength(boxes.length);
+  });
+
   it('after a save the boxes show what the SERVER now holds, read again', async () => {
     orgService.getStaff.mockResolvedValueOnce({ data: { staff: [OWNER, MANAGER_TICKED] } });
     const panel = await drawPerson();
@@ -265,7 +288,7 @@ describe('what is sent is exactly what is ticked', () => {
     fireEvent.click(panel.getByRole('button', { name: 'Save permissions' }));
     await waitFor(() => expect(orgService.getStaff).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(panel.getByLabelText(/^Remove members/).checked).toBe(false));
-    expect(panel.getByLabelText(/^See who's in the app/).checked).toBe(false);
+    expect(panel.getByLabelText(/^View who's in the app/).checked).toBe(false);
     expect(panel.getByRole('button', { name: 'Save permissions' }).disabled).toBe(true);
     // And it is not called saved: the server holds something else, which is said.
     expect(await panel.findByText('Not everything was kept. The boxes show what they can do now.')).toBeTruthy();
@@ -311,7 +334,7 @@ describe('what is sent is exactly what is ticked', () => {
     const anil = await openPerson('u3', 'Anil Bora');
     expect(anil.getByLabelText(/^Remove members/).checked).toBe(false);
     expect(anil.getByRole('button', { name: 'Save permissions' }).disabled).toBe(true);
-    fireEvent.click(anil.getByLabelText(/^See who came in/));
+    fireEvent.click(anil.getByLabelText(/^View who came in/));
     fireEvent.click(anil.getByRole('button', { name: 'Save permissions' }));
     await waitFor(() => expect(orgService.updateStaffPrivileges).toHaveBeenCalledTimes(1));
     expect(orgService.updateStaffPrivileges.mock.calls[0][1]).toBe('u3');
@@ -416,7 +439,7 @@ describe('who runs this gym', () => {
   it('says how many people run the gym, and that a staff login is free while the app takes a place (§10.4)', async () => {
     drawStaff();
     expect(await screen.findByText('2 people run your gym')).toBeTruthy();
-    expect(screen.getByText(/Staff use the console free\. Using the member app here takes one of your places/)).toBeTruthy();
+    expect(screen.getByText(/Staff use the console free\. Anyone who also uses the member app here counts towards your plan's member limit/)).toBeTruthy();
   });
 
   it('never draws a failed read as a gym with no staff: it says what went wrong, with a way out, and offers no Invite', async () => {
@@ -692,7 +715,7 @@ describe('what was found by the review', () => {
     fireEvent.click(rita.getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close without saving' }));
     const anil = await openPerson('u3', 'Anil Bora');
-    expect(anil.getByLabelText(/^See who came in/).disabled).toBe(false);
+    expect(anil.getByLabelText(/^View who came in/).disabled).toBe(false);
     expect(screen.queryByText(/ZZ-MARKER/)).toBeNull();
     // Read in her own panel before it closed, it does not come back there either.
     fireEvent.click(anil.getByRole('button', { name: 'Close' }));
@@ -853,21 +876,21 @@ describe('Invite staff', () => {
   it("says an invitation is emailed, and ticks the role's usual permissions, which the owner can change", async () => {
     const form = await openInvite();
     expect(form.getByText(/We'll email them an invitation/i)).toBeTruthy();
-    expect(ticked(form)).toEqual(["See who's in the app", 'See who came in']);
+    expect(ticked(form)).toEqual(["View who's in the app", 'View who came in']);
     fireEvent.click(form.getByRole('radio', { name: 'Manager' }));
     // Under their headings (V3b-ii): Members, Front desk, Classes and plans, Money, Community, Reports.
     expect(ticked(form)).toEqual([
-      "See who's in the app",
+      "View who's in the app",
       'Keep the member list and invite',
       'Remove members',
-      'See who came in',
+      'View who came in',
       'Check people in',
       'Run classes and personal training',
       "Record members' payments",
       'Change membership types and prices',
       'Run the leaderboard',
       'Post updates',
-      'See reports',
+      'View reports',
     ]);
     // Join codes are switched off (3c), and managing staff is never offered.
     expect(within(form.getByTestId('invite-ticks')).queryByText(/join code/i)).toBeNull();
@@ -955,7 +978,7 @@ describe("the gym's own roles", () => {
     for (const box of within(form.getByTestId('invite-ticks')).getAllByRole('checkbox')) {
       if (box.checked) fireEvent.click(box);
     }
-    fireEvent.click(form.getByLabelText(/^See who came in/));
+    fireEvent.click(form.getByLabelText(/^View who came in/));
     fireEvent.click(form.getByRole('button', { name: 'Save role' }));
     await waitFor(() => expect(orgService.createStaffRole).toHaveBeenCalledWith(ORG.id, { name: 'Front desk', privileges: ['attendance.read'] }));
     expect((await form.findByRole('radio', { name: 'Front desk' })).getAttribute('aria-checked')).toBe('true');
@@ -1136,7 +1159,7 @@ describe('what one person is allowed to do', () => {
   it('ticks exactly what the SERVER says, not what the role would give', async () => {
     orgService.getStaff.mockResolvedValue({ data: { staff: [OWNER, MANAGER_TICKED] } });
     const panel = await drawPerson();
-    expect(panel.getByLabelText(/^See who's in the app/).checked).toBe(true);
+    expect(panel.getByLabelText(/^View who's in the app/).checked).toBe(true);
     // Join codes are switched off (3c): their tick has no box, though the person holds it.
     expect(panel.queryByLabelText(/join code/i)).toBeNull();
     expect(panel.getByLabelText(/^Remove members/).checked).toBe(false);
@@ -1147,7 +1170,7 @@ describe('what one person is allowed to do', () => {
     orgService.getStaff.mockResolvedValue({ data: { staff: [OWNER, MANAGER_TICKED] } });
     const panel = await drawPerson();
     expect(panel.queryByLabelText(/^Manage staff/)).toBeNull();
-    expect(panel.getByLabelText(/^See who's in the app/)).toBeTruthy();
+    expect(panel.getByLabelText(/^View who's in the app/)).toBeTruthy();
   });
 
   it('asks the server NOTHING until something actually changes, and goes back to that if the change is undone', async () => {
@@ -1205,7 +1228,7 @@ describe('what one person is allowed to do', () => {
     expect(await panel.findByText('Permissions saved.')).toBeTruthy();
     expect(panel.getByLabelText(/^Remove members/).checked).toBe(true);
     // The next edit takes the line down: it is about the set that was saved.
-    fireEvent.click(panel.getByLabelText(/^See who came in/));
+    fireEvent.click(panel.getByLabelText(/^View who came in/));
     expect(panel.queryByText('Permissions saved.')).toBeNull();
   });
 
@@ -1213,7 +1236,7 @@ describe('what one person is allowed to do', () => {
    *  drawn as a colleague who can do nothing. */
   it('an older server that sends no permissions shows what the ROLE gives, not an empty set', async () => {
     const panel = await drawPerson();
-    expect(panel.getByLabelText(/^See who's in the app/).checked).toBe(true);
+    expect(panel.getByLabelText(/^View who's in the app/).checked).toBe(true);
     expect(panel.getByLabelText(/^Remove members/).checked).toBe(true);
     expect(panel.getByLabelText(/^Keep the member list and invite/).checked).toBe(true);
   });
@@ -1441,11 +1464,11 @@ describe('Remove from staff names the personal training sessions booked with a t
     expect(box.getByRole('heading', { name: 'Remove Rita Sen from staff?' })).toBeTruthy();
     expect(box.getByText("Rita Sen hasn't been removed yet: people are booked with them for personal training.")).toBeTruthy();
     expect(box.getByRole('heading', { name: '5 personal training sessions will be cancelled' })).toBeTruthy();
-    // A few names, then "and N more", See all: each line leads with the person booked.
+    // A few names, then "and N more", View all: each line leads with the person booked.
     const part = within(box.getByTestId('pt-sessions-ending'));
     expect(part.getAllByRole('listitem').map((li) => li.textContent.replace(/Fri.*|Mon.*/, ''))).toEqual(['Maya Lopez', 'Noor Khan', 'Wendy Park']);
     expect(part.getByText(/and 2 more/)).toBeTruthy();
-    fireEvent.click(part.getByRole('button', { name: 'See all' }));
+    fireEvent.click(part.getByRole('button', { name: 'View all' }));
     expect(part.getAllByRole('listitem')).toHaveLength(5);
     expect(part.getByText('Nobody can be booked with them after this. 2 sessions go back to their packs. A session that has already started stays as it is.')).toBeTruthy();
     expect(part.queryByText(/free again/)).toBeNull();
@@ -1507,9 +1530,9 @@ describe('staff activity', () => {
     });
   });
 
-  it("a person's See activity opens Staff activity already showing them alone", async () => {
+  it("a person's View activity opens Staff activity already showing them alone", async () => {
     const panel = await drawPerson();
-    fireEvent.click(panel.getByRole('button', { name: 'See activity' }));
+    fireEvent.click(panel.getByRole('button', { name: 'View activity' }));
     expect(await screen.findByText('Added a note to Amit Rao', { exact: false })).toBeTruthy();
     // Staff activity sits inside Staff (Kd, 4d's click-through): no tab of its own, Staff stays lit.
     expect(screen.queryByRole('tab', { name: 'Staff activity' })).toBeNull();
@@ -1525,7 +1548,7 @@ describe('staff activity', () => {
     expect(await screen.findByText('Added a note to Amit Rao', { exact: false })).toBeTruthy();
     expect(screen.getByTestId('address').textContent).toBe('?view=activity');
     expect(activity.list).toHaveBeenLastCalledWith(ORG.id, { worker: null, from: null, to: null, after: null });
-    fireEvent.change(screen.getByLabelText('When'), { target: { value: '7' } });
+    pickLine('When', 'Last 7 days');
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?view=activity&when=7'));
     fireEvent.click(screen.getByRole('button', { name: 'Back to staff' }));
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?view=staff'));
@@ -1546,5 +1569,14 @@ describe('staff activity', () => {
     expect(screen.queryByRole('tab', { name: 'Staff' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Staff activity' })).toBeNull();
     expect(activity.list).not.toHaveBeenCalled();
+  });
+});
+
+// 33f-i: the day an invitation ends is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says the day a staff invitation ends on the business's own calendar", async () => {
+    orgService.getStaffInvites.mockResolvedValue({ data: { invites: [{ ...INVITE, expiresAt: '2026-12-20T03:30:00.000Z' }] } });
+    drawStaff();
+    expect((await screen.findByTestId(`staff-invite-${INVITE.id}`)).textContent).toContain('Waiting for them to accept · until 19 Dec 2026');
   });
 });

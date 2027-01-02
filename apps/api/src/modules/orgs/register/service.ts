@@ -184,7 +184,7 @@ async function read(deps: RegisterDeps, gymId: string, viewer: Viewer, asked: st
       discounts.membershipTypeNames(tx, gymId),
     ]),
   );
-  if (row === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (row === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   // The day's total is in the gym's own money. What was taken in another (the gym changed
   // its country) is added to nothing, and counted so the screen can say so.
   const currency = memberCurrencyForCountry(row.country);
@@ -617,7 +617,7 @@ export async function refundSale(deps: RegisterDeps, userId: string, gymId: stri
   }
 }
 
-/** Note a refund on all of a sale at once (18d-iv-b-ii): on any day, for whoever may sell. */
+/** Record a refund on all of a sale at once (18d-iv-b-ii): on any day, for whoever may sell. */
 export async function refundWholeSale(deps: RegisterDeps, userId: string, gymId: string, viewer: Viewer, saleId: string, req: RefundWholeSaleRequest): Promise<RefundWholeSaleResponse> {
   refuseMethodElsewhere(viewer.country, req.method);
   const now = deps.now();

@@ -1,9 +1,14 @@
 import { KP, type MovementFrame, type SeenPerson } from "@app/shared";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readKept } from "../../../packages/movement/scripts/bodyCheck";
+import { exercisesOf } from "../../../packages/movement/scripts/bodyShape";
+import { turnedHolds } from "../../../packages/movement/src/index";
 import { proofVideos, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { readFiles } from "../../../packages/movement/scripts/voiceLines";
-import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
+import { CAMERA_EXERCISES, setUpOf, type CameraExercise } from "../src/camera/cameraExercises";
 import { LiveSet, STILL_WORDS, type LiveView } from "../src/camera/liveSet";
 import type { PoseEvent } from "../src/camera/poseFrame";
 import { ASKED_MS, ELSEWHERE_MS, HOW_TO_MS, NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
@@ -32,6 +37,7 @@ const exercise = (key: string): CameraExercise => {
   if (e === undefined) throw new Error(key);
   return e;
 };
+// The bench presses' three grips and others are of one video; `exercisesOf` says whose each is.
 const VIDEOS = proofVideos(MOVEMENT_VIDEOS.filter((v) => (v.movement !== null && (v.reps ?? 0) > 0) || v.file.endsWith("/usual_v02")));
 const video = (label: string): ProofVideo => {
   const v = VIDEOS.find((x) => x.video.label === label || x.entry.file === `movement-points/${label}`);
@@ -47,7 +53,7 @@ interface Said {
 }
 /** A first set of the exercise over these pictures: all the guide says, and every view. */
 function play(e: CameraExercise, frames: readonly MovementFrame[], now: { picture?: boolean; speaking?: (t: number) => boolean } = {}, owed = { place: true, howTo: true }): { said: Said[]; views: { t: number; w: LiveView }[] } {
-  const live = new LiveSet(e.counts, e.camera, 1, owed.howTo, undefined, { needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), sayPlace: owed.place });
+  const live = new LiveSet(e.counts, e.camera, 1, owed.howTo, undefined, { ...setUpOf(e), sayPlace: owed.place });
   const start = frames[0]?.t ?? 0;
   const views = frames.map((f) => ({ t: f.t - start, w: live.next(eventOf(f), { byHand: 0, target: null, picture: now.picture ?? true, speaking: now.speaking?.(f.t - start) ?? false }) }));
   return { views, said: views.flatMap(({ t, w }) => (w.say !== null && GUIDE.has(w.say.kind) ? [{ t, kind: w.say.kind, words: w.say.words }] : [])) };
@@ -116,8 +122,15 @@ describe("the worst thing: nobody doing it right is told to move", () => {
       const again = kinds(said).filter((k) => k === "how to").length > 1;
       return moved.length > 0 || again || said[0]?.kind !== "place" ? [`${label}: ${kinds(said).join(", ")}`] : [];
     });
-    // A set the camera counts none of (a phone at his feet, written on its video): its reps are other movements to it.
-    expect(wrong).toEqual(["barbell_bench_press_reference: place, how to, how to"]);
+    // The sets the camera counts none of, each filmed from where its phone does not stand and written on its video: a bench press from
+    // his feet, whose reps are other movements to it; and (54n-iii) two machine flies from the side and a machine press from almost
+    // straight in front, never read in their start position, so told to copy the picture, which shows the phone's place too.
+    expect(wrong).toEqual([
+      "barbell_bench_press_reference: place, how to, how to",
+      "fly_machine_1 0-8 s: place, how to, start position",
+      "fly_machine_2 0-7.1 s: place, how to, start position",
+      "chest_press_machine_4 0-7.2 s: place, how to, start position",
+    ]);
   }, 180_000);
 
   // The review's H1: the same people, who walked back from the phone and began at once.
@@ -163,6 +176,152 @@ describe("the worst thing: nobody doing it right is told to move", () => {
   it("sets one after another for a minute, the reps counting: nothing more", () => {
     const { said } = play(exercise("squat"), looped(video("prisoner_squat_2").video.frames, 60_000));
     expect(kinds(said)).toEqual(["place", "how to"]);
+  });
+});
+
+// Which way the phone stands is the member's own (Kd, 2026-12-30, rulings/2026-12-30-53q-ii.md): it is spoken of in one line alone.
+//
+// THE WORST THING THIS JOB COULD DO TO A REAL PERSON: tell them to turn the phone where that hides more of them. Whether a turned phone would
+// hold them is `turnedHolds`, proven on every exercise in packages/movement/test/turnedHolds.test.ts; here, that nobody else ever hears it.
+describe("turning the phone, said to nobody but whom it would help (53q-ii)", () => {
+  const TURN = "Move the phone back, or turn it on its side.";
+  const read = (name: string): MovementFrame[] => [...readKept(new Uint8Array(readFileSync(join(__dirname, `../../../packages/movement/test/cut-points/${name}.bodypoints`)))).frames];
+  /** The set as a phone too near it sees it: this wide for how tall, so near that the body's two ends lie `past` its sides. */
+  const near = (v: ProofVideo, aspect: number, past: number): MovementFrame[] => {
+    const across = v.video.frames.flatMap((f) => f.people.slice(0, 1).flatMap((p) => [KP.left_shoulder, KP.right_shoulder, KP.left_ankle, KP.right_ankle].flatMap((i) => (p.points[i] === undefined ? [] : [p.points[i][0] * f.aspect]))));
+    const down = v.video.frames.flatMap((f) => f.people.slice(0, 1).flatMap((p) => [KP.left_shoulder, KP.left_hip, KP.left_ankle].flatMap((i) => (p.points[i] === undefined ? [] : [p.points[i][1]]))));
+    const [l, r] = [Math.min(...across), Math.max(...across)];
+    const middle = { x: (l + r) / 2, y: (Math.min(...down) + Math.max(...down)) / 2 };
+    const wide = (r - l) / (1 + 2 * past);
+    const tall = wide / aspect;
+    // Every third picture, ten a second, about what a phone sends.
+    return v.video.frames.filter((_, i) => i % 3 === 0).map((f) => ({ ...f, aspect, people: f.people.map((p) => ({ ...p, points: p.points.map(([x, y, ...rest]) => [(x * f.aspect - middle.x) / wide + 0.5, (y - middle.y) / tall + 0.5, ...rest] as (typeof p.points)[number]) })) }));
+  };
+  const turnSaid = (e: CameraExercise, frames: readonly MovementFrame[]) => {
+    const { said, views } = play(e, looped(frames, 14_000));
+    return { spoken: said.filter((s) => s.words === TURN).length, shown: views.some(({ w }) => w.advice === TURN || w.line?.words === TURN), said };
+  };
+  const of = (v: ProofVideo): CameraExercise[] => CAMERA_EXERCISES.filter((e) => exercisesOf(v.entry.file).includes(e.camera?.id ?? e.key));
+
+  it("no standing exercise, however near an upright phone: every one of their real sets, cut off at both sides", () => {
+    const wrong = VIDEOS.flatMap((v) => of(v).filter((e) => setUpOf(e).wide !== true).slice(0, 1).flatMap((e) => {
+      const { spoken, shown } = turnSaid(e, near(v, 0.75, 0.05));
+      return spoken > 0 || shown ? [`${e.key}: ${v.video.label}`] : [];
+    }));
+    expect(wrong).toEqual([]);
+  }, 180_000);
+
+  it.each(CAMERA_EXERCISES.filter((e) => setUpOf(e).wide === true).map((e) => [e.key, e] as const))("%s: never with the phone on its side already, nor from where an upright phone holds all of them", (_, e) => {
+    const own = VIDEOS.filter((v) => of(v).includes(e));
+    expect(own.length).toBeGreaterThan(0);
+    for (const v of own) {
+      expect(turnSaid(e, near(v, 4 / 3, 0.05)).spoken, v.video.label).toBe(0);
+      expect(turnSaid(e, near(v, 0.75, -0.2)).spoken, v.video.label).toBe(0);
+    }
+  }, 60_000);
+
+  it("whom it helps: too near an upright phone for the camera to count them, they hear it once; a little further off, their reps counting, never", () => {
+    const wide = CAMERA_EXERCISES.filter((e) => setUpOf(e).wide === true);
+    const heard = (past: number): string[] => wide.filter((e) => VIDEOS.filter((v) => of(v).includes(e)).some((v) => {
+      const { spoken, shown } = turnSaid(e, near(v, 0.75, past));
+      expect(spoken, v.video.label).toBeLessThanOrEqual(1);
+      return spoken === 1 && shown;
+    })).map((e) => e.key);
+    // The presses and the fly, filmed from the feet, have their arms past the sides here and nothing else, never still: the floor press
+    // from its side is a test of its own below.
+    expect(heard(0.15)).toEqual(["weighted-sit-up", "decline-sit-up", "dumbbell-hip-thrust", "hip-extension", "seated-cable-row"]);
+    expect(heard(0.05)).toEqual([]);
+  }, 60_000);
+
+  // Round one's H1 and T2: one picture is not the set. Turned, the picture is lower, and the set moves them up and down in it. So the whole set
+  // is counted both ways, as the app counts it: nobody in the picture, then them still in it, told, then their set.
+  it("told to turn, the turned phone counts as many of their reps as the upright one, or more: every wide exercise, from near and far, high and low", () => {
+    let more = 0;
+    let same = 0;
+    const fewer: string[] = [];
+    for (const e of CAMERA_EXERCISES.filter((x) => setUpOf(x).wide === true)) {
+      for (const v of VIDEOS.filter((x) => of(x).includes(e))) {
+        const frames = v.video.frames.filter((_, i) => i % 3 === 0);
+        const parts = frames.flatMap((f) => f.people.slice(0, 1).flatMap((p) => [KP.left_shoulder, KP.right_shoulder, KP.left_ankle, KP.right_ankle].flatMap((i) => (p.points[i] === undefined ? [] : [{ x: p.points[i][0] * f.aspect, y: p.points[i][1] }]))));
+        const [l, r] = [Math.min(...parts.map((q) => q.x)), Math.max(...parts.map((q) => q.x))];
+        const height = (Math.min(...parts.map((q) => q.y)) + Math.max(...parts.map((q) => q.y))) / 2;
+        // Too near them, and a little further off, where only their hands or feet are cut off (the re-check's fly).
+        for (const past of [-0.13, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2]) {
+          for (const up of past < 0 ? [0, 0.1, 0.15, 0.2] : [-0.3, -0.15, 0, 0.15, 0.3]) {
+            const wide = (r - l) / (1 + 2 * past);
+            const tall = wide / 0.75;
+            const seenBy = (across: number, down: number): MovementFrame[] =>
+              frames.map((f) => ({ ...f, aspect: across / down, people: f.people.map((p) => ({ ...p, points: p.points.map(([x, y, ...rest]) => [(x * f.aspect - (l + r) / 2) / across + 0.5, (y - height - up * tall) / down + 0.5, ...rest] as (typeof p.points)[number]) })) }));
+            const upright = seenBy(wide, tall);
+            const turned = seenBy(tall, wide);
+            for (const share of [0, 0.1, 0.35, 0.6, 0.85]) {
+              const at = Math.floor(share * (frames.length - 1));
+              if (upright[at]?.people[0] === undefined || !turnedHolds(upright[at].people[0], e.needs, 0.75)) continue;
+              const counted = (set: readonly MovementFrame[]): { told: boolean; reps: number } => {
+                const still = set[at];
+                if (still === undefined) throw new Error("no picture");
+                const all = [...Array.from({ length: 70 }, () => ({ ...still, people: [] })), ...Array.from({ length: 35 }, () => still), ...set].map((f, i) => ({ ...f, t: i * 100 }));
+                const { said, views } = play(e, all);
+                return { told: said.some((x) => x.words === TURN), reps: views.at(-1)?.w.reps ?? 0 };
+              };
+              const before = counted(upright);
+              if (!before.told) continue;
+              const after = counted(turned);
+              if (after.reps > before.reps) more += 1;
+              else if (after.reps === before.reps) same += 1;
+              else fewer.push(`${e.key} ${v.video.label}, ${String(past)} past, ${String(up)} up, at ${String(share)}: ${String(before.reps)} upright, ${String(after.reps)} turned`);
+            }
+          }
+        }
+      }
+    }
+    expect(fewer).toEqual([]);
+    // It is said often enough here to mean something, and helps in many of them.
+    expect(more).toBeGreaterThan(80);
+    expect(more + same).toBeGreaterThan(200);
+  }, 120_000);
+
+  // Down on the floor before the camera has read him, as near as a burpee is cut off: turned, the phone would lose him each time he stands.
+  it("a burpee, down on the floor first: never, however near", () => {
+    const burpee = exercise("bar-facing-burpee");
+    const own = VIDEOS.filter((v) => of(v).includes(burpee));
+    expect(own).toHaveLength(4);
+    const told = own.flatMap((v) => [0.02, 0.05, 0.1, 0.15].flatMap((past) => {
+      const frames = near(v, 0.75, past);
+      const across = (f: MovementFrame): number => {
+        const xs = (f.people[0]?.points ?? []).map((p) => p[0]);
+        return Math.max(...xs) - Math.min(...xs);
+      };
+      const down = frames.filter((f) => f.people.length > 0).reduce((a, b) => (across(b) > across(a) ? b : a));
+      const still = Array.from({ length: 101 }, (_, i): MovementFrame => ({ ...down, t: i * 100, people: i < 70 ? [] : down.people }));
+      const set = looped(frames, 10_000).map((f) => ({ ...f, t: f.t + 10_100 }));
+      const { said, views } = play(burpee, [...still, ...set]);
+      return said.some((s) => s.words === TURN) || views.some(({ w }) => w.advice === TURN) ? [`${v.video.label} ${String(past)}`] : [];
+    }));
+    expect(told).toEqual([]);
+  }, 60_000);
+
+  it("a floor press his shoulders cut off at the side, as the phone's own model reads it: told once, after where the phone goes, and shown", () => {
+    const { spoken, shown, said } = turnSaid(exercise("kettlebell-floor-press"), read("cut_floor_near").filter((f) => f.people.length > 0));
+    expect({ spoken, shown }).toEqual({ spoken: 1, shown: true });
+    expect(kinds(said).filter((k) => k === "step back")).toHaveLength(1);
+    expect(clipOf({ words: TURN, times: 0 }, "", VOICE)?.id).toBe("phone_back_or_turn");
+  });
+
+  it("a hip thrust her feet under the picture: to move the phone back, and nothing of turning it", () => {
+    // Her set read through an upright phone's narrower picture, her feet still below it: cut off at the foot, and at the side too.
+    const below = read("cut_thrust_below");
+    for (const frames of [below, below.map((f) => ({ ...f, aspect: 0.75 }))]) {
+      const { spoken, shown, said } = turnSaid(exercise("dumbbell-hip-thrust"), frames);
+      expect({ spoken, shown }).toEqual({ spoken: 0, shown: false });
+      expect(said.map((s) => s.words)).toContain("Move the phone back until your whole body is in view.");
+    }
+  });
+
+  it("the wide exercises are the ones their videos say, and each stands still: its phone is what moves", () => {
+    const wide = CAMERA_EXERCISES.filter((e) => setUpOf(e).wide === true);
+    expect(wide.map((e) => e.key).sort()).toEqual(["decline-dumbbell-chest-fly", "decline-sit-up", "dumbbell-hip-thrust", "flat-bench-press-close-grip", "flat-bench-press-medium-grip", "flat-bench-press-wide-grip", "hip-extension", "kettlebell-floor-press", "seated-cable-row", "weighted-sit-up"]);
+    expect(wide.filter((e) => e.spot !== "fixed")).toEqual([]);
   });
 });
 
@@ -392,7 +551,24 @@ describe("three movements in a row that are not the exercise: how to do it, once
 });
 
 describe("the guide's own clock, answer by answer", () => {
-  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, unread: false, asked: false, others: null, quiet: true, ...over });
+  // 53q-ii.
+  it("cut off at the sides alone for 2 s, 8 s after the phone stood: the phone may be turned too, once; a turn that would not help for half a second takes it back", () => {
+    const part = { view: "part", turning: true } as const;
+    expect(run(20_000, () => part)).toEqual([["back or turn", STEP_BACK_MS]]);
+    // Not for long enough yet when the line is due: the plain one, and then the one that says more.
+    expect(run(20_000, (t) => ({ view: "part", turning: t >= STEP_BACK_MS - 1_000 }))).toEqual([["step back", STEP_BACK_MS], ["back or turn", STEP_BACK_MS - 1_000 + PART_MS]]);
+    // Told of turning, they are not told a second time to move it back, the parts then cut off elsewhere.
+    expect(run(20_000, (t) => ({ view: "part", turning: t < 12_000 }))).toEqual([["back or turn", STEP_BACK_MS]]);
+    // The phone moved, as they were told: nothing more is said of it.
+    expect(run(20_000, (t) => ({ ...part, standing: t < 9_000 || t > 11_000, ...(t > 11_000 ? { view: "all" as const, turning: false, inPosition: true } : {}) }))).toEqual([["back or turn", STEP_BACK_MS]]);
+    const guide = new SetUpGuide({ place: false, howTo: false }, false);
+    const shown: (string | null)[] = [];
+    for (let t = 0; t <= 14_000; t += 100) shown.push(guide.next(seen(t, { view: "part", turning: t < 10_000 || (t >= 10_200 && t < 12_000) })).advice);
+    expect([...new Set(shown)]).toEqual([null, "back or turn", "step back"]);
+    expect(shown.lastIndexOf("back or turn") * 100).toBe(12_000 + OVER_MS - 200);
+  });
+
+  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", turning: false, inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, unread: false, asked: false, others: null, quiet: true, ...over });
   const run = (ms: number, at: (t: number) => Partial<GuideSeen>, owed = { place: false, howTo: false }, timed = false): [string, number][] => {
     const guide = new SetUpGuide(owed, timed);
     const out: [string, number][] = [];
@@ -525,7 +701,7 @@ describe("the guide's own clock, answer by answer", () => {
 describe("what is said, and shown", () => {
   it("who can step back is decided for each exercise, by name: a new one fails here until somebody has asked whether a person with it in their hands, on their back or under it can walk backwards", () => {
     expect(CAMERA_EXERCISES.filter((e) => e.spot === "free").map((e) => e.key).sort()).toEqual([
-      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-power-clean", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
+      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-power-clean", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press", "dumbbell-squat-snatch",
       "goblet", "kettlebell-deadlift", "kettlebell-forward-lunge", "kettlebell-front-squat", "kettlebell-overhead-press", "kettlebell-push-press",
       "kettlebell-snatch", "kettlebell-thruster", "lunge", "one-handed-kettlebell-swing", "overhead-triceps-extension", "plate-front-raise",
       "plate-goblet-squat", "plate-lunge", "plate-overhead-press", "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat",
@@ -545,7 +721,7 @@ describe("what is said, and shown", () => {
     const lines = (["place", "step back", "start position", "no reps"] as const).flatMap((line) =>
       (["whole", "upper"] as const).flatMap((needs) =>
         (["free", "fixed"] as const).flatMap((spot) =>
-          ([undefined, "side on", "near hand", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
+          ([undefined, "side on", "near hand", "near hand, dumbbell", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
         ),
       ),
     );
@@ -557,9 +733,9 @@ describe("what is said, and shown", () => {
 
   it("no line says a phone matches a picture, or that the angle is wrong (Kd, 2026-12-17)", () => {
     const words = VOICE.lines.filter((l) => /^(place_phone|step_back|phone_back|start_position|no_reps)/.test(l.id)).flatMap((l) => l.wordings);
-    expect(words.length).toBe(28);
+    expect(words.length).toBe(32);
     for (const w of [...words, NO_REPS_WORDS]) expect(w).not.toMatch(/phone matches|match(es)? the picture|wrong/i);
-    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.endsWith("near hand") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.includes("near hand") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
   });
 
   // 54t-i's round one (H1, H2): with no picture of its own, an exercise counted only side on is told so ("facing you" was false: a
@@ -590,10 +766,32 @@ describe("what is said, and shown", () => {
     // Only these say it yet: every other exercise keeps what it said.
     expect(CAMERA_EXERCISES.filter((e) => e.side !== undefined).map((e) => [e.key, e.side])).toEqual([
       ["incline-dumbbell-chest-fly", "in front"],
+      ["bent-over-barbell-row", "side on"],
+      ["one-arm-kettlebell-row", "near hand"],
+      ["seated-cable-row", "side on"],
+      ["plate-loaded-low-row", "side on"],
       ["two-handed-kettlebell-swing", "side on"],
       ["one-handed-kettlebell-swing", "near hand"],
       ["kettlebell-snatch", "near hand"],
+      ["dumbbell-squat-snatch", "near hand, dumbbell"],
+      ["bar-facing-burpee", "side on"],
     ]);
+  });
+
+  // 54t-iii: the same for one dumbbell, in its own words: two of Kd's five dumbbell squat snatchers hold it in the far hand, and the camera
+  // counts nothing of theirs.
+  it("one dumbbell snatched: told to hold the dumbbell, never a bell, in the hand nearer the phone, first and when no rep has counted", () => {
+    const e = CAMERA_EXERCISES.find((x) => x.key === "dumbbell-squat-snatch");
+    if (e?.side === undefined) throw new Error("the dumbbell squat snatch says no side");
+    const place = { needs: e.needs, spot: e.spot, side: e.side };
+    expect([guideWhen("place", place, false), guideWhen("place", place, true), guideWhen("no reps", place, false), guideWhen("no reps", place, true)]).toEqual([
+      "place the phone near hand, dumbbell",
+      "place the phone",
+      "place the phone near hand, dumbbell",
+      "no reps",
+    ]);
+    expect(adviceWords("no reps", place, false)).toBe("Stand side on to your phone, the dumbbell in the hand nearer it.");
+    expect(VOICE.lines.filter((l) => l.when === "place the phone near hand, dumbbell").flatMap((l) => l.wordings).filter((w) => /bell in the hand/.test(w) && !/dumbbell in the hand/.test(w))).toEqual([]);
   });
 
   // 54n-ii: the incline fly's own picture shows the man from behind the bench, where the camera sees nobody: told "like the picture",

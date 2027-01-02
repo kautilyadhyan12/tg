@@ -13,6 +13,7 @@ import { VisionProviderError, type VisionProvider, type VisionResult } from "../
 import { labelMore, servingOf, type FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { MEAL_PHOTO, MEAL_PHOTO_BYTES } from "./fixtures/mealPhoto.js";
 import { ageFirst, setAge } from "./setAge.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 // Sentry is only ever called, never reached: a test that sets SENTRY_DSN reads what the app
 // handed it. What the real SDK would send is test/sentry.test.ts's.
@@ -45,7 +46,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
   const sql=postgres(url??"",{prepare:false,max:5});const redis=createMemoryRedis();const vision=fakeVision();let app:App|undefined;let ringApp:App|undefined;let cookieA="",cookieB="",userA="";
   const api=():App=>{if(app===undefined)throw new Error("beforeAll did not run");return app;};
   const inject=(method:"GET"|"POST"|"PUT"|"PATCH"|"DELETE",path:string,access:string,body?:unknown)=>api().inject({method,url:path,cookies:access===""?{}:{accessToken:access},headers:body===undefined?{}:{"content-type":"application/json"},...(body===undefined?{}:{payload:JSON.stringify(body)})});
-  async function session(email:string){const reg=await inject("POST","/v1/auth/register","",{email,password:PASSWORD,displayName:"P26a Fixture"});if(reg.statusCode!==201)throw new Error(reg.body);const userId=reg.json<{userId:string}>().userId;const login=await inject("POST","/v1/auth/login","",{email,password:PASSWORD});return{userId,access:login.cookies.find((c)=>c.name==="accessToken")?.value??""};}
+  async function session(email:string){const reg=await inject("POST","/v1/auth/register","",{email,password:PASSWORD,displayName:"P26a Fixture"});if(reg.statusCode!==201)throw new Error(reg.body);const userId=reg.json<{userId:string}>().userId;const login=await inject("POST","/v1/auth/login","",{email,password:PASSWORD});await allowAiPhotosByEmail(sql,email);return{userId,access:login.cookies.find((c)=>c.name==="accessToken")?.value??""};}
   beforeAll(async()=>{await sql`DELETE FROM subscriptions WHERE owner_type='user' AND owner_id IN (SELECT id FROM users WHERE email LIKE 'p26a-%@example.com')`;await sql`DELETE FROM meal_logs WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'p26a-%@example.com')`;await sql`DELETE FROM body_measurements WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'p26a-%@example.com')`;await sql`DELETE FROM user_dishware WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'p26a-%@example.com')`;await sql`DELETE FROM api_cost_events WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'p26a-%@example.com')`;await sql`DELETE FROM users WHERE email LIKE 'p26a-%@example.com'`;app=await buildApp(loadConfig(env),{redis,nutrition:{visionProvider:vision,foodSearchProvider:noExternal}});const a=await session("p26a-alice@example.com");userA=a.userId;cookieA=a.access;const b=await session("p26a-bob@example.com");cookieB=b.access;
     // A free account scans three times a month (rulings/2026-10-31-33b-iii-c.md) and these two scan all through the file, so both are on the $10 plan; the free limit has its own test below.
     for(const id of [a.userId,b.userId])await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) SELECT 'user', ${id}, id, 'active', 'pilot' FROM plans WHERE code='pro_us_m'`;},60_000);
@@ -86,7 +87,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     const offVision=fakeVision();offVision.queue.push({...goodEvidence,meal_name:"Test dish plate",items:[seen({name:"Test Dish",canonical_hint:"test dish",count:1})]});
     const app3=await buildApp(loadConfig(env),{redis:createMemoryRedis(),nutrition:{visionProvider:offVision,foodSearchProvider:{search:()=>Promise.resolve([offFood])}}});
     try{
-      const login=async(email:string)=>{await app3.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD,displayName:"P26a OFF"})});const l=await app3.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD})});return l.cookies.find((c)=>c.name==="accessToken")?.value??"";};
+      const login=async(email:string)=>{await app3.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD,displayName:"P26a OFF"})});const l=await app3.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD})});await allowAiPhotosByEmail(sql,email);return l.cookies.find((c)=>c.name==="accessToken")?.value??"";};
       const access=await login("p26a-off@example.com");
       const call=(url:string,body:unknown)=>app3.inject({method:"POST",url,headers:{"content-type":"application/json"},cookies:{accessToken:access},payload:JSON.stringify(body)});
       const scan=await call("/v1/nutrition/analyze-photo",{imageBase64:jpeg,mimeType:"image/jpeg"});
@@ -119,6 +120,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     try{
       await app4.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-off2@example.com",password:PASSWORD,displayName:"P26a OFF2"})});
       const l=await app4.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-off2@example.com",password:PASSWORD})});
+      await allowAiPhotosByEmail(sql, "p26a-off2@example.com");
       const access=l.cookies.find((c)=>c.name==="accessToken")?.value??"";
       const searched=await app4.inject({method:"GET",url:"/v1/nutrition/foods?q=moong%20dal",cookies:{accessToken:access}});
       expect(searched.statusCode).toBe(200);
@@ -153,6 +155,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       const email="p26a-counted@example.com";
       await a.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD,displayName:"P26a Counted"})});
       const login=await a.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD})});
+      await allowAiPhotosByEmail(sql, email);
       const access=login.cookies.find((c)=>c.name==="accessToken")?.value??"";
       const call=(url:string,body:unknown)=>a.inject({method:"POST",url,cookies:{accessToken:access},headers:{"content-type":"application/json"},payload:JSON.stringify(body)});
       const scan=await call("/v1/nutrition/analyze-photo",{imageBase64:jpeg,mimeType:"image/jpeg"});
@@ -190,6 +193,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       const email="p26a-packaged@example.com";
       await a.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD,displayName:"P26a Packaged"})});
       const login=await a.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD})});
+      await allowAiPhotosByEmail(sql, email);
       const access=login.cookies.find((c)=>c.name==="accessToken")?.value??"";
       const scan=await a.inject({method:"POST",url:"/v1/nutrition/analyze-photo",cookies:{accessToken:access},headers:{"content-type":"application/json"},payload:JSON.stringify({imageBase64:jpeg,mimeType:"image/jpeg"})});
       expect(scan.statusCode,scan.body).toBe(200);
@@ -236,6 +240,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     try{
       await app5.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-off3@example.com",password:PASSWORD,displayName:"P26a OFF3"})});
       const l=await app5.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-off3@example.com",password:PASSWORD})});
+      await allowAiPhotosByEmail(sql, "p26a-off3@example.com");
       const access=l.cookies.find((c)=>c.name==="accessToken")?.value??"";
       await app5.inject({method:"GET",url:"/v1/nutrition/foods?q=banana%20chips",cookies:{accessToken:access}});
       const created=await app5.inject({method:"POST",url:"/v1/nutrition/meals",headers:{"content-type":"application/json"},cookies:{accessToken:access},payload:JSON.stringify({mealName:"Chips",takenAt:new Date().toISOString(),items:[{canonical:"off_banana_chips",grams:100}]})});
@@ -272,7 +277,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
   // Card 5c — meal composition. These run on FRESH app instances (own
   // in-memory rate limiter + redis, the OFF-test precedent above) so they cost
   // nothing against the shared per-IP auth budget (DECISIONS 2026-07-11 GAP-4).
-  async function freshApp(email:string){const a=await buildApp(loadConfig(env),{redis:createMemoryRedis(),nutrition:{visionProvider:fakeVision(),foodSearchProvider:noExternal}});await a.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD,displayName:"P26a Comp"})});const l=await a.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD})});const access=l.cookies.find((c)=>c.name==="accessToken")?.value??"";const call=(method:"GET"|"POST"|"PATCH"|"DELETE",url:string,body?:unknown)=>a.inject({method,url,cookies:{accessToken:access},headers:body===undefined?{}:{"content-type":"application/json"},...(body===undefined?{}:{payload:JSON.stringify(body)})});return{app:a,call};}
+  async function freshApp(email:string){const a=await buildApp(loadConfig(env),{redis:createMemoryRedis(),nutrition:{visionProvider:fakeVision(),foodSearchProvider:noExternal}});await a.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD,displayName:"P26a Comp"})});const l=await a.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email,password:PASSWORD})});await allowAiPhotosByEmail(sql,email);const access=l.cookies.find((c)=>c.name==="accessToken")?.value??"";const call=(method:"GET"|"POST"|"PATCH"|"DELETE",url:string,body?:unknown)=>a.inject({method,url,cookies:{accessToken:access},headers:body===undefined?{}:{"content-type":"application/json"},...(body===undefined?{}:{payload:JSON.stringify(body)})});return{app:a,call};}
 
   // A photo CONFIRM may carry EXTRA items the user added by search beyond the
   // scan draft (the oats-with-milk case). The extra resolves via findFood at
@@ -346,6 +351,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     try{
       await app6.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-flap@example.com",password:PASSWORD,displayName:"P26a Flap"})});
       const l=await app6.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-flap@example.com",password:PASSWORD})});
+      await allowAiPhotosByEmail(sql, "p26a-flap@example.com");
       const access=l.cookies.find((c)=>c.name==="accessToken")?.value??"";
       const c=(url:string,body:unknown)=>app6.inject({method:"POST",url,headers:{"content-type":"application/json"},cookies:{accessToken:access},payload:JSON.stringify(body)});
       const scan=await c("/v1/nutrition/analyze-photo",{imageBase64:jpeg,mimeType:"image/jpeg"});
@@ -371,6 +377,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     try{
       await app7.inject({method:"POST",url:"/v1/auth/register",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-dayold@example.com",password:PASSWORD,displayName:"P26a Day"})});
       const l=await app7.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-dayold@example.com",password:PASSWORD})});
+      await allowAiPhotosByEmail(sql, "p26a-dayold@example.com");
       const access=l.cookies.find((c)=>c.name==="accessToken")?.value??"";
       const c=(url:string,body:unknown)=>app7.inject({method:"POST",url,headers:{"content-type":"application/json"},cookies:{accessToken:access},payload:JSON.stringify(body)});
       const madeUp=(()=>{const bytes=Buffer.alloc(1200,1);bytes[0]=0xff;bytes[1]=0xd8;bytes[2]=0xff;return bytes.toString("base64");})();
@@ -449,7 +456,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     }finally{await a.close();}
   },30_000);
 
-  it("Redis down: meal_scan fails CLOSED with 503 and the provider is never called (quotas.py doctrine)",async()=>{const downRedis=createMemoryRedis();const vision2=fakeVision();const app2=await buildApp(loadConfig(env),{redis:downRedis,nutrition:{visionProvider:vision2,foodSearchProvider:noExternal}});try{const login=await app2.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-alice@example.com",password:PASSWORD})});const access=login.cookies.find((c)=>c.name==="accessToken")?.value??"";downRedis.down=true;const res=await app2.inject({method:"POST",url:"/v1/nutrition/analyze-photo",headers:{"content-type":"application/json"},cookies:{accessToken:access},payload:JSON.stringify({imageBase64:jpeg,mimeType:"image/jpeg"})});expect(res.statusCode).toBe(503);expect(vision2.calls).toBe(0);}finally{await app2.close();}},30_000);
+  it("Redis down: meal_scan fails CLOSED with 503 and the provider is never called (quotas.py doctrine)",async()=>{const downRedis=createMemoryRedis();const vision2=fakeVision();const app2=await buildApp(loadConfig(env),{redis:downRedis,nutrition:{visionProvider:vision2,foodSearchProvider:noExternal}});try{const login=await app2.inject({method:"POST",url:"/v1/auth/login",headers:{"content-type":"application/json"},payload:JSON.stringify({email:"p26a-alice@example.com",password:PASSWORD})});await allowAiPhotosByEmail(sql,"p26a-alice@example.com");const access=login.cookies.find((c)=>c.name==="accessToken")?.value??"";downRedis.down=true;const res=await app2.inject({method:"POST",url:"/v1/nutrition/analyze-photo",headers:{"content-type":"application/json"},cookies:{accessToken:access},payload:JSON.stringify({imageBase64:jpeg,mimeType:"image/jpeg"})});expect(res.statusCode).toBe(503);expect(vision2.calls).toBe(0);}finally{await app2.close();}},30_000);
 
   it("cross-user: B cannot DELETE A's meal, confirm a foreign scanToken, or spend a foreign retake token (T3 R9 gap)",async()=>{
     // Fresh scanner C so this test never leans on A's quota budget.
@@ -715,7 +722,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     ringApp=await buildApp(loadConfig(env),{redis:createMemoryRedis(),nutrition:{visionProvider:fakeVision(),foodSearchProvider:noExternal}});
     const ring=ringApp;
     const call=(method:"GET"|"POST"|"PUT"|"PATCH",path:string,access:string,body?:unknown)=>ring.inject({method,url:path,cookies:access===""?{}:{accessToken:access},headers:body===undefined?{}:{"content-type":"application/json"},...(body===undefined?{}:{payload:JSON.stringify(body)})});
-    const person=async(email:string)=>{const reg=await call("POST","/v1/auth/register","",{email,password:PASSWORD,displayName:"P26a Own"});if(reg.statusCode!==201)throw new Error(reg.body);const login=await call("POST","/v1/auth/login","",{email,password:PASSWORD});return{userId:reg.json<{userId:string}>().userId,access:login.cookies.find((c)=>c.name==="accessToken")?.value??""};};
+    const person=async(email:string)=>{const reg=await call("POST","/v1/auth/register","",{email,password:PASSWORD,displayName:"P26a Own"});if(reg.statusCode!==201)throw new Error(reg.body);const login=await call("POST","/v1/auth/login","",{email,password:PASSWORD});await allowAiPhotosByEmail(sql,email);return{userId:reg.json<{userId:string}>().userId,access:login.cookies.find((c)=>c.name==="accessToken")?.value??""};};
     const t=await person("p26a-own@example.com");
     // One's own numbers are KWAZO Pro's (21e-iii).
     await givePro(sql,t.userId);
@@ -857,6 +864,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       if(reg.statusCode!==201)throw new Error(reg.body);
       const userId=reg.json<{userId:string}>().userId;
       const access=(await post("/v1/auth/login",{email:personEmail,password:PASSWORD})).cookies.find((c)=>c.name==="accessToken")?.value??"";
+      await allowAiPhotosByEmail(sql, personEmail);
       return{
         userId,
         scan:(retakeToken?:string)=>post("/v1/nutrition/analyze-photo",{imageBase64:jpeg,mimeType:"image/jpeg",...(retakeToken===undefined?{}:{retakeToken})},access),

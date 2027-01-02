@@ -6,6 +6,7 @@ import {
   PERSON_PICTURE_WORDS,
   gymPostReactionResponseSchema,
   leaderboardProfileResponseSchema,
+  personTrainingPath,
   personGymPostsResponseSchema,
   type GymClockFormat,
   type GymMemberPosting,
@@ -28,12 +29,13 @@ import { countAfter } from "./commentsView";
 import { CommentsBox, useKeptComments, type KeptCommentsHook } from "./Comments";
 import { hasKeptWords } from "./commentsView";
 import { photoFiles, type PhotoFiles } from "./photoFiles";
-import { MyPictureBox } from "./MyPictureBox";
-import { useMyPicture } from "./myPicture";
+import { EditProfile } from "./EditProfile";
+import { FaceLarge } from "./FaceLarge";
 import { PersonCircle } from "./PersonCircle";
 import { askPicturesAgain } from "./personPictures";
 import { PhotoReport } from "./PhotoReport";
-import { PicturesAt, usePersonPicture } from "./usePersonPicture";
+import { PicturesAt, usePersonPicture, usePersonPictureFile } from "./usePersonPicture";
+import { TrainingPart, useTraining } from "./ProfileTraining";
 import { asFeed, countStats, noPostsLine, personPlacesPath, personPostsPath, placesLine, postsStat, type ProfilePerson, type ProfileStat } from "./personView";
 import { AskSheet, BlockedSheet, PhotoViewer, PostCard, phoneZone, type Asking } from "./PostCard";
 import { couldNotRead, missingThing, photoPath, postedText, reactionPath, withPage, withPost, withReaction, withoutAuthor, withoutPost } from "./updatesView";
@@ -42,7 +44,7 @@ export type { ProfilePerson } from "./personView";
 
 // A person's page, for another member of their gym (spec Part 3 §15.5, §15.2; 44d, Kd's drawing): their circle with their own
 // photo or their letters, plain counts beside it, their name and their places in a sentence, then their posts as Updates
-// draws them. The person's own page has the one button to add or change their photo. The server sends a hidden person's places to
+// draws them. The person's own page has Edit profile, for their photo and name (38b). The server sends a hidden person's places to
 // nobody and a blocked or departed person's posts to nobody; the page draws only what was answered about this person.
 // Read when it opens and when the app comes back.
 
@@ -122,12 +124,19 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
   const { session, state } = useSession();
   const isMe = state.kind === "in" && state.user.id === person.userId;
   const picture = usePersonPicture(person.userId);
-  const mine = useMyPicture(isMe);
+  // Their photo, the whole screen, by a press on their circle; letters open nothing.
+  const faceFile = usePersonPictureFile(person.userId);
+  const [faceLarge, setFaceLarge] = useState(false);
+  // A file the phone cannot draw leaves the letters in the circle, and is then no button.
+  const [faceBroken, setFaceBroken] = useState<string | null>(null);
   const [photoBox, setPhotoBox] = useState(false);
   const [photoAsk, setPhotoAsk] = useState(false);
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
   const { files, keptComments } = shared;
   const [places, setPlaces] = useState<Places>({ kind: "loading" });
+  // Their training (38b): the server sends it only where it may, so a hidden person's draws nothing.
+  const training = useTraining(personTrainingPath(place.id, person.userId));
+  const trainingAgain = training.again;
   const [posts, setPosts] = useState<Posts>({ kind: "loading" });
   const [more, setMore] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const reacting = useBusyIds();
@@ -285,14 +294,20 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
       askPicturesAgain(place.id);
       setPosts((p) => (p.kind === "ok" ? afterBlock(p, authorId, person.userId) : p));
       void loadPosts(true);
+      // Blocked, their training is shown to this reader no longer.
+      if (authorId === person.userId) trainingAgain();
     },
-    [changed, loadPosts, person.userId, place.id],
+    [changed, loadPosts, person.userId, place.id, trainingAgain],
   );
 
   const feed = posts.kind === "ok" ? posts.feed : null;
   const commentsPost = commentsOn === null || feed === null ? null : (feed.posts.find((p) => p.id === commentsOn) ?? null);
   const stats: ProfileStat[] = [postsStat(posts.kind === "ok" ? posts.total : null, posts.kind === "failed"), ...(places.kind === "ok" ? countStats(places.boards) : [])];
   const ranked = places.kind === "ok" ? placesLine(places.boards, period) : null;
+  // Posts alone is not a row of numbers (Kd, 2026-12-26): the name sits beside the face and the count beside the Posts heading.
+  // While the places are still coming, or could not be read, the row keeps its room, so nothing jumps when they arrive.
+  const alone = stats.length === 1 && (places.kind === "none" || places.kind === "ok");
+  const postsCount = alone ? (stats[0]?.number ?? null) : null;
   const blocked = posts.kind === "ok" && posts.blocked;
   const empty = posts.kind === "ok" && posts.feed.posts.length === 0 ? noPostsLine(person.name, posts.blocked) : null;
   const now = new Date();
@@ -318,22 +333,45 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           <View>
             <View style={styles.head}>
               <View style={styles.faceRow}>
-                <PersonCircle person={person} size={92} tone="face" />
-                <View testID="person-stats" accessibilityLabel={`${person.name} in numbers`} style={styles.stats}>
-                  {stats.map((stat) => (
-                    <View key={stat.key} testID={`stat-${stat.key}`} style={styles.stat}>
-                      <Shown kind="h3" width={32} style={styles.number} value={stat.number} failed={stat.failed ?? false} />
-                      <Txt colour="text" style={styles.counted}>
-                        {stat.label}
-                      </Txt>
-                    </View>
-                  ))}
-                </View>
+                {faceFile === null || faceFile === faceBroken ? (
+                  <PersonCircle person={person} size={92} tone="face" />
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={isMe ? "See your photo" : `See ${person.name}'s photo`}
+                    onPress={() => {
+                      setFaceLarge(true);
+                    }}
+                  >
+                    <PersonCircle person={person} size={92} tone="face" />
+                  </Pressable>
+                )}
+                {alone ? (
+                  <View style={styles.grow}>
+                    <Txt kind="h2">{person.name}</Txt>
+                    <Txt kind="small">{`Member at ${place.name}`}</Txt>
+                  </View>
+                ) : (
+                  <View testID="person-stats" accessibilityLabel={`${person.name} in numbers`} style={styles.stats}>
+                    {stats.map((stat) => (
+                      <View key={stat.key} testID={`stat-${stat.key}`} style={styles.stat}>
+                        <Shown kind="h3" width={32} style={styles.number} value={stat.number} failed={stat.failed ?? false} />
+                        <Txt colour="text" style={styles.counted}>
+                          {stat.label}
+                        </Txt>
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
-              <Txt kind="h2" style={styles.name}>
-                {person.name}
-              </Txt>
-              <Txt kind="small">{`Member at ${place.name}`}</Txt>
+              {alone ? null : (
+                <>
+                  <Txt kind="h2" style={styles.name}>
+                    {person.name}
+                  </Txt>
+                  <Txt kind="small">{`Member at ${place.name}`}</Txt>
+                </>
+              )}
               {ranked === null ? null : (
                 <Txt kind="small" style={styles.ranked}>
                   {ranked}
@@ -360,9 +398,9 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
                   {PERSON_PICTURE_WORDS.hidden[picture.hidden](place.name)}
                 </Txt>
               )}
-              {!isMe || mine === null || (!mine.mayAdd && mine.pictureId === null) ? null : (
+              {!isMe ? null : (
                 <Button
-                  label={mine.pictureId === null ? "Add a photo" : "Change photo"}
+                  label="Edit profile"
                   kind="plain"
                   small
                   wide
@@ -372,11 +410,17 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
                   }}
                 />
               )}
+              <TrainingPart read={training.read} again={training.again} name={isMe ? null : person.name} />
             </View>
             <View style={styles.line} />
-            <Txt kind="eyebrow" style={styles.postsHead}>
-              Posts
-            </Txt>
+            <View style={styles.postsHead}>
+              <Txt kind="eyebrow">Posts</Txt>
+              {postsCount === null ? null : (
+                <View testID="posts-count" accessible accessibilityLabel={`${postsCount} ${postsCount === "1" ? "post" : "posts"}`}>
+                  <Txt kind="small">{postsCount}</Txt>
+                </View>
+              )}
+            </View>
             <View style={styles.top}>
               {posts.kind === "loading" ? <Txt kind="small">Loading…</Txt> : null}
               {posts.kind === "failed" ? (
@@ -473,9 +517,16 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           </Pressable>
         )}
       </View>
-      <MyPictureBox
+      <FaceLarge
+        uri={faceFile}
+        open={faceLarge}
+        onBroken={setFaceBroken}
+        onClose={() => {
+          setFaceLarge(false);
+        }}
+      />
+      <EditProfile
         open={photoBox}
-        has={mine !== null && mine.pictureId !== null}
         onClose={() => {
           setPhotoBox(false);
         }}
@@ -541,6 +592,7 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           changed();
           askPicturesAgain(place.id);
           void loadPosts(true);
+          trainingAgain();
         }}
       />
       <PhotoViewer
@@ -574,7 +626,7 @@ const styles = StyleSheet.create({
   semibold: { fontFamily: fonts.semibold },
   photoButton: { marginTop: 14 },
   line: { height: 1, backgroundColor: colours.line, marginTop: 18 },
-  postsHead: { paddingHorizontal: sizes.edge, paddingTop: 12 },
+  postsHead: { paddingHorizontal: sizes.edge, paddingTop: 12, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   top: { paddingHorizontal: sizes.edge },
   box: { paddingTop: 12, gap: 12 },
   card: { paddingHorizontal: sizes.edge },

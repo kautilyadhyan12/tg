@@ -1,20 +1,25 @@
 import { Link, useParams } from 'react-router-dom';
-import { Building2, ChevronRight, LogOut, UserRound, UsersRound } from 'lucide-react';
+import { Building2, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { PAGE_ICONS } from '../../components/console/consoleIcons';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useConsoleSignOut } from './consoleSignOut';
-import { MENU_GROUPS, consoleMenu, menuGroups } from './consoleMenu';
+import { MENU_GROUPS, consoleMenu, menuGroups, partClass } from './consoleMenu';
 import { roleLabel, viewerPrivileges } from './consoleView';
 import { initialsOf } from './memberListPeople';
 import { useAttention } from './useAttention';
 import MenuCount from '../../components/console/MenuCount';
 import SetupTag from '../../components/console/SetupTag';
+import { avatarClass } from './personTone';
+import LookChoice from '../../components/console/LookChoice';
+import { SwitchPersonButton } from '../../components/console/SwitchPerson';
 
 function Row({ to, icon: Icon, label, count, setup = false }) {
   return (
     <Link to={to} className="c-more-row">
-      <Icon size={20} className="c-t2" />
+      <span className="c-part-ic" aria-hidden="true">
+        <Icon size={18} />
+      </span>
       <span className="c-s15 c-w5" style={{ flexGrow: 1, minWidth: 0 }}>
         {label}
       </span>
@@ -24,7 +29,7 @@ function Row({ to, icon: Icon, label, count, setup = false }) {
   );
 }
 
-/** The pages under More in the menu's groups, with Your organisations and Your account at
+/** The pages under More in the menu's groups, with Your businesses and Your account at
  *  the end of Manage, which is drawn for them even when it holds no page of the gym's. */
 function moreGroups(menu, orgSlug) {
   const groups = menuGroups(menu.more).map((g) => ({ ...g, rows: g.pages.map((p) => ({ key: p.key, to: p.to, icon: PAGE_ICONS[p.key], label: p.label })) }));
@@ -35,7 +40,7 @@ function moreGroups(menu, orgSlug) {
     groups.push(manage);
   }
   manage.rows.push(
-    { key: 'orgs', to: '/console', icon: Building2, label: 'Your organisations' },
+    { key: 'orgs', to: '/console', icon: Building2, label: 'Your businesses' },
     { key: 'account', to: `/console/${orgSlug}/account`, icon: UserRound, label: 'Your account' },
   );
   return groups;
@@ -62,7 +67,7 @@ export default function More() {
 
       {name ? (
         <div data-testid="console-more-me" className="c-card c-more-me">
-          <span className="c-avatar" aria-hidden="true">
+          <span className={avatarClass(name)} aria-hidden="true">
             {initialsOf(name)}
           </span>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
@@ -74,7 +79,7 @@ export default function More() {
 
       <nav aria-label="More" data-testid="console-more" className="c-more-groups">
         {moreGroups(menu, orgSlug).map((group) => (
-          <section key={group.key} aria-labelledby={`more-grp-${group.key}`} className="c-more-group">
+          <section key={group.key} aria-labelledby={`more-grp-${group.key}`} className={`c-more-group ${partClass(group.key)}`}>
             <h2 id={`more-grp-${group.key}`} className="c-more-grp">
               {group.label}
             </h2>
@@ -88,15 +93,12 @@ export default function More() {
       </nav>
 
       <div data-testid="console-more-you" className="c-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {/* Signs out of this device only, and the sign-in page opens for the next person (Kd, 2026-12-04). */}
-        <button type="button" onClick={switchPerson} disabled={signingOut} className="c-btn c-btn-s c-btn-lg" data-testid="switch-person">
-          <UsersRound size={18} />
-          Switch person
-        </button>
+        <SwitchPersonButton className="c-btn c-btn-s c-btn-lg" onSwitch={switchPerson} busy={signingOut} />
         <button type="button" onClick={signOut} disabled={signingOut} className="c-btn c-btn-s c-btn-lg">
           <LogOut size={18} />
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
+        <LookChoice />
       </div>
     </div>
   );

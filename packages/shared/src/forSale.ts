@@ -121,7 +121,7 @@ export const forSaleLineSchema = forSaleItemSchema
     /** Why the code typed takes nothing off this line, where it takes something off another (18k-v); null otherwise. */
     promoWords: z.string().min(1).max(200).nullable().default(null),
     /** Apple's rule keeps it out of the iPhone app (41l-ii, `iphoneSales.ts`): it can book an online class on the
-     *  business's timetable, at a business outside the United States. Sent only to a phone that asks (`iphone`), so a
+     *  business's timetable. Sent only to a phone that asks (`iphone`), so a
      *  phone built before it reads the list as it did. */
     notOnIphone: z.literal(true).optional(),
   })

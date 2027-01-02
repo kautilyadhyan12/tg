@@ -17,8 +17,10 @@ import {
   percentToBp,
   priceToMinor,
   promoCodeFrom,
+  currencyName,
 } from '@app/shared';
 import { billDays } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
 // DISCOUNTS AND PROMO CODES (spec Part 3 §14.3; ROADMAP 18b-ii-a and 18b-ii-b): on the Sell
 // page, its membership box and a person's Add membership. Every sentence about a discount
@@ -54,7 +56,7 @@ export function discountInOldMoney(discount, currency) {
 
 /** What to do about one, said on its row. */
 export function oldMoneyLine(discount, currency) {
-  return `This amount is in ${discount.currency}. Press Edit and save it again to use it in ${currency}.`;
+  return `This amount is in ${currencyName(discount.currency)}. Press Edit and save it again to use it in ${currencyName(currency)}.`;
 }
 
 /** The same, said on the sale form, which leaves such a discount out of its list; null
@@ -66,8 +68,8 @@ export function oldMoneySaleLine(page, use = 'product') {
   const old = offeredDiscounts(page).filter((d) => forThis(d) && discountInOldMoney(d, page.currency) && discountStatus(terms(d), page.today) === 'active');
   if (old.length === 0) return null;
   const names = old.length === 1 ? old[0].name : old.length === 2 ? `${old[0].name} and ${old[1].name}` : `${old[0].name} and ${String(old.length - 1)} more`;
-  return `${names} cannot be used until ${old.length === 1 ? 'its amount is' : 'their amounts are'} saved again in ${page.currency}. ${
-    page.canManage === false ? 'The owner, or staff who can change membership types and prices, can save it again under Discounts.' : `Open ${old.length === 1 ? 'it' : 'them'} under Discounts and press Change.`
+  return `${names} cannot be used until ${old.length === 1 ? 'its amount is' : 'their amounts are'} saved again in ${currencyName(page.currency)}. ${
+    page.canManage === false ? 'The owner, or staff who can change membership types and prices, can save it again under Discounts.' : `Open ${old.length === 1 ? 'it' : 'them'} under Discounts and press Edit.`
   }`;
 }
 
@@ -159,8 +161,8 @@ export function discountRow(discount, products, types = []) {
     discount.forMemberships ? discountMembershipsWords(discount, types) : null,
     discountDatesWords(discount),
     discountUsesWords(discount),
-    (discount.keptUses ?? 0) > 0 ? `${String(discount.keptUses)} kept for ${discount.keptUses === 1 ? 'a member' : 'members'} paying in the app` : null,
-    discount.oncePerMember === true ? 'One use per member' : null,
+    (discount.keptUses ?? 0) > 0 ? `${String(discount.keptUses)} kept for ${discount.keptUses === 1 ? say('a member') : say('members')} paying in the app` : null,
+    discount.oncePerMember === true ? say('One use per member') : null,
     discount.inApp === true ? 'Can be used in the app' : null,
   ]
     .filter((x) => x !== null)

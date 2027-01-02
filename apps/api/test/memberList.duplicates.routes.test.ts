@@ -448,7 +448,7 @@ d("member list: possible duplicates (real Postgres)", () => {
       const merged = await post(`${listUrl(gym)}/entries/${gone}/merge`, { keepEntryId: keep }, owner.cookies);
       expect(merged.statusCode, merged.body).toBe(200);
       expect((await recordsIn(gym)).sort()).toEqual([keep, other].sort());
-      // The kept record keeps its own name, email and phone (RULINGS 2026-09-23); the
+      // The kept profile keeps its own name, email and phone (RULINGS 2026-09-23); the
       // remembered pair went with the record.
       const kept = await sql<{ email: string | null; phone_e164: string | null; full_name: string }[]>`
         SELECT email::text AS email, phone_e164, full_name FROM gym_member_list_entries WHERE id = ${keep}`;

@@ -4,12 +4,16 @@ import { Check, EyeOff, Flag, Trash2, UserCheck, UserX } from 'lucide-react';
 import { askedPhotosService, personPhotoUrl, staffPicturesService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
+import { rowsShown } from '../../components/console/rowsShown';
+import ViewAll from '../../components/console/ViewAll';
 import { LOOK_FIRST, allowedPhotoNote, askedPhotoHidden, changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
-import { postedText, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
+import { reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import CoveredPhoto from './CoveredPhoto';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
+import { avatarClass } from './personTone';
 
 // PEOPLE'S OWN PHOTOS IN THE CONSOLE (ROADMAP Stage 5 item 44d): the reported ones on Updates, under the reported
 // comments, and one person's in the box of their posts. `posts.manage`'s; the server refuses anyone else whatever
@@ -20,10 +24,10 @@ const REPORTED_FIRST = 3;
 /** A person's photo, or their initials once it cannot be shown. */
 export function PersonPhoto({ gymId, pictureId, name, initials, size }) {
   const [gone, setGone] = useState(false);
-  const box = { width: size, height: size, fontSize: Math.round(size * 0.34) };
+  const box = { width: size, height: size, borderRadius: Math.round(size * 0.34), fontSize: Math.max(14, Math.round(size * 0.34)) };
   if (gone || pictureId === null) {
     return (
-      <span className="c-avatar flex-shrink-0" style={box} aria-hidden="true">
+      <span className={avatarClass(name, 'flex-shrink-0')} style={box} aria-hidden="true">
         {initials === '' ? 'M' : initials}
       </span>
     );
@@ -33,8 +37,8 @@ export function PersonPhoto({ gymId, pictureId, name, initials, size }) {
       src={personPhotoUrl({ gymId, pictureId })}
       alt={`${photoPersonName(name)}'s photo`}
       onError={() => setGone(true)}
-      className="rounded-full object-cover flex-shrink-0"
-      style={{ width: size, height: size }}
+      className="object-cover flex-shrink-0"
+      style={box}
       data-testid="person-photo"
     />
   );
@@ -52,6 +56,7 @@ function RemoveAsk({ name, busy, onConfirm, onCancel }) {
 
 /** One reported photo: why, whose, and Keep, Remove and Stop. */
 function ReportedPhoto({ gymId, item, words, readOnly, busy, said, onKeep, onRemove, onStop }) {
+  const postedText = usePostedText();
   const [asking, setAsking] = useState(null);
   const { person } = item;
   const stop = stopBox(person.name);
@@ -106,11 +111,11 @@ function ReportedPhoto({ gymId, item, words, readOnly, busy, said, onKeep, onRem
             <Check aria-hidden="true" className="w-4 h-4" />
             Keep photo
           </button>
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             Remove photo
           </button>
-          <button type="button" disabled={busy} onClick={() => (item.stopped ? onStop(item, false) : setAsking('stop'))} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => (item.stopped ? onStop(item, false) : setAsking('stop'))} className={item.stopped ? 'c-btn c-btn-s c-btn-sm' : 'c-btn c-btn-d c-btn-sm'}>
             {item.stopped ? <UserCheck aria-hidden="true" className="w-4 h-4" /> : <UserX aria-hidden="true" className="w-4 h-4" />}
             {item.stopped ? 'Let them post and comment again' : 'Stop posting and commenting'}
           </button>
@@ -126,7 +131,7 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
   const [busy, setBusy] = useState(null);
   /** What the last press did, said where it was pressed: `{ id, index, inRow, text, bad }`. */
   const [said, setSaid] = useState(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(null);
   const { hash } = useLocation();
   const place = useRef(null);
   const shown = reported.items.length > 0;
@@ -173,7 +178,8 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
       <SaidHere said={said} />
     </li>
   );
-  const rows = all ? reported.items : reported.items.slice(0, Math.max(REPORTED_FIRST, where.at + 1));
+  const inSight = rowsShown(all, REPORTED_FIRST, where.at);
+  const rows = reported.items.slice(0, inSight);
   return (
     <section ref={place} id="reported-photos" className="flex flex-col gap-3" aria-label="Reported photos" data-testid="reported-photos">
       {shown ? (
@@ -204,11 +210,15 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
         ])}
         {where.at !== -1 && where.at >= rows.length ? note : null}
       </ul>
-      {!all && reported.items.length > rows.length ? (
-        <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-s self-start">
-          {`View all ${reported.items.length.toLocaleString('en')} reported photos`}
-        </button>
-      ) : null}
+      <ViewAll
+        all={all}
+        onChange={setAll}
+        count={reported.items.length}
+        first={REPORTED_FIRST}
+        shown={inSight}
+        label={`View all ${reported.items.length.toLocaleString('en')} reported photos`}
+        className="c-btn c-btn-s self-start"
+      />
     </section>
   );
 }
@@ -284,7 +294,7 @@ export function PersonPhotoRow({ gymId, person, words, readOnly, onChanged }) {
                   Allow photo
                 </button>
               ) : null}
-              <button type="button" disabled={busy} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm">
+              <button type="button" disabled={busy} onClick={() => setAsking(true)} className="c-btn c-btn-d c-btn-sm">
                 <Trash2 aria-hidden="true" className="w-4 h-4" />
                 Remove photo
               </button>

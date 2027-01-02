@@ -66,20 +66,30 @@ describe("giving way to the other notifications", () => {
 });
 
 describe("what the phone shows", () => {
-  it("the streak reminder: with and without a freeze, never under 3 days", () => {
-    expect(streakNotification({ days: 3, freeze: false })).toEqual({ title: "Keep your streak going", body: "Your 3-day streak ends at midnight. Even a short run counts." });
-    expect(streakNotification({ days: 1200, freeze: true })?.body).toBe("Nothing done yet today. A freeze will keep your 1,200-day streak safe, but a short run keeps it going.");
-    expect(streakNotification({ days: 2, freeze: false })).toBeNull();
-    expect(streakNotification({ days: 3.5, freeze: false })).toBeNull();
+  it("the streak reminder: with and without a freeze, never under 2 weeks", () => {
+    expect(streakNotification({ weeks: 2, freeze: false })).toEqual({ title: "Keep your streak going", body: "No training yet this week. One workout or run by Sunday keeps your 2-week streak." });
+    expect(streakNotification({ weeks: 1200, freeze: true })?.body).toBe("No training yet this week. One workout or run by Sunday makes it 1,201 weeks. If you rest, a freeze keeps your 1,200-week streak.");
+    expect(streakNotification({ weeks: 1, freeze: false })).toBeNull();
+    expect(streakNotification({ weeks: 3.5, freeze: false })).toBeNull();
   });
 
-  it("badges: one, several, and a code the app does not know is never shown raw", () => {
-    expect(badgeNotification(["streak_7"])).toEqual({ title: "New badge", body: "You earned 7-Day Streak." });
-    expect(badgeNotification(["first_workout", "first_meal", "photo_meal"])).toEqual({
-      title: "3 new badges",
-      body: "You earned First Workout, First Meal Logged and First Meal Photo.",
-    });
-    expect(badgeNotification(["first_workout", "badge_from_tomorrow"])).toEqual({ title: "New badge", body: "You earned First Workout." });
+  it.each([
+    ["a badge's first stage is new", ["food_logged_7"], "New badge", "You earned the Food Days badge."],
+    ["a later stage is an upgrade", ["fifty_workouts"], "Badge upgraded", "Workouts is now Gold."],
+    ["Variety begins at silver, and is new there", ["variety_5"], "New badge", "You earned the Variety badge."],
+    ["two stages of one badge at once are one badge", ["first_workout", "ten_workouts"], "New badge", "You earned the Workouts badge, already Silver."],
+    ["two later stages are one upgrade, to the highest", ["hundred_workouts", "fifty_workouts"], "Badge upgraded", "Workouts is now Platinum."],
+    ["several new", ["first_workout", "first_meal", "photo_meal"], "3 new badges", "You earned Workouts, First Meal Logged and First Meal Photo."],
+    ["several upgraded", ["ten_workouts", "steps_1m"], "2 badges upgraded", "Workouts is now Silver and Steps is now Gold."],
+    ["new and upgraded", ["first_meal", "ten_workouts"], "New badge, 1 upgraded", "You earned the First Meal Logged badge. Workouts is now Silver."],
+    ["many: three named and the rest counted", ["first_workout", "first_meal", "photo_meal", "steps_100k", "classes_5"], "5 new badges", "You earned Workouts, First Meal Logged, First Meal Photo and 2 more."],
+    ["four are all named", ["first_workout", "first_meal", "photo_meal", "steps_100k"], "4 new badges", "You earned Workouts, First Meal Logged, First Meal Photo and Steps."],
+    ["a code the app does not know is never shown raw", ["first_workout", "badge_from_tomorrow"], "New badge", "You earned the Workouts badge."],
+  ])("badges: %s", (_name, codes, title, body) => {
+    expect(badgeNotification(codes)).toEqual({ title, body });
+  });
+
+  it("badges: none the app knows is no notification", () => {
     expect(badgeNotification(["badge_from_tomorrow"])).toBeNull();
     expect(badgeNotification([])).toBeNull();
   });
@@ -97,14 +107,15 @@ describe("what the phone shows", () => {
   });
 
   it.each([
-    ["more than last week", week({ workouts: 4, visits: 2, lastWeekWorkouts: 3, streak: 9 }), "This week: 4 workouts and 2 visits. That’s 1 workout more than last week. Your streak: 9 days."],
+    ["more than last week", week({ workouts: 4, visits: 2, lastWeekWorkouts: 3, streak: 9 }), "This week: 4 workouts and 2 visits. That’s 1 workout more than last week. Your streak: 9 weeks."],
     ["fewer than last week: no fall said", week({ workouts: 2, lastWeekWorkouts: 5, streak: 1 }), "This week: 2 workouts."],
     ["the same as last week", week({ workouts: 3, lastWeekWorkouts: 3 }), "This week: 3 workouts."],
-    ["after a week with none: no sum against nothing", week({ workouts: 3, streak: 3 }), "This week: 3 workouts. Your streak: 3 days."],
+    ["after a week with none: no sum against nothing", week({ workouts: 3, streak: 3 }), "This week: 3 workouts. Your streak: 3 weeks."],
     ["one of each", week({ workouts: 1, runs: 1, visits: 1 }), "This week: 1 workout, 1 run and 1 visit."],
-    ["visits only", week({ visits: 3, streak: 4 }), "This week: 3 visits. Your streak: 4 days."],
-    ["nothing done this week, a new badge: the badge alone", week({ lastWeekWorkouts: 2, badges: ["streak_3"] }), "New badge: 3-Day Streak."],
-    ["new badges", week({ workouts: 1, badges: ["first_workout", "first_meal"] }), "This week: 1 workout. New badges: First Workout and First Meal Logged."],
+    ["visits only", week({ visits: 3, streak: 4 }), "This week: 3 visits. Your streak: 4 weeks."],
+    ["nothing done this week, a new badge: the badge alone", week({ lastWeekWorkouts: 2, badges: ["streak_3"] }), "New badge: Week Streak."],
+    ["new badges", week({ workouts: 1, badges: ["first_workout", "first_meal"] }), "This week: 1 workout. New badges: Workouts and First Meal Logged."],
+    ["an upgrade", week({ workouts: 1, badges: ["ten_workouts", "first_meal"] }), "This week: 1 workout. New badge: First Meal Logged. Workouts is now Silver."],
   ])("%s", (_name, given, body) => {
     expect(summaryNotification(given)).toEqual({ title: "Your week", body });
   });

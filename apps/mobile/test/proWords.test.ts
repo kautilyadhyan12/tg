@@ -62,7 +62,6 @@ describe("Settings' Subscription part", () => {
         action: { kind: "manage", label: "Fix in Google Play", url: PLAY },
       },
     ],
-    ["Kd's gift: nothing to manage, and neither monthly nor yearly", view(own({ from: "gift", renews: false })), { plan: "KWAZO Pro", date: { label: "Ends", value: "13 Dec 2027" }, problem: null, note: null, action: null }],
     [
       "bought outside the app stores",
       view(own({ from: "elsewhere" })),
@@ -80,13 +79,27 @@ describe("Settings' Subscription part", () => {
       },
     ],
     [
-      "paying for themselves and a member of a business: their own plan, which only they can cancel",
+      "paying for themselves and a member of a business: their own plan, which only they can cancel, and that the business includes it (41n)",
       view(own(), ["Iron Temple"]),
-      { plan: "KWAZO Pro · Yearly", date: { label: "Renews", value: "13 Dec 2027" }, problem: null, note: null, action: { kind: "manage", label: "Manage in Google Play", url: PLAY } },
+      { plan: "KWAZO Pro · Yearly", date: { label: "Renews", value: "13 Dec 2027" }, problem: null, note: "Iron Temple includes KWAZO for its members. Your own plan renews until you cancel it.", action: { kind: "manage", label: "Manage in Google Play", url: PLAY } },
     ],
     ["no end date", view(own({ periodEnd: null })), { plan: "KWAZO Pro · Yearly", date: null, problem: null, note: null, action: { kind: "manage", label: "Manage in Google Play", url: PLAY } }],
   ])("%s", (_name, v, expected) => {
     expect(subscriptionLines(v)).toEqual(expected);
+  });
+
+  it("the line about a business that includes it: two, three, bought elsewhere, a payment not taken; never for a plan already cancelled or a business whose own may end", () => {
+    const note = (v: SubscriptionView) => subscriptionLines(v).note;
+    const RENEWS = "Your own plan renews until you cancel it.";
+    expect(note(view(own(), ["Iron Temple", "FitHub"]))).toBe(`Iron Temple and FitHub include KWAZO for their members. ${RENEWS}`);
+    expect(note(view(own(), ["Iron Temple", "FitHub", "Yoga Loft"]))).toBe(`Iron Temple and 2 more include KWAZO for their members. ${RENEWS}`);
+    expect(note(view(own({ from: "elsewhere" }), ["Iron Temple"]))).toBe(`Iron Temple includes KWAZO for its members. ${RENEWS} Managed where you bought it.`);
+    expect(note(view(own({ status: "past_due" }), ["Iron Temple"]))).toBe(`Iron Temple includes KWAZO for its members. ${RENEWS}`);
+    expect(note(view(own({ renews: false }), ["Iron Temple"]))).toBeNull();
+    const [iron, fit] = view(own(), ["Iron Temple", "FitHub"]).businesses;
+    if (iron === undefined || fit === undefined) throw new Error("two businesses");
+    expect(note({ own: own(), businesses: [{ ...iron, mayEnd: true }] })).toBeNull();
+    expect(note({ own: own(), businesses: [{ ...iron, mayEnd: true }, fit] })).toBe(`FitHub includes KWAZO for its members. ${RENEWS}`);
   });
 
   it("a business's member is never told about KWAZO Pro, nor about scans (Kd, 2026-12-13)", () => {
@@ -108,7 +121,6 @@ describe("the Delete account box", () => {
     ["free", view(null)],
     ["a member of a business", view(null, ["Iron Temple"])],
     ["already cancelled: nothing more is charged", view(own({ renews: false }))],
-    ["Kd's gift", view(own({ from: "gift", renews: false }))],
     ["bought elsewhere", view(own({ from: "elsewhere" }))],
     ["not read", null],
   ])("says nothing: %s", (_name, v) => {
@@ -219,8 +231,6 @@ describe("the KWAZO Pro page", () => {
   it.each([
     ["yearly, renewing", own(), "Yearly. Renews on 13 Dec 2027."],
     ["monthly, cancelled", own({ interval: "month", renews: false }), "Monthly. Ends on 13 Dec 2027."],
-    // Seen on Kd's phone (21e-ii's walk): a gift of a year read "Monthly", RevenueCat naming it rc_promo_pro_custom.
-    ["Kd's gift, however RevenueCat names it", own({ from: "gift", interval: "month", renews: false }), "Ends on 13 Dec 2027."],
     ["no end date", own({ periodEnd: null }), "Yearly."],
   ])("under 'You have KWAZO Pro': %s", (_name, o, expected) => {
     if (o === null) throw new Error("a plan is needed here");

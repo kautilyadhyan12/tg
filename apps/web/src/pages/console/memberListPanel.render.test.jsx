@@ -135,6 +135,17 @@ describe('opened from Leads after Add as member (Q1)', () => {
     expect(taken).toHaveBeenCalled();
   });
 
+  it('"View all in Members" from search, pressed on their page, shows the list it asked for', async () => {
+    const bea = entry('Bea Hart');
+    orgService.getMemberListEntry.mockResolvedValue({ data: { entry: detail(bea) } });
+    const props = { startPerson: bea.entryId, onStartPersonTaken: vi.fn(), onStartSearchTaken: vi.fn() };
+    const { rerender } = draw(props);
+    expect(await person().findByRole('heading', { name: 'Bea Hart' })).toBeTruthy();
+    rerender(<MemberListPanel gymId={GYM} words={WORDS} readOnly={false} refreshKey={0} {...props} startPerson={null} startSearch="ada" />);
+    await waitFor(() => expect(screen.queryByTestId('member-person')).toBeNull());
+    await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, expect.stringContaining('query=ada')));
+  });
+
   it("a membership carried for somebody else opens nothing on this person's page", async () => {
     const bea = entry('Bea Hart');
     orgService.getMemberListEntry.mockResolvedValue({ data: { entry: detail(bea) } });
@@ -209,7 +220,7 @@ describe('the sign while a renewal waits', () => {
     drawFor(OWNER);
     const sign = within(await screen.findByTestId('renewals-sign'));
     expect(sign.getByText("These members' 3 Months memberships have ended, and your member list shows a later end date for them. The same box also lists 1 member who has never had 3 Months.")).toBeTruthy();
-    expect(sign.getByRole('link', { name: 'See who can get it' })).toBeTruthy();
+    expect(sign.getByRole('link', { name: 'View who can get it' })).toBeTruthy();
   });
 
   it('staff the server does not give the names to are never asked for them, and a refused read draws nothing', async () => {
@@ -223,6 +234,124 @@ describe('the sign while a renewal waits', () => {
     await screen.findAllByTestId('list-row');
     await waitFor(() => expect(orgService.getMembershipWords).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('renewals-sign')).toBeNull();
+  });
+});
+
+// 33d-ii: somebody who pressed Done on the import's last screen reads here what is still to do.
+describe('the line while a membership on the list is not on somebody’s page', () => {
+  const MONTHLY = '55555555-5555-4555-8555-555555555501';
+  const ANNUAL = '55555555-5555-4555-8555-555555555502';
+  const own = (typeId, typeName, toGive, over = {}) => ({ word: typeName, people: 3, link: null, sameName: { typeId, typeName, waiting: toGive, toGive, again: 0, ...over } });
+  const OWNER = { name: 'Iron House', slug: 'iron-house', orgType: 'gym', staffRole: 'owner' };
+  const reads = (words) => orgService.getMembershipWords.mockResolvedValue({ data: { words, types: [{ id: MONTHLY, name: 'Monthly' }] } });
+  const drawFor = (gym, props = {}) =>
+    render(
+      <MemoryRouter>
+        <MemberListPanel gymId={GYM} gym={gym} words={WORDS} readOnly={false} refreshKey={0} {...props} />
+      </MemoryRouter>,
+    );
+
+  it('THE WORST THING: with everybody given, or nobody who can be, there is no line', async () => {
+    for (const words of [[own(MONTHLY, 'Monthly', 0)], [own(MONTHLY, 'Monthly', 0, { waiting: 4 })]]) {
+      reads(words);
+      drawFor(OWNER);
+      await screen.findAllByTestId('list-row');
+      await waitFor(() => expect(orgService.getMembershipWords).toHaveBeenCalled());
+      expect(screen.queryByTestId('give-sign')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('says each membership, not only the first, and each button opens its own box; given, it goes', async () => {
+    reads([own(MONTHLY, 'Monthly', 2), own(ANNUAL, 'Annual', 1), { word: 'Quarterly', people: 1, link: null, sameName: null }]);
+    const { rerender } = drawFor(OWNER);
+    fireEvent.click(await screen.findByRole('button', { name: 'View all 3 notices' }));
+    const sign = within(screen.getByTestId('list-notices'));
+    expect(screen.getAllByTestId('give-sign').map((li) => li.textContent)).toEqual([
+      '2 members have Monthly on your member list, but it is not on their pages yet.Give them Monthly',
+      '1 member has Annual on your member list, but it is not on their page yet.Give them Annual',
+      '1 member has “Quarterly” on your member list, but it has no price here yet.Set up Quarterly',
+    ]);
+    expect(sign.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      `/console/iron-house/memberships?give=${MONTHLY}&name=Monthly`,
+      `/console/iron-house/memberships?give=${ANNUAL}&name=Annual`,
+      '/console/iron-house/memberships?setup=1&name=Quarterly',
+    ]);
+    reads([own(MONTHLY, 'Monthly', 0), own(ANNUAL, 'Annual', 0)]);
+    rerender(
+      <MemoryRouter>
+        <MemberListPanel gymId={GYM} gym={OWNER} words={WORDS} readOnly={false} refreshKey={1} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.queryByTestId('give-sign')).toBeNull());
+  });
+
+  it('somebody who may not open Memberships reads who can; a gym that can only read sees no button it cannot use', async () => {
+    reads([own(MONTHLY, 'Monthly', 2)]);
+    drawFor({ ...OWNER, staffRole: 'trainer', privileges: ['members.confirm'] });
+    let sign = within(await screen.findByTestId('give-sign'));
+    expect(sign.getByText('2 members have Monthly on your member list, but it is not on their pages yet. The owner can give it to them on the Memberships page.')).toBeTruthy();
+    expect(sign.queryByRole('link')).toBeNull();
+    cleanup();
+    drawFor(OWNER, { readOnly: true });
+    sign = within(await screen.findByTestId('give-sign'));
+    expect(sign.getByText('2 members have Monthly on your member list, but it is not on their pages yet.')).toBeTruthy();
+    expect(sign.queryByRole('link')).toBeNull();
+  });
+});
+
+// 33e, Kd at the click-through: three notices filled the page, and a business has as many as it has memberships.
+describe('the notices over the list', () => {
+  const OWNER = { name: 'Iron House', slug: 'iron-house', orgType: 'gym', staffRole: 'owner' };
+  const line = (n) => {
+    const typeId = `55555555-5555-4555-8555-5555555555${String(n).padStart(2, '0')}`;
+    return { word: `Plan ${n}`, people: 3, link: null, sameName: { typeId, typeName: `Plan ${n}`, waiting: 0, toGive: 0, again: 2 } };
+  };
+  const drawWith = (n) => {
+    orgService.getMembershipWords.mockResolvedValue({ data: { words: Array.from({ length: n }, (_, i) => line(i + 1)), types: [] } });
+    render(
+      <MemoryRouter>
+        <MemberListPanel gymId={GYM} gym={OWNER} words={WORDS} readOnly={false} refreshKey={0} />
+      </MemoryRouter>,
+    );
+  };
+
+  it('however many there are, one shows with a button that opens the rest and closes them again', async () => {
+    drawWith(40);
+    const open = await screen.findByRole('button', { name: 'View all 40 notices' });
+    expect(screen.getAllByTestId('renewals-sign')).toHaveLength(1);
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(open);
+    expect(screen.getAllByTestId('renewals-sign')).toHaveLength(40);
+    // Each still has its own button, and they scroll inside the box.
+    expect(within(screen.getByTestId('list-notices')).getAllByRole('link')).toHaveLength(40);
+    expect(screen.getByTestId('list-notices').querySelector('ul').className).toContain('c-signs-all');
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer notices' }));
+    expect(screen.getAllByTestId('renewals-sign')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'View all 40 notices' })).toBeTruthy();
+  });
+
+  it('one alone has no button to open, and with none there is no box', async () => {
+    drawWith(1);
+    expect(await screen.findAllByTestId('renewals-sign')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /notices/ })).toBeNull();
+    cleanup();
+    drawWith(0);
+    await screen.findAllByTestId('list-row');
+    expect(screen.queryByTestId('list-notices')).toBeNull();
+  });
+});
+
+describe('the end of the first hundred', () => {
+  it('beside Load more, how many of how many are shown; with everybody drawn, neither', async () => {
+    orgService.getMemberListEntries.mockResolvedValueOnce(pageOf([entry('Ada Lovelace'), entry('Bea Hart')], 1183, 'next'));
+    draw();
+    const end = within(await screen.findByTestId('load-more'));
+    expect(end.getByText('Showing 2 of 1,183')).toBeTruthy();
+    orgService.getMemberListEntries.mockResolvedValueOnce(pageOf([entry('Cal Reid')], 3));
+    fireEvent.click(end.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(screen.queryByTestId('load-more')).toBeNull());
+    expect(names()).toHaveLength(3);
   });
 });
 
@@ -300,7 +429,7 @@ describe("the worst thing on a person's page: two people opened one after the ot
 describe("the gym's own list", () => {
   it('shows Search, Filter and the count over the list, and no chips until Filter is pressed', async () => {
     draw();
-    expect((await screen.findByTestId('list-total')).textContent).toBe('312 members');
+    expect((await screen.findByTestId('list-total')).textContent).toBe('312 members on your list');
     expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: 'Search your members by name, email, phone or member number' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Active 300' })).toBeNull();
@@ -528,7 +657,7 @@ describe("the gym's own list", () => {
     expect(rows[1].textContent).not.toContain('In the app');
   });
 
-  it("offers 'Check these' only when somebody needs checking, and See who shows them", async () => {
+  it("offers 'Check these' only when somebody needs checking, and View list shows them", async () => {
     draw();
     await screen.findAllByTestId('list-row');
     expect(screen.queryByTestId('check-these')).toBeNull();
@@ -783,9 +912,23 @@ describe('a row says what the person holds in the app (23a-i)', () => {
     expect(ashaRow.textContent).toContain('Bronze');
     expect(within(ashaRow).getByTestId('row-pay').textContent).toBe('Paid');
   });
+
+  // 33b's round one: "Active · Overdue", both from the business's own file, was one green pill.
+  it("never gives the file's own words a colour, and says a long one whole", async () => {
+    const debt = entry('Omar Haddad', { status: 'Active', membershipType: 'Gold', paymentStatus: 'Outstanding balance' });
+    orgService.getMemberListEntries.mockResolvedValue(pageOf([debt]));
+    draw();
+    const row = await rowOf('Omar Haddad');
+    const pay = within(row).getByTestId('row-pay');
+    expect(pay.textContent).toBe('Outstanding balance');
+    expect(pay.title).toBe('Outstanding balance');
+    for (const tag of row.querySelectorAll('.c-tag')) expect(tag.className).toMatch(/c-tag-plain/);
+    // Once in the Status column and once in a phone's line, never folded into the word beside it.
+    expect(row.querySelector('.c-tag').textContent).toBe('Active');
+  });
 });
 
-// 20d-ii: Overview's "See who" beside Payment due opens the list already showing them.
+// 20d-ii: Overview's "View list" beside Payment due opens the list already showing them.
 describe('opened from Overview on who has a payment due', () => {
   it('asks only for them, lights Payment due in the quick filters, and tells the page once', async () => {
     const onStartTaken = vi.fn();
@@ -802,7 +945,7 @@ describe('opened from Overview on who has a payment due', () => {
     await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, 'records=former&paymentStatus=Payment+due'));
   });
 
-  it("opens on who has a membership agreement to sign, from Membership agreements' See all (18u-iv)", async () => {
+  it("opens on who has a membership agreement to sign, from Membership agreements' View all (18u-iv)", async () => {
     draw({ startShow: 'agreement-not-signed' });
     await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, 'agreement=not_signed'));
     expect(within(await screen.findByTestId('showing')).getByRole('button', { name: 'Stop showing only Agreement not signed' })).toBeTruthy();
@@ -812,5 +955,24 @@ describe('opened from Overview on who has a payment due', () => {
     draw();
     await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, ''));
     expect(screen.queryByTestId('showing')).toBeNull();
+  });
+});
+
+// 33f-i: the day on a person’s row is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  const NEW_YORK = { timezone: 'America/New_York' };
+  it('says the day somebody was invited or removed from the app, and the day a past member left, on its own calendar', async () => {
+    const app = (line, tone) => ({ word: 'not_in_app', tone, at: '2026-12-20T03:30:00.000Z', line, lineTone: 'amber' });
+    orgService.getMemberListEntries.mockResolvedValue(
+      pageOf([entry('Ria Removed', { app: app('Removed from app', 'amber') }), entry('Lee Left', { formerAt: '2026-12-20T03:30:00.000Z' })]),
+    );
+    draw({ gym: NEW_YORK });
+    const rows = await screen.findAllByTestId('list-row');
+    const row = (name) => rows.find((r) => r.textContent.includes(name)).closest('li').textContent;
+    // The App word's own note: what staff read on pointing at it, and a screen reader says.
+    expect(screen.getByTitle(/^Removed from app/).title).toMatch(/^Removed from app · 19 Dec/);
+    // Twice: in the line a phone shows, and in the column from 768 px.
+    expect(row('Lee Left').match(/19 Dec 2026/g)).toHaveLength(2);
+    for (const r of rows) expect(r.closest('li').innerHTML).not.toContain('20 Dec');
   });
 });

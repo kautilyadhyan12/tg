@@ -75,10 +75,10 @@ describe("a person's page", () => {
   it('the Cancel box offers a full refund to the last day, with what they paid, and not the day after', () => {
     const m = held('2026-11-07');
     expect(coolingOffWords(m, 'Ana')).toEqual({
-      coolLine: 'Ana is in their cooling-off period until 7 November 2026. Cancel today and refund the $50.00 they paid.',
+      coolLine: 'Ana is in their cooling-off period until 7 Nov 2026. Cancel today and refund the $50.00 they paid.',
       coolButton: 'Cancel with full refund',
     });
-    expect(coolingOffShownLine(m)).toBe('Cooling-off period: until 7 November 2026');
+    expect(coolingOffShownLine(m)).toBe('Cooling-off period: until 7 Nov 2026');
     expect(coolingOffWords(held('2026-11-08'), 'Ana')).toEqual({ coolLine: null, coolButton: null });
     expect(coolingOffShownLine(held('2026-11-08'))).toBeNull();
   });
@@ -86,18 +86,18 @@ describe("a person's page", () => {
   it('says what does not hold them, naming only what the membership has', () => {
     const term = { ...gold, contractPeriods: 12, contractThen: 'renews', leaveFeeMinor: 9900, noticeDays: 30 };
     expect(coolingOffWords(held('2026-11-05', { type: term }), 'Ana').coolLine).toBe(
-      "Ana is in their cooling-off period until 7 November 2026. Cancel today and refund the $50.00 they paid. Their minimum term, notice and early cancellation fee don't apply.",
+      "Ana is in their cooling-off period until 7 Nov 2026. Cancel today and refund the $50.00 they paid. Their minimum term, notice and early cancellation fee don't apply.",
     );
     expect(coolingOffWords(held('2026-11-05', { type: { ...gold, noticeDays: 30 } }), 'Ana').coolLine).toBe(
-      "Ana is in their cooling-off period until 7 November 2026. Cancel today and refund the $50.00 they paid. Their notice doesn't apply.",
+      "Ana is in their cooling-off period until 7 Nov 2026. Cancel today and refund the $50.00 they paid. Their notice doesn't apply.",
     );
     // The box still offers a release inside the minimum term, under it.
     expect(askWords('cancel', held('2026-11-05', { type: term }), 'Ana', '2026-11-05')).toMatchObject({ releaseButton: 'Release today' });
   });
 
   it('nothing paid, or a reader not sent the bills, is said as such', () => {
-    expect(coolingOffWords(held('2026-11-05', { left: null }), 'Ana').coolLine).toBe('Ana is in their cooling-off period until 7 November 2026. Cancel today, with nothing to refund.');
-    expect(coolingOffWords(held('2026-11-05', { billing: false }), 'Ana').coolLine).toBe('Ana is in their cooling-off period until 7 November 2026. Cancel today and refund what they paid.');
+    expect(coolingOffWords(held('2026-11-05', { left: null }), 'Ana').coolLine).toBe('Ana is in their cooling-off period until 7 Nov 2026. Cancel today, with nothing to refund.');
+    expect(coolingOffWords(held('2026-11-05', { billing: false }), 'Ana').coolLine).toBe('Ana is in their cooling-off period until 7 Nov 2026. Cancel today and refund what they paid.');
   });
 
   it('once cancelled, it says what is left to refund with its button, then that it was refunded', () => {
@@ -119,8 +119,8 @@ describe("Overview's Refunds to review", () => {
   const row = (over = {}) => ({ kind: 'cooling_off', amountMinor: 5000, paidMinor: 5000, currency: 'USD', on: '2026-11-07', past: false, sale: null, member: { byHand: true, fee: null, typeName: 'Gold' }, ...over });
 
   it('names the day and what to refund, all of it or what is left, with Refund and no way to take it off', () => {
-    expect(reviewWhy(row())).toBe('Cancelled in its cooling-off period on 7 November 2026. Refund the $50.00 they paid.');
-    expect(reviewWhy(row({ amountMinor: 2000 }))).toBe('Cancelled in its cooling-off period on 7 November 2026. $20.00 of the $50.00 they paid is left to refund.');
+    expect(reviewWhy(row())).toBe('Cancelled in its cooling-off period on 7 Nov 2026. Refund the $50.00 they paid.');
+    expect(reviewWhy(row({ amountMinor: 2000 }))).toBe('Cancelled in its cooling-off period on 7 Nov 2026. $20.00 of the $50.00 they paid is left to refund.');
     expect(reviewButtons(row())).toEqual({ open: 'Refund', decide: null });
     expect(reviewButtons(row({ past: true }))).toEqual({ open: 'Refund', decide: null });
   });

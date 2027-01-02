@@ -6,6 +6,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { pickLine, pickTime, pickedLine } from '../../test-pickers';
 
 const api = {
   getMine: vi.fn(),
@@ -213,15 +214,17 @@ const openDay = async (label) => {
 };
 
 // THE WORST THING THIS SCREEN'S WORDS COULD DO (17b-ii-w): a class cancelled
-// for its members by a tap that read "Close", or cancelled without a question.
+// for its members by a tap meant to shut a form, or cancelled without a question. The form's
+// "Cancel" and "Cancel class" are never on the panel together.
 describe('closing and backing out never change a class', () => {
-  it('Close, the X and Keep it send nothing; only the second Cancel class cancels', async () => {
+  it('Cancel, the X and Keep it send nothing; only the second Cancel class cancels', async () => {
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.queryByRole('button', { name: 'Cancel class' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel class' }));
     expect(screen.getByText('Cancel Spin on Tue 22 Sep 2026 at 18:00?')).toBeTruthy();
@@ -384,7 +387,7 @@ describe('the Calendar tab', () => {
     expect(screen.getByText('Tue 22 Sep · Today')).toBeTruthy();
     expect(screen.getByText('Sun 27 Sep')).toBeTruthy();
     const tuesday = screen.getByRole('button', { name: 'Spin on Tue 22 Sep 2026 at 18:00' });
-    expect(within(tuesday).getByText('18:00–18:45')).toBeTruthy();
+    expect(within(tuesday).getByText('18:00 – 18:45')).toBeTruthy();
     expect(within(tuesday).getByText('12 places · Dana Okafor')).toBeTruthy();
     const wednesday = screen.getByRole('button', { name: 'Yoga on Wed 23 Sep 2026 at 07:00, cancelled' });
     expect(within(wednesday).getByText('Cancelled')).toBeTruthy();
@@ -403,33 +406,45 @@ describe('the Calendar tab', () => {
     api.getClassWeek.mockResolvedValueOnce(
       week({ weekStart: '2026-09-14', sessions: [] }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Week before' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByText('14 – 20 Sep 2026');
     expect(api.getClassWeek).toHaveBeenLastCalledWith('g1', '2026-09-14');
     expect(screen.getByText('No classes this week.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Today' })).toBeTruthy();
 
     api.getClassWeek.mockResolvedValueOnce(week({ weekStart: '2026-11-09', sessions: [] }));
-    fireEvent.click(screen.getByRole('button', { name: 'Week after' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
     await screen.findByText('9 – 15 Nov 2026');
-    expect(screen.getByRole('button', { name: 'Week after' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Next week' }).disabled).toBe(true);
+  });
+
+  it('on a Sunday with nothing left this week, says the next class and its button opens that week (33d-ii)', async () => {
+    api.getClassWeek.mockResolvedValue(week({ today: '2026-12-27', weekStart: '2026-12-21', sessions: [], nextClassDay: '2027-01-04' }));
+    draw();
+    expect(await screen.findByText('No classes this week.')).toBeTruthy();
+    api.getClassWeek.mockResolvedValueOnce(week({ today: '2026-12-27', weekStart: '2027-01-04' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next class: Mon 4 Jan' }));
+    await screen.findByText('4 – 10 Jan 2027');
+    expect(api.getClassWeek).toHaveBeenLastCalledWith('g1', '2027-01-04');
+    expect(screen.queryByRole('button', { name: /^Next class/ })).toBeNull();
+  });
+
+  it('with no class to come, only says the week is empty', async () => {
+    api.getClassWeek.mockResolvedValue(week({ sessions: [], nextClassDay: null }));
+    draw();
+    expect(await screen.findByText('No classes this week.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Next class/ })).toBeNull();
   });
 
   it('filters by class and by coach, including classes with nobody named', async () => {
     draw();
     await screen.findByText('21 – 27 Sep 2026');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Show which class' }), {
-      target: { value: 't2' },
-    });
+    pickLine('Show which class', 'Yoga');
     expect(screen.queryByRole('button', { name: /^Spin on/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Yoga on/ })).toBeTruthy();
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Show which class' }), {
-      target: { value: '' },
-    });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Show which coach' }), {
-      target: { value: 'none' },
-    });
+    pickLine('Show which class', 'All classes');
+    pickLine('Show which coach', 'No coach');
     expect(screen.queryByRole('button', { name: /^Spin on/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Yoga on/ })).toBeTruthy();
   });
@@ -487,13 +502,13 @@ describe('one class on one date', () => {
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: 'This and future classes' }));
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '19' } });
+    pickTime('Start time', { hour: '19' });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('2 people are booked and 1 is on the waitlist')).toBeTruthy();
     expect(screen.getByText("Bookings for classes before Tue 22 Sep don't change.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     // Changing the form takes the box away: it was about the old answer.
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '20' } });
+    pickTime('Start time', { hour: '20' });
     expect(screen.queryByText('2 people are booked and 1 is on the waitlist')).toBeNull();
 
     api.changeClassDay.mockRejectedValueOnce(BOOKED);
@@ -522,17 +537,19 @@ describe('one class on one date', () => {
     draw();
     await openDay('Spin on Fri 25 Sep 2026 at 19:30, changed');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    // Kd, at the click-through: "there is no hour" — the boxes now say which is which.
-    expect(screen.getByLabelText('Start time hour').value).toBe('19');
+    expect(screen.getByLabelText('Start time').value).toBe('19:30');
+    // Kd, at the click-through: "there is no hour" — what it opens says which is which.
+    fireEvent.click(screen.getByLabelText('Start time'));
     expect(screen.getByText('Hour')).toBeTruthy();
     expect(screen.getByText('Minute')).toBeTruthy();
+    fireEvent.click(screen.getByText('Done'));
     expect(screen.getByLabelText('Length (minutes)').value).toBe('90');
     expect(screen.getByLabelText('Class size').value).toBe('8');
-    expect(screen.getByLabelText('Coach (optional)').value).toBe('u8');
+    expect(pickedLine('Coach (optional)')).toBe('Dana Okafor');
 
     fireEvent.change(screen.getByLabelText('Class size'), { target: { value: '15' } });
     fireEvent.click(screen.getByLabelText('No limit'));
-    fireEvent.change(screen.getByLabelText('Coach (optional)'), { target: { value: '' } });
+    pickLine('Coach (optional)', 'No coach');
     // "This class only" unless the gym picks otherwise.
     expect(screen.getByRole('button', { name: 'This class only' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -555,7 +572,7 @@ describe('one class on one date', () => {
     expect(screen.getByRole('button', { name: 'This and future classes' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
-    fireEvent.change(screen.getByLabelText('Coach (optional)'), { target: { value: '' } });
+    pickLine('Coach (optional)', 'No coach');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.changeClassDay).toHaveBeenCalled());
     expect(api.changeClassDay).toHaveBeenCalledWith('g1', 'x1', {
@@ -574,7 +591,7 @@ describe('one class on one date', () => {
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: 'This and future classes' }));
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '19' } });
+    pickTime('Start time', { hour: '19' });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
@@ -669,7 +686,7 @@ describe('one class on one date', () => {
     const before = api.getClasses.mock.calls.length;
     fireEvent.click(screen.getByRole('tab', { name: 'Classes' }));
     await waitFor(() => expect(api.getClasses.mock.calls.length).toBe(before + 1));
-    expect(lastSearch).toBe('');
+    expect(lastSearch).toBe('?view=list');
   });
 });
 
@@ -718,11 +735,11 @@ describe("a class on the Calendar saved over its coach's personal training sessi
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '19' } });
+    pickTime('Start time', { hour: '19' });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText(TITLE);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '20' } });
+    pickTime('Start time', { hour: '20' });
     expect(screen.queryByText(TITLE)).toBeNull();
 
     api.changeClassDay.mockRejectedValueOnce(overSessions(1, [overSession(1)]));
@@ -938,7 +955,7 @@ describe('an online class on the Calendar', () => {
     expect(screen.queryByRole('group', { name: 'Online class' })).toBeNull();
   });
 
-  it('at a business in London, the class panel says members on an iPhone cannot buy what includes it in the app; in the United States it does not (41l-ii)', async () => {
+  it('at a business in London or the United States, the class panel says members on an iPhone cannot buy what includes it in the app; in India, where nothing is sold in the app, it does not (41l-ii, 41n)', async () => {
     const IPHONE_LINE = /^While this class is online, Apple's App Store rules stop members using an iPhone from buying or paying in the app/;
     api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'GB' }], formerOrgs: [] } });
     api.getClassWeek.mockResolvedValue(week({ sessions: [online(), YOGA_WED] }));
@@ -951,15 +968,23 @@ describe('an online class on the Calendar', () => {
 
     resetConsoleOrgs();
     api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'US' }], formerOrgs: [] } });
+    const us = draw();
+    await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
+    fireEvent.click(screen.getByRole('button', { name: 'Change link' }));
+    expect(within(screen.getByRole('group', { name: 'Online class' })).getByTestId('online-iphone').textContent).toMatch(IPHONE_LINE);
+    us.unmount();
+
+    resetConsoleOrgs();
+    api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'IN' }], formerOrgs: [] } });
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
     fireEvent.click(screen.getByRole('button', { name: 'Change link' }));
-    const usBox = within(screen.getByRole('group', { name: 'Online class' }));
-    expect(usBox.getByLabelText('Video link')).toBeTruthy();
-    expect(usBox.queryByTestId('online-iphone')).toBeNull();
+    const inBox = within(screen.getByRole('group', { name: 'Online class' }));
+    expect(inBox.getByLabelText('Video link')).toBeTruthy();
+    expect(inBox.queryByTestId('online-iphone')).toBeNull();
   });
 
-  it('with no link yet it says so and the button adds it; a class at the gym offers Make it online', async () => {
+  it('with no link yet it says so and the button adds it; a class at the gym offers Add a video link', async () => {
     api.getClassWeek.mockResolvedValue(week({ sessions: [online({ onlineLink: null }), day({ id: 'x3', localDate: '2026-09-25' })] }));
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
@@ -971,10 +996,10 @@ describe('an online class on the Calendar', () => {
     expect(screen.queryByTestId('class-online')).toBeNull();
     // The count that cannot be read leaves the box as it is, with its other lines.
     api.getClassDayOnline.mockRejectedValue(new Error('offline'));
-    fireEvent.click(screen.getByRole('button', { name: 'Make it online' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a video link' }));
     expect(screen.getByText("The app doesn't tell people who are already booked yet. Tell them yourself if this changes for them.")).toBeTruthy();
     expect(screen.queryByTestId('online-affected')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(api.setClassDayOnline).not.toHaveBeenCalled();
   });
 
@@ -1007,7 +1032,7 @@ describe('an online class on the Calendar', () => {
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
     const list = within(await screen.findByTestId('class-bookings'));
-    expect(list.getByText('This is an online class, so the app marks nobody by itself. Mark each person Came or No-show here.')).toBeTruthy();
+    expect(list.getByText('This is an online class, so the app marks nobody automatically. Mark each person Came or No-show here.')).toBeTruthy();
     expect(list.queryByText(/Anyone who checks in from 1 hour/)).toBeNull();
   });
 });
@@ -1019,11 +1044,11 @@ describe('a class opened from the right acts on that class only (V8)', () => {
   it('Cancel class, after another class was opened and closed, cancels only the class pressed', async () => {
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
-    expect(within(screen.getByTestId('class-day')).getByText('Tue 22 Sep · 18:00–18:45')).toBeTruthy();
+    expect(within(screen.getByTestId('class-day')).getByText('Tue 22 Sep · 18:00 – 18:45')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close this class' }));
     await openDay('Spin on Fri 25 Sep 2026 at 19:30, changed');
     const panel = within(screen.getByTestId('class-day'));
-    expect(panel.getByText('Fri 25 Sep · 19:30–21:00')).toBeTruthy();
+    expect(panel.getByText('Fri 25 Sep · 19:30 – 21:00')).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: 'Cancel class' }));
     expect(panel.getByText('Cancel Spin on Fri 25 Sep 2026 at 19:30?')).toBeTruthy();
     fireEvent.click(panel.getByRole('button', { name: 'Cancel class' }));
@@ -1042,7 +1067,7 @@ describe('a class opened from the right acts on that class only (V8)', () => {
     fireEvent.click(within(screen.getByTestId('class-day')).getByRole('button', { name: 'Cancel class' }));
     const box = within(await screen.findByTestId('bookings-end'));
     expect(box.getByRole('heading', { name: 'Cancel this class?' })).toBeTruthy();
-    expect(box.getByText('Spin · Fri 25 Sep · 19:30–21:00')).toBeTruthy();
+    expect(box.getByText('Spin · Fri 25 Sep · 19:30 – 21:00')).toBeTruthy();
     expect(box.getByText('Asha Rao')).toBeTruthy();
     expect(box.getByText('Cy Diaz')).toBeTruthy();
     fireEvent.click(box.getByRole('button', { name: 'Cancel class and end 3 bookings' }));
@@ -1069,5 +1094,9 @@ describe('a busy day on the Calendar (V8)', () => {
     fireEvent.click(all);
     expect(screen.getAllByRole('button', { name: /^Spin on Thu 24 Sep/ }).filter((c) => c.classList.contains('c-week-later'))).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'View all 12 classes' })).toBeNull();
+    // What opens closes again, in the same place (33f-ii).
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(screen.getAllByRole('button', { name: /^Spin on Thu 24 Sep/ }).filter((c) => c.classList.contains('c-week-later'))).toHaveLength(7);
+    expect(screen.getByRole('button', { name: 'View all 12 classes' })).toBeTruthy();
   });
 });

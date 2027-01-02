@@ -115,10 +115,12 @@ describe("an app already built from the same files is lent, never another", () =
       const door = rest === "" ? "." : `./${rest}`;
       const target = exports.find(([key]) => key === door || (key.includes("*") && door.startsWith(key.slice(0, key.indexOf("*")))))?.[1];
       if (typeof target !== "string") throw new Error(`${name} is no door of its package`);
-      folders.add(`packages/${pkg}/${target.split("/")[1] ?? ""}/**`);
+      // A door to one file, not to a folder of them (the exercises that lie wide, 53q-ii): the file itself.
+      const [, first = "", ...inside] = target.split("/");
+      folders.add(`packages/${pkg}/${first}${inside.length === 0 ? "" : "/**"}`);
       folders.add(`packages/${pkg}/package.json`);
     }
-    expect([...folders].sort()).toEqual(["packages/movement/exercises/**", "packages/movement/movements/**", "packages/movement/package.json", "packages/movement/src/**", "packages/movement/voice/**", "packages/shared/package.json", "packages/shared/src/**"]);
+    expect([...folders].sort()).toEqual(["packages/movement/exercises/**", "packages/movement/movements/**", "packages/movement/package.json", "packages/movement/src/**", "packages/movement/voice/**", "packages/movement/wide-exercises.json", "packages/shared/package.json", "packages/shared/src/**"]);
     expect([...folders].filter((folder) => !keyed.includes(folder))).toEqual([]);
     // What a shared file reads beside the code, the engine the shared package may come to lean on, and what builds it.
     for (const path of ["packages/shared/library/**", "packages/engine/src/**", "packages/engine/package.json", "apps/mobile/src/**", "apps/mobile/modules/**", "apps/mobile/assets/**", "apps/mobile/scripts/iphone-build.sh", ".github/workflows/iphone.yml", "pnpm-lock.yaml", "patches/**"]) expect(keyed).toContain(path);

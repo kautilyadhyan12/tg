@@ -24,10 +24,12 @@ import {
   taxNameForCountry,
   SALES_TAX_PCM_MAX,
   taxRateToPcm,
+  currencyName,
 } from '@app/shared';
 import { sentTime } from './memberListPeople';
 import { shortDay, voidedLine } from './memberBillsView';
 import { saleRefundTag } from './saleRefundView';
+import { say } from '../../utils/ownWords';
 
 // THE SELL PAGE'S WORDS AND SUMS (spec Part 3 §14.3; ROADMAP 18b-i). Every sentence the
 // page says is made here, from what the server sent; the page only draws them. The total
@@ -212,7 +214,7 @@ export function saleSummary(product, quantity, tax, discount = null) {
 
 /** Said of a product still priced in the money the gym used before it changed country. */
 export function productCurrencyLine(product, currency) {
-  return `${product.name} is priced in ${product.currency}, and you now sell in ${currency}. Open ${product.name} under Products and save its price in ${currency}.`;
+  return `${product.name} is priced in ${currencyName(product.currency)}, and you now sell in ${currencyName(currency)}. Open ${product.name} under Products and save its price in ${currencyName(currency)}.`;
 }
 
 /** Why the Take payment button is off, or null where it can be pressed. */
@@ -228,7 +230,7 @@ export function saleProblem({ product, quantity, who, person, currency, discount
   if (!Number.isInteger(quantity) || quantity < 1) return 'Enter how many, 1 or more.';
   if (quantity > SALE_QUANTITY_MAX) return `One sale can hold up to ${String(SALE_QUANTITY_MAX)}.`;
   if (product.stock !== null && quantity > product.stock) return `Only ${String(product.stock)} left in stock.`;
-  if (who === 'member' && (person === null || person === undefined)) return 'Find and pick the member, or choose Walk-in.';
+  if (who === 'member' && (person === null || person === undefined)) return say('Find and pick the member, or choose Walk-in.');
   // The server sells nothing for nothing either, and spends no use on nothing off.
   if (discount !== null && discountMinorFor(product, quantity, discount) >= product.priceMinor * quantity) {
     return `${discount.name} takes off the whole price, so there is nothing to pay. Choose No discount, or another one.`;
@@ -282,7 +284,7 @@ export function personOption(person) {
   const parts = [person.name];
   if (person.memberNumber !== null && person.memberNumber !== '') parts.push(`No. ${person.memberNumber}`);
   if (person.email !== null && person.email !== '') parts.push(person.email);
-  if (person.past) parts.push('Past member');
+  if (person.past) parts.push(say('Past member'));
   return parts.join(' · ');
 }
 
@@ -354,7 +356,7 @@ export function takingsWords(page, key = 'all') {
   }
   if (totals.count === 0 && totals.payments === 0) {
     if (totals.otherCurrency > 0) return `${past ? `Revenue on ${shortDay(page.day)}` : 'Revenue today'}: ${money(0)}.`;
-    return past ? `Nothing was taken on ${shortDay(page.day)}.` : 'Nothing taken yet today.';
+    return past ? `No sales on ${shortDay(page.day)}.` : 'No sales yet today.';
   }
   const what = [];
   if (totals.count > 0) what.push(count(totals.count, 'sale', 'sales'));
@@ -376,7 +378,7 @@ export function takingsNotes(page, key = 'all') {
   const that = past ? 'that day' : 'today';
   if (totals.taxMinor > 0) notes.push(`${money(totals.taxMinor)} of the product sales is tax.`);
   if (totals.discountMinor > 0) notes.push(`Discounts took ${money(totals.discountMinor)} off ${past ? "that day's" : "today's"} product sales. The total above is what was paid.`);
-  if (totals.refundedMinor > 0) notes.push(`Refunds noted ${that}: ${money(totals.refundedMinor)}. They are not taken off the total above.`);
+  if (totals.refundedMinor > 0) notes.push(`Refunds recorded ${that}: ${money(totals.refundedMinor)}. They are not taken off the total above.`);
   if (totals.otherCurrency > 0) {
     notes.push(
       `${count(totals.otherCurrency, `sale or payment ${that} was`, `sales or payments ${that} were`)} taken in another currency. ${totals.otherCurrency === 1 ? 'It is' : 'They are'} listed below and not added to the total above.`,
@@ -417,7 +419,7 @@ export function dayRevenue(page, country = null) {
     title: past ? `Revenue on ${shortDay(day)}` : 'Revenue today',
     day: weekdayDay(day),
     total: money(totals.totalMinor),
-    from: nothing ? (totals.otherCurrency > 0 ? null : past ? `Nothing was taken on ${shortDay(day, false)}.` : 'Nothing taken yet today.') : `From ${listed(what)}`,
+    from: nothing ? (totals.otherCurrency > 0 ? null : past ? `No sales on ${shortDay(day, false)}.` : 'No sales yet today.') : `From ${listed(what)}`,
     methods: nothing && totals.otherCurrency === 0 ? [] : methods,
   };
 }
@@ -441,7 +443,7 @@ export function salesHeading(page, rows, key = 'all') {
  *  deleted for good since (18m), whose money still counts. */
 export function takingsPerson(person, deleted) {
   if (person !== null) return person.name;
-  return deleted ? 'A deleted member' : 'Walk-in';
+  return deleted ? say('A deleted member') : 'Walk-in';
 }
 
 /** "Refunded" once all of a sale went back, "Part refunded" while some did; null for none. */
@@ -513,9 +515,9 @@ export function rowsOfKind(rows, key) {
 export function takingsPaymentsNote(rows) {
   const memberships = rows.some((r) => r.group === 'memberships');
   const fees = rows.some((r) => r.group === 'fees');
-  if (memberships && fees) return "To void or refund a membership payment, or to void a fee, open the member's page.";
-  if (memberships) return "To void or refund a membership payment, open the member's page.";
-  if (fees) return "To void a fee, open the member's page.";
+  if (memberships && fees) return say("To void or refund a membership payment, or to void a fee, open the member's page.");
+  if (memberships) return say("To void or refund a membership payment, open the member's page.");
+  if (fees) return say("To void a fee, open the member's page.");
   return null;
 }
 
@@ -651,7 +653,7 @@ export function restoredWords(product, page) {
 /** One product in the Products list. */
 export function productRow(product, tax, currency) {
   const facts = [formatMinor(product.priceMinor, product.currency)];
-  if (typeof currency === 'string' && product.currency !== currency) facts.push(`priced in ${product.currency}: save its price in ${currency} to sell it`);
+  if (typeof currency === 'string' && product.currency !== currency) facts.push(`priced in ${currencyName(product.currency)}: save its price in ${currencyName(currency)} to sell it`);
   const rates = productRates(tax, product);
   if (tax.rates.length > 0) facts.push(rates.length === 0 ? 'no tax' : tax.included ? `${ratesLabel(rates)} included` : `plus ${ratesLabel(rates)}`);
   facts.push(product.stock === null ? 'stock not counted' : product.stock === 0 ? 'out of stock' : `${String(product.stock)} in stock`);
@@ -672,7 +674,7 @@ export const RATE_CHANGE_NOTE = 'A new rate is charged on sales and bills from n
 /** Said in a rate's Change form: who else a new percentage reaches (round one, L2). */
 export function rateChangeNote(rate) {
   if (rate === null || rate === undefined || rate.memberships === 0) return RATE_CHANGE_NOTE;
-  const who = rate.memberships === 1 ? "the 1 member's membership" : `the ${String(rate.memberships)} members' memberships`;
+  const who = rate.memberships === 1 ? say("the 1 member's membership") : say`the ${String(rate.memberships)} members' memberships`;
   const verb = rate.memberships === 1 ? 'charges' : 'charge';
   return `${RATE_CHANGE_NOTE} The next bill of ${who} that ${verb} ${rate.name} changes too.`;
 }
@@ -743,7 +745,7 @@ export function rateUses(rate) {
   const parts = [
     rate.products > 0 ? counted(rate.products, 'product', 'products') : null,
     rate.membershipTypes > 0 ? counted(rate.membershipTypes, 'membership type', 'membership types') : null,
-    rate.memberships > 0 ? counted(rate.memberships, "member's membership", "members' memberships") : null,
+    rate.memberships > 0 ? counted(rate.memberships, say("member's membership"), say("members' memberships")) : null,
   ].filter((p) => p !== null);
   if (parts.length === 0) return 'Not charged on anything yet.';
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;

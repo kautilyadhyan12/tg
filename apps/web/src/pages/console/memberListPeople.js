@@ -22,6 +22,8 @@ import {
   underAgeOn,
 } from '@app/shared';
 import { dayWords } from './memberListView';
+import { dayOf, timeOf, wallClock, writtenDay } from '../../utils/dayAndTime';
+import { say } from '../../utils/ownWords';
 
 // The gym's own list on the Members screen (ROADMAP 5b-i; spec Part 3 §9.14, §11.5,
 // §11.6): what a row and a person's page say, and what a filter or a form sends. The
@@ -186,7 +188,7 @@ export function overSignWords(n, words, { inView = false, readOnly = false, owin
   const how = `For each ${words.person}, renew their membership, remove them from your list, or keep them on it. To do the same for several at once, tick them first.`;
   return {
     title: one ? '1 membership has ended or been cancelled' : `${n.toLocaleString('en')} memberships have ended or been cancelled`,
-    button: inView ? null : readOnly ? 'See who' : one ? 'Review it' : 'Review them',
+    button: inView ? null : readOnly ? 'View list' : one ? 'Review it' : 'Review them',
     detail: inView && !readOnly ? how : still,
     owingLine:
       owing === 0
@@ -226,46 +228,18 @@ export function gymToday(timeZone, now = new Date()) {
   }
 }
 
-/** "3 October 2026" from a timestamp, in the reader's own calendar. */
-export function whenWords(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-/** The day a note was written, on the gym's own calendar: "8 October 2026". */
-export function noteDay(iso, timeZone) {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const options = { day: 'numeric', month: 'long', year: 'numeric' };
-  try {
-    return at.toLocaleDateString('en-GB', timeZone ? { ...options, timeZone } : options);
-  } catch {
-    return at.toLocaleDateString('en-GB', options);
-  }
-}
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** The day of a timestamp on the gym's own calendar, "8 Oct 2026": when a note was written, somebody joined the app or was
+ *  removed from it. */
+export const noteDay = (iso, timeZone) => dayOf(iso, timeZone);
+export const whenWords = noteDay;
 
 /** "2026-10-03" → "3 Oct", with the year when it is not `today`'s ("3 Oct 2027"). */
-export function shortDay(day, today = null) {
-  const [y, m, d] = day.split('-').map(Number);
-  const year = today !== null && today.slice(0, 4) === String(y) ? '' : ` ${String(y)}`;
-  return `${String(d)} ${SHORT_MONTHS[m - 1]}${year}`;
-}
+export const shortDay = (day, today = null) => writtenDay(day, today === null || today.slice(0, 4) !== day.slice(0, 4));
 
-/** A timestamp's day in the reader's own calendar, 'YYYY-MM-DD'. */
-function localDay(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const pad = (x) => String(x).padStart(2, '0');
-  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** "26 Sep" from a timestamp, with the year when it is not `today`'s. */
-export function shortWhen(iso, today = null) {
-  const day = localDay(iso);
-  return day === null ? '' : shortDay(day, today);
+/** "26 Sep" from a timestamp, on the business's own calendar, with the year when it is not `today`'s. */
+export function shortWhen(iso, today = null, timeZone = undefined) {
+  const wall = wallClock(iso, timeZone);
+  return wall === null ? '' : shortDay(wall.day, today);
 }
 
 /** The end or renewal date in the heading's own word: "Renews 3 Oct", "Ends 30 Sep",
@@ -284,7 +258,7 @@ export function endsWords(entry, today = null) {
  *  … gym will get confused … something meaningful"). The end date stands beside the status,
  *  so a Cancelled or Expired reads with when (Kd, 2026-09-29: "Status: Cancelled should show
  *  when was cancelled"); the app knows it only when the file gives one. */
-export function goneWords(person, today = null) {
+export function goneWords(person, today = null, timeZone = undefined) {
   const on = person.onList;
   const facts = [
     person.wasStatus ? `Status: ${person.wasStatus}` : null,
@@ -292,7 +266,7 @@ export function goneWords(person, today = null) {
     on.membershipType ? `Membership: ${on.membershipType}` : null,
     on.paymentStatus ? `Payment: ${on.paymentStatus}` : null,
   ].filter((w) => w !== null && w !== '');
-  const when = shortWhen(on.addedAt, today);
+  const when = shortWhen(on.addedAt, today, timeZone);
   const added =
     on.source === 'typed' ? `Added manually · ${when}` : on.source === 'member' ? `Added from the app · ${when}` : on.source === 'website' ? `Joined from your page · ${when}` : null;
   return { facts: facts.join(' · '), added };
@@ -309,10 +283,9 @@ export function underAgeWhen(dateOfBirth, age) {
   return from === null ? fix : `They can be invited from ${dayWords(from)}, when they turn ${age}. ${fix}`;
 }
 
-/** The day someone became a past member, "3 Sep 2026", or null. */
-export function pastSince(entry) {
-  const day = entry.formerAt === null ? null : localDay(entry.formerAt);
-  return day === null ? null : shortDay(day);
+/** The day someone became a past member, on the business's own calendar, "3 Sep 2026", or null. */
+export function pastSince(entry, timeZone = undefined) {
+  return entry.formerAt === null ? null : shortWhen(entry.formerAt, null, timeZone) || null;
 }
 
 /** "Mum", "Mum and Dan", "A, B and C". */
@@ -321,8 +294,8 @@ export function listNames(names) {
 }
 
 /** "Past member since 3 Sep 2026" — "Past client since" for a studio (spec Part 3 §18.3). */
-export function pastWords(entry, person = 'member') {
-  const since = pastSince(entry);
+export function pastWords(entry, person = 'member', timeZone = undefined) {
+  const since = pastSince(entry, timeZone);
   return since === null ? null : `Past ${person} since ${since}`;
 }
 
@@ -384,10 +357,10 @@ export function rowCells(entry, today = null) {
 }
 
 /** What the list says about the person in one line, as a phone's row shows it. */
-export function rowWords(entry, today = null, person = 'member') {
+export function rowWords(entry, today = null, person = 'member', timeZone = undefined) {
   // A past member who still owes says so in a tag under their name (`rowCells().owes`),
   // at every width, so it is not said a second time here.
-  if (entry.formerAt !== null) return [pastWords(entry, person)].filter((w) => w !== null);
+  if (entry.formerAt !== null) return [pastWords(entry, person, timeZone)].filter((w) => w !== null);
   const cells = rowCells(entry, today);
   return [cells.status, cells.membership, cells.ends, cells.payment].filter((w) => w !== null && w !== '');
 }
@@ -404,7 +377,7 @@ export function mayBeOnListWords(typedName) {
 
 /** A record the warning names: every detail that tells two people apart, in one line. */
 export function matchDetailWords(match) {
-  const parts = [match.email, match.phone, match.memberNumber === null ? null : `Member number ${match.memberNumber}`].filter(
+  const parts = [match.email, match.phone, match.memberNumber === null ? null : say`Member number ${match.memberNumber}`].filter(
     (part) => part !== null && part !== '',
   );
   return parts.length === 0 ? 'No email or phone' : parts.join(' · ');
@@ -421,9 +394,9 @@ const APP_TAGS = { green: 'c-tag-good', amber: 'c-tag-warn', red: 'c-tag-bad', g
  *  a red or amber line that asks staff to check something, shown on the list under the
  *  whole row; and `plain`, the line that only explains ("Invitation sent · 22 Sep"),
  *  shown on the person's own page and never on the list (Kd, 2026-09-27: the list
- *  showed too much). */
-export function appView(app, today = null) {
-  const line = app.line === null ? null : app.at === null ? app.line : `${app.line} · ${shortWhen(app.at, today)}`;
+ *  showed too much). Its day is the business's own. */
+export function appView(app, today = null, timeZone = undefined) {
+  const line = app.line === null ? null : app.at === null ? app.line : `${app.line} · ${shortWhen(app.at, today, timeZone)}`;
   return {
     text: MEMBER_APP_WORDS[app.word],
     tag: APP_TAGS[app.tone],
@@ -434,8 +407,8 @@ export function appView(app, today = null) {
 }
 
 /** The same word for a person's page, in the shape its tag reads. */
-export function invitationView(entry, today = null) {
-  const view = appView(entry.app, today);
+export function invitationView(entry, today = null, timeZone = undefined) {
+  const view = appView(entry.app, today, timeZone);
   const tone = { green: 'green', amber: 'orange', red: 'red', grey: 'plain' }[entry.app.tone];
   // The one reason that needs something done in another place (`sentencePlace`): the
   // invitation is waiting and its newest email did not go because of the gym's name.
@@ -611,7 +584,7 @@ export function inviteSummary(preview, filters, words) {
 /** Why Invite leaves one person out, in the words their own row and page use (§18.4,
  *  §18.6), and what staff can do about it, when there is something. `age` is the
  *  business's (`inviteAgeOf`). */
-export function inviteWhyNot(person, today, age) {
+export function inviteWhyNot(person, today, age, timeZone = undefined) {
   switch (person.reason) {
     case 'noEmail':
       return { text: 'No email address', hint: 'Add an email address to invite them.' };
@@ -632,7 +605,7 @@ export function inviteWhyNot(person, today, age) {
       if (person.sameAddressAs !== null) {
         return { text: `Shares an email address with ${person.sameAddressAs}, who is being invited`, hint: 'Add a separate email address to invite them.' };
       }
-      const view = appView(person.app, today);
+      const view = appView(person.app, today, timeZone);
       return { text: view.note ?? view.plain ?? 'Already invited', hint: person.app.word === 'invited' ? 'To resend, open their page.' : null };
     }
     case 'unsubscribed':
@@ -862,7 +835,7 @@ const DETAILS = (person) => [
   ['fullName', 'Name', (r) => r.fullName || null],
   ['email', 'Email', (r) => r.email],
   ['phone', 'Phone', (r) => r.phone],
-  ['memberNumber', 'Member number', (r) => r.memberNumber],
+  ['memberNumber', say('Member number'), (r) => r.memberNumber],
   ['dateOfBirth', 'Date of birth', (r) => (r.dateOfBirth === null ? null : dayWords(r.dateOfBirth))],
   ['joinedOn', 'Join date', (r) => (r.joinedOn === null ? null : dayWords(r.joinedOn))],
   ['status', 'Status', (r) => r.status],
@@ -883,28 +856,28 @@ export function mergePreview(keep, remove, fields, person = 'member') {
   const rows = [];
   const lost = [];
   const read = Object.fromEntries(DETAILS(person).map(([key, label, get]) => [key, { label, get }]));
-  const say = (v) => v || null;
+  const given = (v) => v || null;
   for (const key of MEMBER_LIST_MERGE_KEEPS_OWN) {
     const { label, get } = read[key];
-    const own = say(get(keep));
-    const other = say(get(remove));
+    const own = given(get(keep));
+    const other = given(get(remove));
     if (own !== null) rows.push({ key, label, value: own, fromOther: false });
     if (other !== null && other !== own) {
       lost.push({
         key,
         label,
         value: other,
-        why: own === null ? `The kept record's name, email, phone and member number are never changed by a merge.` : `The kept record keeps its own ${label.toLowerCase()}.`,
+        why: own === null ? say(`The kept profile's name, email, phone and member number are never changed by a merge.`) : `The kept profile keeps its own ${label.toLowerCase()}.`,
       });
     }
   }
   for (const key of MEMBER_LIST_MERGE_FILLS) {
     const { label, get } = read[key];
-    const own = say(get(keep));
-    const other = say(get(remove));
+    const own = given(get(keep));
+    const other = given(get(remove));
     if (keep[key] === null && remove[key] !== null) rows.push({ key, label, value: other, fromOther: true });
     else if (own !== null) rows.push({ key, label, value: own, fromOther: false });
-    if (keep[key] !== null && other !== null && other !== own) lost.push({ key, label, value: other, why: `The kept record keeps its own ${label.toLowerCase()}.` });
+    if (keep[key] !== null && other !== null && other !== own) lost.push({ key, label, value: other, why: `The kept profile keeps its own ${label.toLowerCase()}.` });
   }
   for (const f of fields) {
     const key = `extra:${f.key}`;
@@ -912,7 +885,7 @@ export function mergePreview(keep, remove, fields, person = 'member') {
     const other = extraOf(remove, f.key);
     if (own === null && other !== null) rows.push({ key, label: f.label, value: other, fromOther: true });
     else if (own !== null) rows.push({ key, label: f.label, value: own, fromOther: false });
-    if (own !== null && other !== null && other !== own) lost.push({ key, label: f.label, value: other, why: `The kept record keeps its own ${f.label}.` });
+    if (own !== null && other !== null && other !== own) lost.push({ key, label: f.label, value: other, why: `The kept profile keeps its own ${f.label}.` });
   }
   rows.push({ key: 'list', label: 'On the list', value: keep.formerAt === null || remove.formerAt === null ? 'On the list' : `Past ${person}`, fromOther: false });
   // Where the app answers for either person, the old file's four words are not said here
@@ -947,10 +920,10 @@ export function outcomeWords(outcome, words = { person: 'member', personCap: 'Me
     case 'restored':
       // Put back undoes both (RULINGS 2026-09-27), when the plan has a place for it.
       if (app === 'back') return 'Put back on your list, with their app access.';
-      if (app === 'no_place') return "Put back on your list. Their app access wasn't given back because your plan has no free place: invite them again when one is free.";
+      if (app === 'no_place') return "Put back on your list. Their app access wasn't given back because your plan is full. Invite them again when it has room.";
       return 'Put back on your list.';
     case 'merged':
-      return 'Records merged. This is the record you kept.';
+      return 'Profiles merged. This is the one you kept.';
     default:
       return null;
   }
@@ -980,7 +953,7 @@ export function duplicatesKeptWords(kept, total) {
 
 /** What a pair's two records share: "Same name", "Same name and phone". */
 export function pairWhyWords(pair) {
-  const what = [pair.sameName ? 'name' : null, pair.samePhone ? 'phone' : null, pair.sameMemberNumber ? 'member number' : null].filter((w) => w !== null);
+  const what = [pair.sameName ? 'name' : null, pair.samePhone ? 'phone' : null, pair.sameMemberNumber ? say('member number') : null].filter((w) => w !== null);
   if (what.length === 0) return '';
   const last = what.pop();
   return `Same ${what.length === 0 ? last : `${what.join(', ')} and ${last}`}`;
@@ -1030,14 +1003,14 @@ export function tagBoxWords(preview) {
   const lines = {
     has_it: 'Already have this tag.',
     not_on_them: "Don't have this tag.",
-    full: `Already have ${String(MEMBER_TAGS_MAX_PER_PERSON)} tags or more, the most one person can have. Take a tag off them first.`,
+    full: `Already have ${String(MEMBER_TAGS_MAX_PER_PERSON)} tags or more, the most one person can have. Remove one from them first.`,
     gone: 'No longer on your list.',
   };
   const kept = preview.kept.reduce((sum, group) => sum + group.count, 0);
   return {
-    heading: k === 0 ? null : add ? `${people(k)} will get the tag “${name}”` : `${people(k)} will lose the tag “${name}”`,
+    heading: k === 0 ? null : add ? `${people(k)} will get the tag “${name}”` : `The tag “${name}” will be removed from ${people(k)}`,
     nobody: add ? `Nobody you selected can get the tag “${name}”.` : `Nobody you selected has the tag “${name}”.`,
-    button: k === 0 ? null : add ? `Add tag to ${people(k)}` : `Take tag off ${people(k)}`,
+    button: k === 0 ? null : add ? `Add tag to ${people(k)}` : `Remove tag from ${people(k)}`,
     keptHeading: kept === 0 ? null : `${n(kept)} won't change`,
     kept: preview.kept.map((group) => ({ key: group.reason, count: group.count, people: group.people, line: lines[group.reason] })),
     newTag: add && preview.tag.id === null ? `“${name}” is a new tag.` : null,
@@ -1047,7 +1020,7 @@ export function tagBoxWords(preview) {
 /** What a press did: "“VIP” added to 12 people. 2 didn't change." */
 export function tagDoneLine(done) {
   const kept = done.kept.reduce((sum, group) => sum + group.count, 0);
-  const did = done.action === 'add' ? `“${done.tag.name}” added to ${people(done.changed)}.` : `“${done.tag.name}” taken off ${people(done.changed)}.`;
+  const did = done.action === 'add' ? `“${done.tag.name}” added to ${people(done.changed)}.` : `“${done.tag.name}” removed from ${people(done.changed)}.`;
   return kept === 0 ? did : `${did} ${n(kept)} didn't change.`;
 }
 
@@ -1106,7 +1079,7 @@ export function messageBoxWords(preview, kind = null) {
     not_in_app: 'Not in the app yet. Messages are read in the app.',
     switched_off: 'Switched your messages off in their app.',
     shared: "Two app accounts are on this one person's page, so we can't tell whose inbox it is. Open their page to see both.",
-    former: 'No longer a member.',
+    former: say('No longer a member.'),
     week_full: `Already had ${String(GYM_OFFERS_A_WEEK)} offers or greetings from you this week. They can get the next one from Monday.`,
     gone: 'No longer on your list.',
   };
@@ -1141,7 +1114,7 @@ export function cardAskBoxWords(preview, today = null) {
     not_in_app: "Not in the app yet, so they can't add a card there.",
     shared: "Two app accounts are on this one person's page, so we can't tell whose inbox it is. Open their page to see both.",
     asked_recently: `Already asked in the last ${String(CARD_REQUEST_AGAIN_DAYS)} days.`,
-    former: 'No longer a member.',
+    former: say('No longer a member.'),
     gone: 'No longer on your list.',
   };
   const named = (person) => {
@@ -1191,20 +1164,11 @@ export function messageDoneLine(done) {
   return kept === 0 ? did : `${did} ${n(kept)} didn't get it.`;
 }
 
-/** When a message was sent, on the gym's own calendar and clock: "9 October 2026, 12:00"
- *  or "9 October 2026, 12:00 PM". */
+/** When a message was sent, on the gym's own calendar and clock: "9 Oct 2026, 12:00"
+ *  or "9 Oct 2026, 12:00 PM". */
 export function sentWhen(iso, timeZone, clockFormat) {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const options = { hour: '2-digit', minute: '2-digit', hour12: clockFormat === '12h' };
-  let time;
-  try {
-    time = at.toLocaleTimeString(clockFormat === '12h' ? 'en-US' : 'en-GB', timeZone ? { ...options, timeZone } : options);
-  } catch {
-    time = at.toLocaleTimeString(clockFormat === '12h' ? 'en-US' : 'en-GB', options);
-  }
-  // "09:05 PM" reads as a 24-hour time at a glance: "9:05 PM".
-  return `${noteDay(iso, timeZone)}, ${clockFormat === '12h' ? time.replace(/^0/, '') : time}`;
+  const day = dayOf(iso, timeZone);
+  return day === '' ? '' : `${day}, ${timeOf(iso, timeZone, clockFormat)}`;
 }
 
 /** The gym's own calendar day of an instant, "2026-10-09". */
@@ -1217,10 +1181,7 @@ function gymDay(at, timeZone) {
 }
 
 /** The time a message was sent, on the gym's clock: "12:05" or "12:05 PM". */
-export function sentTime(iso, timeZone, clockFormat) {
-  const whole = sentWhen(iso, timeZone, clockFormat);
-  return whole === '' ? '' : whole.slice(whole.lastIndexOf(', ') + 2);
-}
+export const sentTime = (iso, timeZone, clockFormat) => timeOf(iso, timeZone, clockFormat);
 
 /** The sent messages under a heading for each day of the gym's calendar, in the order
  *  given: "Today", "Yesterday", then "7 October" (with the year when it is not this one). */

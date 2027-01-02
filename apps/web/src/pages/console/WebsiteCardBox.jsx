@@ -84,7 +84,7 @@ function LineChoice({ state, onChange }) {
   const hasOffer = choices.lines.some((line) => line.key === 'offer');
   return (
     <div className="c-field">
-      <span className="c-label">Big line at the top</span>
+      <span className="c-label">Headline</span>
       <ul className="flex flex-col gap-2">
         {choices.lines.map((line) => {
           const on = state.picks.line === line.key;

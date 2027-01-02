@@ -1,6 +1,6 @@
 import { kcalPerMinute, type PhoneLibraryEntry } from "@app/shared";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Button } from "../../look/Button";
 import { Segments } from "../../look/Choice";
 import { colours, shadows, sizes, stageGlow } from "../../look/colours";
@@ -93,6 +93,14 @@ export function ExercisePage({
   const mine = useMyWorkout();
   const layer = useWorkoutLayer();
   const [full, setFull] = useState(false);
+  // An iPhone opens no window of the tabs' (the workout's screen, the questions before a first Start) while this page, a window
+  // too, is up: Start only turned into Open workout until the page was closed by hand (41p, seen on GitHub's iPhone). There
+  // the page leaves first, and what was pressed goes on once it has gone. Android opens it over the page, as before.
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const over = (go: () => void) => {
+    if (Platform.OS === "ios") setLeaving(() => go);
+    else go();
+  };
   // The person's own numbers for this exercise (63g): only theirs, only this exercise's, in its unit; else the Library's.
   const ownSets = layer?.ownSets ?? null;
   const held = ownSets?.view.byExercise.get(entry.id);
@@ -128,14 +136,14 @@ export function ExercisePage({
   const countedWay = countedBy(entry, reach);
   const counted = COUNTED_WORDS[countedWay];
 
-  // Its own picture (62a), once it has come: shown whole, the name under it. Until then, and for an exercise with none,
-  // the app's picture of its kind with the name over its foot, as before.
+  // Its own picture (62a), shown whole, the name under it: its plain wall and floor until it has come, never another
+  // exercise's photo (21o). An exercise with none keeps the app's picture of its kind with the name over its foot.
   const ownUri = useOwnPicture(entry.picture);
   // Its voice (53k), and its camera question's picture where the camera counts it (53m-i), asked for as its page opens: Start is on
   // this page. One the camera does not count never opens the question, so its picture is never downloaded (53m-i's review, D3).
   const question = questionPictureOf(entry);
   useKeepMedia(question === null ? voiceFiles(entry.voice) : [...voiceFiles(entry.voice), question]);
-  const own = entry.picture !== null && ownUri !== null ? { ...entry.picture, uri: ownUri } : null;
+  const own = entry.picture === null ? null : { ...entry.picture, uri: ownUri };
   // Its clip (62b), once it has come, plays over the picture, looping with no sound; the button at the band's corner
   // stops and starts it. With the phone's Remove animations on it waits for that button.
   const clipReady = useClipReady(entry.clip);
@@ -212,7 +220,11 @@ export function ExercisePage({
   );
   return (
     <CoverPage
-      open
+      open={leaving === null}
+      onGone={() => {
+        onClose();
+        leaving?.();
+      }}
       title={en.name}
       onClose={onClose}
       hero={hero}
@@ -233,6 +245,7 @@ export function ExercisePage({
                   }
             }
             onOpenMine={onOpenMine}
+            over={over}
             onFull={() => {
               setFull(true);
             }}
@@ -399,6 +412,7 @@ function Foot({
   yours,
   sets,
   onOpenMine,
+  over,
   onFull,
 }: {
   entry: PhoneLibraryEntry;
@@ -411,6 +425,8 @@ function Foot({
    *  hold none), or "To start" (the Library's, before the account's list was ever heard on this phone). */
   sets: { line: string; said: "Your sets" | "Suggested" | "To start"; onChange: () => void } | null;
   onOpenMine: () => void;
+  /** Does what opens a window of the tabs': at once, or on an iPhone once this page has left. */
+  over: (go: () => void) => void;
   onFull: () => void;
 }) {
   const layer = useWorkoutLayer();
@@ -424,9 +440,9 @@ function Foot({
   const going = layer?.run ?? null;
   const reach = useCameraReach();
   // The workout asks how it is counted wherever the phone's camera counts it; on the free plan, choosing the camera for one
-  // that is not a starter says it comes with KWAZO Pro (Kd's click-through).
+  // that is not one of the 20 free says it comes with KWAZO Pro (Kd's click-through).
   const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(onThisPhone(reach), { id: x, starter: entry.starter }, measuredIn) !== null, numbers);
-  // The free plan's camera counts each movement's starter alone (21e-iv-b): another is counted by hand, and a line over Start says
+  // The free plan's camera counts the 20 free exercises alone (63h): another is counted by hand, and a line over Start says
   // that the camera comes with KWAZO Pro. The page's label says what the camera can do on every plan (65f).
   const withPro = cameraWithPro(reach, entry, numbers?.measuredIn ?? entry.set.measuredIn);
   return (
@@ -487,10 +503,15 @@ function Foot({
             kind="plain"
             icon="play"
             say={`Start ${entry.text.en.name} now`}
-            onPress={askFirst("training", "Start", () => {
-              const result = layer?.start(one.name, one.exercises);
-              setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
-            })}
+            onPress={() => {
+              const start = askFirst("training", "Start", () => {
+                const result = layer?.start(one.name, one.exercises);
+                setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
+              });
+              // The last workout still being kept: said on this page, which stays.
+              if ((layer?.keeping ?? null) !== null) start();
+              else over(start);
+            }}
           />
         ) : (
           <Button
@@ -498,7 +519,7 @@ function Foot({
             kind="plain"
             say="Open the workout in progress"
             onPress={() => {
-              layer?.open();
+              over(() => layer?.open());
             }}
           />
         )}

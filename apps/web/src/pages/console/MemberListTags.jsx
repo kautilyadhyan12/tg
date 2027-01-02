@@ -5,6 +5,8 @@ import { orgService, errorCode, errorText, selectionChanged } from '../../api/or
 import { Names } from './MemberListRemove';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import { selectedWords, tagBoxWords, tagDoneLine, tagHolders } from './memberListPeople';
+import { intoView } from '../../components/console/intoView';
+import { say } from '../../utils/ownWords';
 
 // TAGS ON THE MEMBERS LIST (spec Part 3 §18.13; ROADMAP 5d-ii). Two boxes, each in the
 // middle on a computer and from the bottom on a phone:
@@ -58,7 +60,7 @@ export function MemberTagsSelected({ gymId, selection, picked, gymTags, onSelect
     if (fresh !== null) {
       setTag(null);
       setPreview(null);
-      setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+      setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
       onSelectionChanged(fresh);
       return;
     }
@@ -89,7 +91,7 @@ export function MemberTagsSelected({ gymId, selection, picked, gymTags, onSelect
       setDone(res.data.done);
       onDone(res.data);
     } catch (err) {
-      refused(err, action === 'add' ? "We couldn't add that tag. Please try again." : "We couldn't take that tag off. Please try again.");
+      refused(err, action === 'add' ? "We couldn't add that tag. Please try again." : "We couldn't remove that tag. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -126,11 +128,11 @@ export function MemberTagsSelected({ gymId, selection, picked, gymTags, onSelect
             Add a tag
           </Choice>
           <Choice pressed={action === 'remove'} onClick={() => setAction('remove')} testId="tags-remove">
-            Take a tag off
+            Remove a tag
           </Choice>
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="c-s14 c-w6 c-t2">{action === 'add' ? 'Which tag?' : 'Which tag comes off?'}</span>
+          <span className="c-s14 c-w6 c-t2">{action === 'add' ? 'Which tag?' : 'Which tag do you want to remove?'}</span>
           {tags.length > 0 ? (
             <div className="flex flex-wrap gap-2" data-testid="tags-pick">
               {tags.map((one) => (
@@ -379,7 +381,7 @@ export function MemberTagsManage({ gymId, gymTags, words, readOnly, onChanged, o
                 </form>
               ) : null}
               {mine === 'delete' ? (
-                <div className="c-callout flex-col items-start gap-3" data-testid="tags-delete-ask">
+                <div className="c-callout flex-col items-start gap-3" data-testid="tags-delete-ask" ref={intoView}>
                   <p className="c-s15 c-w6 c-t1">
                     {tag.people + tag.pastPeople === 0 ? `Delete “${tag.name}”? Nobody has it.` : `Delete “${tag.name}”? It comes off ${tagHolders(tag, words)}. They stay on your list.`}
                   </p>

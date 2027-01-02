@@ -6,13 +6,14 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { heartSums, type OnboardingAnswers } from "@app/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AccessibilityInfo, AppState, ScrollView, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, AppState, Platform, ScrollView, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { App } from "../../src/App";
 import { DONE_SAYS } from "../../src/look/DoneBar";
 import { Gesture, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
+import { pictures } from "../../src/look/pictures";
 import { FIGURES, type FigureName } from "../../src/library/figures";
 import { DOUBLE_TAP_ZOOM, toStage, WHOLE, zoomAbout, type View as Zoom } from "../../src/library/stage";
 import { forgetStores } from "../../src/library/myWorkout";
@@ -204,9 +205,12 @@ describe("62a: each exercise's own picture", () => {
     const rdl = await screen.findByTestId("own-picture-dumbbell_romanian_deadlift");
     expect(uriOf(goblet).endsWith(`/library-media/${gobletFile}`)).toBe(true);
     expect(uriOf(rdl).endsWith(`/library-media/${rdlFile}`)).toBe(true);
-    // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come keeps it too.
+    // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come stands on its
+    // own wall and floor, never under a photo of another exercise (21o).
     expect(screen.getByTestId("kind-picture-plank")).toBeTruthy();
-    expect(screen.getByTestId("kind-picture-squat")).toBeTruthy();
+    expect(screen.queryByTestId("kind-picture-squat")).toBeNull();
+    expect(screen.queryByTestId("own-picture-squat")).toBeNull();
+    expect(screen.getByTestId("card-ground-squat")).toBeTruthy();
     // Only what the list's own files name is asked for: the squat's real picture (65a) and the Barbell Curl's (65f) among them, never a
     // guess; since 53m-i the small one made for the lists.
     const smallOf = (id: string): string => (JSON.parse(readFileSync(`${FOLDER}${id}.json`, "utf8")) as { picture: { small: { file: string } } }).picture.small.file;
@@ -214,14 +218,15 @@ describe("62a: each exercise's own picture", () => {
     expect(asked.every((a) => a.auth?.startsWith("Bearer ") === true)).toBe(true);
   });
 
-  it("what comes under a name that is not that file (swapped) is thrown away: the app's own picture stays", async () => {
+  it("what comes under a name that is not that file (swapped) is thrown away: its own plain wall stays, and no other photo", async () => {
     served.set(gobletFile, RDL);
     served.set(rdlFile, RDL);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
     expect(await screen.findByTestId("own-picture-dumbbell_romanian_deadlift")).toBeTruthy();
     await settle(50);
     expect(screen.queryByTestId("own-picture-kettlebell_goblet_squat")).toBeNull();
-    expect(screen.getByTestId("kind-picture-kettlebell_goblet_squat")).toBeTruthy();
+    expect(screen.queryByTestId("kind-picture-kettlebell_goblet_squat")).toBeNull();
+    expect(screen.getByTestId("card-ground-kettlebell_goblet_squat")).toBeTruthy();
     expect(keptMedia(gobletFile)).toBeNull();
     expect(new File(Paths.document, `library-media/${gobletFile}.part`).exists).toBe(false);
   });
@@ -253,10 +258,37 @@ describe("62a: each exercise's own picture", () => {
     expect(goblet[1]?.auth).not.toBe(goblet[0]?.auth);
   });
 
-  it("a phone without the picture yet shows the app's picture; once it has come it is kept and never asked for again", async () => {
+  // 21o (Kd, 2026-12-29: "first time user when they open the exercise libary and cliks a exercise no matter what exercise they
+  // clik they are shown this picture a women trying to help a men lift a barbell").
+  it("WORST THING: a new phone, no picture come yet: an exercise opened shows no other exercise's photo, on its page or on any card", async () => {
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
     await settle(50);
-    expect(screen.getByTestId("kind-picture-kettlebell_goblet_squat")).toBeTruthy();
+    expect(screen.queryAllByTestId(/^kind-picture-/).map((one) => one.props.testID as string)).toEqual(["kind-picture-plank"]);
+    await openExercise(/^Kettlebell Goblet Squat,/);
+    expect(await screen.findByTestId("page-picture-kettlebell_goblet_squat-ground")).toBeTruthy();
+    expect(screen.queryByTestId("page-picture-kettlebell_goblet_squat")).toBeNull();
+    // The app's own photo of a strength exercise, the bench press with its helper, is drawn nowhere.
+    expect(screen.container.queryAll((node) => node.props["source"] === pictures.benchpress)).toEqual([]);
+    expect(screen.getAllByText("Kettlebell Goblet Squat").length).toBeGreaterThan(0);
+  });
+
+  it("the page shows the list's small picture until the whole one has come", async () => {
+    const SMALL = "the goblet squat's small picture";
+    const smallFile = `${sha(SMALL)}.webp`;
+    served.set(smallFile, SMALL);
+    const goblet = withOwn("kettlebell_goblet_squat.json", gobletFile, "#D5D5D5");
+    const small = { ...goblet, picture: { ...(goblet.picture as Record<string, unknown>), small: { file: smallFile, width: 244, height: 432, bytes: 30 } } };
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([small]) }) }).ask);
+    await screen.findByTestId("own-picture-kettlebell_goblet_squat");
+    await openExercise(/^Kettlebell Goblet Squat,/);
+    expect(uriOf(await screen.findByTestId("page-picture-kettlebell_goblet_squat")).endsWith(smallFile)).toBe(true);
+  });
+
+  it("a phone without the picture yet shows its plain wall; once it has come it is kept and never asked for again", async () => {
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
+    await settle(50);
+    expect(screen.queryByTestId("own-picture-kettlebell_goblet_squat")).toBeNull();
+    expect(screen.getByTestId("card-ground-kettlebell_goblet_squat")).toBeTruthy();
     await screen.unmount();
     served.set(gobletFile, GOBLET);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
@@ -388,12 +420,14 @@ describe("62a: each exercise's own picture", () => {
     await settle(50);
   });
 
-  it("every exercise in the real folder is offered, each with the app's picture until its own has come", async () => {
+  it("every exercise in the real folder is offered, each on its own plain wall until its picture has come; the app's picture only for one with none", async () => {
     const all = readdirSync(FOLDER);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([], "b".repeat(64), all) }) }).ask);
     await cardsListed(all.length);
     await settle(50);
-    for (const name of all) expect(screen.getByTestId(`kind-picture-${name.replace(/\.json$/, "")}`)).toBeTruthy();
+    const none = all.map((name) => JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; picture?: unknown }).filter((e) => (e.picture ?? null) === null).map((e) => e.id);
+    expect(screen.queryAllByTestId(/^kind-picture-/).map((one) => one.props.testID as string)).toEqual(none.map((id) => `kind-picture-${id}`));
+    expect(screen.getAllByTestId(/^card-ground-(?!.*-(wall-left|wall-right|floor|above)$)/)).toHaveLength(all.length - none.length);
   });
 });
 
@@ -857,6 +891,73 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     expect(six.map((name) => keptMedia(name) !== null)).toEqual([true, true, true, true, true, true]);
   });
 
+  // 21o: the Library asks for every exercise's small picture as it first opens, and the exercise opened then waited behind them all.
+  it("what the screen shows large never waits behind the lists' pictures or a workout's files; one of those already waiting goes over to it", async () => {
+    const small = Array.from({ length: 9 }, (_, i) => named(`small ${String(i)}`, "webp"));
+    const workout = Array.from({ length: 5 }, (_, i) => named(`workout ${String(i)}`, "mp4"));
+    const page = named("the page's picture", "webp");
+    const clip = named("the page's clip", "mp4");
+    const got = [
+      ...small.map((name) => fetchMedia(extra.apiUrl, name, signIn, "list")),
+      ...workout.map((name) => fetchMedia(extra.apiUrl, name, signIn)),
+    ];
+    await settle(10);
+    // Four small ones and two of the workout's are on their way.
+    expect(held.map((h) => h.name)).toEqual([...small.slice(0, 4), ...workout.slice(0, 2)]);
+    got.push(fetchMedia(extra.apiUrl, page, signIn, "shown"), fetchMedia(extra.apiUrl, clip, signIn, "shown"));
+    await settle(10);
+    expect(held.slice(6).map((h) => h.name)).toEqual([page, clip]);
+    // The workout's last clip, still waiting, is now on the screen: it goes over at once, and is asked for once.
+    const again = fetchMedia(extra.apiUrl, workout[4] ?? "", signIn, "shown");
+    await settle(10);
+    expect(held.slice(8).map((h) => h.name)).toEqual([workout[4]]);
+    const landed = new Set<string>();
+    while (landed.size < small.length + workout.length + 2) {
+      const next = held.find((h) => !landed.has(h.name));
+      if (next === undefined) throw new Error("a file was never asked for");
+      landed.add(next.name);
+      await act(async () => {
+        next.land();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+    }
+    await Promise.all([...got, again]);
+    expect(held.map((h) => h.name).sort()).toEqual([...small, ...workout, page, clip].sort());
+  });
+
+  // 21o's review, L5: pages opened and left quickly on a slow signal put the one being looked at behind the others' clips.
+  it("five exercises opened quickly: no picture waits behind a clip, and the last one opened goes before those left", async () => {
+    const pages = Array.from({ length: 5 }, (_, i) => ({ picture: named(`page ${String(i)}`, "webp"), clip: named(`page ${String(i)}'s`, "mp4") }));
+    const got = pages.flatMap((p) => [fetchMedia(extra.apiUrl, p.picture, signIn, "shown"), fetchMedia(extra.apiUrl, p.clip, signIn, "shown")]);
+    await settle(10);
+    // The first two pages' files are on their way; three pictures and three clips wait.
+    expect(held.map((h) => h.name)).toEqual([pages[0]?.picture, pages[0]?.clip, pages[1]?.picture, pages[1]?.clip]);
+    await act(async () => {
+      held[0]?.land();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(held.at(-1)?.name).toBe(pages[4]?.picture);
+    // Back to the third: it goes before the fourth, which was opened after it.
+    const back = fetchMedia(extra.apiUrl, pages[2]?.picture ?? "", signIn, "shown");
+    await act(async () => {
+      held[2]?.land();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(held.at(-1)?.name).toBe(pages[2]?.picture);
+    const landed = new Set<string>([pages[0]?.picture ?? "", pages[1]?.picture ?? ""]);
+    while (landed.size < 10) {
+      const next = held.find((h) => !landed.has(h.name));
+      if (next === undefined) throw new Error("a file was never asked for");
+      landed.add(next.name);
+      await act(async () => {
+        next.land();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+    }
+    await Promise.all([...got, back]);
+    expect(held).toHaveLength(10);
+  });
+
   it("a voice clip never waits behind pictures and clips: it has a line of its own, two at a time (53k)", async () => {
     const pictures = [named("p1", "mp4"), named("p2", "mp4"), named("p3", "webp")];
     const voice = [named("v1", "m4a"), named("v2", "m4a"), named("v3", "m4a")];
@@ -1233,15 +1334,15 @@ describe("an exercise's page never hides that it has cautions (since 65b they dr
 });
 
 describe("the Library", () => {
-  it("lists the exercises A to Z, each card saying its level, muscles, target and effort", async () => {
+  it("lists the most common exercise first (63h), each card saying its level, muscles, target and effort", async () => {
     const server = libraryServer();
     await openLibrary(server.ask);
     await cardsListed(3);
     const cards = screen.getAllByRole("button", { name: /^(Barbell Curl|Plank|Squat),/ }).map((c) => String(c.props.accessibilityLabel));
     expect(cards).toEqual([
       "Barbell Curl, Intermediate, Biceps, 3 × 10 reps, Moderate intensity",
-      "Plank, Intermediate, Abs · Transverse abdominis, 3 × 30 s, Light intensity",
       "Squat, Beginner, Quadriceps · Glutes, 3 × 12 reps, Moderate intensity",
+      "Plank, Intermediate, Abs · Transverse abdominis, 3 × 30 s, Light intensity",
     ]);
     expect(server.libraryAsks).toEqual([undefined]);
   });
@@ -1265,7 +1366,7 @@ describe("the Library", () => {
   describe("its whole number", () => {
     const plank = JSON.parse(readFileSync(`${FOLDER}plank.json`, "utf8")) as { text: { en: object } } & Record<string, unknown>;
     const some = (count: number) => Array.from({ length: count }, (_, i) => ({ ...plank, id: `made_${String(i)}`, status: "live", met: 2.8, text: { en: { ...plank.text.en, name: `Made ${String(i)}`, otherNames: [] } } }));
-    const counts = () => screen.queryAllByText(/^\d+ exercises?( · A to Z)?$/i).map((t) => t.props.children as unknown);
+    const counts = () => screen.queryAllByText(/^\d+ exercises?( · Most common first)?$/i).map((t) => t.props.children as unknown);
 
     it("is not said while it is small: not over the picture, not over the cards, not on Filters' Show; what is found always is", async () => {
       await openLibrary(libraryServer({ gender: "male" }).ask);
@@ -1275,7 +1376,7 @@ describe("the Library", () => {
       expect(await screen.findByRole("button", { name: "Show exercises" })).toBeTruthy();
       await fireEvent.press(screen.getByRole("checkbox", { name: /^Beginner, / }));
       await fireEvent.press(await screen.findByRole("button", { name: "Show 1 exercise" }));
-      expect(await screen.findByText("1 exercise · A to Z")).toBeTruthy();
+      expect(await screen.findByText("1 exercise")).toBeTruthy();
       await fireEvent.press(screen.getByRole("button", { name: "Clear all" }));
       await cardsListed(3);
       expect(counts()).toEqual([]);
@@ -1286,7 +1387,7 @@ describe("the Library", () => {
     it.each([[199, false], [200, true]])("of %i exercises: said, %s", async (count, said) => {
       await openLibrary(libraryServer({ library: () => ({ status: 200, body: download(some(count - TESTED.length)) }) }).ask);
       expect(await screen.findByRole("button", { name: /^Barbell Curl,/ })).toBeTruthy();
-      expect(counts()).toEqual(said ? ["200 Exercises", "200 exercises · A to Z"] : []);
+      expect(counts()).toEqual(said ? ["200 Exercises", "200 exercises · Most common first"] : []);
     }, 60_000);
   });
 
@@ -1297,7 +1398,7 @@ describe("the Library", () => {
     await cardsListed(4);
     expect(screen.getAllByRole("radio").map((c) => String(c.props.accessibilityLabel))).toEqual(["All", "Strength", "Mobility"]);
     await fireEvent.press(screen.getByRole("radio", { name: "Mobility" }));
-    expect(await screen.findByText("1 exercise · A to Z")).toBeTruthy();
+    expect(await screen.findByText("1 exercise")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Cat-Cow,/ })).toBeTruthy();
   });
 
@@ -1404,13 +1505,13 @@ describe("Filters and Find by muscle (63b)", () => {
     await fireEvent.press(screen.getByRole("checkbox", { name: "No equipment, 1 exercise" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Show 1 exercise" }));
     await waitFor(() => { expect(listed()).toEqual(["Plank"]); });
-    expect(screen.getByText("1 exercise · A to Z")).toBeTruthy();
+    expect(screen.getByText("1 exercise")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeTruthy();
     // Each choice is a tag on the Library; letting one go widens the list again.
     await fireEvent.press(screen.getByRole("button", { name: "Remove No equipment" }));
     await waitFor(() => { expect(listed()).toEqual(["Barbell Curl", "Plank"]); });
     await fireEvent.press(screen.getByRole("button", { name: "Clear all" }));
-    await waitFor(() => { expect(listed()).toEqual(["Barbell Curl", "Plank", "Squat"]); });
+    await waitFor(() => { expect(listed()).toEqual(["Barbell Curl", "Squat", "Plank"]); });
   });
 
   it("a tap picks the exact muscle and the same tap lets it go; its exercises show at once, and Show in Library keeps it", async () => {
@@ -1494,8 +1595,9 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(screen.getByRole("checkbox", { name: "Barbell, 1 exercise" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "No equipment, 0 exercises" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Show 1 exercise" }));
-    await waitFor(() => { expect(listed()).toEqual(["Barbell Curl"]); });
-    expect(screen.getByRole("button", { name: "Remove Biceps" })).toBeTruthy();
+    // Filters leaves once the body's page has (an iPhone, 41p): the Library's own Remove is the one left.
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Remove Biceps" })).toBeTruthy(); }, { timeout: 3000 });
+    expect(listed()).toEqual(["Barbell Curl"]);
   });
 
   it("the ✕ leaves the Library as it was; Clear all empties the choices", async () => {
@@ -1507,7 +1609,7 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(await screen.findByRole("button", { name: "Show exercises" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("checkbox", { name: "Beginner, 1 exercise" }));
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => { expect(listed()).toEqual(["Barbell Curl", "Plank", "Squat"]); });
+    await waitFor(() => { expect(listed()).toEqual(["Barbell Curl", "Squat", "Plank"]); });
     expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
   });
 
@@ -2338,14 +2440,17 @@ describe("doing a workout (64a-ii)", () => {
   const ALLERGY = "Have a food allergy? Always check the label.";
   const LABELS = "Check labels too: some breads and cheeses contain animal ingredients.";
   const yogurt = { canonical: "greek_yogurt_plain_nonfat", name: "Greek yogurt (plain, nonfat)", grams: 175, servings: 175, unit: "g", kcal: 103, proteinG: 17.9, carbsG: 6.4, fatG: 0.7 };
-  /** The server's summary of a workout, as 64a-iii's route answers it: 60 XP, a 5-day streak, the squat's most reps. */
+  /** The server's summary of a workout, as 64a-iii's route answers it: 80 XP, a 5-week streak, the squat's most reps. */
   const afterOf = (workoutId: string, over: Record<string, unknown> = {}) => ({
     workoutId,
     kcalPoint: 118,
     weightKg: 82,
     effort: null,
-    xp: { earned: 60, forWorkout: 50, forForm: 0, forStreak: 10, forBadges: 0, view: { total: 532, level: 3, xpInLevel: 184, xpForNext: 374, progressPct: 49.2, nextLevelAt: 722 } },
-    streak: { days: 5, today: true },
+    xp: { earned: 80, forWorkout: 50, forForm: 0, forWeek: 30, forPerfectWeek: 0, forChallenges: 0, challenges: 0, forBadges: 0, unpaid: null, view: { total: 532, level: 3, xpInLevel: 184, xpForNext: 374, progressPct: 49.2, nextLevelAt: 722 } },
+    badges: [],
+    stages: [],
+    streak: { weeks: 5, thisWeek: true },
+    safeMode: false,
     records: [{ exercise: "squat", exerciseName: "Squat", measuredIn: "reps", kind: "most_reps", position: 0, value: 2 }],
     food: { ideas: [{ when: "soon", idea: { kind: "light", items: [yogurt], totals: { kcal: 162, proteinG: 19.2, carbsG: 20.6, fatG: 1.1 } } }], caution: ALLERGY, labelCaution: LABELS },
     ...over,
@@ -2406,10 +2511,10 @@ describe("doing a workout (64a-ii)", () => {
 
   it("after it: the time, calories and sets; XP, the level and the streak; a new record; every set done", async () => {
     await finishSquat(withAfter().ask);
-    expect(await screen.findByText("+60 XP")).toBeTruthy();
-    expect(screen.getByText("50 for the workout · 10 for your streak")).toBeTruthy();
+    expect(await screen.findByText("+80 XP")).toBeTruthy();
+    expect(screen.getByText("50 for the workout · 30 for the week")).toBeTruthy();
     expect(screen.getByText("184/374 XP → Level 4")).toBeTruthy();
-    expect(screen.getByText("5-day streak")).toBeTruthy();
+    expect(screen.getByText("5-week streak")).toBeTruthy();
     expect(screen.getByText("About 118 kcal for you, at 82 kg")).toBeTruthy();
     expect(screen.getByLabelText("Kcal, about 118 calories")).toBeTruthy();
     expect(screen.getByText("New records · 1")).toBeTruthy();
@@ -2468,15 +2573,49 @@ describe("doing a workout (64a-ii)", () => {
     expect(await screen.findByText("Couldn't load your XP and records.")).toBeTruthy();
     fails = false;
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("+60 XP")).toBeTruthy();
+    expect(await screen.findByText("+80 XP")).toBeTruthy();
+  });
+
+  // 45b, as drawn: the level in its wreath, and each badge that moved up on a line of its own with its medal.
+  it("after it: a badge that moved up and one had for the first time, each once; the level in its wreath", async () => {
+    const over = { badges: ["ten_workouts", "fifty_workouts", "early_bird", "moon_landing"], stages: [{ code: "ten_workouts", target: 10 }, { code: "fifty_workouts", target: 50 }, { code: "early_bird", target: 5 }] };
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { ...over, xp: { ...afterOf(id).xp, earned: 430, forBadges: 350 } }) })).ask);
+    expect(await screen.findByText("Workouts is now Gold")).toBeTruthy();
+    expect(screen.getByText("You finished 50 workouts.")).toBeTruthy();
+    expect(screen.getByText("New badge: Early Bird")).toBeTruthy();
+    expect(screen.getAllByTestId(/^badge-row-/)).toHaveLength(2);
+    expect(screen.queryByText(/moon/i)).toBeNull();
+    expect(screen.getByText("50 for the workout · 30 for the week · 350 for 3 badges")).toBeTruthy();
+    expect(screen.getByLabelText("Level 3")).toBeTruthy();
+  });
+
+  it.each([
+    [true, "This week counts."],
+    [false, null],
+  ])("after it, in Safe mode (this week counts: %s): the streak, and nothing that asks for more training", async (thisWeek, line) => {
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { safeMode: true, streak: { weeks: 5, thisWeek } }) })).ask);
+    expect(await screen.findByText("5-week streak")).toBeTruthy();
+    if (line !== null) expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByText(/Train (this|next) week/)).toBeNull();
   });
 
   it("after it, a first workout: no records box and no streak line", async () => {
-    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { records: [], streak: { days: 0, today: false }, xp: { ...afterOf(id).xp, earned: 50, forStreak: 0 } }) })).ask);
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { records: [], streak: { weeks: 0, thisWeek: false }, xp: { ...afterOf(id).xp, earned: 50, forWeek: 0 } }) })).ask);
     expect(await screen.findByText("+50 XP")).toBeTruthy();
     expect(screen.getByText("50 for the workout")).toBeTruthy();
     expect(screen.queryByText(/^New records/)).toBeNull();
-    expect(screen.queryByText(/-day streak$/)).toBeNull();
+    expect(screen.queryByText(/-week streak$/)).toBeNull();
+    expect(screen.queryAllByTestId(/^badge-row-/)).toHaveLength(0);
+  });
+
+  it.each([
+    ["two_today", "You’ve earned XP for two workouts that day. This one still counts for your badges and records."],
+    ["short", "Workouts earn XP from 5 minutes. This one is saved in your History."],
+  ])("after it, a workout that earned nothing (%s) says why", async (unpaid, words) => {
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { xp: { ...afterOf(id).xp, earned: 0, forWorkout: 0, forWeek: 0, unpaid } }) })).ask);
+    expect(await screen.findByText("+0 XP")).toBeTruthy();
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText(/for the workout/)).toBeNull();
   });
 
   it("after it: New workout opens the Library", async () => {
@@ -3346,7 +3485,15 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     return { ask, saves };
   }
 
+  /** These tests' phone is an iPhone unless said: Android opens the workout over the exercise's page, which stays under it. */
+  const wasPhone = Platform.OS;
+  const onAndroid = () => Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: wasPhone, configurable: true });
+  });
+
   it("the worst thing: Start never changes My Workout, and never starts a second workout over the one going on", async () => {
+    onAndroid();
     keptWorkout([SQUAT, PLANK]);
     /** What My Workout holds; it also saves itself as one of the person's saved workouts (64c), which is not a change. */
     const held = async () => {
@@ -3382,6 +3529,7 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
   });
 
   it("Start does the exercise alone, saved as any workout under its name; Done goes back to its page", async () => {
+    onAndroid();
     const server = withSaves();
     await openLibrary(server.ask);
     await openExercise(/^Barbell Curl,/);
@@ -3401,6 +3549,24 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     expect(await screen.findByRole("button", { name: "Start Barbell Curl now" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add to workout" })).toBeTruthy();
     expect(mineFile().exists ? await keptIds() : []).toEqual([]);
+  });
+
+  it("on an iPhone, which opens no window over the page's own, the page leaves first: Start and Open workout show the workout alone (41p)", async () => {
+    expect(Platform.OS).toBe("ios");
+    await openLibrary(withSaves().ask);
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    // The page is asked to leave before the workout's screen is asked for, never both at once.
+    expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add to workout", hidden: true })).toBeNull();
+    // Put away, another exercise's page opens the workout going on the same way.
+    await fireEvent.press(screen.getByRole("button", { name: "Put workout away" }));
+    await openExercise(/^Plank,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Open the workout in progress" }));
+    expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open the workout in progress" })).toBeNull();
   });
 
   it("New workout after a workout started from a page lands on the Library's list, never on that page (review L1)", async () => {
@@ -3516,7 +3682,7 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
       expect(inBar.getByPlaceholderText("Search exercises", { includeHiddenElements: true })).toBeTruthy();
       expect(inBar.queryByRole("button", { name: /^Barbell Curl,/, includeHiddenElements: true })).toBeNull();
       expect(inBar.queryByRole("button", { name: "Find by muscle. Tap a muscle on the body.", includeHiddenElements: true })).toBeNull();
-      expect(inBar.queryByText(/exercises? · A to Z$/, { includeHiddenElements: true })).toBeNull();
+      expect(inBar.queryByText(/exercises? · Most common first$/, { includeHiddenElements: true })).toBeNull();
     }
     const boxes = within(screen.getAllByTestId("page-boxes").find((b) => within(b).queryByRole("button", { name: /^Barbell Curl,/ }) !== null) ?? bar);
     expect(boxes.getByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeTruthy();
@@ -4055,7 +4221,9 @@ describe("the training questions, asked where Workout needs them (14f)", () => {
     // Nothing starts on the way: the questions first.
     expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
     await answerBoth("Start");
-    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
+    // On an iPhone (as here) the workout is asked for once the box has gone: it drops a window asked for while one closes (41p).
+    expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3", {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it("while the box's answers load it shows their shape, never an empty box, and Next waits", async () => {

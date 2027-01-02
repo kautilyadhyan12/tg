@@ -398,8 +398,7 @@ never writes entitlements (Part 5 §10).
 
 **As built (ROADMAP Stage 5 21e-ii, 2026-12-13; `apps/mobile/src/purchases`, `src/screens/pro`, `apps/api/src/modules/subscription`).**
 Settings' **Subscription** part (under the person's name) reads `GET /v1/subscription`: Free with See KWAZO Pro; KWAZO Pro
-Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); Kd's gift with
-no button; a member of a business only "Included with {business}", never set against KWAZO Pro. The KWAZO Pro page lists
+Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play while a payment is retried); a member of a business only "Included with {business}", never set against KWAZO Pro; somebody with a renewing plan of their own at a business whose own plan is not ending also reads "{business} includes KWAZO for its members. Your own plan renews until you cancel it." (41n). The KWAZO Pro page lists
 Kd's seven lines, Monthly and Yearly (the store's own prices; nothing picked until one is tapped), Continue through Google
 Play's box and Restore purchases, on one screen. RevenueCat's package (react-native-purchases 11.1.0) is started only for
 a person who opened the page on that phone, by their store id (21e-v: a random one the server makes for RevenueCat alone,
@@ -408,7 +407,7 @@ kept on the phone, never the KWAZO id other members see), then at each start of 
 next person is switched to by `logIn`, and a purchase is made only while RevenueCat holds the signed-in person.
 Diagnostics and device identifiers are off. After a purchase or a restore the phone asks `POST /v1/subscription/check`,
 where the server reads the person's own record at RevenueCat (ten a minute a person); only its answer says "You have
-KWAZO Pro". Only Google Play, the App Store and Kd's gift ("promotional") give the plan: RevenueCat's Test Store, which a
+KWAZO Pro". Only Google Play and the App Store give the plan (14c: a plan given in RevenueCat's dashboard gives nothing); RevenueCat's Test Store, which a
 laptop's copy uses (its key from `~/.kwazo`, never in git), gives nothing. `subscriptions.store` (0279) keeps the
 selling store. Delete account warns while a store plan renews; an account removed for good has its plan ended and its
 RevenueCat record deleted (`DELETE /v1/subscribers`, queued in the purge's transaction). An iPhone sells nothing until 41l.
@@ -421,33 +420,46 @@ has KWAZO Pro.", "No KWAZO Pro was found on this Apple Account.", "The App Store
 waits on an iPhone is one waiting to be approved (Ask to Buy): "The App Store is waiting for your purchase to be approved."
 The renew line says "until you cancel it in the App Store"; Settings says Manage in the App Store for a plan bought there,
 wherever it is read, and Manage in Google Play for one bought on Android. The iPhone's store app carries
-`IPHONE_PURCHASES_KEY` (`app.config.ts`), null until the release that sells on the iPhone (`RUNBOOK/app-store.md`, "Paying
-through the App Store"); until then its page says "Not available on this phone yet." What a business sells its members
+`IPHONE_PURCHASES_KEY` (`app.config.ts`), written in on 2026-12-31 (`RUNBOOK/app-store.md`, "Paying through the App Store");
+an iPhone version built before it says "Not available on this phone yet." What a business sells its members
 in the app is paid through Square: for what is used at the business, Apple's 3.1.3(e), *"If your app enables people to
 purchase physical goods or services that will be consumed outside of the app, you must use purchase methods other than
 in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry."* A live online class (17g),
 joined from the app with a pack or membership bought there, is not that: 3.1.3(d), *"One-to-few and one-to-many real-time
 services must use in-app purchase."* Kd's option 1 (`rulings/2026-12-16-41l.md`), narrowed by him the same evening
-(`rulings/2026-12-16-41l-ii.md`). **As built (41l-ii):** on an iPhone, at a business outside the US, a membership or pack
+(`rulings/2026-12-16-41l-ii.md`). **As built (41l-ii; in every country since 41n, 2026-12-30):** on an iPhone, a membership or pack
 that can book an online class on the timetable (a class not ended, or a time slot still running, of a class type it
 includes; a gym-floor membership books the open-gym ones) reads, and where Buy was it says "Not available for purchase in
 the app."; its bills say "Payment is not available in the app." where Pay now was; its cancel box says what is still owed
 without where to pay it. Where a card saved now would pay for it (the member's or a member's they pay for; it renews on
 the card, or has a bill still open, whatever became of the membership), no card is added or updated in the app ("Cards cannot be added in the app."; Buy's card step says "Payment is not available in the
 app."); Buy's "you owe" says "It must be paid before you buy this."; and an online class's refusal names no front desk.
-Nothing more is said. The business's website tells such a member to buy it in the app on Android, or at the front desk. Fees, which buy nothing, are paid as before; so is everything else, at a US
-business, and on Android. The iPhone asks with `iphone=true` and the server marks what is kept out (`notOnIphone`,
+Nothing more is said. The business's website tells such a member to buy it in the app on Android, or at the front desk. Fees, which buy nothing, are paid as before; so is everything else, and
+everything on Android. The iPhone asks with `iphone=true` and the server marks what is kept out (`notOnIphone`,
 `packages/shared/src/iphoneSales.ts`), so a phone built before reads as it did. The console says it under Online class at a
-business in a Square country outside the US.
+business in a Square country.
 A member's KWAZO Pro is bought by the business, not by the member; 41m's review notes say so, and that anybody may buy
 KWAZO Pro in the app through Apple. Read 2026-12-16 at developer.apple.com/app-store/review/guidelines.
+
+**As built (ROADMAP Stage 5 41n, 2026-12-30; Kd's design, `rulings/2026-12-30-41n.md`): AI Photo Analysis.** Apple's
+5.1.2(i): *"You must clearly disclose where personal data will be shared with third parties, including with third-party AI,
+and obtain explicit permission before doing so."* The first photo a person takes or picks that would go to OpenAI stays on
+the phone, and under it stand what it is shared for, the button that agrees and goes on, and Cancel, which sends nothing.
+Two uses, each with its own sentence and its own yes, asked once (Kd, 2026-12-31): a meal or a label, "Photos are shared with
+OpenAI for food recognition.", Agree & Analyse; their own photo or a post's, "Photos are shared with OpenAI for content
+moderation. Nudity and offensive content are not allowed.", Agree & Save or Agree & Post. Settings' AI Photo Analysis has a
+switch for each, which says while off what turning it on shares. The server keeps the answers (`users.ai_food_photos_allowed`, `users.ai_community_photos_allowed`, each
+change in `consent_log`) and refuses every photo without its own (403 `ai_photos_not_agreed`) before a scan is used, and asks again just before each photo goes. A camera that takes a photo asks with the phone's own box as it opens; our page is for after a no.
 
 **As built (ROADMAP Stage 5 21e-iii, 2026-12-14; Kd's drawing, `reviews/21e-iii-drawing`; `src/screens/pro`).** Whether
 the person has what only KWAZO Pro has is read from `GET /v1/entitlements/me` as the tabs open, when the app comes back
 to the front, after a purchase or a check, and when a read is refused `pro_only`; a paid read is held while it is not
 known. A free person sees, in that box alone, a look of the thing from one fixed example (never their own numbers),
-marked EXAMPLE, fading into the box's ground, and over it KWAZO Pro, a line from Kd's own list and See KWAZO Pro, which
-opens the KWAZO Pro page: What to eat and Recommended For You's Food, My own daily numbers, the Nutrients page (the
+fading into the box's ground, and over it KWAZO Pro, a line from Kd's own list and See KWAZO Pro. The word EXAMPLE is not on
+it (21o; Kd, 2026-12-29), so nothing in a look may read as the person's own: Nutrients, daily numbers, predictions and a
+pace have no number, the sample plans are "Meal plan" and "Run plan", never "Your plan", the meal has no calories and no food
+an allergy law names (US, EU), and the sample week is week 1 with no run done.
+See KWAZO Pro opens the KWAZO Pro page: What to eat and Recommended For You's Food, My own daily numbers, the Nutrients page (the
 day's, a meal's, a photo scan's), the Training plan box and Recommended For You's Running, a run's pace chart (saved and
 right after a run) and Progress's predictions. The phone asks for none of them. Meal ideas after a workout stay free.
 
@@ -468,8 +480,8 @@ Nothing is said to a payer, or while the plan is not known. A run just finished 
 
 **As built (ROADMAP Stage 5 21e-iv-b, 2026-12-14; Kd, `rulings/2026-12-14-21e-iv-b.md`).** The free plan saves 2 workouts of 5
 exercises (Part 2 §13.5, "As built in 21e-iv-b"): the line under Start workout, Make a copy and See all say so with the dim See
-KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera counts each movement's starter exercise alone on the
-free plan (`starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
+KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera counts Kd's 20 free exercises alone on the
+free plan (since 63h, 2026-12-29; one of each movement until then; `starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
 the plan. Since 65f (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`) an exercise's page and the Library's filter say what the camera does for
 it on every plan ("Auto rep count & form check" where it gives a form score, since 65i-a every exercise it counts in reps), "Manual
 tracking" only where the camera does not count it; on an exercise the
@@ -478,7 +490,7 @@ rep count & form check come with KWAZO Pro.") beside See KWAZO Pro. Its workout 
 Start with camera or Count manually (Kd's click-through); choosing the camera says the same line in that box with See KWAZO Pro,
 and Start with camera during a set counted by hand says it under the set's links. Pressed into, the Library's search scrolls its
 bar to the top of the screen (`Page`'s `barUp`), so what it finds shows over the keyboard as it is typed. While the plan is not known (no signal, an older server) the camera counts every exercise it counts, so nobody who pays
-is locked out by a lost signal. A Library copy published before the mark has no starter until the seed publishes it again.
+is locked out by a lost signal. A Library copy published before the mark has no free exercise until the seed publishes it again.
 
 ## 8. Auth on mobile
 

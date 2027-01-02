@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
+import { linesOf, pickLine } from '../../test-pickers';
 
 const svc = { list: vi.fn() };
 vi.mock('../../api/staffActivityApi', () => ({ staffActivityService: svc }));
@@ -52,33 +53,34 @@ describe('Staff activity tab', () => {
   });
 
   it('offers everybody in Who, with former staff under their own heading, and asks again for one of them', async () => {
-    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid Start here')] }));
+    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid the Getting started list')] }));
     render(<Harness />);
-    const who = await screen.findByLabelText('Who');
-    await waitFor(() => expect(within(who).getAllByRole('option').map((o) => o.textContent)).toEqual(['Everyone', 'Kiran Owner', 'Ravi Desk', 'Anita Former']));
-    expect(who.querySelector('optgroup')?.getAttribute('label')).toBe('No longer on staff');
-    fireEvent.change(who, { target: { value: ANITA.userId } });
+    await screen.findByLabelText('Who');
+    await waitFor(() => expect(linesOf('Who')).toEqual(['Everyone', 'Kiran Owner', 'Ravi Desk', 'Anita Former']));
+    fireEvent.click(screen.getByLabelText('Who'));
+    expect(within(screen.getByRole('group', { name: 'No longer on staff' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Anita Former']);
+    fireEvent.click(screen.getByRole('option', { name: 'Anita Former' }));
     await waitFor(() => expect(svc.list).toHaveBeenLastCalledWith('g1', { worker: ANITA.userId, from: null, to: null, after: null }));
   });
 
   it('asks for the gym’s own days for each time choice, and waits for a picked day before asking', async () => {
-    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid Start here')] }));
+    svc.list.mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid the Getting started list')] }));
     render(<Harness />);
-    const when = await screen.findByLabelText('When');
-    fireEvent.change(when, { target: { value: '7' } });
+    await screen.findByLabelText('When');
+    pickLine('When', 'Last 7 days');
     await waitFor(() => expect(svc.list).toHaveBeenLastCalledWith('g1', { worker: null, from: addDays(today, -6), to: today, after: null }));
-    fireEvent.change(when, { target: { value: 'yesterday' } });
+    pickLine('When', 'Yesterday');
     await waitFor(() => expect(svc.list).toHaveBeenLastCalledWith('g1', { worker: null, from: addDays(today, -1), to: addDays(today, -1), after: null }));
     const calls = svc.list.mock.calls.length;
-    fireEvent.change(when, { target: { value: 'day' } });
+    pickLine('When', 'Pick a day');
     expect(await screen.findByText('Choose a day')).toBeTruthy();
     expect(svc.list.mock.calls.length).toBe(calls);
   });
 
   it('Show more adds the next page under the first, and goes when there is no more', async () => {
     svc.list
-      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid Start here')], next: 'cursor-1' }))
-      .mockResolvedValueOnce(answer({ lines: [line('1', today, 540, RAVI, 'Showed Start here again')], next: null }));
+      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid the Getting started list')], next: 'cursor-1' }))
+      .mockResolvedValueOnce(answer({ lines: [line('1', today, 540, RAVI, 'Showed the Getting started list again')], next: null }));
     render(<Harness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
     await waitFor(() => expect(screen.getAllByTestId('activity-line')).toHaveLength(2));
@@ -100,19 +102,19 @@ describe('Staff activity tab', () => {
 
   it('a Show more that failed says so under the list, and a new Who or When starts clean', async () => {
     svc.list
-      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid Start here')], next: 'cursor-1' }))
+      .mockResolvedValueOnce(answer({ lines: [line('2', today, 600, OWNER, 'Hid the Getting started list')], next: 'cursor-1' }))
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue(answer({ lines: [line('3', today, 610, RAVI, 'Showed Start here again')], next: 'cursor-2' }));
+      .mockResolvedValue(answer({ lines: [line('3', today, 610, RAVI, 'Showed the Getting started list again')], next: 'cursor-2' }));
     render(<Harness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Who'), { target: { value: RAVI.userId } });
-    await screen.findByText('Showed Start here again', { exact: false });
+    pickLine('Who', 'Ravi Desk');
+    await screen.findByText('Showed the Getting started list again', { exact: false });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('a failed read says why and tries again', async () => {
-    svc.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid Start here')] }));
+    svc.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(answer({ lines: [line('1', today, 600, OWNER, 'Hid the Getting started list')] }));
     render(<Harness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('activity-line')).toBeTruthy();

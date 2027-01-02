@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, EyeOff, Flag, MessageCircle, Pin, PinOff, ShieldQuestion, Trash2, Trophy, UserCheck, UserX } from 'lucide-react';
 import { postPhotoUrl, staffPostsService } from '../../api/postsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
 import {
   authorInitials,
@@ -11,7 +12,6 @@ import {
   hiddenStaffNote,
   personLink,
   pinNote,
-  postedText,
   removeBox,
   reportNotesTitle,
   reportedLine,
@@ -24,6 +24,7 @@ import CoveredPhoto from './CoveredPhoto';
 import PostReactions from './PostReactions';
 import { CommentsPanel } from './UpdatesComments';
 import SaidHere from './SaidHere';
+import { avatarClass } from './personTone';
 
 // ONE POST, AS STAFF READ IT (spec Part 3 §15.2, §15.3): on the console's Updates page, its
 // reported list, and a person's own list.
@@ -55,7 +56,7 @@ function ChallengeResult({ result, link, words }) {
       ) : null}
       <p className="c-s14 c-t2 break-words">{result.facts}</p>
       {result.prize !== null ? <p className="c-s14 c-t1 break-words">{result.prize}</p> : null}
-      <p className="c-s14 c-t2">{`This is what your ${words.people} see. It changes by itself if a number changes, or if someone is hidden from boards or leaves.`}</p>
+      <p className="c-s14 c-t2">{`This is what your ${words.people} see. It changes automatically if a number changes, or if someone is hidden from boards or leaves.`}</p>
       {link !== null ? (
         <Link to={link} className="c-btn c-btn-s c-btn-sm self-start">
           View challenge
@@ -72,7 +73,8 @@ function ChallengeResult({ result, link, words }) {
  *  Pin; with `onPerson` a member's name opens that person's posts. `said`: what the last press on it did.
  *  A post whose photo the check refused (`photosAsked`, 44e) has its photos covered until somebody chooses to look, and
  *  Allow (`onAllow`) in place of Pin. */
-export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, onAllow = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null }) {
+export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, onAllow = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null, later = false }) {
+  const postedText = usePostedText();
   /** Which box is open: null, 'remove' or 'stop'. */
   const [asking, setAsking] = useState(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -87,7 +89,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
   const opens = onPerson !== null && canOpenPerson(post);
   const Who = opens ? 'button' : 'div';
   return (
-    <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid={asked ? 'asked-post' : report === null ? 'post' : 'reported-post'}>
+    <li className={`c-card p-4 md:p-5 flex flex-col gap-3${later ? ' c-later' : ''}`} data-testid={asked ? 'asked-post' : report === null ? 'post' : 'reported-post'}>
       {asked ? (
         <p className="c-s14 c-w6 flex items-start gap-2" style={{ color: 'var(--warn)' }}>
           <ShieldQuestion aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" />
@@ -122,7 +124,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* A member's picture and name are one thing to press: both open their posts. */}
         <Who className="c-com-who flex items-center gap-3 min-w-0 flex-grow text-left" style={{ flexBasis: 200 }} {...(opens ? { type: 'button', onClick: () => onPerson(post), 'aria-label': personLink(post) } : {})}>
-          <span className="c-avatar" style={{ width: 40, height: 40, fontSize: 14 }} aria-hidden="true">
+          <span className={avatarClass(authorName(post, gymName), 'c-avatar-sm')} aria-hidden="true">
             {authorInitials(post, gymName)}
           </span>
           <span className="min-w-0 flex-grow block">
@@ -234,12 +236,12 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
               Keep post
             </button>
           )}
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             Remove post
           </button>
           {canStop && !post.authorStopped ? (
-            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-s c-btn-sm">
+            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-d c-btn-sm">
               <UserX aria-hidden="true" className="w-4 h-4" />
               Stop posting and commenting
             </button>

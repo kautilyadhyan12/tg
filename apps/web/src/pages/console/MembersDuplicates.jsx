@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Loader2, UserCheck } from 'lucide-react';
 import { orgWords } from '@app/shared';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import ScrollJump from '../../components/console/ScrollJump';
@@ -10,6 +10,7 @@ import MemberListPerson from './MemberListPerson';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly } from './billingView';
 import { contactWords, duplicatesKeptWords, duplicatesSignWords, pairWhyWords } from './memberListPeople';
+import { say } from '../../utils/ownWords';
 
 // POSSIBLE DUPLICATES (ROADMAP 5b-iv-a; RULINGS 2026-09-25, 2026-09-30): pairs of records that
 // share a name, a phone or a member number, fifty at a time. A pair opens the two side by
@@ -25,7 +26,7 @@ function Side({ person }) {
     <span className="flex flex-col gap-0.5 min-w-0">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="c-s15 c-w6 c-t1 c-ell">{person.fullName || 'No name'}</span>
-        {person.past ? <span className="c-tag c-tag-plain">Past member</span> : null}
+        {person.past ? <span className="c-tag c-tag-plain">{say('Past member')}</span> : null}
       </span>
       <span className="c-s13 c-t2 c-ell">{contactWords(person)}</span>
     </span>
@@ -134,9 +135,9 @@ export default function MembersDuplicates() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -153,7 +154,7 @@ export default function MembersDuplicates() {
         </Link>
         <h1 className="c-h1">Possible duplicates</h1>
         <p className="c-sub">
-          {`Each pair shares a name, a phone or a member number. Open a pair to see both side by side, then Merge them or choose Different people. Nobody is merged unless you merge them.`}
+          {say(`Each pair shares a name, a phone or a member number. Open a pair to see both side by side, then Merge them or choose Different people. Nobody is merged unless you merge them.`)}
         </p>
       </header>
 
@@ -163,6 +164,9 @@ export default function MembersDuplicates() {
 
       {!page.loading && page.error === null && page.total === 0 ? (
         <section className="c-card px-6 py-12 flex flex-col items-center gap-3 text-center" data-testid="duplicates-none">
+          <span className="c-empty-ic" aria-hidden="true">
+            <UserCheck size={28} />
+          </span>
           <h2 className="c-h2">No possible duplicates to review</h2>
           <p className="c-s15 c-t2 max-w-[460px]">Pairs you marked as different people aren&apos;t shown again.</p>
           <Link to={back} className="c-btn c-btn-s c-btn-lg mt-2">

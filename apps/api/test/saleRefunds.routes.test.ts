@@ -255,7 +255,7 @@ d("refund a sale at the desk (real Postgres)", () => {
       // More than is left is refused, and nothing is written.
       const tooMuch = await refund(gymId, mayaSale, priya.cookies, 4001);
       expect(answer(tooMuch)).toEqual([409, "refund_too_much"]);
-      expect((JSON.parse(tooMuch.body) as { message: string }).message).toBe("Only $40.00 of that sale is left to refund. Nothing was noted.");
+      expect((JSON.parse(tooMuch.body) as { message: string }).message).toBe("Only $40.00 of that sale is left to refund. Nothing was recorded.");
       expect(await refundRows(mayaSale)).toHaveLength(1);
 
       // Maya's page lists the same sale with its refund.
@@ -296,7 +296,7 @@ d("refund a sale at the desk (real Postgres)", () => {
       // Three more on the shelf of the two left: refused, nothing moved.
       const tooMany = await refund(gymId, sale, owner.cookies, 500, 3);
       expect(answer(tooMany)).toEqual([409, "restock_too_many"]);
-      expect((JSON.parse(tooMany.body) as { message: string }).message).toBe("Only 2 can go back on the shelf for this sale. Nothing was noted.");
+      expect((JSON.parse(tooMany.body) as { message: string }).message).toBe("Only 2 can go back on the shelf for this sale. Nothing was recorded.");
       expect(await stockOf(water.id)).toBe(8);
 
       // The rest of the money, both bottles back: all of it is given back.

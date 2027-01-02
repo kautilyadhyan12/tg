@@ -10,6 +10,7 @@ import MemberListPerson from '../../pages/console/MemberListPerson';
 import { canRemoveMembers, orgWords } from '../../pages/console/consoleView';
 import { appCancelsHeadline, canSeeAppCancels } from '../../pages/console/appCancelsView';
 import { MoneyBox, MoneyWho } from './OverviewMoneyBox';
+import { say } from '../../utils/ownWords';
 
 // Overview's Cancelled in the app (ROADMAP 18l; Kd, `rulings/2026-11-11-18l.md`): members who cancelled a membership in the app
 // in the last 30 days, newest first, each opening their page. At a gym whose front desk lets everyone on its list in, it says
@@ -91,7 +92,7 @@ export default function AppCancelsCard({ org, orgSlug, privileges, readOnly }) {
         title={APP_CANCELS_WORDS.title}
         headline={appCancelsHeadline(list.count)}
         headlineTestId="app-cancels-headline"
-        intro={APP_CANCELS_WORDS.intro}
+        intro={say(APP_CANCELS_WORDS.intro)}
       >
         <ul className="list-none m-0 p-0">
           {list.rows.map((row) => (
@@ -105,7 +106,7 @@ export default function AppCancelsCard({ org, orgSlug, privileges, readOnly }) {
         ) : null}
         {list.letsEveryoneIn ? (
           <div className="c-ov-money-foot" data-testid="app-cancels-checkin">
-            <p className="c-s14 c-t1 m-0">{APP_CANCELS_WORDS.everyoneIn}</p>
+            <p className="c-s14 c-t1 m-0">{say(APP_CANCELS_WORDS.everyoneIn)}</p>
             {checkinTo !== null ? (
               <Link to={checkinTo} className="c-btn c-btn-s">
                 {APP_CANCELS_WORDS.everyoneInButton}

@@ -231,9 +231,9 @@ describe("what a row says is what its sets hold", () => {
     expect(said).toEqual(["barbell_forward_lunge", "dumbbell_hammer_preacher_curl", "dumbbell_preacher_curl", "dumbbell_reverse_lunge", "dumbbell_step_up", "kettlebell_forward_lunge", "weight_plate_forward_lunge"]);
   });
 
-  it("65g: on the real Library, the one-handed swing, the kettlebell snatch and push press say change hands each set, and nothing else does", () => {
+  it("65g: on the real Library, the one-handed swing, the kettlebell snatch, push press and row and the dumbbell squat snatch say change hands each set, and nothing else does", () => {
     const said = realLibrary().filter((e) => planLine(reps(S(8)), "metric", e.set).includes("change hands each set")).map((e) => e.id).sort();
-    expect(said).toEqual(["kettlebell_push_press", "kettlebell_snatch", "one_handed_kettlebell_swing"]);
+    expect(said).toEqual(["dumbbell_squat_snatch", "kettlebell_push_press", "kettlebell_snatch", "one_arm_kettlebell_row", "one_handed_kettlebell_swing"]);
   });
 
   it("'the same' is read field by field", () => {

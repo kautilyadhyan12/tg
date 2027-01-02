@@ -12,7 +12,7 @@ const DeskWaiver = (await import('./DeskWaiver')).default;
 const GYM = '11111111-1111-4111-8111-111111111111';
 const entry = { entryId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', fullName: 'Ada Lovelace', waiverDesk: null, members: [] };
 const draw = (ask, more = {}) => <DeskWaiver gymId={GYM} entry={entry} readOnly={false} when={() => ''} onSigned={() => undefined} ask={ask} {...more} />;
-const box = () => screen.queryByRole('group', { name: 'Sign the waiver' });
+const box = () => screen.queryByRole('dialog', { name: 'Sign the waiver' });
 
 afterEach(cleanup);
 

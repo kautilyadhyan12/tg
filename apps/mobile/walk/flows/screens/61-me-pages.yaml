@@ -1,10 +1,50 @@
 # The pages the Me tab opens, each from the tab.
 appId: ${APP_ID}
 ---
-- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Your plan", NAME: 61-me-your-plan, HIDES: "Sign out" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Progress", NAME: 62-me-progress, HIDES: "Sign out" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Achievements", NAME: 63-me-achievements, HIDES: "Sign out" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Your plan", NAME: 61-me-your-plan, HIDES: "Sign out", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Progress", NAME: 62-me-progress, HIDES: "Sign out", LIFT: stay } }
+# Achievements opens with the badge the walker's workout has just earned over it, once (45b): pictured, and left by its Done,
+# so that the page itself is pictured next.
+- runFlow: ../start.yaml
+- tapOn:
+    id: tab-Me
+- runFlow: ../loaded.yaml
+- tapOn:
+    text: "Achievements"
+    optional: true
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - takeScreenshot: 63-me-badge-reached
+      - tapOn: "Done"
+      - waitForAnimationToEnd
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Achievements", NAME: 63-me-achievements, HIDES: "Sign out", LIFT: stay } }
 - runFlow: { file: ../long-page.yaml, env: { TAB: Me, OPEN: "Settings", NAME: 65-me-settings, HIDES: "Sign out" } }
+# Your profile (38b): from the card at the head of the Me tab, the person's own numbers and badges, and Edit profile's box
+# with nothing changed in it; each left by its own Close or Back.
+- runFlow: ../start.yaml
+- tapOn:
+    id: tab-Me
+- runFlow: ../loaded.yaml
+- tapOn: "Your profile, .*"
+# The page is known by its own button: its numbers are read as one line ("1 workout, 20 reps counted by the camera, ..."),
+# never "Week streak" alone.
+- extendedWaitUntil:
+    visible: "Edit profile"
+    timeout: 15000
+- takeScreenshot: 66-me-profile
+- tapOn: "Edit profile"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 15000
+- takeScreenshot: 66-me-profile-edit
+- tapOn: "Close"
+- tapOn: "Back"
 # Log measurements' weight on an iPhone (41b-ii, its round one): inside a box from the bottom, the number keypad has Done
 # over it, and Done puts the keypad away. Last of this part, so a press it misses costs no page after it. Nothing is
 # typed and nothing saved: the box is left by its Close.

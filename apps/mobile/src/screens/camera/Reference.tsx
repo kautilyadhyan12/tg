@@ -11,7 +11,7 @@ import { useNamed } from "../library/useLibrary";
  *  Library has a picture of its own, the app's own picture of it; null for an exercise with neither (no tile is drawn), or
  *  none at all. In the camera's corner tile the picture fills the tile; filling the phone for Follow along (53b-ii) it is
  *  shown whole, as its clip is, so that the two lie on each other. Try the camera's (53a) and the workout's (64b-ii). */
-export function useReference(exercise: CameraExercise | null): (where: "tile" | "follow", playing: boolean) => ReactNode {
+export function useReference(exercise: Pick<CameraExercise, "key" | "libraryId" | "picture"> | null): (where: "tile" | "follow", playing: boolean) => ReactNode {
   const named = useNamed();
   const libraryId = exercise?.libraryId ?? null;
   const own = libraryId === null ? null : named(libraryId);
@@ -38,6 +38,13 @@ export function useReference(exercise: CameraExercise | null): (where: "tile" | 
       </View>
     );
   };
+}
+
+/** The shape of the exercise's own picture and clip, for a tile drawn to it; null until the Library has one of its own. */
+export function useReferenceShape(exercise: CameraExercise | null): { width: number; height: number } | null {
+  const named = useNamed();
+  const id = exercise?.libraryId ?? null;
+  return id === null ? null : named(id).picture;
 }
 
 const styles = StyleSheet.create({

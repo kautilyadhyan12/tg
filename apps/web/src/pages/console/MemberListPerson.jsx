@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -25,6 +26,8 @@ import {
 } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import DatePick from '../../components/console/DatePick';
+import PickList from '../../components/console/PickList';
+import TickLine from '../../components/console/TickLine';
 import PtSessionsEnding from '../../components/console/PtSessionsEnding';
 import { ptEndingAction, ptSessionsAsked } from './ptSessionsEndView';
 import MemberMemberships from './MemberMemberships';
@@ -50,6 +53,7 @@ import { ShareInvite } from './ShareInvite';
 import { FIELD_LABELS, dayWords } from './memberListView';
 import { signedInApp, waiverLineParts } from './waiverView';
 import DeskWaiver from './DeskWaiver';
+import { EmailText, PhoneText } from './ContactText';
 import {
   DAY_FIELDS,
   HELD_ANSWERS,
@@ -87,7 +91,11 @@ import {
 } from './memberListPeople';
 import { personNextStep } from './personNextStepView';
 import { usePageOver } from '../../components/console/pageOver';
-import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
+import { isSigning } from '../../components/console/signing';
+import { MiddleBox, Question, SidePanel } from '../../components/console/ConsoleBoxes';
+import { useLeaveGuard } from './useLeaveGuard';
+import { avatarClass } from './personTone';
+import { say } from '../../utils/ownWords';
 
 // One person on the gym's own list (ROADMAP 5b-i, 5b-v-c; spec Part 3 §18.7): everything
 // kept about them, the one button their state calls for, and under More, Remove (One
@@ -134,9 +142,10 @@ export function Tag({ view }) {
   return <span className={`c-tag ${TAG_TONES[view.tone]} whitespace-nowrap`}>{view.tag}</span>;
 }
 
-function Fact({ label, value, edited }) {
+/** `under`: the value under its label, with the box's whole width (an email address). */
+function Fact({ label, value, edited, under = false }) {
   return (
-    <div className="grid gap-x-4 gap-y-0.5 py-2 grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)]">
+    <div className={`grid gap-x-4 gap-y-0.5 py-2 grid-cols-1${under ? '' : ' sm:grid-cols-[150px_minmax(0,1fr)]'}`}>
       <dt className="c-s14 c-t2">{label}</dt>
       <dd className="c-s14 c-w5 c-t1 m-0 break-words min-w-0">
         {value}
@@ -158,10 +167,10 @@ function MaybeBox({ maybe, words, busy, readOnly, onOpen, onAnyway, onBack }) {
       </div>
       {maybe.again ? (
         <p className="c-s14 c-w6 c-t1 m-0" data-testid="maybe-again">
-          Another record like this was added since you looked. Check it before adding.
+          Somebody with these details was added since you looked. Check it before adding.
         </p>
       ) : null}
-      <p className="c-s14 c-t2 m-0">Open a record to check it isn&apos;t the same person. Nobody is added until you choose.</p>
+      <p className="c-s14 c-t2 m-0">Open one to check it isn&apos;t the same person. Nobody is added until you choose.</p>
       <ul className="flex flex-col gap-3 m-0 p-0 list-none">
         {maybe.people.map((m) => (
           <li key={m.entryId} className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="maybe-match">
@@ -227,6 +236,8 @@ function ReviewBox({ lines, busy, readOnly, onCorrect }) {
     </section>
   );
 }
+
+const ADD_THEIR_MEMBERSHIP = 'Add their membership now.';
 
 /** What last opened a person's page in the console: it has the focus again when the page closes. */
 let keptOpener = null;
@@ -319,7 +330,7 @@ function CompareRecords({ first, second, fields, person, keepId, onChoose, disab
   return (
     <div data-testid="merge-compare" className="flex flex-col gap-2">
       <p className="c-s14 c-t2 m-0">{differ === 0 ? 'Every detail is the same.' : `${String(differ)} of ${String(rows.length)} details differ.`}</p>
-      <div className="rounded-[14px] overflow-hidden" style={{ border: '1px solid var(--card-line)' }} role="radiogroup" aria-label="Which one do you keep?">
+      <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--inner)' }} role="radiogroup" aria-label="Which one do you keep?">
         <table className="w-full" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: '28%' }} />
@@ -375,7 +386,7 @@ function CompareRecords({ first, second, fields, person, keepId, onChoose, disab
 }
 
 /** What the merge leaves, before Merge is pressed: the one record, each detail marked when it
- *  comes from the other record, and what the removed record holds that is not kept, with why. */
+ *  comes from the other profile, and what the removed record holds that is not kept, with why. */
 function MergePreview({ keep, remove, fields, person }) {
   const { rows, lost, memberships } = mergePreview(keep, remove, fields, person);
   return (
@@ -389,7 +400,7 @@ function MergePreview({ keep, remove, fields, person }) {
               {row.value}
               {row.fromOther ? (
                 <span className="c-tag c-tag-plain ml-2" data-testid="from-other">
-                  from the other record
+                  from the other profile
                 </span>
               ) : null}
             </dd>
@@ -404,7 +415,7 @@ function MergePreview({ keep, remove, fields, person }) {
       {lost.length > 0 ? (
         <div className="flex flex-col gap-1.5" data-testid="merge-lost">
           <h4 className="c-s14 c-w6 m-0" style={{ color: 'var(--bad)' }}>
-            Not kept from the record removed
+            Not kept from the profile removed
           </h4>
           <ul className="flex flex-col gap-1 m-0 p-0 list-none">
             {lost.map((item) => (
@@ -437,6 +448,14 @@ function WaiverLine({ member, desk, timeZone }) {
       {parts.rest === '' ? null : <span>{parts.rest}</span>}
     </span>
   );
+}
+
+/** While a note is typed and not saved, a link to another page, a search result and Sign out are asked about too. */
+function LinksAsk({ onAsk }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useLeaveGuard(true, (to) => onAsk(typeof to === 'function' ? to : () => navigate(to)), pathname, true);
+  return null;
 }
 
 /** `addType`: with `addMembership`, the line Add membership picks (a lead's ask, Q1), if the business still sells it.
@@ -481,9 +500,15 @@ export default function MemberListPerson({
   const [cardReads, setCardReads] = useState(0);
   /** Their memberships as the Memberships box last read them, for the strip under the name. */
   const [heldNow, setHeldNow] = useState(null);
+  /** Counts what is saved on this page that their memberships' answer reads (a payer, their details): Memberships reads again. */
+  const [heldReads, setHeldReads] = useState(0);
   /** A press of the strip's button, for the box it opens: Memberships' or the waiver's. */
   const [stripAsk, setStripAsk] = useState(null);
+  /** The place under the strip where its Record payment opens. */
+  const [paySlot, setPaySlot] = useState(null);
   const [waiverAsk, setWaiverAsk] = useState(0);
+  /** The page to sign the waiver is up: the member may have the screen in their hands. */
+  const [waiverOnScreen, setWaiverOnScreen] = useState(false);
   const [mode, setMode] = useState(entryId === null ? 'edit' : pair !== null ? 'join' : 'view');
   /** The person in the app a "Not this person" box is about. */
   const [notThem, setNotThem] = useState(null);
@@ -494,6 +519,8 @@ export default function MemberListPerson({
   const [offered, setOffered] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(startNote);
+  /** "Member added. Add their membership now.": whom it is about, and its sentences, which go once they hold one. */
+  const [addTheirs, setAddTheirs] = useState(null);
   /** A refusal: its sentence, and what can be done about it. */
   const [refusal, setRefusal] = useState(null);
   // The personal training sessions a Remove would cancel, once the server has named them
@@ -639,6 +666,16 @@ export default function MemberListPerson({
   useEffect(() => {
     closeNow.current = onClose;
   });
+  // A note typed and not saved: every way off the page asks first (33f-ii).
+  const [noteTyped, setNoteTyped] = useState(false);
+  /** What leaving does, while the question is open. */
+  const [leaving, setLeaving] = useState(null);
+  const leavePage = (go) => (noteTyped ? setLeaving({ go }) : go());
+  const leaveNow = useRef({ typed: noteTyped, leave: leavePage });
+  useEffect(() => {
+    leaveNow.current = { typed: noteTyped, leave: leavePage };
+  });
+  const routed = useInRouterContext();
   // Add member is a panel from the right over the page it was pressed on; a person's page takes
   // the page's place. Where the page under it was scrolled to, for when it shows again.
   const overNow = inShell && id !== null;
@@ -668,9 +705,12 @@ export default function MemberListPerson({
         // Something typed in Add member or Edit is not lost to Back: the step is put back and
         // the panel asks, as its X does.
         const panel = panelClose.current;
-        if (panel !== null && panel.unsaved) {
+        const typing = panel !== null && panel.unsaved;
+        // A member signing on this screen: the page stays under what they sign.
+        if (typing || isSigning() || leaveNow.current.typed) {
           window.history.pushState({ ...(window.history.state ?? {}), personPage: mark, personScroll: leftAt }, '');
-          panel.close();
+          if (typing) panel.close();
+          else if (!isSigning()) leaveNow.current.leave(() => closeNow.current());
           return;
         }
         backed = true;
@@ -699,7 +739,15 @@ export default function MemberListPerson({
   // After the step above, which reads what had the focus before the page took it.
   useEffect(() => {
     if (!overNow) return undefined;
-    const shut = openOver.current?.();
+    const shut = openOver.current?.(() => {
+      // A member signing on this screen: the page stays under what they sign.
+      if (isSigning()) return;
+      // Something typed in Edit is asked about first.
+      const panel = panelClose.current;
+      const go = () => leaveNow.current.leave(() => closeNow.current());
+      if (panel === null) go();
+      else panel.leave(go);
+    });
     window.scrollTo?.(0, 0);
     dialogRef.current?.focus({ preventScroll: true });
     return () => {
@@ -799,7 +847,7 @@ export default function MemberListPerson({
       (err) => {
         if (!live || wanted.current !== entryId) return;
         setPicking(null);
-        setRefusal({ message: errorText(err, "We couldn't open the other record."), openId: null, ack: null });
+        setRefusal({ message: errorText(err, "We couldn't open the other profile."), openId: null, ack: null });
       },
     );
     return () => {
@@ -848,6 +896,7 @@ export default function MemberListPerson({
     const joined = res.data.lead === undefined ? null : `${res.data.lead.fullName} was in Leads and is now marked Joined.`;
     setNotice([outcomeWords(res.data.outcome, words, res.data.app), joined, invited].filter((line) => line !== null).join(' '));
     setRefusal(null);
+    setHeldReads((n) => n + 1);
     onChanged();
   };
 
@@ -912,7 +961,8 @@ export default function MemberListPerson({
       // At a gym that sells, the membership is given on their page, its form open already (Kd, 2026-11-04).
       if (res.data.outcome === 'added' && sells) {
         setAddNowFor(res.data.entry.entryId);
-        setNotice((said) => `${said} Add their membership now.`);
+        setNotice((said) => `${said} ${ADD_THEIR_MEMBERSHIP}`);
+        setAddTheirs({ entryId: res.data.entry.entryId, lines: [outcomeWords(res.data.outcome, words, res.data.app), ADD_THEIR_MEMBERSHIP] });
       }
       // The number shown was given to somebody else a moment before (5e-i): said where the
       // person added is, so a desk that wrote it down knows.
@@ -920,7 +970,7 @@ export default function MemberListPerson({
       // Only while the panel still has that person open: staff may have moved on meanwhile.
       const stillThere = wanted.current === res.data.entry.entryId;
       if (stillThere && res.data.outcome === 'added' && input.memberNumber === undefined && offered !== null && givenNumber !== null && givenNumber !== offered) {
-        setNotice((said) => `${said} Their member number is ${givenNumber}, as ${offered} was given to someone else a moment ago.`);
+        setNotice((said) => say`${said} Their member number is ${givenNumber}, as ${offered} was given to someone else a moment ago.`);
       }
     } catch (err) {
       if (wanted.current !== null) return;
@@ -1068,7 +1118,7 @@ export default function MemberListPerson({
       setEntry(null);
       onChanged();
     } catch (err) {
-      if (wanted.current === asked) refused(err, "We couldn't delete this record.");
+      if (wanted.current === asked) refused(err, "We couldn't delete this person.");
     } finally {
       setBusy(false);
     }
@@ -1087,7 +1137,7 @@ export default function MemberListPerson({
       setKeepId(null);
       setJoinPick(res.data.entry);
     } catch (err) {
-      if (wanted.current === asked) refused(err, "We couldn't open that record.");
+      if (wanted.current === asked) refused(err, "We couldn't open that profile.");
     } finally {
       setPicking(null);
     }
@@ -1137,7 +1187,7 @@ export default function MemberListPerson({
     run(
       asked,
       () => orgService.mergeMemberListEntries(gymId, removeId, keepId, acknowledge),
-      "We couldn't join the two records.",
+      "We couldn't merge the two profiles.",
       { ack: () => sendMerge(asked, removeId, keepId, true) },
     );
 
@@ -1184,7 +1234,7 @@ export default function MemberListPerson({
     backTo(next);
   };
 
-  const title = deleted !== null ? 'Record deleted' : id === null ? `Add ${words.person}` : shown?.fullName || (shown ? 'No name' : '');
+  const title = deleted !== null ? 'Deleted' : id === null ? `Add ${words.person}` : shown?.fullName || (shown ? 'No name' : '');
 
   // ── What the panel draws ──
 
@@ -1195,9 +1245,9 @@ export default function MemberListPerson({
     const hint = !numberBox
       ? null
       : offered !== null && form.memberNumber === offered
-        ? 'Your next member number. You can type a different one.'
+        ? say('Your next member number. You can type a different one.')
         : offered !== null && form.memberNumber.trim() === ''
-          ? 'Left empty, they are given your next member number.'
+          ? say('Left empty, they are given your next member number.')
           : null;
     const filled = hint !== null;
     const hintId = `${titleId}-${f.key}-hint`;
@@ -1263,7 +1313,6 @@ export default function MemberListPerson({
     <div key={f.key} className="c-field">
       <span className="c-label">{f.label}</span>
       <DatePick
-        newLook
         label={f.label}
         value={form[f.key]}
         min={ranges[f.key].min}
@@ -1275,10 +1324,15 @@ export default function MemberListPerson({
         emptyText="Not set"
       />
       {f.key === 'endsOn' && form.endsOn !== '' ? (
-        <select aria-label="Ends or renews" value={form.endsOnKind} onChange={(e) => setField('endsOnKind', e.target.value)} className="c-sel">
-          <option value="ends">Membership ends on this date</option>
-          <option value="renews">Membership renews on this date</option>
-        </select>
+        <PickList
+          label="Ends or renews"
+          options={[
+            { value: 'ends', label: 'Membership ends on this date' },
+            { value: 'renews', label: 'Membership renews on this date' },
+          ]}
+          value={form.endsOnKind}
+          onChange={(kind) => setField('endsOnKind', kind)}
+        />
       ) : null}
     </div>
   );
@@ -1299,12 +1353,9 @@ export default function MemberListPerson({
       <div className="rounded-[12px] p-3 flex items-start gap-3" style={{ background: 'var(--warn-bg)' }} data-testid="lead-found">
         <UserCheck aria-hidden="true" className="w-5 h-5 shrink-0" style={{ color: 'var(--warn)' }} />
         <div className="flex-1 min-w-0 flex flex-col gap-2">
-          <p className="c-s14 c-w6 c-t1 m-0">{leadMatchLine(leadFound)}</p>
+          <p className="c-s14 c-w6 c-t1 m-0">{leadMatchLine(leadFound, say('member'))}</p>
           {!leadFound.sameName ? (
-            <label className="flex items-center gap-2 c-s14 c-t1">
-              <input type="checkbox" checked={leadSame} onChange={(e) => setLeadSame(e.target.checked)} />
-              {`This is ${leadFound.fullName}: mark them Joined in Leads`}
-            </label>
+            <TickLine checked={leadSame} onChange={setLeadSame}>{`This is ${leadFound.fullName}: mark them Joined in Leads`}</TickLine>
           ) : null}
         </div>
       </div>
@@ -1372,8 +1423,9 @@ export default function MemberListPerson({
 
   // Add member asks who the person is, then their membership, then the rest (23a-ii). Edit
   // keeps the order it had, less the boxes a person's memberships answer.
-  const who = id === null ? TEXT_FIELDS.filter((f) => WHO_FIELDS.includes(f.key)) : TEXT_FIELDS;
-  const rest = id === null ? TEXT_FIELDS.filter((f) => !WHO_FIELDS.includes(f.key)) : [];
+  const texts = TEXT_FIELDS.map((f) => ({ ...f, label: say(f.label) }));
+  const who = id === null ? texts.filter((f) => WHO_FIELDS.includes(f.key)) : texts;
+  const rest = id === null ? texts.filter((f) => !WHO_FIELDS.includes(f.key)) : [];
   const days = id === null || appAnswers(shown) ? DAY_FIELDS.filter((f) => f.key !== 'endsOn') : DAY_FIELDS;
 
   const renderForm = () => (
@@ -1504,8 +1556,8 @@ export default function MemberListPerson({
     const action = personInviteAction(p, today, inviteAge);
     const edited = new Set(p.handEdited);
     const contact = [
-      ['email', p.email],
-      ['phone', p.phone],
+      ['email', p.email === null ? null : <EmailText email={p.email} />],
+      ['phone', p.phone === null ? null : <PhoneText phone={p.phone} />],
       ['memberNumber', p.memberNumber],
     ].filter(([, v]) => v !== null);
     // Where the app answers for them, the Memberships box says their status, membership,
@@ -1526,13 +1578,13 @@ export default function MemberListPerson({
     const extra = p.extra.filter((x) => x.value !== '');
     // Nor is a note that one of those words was changed by hand: picking a membership in
     // Add member writes the type's name as the list's Membership word.
-    const byHand = handEditedWords({ ...p, handEdited: p.handEdited.filter((k) => !answered.includes(k)) }, fields, FIELD_LABELS);
+    const byHand = handEditedWords({ ...p, handEdited: p.handEdited.filter((k) => !answered.includes(k)) }, fields, { ...FIELD_LABELS, memberNumber: say(FIELD_LABELS.memberNumber) });
     return (
       <div className="flex flex-col gap-4">
         {action === 'under_age' ? (
           <div className="flex flex-col gap-1">
             <p className="c-s14 c-t2 m-0" data-testid="under-age-note">
-              {memberInviteUnderAgeWords(inviteAge)}
+              {say(memberInviteUnderAgeWords(inviteAge))}
             </p>
             <p className="c-s14 c-t1 m-0" data-testid="under-age-when">
               {underAgeWhen(p.dateOfBirth, inviteAge)}
@@ -1544,9 +1596,9 @@ export default function MemberListPerson({
           // Remove from app, as from "In the app" (Kd, 2026-09-27: one card in both places).
           <div className="c-callout items-center flex-wrap" data-testid="past-in-app">
             <AlertTriangle aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--warn)' }} />
-            <span className="c-s14 flex-1 min-w-[180px]">{invitationView(p, gymToday(gym?.timezone)).detail ?? `${p.fullName || 'They'} is still in the app through your ${words.it ?? 'gym'}.`}</span>
+            <span className="c-s14 flex-1 min-w-[180px]">{invitationView(p, gymToday(gym?.timezone), gym?.timezone).detail ?? `${p.fullName || 'They'} is still in the app through your ${words.it ?? 'gym'}.`}</span>
             {canRemove ? (
-              <button type="button" onClick={() => ask('takeOff')} disabled={busy || readOnly} className="c-btn c-btn-s c-btn-sm">
+              <button type="button" onClick={() => ask('takeOff')} disabled={busy || readOnly} className="c-btn c-btn-d c-btn-sm">
                 Remove from app
               </button>
             ) : null}
@@ -1559,16 +1611,16 @@ export default function MemberListPerson({
         <Section title="Contact details">
           {contact.length === 0 ? <Fact label="Email or phone" value="None" /> : null}
           {contact.map(([k, v]) => (
-            <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} />
+            <Fact key={k} label={say(FIELD_LABELS[k])} value={v} edited={edited.has(k)} under />
           ))}
         </Section>
-        <MemberNotes key={`notes-${p.entryId}`} gymId={gymId} entryId={p.entryId} name={p.fullName} readOnly={readOnly} timeZone={gym?.timezone ?? null} />
+        <MemberNotes key={`notes-${p.entryId}`} gymId={gymId} entryId={p.entryId} name={p.fullName} readOnly={readOnly} timeZone={gym?.timezone ?? null} onTyping={setNoteTyped} />
         {membership.length > 0 ? (
           // What the gym's own list says about them, in its words; the box above is what
           // they hold from the price list (17a-ii).
           <Section title="Details">
             {membership.map(([k, v]) => (
-              <Fact key={k} label={FIELD_LABELS[k]} value={v} edited={edited.has(k)} />
+              <Fact key={k} label={say(FIELD_LABELS[k])} value={v} edited={edited.has(k)} />
             ))}
           </Section>
         ) : null}
@@ -1590,7 +1642,7 @@ export default function MemberListPerson({
               <div key={m.userId} className="py-2 flex gap-3 items-start" data-testid="in-app-person">
                 <Smartphone aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: 'var(--good)' }} />
                 <div className="c-s14 c-t2 flex-1 min-w-0">
-                  <span className="c-t1 c-w5">{m.displayName}</span> · In the app since {whenWords(m.joinedAt)}
+                  <span className="c-t1 c-w5">{m.displayName}</span> · In the app since {whenWords(m.joinedAt, gym?.timezone)}
                   <span className="block c-s14 c-t3">
                     {m.visits === 1 ? '1 visit' : `${String(m.visits)} visits`}
                     {m.lastVisitOn !== null ? ` · last ${dayWords(m.lastVisitOn)}` : ''}
@@ -1618,9 +1670,9 @@ export default function MemberListPerson({
             ))}
           </section>
         ) : null}
-        {p.waiverInUse && p.formerAt === null && !signedInApp(p) ? (
+        {waiverOnScreen || (p.waiverInUse && p.formerAt === null && !signedInApp(p)) ? (
           // Nobody whose record this is has signed in the app: signed at the desk, or the
-          // button to sign there now (3e-ii).
+          // button to sign there now (3e-ii). Kept while the page to sign is up, whatever is read meanwhile.
           <DeskWaiver
             key={`desk-waiver-${p.entryId}`}
             gymId={gymId}
@@ -1632,6 +1684,7 @@ export default function MemberListPerson({
               onChanged();
             }}
             ask={waiverAsk}
+            onScreen={setWaiverOnScreen}
           />
         ) : null}
         {byHand.length > 0 ? (
@@ -1663,12 +1716,25 @@ export default function MemberListPerson({
           onCardAsked={() => setCardReads((n) => n + 1)}
           onHeld={setHeldNow}
           stripAsk={stripAsk}
+          paySlot={paySlot}
+          readAgain={heldReads}
         />
         <MemberPurchases key={`purchases-${p.entryId}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} past={p.formerAt !== null} />
         </div>
         {/* Who pays, and their card. */}
         <div className="c-person-col c-person-pays" data-testid="person-pays">
-        <MemberPayer key={`payer-${p.entryId}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} readOnly={readOnly} onChanged={onChanged} />
+        <MemberPayer
+          key={`payer-${p.entryId}`}
+          gymId={gymId}
+          gym={gym}
+          entryId={p.entryId}
+          name={p.fullName}
+          readOnly={readOnly}
+          onChanged={() => {
+            setHeldReads((n) => n + 1);
+            onChanged();
+          }}
+        />
         {/* The card on file is for staff holding the payments tick alone (18d-ii). */}
         {canRecordPayments(viewerPrivileges(gym)) ? (
           <MemberCard key={`card-${p.entryId}-${cardReads}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} readOnly={readOnly} />
@@ -1728,9 +1794,9 @@ export default function MemberListPerson({
       // first, with one email; the box says why it had stopped.
       const inv = p.invitation;
       const why = inv?.removedAt
-        ? `You removed ${name} from the app on ${whenWords(inv.removedAt)}.`
+        ? `You removed ${name} from the app on ${whenWords(inv.removedAt, gym?.timezone)}.`
         : inv?.addressRemovedAt
-          ? `Someone using ${p.email} was removed from the app on ${whenWords(inv.addressRemovedAt)}, and this email goes to that address.`
+          ? `Someone using ${p.email} was removed from the app on ${whenWords(inv.addressRemovedAt, gym?.timezone)}, and this email goes to that address.`
           : `${name}'s earlier invitation was cancelled.`;
       return (
         <Ask testId="confirm-invite-again" question={`Invite ${name} again?`}>
@@ -1835,7 +1901,7 @@ export default function MemberListPerson({
     const blocked = endsFor.length > 0 && !mayEndApp;
     return (
       <Ask testId="confirm-delete" question={`Delete ${name} permanently?`}>
-        <p className="c-s14 c-t2 m-0">{DELETE_WHAT_HAPPENS}</p>
+        <p className="c-s14 c-t2 m-0">{say(DELETE_WHAT_HAPPENS)}</p>
         {app.ends !== null ? (
           <p className="c-s14 c-t2 m-0" data-testid="delete-app">
             {app.ends}
@@ -1886,7 +1952,7 @@ export default function MemberListPerson({
             </p>
           ) : null}
           <p className="c-s14 c-t2 m-0">
-            The two records become one. Choose the one to keep at the top of its column. It keeps everything it has, and takes the other&apos;s
+            The two profiles become one. Choose the one to keep at the top of its column. It keeps everything it has, and takes the other&apos;s
             details only where its own are empty. The other is removed.
           </p>
           <CompareRecords
@@ -1939,7 +2005,7 @@ export default function MemberListPerson({
       return (
         <div className="c-inbox flex flex-col gap-3" data-testid="merge-box">
           <p className="c-inbox-t c-s16 c-w6 c-t1 m-0">Merge duplicate</p>
-          <p className="c-s14 c-t2 m-0">Opening the other record…</p>
+          <p className="c-s14 c-t2 m-0">Opening the other profile…</p>
         </div>
       );
     }
@@ -1948,12 +2014,12 @@ export default function MemberListPerson({
     return (
       <div className="c-inbox flex flex-col gap-3" data-testid="merge-box">
         <p className="c-inbox-t c-s16 c-w6 c-t1 m-0">Merge duplicate</p>
-        <p className="c-s14 c-t2 m-0">Find the other record of {p.fullName || 'this person'}. You choose which one to keep next.</p>
+        <p className="c-s14 c-t2 m-0">Find the other profile of {p.fullName || 'this person'}. You choose which one to keep next.</p>
         <label className="relative block">
           <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 c-t3" />
           <input
             type="search"
-            aria-label="Find the other record"
+            aria-label="Find the other profile"
             maxLength={MEMBER_LIST_QUERY_MAX_CHARS}
             placeholder="Name, email or phone"
             value={joinQuery}
@@ -1966,7 +2032,7 @@ export default function MemberListPerson({
             {found.error}
           </p>
         ) : null}
-        {found?.items && found.items.length === 0 ? <p className="c-s14 c-t3 m-0">No other record matches.</p> : null}
+        {found?.items && found.items.length === 0 ? <p className="c-s14 c-t3 m-0">No other profile matches.</p> : null}
         {found?.items ? (
           <ul className="flex flex-col gap-2 m-0 p-0 list-none">
             {found.items.map((r) => (
@@ -1981,7 +2047,7 @@ export default function MemberListPerson({
                   <span className="block c-s15 c-w5 c-t1">{r.fullName || 'No name'}</span>
                   <span className="block c-s14 c-t3 truncate">
                     {contactWords(r)}
-                    {r.formerAt !== null ? ' · past member' : ''}
+                    {r.formerAt !== null ? say(' · past member') : ''}
                     {picking === r.entryId ? ' · opening…' : ''}
                   </span>
                 </button>
@@ -2011,13 +2077,14 @@ export default function MemberListPerson({
                     type="button"
                     onClick={() => {
                       const next = refusal.openId;
-                      // A typed change is asked about first, as at every other way out of the panel.
-                      if (panelClose.current === null) openRecord(next);
-                      else panelClose.current.leave(() => openRecord(next));
+                      // A typed change or note is asked about first, as at every other way out.
+                      const go = () => leavePage(() => openRecord(next));
+                      if (panelClose.current === null) go();
+                      else panelClose.current.leave(go);
                     }}
                     className={PLAIN}
                   >
-                    Open that record
+                    Open that profile
                   </button>
                 ) : null}
                 {refusal.ack !== null ? (
@@ -2102,13 +2169,15 @@ export default function MemberListPerson({
   }
 
   // Under the name: past member, the App word and its line (§18.4), whatever step is open.
-  const inv = shown !== null && deleted === null ? invitationView(shown, gymToday(gym?.timezone)) : null;
+  const inv = shown !== null && deleted === null ? invitationView(shown, gymToday(gym?.timezone), gym?.timezone) : null;
   // What was just done: on the page, or in the box still open (the postal address saved, the person still to invite).
+  const theyHoldOne = addTheirs !== null && heldNow !== null && heldNow.entryId === addTheirs.entryId && heldNow.memberships.length > 0;
+  const said = notice === null || !theyHoldOne ? notice : addTheirs.lines.reduce((text, line) => text.replace(line, ''), notice).trim();
   const noticeLine =
-    notice !== null ? (
+    said !== null && said !== '' ? (
       <p className="c-s14 c-w5 m-0 flex items-center gap-2" style={{ color: 'var(--good)' }} role="status">
         <Check aria-hidden="true" className="w-4 h-4" />
-        {notice}
+        {said}
       </p>
     ) : null;
   // A question (Invite, Remove, Delete permanently) or Merge duplicate opens in the middle, over their page (V2b-iii).
@@ -2153,9 +2222,24 @@ export default function MemberListPerson({
       className={inShell ? 'c-person outline-none' : 'c-person c-page-over fixed inset-0 z-50 overflow-y-auto outline-none'}
       data-testid="member-person"
     >
+      {routed && noteTyped ? <LinksAsk onAsk={(go) => setLeaving({ go })} /> : null}
+      {leaving !== null ? (
+        <Question
+          title={`Leave ${title}'s page?`}
+          confirmLabel="Leave without saving"
+          cancelLabel="Stay here"
+          onConfirm={() => {
+            setLeaving(null);
+            leaving.go();
+          }}
+          onCancel={() => setLeaving(null)}
+        >
+          <p className="m-0">The note you typed isn&apos;t saved. If you leave now, it will be lost.</p>
+        </Question>
+      ) : null}
       <div className="c-person-in">
         {inShell ? (
-          <button type="button" onClick={onClose} className="c-person-back" data-testid="person-back">
+          <button type="button" onClick={() => leavePage(onClose)} className="c-person-back" data-testid="person-back">
             <ArrowLeft aria-hidden="true" className="w-4 h-4" />
             {over?.label ?? 'Back'}
           </button>
@@ -2163,7 +2247,7 @@ export default function MemberListPerson({
         <header className="c-card c-person-head">
           <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
             {viewing ? (
-              <span className="c-avatar c-avatar-lg" aria-hidden="true">
+              <span className={avatarClass(shown.fullName, 'c-avatar-lg')} aria-hidden="true">
                 {initialsOf(shown.fullName || '')}
               </span>
             ) : null}
@@ -2173,7 +2257,7 @@ export default function MemberListPerson({
             </h1>
             {inv !== null ? (
               <div className="flex flex-wrap items-center gap-2">
-                {shown.formerAt !== null ? <span className="c-tag c-tag-plain">{pastWords(shown, words.person)}</span> : null}
+                {shown.formerAt !== null ? <span className="c-tag c-tag-plain">{pastWords(shown, words.person, gym?.timezone)}</span> : null}
                 <Tag view={inv} />
                 {inv.line !== null ? <span className="c-s14 c-t2">{inv.line}</span> : null}
               </div>
@@ -2189,12 +2273,13 @@ export default function MemberListPerson({
             </div>
             {viewing ? renderButtons(shown, inviteNow, step?.button != null) : null}
             {inShell ? null : (
-              <button type="button" aria-label="Close" onClick={onClose} className="c-icon-btn flex-shrink-0">
+              <button type="button" aria-label="Close" onClick={() => leavePage(onClose)} className="c-icon-btn flex-shrink-0">
                 <X aria-hidden="true" className="w-5 h-5" />
               </button>
             )}
           </div>
           {step !== null ? <NextStep step={step} onPress={pressStep} disabled={busy || readOnly} setUpTo={placeFor(gym?.slug, viewerPrivileges(gym), 'memberships')} /> : null}
+          {viewing ? <div ref={setPaySlot} className="c-strip-box" data-testid="strip-box" /> : null}
         </header>
         <div className={wide ? 'flex flex-col gap-4' : 'flex flex-col gap-4 c-person-narrow'}>
           {draft !== null && id !== null ? (

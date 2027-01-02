@@ -14,6 +14,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { ROLE_PRIVILEGES } from '@app/shared';
+import { pickDay, pickTime } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -59,37 +60,22 @@ const answer = (over = {}) => ({ data: { hours: hours(over) } });
 /** The section, drawn. Since V11-a Settings shows one section at a time, always open, so
  *  this waits for its heading rather than pressing it. */
 const openSection = async () => {
-  await screen.findByRole('heading', { name: "When we're open" });
+  await screen.findByRole('heading', { name: "Opening hours" });
 };
 
 /** UNFOLD ONE DAY. Since Kd's 2026-09-01 ruling every weekday starts folded
  *  — a gym with three sessions a day made the box enormous — so its time
  *  controls are UNMOUNTED until the day's own row is clicked. A test that
  *  skipped this would be asserting against a folded row. */
+const dayRow = (label) => screen.getByRole('button', { name: new RegExp(`^${label}(?! session)`) });
 const openDay = (label) => {
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+  fireEvent.click(dayRow(label));
 };
 
 /** ONE WEEKDAY'S BLOCK, for the cases that unfold two days at once. The controls
  *  inside a day are identical from day to day, so a query that is not scoped
  *  matches every unfolded copy of them. */
-const dayBlock = (label) =>
-  screen.getByRole('button', { name: new RegExp(`^${label}`) }).closest('div');
-
-/** SET ONE TIME THROUGH THE THREE BOXES Kd asked for — hour, minute, and
- *  AM/PM when the gym is on a 12-hour clock. `hour` is what the HOUR BOX
- *  shows, so on a 12-hour gym it is 1-12 and never 0-23. */
-const pickTime = (label, { hour, minute, meridiem } = {}) => {
-  if (hour !== undefined) {
-    fireEvent.change(screen.getByLabelText(`${label} hour`), { target: { value: String(hour) } });
-  }
-  if (minute !== undefined) {
-    fireEvent.change(screen.getByLabelText(`${label} minute`), { target: { value: String(minute) } });
-  }
-  if (meridiem !== undefined) {
-    fireEvent.change(screen.getByLabelText(`${label} AM or PM`), { target: { value: meridiem } });
-  }
-};
+const dayBlock = (label) => dayRow(label).closest('div');
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -113,7 +99,7 @@ describe('the three modes are three different screens', () => {
 
     // The SUMMARY is under the heading, which is where an owner reads it first. Nothing
     // about the week says Closed; only Closed on a date, below it, uses the word.
-    expect(await screen.findByText(/haven't said when your gym is open/i)).toBeTruthy();
+    expect(await screen.findByText(/opening hours aren't set/i)).toBeTruthy();
     expect(screen.queryAllByText(/closed/i).filter((el) => el.closest('.c-set-part') === null)).toEqual([]);
 
     await openSection();
@@ -132,7 +118,7 @@ describe('the three modes are three different screens', () => {
   });
 
   // ── KD'S RULING OF 2026-09-03, AT THE SCREEN WHERE HE LOST HIS WEEK ───────
-  // He chose "Open 24 hours", saved, came back, pressed "Set opening times" —
+  // He chose "Open 24 hours", saved, came back, pressed "Set opening hours" —
   // and every day was empty. *"no my timetable was not restored"*.
   //
   // **THIS IS THE LAYER THAT MATTERS AND `hoursView.test.js` IS NOT IT**
@@ -158,12 +144,11 @@ describe('the three modes are three different screens', () => {
     // still decides what is DRAWN, which is the half that must not change.
     expect(screen.queryByText('Wednesday')).toBeNull();
 
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
 
     // And there it is, without a save, a reload, or a minute retyped.
     openDay('Wednesday');
-    expect(screen.getByLabelText('Wednesday session 1 opens hour').value).toBe('6');
-    expect(screen.getByLabelText('Wednesday session 1 opens minute').value).toBe('0');
+    expect(screen.getByLabelText('Wednesday session 1 opens').value).toBe('06:00');
   });
 
   // AN API OLDER THAN THIS BUNDLE SENDS NO `savedWeek`, and the contract
@@ -176,10 +161,10 @@ describe('the three modes are three different screens', () => {
     );
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
 
-    await screen.findByText(/opening times are set for 1 day a week/i);
+    await screen.findByText(/opening hours are set for 1 day a week/i);
     await openSection();
     openDay('Wednesday');
-    expect(screen.getByLabelText('Wednesday session 1 opens hour').value).toBe('6');
+    expect(screen.getByLabelText('Wednesday session 1 opens').value).toBe('06:00');
   });
 
   it('draws the week for a scheduled gym, and Closed is TRUE for its empty days', async () => {
@@ -188,7 +173,7 @@ describe('the three modes are three different screens', () => {
     );
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
 
-    expect(await screen.findByText(/opening times are set for 1 day a week/i)).toBeTruthy();
+    expect(await screen.findByText(/opening hours are set for 1 day a week/i)).toBeTruthy();
     await openSection();
     for (const day of ['Monday', 'Wednesday', 'Sunday']) {
       expect(screen.getByText(day)).toBeTruthy();
@@ -204,7 +189,7 @@ describe('the three modes are three different screens', () => {
     expect(screen.getByText('06:00 – 07:00')).toBeTruthy();
 
     openDay('Wednesday');
-    expect(screen.getByLabelText('Wednesday session 1 opens hour').value).toBe('6');
+    expect(screen.getByLabelText('Wednesday session 1 opens').value).toBe('06:00');
   });
 });
 
@@ -223,7 +208,7 @@ describe('a read that fails', () => {
     expect(screen.getByText(/couldn't reach the server/i)).toBeTruthy();
     // The empty-state words must NOT be here. This is :8267's class, and on this
     // screen it would also be :26736's falsehood.
-    expect(screen.queryByText(/haven't said when your gym is open/i)).toBeNull();
+    expect(screen.queryByText(/opening hours aren't set/i)).toBeNull();
     expect(screen.queryByText('Monday')).toBeNull();
   });
 
@@ -250,12 +235,12 @@ describe('saving the week', () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
     openDay('Monday');
     fireEvent.click(screen.getByRole('button', { name: /add a time/i }));
-    pickTime('Monday session 1 opens', { hour: 6, minute: 0 });
-    pickTime('Monday session 1 closes', { hour: 7, minute: 0 });
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    pickTime('Monday session 1 opens', { hour: '06', minute: '00' });
+    pickTime('Monday session 1 closes', { hour: '07', minute: '00' });
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
 
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalledWith(ORG.id, {
@@ -279,39 +264,37 @@ describe('saving the week', () => {
     orgService.getHours.mockResolvedValue(answer({ mode: 'unset' }));
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
     openDay('Monday');
     fireEvent.click(screen.getByRole('button', { name: /add a time/i }));
 
-    pickTime('Monday session 1 opens', { hour: 6 });
+    pickTime('Monday session 1 opens', { hour: '06' });
     // The hour survives on its own, with the minute still unchosen.
-    expect(screen.getByLabelText('Monday session 1 opens hour').value).toBe('6');
-    expect(screen.getByLabelText('Monday session 1 opens minute').value).toBe('');
+    expect(screen.getByLabelText('Monday session 1 opens').textContent).toBe('06:--');
 
-    pickTime('Monday session 1 opens', { minute: 30 });
-    expect(screen.getByLabelText('Monday session 1 opens hour').value).toBe('6');
-    expect(screen.getByLabelText('Monday session 1 opens minute').value).toBe('30');
+    pickTime('Monday session 1 opens', { minute: '30' });
+    expect(screen.getByLabelText('Monday session 1 opens').value).toBe('06:30');
 
     // And a row that is still half-finished cannot be saved — the missing half
     // is refused rather than invented.
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     expect(screen.getByText(/isn't finished/i)).toBeTruthy();
   });
 
-  it('picks a 12-hour time through all three boxes, and 4 PM is 16:00 on the wire', async () => {
-    // The AM/PM box is the third thing that can be unset, and the conversion
+  it('picks a 12-hour time through its hour, minute and AM or PM, and 4 PM is 16:00 on the wire', async () => {
+    // AM or PM is the third thing that can be unset, and the conversion
     // (4 PM to 960 minutes) is the arithmetic a naive `h % 12` gets wrong.
     orgService.getHours.mockResolvedValue(answer({ mode: 'unset', clockFormat: '12h' }));
     orgService.setHours.mockResolvedValue(answer({ clockFormat: '12h' }));
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
-    fireEvent.click(screen.getByLabelText('Set opening times'));
+    fireEvent.click(screen.getByLabelText('Set opening hours'));
     openDay('Monday');
     fireEvent.click(screen.getByRole('button', { name: /add a time/i }));
 
-    pickTime('Monday session 1 opens', { hour: 6, minute: 0, meridiem: 'AM' });
-    pickTime('Monday session 1 closes', { hour: 4, minute: 30, meridiem: 'PM' });
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    pickTime('Monday session 1 opens', { hour: '6', minute: '00', meridiem: 'AM' });
+    pickTime('Monday session 1 closes', { hour: '4', minute: '30', meridiem: 'PM' });
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
 
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalledWith(ORG.id, {
@@ -341,10 +324,10 @@ describe('saving the week', () => {
     // label carries the session number, which is why this can name one of two
     // boxes that would otherwise be indistinguishable.
     openDay('Monday');
-    pickTime('Monday session 1 closes', { hour: 14 });
+    pickTime('Monday session 1 closes', { hour: '14' });
 
     expect(await screen.findByText(/two sessions that overlap/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
     // Nothing left the screen. The server would refuse it too — this is the
     // courtesy, that is the enforcement (R3.3).
     expect(orgService.setHours).not.toHaveBeenCalled();
@@ -357,17 +340,17 @@ describe('saving the week', () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     openDay('Monday');
-    pickTime('Monday session 1 closes', { hour: 8 });
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(false);
+    pickTime('Monday session 1 closes', { hour: '08' });
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(false);
   });
 });
 
 describe("Kd's five changes at the screen (2026-09-01)", () => {
-  it('picks times from a LIST, not by typing, and the minutes step in FIVES', async () => {
+  it('picks times by pressing, not by typing, and the minutes step in FIVES', async () => {
     // *"i have to type by hand what is this drop down should there to use not
-    // hand type"*. A `<select>` and not `<input type="time">` — the role is the
+    // hand type"*. Buttons to press and not `<input type="time">` — the role is the
     // assertion, because a time input would still satisfy a value check.
     orgService.getHours.mockResolvedValue(
       answer({ week: [{ weekday: 1, sessions: [{ opensMinute: 360, closesMinute: 420 }] }] }),
@@ -376,23 +359,25 @@ describe("Kd's five changes at the screen (2026-09-01)", () => {
     await openSection();
     openDay('Monday');
 
-    // `_ _ : _ _` — an hour box and a minute box, both `<select>`, never one
+    // `_ _ : _ _` — the hours and the minutes, each its own row to press, never one
     // list of ready-made times and never anything you type into.
-    const hourBox = screen.getByLabelText('Monday session 1 opens hour');
-    const minuteBox = screen.getByLabelText('Monday session 1 opens minute');
-    expect(hourBox.tagName).toBe('SELECT');
-    expect(minuteBox.tagName).toBe('SELECT');
-    expect([...hourBox.options].map((o) => o.value)).toContain('5');
+    fireEvent.click(screen.getByLabelText('Monday session 1 opens'));
+    const words = (part) => [...screen.getByRole('radiogroup', { name: `Monday session 1 opens ${part}` }).querySelectorAll('label')].map((l) => l.textContent);
+    expect(within(screen.getByLabelText('Monday session 1 opens: pick a time')).queryByRole('textbox')).toBeNull();
+    expect(words('hour')).toEqual(Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')));
     // THE STEP ITSELF, not one value it happens to contain. This asserted only
     // `toContain('30')`, which a 5-, 10-, 15- or 30-minute list all satisfy —
     // and the test's own name said "quarter hours" while `MINUTE_STEP` is 5, so
     // the name was wrong and nothing under it could have said so. T3 round 1's
     // Low-1: a test that proves nothing its name promises.
-    expect([...minuteBox.options].filter((o) => o.value !== '').map((o) => o.value)).toEqual([
-      '0', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55',
+    expect(words('minute')).toEqual([
+      '00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55',
     ]);
-    // Both start EMPTY on an unfinished row rather than sitting on midnight.
-    expect([...hourBox.options][0].value).toBe('');
+    fireEvent.click(screen.getByText('Done'));
+    // An unfinished row starts EMPTY rather than sitting on midnight.
+    fireEvent.click(screen.getByRole('button', { name: /add a time/i }));
+    expect(screen.getByLabelText('Monday session 2 opens').value).toBe('');
+    expect(screen.getByLabelText('Monday session 2 opens').textContent).toBe('Pick a time');
   });
 
   it("labels every time on the GYM's clock, and BOTH clocks are driven", async () => {
@@ -453,7 +438,7 @@ describe("Kd's five changes at the screen (2026-09-01)", () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    fireEvent.click(screen.getByLabelText(/12-hour/));
+    fireEvent.click(screen.getByLabelText('12-hour'));
 
     await waitFor(() => {
       expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { clockFormat: '12h' });
@@ -485,7 +470,7 @@ describe("Kd's five changes at the screen (2026-09-01)", () => {
     expect(screen.getAllByText('06:00 – 07:00').length).toBe(7);
     expect(screen.queryByText('No times set')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalled();
     });
@@ -510,20 +495,20 @@ describe("Kd's five changes at the screen (2026-09-01)", () => {
 
     // Everything starts folded: the rows read their times, the controls are not
     // mounted. That is what makes folding a shorter screen and not a hidden one.
-    expect(screen.queryByLabelText('Monday session 1 opens hour')).toBeNull();
+    expect(screen.queryByLabelText('Monday session 1 opens')).toBeNull();
 
     openDay('Monday');
-    expect(screen.getByLabelText('Monday session 1 opens hour')).toBeTruthy();
+    expect(screen.getByLabelText('Monday session 1 opens')).toBeTruthy();
 
     openDay('Tuesday');
     // BOTH are open. This is the assertion the ruling is about.
-    expect(screen.getByLabelText('Monday session 1 opens hour')).toBeTruthy();
-    expect(screen.getByLabelText('Tuesday session 1 opens hour')).toBeTruthy();
+    expect(screen.getByLabelText('Monday session 1 opens')).toBeTruthy();
+    expect(screen.getByLabelText('Tuesday session 1 opens')).toBeTruthy();
 
     // And a day closes only when its OWN row is clicked again.
     openDay('Monday');
-    expect(screen.queryByLabelText('Monday session 1 opens hour')).toBeNull();
-    expect(screen.getByLabelText('Tuesday session 1 opens hour')).toBeTruthy();
+    expect(screen.queryByLabelText('Monday session 1 opens')).toBeNull();
+    expect(screen.getByLabelText('Tuesday session 1 opens')).toBeTruthy();
   });
 });
 
@@ -540,8 +525,8 @@ describe('a lapsed gym', () => {
     expect(screen.getByText(/needs a plan before anything here can be changed/i)).toBeTruthy();
     expect(screen.getByText('Monday')).toBeTruthy();
     openDay('Monday');
-    expect(screen.getByLabelText('Monday session 1 opens hour').disabled).toBe(true);
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByLabelText('Monday session 1 opens').disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     expect(screen.getByRole('button', { name: /mark closed/i }).disabled).toBe(true);
   });
 
@@ -567,18 +552,18 @@ describe('a lapsed gym', () => {
     await openSection();
 
     openDay('Monday');
-    pickTime('Monday session 1 closes', { hour: 8 });
+    pickTime('Monday session 1 closes', { hour: '08' });
     // The positive control: with a plan, this edit is saveable. Without it the
     // assertion below would be satisfied by a Save that was never live.
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(false);
 
     rerender(<OpeningHoursPanel org={ORG} privileges={OWNER} readOnly />);
 
-    expect(screen.getByRole('button', { name: /save opening times/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /save opening hours/i }).disabled).toBe(true);
     expect(screen.getByText(/needs a plan before anything here can be changed/i)).toBeTruthy();
     // AND THE TYPING SURVIVES. A lapsed gym is read-only, not wiped — taking an
     // owner's half-finished timetable away would be a second, worse surprise.
-    expect(screen.getByLabelText('Monday session 1 closes hour').value).toBe('8');
+    expect(screen.getByLabelText('Monday session 1 closes').value).toBe('08:00');
   });
 });
 
@@ -597,6 +582,32 @@ describe('a lapsed gym', () => {
  *  **BOTH CASES ARE DRIVEN, because either alone can be satisfied by the wrong
  *  thing**: the screen (what the owner is looking at) and the WIRE (what the
  *  gym actually publishes to its members), which is where the damage lands. */
+describe('adding a time row', () => {
+  it('the row just added comes into sight; the others and an edit move nothing', async () => {
+    const had = Element.prototype.scrollIntoView;
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      orgService.getHours.mockResolvedValue(answer());
+      render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
+      await screen.findByText(/closed every day of the week/i);
+      await openSection();
+      openDay('Wednesday');
+      into.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: /Add a time/i }));
+      expect(into.mock.instances).toHaveLength(1);
+      expect(within(into.mock.instances[0]).getByRole('button', { name: 'Wednesday session 1 opens' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Add a time/i }));
+      expect(into.mock.instances).toHaveLength(2);
+      expect(within(into.mock.instances[1]).getByRole('button', { name: 'Wednesday session 2 opens' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Wednesday session 1' }));
+      expect(into.mock.instances).toHaveLength(2);
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+});
+
 describe('removing a time row', () => {
   const twoHalfFinishedRows = async () => {
     orgService.getHours.mockResolvedValue(answer());
@@ -611,10 +622,10 @@ describe('removing a time row', () => {
     // hour is picked, so each row still stores `''` — which is the one state in
     // which the two rows are indistinguishable to the re-read guard, and so the
     // only fixture that can tell a keyed row from an indexed one.
-    pickTime('Wednesday session 1 opens', { hour: 9 });
-    pickTime('Wednesday session 2 opens', { hour: 7 });
-    expect(screen.getByLabelText('Wednesday session 1 opens hour').value).toBe('9');
-    expect(screen.getByLabelText('Wednesday session 2 opens hour').value).toBe('7');
+    pickTime('Wednesday session 1 opens', { hour: '09' });
+    pickTime('Wednesday session 2 opens', { hour: '07' });
+    expect(screen.getByLabelText('Wednesday session 1 opens').textContent).toBe('09:--');
+    expect(screen.getByLabelText('Wednesday session 2 opens').textContent).toBe('07:--');
   };
 
   it('takes the row away and leaves the OTHER row holding what was picked on it', async () => {
@@ -624,9 +635,9 @@ describe('removing a time row', () => {
 
     // The row is genuinely gone — the positive control, without which a delete
     // that did nothing at all would satisfy the assertion below.
-    expect(screen.queryByLabelText('Wednesday session 2 opens hour')).toBeNull();
+    expect(screen.queryByLabelText('Wednesday session 2 opens')).toBeNull();
     // And the survivor is the row that was picked as 7, not the deleted 9.
-    expect(screen.getByLabelText('Wednesday session 1 opens hour').value).toBe('7');
+    expect(screen.getByLabelText('Wednesday session 1 opens').textContent).toBe('07:--');
   });
 
   it('and the gym then publishes the time that was picked, not the deleted one', async () => {
@@ -638,9 +649,9 @@ describe('removing a time row', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Wednesday session 1' }));
 
-    pickTime('Wednesday session 1 opens', { minute: 0 });
-    pickTime('Wednesday session 1 closes', { hour: 22, minute: 0 });
-    fireEvent.click(screen.getByRole('button', { name: /save opening times/i }));
+    pickTime('Wednesday session 1 opens', { minute: '00' });
+    pickTime('Wednesday session 1 closes', { hour: '22', minute: '00' });
+    fireEvent.click(screen.getByRole('button', { name: /save opening hours/i }));
 
     await waitFor(() => {
       expect(orgService.setHours).toHaveBeenCalled();
@@ -674,8 +685,8 @@ describe('removing a time row', () => {
 
     openDay('Wednesday');
     fireEvent.click(screen.getByRole('button', { name: /Add a time/i }));
-    pickTime('Wednesday session 1 opens', { hour: 9 });
-    expect(screen.getByLabelText('Wednesday session 1 opens hour').value).toBe('9');
+    pickTime('Wednesday session 1 opens', { hour: '09' });
+    expect(screen.getByLabelText('Wednesday session 1 opens').textContent).toBe('09:--');
 
     openDay('Monday');
     // SCOPED TO MONDAY'S OWN BLOCK, here and below. Every day holding a row draws
@@ -683,7 +694,7 @@ describe('removing a time row', () => {
     // unfolded the plain query matches a pair — and picking one by position would
     // be asserting against whichever the tree happened to render first (:11757).
     fireEvent.click(within(dayBlock('Monday')).getByRole('button', { name: /Add a time/i }));
-    pickTime('Monday session 2 opens', { hour: 8 });
+    pickTime('Monday session 2 opens', { hour: '08' });
 
     fireEvent.click(
       within(dayBlock('Monday')).getByRole('button', { name: /Use these times every day/i }),
@@ -691,10 +702,10 @@ describe('removing a time row', () => {
 
     // The copy landed on the day being typed and its boxes followed it: the 9
     // nobody could save is gone and Monday's 6 is there.
-    expect(screen.getByLabelText('Wednesday session 1 opens hour').value).toBe('6');
+    expect(screen.getByLabelText('Wednesday session 1 opens').value).toBe('06:00');
     // And the day the owner pressed the button on is untouched — the half-picked
     // 8 is still under their hand. Re-identify the source and this reads `--`.
-    expect(screen.getByLabelText('Monday session 2 opens hour').value).toBe('8');
+    expect(screen.getByLabelText('Monday session 2 opens').textContent).toBe('08:--');
   });
 });
 
@@ -707,7 +718,7 @@ describe('closing a date', () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    fireEvent.change(screen.getByLabelText('Date to close'), { target: { value: '2026-09-20' } });
+    pickDay('Date to close', '2026-09-20');
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Holi' } });
     fireEvent.click(screen.getByRole('button', { name: /mark closed/i }));
 
@@ -723,9 +734,9 @@ describe('closing a date', () => {
   it('does NOT bound the date box, so a past closure can still be recorded', async () => {
     // **THIS ASSERTS AN ABSENCE AND IT IS A REGRESSION GUARD.** `min` and `max`
     // were both here first — the gym's own today and the server's one-year read
-    // horizon — and the "saves and does not come back" test below found that an
-    // HTML `min` is a CONSTRAINT, not a hint: the form silently refuses to
-    // submit, with no event and no sentence, making a past closure IMPOSSIBLE to
+    // horizon — and the "saves and does not come back" test below found that a
+    // `min` is a CONSTRAINT, not a hint: the day cannot be pressed,
+    // with no event and no sentence, making a past closure IMPOSSIBLE to
     // record from this screen. The server accepts one deliberately, so bounding
     // the box removed a capability and explained nothing. Put either attribute
     // back and the test below goes red — which is the point of writing this one.
@@ -733,9 +744,11 @@ describe('closing a date', () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    const box = screen.getByLabelText('Date to close');
-    expect(box.getAttribute('min')).toBeNull();
-    expect(box.getAttribute('max')).toBeNull();
+    // Two years back and two ahead, each picked.
+    for (const day of ['2024-09-02', '2028-09-04']) {
+      pickDay('Date to close', day);
+      expect(screen.getByLabelText('Date to close').value).toBe(day);
+    }
   });
 
   it('SAYS SO when a save succeeds and the date does not come back', async () => {
@@ -748,7 +761,7 @@ describe('closing a date', () => {
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
     await openSection();
 
-    fireEvent.change(screen.getByLabelText('Date to close'), { target: { value: '2026-08-30' } });
+    pickDay('Date to close', '2026-08-30');
     fireEvent.click(screen.getByRole('button', { name: /mark closed/i }));
 
     expect(await screen.findByText(/already passed at your gym, so it's saved but not shown/i)).toBeTruthy();

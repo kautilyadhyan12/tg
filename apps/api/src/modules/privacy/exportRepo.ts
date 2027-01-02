@@ -31,7 +31,7 @@ type Row = Record<string, unknown>;
 export async function selectExportUser(sql: Sql, userId: string): Promise<Row | null> {
   const rows = await sql<Row[]>`
     SELECT id, email, display_name, locale, units, timezone, date_of_birth::text AS date_of_birth,
-           leaderboard_opt_out, leaderboard_shown_at, push_gym_messages, push_places, push_comments, push_payments, push_streak, push_badges, push_summary, recent_pushes, nudge_day, summary_week, starter_goals_at, status, last_active_at, created_at
+           leaderboard_opt_out, leaderboard_shown_at, push_gym_messages, push_places, push_comments, push_payments, push_streak, push_badges, push_summary, ai_food_photos_allowed, ai_community_photos_allowed, recent_pushes, nudge_day, summary_week, starter_goals_at, status, last_active_at, created_at
     FROM users
     WHERE id = ${userId}`;
   return rows[0] ?? null;
@@ -63,6 +63,8 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   email_changes: (sql, u) =>
     sql<Row[]>`SELECT * FROM email_changes WHERE user_id = ${u} ORDER BY created_at, id`,
+  person_blocks: (sql, u) =>
+    sql<Row[]>`SELECT reason, blocked_at, ended_at FROM person_blocks WHERE user_id = ${u} ORDER BY blocked_at, id`,
 
   member_label_foods: (sql, u) =>
     sql<Row[]>`SELECT * FROM member_label_foods WHERE user_id = ${u} ORDER BY created_at, id`,
@@ -166,6 +168,7 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   weekly_challenges: (sql, u) =>
     sql<Row[]>`SELECT * FROM weekly_challenges WHERE user_id = ${u} ORDER BY week_start`,
+  training_weeks: (sql, u) => sql<Row[]>`SELECT * FROM training_weeks WHERE user_id = ${u} ORDER BY week_start`,
 
   gym_post_reactions: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_post_reactions WHERE user_id = ${u} ORDER BY created_at, post_id`,
@@ -212,6 +215,8 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   gym_challenge_scores: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_challenge_scores WHERE user_id = ${u} ORDER BY updated_at, challenge_id`,
+  gym_challenge_finishes: (sql, u) =>
+    sql<Row[]>`SELECT * FROM gym_challenge_finishes WHERE user_id = ${u} ORDER BY created_at, challenge_id`,
 
   gym_challenge_team_people: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_challenge_team_people WHERE user_id = ${u} ORDER BY updated_at, challenge_id`,

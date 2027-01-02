@@ -6,6 +6,7 @@ import {
   afterImportSteps,
   againWords,
   archivedLine,
+  archivedNameLine,
   asksPaid,
   boxLabels,
   boxProblem,
@@ -29,6 +30,7 @@ import {
   renewalsWaiting,
   startTicks,
   tieButton,
+  toGiveLines,
   typeTies,
   undoWords,
   withSetUpCount,
@@ -90,8 +92,19 @@ describe("the member list's names are part of the gym's one list of memberships"
     // Some were given it and some were not, perhaps on purpose: the numbers, and a look at who can get it.
     const some = counted({ waiting: 3 });
     expect(typeTies(GOLD, [some])).toEqual([{ word: some, text: 'On your member list this is “Gold” · 42 people. 3 of them have never had it.', give: true, renew: false, first: false, undo: true, own: false }]);
-    expect(tieButton(GOLD, typeTies(GOLD, [some])[0])).toEqual({ label: 'See who can get it', aria: 'See who with Gold on your member list can get Gold Monthly', main: false });
+    expect(tieButton(GOLD, typeTies(GOLD, [some])[0])).toEqual({ label: 'View who can get it', aria: 'View who with Gold on your member list can get Gold Monthly', main: false });
     expect(typeTies(GOLD, [counted({ waiting: 1 })])[0].text).toBe('On your member list this is “Gold” · 42 people. 1 of them has never had it.');
+    // Fewer can be given it today than have never had it: the number Members and the bell say is said here too (33d-ii).
+    expect(typeTies(GOLD, [counted({ waiting: 6, toGive: 6 })])[0].text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it.');
+    expect(typeTies(GOLD, [counted({ waiting: 6, toGive: 2 })])[0].text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it. 2 of them can be given it now.');
+    const nobody = typeTies(GOLD, [counted({ waiting: 6, toGive: 0 })])[0];
+    expect(nobody.text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it. None of them can be given it now.');
+    // One person is never "none of them" (33d-ii).
+    expect(typeTies(GOLD, [counted({ waiting: 1, toGive: 0 })])[0].text).toBe("On your member list this is “Gold” · 42 people. 1 of them has never had it. That person can't be given it now.");
+    const alone = { word: 'Gold Monthly', people: 1, sameName: { typeId: GOLD.id, typeName: 'Gold Monthly', waiting: 1, toGive: 0, again: 0 } };
+    expect(typeTies(GOLD, [name(alone)])[0].text).toBe("1 person on your member list has Gold Monthly, but it is not on their page yet. They can't be given it now.");
+    // Its button promises no giving: it opens the box that says who, and why not.
+    expect(tieButton(GOLD, nobody)).toMatchObject({ label: 'View reason', main: false });
     // Nobody with the name has had it: they are offered it outright.
     const none = counted({ waiting: 42 });
     expect(typeTies(GOLD, [none])).toEqual([{ word: none, text: 'On your member list this is “Gold” · 42 people. They have never had it.', give: true, renew: false, first: true, undo: true, own: false }]);
@@ -113,7 +126,7 @@ describe("the member list's names are part of the gym's one list of memberships"
     expect(typeTies(GOLD, [own(0)])).toEqual([]);
     const two = own(2);
     expect(typeTies(GOLD, [two])).toEqual([{ word: two, text: 'On your member list 3 people have Gold Monthly. 2 of them have never had it here.', give: true, renew: false, first: false, undo: false, own: true }]);
-    expect(tieButton(GOLD, typeTies(GOLD, [two])[0])).toEqual({ label: 'See who can get it', aria: 'See who on your member list can get Gold Monthly', main: false });
+    expect(tieButton(GOLD, typeTies(GOLD, [two])[0])).toEqual({ label: 'View who can get it', aria: 'View who on your member list can get Gold Monthly', main: false });
     expect(typeTies(GOLD, [own(1)])[0].text).toBe('On your member list 3 people have Gold Monthly. 1 of them has never had it here.');
     // None of them has it: offered outright.
     const three = own(3);
@@ -148,7 +161,7 @@ describe("the member list's names are part of the gym's one list of memberships"
     // Some never had it too: both are said, and the button is the usual one.
     const both = typeTies(TERM, [term({ waiting: 3, again: 2 })])[0];
     expect(both.text).toBe("On your member list this is “3 Month Plan” · 8 people. 3 of them have never had it. 2 people's 3 Months memberships have ended, and your member list shows a later end date for them. You can renew them.");
-    expect(tieButton(TERM, both).label).toBe('See who can get it');
+    expect(tieButton(TERM, both).label).toBe('View who can get it');
     // The type's own name on the list: a row appears for the renewals alone.
     const ownTerm = name({ word: '3 Months', people: 5, sameName: { typeId: TERM.id, typeName: '3 Months', waiting: 0, again: 1 } });
     const row = typeTies(TERM, [ownTerm])[0];
@@ -160,8 +173,8 @@ describe("the member list's names are part of the gym's one list of memberships"
 
   it('a box of renewals says Renew from its heading to its button, and opens with its people ticked', () => {
     const TERM = { ...GOLD, name: '3 Months', kind: 'one_time', termCount: 3 };
-    expect(personNote(person(1, 'ask', { endsOn: '2026-11-25', again: true }))).toBe('renewal, ends 25 November 2026');
-    expect(personNote(person(2, 'ask', { endsOn: '2026-11-25', again: false }))).toBe('ends 25 November 2026');
+    expect(personNote(person(1, 'ask', { endsOn: '2026-11-25', again: true }))).toBe('renewal, ends 25 Nov 2026');
+    expect(personNote(person(2, 'ask', { endsOn: '2026-11-25', again: false }))).toBe('ends 25 Nov 2026');
     // Everybody the box can give it to held it before: a renewal.
     const all = preview({ type: TERM, word: '3 Month Plan', counts: counts({ ask: 2, has: 1, again: 2 }) });
     expect(isRenewal(all)).toBe(true);
@@ -205,8 +218,21 @@ describe("the member list's names are part of the gym's one list of memberships"
     const linked = (over) => name({ word: '3 Month Plan', people: 8, link: { typeId: TERM_ID, typeName: '3 Months', typeArchived: false, waiting: 0, again: 0, ownName: false, ...over } });
     // Nothing waits: nothing is said.
     expect(afterImportSteps([linked({})], WORDS)).toEqual([]);
-    // A name that is not set up is not nagged about here: the gym may keep its memberships elsewhere.
+    // A name that is not set up is not nagged about at a gym that sells none here: it may keep its memberships elsewhere.
     expect(afterImportSteps([name({ word: 'Silver' })], WORDS)).toEqual([]);
+    // At one that has set some up, it is said too, once for all such names (33d-ii).
+    expect(afterImportSteps([name({ word: 'Quarterly', people: 1 })], WORDS, [GOLD])).toEqual([
+      {
+        key: 'set-up',
+        typeId: null,
+        word: 'Quarterly',
+        text: '1 member has “Quarterly” on your member list, but it has no price here yet.',
+        button: 'Set up Quarterly',
+        ask: 'The owner can set it up on the Memberships page.',
+      },
+    ]);
+    // Nobody the box could give it to today: no step sends staff to a box that can do nothing.
+    expect(afterImportSteps([linked({ waiting: 4, toGive: 0 })], WORDS)).toEqual([]);
     expect(afterImportSteps([linked({ typeArchived: true, again: 2 })], WORDS)).toEqual([]);
     expect(afterImportSteps([linked({ again: 2 })], WORDS)).toEqual([
       {
@@ -224,7 +250,7 @@ describe("the member list's names are part of the gym's one list of memberships"
       ask: 'The owner can renew it on the Memberships page.',
     });
     // New people with a name that is set up.
-    expect(afterImportSteps([linked({ waiting: 3 })], WORDS)).toEqual([
+    expect(afterImportSteps([linked({ waiting: 5, toGive: 3 })], WORDS)).toEqual([
       {
         key: `give-${TERM_ID}-3 Month Plan`,
         typeId: TERM_ID,
@@ -235,13 +261,56 @@ describe("the member list's names are part of the gym's one list of memberships"
       },
     ]);
     // One name with renewals AND people who never had it opens one box: one step, which says both.
-    const both = afterImportSteps([linked({ waiting: 3, again: 2 }), name({ word: 'Gold Monthly', people: 4, sameName: { typeId: GOLD.id, typeName: 'Gold Monthly', waiting: 1, again: 0 } })], WORDS);
-    expect(both.map((s) => s.button)).toEqual(['See who can get it', 'Give them Gold Monthly']);
+    const both = afterImportSteps([linked({ waiting: 3, toGive: 3, again: 2 }), name({ word: 'Gold Monthly', people: 4, sameName: { typeId: GOLD.id, typeName: 'Gold Monthly', waiting: 1, toGive: 1, again: 0 } })], WORDS);
+    expect(both.map((s) => s.button)).toEqual(['View who can get it', 'Give them Gold Monthly']);
     expect(both[0].text).toBe("2 members' 3 Months memberships have ended, and your member list shows a later end date for them. 3 members have “3 Month Plan” on your member list and have not been given 3 Months yet.");
     expect(both[0].ask).toBe('The owner can do both on the Memberships page.');
     expect(both[1].text).toBe('1 member has Gold Monthly on your member list, but it is not on their page yet.');
     // A studio's own word for its people.
     expect(afterImportSteps([linked({ again: 2 })], { person: 'client', people: 'clients' })[0].text).toBe("2 clients' 3 Months memberships have ended, and your client list shows a later end date for them.");
+  });
+
+  it('the line atop Members says every membership still to give, only to whom it can be given, and the names not set up yet (33d-ii)', () => {
+    const WORDS = { person: 'member', people: 'members' };
+    const T = (n) => `22222222-2222-4222-8222-0000000000${String(10 + n)}`;
+    const named = (word, n, over = {}) => name({ word, people: 9, sameName: { typeId: T(n), typeName: word, waiting: 2, toGive: 2, again: 0, ...over } });
+    // Everybody has it, or the ones who don't cannot be given it: no line, whatever else the list holds.
+    for (const words of [[], [named('Monthly', 1, { waiting: 0, toGive: 0 })], [named('Monthly', 1, { waiting: 6, toGive: 0 })], [counted({ typeArchived: true, waiting: 3, toGive: 0 })]]) {
+      expect(toGiveLines(words, [GOLD], WORDS), JSON.stringify(words)).toBeNull();
+    }
+    // Each membership has its own sentence and button, not only the first.
+    expect(toGiveLines([named('Monthly', 1), named('Annual', 2, { toGive: 1 }), named('Weekly', 3, { waiting: 0, toGive: 0 })], [GOLD], WORDS)).toEqual([
+      { key: `give-${T(1)}-Monthly`, typeId: T(1), word: 'Monthly', text: '2 members have Monthly on your member list, but it is not on their pages yet.', button: 'Give them Monthly', ask: 'The owner can give it to them on the Memberships page.' },
+      { key: `give-${T(2)}-Annual`, typeId: T(2), word: 'Annual', text: '1 member has Annual on your member list, but it is not on their page yet.', button: 'Give them Annual', ask: 'The owner can give it to them on the Memberships page.' },
+    ]);
+    // Somebody to renew under the same name is the renewals' own sign; those to give are still said here.
+    expect(toGiveLines([named('Monthly', 1, { again: 4 })], [GOLD], WORDS)).toHaveLength(1);
+    // Many: two said, the rest counted in one, so the line never pushes the list off the page.
+    const many = toGiveLines([1, 2, 3, 4, 5].map((n) => named(`Plan ${String(n)}`, n)), [GOLD], WORDS);
+    expect(many.map((l) => l.text)).toEqual([
+      '2 members have Plan 1 on your member list, but it is not on their pages yet.',
+      '2 members have Plan 2 on your member list, but it is not on their pages yet.',
+      '6 members on your member list have 3 other memberships that are not on their pages yet.',
+    ]);
+    expect(many[2]).toMatchObject({ button: 'View all', all: true, typeId: null });
+    expect(toGiveLines([1, 2, 3].map((n) => named(`Plan ${String(n)}`, n)), [GOLD], WORDS).map((l) => l.button)).toEqual(['Give them Plan 1', 'Give them Plan 2', 'Give them Plan 3']);
+    // The names not set up: one line for all of them, after the rest, and none at a business that sells none here.
+    const quarterly = name({ word: 'Quarterly', people: 1 });
+    expect(toGiveLines([quarterly], [], WORDS)).toBeNull();
+    expect(toGiveLines([named('Monthly', 1), quarterly], [GOLD], WORDS).map((l) => l.button)).toEqual(['Give them Monthly', 'Set up Quarterly']);
+    expect(toGiveLines([quarterly, name({ word: 'Student' })], [GOLD], WORDS)[0]).toMatchObject({ word: null, text: '“Quarterly” and “Student” on your member list have no price here yet.', button: 'Set them up' });
+    expect(toGiveLines([quarterly, name({ word: 'Student' }), name({ word: 'Staff' }), name({ word: 'Comp' })], [GOLD], WORDS)[0].text).toBe('“Quarterly”, “Student” and 2 more on your member list have no price here yet.');
+    // One staff archived had a price: never told it has none, by either page (the server's own answer for it).
+    const retired = name({ word: 'Founders', people: 1, link: null, sameName: null, archivedName: 'Founders' });
+    expect(toGiveLines([retired], [GOLD], WORDS)).toBeNull();
+    expect(toGiveLines([retired, quarterly], [GOLD], WORDS)).toMatchObject([{ word: 'Quarterly', button: 'Set up Quarterly' }]);
+    expect(afterImportSteps([retired], WORDS, [GOLD])).toEqual([]);
+    // Memberships still lists it, with what happened to it.
+    expect(notSetUp([retired])).toEqual([retired]);
+    expect(archivedNameLine(retired)).toBe('You archived Founders. Put it back, or set “Founders” up again.');
+    expect(archivedNameLine(quarterly)).toBeNull();
+    // A studio's own word for its people.
+    expect(toGiveLines([named('Monthly', 1)], [GOLD], { person: 'client', people: 'clients' })[0].text).toBe('2 clients have Monthly on your client list, but it is not on their pages yet.');
   });
 
   it('the sign atop Members names only renewals that wait, one a membership, in the gym\'s own word for its people', () => {
@@ -250,7 +319,7 @@ describe("the member list's names are part of the gym's one list of memberships"
     const linked = (over) => name({ word: '3 Month Plan', people: 8, link: { typeId: TERM_ID, typeName: '3 Months', typeArchived: false, waiting: 0, again: 0, ownName: false, ...over } });
     expect(renewalsWaiting([], WORDS)).toEqual([]);
     expect(renewalsWaiting([linked({})], WORDS)).toEqual([]);
-    // People who never had it may have been left out on purpose: no standing sign for them alone.
+    // People who never had it are no renewal: their own line says them (`toGiveLines`).
     expect(renewalsWaiting([linked({ waiting: 5 })], WORDS)).toEqual([]);
     expect(renewalsWaiting([name({ word: 'Silver' })], WORDS)).toEqual([]);
     expect(renewalsWaiting([linked({ typeArchived: true, again: 2 })], WORDS)).toEqual([]);
@@ -276,7 +345,7 @@ describe("the member list's names are part of the gym's one list of memberships"
     // The box it opens also holds people who never had it: the sign says so, and its button says what the box is.
     expect(renewalsWaiting([linked({ waiting: 5, again: 2 })], WORDS)[0]).toMatchObject({
       detail: "These members' 3 Months memberships have ended, and your member list shows a later end date for them. The same box also lists 5 members who have never had 3 Months.",
-      button: 'See who can get it',
+      button: 'View who can get it',
     });
     expect(renewalsWaiting([linked({ waiting: 1, again: 2 })], WORDS)[0].detail).toContain('The same box also lists 1 member who has never had 3 Months.');
     const own = name({ word: 'Gold Monthly', people: 4, sameName: { typeId: GOLD.id, typeName: 'Gold Monthly', waiting: 0, again: 3 } });
@@ -303,12 +372,12 @@ describe("the member list's names are part of the gym's one list of memberships"
 
 describe('the box names who gets it and who does not', () => {
   it('each person has the date they will read', () => {
-    expect(personNote(person(1, 'settled', { renewsOn: '2026-11-14' }))).toBe('renews 14 November 2026');
-    expect(personNote(person(1, 'settled', { endsOn: '2026-12-31' }))).toBe('ends 31 December 2026');
-    expect(personNote(person(1, 'due', { since: '2026-09-03', renewsOn: '2026-10-03' }))).toBe('due since 3 September 2026');
+    expect(personNote(person(1, 'settled', { renewsOn: '2026-11-14' }))).toBe('renews 14 Nov 2026');
+    expect(personNote(person(1, 'settled', { endsOn: '2026-12-31' }))).toBe('ends 31 Dec 2026');
+    expect(personNote(person(1, 'due', { since: '2026-09-03', renewsOn: '2026-10-03' }))).toBe('due since 3 Sep 2026');
     expect(personNote(person(1, 'ask', { dated: false, renewsOn: '2026-11-04' }))).toBe('starts today');
-    expect(personNote(person(1, 'ask', { endsOn: '2026-12-31' }))).toBe('ends 31 December 2026');
-    expect(personNote(person(1, 'ended', { endsOn: '2026-08-03' }))).toBe('ended 3 August 2026');
+    expect(personNote(person(1, 'ask', { endsOn: '2026-12-31' }))).toBe('ends 31 Dec 2026');
+    expect(personNote(person(1, 'ended', { endsOn: '2026-08-03' }))).toBe('ended 3 Aug 2026');
     expect(personNote(person(1, 'has'))).toBe('');
   });
 
@@ -317,11 +386,11 @@ describe('the box names who gets it and who does not', () => {
     const p = preview({ counts: counts({ settled: 300 }), people });
     const few = groupNames(p, 'settled', NAMES_SHOWN);
     expect(few.rows).toEqual([
-      { id: people[0].entryId, name: 'Person 1', note: 'Renews 14 November 2026' },
-      { id: people[1].entryId, name: 'Person 2', note: 'Renews 14 November 2026' },
-      { id: people[2].entryId, name: 'Person 3', note: 'Renews 14 November 2026' },
+      { id: people[0].entryId, name: 'Person 1', note: 'Renews 14 Nov 2026' },
+      { id: people[1].entryId, name: 'Person 2', note: 'Renews 14 Nov 2026' },
+      { id: people[2].entryId, name: 'Person 3', note: 'Renews 14 Nov 2026' },
     ]);
-    // 297 of the group are not on screen, and See all can show two of them: the server named five.
+    // 297 of the group are not on screen, and View all can show two of them: the server named five.
     expect(few.more).toBe(297);
     expect(few.waiting).toBe(2);
     const all = groupNames(p, 'settled', NAMES_PAGE);
@@ -473,25 +542,25 @@ describe("a membership from the list on a person's page", () => {
   });
 
   it('never prints the worked-back start day as the day the person started', () => {
-    expect(datesLine(held())).toBe('From your list · Renews 14 November 2026');
-    expect(datesLine(held({ kind: 'one_time' }, { renewsOn: null, endsOn: '2026-12-31' }))).toBe('From your list · Ends 31 December 2026');
-    expect(datesLine(held({}, { renewsOn: null, endsOn: '2026-11-13' }))).toBe("From your list · Ends 13 November 2026, won't renew");
-    expect(datesLine(held({ frozenOn: '2026-10-01' }, { status: 'frozen', renewsOn: null }))).toBe('From your list · Frozen since 1 October 2026');
-    expect(datesLine(held({}, { status: 'cancelled', renewsOn: null, endsOn: '2026-10-04' }))).toBe('From your list · Cancelled 4 October 2026');
-    expect(datesLine(held({ kind: 'one_time' }, { status: 'ended', renewsOn: null, endsOn: '2026-10-01' }))).toBe('From your list · Ended 1 October 2026');
+    expect(datesLine(held())).toBe('From your list · Renews 14 Nov 2026');
+    expect(datesLine(held({ kind: 'one_time' }, { renewsOn: null, endsOn: '2026-12-31' }))).toBe('From your list · Ends 31 Dec 2026');
+    expect(datesLine(held({}, { renewsOn: null, endsOn: '2026-11-13' }))).toBe("From your list · Ends 13 Nov 2026, won't renew");
+    expect(datesLine(held({ frozenOn: '2026-10-01' }, { status: 'frozen', renewsOn: null }))).toBe('From your list · Frozen since 1 Oct 2026');
+    expect(datesLine(held({}, { status: 'cancelled', renewsOn: null, endsOn: '2026-10-04' }))).toBe('From your list · Cancelled 4 Oct 2026');
+    expect(datesLine(held({ kind: 'one_time' }, { status: 'ended', renewsOn: null, endsOn: '2026-10-01' }))).toBe('From your list · Ended 1 Oct 2026');
     for (const line of [datesLine(held()), datesLine(held({}, { status: 'cancelled', renewsOn: null, endsOn: '2026-10-04' }))]) {
-      expect(line).not.toContain('14 September');
+      expect(line).not.toContain('14 Sep');
       expect(line).not.toContain('Started');
     }
     // Paid further ahead than one period (a year paid on a monthly type): the list's day,
     // which is the day they are paid up to, never the rule's next monthly renewal.
-    expect(datesLine(held({}, { renewsOn: '2026-10-22', payment: { state: 'paid', until: '2027-04-22' } }))).toBe('From your list · Renews 22 April 2027');
-    expect(datesLine(held({}, { renewsOn: '2026-11-14', payment: { state: 'paid', until: '2026-11-14' } }))).toBe('From your list · Renews 14 November 2026');
-    expect(datesLine(held({}, { renewsOn: '2026-11-03', payment: { state: 'due', since: '2026-09-03' } }))).toBe('From your list · Renews 3 November 2026');
+    expect(datesLine(held({}, { renewsOn: '2026-10-22', payment: { state: 'paid', until: '2027-04-22' } }))).toBe('From your list · Renews 22 Apr 2027');
+    expect(datesLine(held({}, { renewsOn: '2026-11-14', payment: { state: 'paid', until: '2026-11-14' } }))).toBe('From your list · Renews 14 Nov 2026');
+    expect(datesLine(held({}, { renewsOn: '2026-11-03', payment: { state: 'due', since: '2026-09-03' } }))).toBe('From your list · Renews 3 Nov 2026');
     // Free and renewing: nothing is paid up to the list's day, so no day is claimed as the list's.
     expect(datesLine(held({ priceMinor: 0 }, { renewsOn: '2026-10-22' }))).toBe('From your list');
-    expect(datesLine(held({ priceMinor: 4999 }, { renewsOn: '2026-10-22' }))).toBe('From your list · Renews 22 October 2026');
+    expect(datesLine(held({ priceMinor: 4999 }, { renewsOn: '2026-10-22' }))).toBe('From your list · Renews 22 Oct 2026');
     // One given by hand reads as it did.
-    expect(datesLine(held({ fromList: false }))).toBe('Started 14 September 2026 · Renews 14 November 2026');
+    expect(datesLine(held({ fromList: false }))).toBe('Started 14 Sep 2026 · Renews 14 Nov 2026');
   });
 });

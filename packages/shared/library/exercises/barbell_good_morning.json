@@ -40,6 +40,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 205985,
+    "page": "https://strengthlevel.com/strength-standards/good-morning",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Good Morning",
@@ -310,6 +315,5 @@
         0.849
       ]
     ]
-  },
-  "starter": true
+  }
 }

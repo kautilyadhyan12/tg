@@ -12,6 +12,7 @@
 // A person's memberships (§13.2; 17a-ii), under their record on the gym's list:
 //
 //   GET  /v1/orgs/:gymId/member-list/entries/:entryId/memberships            (`members.confirm`)
+//   GET  …/memberships/:membershipId/bills?year=2026, or ?paymentId=…         one year of its bills (33e-ii; `billing.members` too)
 //   GET  /v1/orgs/:gymId/app-payment-checks                                    Overview's App payments to review (18k-vi)
 //   POST /v1/orgs/:gymId/member-list/entries/:entryId/memberships            give one
 //   POST …/memberships/:membershipId/freeze | unfreeze | cancel | paid       change one
@@ -43,6 +44,7 @@ import {
   membershipLinkRequestSchema,
   membershipUnlinkRequestSchema,
   billSettingsSchema,
+  memberBillsYearQuerySchema,
   paidHeldMembershipRequestSchema,
   recordMemberPaymentRequestSchema,
   recordMemberFeePaymentRequestSchema,
@@ -388,6 +390,24 @@ export function registerMembershipRoutes(app: FastifyInstance, deps: MembershipR
     redis: deps.redis,
   });
   const paymentGuarded = { preHandler: [app.authenticate, staffOnly(deps.sql, paymentLimit)], onSend: tellMemberships };
+
+  // One year of a membership's bills (33e-ii): read as staff open an older month, and again after a change made there.
+  const yearLimit = createDualRateLimit({
+    name: "org_member_bills_year",
+    max: 900,
+    ipMax: 4500,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.get(`${heldUrl}/:membershipId/bills`, { preHandler: [app.authenticate, staffOnly(deps.sql, yearLimit)] }, async (req, reply) => {
+    const params = parseOr400(heldMembershipParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const query = parseOr400(memberBillsYearQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    const bills = await held.getMembershipBillsOfYear(heldDeps, requireUserId(req), params.gymId, params.entryId, params.membershipId, query);
+    return reply.status(200).header("cache-control", "no-store").send(bills);
+  });
 
   app.post(`${heldUrl}/:membershipId/payments`, paymentGuarded, async (req, reply) => {
     const params = parseOr400(heldMembershipParamsSchema, req.params, req, reply);

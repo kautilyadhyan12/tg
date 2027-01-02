@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { useOnlineDraft } from './useOnlineDraft';
 import { intoView } from '../../components/console/intoView';
-import { Tick } from './ClassFields';
+import TickLine from '../../components/console/TickLine';
 import {
   ONLINE_HELP,
   ONLINE_LINK_HELP,
@@ -11,6 +11,7 @@ import {
   onlineProblem,
   onlineScopeNote,
 } from './classOnlineView';
+import { say } from '../../utils/ownWords';
 
 // The "Online class" tick and its link (spec Part 3 §13.3; ROADMAP 17g), drawn from
 // `console.css`. `OnlineFields` sits inside the new-time-slot form; `OnlineBox` is the
@@ -22,12 +23,12 @@ export function OnlineFields({ draft, set, disabled, country = null }) {
   const iphone = onlineIphoneNote(country);
   return (
     <div className="c-field">
-      <Tick checked={draft.online === true} onChange={(online) => set({ online })} disabled={disabled}>
+      <TickLine checked={draft.online === true} onChange={(online) => set({ online })} disabled={disabled}>
         Online class
-      </Tick>
+      </TickLine>
       {draft.online === true ? (
         <>
-          <p className="c-s14 c-t2 m-0">{ONLINE_HELP}</p>
+          <p className="c-s14 c-t2 m-0">{say(ONLINE_HELP)}</p>
           {iphone === '' ? null : (
             <p className="c-s14 c-t2 m-0" data-testid="online-iphone">
               {iphone}
@@ -94,8 +95,8 @@ export function OnlineBox({ holder, kind, busy, onSave, onClose, readAffected, c
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
           Save
         </button>
-        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-ghost">
-          Close
+        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s">
+          Cancel
         </button>
       </div>
     </div>

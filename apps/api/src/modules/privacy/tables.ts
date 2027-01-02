@@ -38,6 +38,8 @@ export const DIRECT_DELETE_TABLES = [
   // Each Change email, kept for the 14 days its Undo link works (migration 0218): the person's own
   // addresses, deleted and exported (the link's hash and the note's tries are left out of the export).
   "email_changes",
+  // Each time Kd blocked the person (migration 0305, 14e), with his own note: deleted; exported without the note, which is his.
+  "person_blocks",
   "user_dishware", // §5.2 "dishware"
   // Foods the person kept from a pack's label (ROADMAP Stage 5 33b-iii-c): their own record, deleted and exported.
   "member_label_foods",
@@ -55,8 +57,9 @@ export const DIRECT_DELETE_TABLES = [
   "gym_run_plan_starts",
   // The person's own maximum heart rate (migration 0238, 37f-ii-a): their own, deleted and exported.
   "user_heart_max",
-  // Kd's own number of meal scans or route plans a day for the person (migration 0226, ROADMAP
-  // Stage 2 item 14a-i): about them, so deleted and exported with their own records.
+  // Kd's own number of meal scans or route plans a day for the person (migration 0226): emptied for good by 0303 (Kd,
+  // 2026-12-29). Dropped, with its lines here, in `repo.ts` and in `exportRepo.ts`, by the first migration written once the
+  // online server runs 0303 or later: until then its version reads the table at every plan check while a migration runs.
   "usage_limits",
   // The admin door's password hash (migration 0226, 14a-i): deleted, never exported.
   "admin_passwords",
@@ -138,6 +141,9 @@ export const DIRECT_DELETE_TABLES = [
   // The weekly challenges picked for a person (migration 0111; ROADMAP 35b): game state
   // like streaks and user_xp, deleted at Day 14 and exported.
   "weekly_challenges",
+  // The training days a week they had planned in each week they trained (migration 0307; ROADMAP 45a): as the
+  // challenges above, deleted at Day 14 and exported.
+  "training_weeks",
   // A member's reactions to their gym's posts (migration 0071; ROADMAP 19b-i): the
   // person's own taps, deleted at Day 14 and exported.
   "gym_post_reactions",
@@ -177,6 +183,9 @@ export const DIRECT_DELETE_TABLES = [
   // A person's number in a challenge of the gym's own count, typed by staff (0082): about
   // the person, deleted at Day 14 and exported.
   "gym_challenge_scores",
+  // The challenges they reached the number of, or finished in the first three (migration 0307; ROADMAP 45a): about the
+  // person, deleted at Day 14 and exported.
+  "gym_challenge_finishes",
   // Which team of a challenge a person is in (migration 0086; ROADMAP 19d-ii-a): about
   // the person, deleted at Day 14 and exported.
   "gym_challenge_team_people",
@@ -768,6 +777,10 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // record of a purchase, linked to the tombstone; nothing in it names the person. It IS in the export (export.ts).
   "scan_packs",
   "exercise_definitions", // exercise_definitions.published_by
+  // blocked_sign_ins (0305, 14e): written BY the purge of somebody Kd had blocked, so that the same address, Google account or
+  // Apple Account starts no new account: a hash of each, with no user link, gone BLOCKED_SIGN_IN_KEEP_DAYS after the deletion
+  // (`repo.deleteExpiredBlockedSignIns`).
+  "blocked_sign_ins",
   // The consent log (migration 0025): KEPT past Day 14 on the audit_log
   // footing — it is the proof a disclaimer was tapped, and a row holds only the
   // link to the tombstone, a screen name, a wording version, the words shown

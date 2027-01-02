@@ -3,6 +3,8 @@
 // 'list' (members ticked on Your list), 'past' (past members ticked) and 'app' (people ticked
 // on In the app). Every number is the server's.
 
+import { say } from '../../utils/ownWords';
+
 const count = (n) => n.toLocaleString('en');
 
 /** "1 member", "3 members". */
@@ -11,7 +13,7 @@ const peopleCount = (n, words) => `${count(n)} ${n === 1 ? words.person : words.
 /** How many names a group shows before "and N more". */
 export const REMOVE_NAMES_SHOWN = 5;
 
-/** How many names "See all" shows at a time. */
+/** How many names "View all" shows at a time. */
 export const REMOVE_NAMES_PAGE = 100;
 
 /** The box's title. */
@@ -83,7 +85,7 @@ const KEPT_LINES = {
   staff: () => 'Staff and the owner keep the app here. The owner can remove them from it on In the app.',
   own_record: () => "Keep the app: they're on your list with their own details.",
   shared_email: () => "Keep the app: they share an email address with someone still on your list, so we can't tell whose it is.",
-  same_record: () => 'Keep the app: their record is the same as someone you selected, so it moves to past members with them.',
+  same_record: () => say('Keep the app. They share a line on your list with someone you selected, and that line moves to past members.'),
   not_in_app: () => "Not in the app, so there's nothing to remove.",
   in_file: () =>
     "Keep the app for now: someone in this file has the same email or phone, so we can't tell yet whose it is. You can remove them from the app afterwards.",
@@ -135,7 +137,7 @@ export function removeDoneLine(removed, door, words) {
   return removed.moved > 0 ? `${out} ${moved}` : out;
 }
 
-/** The names a group shows: the first few, or with "See all", a page more at a time. */
+/** The names a group shows: the first few, or with "View all", a page more at a time. */
 export function namesShown(people, shown) {
   const list = people.slice(0, shown);
   return { list, more: people.length - list.length };

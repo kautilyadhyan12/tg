@@ -7,6 +7,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LEAD_FILE_CHANGED_ERROR, LEAD_FILE_WORDS, leadFilePreviewSchema } from '@app/shared';
+import { pickLine } from '../../test-pickers';
 
 const api = { checkLeadFile: vi.fn(), addLeadFile: vi.fn() };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -125,7 +126,7 @@ describe('Import leads', () => {
     expect(columns.textContent).toContain('Column in your file');
     expect(columns.textContent).toContain('Save as');
     expect(columns.textContent).toContain('e.g. Ann Bell');
-    fireEvent.change(screen.getByLabelText('What Lead Source holds'), { target: { value: 'notes' } });
+    pickLine('What Lead Source holds', 'Notes');
     expect(addButton().disabled).toBe(true);
     expect(screen.getByTestId('lead-file-why').textContent).toContain('Check the file again to see who will be added.');
     // The new check shows other people, so the tick given for the first ones is gone.

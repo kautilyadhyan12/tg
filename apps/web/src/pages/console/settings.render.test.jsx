@@ -6,6 +6,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
+import { pickZone, zoneLines } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -474,7 +475,7 @@ describe('the gym’s own details', () => {
 
   it('sends a time-zone change on its own', async () => {
     await openSettings();
-    fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Europe/Paris' } });
+    pickZone('Time zone', 'France');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
     expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { timezone: 'Europe/Paris' });
@@ -555,11 +556,8 @@ describe('the gym’s own details', () => {
     const listed = Intl.supportedValuesOf('timeZone').filter((z) => z !== 'America/Chicago');
     vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(listed);
     await openSettings();
-    const picker = screen.getByLabelText('Time zone');
-    expect(picker.value).toBe('America/Chicago');
-    expect(
-      [...picker.options].some((o) => o.value === 'America/Chicago'),
-    ).toBe(true);
+    expect(screen.getByLabelText('Time zone').value).toBe('America/Chicago');
+    expect(zoneLines('Time zone').filter((line) => line.startsWith('Chicago, United States · '))).toHaveLength(1);
     vi.restoreAllMocks();
   });
 
@@ -720,7 +718,7 @@ describe('a gym with no country on record', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [OLDER] } });
     await drawGym();
     await screen.findByLabelText('Gym name');
-    expect(screen.getByText(/don't have your country on record/i)).toBeTruthy();
+    expect(screen.getByText('Your gym has no country yet. Choose it here, then save.')).toBeTruthy();
     expect(screen.getByLabelText('Country').textContent).toContain('Choose a country');
   });
 
@@ -740,7 +738,7 @@ describe('a gym with no country on record', () => {
   it('is NOT said about a gym whose country we do hold', async () => {
     await drawGym();
     await screen.findByLabelText('Gym name');
-    expect(screen.queryByText(/don't have your country on record/i)).toBeNull();
+    expect(screen.queryByText('Your gym has no country yet. Choose it here, then save.')).toBeNull();
   });
 });
 
@@ -820,8 +818,7 @@ describe('when the gym changes underneath the form', () => {
     fireEvent(window, new Event('focus'));
 
     await waitFor(() => expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata'));
-    const picker = screen.getByLabelText('Time zone');
-    expect([...picker.options].some((o) => o.value === 'Asia/Kolkata')).toBe(true);
+    expect(zoneLines('Time zone')).toContain('India · GMT+5:30');
   });
 
   /** T3 ROUND 2, C/H-1 — and it is round 1's OWN FIX doing it. Round 1 re-anchored
@@ -841,18 +838,21 @@ describe('when the gym changes underneath the form', () => {
     await drawGym();
     expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata');
 
-    fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Europe/Paris' } });
+    pickZone('Time zone', 'France');
     expect(screen.getByLabelText('Time zone').value).toBe('Europe/Paris');
 
     // THE ASSERTION: the gym's own zone is still in the list. This runtime does
     // not enumerate it, so it is there only because the picker injects it — and
     // without it an owner who opened the dropdown to look has silently lost the
     // ability to put their gym's day back where it was.
-    const options = [...screen.getByLabelText('Time zone').options].map((o) => o.value);
-    expect(options).toContain('Asia/Kolkata');
-    // Positive control: the one they picked is there too, so "inject everything"
-    // and "inject nothing" are both refused by this pair.
-    expect(options).toContain('Europe/Paris');
+    const lines = zoneLines('Time zone');
+    expect(lines.filter((line) => line === 'India · GMT+5:30')).toHaveLength(1);
+    // Positive control: the one they picked is there too.
+    expect(lines.filter((line) => line.startsWith('France · '))).toHaveLength(1);
+    // Picked back, it is spelled as the gym holds it, so there is nothing to save.
+    fireEvent.click(screen.getByRole('option', { name: 'India · GMT+5:30' }));
+    expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata');
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });
 
   /** T3 ROUND 3, C/H-1 — AND THIS ONE IS OLDER THAN ROUNDS 1 AND 2, not caused
@@ -963,9 +963,8 @@ describe('when the gym changes underneath the form', () => {
 
     // The box still shows the gym's OLD zone, which this runtime does not
     // enumerate — so it is in the list only because the picker was asked for it.
-    const picker = screen.getByLabelText('Time zone');
-    expect(picker.value).toBe('Asia/Kolkata');
-    expect([...picker.options].map((o) => o.value)).toContain('Asia/Kolkata');
+    expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata');
+    expect(zoneLines('Time zone')).toContain('India · GMT+5:30');
   });
 
   /** T3 round 2, Low-1. The follow block swaps what is in the boxes and left
@@ -1027,7 +1026,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('shows the first section, keeps the others out of sight, and names every one in the side list', async () => {
     drawSettings();
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^When we're open/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Opening hours/ })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Gym name' })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Open 24 hours' })).toBeNull();
     expect(shown('gym-details')).toBe(true);
@@ -1037,7 +1036,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('says which is shown in a way a screen reader can hear, and the press moves it', async () => {
     drawSettings();
     const details = await screen.findByRole('button', { name: /^Gym details/ });
-    const hours = screen.getByRole('button', { name: /^When we're open/ });
+    const hours = screen.getByRole('button', { name: /^Opening hours/ });
     expect(details.getAttribute('aria-current')).toBe('true');
     expect(hours.getAttribute('aria-current')).toBeNull();
     fireEvent.click(hours);
@@ -1063,7 +1062,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('marks a read that fails while another section is shown, and opening it shows the error', async () => {
     orgService.getHours.mockRejectedValue(offline());
     drawSettings();
-    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    const hours = await screen.findByRole('button', { name: /^Opening hours/ });
     await waitFor(() => expect(within(hours).getByText("Couldn't load")).toBeTruthy());
     fireEvent.click(hours);
     expect(await screen.findByText(/Couldn't reach the server/i)).toBeTruthy();
@@ -1073,7 +1072,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   /** THE POSITIVE CONTROL for the one above: a read that is fine marks nothing. */
   it('marks nothing when its read is fine', async () => {
     drawSettings();
-    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    const hours = await screen.findByRole('button', { name: /^Opening hours/ });
     await waitFor(() => expect(orgService.getHours).toHaveBeenCalled());
     await waitFor(() => expect(within(hours).getByText('Not set yet')).toBeTruthy());
     expect(within(hours).queryByText("Couldn't load")).toBeNull();
@@ -1084,7 +1083,7 @@ describe('the settings sections, one at a time beside the side list', () => {
   it('stays on screen through a Try again, and the mark goes once it loads', async () => {
     orgService.getHours.mockRejectedValueOnce(offline());
     drawSettings();
-    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    const hours = await screen.findByRole('button', { name: /^Opening hours/ });
     fireEvent.click(hours);
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText(/Couldn't reach the server/i)).toBeNull());
@@ -1211,7 +1210,7 @@ describe('a link to one section of Settings', () => {
   it.each([
     ['gym-details', /^Gym details/],
     ['follow-up-emails', /^Follow-up emails to leads/],
-    ['opening-hours', /^When we're open/],
+    ['opening-hours', /^Opening hours/],
     ['check-in-devices', /^Check-in devices/],
   ])('"#%s" shows that section, in view, and no other', async (id, name) => {
     drawAt(`/console/iron-house/settings#${id}`);
@@ -1235,7 +1234,7 @@ describe('a link to one section of Settings', () => {
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByRole('button', { name: /^When we're open/ });
+    await screen.findByRole('button', { name: /^Opening hours/ });
     expect(shown('opening-hours')).toBe(true);
     expect(shown('follow-up-emails')).toBe(false);
     fireEvent.click(screen.getByRole('link', { name: 'elsewhere' }));

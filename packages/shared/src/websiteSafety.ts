@@ -88,7 +88,7 @@ export const WEBSITE_TAKEN_DOWN_WORDS = {
   emailLines: (business: string, day: string): string[] => [
     `KWAZO took ${business}'s website offline on ${day}. Visitors who open its link read that the page isn't available.`,
     `To find out why, or to ask for it back, reply to this email or write to ${COMPLAINTS_CONTACT.email}.`,
-    "Your memberships, members and everything else in KWAZO carry on as before.",
+    "Your memberships, members and everything else in KWAZO continue as before.",
   ],
   // Kd's admin page.
   status: { live: "Live", not_live: "Not live", taken_down: "Taken down" },

@@ -4,7 +4,7 @@
 // the reply's ETag, so a phone that already holds it is answered "not changed" (304).
 import { z } from "zod";
 import { exerciseVoiceSchema } from "../voice.js";
-import { exerciseFileSchema, metSchema } from "./exerciseFile.js";
+import { exerciseFileSchema, exerciseLiftsSchema, metSchema } from "./exerciseFile.js";
 
 /** An exercise in the download:
  *  - live: shown in the Library.
@@ -30,6 +30,8 @@ const storedWord = z.string().min(1).max(60);
  *  whose file is gone keeps the entry it last had, so that history can still name it. Checked so when a publish
  *  carries a stored entry on, never with today's word lists. */
 export const storedLibraryEntrySchema = libraryEntrySchema.extend({
+  /** Absent from an entry stored before 63h, which history still names. */
+  lifts: exerciseLiftsSchema.nullable().optional(),
   kind: storedWord,
   level: storedWord,
   equipment: z.array(storedWord).max(10),

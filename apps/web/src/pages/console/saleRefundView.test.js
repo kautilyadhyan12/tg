@@ -79,8 +79,8 @@ describe('the Refund sale box', () => {
     const draft = { ...saleRefundDraft(sale(), () => 'k1'), amount: '2.50', reason: 'faulty', restock: '1' };
     expect(saleRefundBody(sale(), draft).body).toEqual({ requestKey: 'k1', amountMinor: 250, method: 'card_at_desk', reason: 'faulty', restock: 1 });
     expect(saleRefundBody(sale({ stockCounted: false }), draft).body).toEqual({ requestKey: 'k1', amountMinor: 250, method: 'card_at_desk', reason: 'faulty', restock: 0 });
-    expect(saleRefundedWords(sale(), { amountMinor: 250, restock: 1 }, 44)).toBe('Refund noted: $2.50 back on the sale of 3 × Water. 1 went back on the shelf. Its receipt is #44.');
-    expect(saleRefundedWords(sale(), { amountMinor: 750, restock: 0 }, 45)).toBe('Refund noted: $7.50 back on the sale of 3 × Water. Its receipt is #45.');
+    expect(saleRefundedWords(sale(), { amountMinor: 250, restock: 1 }, 44)).toBe('Refund recorded: $2.50 back on the sale of 3 × Water. 1 went back on the shelf. Its receipt is #44.');
+    expect(saleRefundedWords(sale(), { amountMinor: 750, restock: 0 }, 45)).toBe('Refund recorded: $7.50 back on the sale of 3 × Water. Its receipt is #45.');
   });
 });
 
@@ -89,13 +89,13 @@ describe('a sale’s refunds', () => {
     const voided = refund({ id: 'rf2', receiptNumber: 45, restocked: 0, reason: 'charged_too_much', by: null, voided: { reason: 'wrong_amount', on: '2026-10-16', by: 'Sam Owner' } });
     expect(saleRefundLines(sale({ refunds: [refund(), voided] }))).toEqual([
       { id: 'rf1', receiptNumber: 44, amount: '$2.50 refunded', money: '$2.50', toCard: false, note: null, stockNote: null, detail: 'Cash · 16 Oct 2026 · Brought back · 1 back on the shelf · by Priya Desk', voided: null },
-      { id: 'rf2', receiptNumber: 45, amount: '$2.50 refunded', money: '$2.50', toCard: false, note: null, stockNote: null, detail: 'Cash · 16 Oct 2026 · Charged too much', voided: 'Voided 16 October 2026 by Sam Owner · Wrong amount' },
+      { id: 'rf2', receiptNumber: 45, amount: '$2.50 refunded', money: '$2.50', toCard: false, note: null, stockNote: null, detail: 'Cash · 16 Oct 2026 · Charged too much', voided: 'Voided 16 Oct 2026 by Sam Owner · Wrong amount' },
     ]);
   });
 
   it('Void refund says what changes, the shelf too', () => {
     expect(voidSaleRefundWords(sale({ refunds: [refund()] }), 'rf1')).toEqual({
-      question: 'Void the $2.50 refund of 3 × Water noted on 16 Oct 2026? It will no longer count, and the sale counts that much again. 1 will come off the shelf count again. It stays in the list crossed out.',
+      question: 'Void the $2.50 refund of 3 × Water recorded on 16 Oct 2026? It will no longer count, and the sale counts that much again. 1 will come off the shelf count again. It stays in the list crossed out.',
       done: 'Refund voided. The sale counts $2.50 again.',
     });
   });

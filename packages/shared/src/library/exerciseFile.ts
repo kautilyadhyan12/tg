@@ -185,6 +185,17 @@ export type ExerciseClip = z.infer<typeof exerciseClipSchema>;
 /** A Compendium activity code: five digits. */
 const compendiumCodeSchema = z.string().regex(/^\d{5}$/, { message: "a Compendium code is five digits, e.g. 02056" });
 
+/** How common the exercise is (63h; Kd, rulings/2026-12-29-no-card-until-pro.md): how many of its lifts people have logged on
+ *  Strength Level, the page that says so and the day it was read. The Library lists the most common first. */
+export const exerciseLiftsSchema = z
+  .object({
+    count: z.number().int().min(1).max(10_000_000_000),
+    page: z.string().regex(/^https:\/\/strengthlevel\.com\/strength-standards\/[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "the exercise's own page: https://strengthlevel.com/strength-standards/<name>" }),
+    read: z.iso.date(),
+  })
+  .strict();
+export type ExerciseLifts = z.infer<typeof exerciseLiftsSchema>;
+
 export const exerciseFileSchema = z
   .object({
     id: exerciseIdSchema,
@@ -207,6 +218,9 @@ export const exerciseFileSchema = z
     set: setSchema,
     /** The energy is READ from the Compendium table by this code, never typed in the file. */
     energy: z.object({ compendium: compendiumCodeSchema }).strict(),
+    /** Never left out: null says that Strength Level was looked at and has no page for this very exercise, and the Library
+     *  lists it after the counted ones, A to Z. */
+    lifts: exerciseLiftsSchema.nullable(),
     text: z.object({ en: exerciseTextSchema }).strict(),
     /** The proper sources the words were checked against (§11.3 step 5). */
     sources: z.array(sourceSchema).min(1).max(6),
@@ -215,9 +229,9 @@ export const exerciseFileSchema = z
     picture: exercisePictureSchema.nullable(),
     /** Made by the same command from the same folder (53m-i); missing for an exercise with no clip. */
     tracked: exerciseTrackedSchema.optional(),
-    /** Its movement's starter exercise (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md): the camera counts
-     *  it on the free plan too, and every other exercise only on KWAZO Pro. One a movement, named in the plan of the job
-     *  that first brings the movement into the Library; a movement with none marked has none. Missing: not a starter. */
+    /** One of Kd's 20 free exercises (63h; rulings/2026-12-29-no-card-until-pro.md, rulings/2026-12-29-63h.md): the camera
+     *  counts it on the free plan too, and every other exercise only on KWAZO Pro. A fixed list, held by name in
+     *  `cameraStarters.test.ts`: a new exercise is never marked but by Kd's word. Missing: not free. */
     starter: z.literal(true).optional(),
   })
   .strict();

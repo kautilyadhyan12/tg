@@ -6,6 +6,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 import {
+  MY_TRAINING_PATH,
   leaderboardPersonParamsSchema,
   leaderboardProfileQuerySchema,
   leaderboardQuerySchema,
@@ -18,6 +19,7 @@ import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
 import { orgParamsSchema, gymInPath } from "../schemas.js";
 import * as service from "./service.js";
+import * as training from "./training.js";
 import { tellMembersLeaderboards, type LiveNewsSender } from "../../live/news.js";
 
 function parseOr400<S extends z.ZodType>(
@@ -108,6 +110,19 @@ export function registerLeaderboardRoutes(
       if (profile === null) return;
       return reply.status(200).send(profile);
     },
+  );
+
+  // A person's training on their profile (38b): another member of the same business, or the person themselves.
+  app.get("/v1/orgs/:gymId/leaderboard/people/:userId/training", { preHandler: app.authenticate }, async (req, reply) => {
+    const params = parseOr400(leaderboardPersonParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const answer = await training.getTraining(deps, requireUserId(req), params.gymId, params.userId, memberGate(req, reply));
+    if (answer === null) return;
+    return reply.status(200).send(answer);
+  });
+
+  app.get(MY_TRAINING_PATH, { preHandler: [app.authenticate, readLimit] }, async (req, reply) =>
+    reply.status(200).send(await training.getMyTraining(deps, requireUserId(req))),
   );
 
   app.get("/v1/users/me/leaderboard", { preHandler: [app.authenticate, readLimit] }, async (req, reply) => {

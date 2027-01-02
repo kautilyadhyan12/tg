@@ -27,6 +27,7 @@ import {
 import { Button } from "../../look/Button";
 import { colours, orangeGradient, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
+import { useOneByOne } from "../../look/Modal";
 import type { WholeTopName } from "../../look/pictures";
 import { Sides } from "../../look/Sides";
 import { READABLE } from "../../look/sizing";
@@ -145,10 +146,12 @@ export function Setup({ open, onClose, onSettled, at = null, mode = "over", agai
     look();
     onClose();
   }, [instead, look, onClose]);
+  const { visible, gone } = useOneByOne(open && !instead);
   return (
     <Modal
       testID="setup"
-      visible={open && !instead}
+      visible={visible}
+      onDismiss={gone}
       animationType="slide"
       statusBarTranslucent
       navigationBarTranslucent

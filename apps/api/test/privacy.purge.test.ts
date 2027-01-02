@@ -39,7 +39,7 @@ import {
   PII_TABLES,
   USER_LINKED_NOT_PURGED_TABLES,
 } from "../src/modules/privacy/tables.js";
-import { CONSENT_PROOF_RETENTION_DAYS, DPDP_RETENTION_DAYS } from "../src/retention.js";
+import { CONSENT_PROOF_RETENTION_DAYS, DPDP_RETENTION_DAYS, UNUSED_CODE_NOTE_KEEP_DAYS } from "../src/retention.js";
 import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
 
 const url = process.env["DATABASE_URL"];
@@ -172,6 +172,7 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     // A day's food targets (34f-i).
     await sql`INSERT INTO food_day_targets (user_id, day, kcal, protein_g, carbs_g, fat_g) VALUES (${userId}, '2026-10-01', 1800, 120, 200, 60)`;
     await sql`INSERT INTO weekly_challenges (user_id, week_start, time_zone, codes) VALUES (${userId}, '2026-09-28', 'UTC', ARRAY['train_days_3'])`;
+    await sql`INSERT INTO training_weeks (user_id, week_start, planned_days) VALUES (${userId}, '2026-09-28', 3)`;
     // A reaction to a gym's post (19b-i): the person's own tap.
     await sql`INSERT INTO gym_post_reactions (gym_id, post_id, user_id, reaction) VALUES (${postGymId}, ${postId}, ${userId}, 'like')`;
     // A report of a post and a gym's stop on their posting (19b-ii-a): about the person.
@@ -218,6 +219,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
       WITH c AS (
         INSERT INTO gym_challenges (gym_id, challenge_key, name, subject, counted_by, unit, starts_on, ends_on, who)
         VALUES (${postGymId}, gen_random_uuid(), 'fixture own challenge', 'own', 'staff', 'push-ups', current_date, current_date + 7, 'everyone') RETURNING id
+      ), f AS (
+        INSERT INTO gym_challenge_finishes (gym_id, challenge_id, user_id) SELECT ${postGymId}, c.id, ${userId} FROM c
       )
       INSERT INTO gym_challenge_scores (gym_id, challenge_id, user_id, value) SELECT ${postGymId}, c.id, ${userId}, 40 FROM c`;
     // A team of a challenge that they are in (19d-ii-a).
@@ -267,6 +270,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
       VALUES (${mealId}, 'grams', ${sql.json({ g: 100 })}, ${sql.json({ g: 120 })})
       RETURNING id`;
     await sql`INSERT INTO meal_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
+    // Blocked once and let back in (14e): the note is Kd's own.
+    await sql`INSERT INTO person_blocks (user_id, reason, note, blocked_at, ended_at) VALUES (${userId}, 'spam', 'a note of Kd''s', now() - interval '2 days', now())`;
     await sql`INSERT INTO email_changes (id, user_id, old_email, new_email, token_hash, expires_at) VALUES (gen_random_uuid(), ${userId}, ${`old-purge-${userId}@example.com`}, ${`new-purge-${userId}@example.com`}, md5(random()::text), now() + interval '14 days')`;
     await sql`INSERT INTO body_measurement_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
     await sql`INSERT INTO run_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
@@ -424,6 +429,40 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     expect(await left()).toEqual(["nearly"]);
     await run({ now: new Date(Date.now() + 2 * DAY_MS) });
     expect(await left()).toEqual([]);
+  });
+
+  it(`empties the note on a free trial code nobody used, ${String(UNUSED_CODE_NOTE_KEEP_DAYS)} days after it was cancelled or ran out, and not a day before (fake clock)`, { timeout: 60_000 }, async () => {
+    const at = (days: number) => new Date(Date.now() - days * DAY_MS);
+    const K = UNUSED_CODE_NOTE_KEEP_DAYS;
+    const code = async (note: string, expires: Date, cancelled: Date | null): Promise<string> => {
+      const rows = await sql<{ id: string }[]>`
+        INSERT INTO second_trial_codes (code_hash, code_locked, trial_days, note, created_at, expires_at, cancelled_at)
+        VALUES (md5(random()::text) || md5(random()::text), ${cancelled === null ? "v1.locked" : null}, 60, ${note}, ${at(200)}, ${expires}, ${cancelled}) RETURNING id`;
+      return rows[0]?.id ?? "";
+    };
+    const ids = [
+      await code("ran out, due", at(K + 1), null),
+      await code("cancelled, due, with days of use left", at(-20), at(K + 1)),
+      await code("ran out, nearly", at(K - 1), null),
+      await code("cancelled, nearly", at(-20), at(K - 1)),
+      await code("still to be used", at(-20), null),
+    ];
+    const notes = async () => (await sql<{ note: string; locked: boolean }[]>`
+      SELECT note, code_locked IS NOT NULL AS locked FROM second_trial_codes JOIN unnest(${ids}::uuid[]) WITH ORDINALITY AS o(id, n) USING (id) ORDER BY o.n`).map((r) => [r.note, r.locked]);
+    try {
+      expect((await run({ dryRun: true })).codeNotesEmptied).toBe(0);
+      expect((await notes()).map(([note]) => note)).not.toContain("");
+      expect((await run()).codeNotesEmptied).toBeGreaterThanOrEqual(2);
+      const kept = [["ran out, nearly", true], ["cancelled, nearly", false], ["still to be used", true]];
+      expect(await notes()).toEqual([["", false], ["", false], ...kept]);
+      // Nothing left to empty for the same rows on the next night.
+      await run();
+      expect(await notes()).toEqual([["", false], ["", false], ...kept]);
+      await run({ now: new Date(Date.now() + 2 * DAY_MS) });
+      expect(await notes()).toEqual([["", false], ["", false], ["", false], ["", false], ["still to be used", true]]);
+    } finally {
+      await sql`DELETE FROM second_trial_codes WHERE id = ANY(${ids}::uuid[])`;
+    }
   });
 
   /** Consent rows still held for this user. */
@@ -1092,6 +1131,8 @@ describe("purge shortfall (no database)", () => {
     waiverSignaturesExpired: 1,
     cardAgreementsExpired: 0,
     websiteReportsExpired: 0,
+    codeNotesEmptied: 0,
+    blockedSignInsExpired: 0,
     consentProofExpiryFailed: false,
     photoFilesLeft: 0,
     dryRun: false,

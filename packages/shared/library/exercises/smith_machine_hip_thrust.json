@@ -39,6 +39,7 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Smith Machine Hip Thrust",
@@ -287,6 +288,5 @@
         0.814
       ]
     ]
-  },
-  "starter": true
+  }
 }

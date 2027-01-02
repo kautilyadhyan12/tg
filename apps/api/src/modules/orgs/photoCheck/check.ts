@@ -2,8 +2,10 @@
 //
 // The one place that says what a photo is checked by: OpenAI's free check now, KWAZO's own once there is revenue. Whatever
 // answers, only "fine" lets a photo be shown; anything else, and no answer at all, keeps it back.
-import { GYM_POST_WORDS, PHOTOS_DAY_FULL, PHOTO_CHECK_WORDS, PHOTO_NOT_CHECKED, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF } from "@app/shared";
+import type { Sql } from "postgres";
+import { AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS, GYM_POST_WORDS, PHOTOS_DAY_FULL, PHOTO_CHECK_WORDS, PHOTO_NOT_CHECKED, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF } from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
+import { aiPhotosAllowed } from "../../users/repo.js";
 import { OrgsError } from "../service.js";
 
 /** The photo as it is to be kept: cleaned, so nothing of where or when it was taken is in it. */
@@ -13,14 +15,16 @@ export interface PhotoToCheck {
 }
 
 /** `refused`: it is very sure the photo shows nudity. `unreadable`: it could not open this photo. `unavailable`: it could
- *  not be asked, or what it said could not be read. */
-export type PhotoAnswer = "fine" | "refused" | "unreadable" | "unavailable";
+ *  not be asked, or what it said could not be read. `not_agreed`: its person does not agree to it being sent, and it was not. */
+export type PhotoAnswer = "fine" | "refused" | "unreadable" | "unavailable" | "not_agreed";
 
 export interface PhotoCheck {
-  check(photo: PhotoToCheck): Promise<PhotoAnswer>;
+  /** `mayStill`: whether its person agrees now, asked before every time the photo leaves, a second try too (41n, round one H1). */
+  check(photo: PhotoToCheck, mayStill: () => Promise<boolean>): Promise<PhotoAnswer>;
 }
 
 export interface CheckDeps {
+  sql: Sql;
   photoCheck: PhotoCheck;
   redis: Pick<RedisLike, "incrWithTtl" | "decrIfPositive">;
 }
@@ -30,9 +34,14 @@ export interface CheckDeps {
 export const PHOTOS_REFUSED_A_DAY = 20;
 const DAY_SECONDS = 24 * 60 * 60;
 
-/** The answer about each photo. Each is counted before it is asked about and given back where it is fine or could not be
+/** The answer about each photo. None is asked about unless its person agrees to OpenAI checking them (41n), the staff's
+ *  look at a refused one included: it is asked of them only once the check has refused it. Each is counted before it is asked about and given back where it is fine or could not be
  *  asked about, so that many sent at once are held to the day's too. */
-async function ask({ photoCheck, redis }: CheckDeps, userId: string, photos: readonly PhotoToCheck[]): Promise<PhotoAnswer[]> {
+async function ask({ sql, photoCheck, redis }: CheckDeps, userId: string, photos: readonly PhotoToCheck[]): Promise<PhotoAnswer[]> {
+  if (photos.length === 0) return [];
+  const notAgreed = (): OrgsError => new OrgsError(403, AI_PHOTOS_NOT_AGREED, AI_PHOTOS_WORDS.updateApp);
+  const mayStill = async (): Promise<boolean> => (await aiPhotosAllowed(sql, userId)).community;
+  if (!(await mayStill())) throw notAgreed();
   const key = `photo-check-refused:${userId}`;
   const giveBack = async (n: number): Promise<void> => {
     for (let i = 0; i < n; i++) await redis.decrIfPositive(key);
@@ -43,8 +52,10 @@ async function ask({ photoCheck, redis }: CheckDeps, userId: string, photos: rea
     await giveBack(photos.length);
     throw new OrgsError(429, PHOTOS_DAY_FULL, PHOTO_CHECK_WORDS.day_full);
   }
-  const answers = await Promise.all(photos.map((photo) => photoCheck.check(photo)));
-  await giveBack(answers.filter((answer) => answer === "fine" || answer === "unavailable").length);
+  const answers = await Promise.all(photos.map((photo) => photoCheck.check(photo, mayStill)));
+  await giveBack(answers.filter((answer) => answer === "fine" || answer === "unavailable" || answer === "not_agreed").length);
+  // Turned off while the photos were being checked: none of them is kept.
+  if (answers.includes("not_agreed")) throw notAgreed();
   return answers;
 }
 

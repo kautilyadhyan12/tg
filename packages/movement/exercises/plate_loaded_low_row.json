@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "id": "plate_loaded_low_row",
+  "version": 1,
+  "movement": "seated-row",
+  "research": "Kd's research file, \"Seated Plate-Loaded Low Row (Machine)\" (his folder, Multi-Gym/seated plate loaded low row), its ten common mistakes; its clip is made from seated plate loaded low row3.mp4, filmed from the side (54o-i).",
+  "cue": {
+    "words": "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
+    "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\", procedure: sit tall with your chest against the pad and your feet flat; start with your arms extended; drive your elbows back until your hands reach roughly the side of your torso or lower ribs; return slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "chest_off_pad",
+      "name": "Lifting the chest off the pad",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Peeling your chest off the pad to get extra range or momentum. This defeats the chest support and brings your lower back in.\"",
+      "camera": "not checked",
+      "why": "The pad is not a body point. In Kd's proper rows the back comes up 10 to 15 degrees as the elbows go back, the clip's own man among them, and no video shows a chest pulled right off the pad to set a line from."
+    },
+    {
+      "id": "seat_height",
+      "name": "Setting the seat at the wrong height",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Seat too high or too low, which forces the elbows into the wrong path and shifts the work to the traps or arms.\"",
+      "camera": "cannot see",
+      "why": "The seat and the handles are not body points, and no video in Kd's folders shows the seat set wrong to set a line from."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Shrugging your shoulders toward your ears at the end of the pull.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "uses_momentum",
+      "name": "Using momentum",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Yanking with momentum or jerking the weight instead of a controlled pull.\"",
+      "camera": "not checked",
+      "why": "How fast the handles start is not timed for form: no video in Kd's folders shows them yanked to set a line from."
+    },
+    {
+      "id": "pulls_with_arm",
+      "name": "Pulling with the arm instead of the back",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Arms-only pulling. If your biceps burn first, start each rep by moving the shoulder blades.\"",
+      "camera": "cannot see",
+      "why": "Which muscle does the work is not something the body's points show: a row led by the hand and one led by the elbow bend the arm alike."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Short range of motion from loading too many plates. Half reps rob the lats of the stretch.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "upper_back_rounds",
+      "name": "Rounding the upper back",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Letting the plates stretch you forward and rounding your upper back on the return.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the upper back is flat or round."
+    },
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Hyperextending your back (leaning back past the pad) at the finish.\"",
+      "camera": "not checked",
+      "why": "The trunk's lean has no direction: 20 degrees back reads as 20 degrees forward, and the pad is not a body point."
+    },
+    {
+      "id": "grip",
+      "name": "Loose or death grip",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Gripping too hard and over-recruiting the forearms. Think of your hands as hooks.\"",
+      "camera": "cannot see",
+      "why": "How hard a hand holds is not something the body's points show."
+    },
+    {
+      "id": "uneven_pull",
+      "name": "Pulling unevenly with the two arms",
+      "source": "Research file, \"Seated Plate-Loaded Low Row (Machine)\": \"Uneven pulling on iso-lateral machines, with one arm leading. Move both arms at the same pace.\"",
+      "camera": "not checked",
+      "why": "From the side the far arm is hidden behind the body and the machine, so the two are never compared."
+    }
+  ]
+}

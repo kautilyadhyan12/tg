@@ -66,7 +66,7 @@ describe("a person's page", () => {
   it('the Cancel box offers cancelling early with the fee, naming the amount and the last day', () => {
     const m = held('2026-10-20');
     expect(leaveEarlyWords(m, 'Ana', '2026-10-20')).toEqual({
-      leaveLine: 'Or cancel early: Ana pays the early cancellation fee of $99.00, and it ends on 31 October 2026. A release has no fee.',
+      leaveLine: 'Or cancel early: Ana pays the early cancellation fee of $99.00, and it ends on 31 Oct 2026. A release has no fee.',
       leaveButton: 'Cancel early, $99.00 fee',
     });
     expect(askWords('cancel', m, 'Ana', '2026-10-20')).toMatchObject({ leaveButton: 'Cancel early, $99.00 fee', releaseButton: 'Release today' });

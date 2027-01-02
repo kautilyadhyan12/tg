@@ -49,7 +49,7 @@ function StartCharges({ gymId, id, onStarted }) {
   const shown = all ? box.people : box.people.slice(0, START_NAMES_SHOWN);
   const more = box.people.length - shown.length;
   return (
-    <div className="flex flex-col gap-2 rounded-lg p-3" style={{ border: '1px solid var(--line)' }} data-testid="chargeback-start-box">
+    <div className="flex flex-col gap-2 rounded-[14px] p-3" style={{ background: 'var(--inner)' }} data-testid="chargeback-start-box">
       <span className="c-s14 c-w6 c-t1">{box.title}</span>
       <span className="c-s14 c-t2">{box.lead}</span>
       {shown.map((person, at) => (
@@ -59,7 +59,7 @@ function StartCharges({ gymId, id, onStarted }) {
       ))}
       {more > 0 ? (
         <button type="button" className="c-s14 c-w6 c-t1 self-start" style={{ textDecoration: 'underline' }} onClick={() => setAll(true)}>
-          {`and ${String(more)} more. See all`}
+          {`and ${String(more)} more. View all`}
         </button>
       ) : null}
       {box.note !== null ? <span className="c-s14 c-t2">{box.note}</span> : null}
@@ -87,7 +87,9 @@ export default function ChargebackLines({ lines, gymId = null, onStarted = null,
           <span className="c-s14 c-w6" style={line.over ? undefined : { color: 'var(--warn)' }}>
             {line.title}
           </span>
-          <span className="c-s14 c-t2">{line.detail}</span>
+          <span className="c-s14 c-t2" data-check={`chargeback:${line.id}`}>
+            {line.detail}
+          </span>
           <a className="c-btn c-btn-s c-btn-sm self-start" href={SQUARE_DISPUTES_URL} target="_blank" rel="noreferrer">
             {line.button}
           </a>

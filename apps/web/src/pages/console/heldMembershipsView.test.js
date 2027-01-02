@@ -58,26 +58,26 @@ function held(type, startsOn, paid, { givenOn = startsOn, moves = [], today = TO
 describe('what a membership reads as', () => {
   it('says when it runs, in each state', () => {
     const cases = [
-      [held(monthly, '2026-10-04', true), 'Active', 'Started 4 October 2026 · Renews 4 November 2026'],
-      [held(monthly, '2026-11-01', true, { givenOn: TODAY }), 'Not started', 'Starts 1 November 2026 · Renews 1 December 2026'],
-      [held(threeMonths, '2026-10-04', true), 'Active', 'Started 4 October 2026 · Ends 3 January 2027'],
-      [held(dayPass, TODAY, true), 'Active', 'For 20 October 2026 only'],
-      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'freeze' }, '2026-10-10']] }), 'Frozen', 'Started 4 October 2026 · Frozen since 10 October 2026'],
-      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'cancel', when: 'period_end' }, '2026-10-10']] }), 'Active', "Started 4 October 2026 · Ends 3 November 2026, won't renew"],
-      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'cancel', when: 'today' }, '2026-10-10']] }), 'Cancelled', 'Started 4 October 2026 · Cancelled 10 October 2026'],
+      [held(monthly, '2026-10-04', true), 'Active', 'Started 4 Oct 2026 · Renews 4 Nov 2026'],
+      [held(monthly, '2026-11-01', true, { givenOn: TODAY }), 'Not started', 'Starts 1 Nov 2026 · Renews 1 Dec 2026'],
+      [held(threeMonths, '2026-10-04', true), 'Active', 'Started 4 Oct 2026 · Ends 3 Jan 2027'],
+      [held(dayPass, TODAY, true), 'Active', 'For 20 Oct 2026 only'],
+      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'freeze' }, '2026-10-10']] }), 'Frozen', 'Started 4 Oct 2026 · Frozen since 10 Oct 2026'],
+      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'cancel', when: 'period_end' }, '2026-10-10']] }), 'Active', "Started 4 Oct 2026 · Ends 3 Nov 2026, won't renew"],
+      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'cancel', when: 'today' }, '2026-10-10']] }), 'Cancelled', 'Started 4 Oct 2026 · Cancelled 10 Oct 2026'],
       // Cancelled before its start day: it never started.
-      [held(monthly, '2026-11-10', true, { givenOn: '2026-10-04', moves: [[{ type: 'cancel', when: 'today' }, '2026-10-04']] }), 'Cancelled', 'Was to start 10 November 2026 · Cancelled 4 October 2026'],
+      [held(monthly, '2026-11-10', true, { givenOn: '2026-10-04', moves: [[{ type: 'cancel', when: 'today' }, '2026-10-04']] }), 'Cancelled', 'Was to start 10 Nov 2026 · Cancelled 4 Oct 2026'],
       // Cancelled on its start day: it had started.
-      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'cancel', when: 'today' }, '2026-10-04']] }), 'Cancelled', 'Started 4 October 2026 · Cancelled 4 October 2026'],
-      [held(threeMonths, '2026-07-01', true), 'Ended', '1 July 2026 to 30 September 2026'],
-      [held(dayPass, '2026-10-01', true), 'Ended', '1 October 2026'],
+      [held(monthly, '2026-10-04', true, { moves: [[{ type: 'cancel', when: 'today' }, '2026-10-04']] }), 'Cancelled', 'Started 4 Oct 2026 · Cancelled 4 Oct 2026'],
+      [held(threeMonths, '2026-07-01', true), 'Ended', '1 Jul 2026 to 30 Sep 2026'],
+      [held(dayPass, '2026-10-01', true), 'Ended', '1 Oct 2026'],
     ];
     for (const [m, tag, line] of cases) {
       expect(statusTag(m).tag, line).toBe(tag);
       expect(datesLine(m)).toBe(line);
     }
     expect(statusTag(cases[0][0]).tone).toBe('green');
-    expect(statusTag(cases[4][0]).tone).toBe('orange');
+    expect(statusTag(cases[4][0]).tone).toBe('blue');
     expect(cases.map(([m]) => isLive(m))).toEqual([true, true, true, true, true, true, false, false, false, false, false]);
     // A past member's are kept and not in use: one that would be running says so, one that is over keeps its word.
     expect(statusTag(cases[0][0], true)).toEqual({ tag: 'Not in use', tone: 'plain' });
@@ -87,12 +87,12 @@ describe('what a membership reads as', () => {
 
   it('says what is paid and what is owed, and marks only what is owed today', () => {
     const cases = [
-      [held(monthly, '2026-10-04', true), { text: 'Paid · next payment due 4 November 2026', due: false }],
+      [held(monthly, '2026-10-04', true), { text: 'Paid · next payment due 4 Nov 2026', due: false }],
       [held(monthly, '2026-10-04', true, { today: '2026-11-04' }), { text: 'Payment due today', due: true }, '2026-11-04'],
-      [held(monthly, '2026-10-04', true, { today: '2026-11-20' }), { text: 'Payment due since 4 November 2026', due: true }, '2026-11-20'],
-      [held(monthly, '2026-11-01', false, { givenOn: TODAY }), { text: 'Payment due on 1 November 2026', due: false }],
+      [held(monthly, '2026-10-04', true, { today: '2026-11-20' }), { text: 'Payment due since 4 Nov 2026', due: true }, '2026-11-20'],
+      [held(monthly, '2026-11-01', false, { givenOn: TODAY }), { text: 'Payment due on 1 Nov 2026', due: false }],
       [held(threeMonths, '2026-10-04', true), { text: 'Paid', due: false }],
-      [held(threeMonths, '2026-10-04', false), { text: 'Payment due since 4 October 2026', due: true }],
+      [held(threeMonths, '2026-10-04', false), { text: 'Payment due since 4 Oct 2026', due: true }],
       [held(monthly, '2026-10-04', false, { moves: [[{ type: 'freeze' }, '2026-10-10']] }), { text: 'Payment due', due: true }],
       [held(monthly, '2026-10-04', true, { moves: [[{ type: 'freeze' }, '2026-10-10']] }), { text: 'Paid', due: false }],
       [held(monthly, '2026-10-04', true, { moves: [[{ type: 'cancel', when: 'period_end' }, '2026-10-10']] }), { text: 'Paid to the end', due: false }],
@@ -118,16 +118,16 @@ describe('what a membership reads as', () => {
     const paid = held(monthly, '2026-10-04', true);
     const owing = { ...paid, view: { ...paid.view, payment: { state: 'due', since: '2026-09-04' } } };
     const bill = (state) => ({ pay: { periodIndex: 1, dueOn: '2026-09-04', state }, bills: [{ periodIndex: 1, dueOn: '2026-09-04', state }], fees: [] });
-    expect(paymentLine({ ...owing, billing: bill('overdue') }, TODAY)).toEqual({ text: 'Overdue since 4 September 2026', due: true, overdue: true });
-    expect(paymentLine({ ...owing, billing: bill('due') }, TODAY)).toEqual({ text: 'Payment due since 4 September 2026', due: true });
+    expect(paymentLine({ ...owing, billing: bill('overdue') }, TODAY)).toEqual({ text: 'Overdue since 4 Sep 2026', due: true, overdue: true });
+    expect(paymentLine({ ...owing, billing: bill('due') }, TODAY)).toEqual({ text: 'Payment due since 4 Sep 2026', due: true });
     // A month whose bill is not opened yet: no bill reads Overdue, so neither does the line, as the list.
-    expect(paymentLine({ ...owing, billing: { ...bill('overdue'), bills: [] } }, TODAY)).toEqual({ text: 'Payment due since 4 September 2026', due: true });
+    expect(paymentLine({ ...owing, billing: { ...bill('overdue'), bills: [] } }, TODAY)).toEqual({ text: 'Payment due since 4 Sep 2026', due: true });
     // Another period's bill reading Overdue is not this one's.
-    expect(paymentLine({ ...owing, billing: { ...bill('overdue'), bills: [{ periodIndex: 0, dueOn: '2026-08-04', state: 'paid' }] } }, TODAY).text).toBe('Payment due since 4 September 2026');
+    expect(paymentLine({ ...owing, billing: { ...bill('overdue'), bills: [{ periodIndex: 0, dueOn: '2026-08-04', state: 'paid' }] } }, TODAY).text).toBe('Payment due since 4 Sep 2026');
     // Staff who read no bills: the plain words, as their Members list says.
-    expect(paymentLine({ ...owing, billing: null }, TODAY)).toEqual({ text: 'Payment due since 4 September 2026', due: true });
+    expect(paymentLine({ ...owing, billing: null }, TODAY)).toEqual({ text: 'Payment due since 4 Sep 2026', due: true });
     // A fee alone stays a fee.
-    expect(paymentLine({ ...owing, billing: { pay: null, fees: [{ state: 'overdue' }] } }, TODAY).text).toBe('Fee due since 4 September 2026');
+    expect(paymentLine({ ...owing, billing: { pay: null, fees: [{ state: 'overdue' }] } }, TODAY).text).toBe('Fee due since 4 Sep 2026');
   });
 
   it('counts a pack\'s classes, and says nothing for a day pass or another kind', () => {
@@ -147,14 +147,14 @@ describe("what the member list says their membership is, where they do not hold 
     expect(listedRow(listed(), 'Leo Grant')).toEqual({
       title: 'Gold Plus',
       tag: 'Not set up',
-      from: 'From your member list · Renews 13 October 2026',
-      note: 'This membership has no price here yet. Set it up in Memberships, and Leo Grant gets it.',
+      from: 'From your member list · Renews 13 Oct 2026',
+      note: 'This membership is not on your price list. Set it up in Memberships, and Leo Grant gets it.',
       toMemberships: true,
     });
-    expect(listedRow(listed({ endsOnKind: 'ends', endsOn: '2026-12-31' }), 'Leo Grant').from).toBe('From your member list · Ends 31 December 2026');
+    expect(listedRow(listed({ endsOnKind: 'ends', endsOn: '2026-12-31' }), 'Leo Grant').from).toBe('From your member list · Ends 31 Dec 2026');
     expect(listedRow(listed({ endsOnKind: null, endsOn: null }), 'this person')).toMatchObject({
       from: 'From your member list',
-      note: 'This membership has no price here yet. Set it up in Memberships, and this person gets it.',
+      note: 'This membership is not on your price list. Set it up in Memberships, and this person gets it.',
     });
   });
 
@@ -162,7 +162,7 @@ describe("what the member list says their membership is, where they do not hold 
     expect(listedRow(listed({ word: 'Gold', type: TYPE }), 'Zara Ali')).toEqual({
       title: 'Gold Monthly',
       tag: 'Not added',
-      from: 'Your member list says “Gold” · Renews 13 October 2026',
+      from: 'Your member list says “Gold” · Renews 13 Oct 2026',
       note: "Zara Ali doesn't have it here yet. Add it with Add membership, or go to Memberships to give it to everyone on your list who is missing it.",
       toMemberships: true,
     });
@@ -176,7 +176,7 @@ describe("what the member list says their membership is, where they do not hold 
   it('says nothing where the list says nothing, or they have, or have had, that type', () => {
     // Somebody who may not open Memberships is not sent there, in words or by a button.
     expect(listedRow(listed(), 'Leo Grant', false)).toMatchObject({
-      note: 'This membership has no price here yet. Once the owner sets it up, Leo Grant gets it.',
+      note: 'This membership is not on your price list. Once the owner sets it up, Leo Grant gets it.',
       toMemberships: false,
     });
     expect(listedRow(listed({ word: 'Gold', type: TYPE }), 'Zara Ali', false)).toMatchObject({
@@ -209,9 +209,9 @@ describe('each button asks first, naming the person and what will happen', () =>
   it('cancel offers the last paid day where there is one, and today alone where there is not', () => {
     const paid = askWords('cancel', active, 'Olivia Brown', TODAY);
     expect(paid.question).toBe("Cancel Olivia Brown's Gold Monthly?");
-    expect(paid.laterButton).toBe('Cancel on 3 November 2026');
+    expect(paid.laterButton).toBe('Cancel on 3 Nov 2026');
     expect(paid.button).toBe('Cancel today');
-    expect(paid.detail).toContain('Olivia Brown has paid up to 3 November 2026.');
+    expect(paid.detail).toContain('Olivia Brown has paid up to 3 Nov 2026.');
     const owing = askWords('cancel', held(monthly, '2026-10-04', false), 'Olivia Brown', TODAY);
     expect(owing.laterButton).toBeNull();
     expect(owing.detail).toBe("It stops today. This can't be undone, but you can add a membership again.");
@@ -231,11 +231,11 @@ describe('each button asks first, naming the person and what will happen', () =>
 
 describe('the Add form works its line out by the rule the server gives with', () => {
   it('shows the dates for the type and start day chosen', () => {
-    expect(givePreview(monthly, '2026-10-20', false, TODAY)).toEqual({ line: 'Started 20 October 2026 · Renews 20 November 2026', problem: null });
-    expect(givePreview(monthly, '2026-07-04', false, TODAY)).toEqual({ line: 'Started 4 July 2026 · Renews 4 November 2026', problem: null });
-    expect(givePreview(monthly, '2026-11-01', false, TODAY).line).toBe('Starts 1 November 2026 · Renews 1 December 2026');
-    expect(givePreview(tenPack, '2026-10-20', false, TODAY)).toEqual({ line: 'Started 20 October 2026 · Ends 18 December 2026 · 10 of 10 classes left', problem: null });
-    expect(givePreview(freeWeek, '2026-10-20', false, TODAY)).toEqual({ line: 'Started 20 October 2026 · Ends 26 October 2026', problem: null });
+    expect(givePreview(monthly, '2026-10-20', false, TODAY)).toEqual({ line: 'Started 20 Oct 2026 · Renews 20 Nov 2026', problem: null });
+    expect(givePreview(monthly, '2026-07-04', false, TODAY)).toEqual({ line: 'Started 4 Jul 2026 · Renews 4 Nov 2026', problem: null });
+    expect(givePreview(monthly, '2026-11-01', false, TODAY).line).toBe('Starts 1 Nov 2026 · Renews 1 Dec 2026');
+    expect(givePreview(tenPack, '2026-10-20', false, TODAY)).toEqual({ line: 'Started 20 Oct 2026 · Ends 18 Dec 2026 · 10 of 10 classes left', problem: null });
+    expect(givePreview(freeWeek, '2026-10-20', false, TODAY)).toEqual({ line: 'Started 20 Oct 2026 · Ends 26 Oct 2026', problem: null });
     expect(givePreview(null, '2026-10-20', false, TODAY)).toEqual({ line: null, problem: null });
   });
 

@@ -71,6 +71,7 @@ import { registerWaiverRoutes } from "./waiver/routes.js";
 import { registerAgreementRoutes } from "./agreement/routes.js";
 import { registerDeletedFormsRoutes } from "./deletedForms/routes.js";
 import type { LiveNewsSender } from "../live/news.js";
+import { trialCodeHasher } from "./secondTrialCode.js";
 import type { AgreementEmailSender } from "./agreement/email.js";
 import type { CancelEmailSender } from "./myMembership/cancelEmail.js";
 import { registerStaffInviteRoutes } from "./staffInvites/routes.js";
@@ -196,6 +197,7 @@ export function registerOrgRoutes(
     onlinePayments: deps.onlinePayments,
     paymentsEnvironment: deps.config.SQUARE_ENV,
     webOrigin: deps.webOrigin,
+    trialCodeHash: trialCodeHasher(deps.config.JWT_SECRET),
     ...(overrides.now === undefined ? {} : { now: overrides.now }),
     ...(overrides.gymLimits === undefined ? {} : { unpaidGymLimit: overrides.gymLimits.unpaid }),
   };
@@ -312,7 +314,7 @@ export function registerOrgRoutes(
   registerRegisterRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
   registerReceiptRoutes(app, { sql: deps.sql, redis: deps.redis });
   // Who pays for a person: family plans (ROADMAP 18i).
-  registerPayerRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
+  registerPayerRoutes(app, { sql: deps.sql, redis: deps.redis, news: deps.news, now: overrides.now ?? (() => new Date()) });
   // My membership: a member's own memberships, payments and receipts (ROADMAP 18j).
   registerMyMembershipRoutes(app, {
     sql: deps.sql,

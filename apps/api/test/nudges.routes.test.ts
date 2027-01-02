@@ -46,6 +46,7 @@ const address = (name: string) => `fcm-${name}-${uniq()}:APA91b${"x".repeat(60)}
  *  with no clock change. */
 const india = (hh: number, mm: number, day = 0): Date => new Date(Date.UTC(2026, 10, 2 + day, hh, mm) - 330 * 60_000);
 const TUE = 1;
+const SAT = 5;
 const SUN = 6;
 const dayText = (day: number): string => `2026-11-${String(2 + day).padStart(2, "0")}`;
 
@@ -131,16 +132,16 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     expect((await request("PUT", "/v1/push-tokens", { bearer: body.tokens.accessToken, payload: { token, platform: "android" } })).statusCode).toBe(200);
     return { ...body.tokens, userId: body.user.id, token };
   };
-  /** A streak of `days` that last counted on `last` (a day number), with `freezes` saved. */
-  const streak = (who: Phone, days: number, last: number, freezes = 0) => sql`
-    INSERT INTO streaks (user_id, current, longest, last_activity_date, freezes_available)
-    VALUES (${who.userId}, ${days}, ${days}, ${dayText(last)}::date, ${freezes})
+  /** A streak of `weeks` that last counted last week, or this one (`thisWeek`), with `freezes` saved. */
+  const streak = (who: Phone, weeks: number, over: { freezes?: number; thisWeek?: boolean } = {}) => sql`
+    INSERT INTO streaks (user_id, current, longest, last_week, freezes_available)
+    VALUES (${who.userId}, ${weeks}, ${weeks}, ${dayText(0)}::date - ${over.thisWeek === true ? 0 : 7}::int, ${over.freezes ?? 0})
     ON CONFLICT (user_id) DO UPDATE SET current = EXCLUDED.current, longest = EXCLUDED.longest,
-      last_activity_date = EXCLUDED.last_activity_date, freezes_available = EXCLUDED.freezes_available`;
+      last_week = EXCLUDED.last_week, freezes_available = EXCLUDED.freezes_available`;
   const badge = (who: Phone, code: string, at: Date) => sql`
     INSERT INTO user_achievements (user_id, code, earned_at) VALUES (${who.userId}, ${code}, ${at})`;
-  const workout = (who: Phone, at: Date) => sql`
-    INSERT INTO workouts (id, user_id, started_at, platform, engine_version) VALUES (${randomUUID()}, ${who.userId}, ${at}, 'android', 'test')`;
+  const workout = (who: Phone, at: Date, minutes = 30) => sql`
+    INSERT INTO workouts (id, user_id, started_at, platform, engine_version, duration_ms) VALUES (${randomUUID()}, ${who.userId}, ${at}, 'android', 'test', ${minutes * 60_000})`;
   /** A gym workout from a watch through Google Health Connect (40d), an hour long. */
   const watchWorkout = (who: Phone, at: Date) => sql`
     INSERT INTO app_workouts (id, user_id, kind, name, started_at, ended_at, moving_s, time_zone, from_app, from_package)
@@ -162,20 +163,21 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
   // ── The worst thing first ──
 
   it("somebody in Safe mode is never told to train; each phone gets only its own person's streak", async () => {
-    const safe = await phone("safe", india(9, 0, TUE));
-    const asha = await phone("asha", india(9, 0, TUE));
-    const ravi = await phone("ravi", india(9, 0, TUE));
+    const safe = await phone("safe", india(9, 0, SAT));
+    const asha = await phone("asha", india(9, 0, SAT));
+    const ravi = await phone("ravi", india(9, 0, SAT));
     await safeMode(safe);
-    await streak(safe, 5, 0);
-    await streak(asha, 4, 0);
-    await streak(ravi, 9, 0);
+    await streak(safe, 5);
+    await streak(asha, 4);
+    await streak(ravi, 9);
     sent.length = 0;
-    await sweep(india(19, 0, TUE));
+    await sweep(india(19, 0, SAT));
     expect(sentTo(safe.token)).toEqual([]);
-    expect(sentTo(asha.token).map((m) => [m.userId, m.body])).toEqual([[asha.userId, "Your 4-day streak ends at midnight. Even a short run counts."]]);
-    expect(sentTo(ravi.token).map((m) => [m.userId, m.body])).toEqual([[ravi.userId, "Your 9-day streak ends at midnight. Even a short run counts."]]);
+    expect(sentTo(asha.token).map((m) => [m.userId, m.body])).toEqual([[asha.userId, "No training yet this week. One workout or run by Sunday keeps your 4-week streak."]]);
+    expect(sentTo(ravi.token).map((m) => [m.userId, m.body])).toEqual([[ravi.userId, "No training yet this week. One workout or run by Sunday keeps your 9-week streak."]]);
     expect(sent).toHaveLength(2);
     // Safe mode's summary still goes, and says only what was done: never a push to train.
+    await sql`DELETE FROM streaks WHERE user_id = ${safe.userId}`;
     await workout(safe, india(10, 0, TUE));
     sent.length = 0;
     await sweep(india(18, 0, SUN));
@@ -191,10 +193,10 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     await sql`UPDATE users SET recent_pushes = ${sql.array([india(9, 45, TUE)])}::timestamptz[] WHERE id = ${omar.userId}`;
     sent.length = 0;
     await sweep(india(10, 0, TUE));
-    expect(sentTo(neha.token).map((m) => [m.userId, m.body])).toEqual([[neha.userId, "You earned 10 Workouts."]]);
+    expect(sentTo(neha.token).map((m) => [m.userId, m.body])).toEqual([[neha.userId, "Workouts is now Silver."]]);
     expect(sentTo(omar.token)).toEqual([]);
     await sweep(india(11, 45, TUE));
-    expect(sentTo(omar.token).map((m) => [m.userId, m.body])).toEqual([[omar.userId, "You earned Night Owl."]]);
+    expect(sentTo(omar.token).map((m) => [m.userId, m.body])).toEqual([[omar.userId, "You earned the Night Owl badge."]]);
   }, TIMEOUT_MS);
 
   // The two passes over the iPhone (41k-iii, H2 and H3): each kind of phone has its own run.
@@ -216,69 +218,83 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
   }, TIMEOUT_MS);
 
   it("after a sign-out, and with somebody else signed in on that phone, nothing goes to it", async () => {
-    const meera = await phone("meera", india(9, 0, TUE));
-    await streak(meera, 6, 0);
+    const meera = await phone("meera", india(9, 0, SAT));
+    await streak(meera, 6);
     expect((await request("POST", "/v1/auth/logout", { payload: { refreshToken: meera.refreshToken } })).statusCode).toBe(200);
-    const kabir = await phone("kabir", india(9, 0, TUE));
+    const kabir = await phone("kabir", india(9, 0, SAT));
     expect((await request("PUT", "/v1/push-tokens", { bearer: kabir.accessToken, payload: { token: meera.token, platform: "android" } })).statusCode).toBe(200);
     sent.length = 0;
-    await sweep(india(19, 0, TUE));
-    // Kabir has no streak: Meera's 6 days reach nobody, on her old address or anywhere.
-    expect(sent.filter((m) => m.userId === meera.userId || m.body.includes("6-day"))).toEqual([]);
+    await sweep(india(19, 0, SAT));
+    // Kabir has no streak: Meera's 6 weeks reach nobody, on her old address or anywhere.
+    expect(sent.filter((m) => m.userId === meera.userId || m.body.includes("6-week"))).toEqual([]);
   }, TIMEOUT_MS);
 
   // ── The streak reminder ──
 
-  it("goes at 7 pm on a day with nothing done yet, once; not for a short streak, a day already done, or after 5 pm in the app", async () => {
-    const due = await phone("due", india(9, 0, TUE));
-    const short = await phone("short", india(9, 0, TUE));
-    const trained = await phone("trained", india(9, 0, TUE));
-    const looked = await phone("looked", india(17, 30, TUE));
-    const freeze = await phone("freeze", india(9, 0, TUE));
-    await streak(due, 3, 0);
-    await streak(short, 2, 0);
-    await streak(trained, 8, 0);
+  it("goes on Saturday at 7 pm in a week with no training yet, once; not for a streak of one, a week that counts, or after 5 pm in the app", async () => {
+    const due = await phone("due", india(9, 0, SAT));
+    const short = await phone("short", india(9, 0, SAT));
+    const kept = await phone("kept", india(9, 0, SAT));
+    const trained = await phone("trained", india(9, 0, SAT));
+    const seconds = await phone("seconds", india(9, 0, SAT));
+    const looked = await phone("looked", india(17, 30, SAT));
+    const freeze = await phone("freeze", india(9, 0, SAT));
+    const over = await phone("over", india(9, 0, SAT));
+    await streak(due, 2);
+    await streak(short, 1);
+    await streak(kept, 8, { thisWeek: true });
+    // Trained on Tuesday, and the stored streak not worked out since.
+    await streak(trained, 8);
     await workout(trained, india(7, 0, TUE));
-    await streak(looked, 8, 0);
-    await streak(freeze, 12, 0, 1);
+    // A workout of four minutes counts for no week.
+    await streak(seconds, 3);
+    await workout(seconds, india(7, 0, TUE), 4);
+    await streak(looked, 8);
+    await streak(freeze, 12, { freezes: 1 });
+    // Two weeks missed with one freeze: already over, so there is nothing to keep.
+    await sql`INSERT INTO streaks (user_id, current, longest, last_week, freezes_available) VALUES (${over.userId}, 6, 6, ${dayText(0)}::date - 21, 1)`;
     sent.length = 0;
-    await sweep(india(18, 59, TUE));
+    // Never on another evening, nor before 7 pm.
+    for (const day of [0, 1, 2, 3, 4]) await sweep(india(19, 0, day));
+    await sweep(india(18, 59, SAT));
     expect(sent).toEqual([]);
-    await sweep(india(19, 0, TUE));
+    await sweep(india(19, 0, SAT));
     expect(sentTo(due.token).map((m) => [m.title, m.body, m.data])).toEqual([
-      ["Keep your streak going", "Your 3-day streak ends at midnight. Even a short run counts.", { kind: "training_nudge", open: "running" }],
+      ["Keep your streak going", "No training yet this week. One workout or run by Sunday keeps your 2-week streak.", { kind: "training_nudge", open: "running" }],
     ]);
-    expect(sentTo(freeze.token).map((m) => m.body)).toEqual(["Nothing done yet today. A freeze will keep your 12-day streak safe, but a short run keeps it going."]);
-    for (const who of [short, trained, looked]) expect(sentTo(who.token)).toEqual([]);
-    // Once a day: the next minutes send nothing again.
-    await sweep(india(19, 1, TUE));
-    await sweep(india(19, 29, TUE));
+    expect(sentTo(seconds.token)).toHaveLength(1);
+    expect(sentTo(freeze.token).map((m) => m.body)).toEqual(["No training yet this week. One workout or run by Sunday makes it 13 weeks. If you rest, a freeze keeps your 12-week streak."]);
+    for (const who of [short, kept, trained, looked, over]) expect(sentTo(who.token)).toEqual([]);
+    // Once: the next minutes and Sunday evening send nothing again.
+    await sweep(india(19, 1, SAT));
+    await sweep(india(19, 29, SAT));
+    await sweep(india(19, 0, SUN));
     expect(sentTo(due.token)).toHaveLength(1);
     // A visit keeps a streak too: the reminder is not sent after one.
-    const visitor = await phone("visitor", india(9, 0, TUE));
-    await streak(visitor, 5, 0);
-    const owner = await phone("owner", india(9, 0, TUE));
+    const visitor = await phone("visitor", india(9, 0, SAT));
+    await streak(visitor, 5);
+    const owner = await phone("owner", india(9, 0, SAT));
     const gymRes = await request("POST", "/v1/orgs", { bearer: owner.accessToken, payload: { ...AGREED_TERMS, trainsHere: false, name: "Iron House", city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" } });
     expect(gymRes.statusCode, gymRes.body).toBe(201);
     const gymId = (JSON.parse(gymRes.body) as { org: { id: string } }).org.id;
     await sql`
       INSERT INTO gym_attendance (gym_id, user_id, marked_by_user_id, day, method, hours_status, slot_key)
       VALUES (${gymId}, ${visitor.userId}, ${visitor.userId}, ${dayText(TUE)}::date, 'manual', 'hours_unset', 'hours_unset')`;
-    await sweep(india(19, 2, TUE));
+    await sweep(india(19, 2, SAT));
     expect(sentTo(visitor.token)).toEqual([]);
   }, TIMEOUT_MS);
 
   it("its switch off sends none; somebody who has not opened the app for a week gets none", async () => {
-    const off = await phone("off", india(9, 0, TUE));
-    const away = await phone("away", india(9, 0, TUE - 8));
-    await streak(off, 5, 0);
-    await streak(away, 5, 0);
+    const off = await phone("off", india(9, 0, SAT));
+    const away = await phone("away", india(9, 0, SAT - 8));
+    await streak(off, 5);
+    await streak(away, 5);
     const res = await request("PATCH", "/v1/users/me", { bearer: off.accessToken, payload: { pushStreak: false } });
     expect(res.statusCode, res.body).toBe(200);
     expect(userProfileResponseSchema.parse(JSON.parse(res.body)).user.pushStreak).toBe(false);
-    await sql`UPDATE users SET last_active_at = ${india(9, 0, TUE)} WHERE id = ${off.userId}`;
+    await sql`UPDATE users SET last_active_at = ${india(9, 0, SAT)} WHERE id = ${off.userId}`;
     sent.length = 0;
-    await sweep(india(19, 0, TUE));
+    await sweep(india(19, 0, SAT));
     expect(sentTo(off.token)).toEqual([]);
     expect(sentTo(away.token)).toEqual([]);
   }, TIMEOUT_MS);
@@ -286,39 +302,40 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
   // ── Giving way to the other notifications ──
 
   it("waits 2 hours after any other notification, and sends none on a day 3 have reached the phone", async () => {
-    const recent = await phone("recent", india(9, 0, TUE));
-    const busy = await phone("busy", india(9, 0, TUE));
-    await streak(recent, 5, 0);
-    await streak(busy, 5, 0);
-    await sql`UPDATE users SET recent_pushes = ${sql.array([india(17, 5, TUE)])}::timestamptz[] WHERE id = ${recent.userId}`;
-    await sql`UPDATE users SET recent_pushes = ${sql.array([india(16, 0, TUE), india(12, 0, TUE), india(8, 0, TUE)])}::timestamptz[] WHERE id = ${busy.userId}`;
+    const recent = await phone("recent", india(9, 0, SAT));
+    const busy = await phone("busy", india(9, 0, SAT));
+    await streak(recent, 5);
+    await streak(busy, 5);
+    await sql`UPDATE users SET recent_pushes = ${sql.array([india(17, 5, SAT)])}::timestamptz[] WHERE id = ${recent.userId}`;
+    await sql`UPDATE users SET recent_pushes = ${sql.array([india(16, 0, SAT), india(12, 0, SAT), india(8, 0, SAT)])}::timestamptz[] WHERE id = ${busy.userId}`;
     sent.length = 0;
-    await sweep(india(19, 0, TUE));
+    await sweep(india(19, 0, SAT));
     expect(sentTo(recent.token)).toEqual([]);
     expect(sentTo(busy.token)).toEqual([]);
     // Two hours after the other one, still within its half hour: it goes. The busy day stays quiet.
-    await sweep(india(19, 5, TUE));
+    await sweep(india(19, 5, SAT));
     expect(sentTo(recent.token)).toHaveLength(1);
-    await sweep(india(19, 20, TUE));
+    await sweep(india(19, 20, SAT));
     expect(sentTo(busy.token)).toEqual([]);
-    // Three from yesterday do not count today.
-    await sweep(india(19, 0, TUE + 1));
-    expect(sentTo(busy.token)).toEqual([]);
-    await sql`UPDATE streaks SET last_activity_date = ${dayText(TUE)}::date WHERE user_id = ${busy.userId}`;
-    await sweep(india(19, 1, TUE + 1));
+    // Last Saturday's three do not count today.
+    await sql`UPDATE users SET last_active_at = ${india(9, 0, SAT + 7)} WHERE id = ${busy.userId}`;
+    await sweep(india(19, 0, SAT + 7));
+    expect(sentTo(busy.token)).toEqual([]); // a week missed, and no freeze
+    await sql`UPDATE streaks SET last_week = ${dayText(0)}::date WHERE user_id = ${busy.userId}`;
+    await sweep(india(19, 1, SAT + 7));
     expect(sentTo(busy.token)).toHaveLength(1);
   }, TIMEOUT_MS);
 
   it("a workout reminder that reaches the phone is kept, and the streak reminder waits behind it", async () => {
-    const both = await phone("both", india(9, 0, TUE));
-    await streak(both, 5, 0);
+    const both = await phone("both", india(9, 0, SAT));
+    await streak(both, 5);
     await sql`INSERT INTO training_reminders (user_id, kind, is_on, minute) VALUES (${both.userId}, 'workout', true, ${18 * 60 + 30})`;
     sent.length = 0;
-    await sendTrainingReminders({ sql, sender, now: () => india(18, 30, TUE), userIds: people });
+    await sendTrainingReminders({ sql, sender, now: () => india(18, 30, SAT), userIds: people });
     expect(sentTo(both.token).map((m) => m.title)).toEqual(["Time to train"]);
     const [row] = await sql<{ recent_pushes: Date[] }[]>`SELECT recent_pushes FROM users WHERE id = ${both.userId}`;
-    expect(row?.recent_pushes.map((at) => at.toISOString())).toEqual([india(18, 30, TUE).toISOString()]);
-    await sweep(india(19, 0, TUE));
+    expect(row?.recent_pushes.map((at) => at.toISOString())).toEqual([india(18, 30, SAT).toISOString()]);
+    await sweep(india(19, 0, SAT));
     expect(sentTo(both.token)).toHaveLength(1);
   }, TIMEOUT_MS);
 
@@ -332,7 +349,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     sent.length = 0;
     await sweep(india(10, 10, TUE));
     expect(sentTo(day.token).map((m) => [m.title, m.body, m.data])).toEqual([
-      ["2 new badges", "You earned First Workout and First Meal Logged.", { kind: "training_nudge", open: "achievements" }],
+      ["2 new badges", "You earned Workouts and First Meal Logged.", { kind: "training_nudge", open: "achievements" }],
     ]);
     await sweep(india(15, 0, TUE));
     await sweep(india(12, 0, TUE + 1));
@@ -342,7 +359,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     await sweep(india(7, 59, TUE + 1));
     expect(sentTo(night.token)).toEqual([]);
     await sweep(india(8, 0, TUE + 1));
-    expect(sentTo(night.token).map((m) => m.body)).toEqual(["You earned 7-Day Streak."]);
+    expect(sentTo(night.token).map((m) => m.body)).toEqual(["Week Streak is now Silver."]);
   }, TIMEOUT_MS);
 
   it("badges switched off are never told, even once switched on again; a badge a week old is not told", async () => {
@@ -367,7 +384,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     await sweep(india(10, 0, TUE));
     expect(sentTo(flaky.token)).toEqual([]);
     await sweep(india(10, 1, TUE));
-    expect(sentTo(flaky.token).map((m) => m.body)).toEqual(["You earned Early Bird."]);
+    expect(sentTo(flaky.token).map((m) => m.body)).toEqual(["You earned the Early Bird badge."]);
   }, TIMEOUT_MS);
 
   // ── The Sunday summary ──
@@ -376,7 +393,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     const sum = await phone("summary", india(9, 0, SUN));
     for (const day of [0, 2, 4]) await workout(sum, india(7, 0, day));
     await workout(sum, india(7, 0, -3));
-    await streak(sum, 5, SUN - 1);
+    await streak(sum, 5, { thisWeek: true });
     await badge(sum, "streak_3", india(9, 0, SUN));
     sent.length = 0;
     // The badge earned this Sunday waits for the summary.
@@ -386,7 +403,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     expect(sentTo(sum.token).map((m) => [m.title, m.body, m.data])).toEqual([
       [
         "Your week",
-        "This week: 3 workouts. That’s 2 workouts more than last week. Your streak: 5 days. New badge: 3-Day Streak.",
+        "This week: 3 workouts. That’s 2 workouts more than last week. Your streak: 5 weeks. New badge: Week Streak.",
         { kind: "training_nudge", open: "dashboard" },
       ],
     ]);
@@ -412,16 +429,16 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
 
   // 40d round one, H1: a gym workout from a watch keeps the streak (Kd, 2026-12-04), so the reminders that ask whether the
   // person trained today, and Sunday's week, count it as the streak does.
-  it("a gym workout from a watch keeps the streak: no 7 pm reminder after one, and Sunday's week counts it", async () => {
-    const watcher = await phone("watcher", india(9, 0, TUE));
-    await streak(watcher, 5, 0);
+  it("a gym workout from a watch keeps the streak: no Saturday reminder after one, and Sunday's week counts it", async () => {
+    const watcher = await phone("watcher", india(9, 0, SAT));
+    await streak(watcher, 5);
     await watchWorkout(watcher, india(7, 0, TUE));
     sent.length = 0;
-    await sweep(india(19, 0, TUE));
+    await sweep(india(19, 0, SAT));
     expect(sentTo(watcher.token)).toEqual([]);
     const week = await phone("watchweek", india(9, 0, SUN));
     for (const day of [0, 2]) await watchWorkout(week, india(7, 0, day));
-    await streak(week, 1, SUN - 1);
+    await streak(week, 1, { thisWeek: true });
     sent.length = 0;
     await sweep(india(18, 0, SUN));
     expect(sentTo(week.token).map((m) => m.body)).toEqual(["This week: 2 workouts."]);
@@ -444,7 +461,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     expect((await request("PATCH", "/v1/users/me", { bearer: back.accessToken, payload: { pushBadges: true } })).statusCode).toBe(200);
     await sql`UPDATE users SET last_active_at = ${india(9, 0, TUE + 1)} WHERE id = ${back.userId}`;
     await sweep(india(14, 0, TUE + 2));
-    expect(sentTo(back.token).map((m) => m.body)).toEqual(["You earned Early Bird."]);
+    expect(sentTo(back.token).map((m) => m.body)).toEqual(["You earned the Early Bird badge."]);
   }, TIMEOUT_MS);
 
   it("with Badges off, the Sunday summary names no badge (H2)", async () => {
@@ -476,7 +493,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     const [row] = await sql<{ nudge_day: string | null }[]>`SELECT nudge_day::text FROM users WHERE id = ${unreached.userId}`;
     expect(row?.nudge_day).toBeNull();
     await sweep(india(10, 1, TUE));
-    expect(sentTo(unreached.token).map((m) => m.body)).toEqual(["You earned 5 Kinds of Exercise.", "You earned 5 Kinds of Exercise."]);
+    expect(sentTo(unreached.token).map((m) => m.body)).toEqual(["You earned the Variety badge.", "You earned the Variety badge."]);
   }, TIMEOUT_MS);
 
   it("a zone the app cannot read gets none of the three, never one at night; nor does a phone signed in no more (L3, L5)", async () => {

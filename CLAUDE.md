@@ -55,6 +55,18 @@ line, next to the model and effort. When in doubt, the bigger size.
    person from a list of words, the test cases come from OUTSIDE the code — real
    exports, real labels, real wording — and INCLUDE words the list does not have.
    A job that touches nobody says so in that line and moves on.
+   **An exercise job, in either exercise folder** (Kd, 2026-12-27, `rulings/2026-12-27-exercise-list.md`): before its
+   plan the terminal takes the newest `master` and reads the rulings and handoffs merged since its folder's last job.
+   Beside the ten lines the plan shows Kd the list of spec Part 2 §12.4, "What every finished camera exercise has", as a
+   small table, each part marked done, planned or left to the page job. **It is a camera job or a page job, never both**
+   (Kd, 2026-12-28, `rulings/2026-12-28-camera-and-page-jobs.md`; §4 "Exercises"), and its plan and its last message each say how many
+   exercises wait for their page, by name (`apps/mobile/test/waitingForPage.ts`). **Before it plans it watches what members
+   will see** (Kd, 2026-12-28, `rulings/2026-12-28-54o-i.md`): the whole clip and the picture in each exercise's own
+   `final` folder (`D:\vidoe referene\<exercise>\final`), held against its research file and his real videos: the right
+   exercise, good form, where the phone stands. The plan says of each "right" or what is wrong, with the real video a new
+   one should be made from; Kd decides. A clip is good enough when it gives the idea of where the phone stands and how the
+   exercise is done; a smaller fault is one line, never a request for a new clip. The counting is still made from the real videos alone, never from that clip, and no
+   terminal changes a clip, or bends a rule or a page's words to fit one.
 2. **Kd says go.** No code before that. If he answers a different question than the one
    asked, ask again in one line; never treat a musing as a ruling and never treat your
    own suggestion as his decision.
@@ -362,9 +374,13 @@ every size, a Samsung Fold or an iPhone Duo opened, the phone's largest text.
 or after its merge; the quick check (the iPhone app builds and opens) stays at every phone change, and a change to
 `packages/shared` alone does not start it (Kd, 2026-12-24, `rulings/2026-12-24-iphone-check-phone-only.md`). A job that adds or
 changes an iPhone screen updates the walk's list (`apps/mobile/walk/flows/screens`) and does not run it. The full walk on
-all four iPhones (`gh workflow run iPhone --ref master -f what=walk`) runs twice: after 41k, before friends are invited to
-TestFlight, and after 41l, before anything goes to Apple. No build goes to testers or to Apple until it is green. If one
-iPhone fails, only that one walks again (`-f iphone=<its key>`).
+all four iPhones (`gh workflow run iPhone --ref master -f what=walk`) ran once, after 41k, before friends were invited to
+TestFlight; before anything goes to Apple ONE iPhone walks, once, on the final version (`-f iphone=<its key>`), with one
+short look on a pretend iPad (Kd, 2026-12-31, `rulings/2026-12-31-app-store-first.md`). Nothing goes to Apple until it is green. If one
+iPhone fails, only that one walks again (`-f iphone=<its key>`). Its fourth iPhone walks at a larger text that people use,
+the top of the phone's own Text Size slider, never the very largest; and the walk's steps are put right on a line to
+GitHub's Mac (`-f what=line`) before all four walk, never by walking all four to find one fault (Kd, 2026-12-27,
+`rulings/2026-12-27-41k-ii.md`).
 
 **Exercises (Kd, 2026-11-16, `rulings/2026-11-16-movement-engine.md`; spec Part 2 §12, read
 whole before any plan in an exercise folder).** The counting and the form check are made
@@ -385,7 +401,18 @@ everything, and the numbers that set a rule are the app's own engine's, set from
 people but one and tested on the one left out. Every common mistake, from proper sources,
 is either checked by the camera or marked "the camera cannot see this from here". An
 exercise is done when it passes the proof table (spec §12.5) and its generated clip passes
-its own rules; one that does not pass is published as "count by hand". Kd tries one
+its own rules, and it has every part of the list in spec Part 2 §12.4, "What every finished camera exercise has",
+which GitHub checks (`finishedExercise.test.ts`); a job in ANY folder that gives exercises something new adds its line to
+that list, and to that check where a test can see it, in the same pull request (Kd, 2026-12-27,
+`rulings/2026-12-27-exercise-list.md`). **Two kinds of job make that list, never one job both** (Kd, 2026-12-28,
+`rulings/2026-12-28-camera-and-page-jobs.md`). A camera job is the camera's work alone: the movement and its numbers, the proof, the
+phone's own reading of the videos, the form score and the report's words, the coach's voice, the exercise's line in the app, and
+a short look on the phone that each new exercise's camera screen opens. It makes no Library page, picture or clip: it names each
+of its exercises in `apps/mobile/test/waitingForPage.ts` (a hold, which has no camera file, by its line's `key`). A page job makes the
+page, pictures and clip of the exercises that wait, as many as Kd says, when he says; it writes how common each is, takes each off
+that list, and walks every one on the phone as the list of §12.4 says. No member can open an exercise that waits, and GitHub is
+red for a camera file with no page that is not named there, and for one named there that has a page. The camera is free on Kd's fixed list of 20 and
+no other: a new exercise is KWAZO Pro's (Kd, 2026-12-29, `rulings/2026-12-29-no-card-until-pro.md`). An exercise that does not pass the proof is published as "count by hand". Kd tries one
 exercise of each kind of movement on the phone, never each exercise. The coach's lines are
 in proper coaching language; one that says how the member did (a correction, "Good form") plays only for what the
 camera has just seen, while encouragement and how to do the exercise may go by the clock, and a line heard every set has

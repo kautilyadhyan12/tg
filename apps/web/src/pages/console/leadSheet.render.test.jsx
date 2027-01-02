@@ -148,7 +148,7 @@ describe('the worst thing: the wrong person', () => {
     expect(within(own).getByText(/Past member/)).toBeTruthy();
     fireEvent.click(within(own).getByRole('button', { name: 'This is them · put back' }));
     await waitFor(() => expect(orgService.joinLead).toHaveBeenLastCalledWith(GYM, ARJUN, { entryId: OWN }));
-    await screen.findByText("Arjun Shah's record is back on your list of members.");
+    await screen.findByText("Arjun Shah is back on your list of members.");
     expect(screen.queryByTestId('join-choose')).toBeNull();
   });
 
@@ -184,8 +184,8 @@ describe('adding and keeping a lead', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Tom Reid ' } });
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '07700 900456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add lead' }));
-    expect(screen.getByRole('alert').textContent).toBe('Choose where they heard of you.');
-    fireEvent.click(within(screen.getByRole('group', { name: 'Heard of you from' })).getByRole('button', { name: 'A friend' }));
+    expect(screen.getByRole('alert').textContent).toBe('Choose a source.');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Source' })).getByRole('button', { name: 'A friend' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add lead' }));
     await waitFor(() => expect(orgService.createLead).toHaveBeenCalledWith(GYM, { fullName: 'Tom Reid', phone: '07700 900456', source: 'friend' }));
     // Back to the list, which names who was added.
@@ -204,7 +204,7 @@ describe('adding and keeping a lead', () => {
     expect(tick.disabled).toBe(false);
     fireEvent.click(tick);
     expect(tick.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(within(screen.getByRole('group', { name: 'Heard of you from' })).getByRole('button', { name: 'Website' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Source' })).getByRole('button', { name: 'Website' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add lead' }));
     await waitFor(() =>
       expect(orgService.createLead).toHaveBeenCalledWith(GYM, { fullName: 'Tom Reid', email: 'tom@example.com', source: 'website', mayEmail: true }),
@@ -231,7 +231,7 @@ describe('adding and keeping a lead', () => {
     render(sheet(null));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Priya Shah' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'priya@example.com' } });
-    fireEvent.click(within(screen.getByRole('group', { name: 'Heard of you from' })).getByRole('button', { name: 'Walked in' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Source' })).getByRole('button', { name: 'Walked in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add lead' }));
     expect((await screen.findByRole('alert')).textContent).toBe('This person is already one of your leads.');
   });
@@ -248,11 +248,11 @@ describe('adding and keeping a lead', () => {
     const invited = { ...tom, source: 'friend', status: 'joined', entryId: OWN, onList: true, invitedBy: { name: 'Maya Patel', member: true } };
     orgService.getLead.mockResolvedValue({ data: { lead: { ...invited, friendGift: { state: 'given', on: 'Gold Monthly', day: '2026-10-15' } } } });
     const { unmount } = render(sheet(TOM));
-    expect((await screen.findByTestId('friend-gift-line')).textContent).toBe("Friend's gift given on Gold Monthly, 15 October 2026.");
+    expect((await screen.findByTestId('friend-gift-line')).textContent).toBe("Friend's gift given on Gold Monthly, 15 Oct 2026.");
     unmount();
     orgService.getLead.mockResolvedValue({ data: { lead: { ...invited, friendGift: { state: 'member_before' } } } });
     render(sheet(TOM));
-    expect((await screen.findByTestId('friend-gift-line')).textContent).toBe("No friend's gift: Tom was already on your Members list before they were invited.");
+    expect((await screen.findByTestId('friend-gift-line')).textContent).toBe("No friend's gift: Tom was already on your list before they were invited.");
   });
 
   it("a joined friend's lead says what became of the inviting member's own gift (20e-ii-b-ii-a)", async () => {
@@ -260,13 +260,13 @@ describe('adding and keeping a lead', () => {
     const memberGift = { gift: { state: 'used', words: '£10.00 off', on: { kind: 'bill', what: 'Gold Monthly', dueOn: '2026-11-01' } }, memberName: 'Maya Patel' };
     orgService.getLead.mockResolvedValue({ data: { lead: { ...invited, friendGift: null, memberGift } } });
     const { unmount } = render(sheet(TOM));
-    expect((await screen.findByTestId('member-gift-line')).textContent).toBe("Maya Patel's gift for inviting Tom (£10.00 off) came off their Gold Monthly bill due 1 November 2026.");
+    expect((await screen.findByTestId('member-gift-line')).textContent).toBe("Maya Patel's gift for inviting Tom (£10.00 off) came off their Gold Monthly bill due 1 Nov 2026.");
     unmount();
     const back = { gift: { state: 'taken_back', words: '£10.00 off', why: 'voided', day: '2026-10-15' }, memberName: null };
     orgService.getLead.mockResolvedValue({ data: { lead: { ...invited, friendGift: null, memberGift: back } } });
     render(sheet(TOM));
     expect((await screen.findByTestId('member-gift-line')).textContent).toBe(
-      "The inviting member's gift for inviting Tom (£10.00 off) was taken back: Tom's payment of 15 October 2026 was voided.",
+      "The inviting member's gift for inviting Tom (£10.00 off) was taken back: Tom's payment of 15 Oct 2026 was voided.",
     );
   });
 
@@ -276,7 +276,7 @@ describe('adding and keeping a lead', () => {
     orgService.getLead.mockResolvedValue({ data: { lead: { ...invited, friendGift: null, memberGift } } });
     render(sheet(TOM));
     expect((await screen.findByTestId('member-gift-line')).textContent).toBe(
-      "Ned Fox's gift for inviting Tom (£10.00 off) is waiting: Ned Fox is in the app but not on your Members list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
+      "Ned Fox's gift for inviting Tom (£10.00 off) is waiting: Ned Fox is in the app but not on your list, so there is no bill to take it off. Add them to your list and it comes off their next bill.",
     );
     const find = screen.getByTestId('member-gift-find');
     expect(find.textContent).toBe('Find Ned Fox in the app');
@@ -296,11 +296,11 @@ describe('adding and keeping a lead', () => {
     orgService.joinLead.mockResolvedValue({ data: { lead: { ...off, onList: true }, outcome: 'restored' } });
     render(sheet(TOM));
     await screen.findByRole('heading', { name: 'Tom Reid' });
-    expect(screen.getByText(/Their record was taken off your list of members/)).toBeTruthy();
+    expect(screen.getByText(/They were moved off your list of members/)).toBeTruthy();
     expect(screen.queryByText(/On your list of members/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Put back on your list of members' }));
     await waitFor(() => expect(orgService.joinLead).toHaveBeenCalledWith(GYM, TOM, {}));
-    await screen.findByText("Tom Reid's record is back on your list of members.");
+    await screen.findByText("Tom Reid is back on your list of members.");
     expect(screen.getByText(/On your list of members/)).toBeTruthy();
   });
 
@@ -371,7 +371,7 @@ describe('a lead who asked to join on the page (Q1)', () => {
     // Their page opens on the record chosen, with the membership asked for, and says what was done.
     const probe = (await screen.findByTestId('members-probe')).textContent;
     expect(probe).toBe(
-      `/console/gym/members?person=${MOTHER} ${JSON.stringify({ addMembership: { entryId: MOTHER, typeId: GOLD, note: 'Mallory is on your list of members, as the record that was already there.' } })}`,
+      `/console/gym/members?person=${MOTHER} ${JSON.stringify({ addMembership: { entryId: MOTHER, typeId: GOLD, note: 'Mallory is on your list of members already, so nobody was added twice.' } })}`,
     );
     expect(orgService.updateLead).not.toHaveBeenCalled();
   });
@@ -693,7 +693,7 @@ describe('the follow-up emails (20c-ii): the gym sends them, the app reminds', (
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '07700 900456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mark email 1 as sent' }));
     await waitFor(() => expect(orgService.markFollowUpSent).toHaveBeenCalledWith(GYM, TOM, 1, 'tom@example.com'));
-    await screen.findByText('Email 2 of 3 is due Wed 30 Sept');
+    await screen.findByText('Email 2 of 3 is due Wed 30 Sep');
     expect(screen.getByText('1 of 3 sent, the last today.')).toBeTruthy();
     // Before its day the second is only announced: nothing to email or mark yet.
     expect(screen.queryByRole('button', { name: 'Mark email 2 as sent' })).toBeNull();
@@ -724,7 +724,7 @@ describe('the follow-up emails (20c-ii): the gym sends them, the app reminds', (
   it('where replies go has a button to that box in Settings, for whoever may change it (23d)', async () => {
     const sentForYou = { ...dueTom, followUp: { ...dueTom.followUp, by: 'app', notSent: null, optedOutAt: null } };
     await open(sentForYou, { gym: { ...GYM_INFO, slug: 'iron-house', privileges: ['org.manage', 'members.confirm'] } });
-    expect(screen.getByText('Sent for you from 8 in the morning, by your clock. Replies go to your reply address.')).toBeTruthy();
+    expect(screen.getByText('Sent for you from 8 in the morning, your time. Replies go to your reply address.')).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Change reply address' });
     expect(link.getAttribute('href')).toBe('/console/iron-house/settings#follow-up-emails');
     expect(link.getAttribute('target')).toBeNull();

@@ -234,7 +234,7 @@ describe('the week', () => {
   });
 
   it('says how far ahead it goes, by the day', () => {
-    expect(bookableUntil(week)).toBe('Sessions can be booked up to Tue 1 Dec.');
+    expect(bookableUntil(week)).toBe('Staff can book sessions up to Tue 1 Dec.');
   });
 
   it('a class the trainer coaches reads its time and its name, and a session booked into it says so', () => {
@@ -331,7 +331,7 @@ describe('picking the person', () => {
     [undefined, 'a trainer', 'trainer', 'members'],
   ])('the page and its steps say a %s business’s own words', (orgType, a, one, people) => {
     expect(ptIntroManager(orgType)).toBe(`One-to-one sessions with ${a}. Set when each ${one} is available, then book ${people} into their available times.`);
-    expect(hoursRepeat(orgType)).toBe(`These hours repeat every week. A class ${a} coaches is taken off their available times by itself.`);
+    expect(hoursRepeat(orgType)).toBe(`These hours repeat every week. A class ${a} coaches is taken off their available times automatically.`);
     expect(peopleHeading({ gymHasTypes: true, people: [maya] }, '', orgType)).toBe(`Your ${people}, people with personal training first`);
     const steps = setupSteps(
       { canManage: true, gymHasTypes: true, trainers: [], setup: { typeIncludesPt: false, somebodyHoldsIt: false, listHasPeople: false, sessionBooked: false } },
@@ -720,17 +720,27 @@ describe('the steps to a first session, with a tick on each one done', () => {
     expect(setupSteps(list(), { orgSlug: undefined, privileges: OWNER, orgType: 'gym' }).rows.every((r) => r.action === null)).toBe(true);
   });
 
+  it("the first step's own button is there while it is not done and somebody can be added, and picks the only one", () => {
+    const start = (trainers, orgType) => steps(list({ trainers }), OWNER, orgType).rows[0].start;
+    expect(start([notSetUp()])).toEqual({ label: 'Add a trainer', pick: notSetUp().userId });
+    expect(start([notSetUp(), notSetUp({ userId: 'u-two' })])).toEqual({ label: 'Add a trainer', pick: '' });
+    expect(start([notSetUp()], 'pilates_studio').label).toBe('Add an instructor');
+    expect(start([])).toBeNull();
+    // Done: one trainer has hours, whoever else is on the staff.
+    expect(start([trainer(), notSetUp({ userId: 'u-two' })])).toBeNull();
+  });
+
   it('a step with no button says who can do it, and never names a place its reader cannot open', () => {
     const lines = (privileges) => Object.fromEntries(steps(list(), privileges).rows.map((r) => [r.key, r.line]));
     expect(lines(OWNER)).toEqual({
       trainer: 'Pick somebody on your staff under Add a trainer, and set the hours they are available. Invite anybody who is not on your staff yet.',
-      type: 'On Memberships, tick "Includes personal training" on a membership or pack you sell. A session is booked on it.',
-      held: 'Open the person on Members and press Add membership. They can then be booked.',
+      type: 'On Memberships, tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.',
+      held: "Open the member's page and press Add membership. They can then be booked.",
       book: "Press one of a trainer's available times below, and pick the person.",
     });
     expect(lines(SCHEDULER)).toMatchObject({
       trainer: 'Pick somebody on your staff under Add a trainer, and set the hours they are available. The owner can invite somebody who is not on your staff yet.',
-      type: 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. A session is booked on it.',
+      type: 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.',
     });
     expect(lines(SCHEDULER).type).not.toContain('On Memberships');
   });
@@ -739,12 +749,12 @@ describe('the steps to a first session, with a tick on each one done', () => {
     const studio = steps(list(), OWNER, 'studio').rows;
     expect(studio.find((r) => r.key === 'held')).toMatchObject({
       title: 'Give it to a client',
-      line: 'Open the person on Clients and press Add membership. They can then be booked.',
+      line: "Open the client's page and press Add membership. They can then be booked.",
       action: { label: 'Open Clients', to: '/console/iron-house/members' },
     });
     const noTypes = steps(list({ gymHasTypes: false }), OWNER, 'studio').rows;
     expect(noTypes.find((r) => r.key === 'people')).toMatchObject({
-      title: 'Put your clients on your list',
+      title: 'Add your clients to your list',
       line: 'Anybody on your client list can be booked. Import your list, or add people one at a time.',
     });
   });
@@ -800,7 +810,7 @@ describe('came or no-show (17e-iv-b)', () => {
     // Marked Came while its fee was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): that fee
     // waits for Square, so nothing is added.
     expect(markRow(started({ status: 'attended', fees, fee: { kind: 'no_show', amountMinor: 800, state: 'held' } }), 'GBP').note).toBe(
-      'Their £8.00 no-show fee comes off by itself if the payment being taken now does not go through.',
+      'Their £8.00 no-show fee comes off automatically if the payment being taken now does not go through.',
     );
     expect(markRow(started({ status: 'attended', fees, fee: { kind: 'no_show', amountMinor: 800, state: 'check' } }), 'GBP').note).toBe(
       'Their £8.00 no-show fee may have been paid. Check Square, then waive it on their page.',
@@ -823,7 +833,10 @@ describe('came or no-show (17e-iv-b)', () => {
     expect(canGoEarlier(week)).toBe(true);
     expect(canGoEarlier({ ...week, from: '2026-09-09', to: '2026-09-15' })).toBe(false);
     expect(pastDaysNote(week)).toBeNull();
-    expect(pastDaysNote({ ...week, from: '2026-09-30', to: '2026-10-06' })).toBe('Days that have passed are shown so you can mark who came.');
+    const past = (appointments) => ({ ...week, from: '2026-10-05', to: '2026-10-11', days: [{ localDate: '2026-10-05', appointments }, { localDate: '2026-10-07', appointments: [{}] }] });
+    expect(pastDaysNote(past([{}]))).toBe('Days that have passed are shown so you can mark who came.');
+    // The week starts on Monday, so it nearly always holds a day gone by: with nobody on it, there is nobody to mark (33d-ii).
+    expect(pastDaysNote(past([]))).toBeNull();
   });
 });
 

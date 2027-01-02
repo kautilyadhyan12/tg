@@ -60,7 +60,7 @@ afterEach(cleanup);
 
 describe('the words of a row', () => {
   it('a fee, part of a fee and a fee paid by hand', () => {
-    expect(reviewWhat(base)).toBe('No-show fee · Spin on 28 October 2026');
+    expect(reviewWhat(base)).toBe('No-show fee · Spin on 28 Oct 2026');
     expect(reviewWhy(base)).toBe('No longer outstanding: they were marked Came, or the class was cancelled.');
     expect(reviewButtons(base)).toEqual({ open: 'Refund', decide: 'Keep the fee' });
     expect(reviewWhy({ ...base, amountMinor: 600 })).toBe('No longer outstanding: they were marked Came, or the class was cancelled. $6.00 of $10.00 is left to refund.');
@@ -81,7 +81,7 @@ describe('the words of a row', () => {
     expect(reviewWhy(failed)).toBe('Square could not refund this. No money went back.');
     expect(reviewButtons(failed)).toEqual({ open: 'Refund', decide: 'No refund needed' });
     expect(reviewWhat(saleRow)).toBe('Water bottle and 2 more');
-    expect(reviewWhy(saleRow)).toBe("We don't know whether Square took this refund of 30 October 2026. Check your Square Dashboard. If it went through, press Refund and note it there.");
+    expect(reviewWhy(saleRow)).toBe("We don't know whether Square took this refund of 30 Oct 2026. Check your Square Dashboard. If it went through, press Refund and record it there.");
     expect(reviewWhy(late)).toBe('This refund has been pending for over 14 days. Contact Square Support.');
     expect(reviewButtons(late)).toEqual({ open: 'Open their page', decide: null });
     expect(reviewButtons({ ...saleRow, kind: 'late' })).toEqual({ open: 'Open Sell', decide: null });
@@ -93,7 +93,7 @@ describe('the words of a row', () => {
     const pt = { ...base, member: member({ fee: { ...noShow, of: 'pt' } }) };
     expect(reviewWhy(pt)).toBe('No longer outstanding: they were marked Came.');
     expect(reviewWhy({ ...failed, amountMinor: 600, paidMinor: 1000 })).toBe('Square could not refund $10.00. $6.00 of it has not been refunded another way.');
-    expect(reviewWhy({ ...saleRow, amountMinor: 600, paidMinor: 1000 })).toBe("We don't know whether Square took the $10.00 refund of 30 October 2026. $6.00 of it has not been refunded another way. Check your Square Dashboard. If it went through, press Refund and note it there.");
+    expect(reviewWhy({ ...saleRow, amountMinor: 600, paidMinor: 1000 })).toBe("We don't know whether Square took the $10.00 refund of 30 Oct 2026. $6.00 of it has not been refunded another way. Check your Square Dashboard. If it went through, press Refund and record it there.");
     const past = { ...base, past: true, member: member({ fee: noShow, byHand: true }) };
     expect(reviewWhy(past)).toBe('No longer outstanding: they were marked Came, or the class was cancelled. Put them back on your list to void the payment.');
     expect(reviewButtons(past).open).toBe('Open their page');
@@ -125,10 +125,10 @@ describe('the words of a row', () => {
   });
 
   it('a person\'s page and Sell say who decided and when', () => {
-    expect(cardRefundOpenLine({ amountMinor: 2500, on: '2026-10-30', lost: true, decided: { on: '2026-10-31', by: 'Sam Lee' } }, 'USD')).toBe('No refund needed on the $25.00 refund of 30 October 2026, decided by Sam Lee on 31 October 2026.');
-    expect(cardRefundOpenLine({ amountMinor: 2500, on: '2026-10-30', lost: true, decided: { on: '2026-10-31', by: null } }, 'USD')).toBe('No refund needed on the $25.00 refund of 30 October 2026, decided on 31 October 2026.');
+    expect(cardRefundOpenLine({ amountMinor: 2500, on: '2026-10-30', lost: true, decided: { on: '2026-10-31', by: 'Sam Lee' } }, 'USD')).toBe('No refund needed on the $25.00 refund of 30 Oct 2026, decided by Sam Lee on 31 Oct 2026.');
+    expect(cardRefundOpenLine({ amountMinor: 2500, on: '2026-10-30', lost: true, decided: { on: '2026-10-31', by: null } }, 'USD')).toBe('No refund needed on the $25.00 refund of 30 Oct 2026, decided on 31 Oct 2026.');
     const fee = { id: FEE, fee: 'no_show', of: 'class', forName: 'Spin', on: '2026-10-28', to: null, amountMinor: 1000, taxes: [], dueOn: '2026-10-28', state: 'paid', waived: null, stillOwed: false, kept: { on: '2026-10-31', by: 'Sam Lee' }, refundedMinor: 0, payments: [{ id: PAY, method: 'company', amountMinor: 1000, paidOn: '2026-10-28', by: null, receiptNumber: 1, refunds: [], voidedRefunds: [], refundableMinor: 1000, cardRefund: null, card: null }], voidedPayments: [], can: { pay: false, waive: false, voidPaymentId: null } };
-    expect(feeRow(fee, 'USD', '2026-10-31').waived).toBe('No longer outstanding: they were marked Came, or the class was cancelled. Kept by Sam Lee on 31 October 2026. To give the money back, press Refund on the payment.');
+    expect(feeRow(fee, 'USD', '2026-10-31').waived).toBe('No longer outstanding: they were marked Came, or the class was cancelled. Kept by Sam Lee on 31 Oct 2026. To give the money back, press Refund on the payment.');
   });
 });
 
@@ -164,7 +164,7 @@ describe('the card on Overview', () => {
     draw();
     const row = within(await screen.findByTestId('refund-review-row'));
     expect(row.getByText('Gold Monthly')).toBeTruthy();
-    expect(row.getByText('Cancelled in its cooling-off period on 7 November 2026. Refund the $50.00 they paid.')).toBeTruthy();
+    expect(row.getByText('Cancelled in its cooling-off period on 7 Nov 2026. Refund the $50.00 they paid.')).toBeTruthy();
     expect(row.getAllByRole('button').map((b) => b.textContent)).toEqual(['Maya Patel', 'Refund']);
     fireEvent.click(row.getByRole('button', { name: 'Refund' }));
     const page = await screen.findByRole('dialog', { name: `person ${ENTRY}` });

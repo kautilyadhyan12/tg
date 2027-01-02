@@ -10,8 +10,10 @@
 //
 // Every statement is keyed by the owning userId (R3.2). The whole set runs
 // inside ONE transaction per user (§5.2), supplied by the caller.
+import { UNUSED_CODE_NOTE_KEEP_DAYS } from "../../retention.js";
 import type { Sql, TransactionSql } from "postgres";
-import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
+import { BLOCKED_SIGN_IN_KEEP_DAYS, WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
+import { blockedEmailHash, blockedLinkHash, keepSignInsBlocked } from "../auth/blockedKeys.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -99,6 +101,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM meal_logs WHERE user_id = ${userId}`; // +corrections, CASCADE
   await tx`DELETE FROM meal_removed_ids WHERE user_id = ${userId}`;
   await tx`DELETE FROM email_changes WHERE user_id = ${userId}`;
+  await tx`DELETE FROM person_blocks WHERE user_id = ${userId}`;
   await tx`DELETE FROM user_dishware WHERE user_id = ${userId}`;
   await tx`DELETE FROM member_label_foods WHERE user_id = ${userId}`;
   await tx`DELETE FROM runs WHERE user_id = ${userId}`;
@@ -173,6 +176,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM food_day_targets WHERE user_id = ${userId}`;
   // The weekly challenges picked for the person (tables.ts, 0111).
   await tx`DELETE FROM weekly_challenges WHERE user_id = ${userId}`;
+  await tx`DELETE FROM training_weeks WHERE user_id = ${userId}`;
   await holdPostsAndComments(tx, userId);
   // The person's reactions to their gym's posts (tables.ts, 0071).
   await tx`DELETE FROM gym_post_reactions WHERE user_id = ${userId}`;
@@ -219,6 +223,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   // The challenges they joined (tables.ts, 0082).
   await tx`DELETE FROM gym_challenge_people WHERE user_id = ${userId}`;
   await tx`DELETE FROM gym_challenge_scores WHERE user_id = ${userId}`;
+  await tx`DELETE FROM gym_challenge_finishes WHERE user_id = ${userId}`;
   await tx`DELETE FROM gym_challenge_team_people WHERE user_id = ${userId}`;
   // The messages their gyms sent them (tables.ts, 0088).
   await tx`DELETE FROM gym_member_messages WHERE user_id = ${userId}`;
@@ -259,6 +264,29 @@ export async function queueMemberPostPhotoFiles(tx: TransactionSql, userId: stri
     ON CONFLICT (storage_key) DO NOTHING`;
 }
 
+/** A blocked person's address, and each Google or Apple account linked to theirs, kept as hashes for a year from the deletion
+ *  (14e), so that none of them starts a new account: nothing for anybody else. An address nobody proved for the account is not
+ *  known to be theirs, and is not kept. */
+export async function keepBlockedSignIns(tx: TransactionSql, userId: string): Promise<void> {
+  await keepSignInsBlocked(
+    tx,
+    userId,
+    tx`
+      SELECT 'email' AS kind, ${blockedEmailHash(tx, tx`u.email::text`)} AS key_hash FROM users u
+      WHERE u.id = ${userId} AND u.email IS NOT NULL
+        AND EXISTS (SELECT 1 FROM one_time_tokens t WHERE t.user_id = u.id AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL)
+      UNION ALL
+      SELECT i.provider, ${blockedLinkHash(tx, tx`i.provider`, tx`i.subject`)} FROM auth_identities i WHERE i.user_id = ${userId} AND i.provider IN ('google','apple')`,
+    tx`(SELECT COALESCE(d.deleted_at, now()) FROM users d WHERE d.id = ${userId}) + make_interval(days => ${BLOCKED_SIGN_IN_KEEP_DAYS})`,
+  );
+}
+
+/** Those kept until a day that has passed. */
+export async function deleteExpiredBlockedSignIns(sql: Sql, now: Date): Promise<number> {
+  const rows = await sql<{ id: string }[]>`DELETE FROM blocked_sign_ins WHERE expires_at <= ${now} RETURNING id`;
+  return rows.length;
+}
+
 /** Rows keyed on the person's ADDRESS rather than their id — `sign_in_codes`
  *  (migration 0023) has no user_id and no foreign key, because a code is sent
  *  to an address that may have no account yet. §5.2 nulls `users.email` at
@@ -276,14 +304,23 @@ export async function deleteAddressKeyedRows(tx: TransactionSql, userId: string)
   await tx`DELETE FROM sign_in_codes WHERE user_id = ${userId}`;
   // A second-trial code (2e-i) keeps the SHA-256 of the address's trial key, which a guess
   // of the address can be checked against. An unused one goes; a used one stays, as the
-  // record of the trial it started, with its own id's hash in place of the address's.
+  // record of the trial it started, with its own id's hash in place of the address's, and without
+  // the note Kd wrote beside it (14d), which may name them.
   await tx`
     DELETE FROM second_trial_codes
     WHERE used_at IS NULL
       AND person_hash = encode(sha256(convert_to((SELECT trial_person_key FROM users WHERE id = ${userId}), 'UTF8')), 'hex')`;
   await tx`
-    UPDATE second_trial_codes SET person_hash = encode(sha256(convert_to(id::text, 'UTF8')), 'hex')
+    UPDATE second_trial_codes SET note = '', person_hash = encode(sha256(convert_to(id::text, 'UTF8')), 'hex')
     WHERE person_hash = encode(sha256(convert_to((SELECT trial_person_key FROM users WHERE id = ${userId}), 'UTF8')), 'hex')`;
+  // The note on any code that started a free trial of theirs goes too: Kd may have written their name in it (14d).
+  await tx`
+    UPDATE second_trial_codes c SET note = ''
+    FROM subscriptions s
+    WHERE s.id = c.subscription_id AND s.trial_started_by = ${userId}`;
+  // And on any closing of a business of theirs (14b), with their place among the owners it was emailed to.
+  await tx`UPDATE admin_closures c SET note = '' FROM gyms g WHERE g.id = c.gym_id AND g.owner_user_id = ${userId} AND c.note <> ''`;
+  await tx`UPDATE admin_closures SET told_user_ids = array_remove(told_user_ids, ${userId}::uuid) WHERE ${userId}::uuid = ANY(told_user_ids)`;
 }
 
 /** §5.2: "anonymize `users` row to a tombstone (email→null, display_name→
@@ -305,7 +342,7 @@ export async function deleteAddressKeyedRows(tx: TransactionSql, userId: string)
 export async function anonymizeUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE users
-    SET email = NULL, display_name = ${TOMBSTONE_DISPLAY_NAME}, date_of_birth = NULL
+    SET email = NULL, display_name = ${TOMBSTONE_DISPLAY_NAME}, date_of_birth = NULL, blocked_at = NULL
     WHERE id = ${userId}`;
 }
 
@@ -524,6 +561,18 @@ export async function deleteExpiredWebsiteReports(sql: Sql, now: Date): Promise<
   const rows = await sql<{ id: string }[]>`
     DELETE FROM website_reports
     WHERE created_at <= ${now}::timestamptz - make_interval(days => ${WEBSITE_REPORT_KEEP_DAYS})
+    RETURNING id`;
+  return rows.length;
+}
+
+/** The note on a free trial code nobody used (14d), UNUSED_CODE_NOTE_KEEP_DAYS after it was cancelled or its last day passed, and the
+ *  code itself where it ran out. A used code's note goes with the account whose free trial it started
+ *  (`deleteAddressKeyedRows`). */
+export async function emptyOldCodeNotes(sql: Sql, now: Date): Promise<number> {
+  const rows = await sql<{ id: string }[]>`
+    UPDATE second_trial_codes SET note = '', code_locked = NULL
+    WHERE used_at IS NULL AND (note <> '' OR code_locked IS NOT NULL)
+      AND LEAST(cancelled_at, expires_at) <= ${now}::timestamptz - make_interval(days => ${UNUSED_CODE_NOTE_KEEP_DAYS})
     RETURNING id`;
   return rows.length;
 }

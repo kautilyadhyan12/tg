@@ -10,6 +10,7 @@ import {
   BILL_CANCEL_REASONS,
   BILL_CANCEL_REASON_WORDS,
   BILL_OVERDUE_DAYS_MAX,
+  billReads,
   CARD_DECLINE_WORDS,
   CARD_RETRY_WORDS,
   cardName,
@@ -40,11 +41,14 @@ import {
   memberGiftBillLine,
   minorToPriceText,
   paidThroughSquare,
+  paymentAsks,
   priceToMinor,
 } from '@app/shared';
 import { dayWords } from './memberListView';
+import { timeOf, writtenDay } from '../../utils/dayAndTime';
 import { cardRefundOpenLine } from './cardRefundView';
 import { chargeStopLine, chargebackLines } from './chargebackView';
+import { say } from '../../utils/ownWords';
 
 /** The tick that lets a member of staff record what a member paid. */
 export function canRecordPayments(privileges) {
@@ -68,8 +72,13 @@ const STATE_TAGS = {
   refunded: { tag: 'Refunded', tone: 'soft' },
 };
 
-/** How many of a membership's bills are drawn before "Show all". */
-export const BILLS_FOLDED = 2;
+/** What a bill says beside its amount, and its month for it (`billReads`; 33e-ii). */
+export const BILL_READS = {
+  ...STATE_TAGS,
+  refund_pending: { tag: 'Refund pending', tone: 'soft' },
+  chargeback_lost: { tag: 'Chargeback lost', tone: 'soft' },
+  part_refunded: { tag: 'Part refunded', tone: 'soft' },
+};
 
 const methodWords = (method) => MEMBER_PAYMENT_METHOD_WORDS[method] ?? 'Paid';
 
@@ -190,13 +199,8 @@ export const REFUND_REASON_CHOICES = REFUND_REASONS.map((value) => ({ value, lab
 export const PAYMENT_VOID_CHOICES = PAYMENT_VOID_REASONS.map((value) => ({ value, label: PAYMENT_VOID_REASON_WORDS[value] }));
 export const REFUND_VOID_CHOICES = REFUND_VOID_REASONS.map((value) => ({ value, label: REFUND_VOID_REASON_WORDS[value] }));
 
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** "2026-10-01" → "1 Oct 2026", or "1 Oct" without its year: a bill's row is narrow. */
-export function shortDay(day, withYear = true) {
-  const [y, m, d] = day.split('-').map(Number);
-  return `${String(d)} ${SHORT_MONTHS[m - 1]}${withYear ? ` ${String(y)}` : ''}`;
-}
+export const shortDay = writtenDay;
 
 /** The days a bill is for, "1 Oct – 31 Oct 2026"; a bill for a whole membership says so,
  *  and a fee says its one day. */
@@ -207,19 +211,11 @@ export function billDays(covers) {
   return `${shortDay(covers.from, !sameYear)} – ${shortDay(covers.to)}`;
 }
 
-/** The bills a membership's box draws: the newest `BILLS_FOLDED`, or all of them; and
- *  always the one a payment can be taken for, so what is owed is never folded away, and
- *  the one holding the payment that can be voided, whose ⋯ offers it. `open`: the bill a box
- *  is open on, which stays drawn whatever the page reads meanwhile (M2). */
-export function billsToDraw(billing, all, open = null) {
-  const newest = all ? billing.bills : billing.bills.slice(0, BILLS_FOLDED);
-  const owed = billing.pay === null ? undefined : billing.bills.find((b) => b.periodIndex === billing.pay.periodIndex);
-  const undo = billing.undo?.kind === 'payment' ? billing.undo.paymentId : null;
-  const voidable = undo === null ? undefined : billing.bills.find((b) => b.payments.some((p) => p.id === undo));
-  const boxOn = open === null ? undefined : billing.bills.find((b) => b.id === open);
-  const bills = [...newest];
-  for (const extra of [owed, voidable, boxOn]) if (extra !== undefined && !bills.includes(extra)) bills.push(extra);
-  return { bills, hidden: billing.bills.length - bills.length };
+/** What a bill whose month says Paid still asks of staff, said while another month is on view (33e-ii); null for nothing. */
+export function billAsksLine(bill) {
+  const asks = bill.payments.map(paymentAsks);
+  if (asks.includes('chargeback')) return `There is a chargeback on the bill for ${billDays(bill.covers)}.`;
+  return asks.includes('refund') ? `Check the refund on the bill for ${billDays(bill.covers)}.` : null;
 }
 
 /** The taxes in a bill, in one line (18b-iii; 18b-v-b): "$45.00 plus $8.10 GST 18%", "$100.00
@@ -279,21 +275,17 @@ const refundLines = (p, currency) =>
     ...(p.voidedRefunds ?? []).map((r) => ({ ...refundLine(r, currency), voided: voidedLine(r.voided, REFUND_VOID_REASON_WORDS) })),
   ].sort((a, b) => a.receiptNumber - b.receiptNumber);
 
-/** Square has not finished a refund to the card: the bill or fee does not say Refunded until it has. */
-const REFUND_PENDING_TAG = { tag: 'Refund pending', tone: 'soft' };
+/** Square has not finished a refund to the card: the fee does not say Refunded until it has. */
+const refundPending = (fee) => fee.payments.some((p) => (p.refunds ?? []).some((r) => r.square?.state === 'pending'));
 /** All of it went back because a chargeback was lost (18d-iv-e-ii-a). */
-const lostInFull = (billOrFee) => billOrFee.state === 'refunded' && billOrFee.payments.some((p) => (p.refunds ?? []).some((r) => r.reason === 'chargeback'));
-const CHARGEBACK_LOST_TAG = { tag: 'Chargeback lost', tone: 'soft' };
-const refundPending = (billOrFee) => billOrFee.payments.some((p) => (p.refunds ?? []).some((r) => r.square?.state === 'pending'));
+const lostInFull = (fee) => fee.state === 'refunded' && fee.payments.some((p) => (p.refunds ?? []).some((r) => r.reason === 'chargeback'));
 
 /** One bill as a box: the days it is for, its amount and tag, its tax, when it is or was
  *  due, who cancelled it, and each payment in columns with the refunds noted against it.
  *  A payment or refund staff voided stays in its place, struck through, saying who and why. */
 export function billRow(bill, currency, today) {
   const amount = formatMinor(bill.amountMinor, currency);
-  // Some of what was paid has been given back, and not all: still paid, and said so.
-  const partRefunded = bill.state === 'paid' && bill.refundedMinor > 0;
-  const state = refundPending(bill) ? REFUND_PENDING_TAG : lostInFull(bill) ? CHARGEBACK_LOST_TAG : partRefunded ? { tag: 'Part refunded', tone: 'soft' } : (STATE_TAGS[bill.state] ?? STATE_TAGS.due);
+  const state = BILL_READS[billReads(bill)];
   let cancelled = null;
   if (bill.state === 'void') {
     cancelled = bill.cancelled === null ? 'Voided when the membership was cancelled' : voidedLine(bill.cancelled, BILL_CANCEL_REASON_WORDS);
@@ -378,8 +370,8 @@ const keptWords = (fee) => (fee.kept === null || fee.kept === undefined ? '' : `
  *  card on file (M4), it comes off once Square says nothing was taken; a payment that may have taken money is checked first. */
 export function feeHeldWords(fee) {
   if ((fee.appPayment ?? null) !== null) return ' It comes off once their payment page in the app closes, if nothing was paid.';
-  if (fee.terminalWaiting === true) return ' It comes off by itself if the payment on the Terminal does not go through.';
-  if (fee.charging === true) return ' It comes off by itself if the card payment does not go through.';
+  if (fee.terminalWaiting === true) return ' It comes off automatically if the payment on the Terminal does not go through.';
+  if (fee.charging === true) return ' It comes off automatically if the card payment does not go through.';
   if ((fee.appCheck ?? null) !== null || (fee.cardUnchecked ?? null) !== null || (fee.terminalUnchecked ?? null) !== null || (fee.notRecorded ?? null) !== null) {
     return ' Waive this fee once you have checked Square.';
   }
@@ -391,7 +383,7 @@ export function feeHeldWords(fee) {
 export function feeRow(fee, currency, today) {
   // Some of it has been given back, and not all: still paid, and said so, as on a bill.
   const partRefunded = fee.state === 'paid' && (fee.refundedMinor ?? 0) > 0;
-  const state = refundPending(fee) ? REFUND_PENDING_TAG : lostInFull(fee) ? CHARGEBACK_LOST_TAG : partRefunded ? { tag: 'Part refunded', tone: 'soft' } : (FEE_TAGS[fee.state] ?? STATE_TAGS.due);
+  const state = refundPending(fee) ? BILL_READS.refund_pending : lostInFull(fee) ? BILL_READS.chargeback_lost : partRefunded ? BILL_READS.part_refunded : (FEE_TAGS[fee.state] ?? STATE_TAGS.due);
   let when = null;
   if (fee.state === 'overdue') when = `Due ${dayWords(fee.dueOn)}`;
   else if (fee.state === 'due') when = fee.dueOn === today ? 'Due today' : `Due ${dayWords(fee.dueOn)}`;
@@ -532,10 +524,10 @@ export const MENU_WORDS = {
   cardRefund: { label: 'Refund to card', hint: 'Square sends the money back to the card that paid.' },
   // Paid with Cash App on the business's website (Q7): Square sends it back there.
   cashAppRefund: { label: 'Refund to Cash App', hint: 'Square sends the money back to their Cash App.' },
-  refund: { label: 'Note a refund', hint: 'You gave some or all of it back.' },
-  refundElsewhere: { label: 'Note a refund', hint: 'You gave it back another way, such as cash.' },
+  refund: { label: 'Record a refund', hint: 'You gave some or all of it back.' },
+  refundElsewhere: { label: 'Record a refund', hint: 'You gave it back another way, such as cash.' },
   voidPayment: { label: 'Void payment', hint: 'It was recorded by mistake. The bill is outstanding again.' },
-  voidRefund: { label: 'Void refund', hint: 'It was noted by mistake. It will no longer count.' },
+  voidRefund: { label: 'Void refund', hint: 'It was recorded by mistake. It will no longer count.' },
   voidBill: { label: 'Void bill', hint: 'Nothing is outstanding for these days.' },
 };
 
@@ -566,7 +558,7 @@ export function feeOfPayment(m, paymentId) {
   return (m.billing?.fees ?? []).find((f) => f.payments.some((p) => p.id === paymentId)) ?? null;
 }
 
-/** The form "Note a refund" opens: the amount starts at what can still be refunded. */
+/** The form "Record a refund" opens: the amount starts at what can still be refunded. */
 export function refundDraft(m, payment, newKey) {
   return { paymentId: payment.id, requestKey: newKey(), amount: minorToPriceText(payment.refundableMinor, m.currency), method: '', reason: '' };
 }
@@ -584,7 +576,7 @@ export function refundWords(m, name, payment, live) {
     ? ` ${capital(name)} keeps the membership and its dates: to end it, use Cancel membership.`
     : '';
   return {
-    title: `Note a refund for ${name}'s ${fee === null ? m.typeName : feeName(fee)}`,
+    title: `Record a refund for ${name}'s ${fee === null ? m.typeName : feeName(fee)}`,
     // A card paid through Square has Refund to card (18d-iv-a): this box may record one Square has made.
     detail: `This is for the ${paid}.${some} It only writes the refund in your records${paidThroughSquare(payment.method) ? '.' : ': give the money back yourself.'}${keeps}`,
   };
@@ -607,14 +599,14 @@ export function refundBody(m, payment, draft) {
 
 /** What a noted refund says back. */
 export function refundedWords(m, amountMinor) {
-  return `${formatMinor(amountMinor, m.currency)} noted as refunded.`;
+  return `${formatMinor(amountMinor, m.currency)} recorded as refunded.`;
 }
 
 /** The box "Void refund" opens, for one refund noted against one payment. */
 export function voidRefundWords(m, name, paymentId, refundId) {
   const refunds = paymentOf(m, paymentId)?.refunds ?? [];
   const refund = refunds.find((r) => r.id === refundId) ?? null;
-  const what = refund === null ? 'this refund' : `the ${formatMinor(refund.amountMinor, m.currency)} refund noted on ${dayWords(refund.refundedOn)}`;
+  const what = refund === null ? 'this refund' : `the ${formatMinor(refund.amountMinor, m.currency)} refund recorded on ${dayWords(refund.refundedOn)}`;
   // Another refund may still stand on the same payment: then the payment does not count in full.
   const others = refunds.filter((r) => r.id !== refundId).length;
   const after =
@@ -624,7 +616,7 @@ export function voidRefundWords(m, name, paymentId, refundId) {
   const fee = feeOfPayment(m, paymentId);
   return {
     question: `Void ${what} for ${name}'s ${fee === null ? m.typeName : feeName(fee)}?`,
-    detail: `Use this when a refund was noted by mistake. ${after} The refund stays on this page, crossed out, with who voided it and why.`,
+    detail: `Use this when a refund was recorded by mistake. ${after} The refund stays on this page, crossed out, with who voided it and why.`,
     label: 'Why are you voiding it?',
     button: 'Void refund',
     done: 'That refund was voided.',
@@ -783,10 +775,10 @@ export function undoWords(m, name, undo) {
   if (undo.kind === 'mark') {
     return {
       link: 'Undo mark paid',
-      question: `Take back the last payment noted for ${name}'s ${m.typeName}?`,
+      question: `Take back the last payment recorded for ${name}'s ${m.typeName}?`,
       detail: 'Use this when it was marked paid by mistake. Nothing is refunded: this only changes your records.',
       button: 'Take it back',
-      done: `The last payment noted for ${m.typeName} was taken back.`,
+      done: `The last payment recorded for ${m.typeName} was taken back.`,
     };
   }
   const payment = (m.billing?.bills ?? []).flatMap((b) => b.payments).find((p) => p.id === undo.paymentId) ?? null;
@@ -795,7 +787,7 @@ export function undoWords(m, name, undo) {
     link: 'Void payment',
     question: `Void ${what} for ${name}'s ${m.typeName}?`,
     detail:
-      'Use this when a payment was recorded by mistake. The bill is outstanding again. The payment stays on this page, crossed out, with who voided it and why. No money moves: to give money back, use Note a refund instead.',
+      'Use this when a payment was recorded by mistake. The bill is outstanding again. The payment stays on this page, crossed out, with who voided it and why. No money moves: to give money back, use Record a refund instead.',
     label: 'Why are you voiding it?',
     button: 'Void payment',
     done: `The payment for ${m.typeName} was voided. That bill is outstanding again.`,
@@ -825,7 +817,7 @@ export function billDayExample(billDay) {
   const startsOn = billDay < 20 ? '2026-03-20' : '2026-03-05';
   const fullFrom = fullFromOf({ kind: 'recurring', termUnit: 'month' }, startsOn, billDay);
   const to = shortDay(addDays(fullFrom, -1), false);
-  return `Somebody who joins on ${shortDay(startsOn, false)} pays for ${shortDay(startsOn, false)} to ${to} first, then the full price on the ${dayOfMonthWords(billDay)}: each month for a monthly membership, each year for a yearly one. Members who already have a membership keep their own billing day.`;
+  return say`Somebody who joins on ${shortDay(startsOn, false)} pays for ${shortDay(startsOn, false)} to ${to} first, then the full price on the ${dayOfMonthWords(billDay)}: each month for a monthly membership, each year for a yearly one. Members who already have a membership keep their own billing day.`;
 }
 
 /** The freeze fee's box as it starts: "0" for none, else the amount. */
@@ -847,56 +839,47 @@ export function freezeFeeHint(minor, currency) {
   if (minor === null || minor === 0 || !currency) {
     return 'Charged each month a membership is frozen: the first on the day it is frozen, then on that day each month until it is unfrozen. 0 means no fee.';
   }
-  return `A member frozen on 5 March is charged ${formatMinor(minor, currency)} that day, then on 5 April, and so on until they are unfrozen. Only memberships that renew by themselves are charged; when freezing, you can untick the fee for one member. Members already frozen keep the fee they were frozen with.`;
+  return say`A member frozen on 5 Mar is charged ${formatMinor(minor, currency)} that day, then on 5 Apr, and so on until they are unfrozen. Only memberships that renew automatically are charged; when freezing, you can untick the fee for one member. Members already frozen keep the fee they were frozen with.`;
 }
 
 /** The setting said with a real date: a bill stays Due on its due date and for the days
  *  of grace after it, and reads Overdue from the next day. */
 export function graceExample(days) {
-  const from = new Date(Date.UTC(2026, 2, 1 + days + 1));
-  const day = `${String(from.getUTCDate())} ${from.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })}`;
-  return `A bill due on 1 March reads Overdue from ${day} if it isn't paid.`;
+  const from = new Date(Date.UTC(2026, 2, 1 + days + 1)).toISOString().slice(0, 10);
+  return `A bill due on 1 Mar reads Overdue from ${writtenDay(from, false)} if it isn't paid.`;
 }
 
 // ── A member paying in the app (18k-ii-a) ──
 
-/** The time a member's payment page closes, on the gym's clock ("10:42 AM"). */
-const closesAtWords = (iso, timezone) => {
-  try {
-    return new Intl.DateTimeFormat('en-US', { timeZone: timezone ?? 'UTC', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
-  } catch {
-    return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
-  }
-};
-
-/** A member's payment page open on this membership: who is paying, and when it closes if not paid; null for none. */
-export function appPayingNotice(m, timezone) {
+/** A member's payment page open on this membership: who is paying, and when it closes if not paid, on the business's own clock;
+ *  null for none. */
+export function appPayingNotice(m, timezone, clockFormat) {
   const open = m?.billing?.appPayment ?? null;
-  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName, closesAtWords(open.closesAt, timezone)) };
+  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName ?? say('The member'), timeOf(open.closesAt, timezone, clockFormat)) };
 }
 
 /** A member's page that ended with money Square may have taken and that is not on the bill owed: what to check; null for none. */
 export function appCheckNotice(m) {
   const check = m?.billing?.appCheck ?? null;
-  return check === null ? null : appCheckLine(check, check.amountMinor === null ? null : formatMinor(check.amountMinor, m.currency), dayWords(check.on));
+  return check === null ? null : appCheckLine({ ...check, payerName: check.payerName ?? say('the member') }, check.amountMinor === null ? null : formatMinor(check.amountMinor, m.currency), dayWords(check.on));
 }
 
 // ── A member buying in the app (18k-iii-a) ──
 
 /** A member buying a line in the app for this record now: who, what, and when the page closes; null for none. */
-export function appBuyingNotice(shown, timezone) {
+export function appBuyingNotice(shown, timezone, clockFormat) {
   const open = shown?.appBuying ?? null;
   if (open === null) return null;
   // Charged to the card saved in the app (18k-iv): nothing to close, only Square's answer to wait for.
-  if (open.card != null) return { id: open.id, line: appChargingLine(open.payerName, open.typeName, cardName(open.card)), closable: false };
-  return { id: open.id, line: appBuyingLine(open.payerName, open.typeName, closesAtWords(open.closesAt, timezone)), closable: true };
+  if (open.card != null) return { id: open.id, line: appChargingLine(open.payerName ?? say('the member'), open.typeName, cardName(open.card)), closable: false };
+  return { id: open.id, line: appBuyingLine(open.payerName ?? say('The member'), open.typeName, timeOf(open.closesAt, timezone, clockFormat)), closable: true };
 }
 
 /** Purchases in the app that gave nothing though Square may have taken money: what to check, each with its id. */
 export function appBuyCheckNotices(shown) {
   return (shown?.appBuyChecks ?? []).map((c) => ({
     id: c.id,
-    line: appBuyCheckLine(c, c.amountMinor === null ? null : formatMinor(c.amountMinor, c.currency), dayWords(c.on)),
+    line: appBuyCheckLine({ ...c, payerName: c.payerName ?? say('the member') }, c.amountMinor === null ? null : formatMinor(c.amountMinor, c.currency), dayWords(c.on)),
   }));
 }
 
@@ -920,14 +903,14 @@ export const appPageOpenOn = (m) => (m?.billing?.appPayment ?? null) !== null ||
 export const APP_CLOSE_FEE_WORDS = { ...APP_CLOSE_WORDS, check: APP_PAYMENT_FEE_STAFF_WORDS.check };
 
 /** A member's payment page open on this fee (18k-ii-b): who is paying it, and when it closes if not paid; null for none. */
-export function feeAppPayingNotice(fee, timezone) {
+export function feeAppPayingNotice(fee, timezone, clockFormat) {
   const open = fee?.appPayment ?? null;
-  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName, closesAtWords(open.closesAt, timezone), true) };
+  return open === null ? null : { id: open.id, line: appPayingLine(open.payerName ?? say('The member'), timeOf(open.closesAt, timezone, clockFormat), true) };
 }
 
 /** A member's page for this fee that ended with money Square may have taken and that is not on it: what to check; null for none. */
 export function feeAppCheckNotice(fee, currency) {
   const check = fee?.appCheck ?? null;
-  return check === null ? null : appCheckLine(check, check.amountMinor === null ? null : formatMinor(check.amountMinor, currency), dayWords(check.on), fee.fee);
+  return check === null ? null : appCheckLine({ ...check, payerName: check.payerName ?? say('the member') }, check.amountMinor === null ? null : formatMinor(check.amountMinor, currency), dayWords(check.on), fee.fee);
 }
 export const APP_CLOSE_BUTTON = 'Close payment page';

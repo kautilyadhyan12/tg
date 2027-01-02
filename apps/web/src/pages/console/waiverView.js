@@ -1,4 +1,5 @@
 import { WAIVER_AGREE_LABEL, WAIVER_MAX_CHARS, cleanWaiverText, waiverSaveAsks } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // The words of Settings' Waiver box (ROADMAP 3e-i), worked out from what the server sent
 // (`gymWaiverResponseSchema`) and what is typed. Pure.
@@ -53,17 +54,17 @@ export function waiverAsksLine(data, draft) {
 
 /** What the save did, said beside the button. */
 export function waiverSavedLine(after) {
-  if (after.people === 0) return 'Waiver saved. Members sign it in the app when they join, or at the front desk on your screen.';
+  if (after.people === 0) return say('Waiver saved. Members sign it in the app when they join, or at the front desk on your screen.');
   const toSign = after.people - after.signed;
-  if (toSign === 0) return `Waiver saved. ${after.people === 1 ? 'The 1 member in the app has' : `All ${after.people.toLocaleString('en')} members in the app have`} already signed it.`;
-  return `Waiver saved. ${toSign === 1 ? '1 member' : `${toSign.toLocaleString('en')} members`} in the app ${toSign === 1 ? 'is' : 'are'} now asked to sign it.`;
+  if (toSign === 0) return `Waiver saved. ${after.people === 1 ? say('The 1 member in the app has') : say`All ${after.people.toLocaleString('en')} members in the app have`} already signed it.`;
+  return `Waiver saved. ${toSign === 1 ? say('1 member') : say`${toSign.toLocaleString('en')} members`} in the app ${toSign === 1 ? 'is' : 'are'} now asked to sign it.`;
 }
 
 /** The box that asks before the waiver is stopped: who changes and who does not. */
 export function waiverStopWords() {
   return {
     question: 'Turn off this waiver?',
-    changes: 'Members will not be asked to sign it, including members already in the app.',
+    changes: say('Members will not be asked to sign it, including members already in the app.'),
     kept: 'Signed waivers are kept. You can turn it back on at any time.',
   };
 }
@@ -110,15 +111,29 @@ export function signedInApp(entry) {
   return (entry?.members ?? []).some((member) => member.waiverSigned != null && member.sharedEmail !== true);
 }
 
+/** Where the waiver can be signed besides the front desk: in the app now, or once they join it. Nowhere else on an
+ *  email a family shares, which signs no record in the app (`signed.ts`). */
+export function waiverInApp(entry) {
+  const members = entry?.members ?? [];
+  if (members.length === 0) return 'after_joining';
+  return members.some((member) => member.sharedEmail !== true) ? 'now' : 'no';
+}
+
+/** Said beside Sign waiver and Sign agreement (33e). Null where only the front desk will do: the page says no more. */
+export function whereToSignLine(inApp) {
+  if (inApp === 'now') return 'They can sign it here, or in the app.';
+  if (inApp === 'after_joining') return 'They can sign it here, or in the app when they join.';
+  return null;
+}
+
 /** The Waiver card's label and sentence for a record signed at the desk, or not signed. */
 export function deskWaiverParts(entry, when) {
   const desk = entry?.waiverDesk ?? null;
   const name = entry?.fullName === '' || entry?.fullName == null ? 'This person' : entry.fullName;
   if (desk === null) {
-    // Somebody on an email a family shares signs no record in the app (`signed.ts`).
-    const inApp = (entry?.members ?? []).some((member) => member.sharedEmail !== true);
-    if (!inApp && (entry?.members ?? []).length > 0) return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk.` };
-    return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk, or in the app${inApp ? '' : ' when they join'}.` };
+    const inApp = waiverInApp(entry);
+    if (inApp === 'no') return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk.` };
+    return { tone: 'warn', label: 'Waiver not signed', rest: `${name} can sign it here at the desk, or in the app${inApp === 'now' ? '' : ' when they join'}.` };
   }
   const day = when(desk.at);
   const on = day === '' ? '' : ` on ${day}`;
@@ -156,5 +171,5 @@ export function deskBoxWords(personName, signer, minor) {
 
 /** What the card says once the box has signed. */
 export function deskSignedLine(personName) {
-  return `Signed. ${personName === '' ? 'The' : `${personName}'s`} waiver is kept with ${personName === '' ? 'this' : 'their'} record.`;
+  return `Signed. ${personName === '' ? 'The' : `${personName}'s`} waiver is kept on ${personName === '' ? 'this' : 'their'} page.`;
 }

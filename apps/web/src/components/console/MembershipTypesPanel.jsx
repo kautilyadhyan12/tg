@@ -1,5 +1,22 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { MEMBERSHIP_DESCRIPTION_MAX, MEMBERSHIP_NAME_MAX, aCoach, formatMinor, pcmToTaxRateText, orgWords } from '@app/shared';
+import {
+  MEMBERSHIP_BOOKINGS_LIMIT_MAX,
+  MEMBERSHIP_CONTRACT_PERIODS_MAX,
+  MEMBERSHIP_COOLING_OFF_DAYS_MAX,
+  MEMBERSHIP_DESCRIPTION_MAX,
+  MEMBERSHIP_NAME_MAX,
+  MEMBERSHIP_NOTICE_DAYS_MAX,
+  MEMBERSHIP_PACK_CLASSES_MAX,
+  MEMBERSHIP_PACK_DAYS_MAX,
+  MEMBERSHIP_PT_LIMIT_MAX,
+  MEMBERSHIP_TERM_COUNT_MAX,
+  aCoach,
+  formatMinor,
+  pcmToTaxRateText,
+  orgWords,
+  currencySymbol,
+  currencyWords,
+} from '@app/shared';
 import { Loader2, Plus } from 'lucide-react';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
@@ -53,9 +70,18 @@ import {
   typeSummary,
 } from '../../pages/console/membershipTypesView';
 import { MEMBER_LIST_MAX_STATUS_CHARS } from '@app/shared';
-import { formWordsFor, notSetUp, typeTies, withSetUpCount } from '../../pages/console/membershipWordsView';
+import { formWordsFor, neverSetUp, notSetUp, typeTies, withSetUpCount } from '../../pages/console/membershipWordsView';
+import ChoiceCards from './ChoiceCards';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import { intoView } from './intoView';
 import { StepsPage } from './ConsoleBoxes';
+import CountInput from './CountInput';
+import LineSearch from './LineSearch';
+import OpenLine from './OpenLine';
+import { SEARCH_PAST, lineMatches } from './lineMatches';
+import { useOpenLines } from './useOpenLines';
+import PickList from './PickList';
+import TickLine from './TickLine';
 import BillSettingsCard from './BillSettingsCard';
 import MembershipDiscounts from '../../pages/console/MembershipDiscounts';
 import { NewRateInline } from '../../pages/console/TaxRates';
@@ -71,6 +97,7 @@ import {
   reminderLines,
   renewalReminderBox,
 } from '../../pages/console/renewalReminderView';
+import { say } from '../../utils/ownWords';
 
 // THE MEMBERSHIPS PAGE (spec Part 3 §13.1; ROADMAP 17a-i, a page of its own since 23c-i),
 // on `memberships.manage` as the server gates the changes. What the gym sells: a name, a
@@ -88,7 +115,7 @@ import {
 // changed, and a list's name being set up, open their form where they are. Who gets a type
 // is asked in a box in the middle (`GiveBox`).
 
-const TICK = { accentColor: 'var(--accent)' };
+
 const BAD = { color: 'var(--bad)' };
 const LINE = { borderTop: '1px solid var(--line)' };
 
@@ -101,12 +128,20 @@ function Problem({ text }) {
   );
 }
 
-function Field({ id, label, children, problem }) {
+/** A box under its name. With no `id` the name is only read by the eye: a list, chips and a counted number say their own,
+ *  and a label over a row of chips would press the first of them. */
+function Field({ id = null, label, children, problem }) {
   return (
     <div className="c-field">
-      <label htmlFor={id} className="c-label">
-        {label}
-      </label>
+      {id === null ? (
+        <span className="c-label" aria-hidden="true">
+          {label}
+        </span>
+      ) : (
+        <label htmlFor={id} className="c-label">
+          {label}
+        </label>
+      )}
       {children}
       <Problem text={problem} />
     </div>
@@ -120,12 +155,12 @@ function typeFormTitle(editing, forWord) {
 function typeFormHint(editing, forWord) {
   if (forWord?.hint) return forWord.hint;
   return editing
-    ? 'Make it your own: give it your name and price, then say how it is paid and what it includes.'
-    : 'Give it your name and price, then say how it is paid and what it includes.';
+    ? 'Change its name, its price and what it includes.'
+    : 'Give it a name and a price, then say how it is paid and what it includes.';
 }
 const formKey = (draft) => JSON.stringify({ ...draft, raiseOffer: null });
 
-/** One group of the reminder's box: a few names, then See all. */
+/** One group of the reminder's box: a few names, then View all. */
 function ReminderGroup({ group }) {
   const [all, setAll] = useState(false);
   const shown = all ? group.people : group.people.slice(0, REMINDER_FEW);
@@ -140,7 +175,7 @@ function ReminderGroup({ group }) {
       </ul>
       {more > 0 ? (
         <button type="button" className="c-btn c-btn-link c-s14 self-start" onClick={() => setAll(true)}>
-          {`and ${String(more)} more · See all`}
+          {`and ${String(more)} more · View all`}
         </button>
       ) : null}
     </div>
@@ -149,7 +184,7 @@ function ReminderGroup({ group }) {
 
 /** One of a line's reminders (18v-iv): how many days before, and on a line already on the list, who it would email
  *  before anything is saved. `when`: before every renewal, or before the minimum term ends. */
-function ReminderField({ gymId, draft, set, problem, id, when }) {
+function ReminderField({ gymId, draft, set, problem, when }) {
   const field = when === 'term_end' ? 'termReminderDays' : 'renewalReminderDays';
   const words = REMINDER_WORDS[when];
   const days = draft[field] ?? '';
@@ -177,26 +212,12 @@ function ReminderField({ gymId, draft, set, problem, id, when }) {
   const previewFailed = current && answer.failed;
   const box = renewalReminderBox(current ? answer.data : null, when);
   return (
-    <Field id={id(`reminder-${when}`)} label={words.label} problem={problem}>
-      <select
-        id={id(`reminder-${when}`)}
-        aria-invalid={problem ? 'true' : undefined}
-        value={days}
-        onChange={(event) => set({ [field]: event.target.value })}
-        className="c-input"
-        style={{ maxWidth: 280 }}
-      >
-        {dayOptions.some((o) => o.value === days) ? null : <option value={days}>Choose</option>}
-        {dayOptions.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+    <Field label={words.label} problem={problem}>
+      <PickList label={words.label} options={dayOptions} value={days} onChange={(value) => set({ [field]: value })} invalid={Boolean(problem)} width={280} />
       <p className="c-s14 c-t3 m-0">{words.hint}</p>
       {previewFailed ? <p className="c-s14 c-t2 m-0">{"We couldn't load who gets the reminder. You can still save."}</p> : null}
       {box !== null ? (
-        <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--raise)', border: '1px solid var(--raise-line)' }} data-testid={`reminder-box-${when}`}>
+        <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--inner)' }} data-testid={`reminder-box-${when}`}>
           <span className="c-s14 c-w6 c-t1">{box.heading}</span>
           {box.empty !== null ? <span className="c-s14 c-t2">{box.empty}</span> : null}
           {box.groups.map((group) => (
@@ -208,7 +229,7 @@ function ReminderField({ gymId, draft, set, problem, id, when }) {
   );
 }
 
-/** One group of the raise's box: a few names, then See all; those who pay the new price each with a tick. */
+/** One group of the raise's box: a few names, then View all; those who pay the new price each with a tick. */
 function RaiseGroup({ group, busy, onTick }) {
   const [all, setAll] = useState(false);
   const shown = all ? group.people : group.people.slice(0, RAISE_FEW);
@@ -217,20 +238,12 @@ function RaiseGroup({ group, busy, onTick }) {
     <div className="flex flex-col gap-1" data-testid={`raise-${group.key}`}>
       <span className="c-s14 c-w6 c-t1">{group.title}</span>
       {group.key === 'goes_up' ? (
-        <ul className="m-0 p-0 list-none flex flex-col">
+        <ul className="m-0 p-0 list-none flex flex-col gap-2">
           {shown.map((p) => (
             <li key={p.membershipId}>
-              <label className="flex items-start gap-3 min-h-11 py-1.5 c-s14 c-t2">
-                <input
-                  type="checkbox"
-                  className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                  style={TICK}
-                  checked={p.ticked === true}
-                  disabled={busy}
-                  onChange={(event) => onTick(p.membershipId, event.target.checked)}
-                />
-                <span>{p.line}</span>
-              </label>
+              <TickLine checked={p.ticked === true} disabled={busy} onChange={(on) => onTick(p.membershipId, on)}>
+                {p.line}
+              </TickLine>
             </li>
           ))}
         </ul>
@@ -243,7 +256,7 @@ function RaiseGroup({ group, busy, onTick }) {
       )}
       {more > 0 ? (
         <button type="button" className="c-btn c-btn-link c-s14 self-start" onClick={() => setAll(true)}>
-          {`and ${String(more)} more · See all`}
+          {`and ${String(more)} more · View all`}
         </button>
       ) : null}
     </div>
@@ -253,7 +266,7 @@ function RaiseGroup({ group, busy, onTick }) {
 /** Members already on a line whose price goes up (18w): they keep their price, or pay the new one from their first
  *  payment after the notice. The box names who pays it, each ticked, and who won't with the reason. Asked only where
  *  somebody holds the line; nothing is saved before Save. */
-function RaiseField({ gymId, draft, setDraft, currency, problem, id, busy }) {
+function RaiseField({ gymId, draft, setDraft, currency, problem, busy }) {
   const ask = raiseAsk(draft, currency);
   const key = ask === null ? null : ask.key;
   useEffect(() => {
@@ -280,7 +293,7 @@ function RaiseField({ gymId, draft, setDraft, currency, problem, id, busy }) {
   const box = raiseBox(draft, currency);
   if (ask === null || box === null) return null;
   if (box.failed) {
-    return <p className="c-s14 c-t2 m-0">{"We couldn't load who is on it, so the members already on it keep their price. You can still save."}</p>;
+    return <p className="c-s14 c-t2 m-0">{say("We couldn't load who is on it, so the members already on it keep their price. You can still save.")}</p>;
   }
   // Once answered, the question stays while a new notice's list loads.
   if (!raiseAsked(draft, currency) && !(box.loading && draft.raiseChoice !== '')) return null;
@@ -289,61 +302,25 @@ function RaiseField({ gymId, draft, setDraft, currency, problem, id, busy }) {
   const tick = (membershipId, on) =>
     setDraft((d) => ({ ...d, raiseUnticked: on ? d.raiseUnticked.filter((x) => x !== membershipId) : [...d.raiseUnticked, membershipId] }));
   const choices = [
-    { value: 'keep', label: `Keep their price`, hint: `They go on paying ${was}. Only members who join from now on pay the new price.` },
-    { value: 'raise', label: 'Move them to the new price', hint: 'From each one\'s first payment after the notice, never inside a minimum term. Whoever pays is emailed first.' },
+    { value: 'keep', title: `Keep their price`, line: say`They go on paying ${was}. Only members who join from now on pay the new price.` },
+    { value: 'raise', title: 'Move them to the new price', line: 'From each one\'s first payment after the notice, never inside a minimum term. Whoever pays is emailed first.' },
   ];
   return (
-    <fieldset className="c-field m-0 p-0" style={{ border: 0 }} data-testid="raise-field">
-      <legend className="c-label">Members already on it</legend>
-      <div role="radiogroup" aria-label="Members already on it" className="flex flex-col gap-2">
-        {choices.map((c, i) => {
-          const picked = draft.raiseChoice === c.value;
-          return (
-            <label
-              key={c.value}
-              className="flex items-start gap-3 rounded-[10px] px-3 py-2.5 min-h-11"
-              style={{ background: picked ? 'var(--soft)' : 'transparent', border: `1px solid ${picked ? 'var(--accent)' : 'var(--ctl-line)'}` }}
-            >
-              <input
-                type="radio"
-                name={id('raise')}
-                className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                style={TICK}
-                value={c.value}
-                checked={picked}
-                aria-invalid={problem && i === 0 ? 'true' : undefined}
-                onChange={() => pick(c.value)}
-              />
-              <span className="flex flex-col">
-                <span className="c-s15 c-w6 c-t1">{c.label}</span>
-                <span className="c-s14 c-t2">{c.hint}</span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
+    <div className="c-field" data-testid="raise-field">
+      <span className="c-label" aria-hidden="true">
+        {say('Members already on it')}
+      </span>
+      <ChoiceCards stack label={say('Members already on it')} choices={choices} value={draft.raiseChoice} onChange={pick} invalid={Boolean(problem)} />
       {draft.raiseChoice === 'raise' ? (
         <>
-          <Field id={id('raise-notice')} label="Email them">
-            <select
-              id={id('raise-notice')}
-              value={draft.raiseNotice}
-              onChange={(event) => setDraft((d) => ({ ...d, raiseNotice: event.target.value }))}
-              className="c-input"
-              style={{ maxWidth: 280 }}
-            >
-              {RAISE_NOTICE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+          <Field label="Email them">
+            <PickList label="Email them" options={RAISE_NOTICE_OPTIONS} value={draft.raiseNotice} onChange={(raiseNotice) => setDraft((d) => ({ ...d, raiseNotice }))} width={280} />
             <p className="c-s14 c-t3 m-0">Before each one&apos;s first payment at the new price, with both prices, the day and how to cancel.</p>
           </Field>
           {box.loading ? (
             <p className="c-s14 c-t2 m-0">Loading who is on it…</p>
           ) : (
-            <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--raise)', border: '1px solid var(--raise-line)' }} data-testid="raise-box">
+            <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--inner)' }} data-testid="raise-box">
               <span className="c-s14 c-w6 c-t1">Who pays the new price</span>
               {box.groups.map((group) => (
                 <RaiseGroup key={group.key} group={group} busy={busy} onTick={tick} />
@@ -353,7 +330,7 @@ function RaiseField({ gymId, draft, setDraft, currency, problem, id, busy }) {
         </>
       ) : null}
       <Problem text={problem} />
-    </fieldset>
+    </div>
   );
 }
 
@@ -364,21 +341,9 @@ function SellInAppField({ draft, set, problem, busy, sell }) {
   const blocked = draft.soldInApp !== true && sell.state !== null && sell.state !== 'ready';
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
-        <input
-          type="checkbox"
-          className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-          style={TICK}
-          checked={draft.soldInApp === true}
-          disabled={busy || blocked}
-          aria-invalid={problem ? 'true' : undefined}
-          onChange={(event) => set({ soldInApp: event.target.checked })}
-        />
-        <span className="flex flex-col gap-0.5">
-          <span>Sell in the app</span>
-          <span className="c-s14 c-t2">{hint.text}</span>
-        </span>
-      </label>
+      <TickLine checked={draft.soldInApp === true} disabled={busy || blocked} invalid={Boolean(problem)} onChange={(soldInApp) => set({ soldInApp })} note={hint.text}>
+        Sell in the app
+      </TickLine>
       {hint.button !== null ? (
         <PlaceLink to={sell.paymentsTo} guard>
           {hint.button}
@@ -432,7 +397,8 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
     const box = formRef.current?.querySelector('[aria-invalid="true"]');
     if (!box) return;
     if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'center' });
-    box.focus({ preventScroll: true });
+    // Chips and cards are marked as one: the keys go to the first of them.
+    (box.getAttribute('role') === 'radiogroup' ? box.querySelector('input:not(:disabled)') : box)?.focus({ preventScroll: true });
   }, [refused]);
 
   return (
@@ -451,7 +417,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
         summaryTitle={editing ? "You're changing" : "You're adding"}
         summary={summary.lines.map((line) => ({ label: line.label, value: Array.isArray(line.value) ? line.value.map((text) => <span key={text} className="block">{text}</span>) : line.value }))}
         parts={[
-          { key: 'name', title: 'Name it', children: (<>
+          { key: 'name', title: 'Name and description', children: (<>
       <Field id={id('name')} label="Name" problem={problems?.name}>
         <input
           id={id('name')}
@@ -477,36 +443,15 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
       </Field>
           </>) },
           { key: 'paid', title: 'How is it paid?', children: (
-        <div role="radiogroup" aria-label="How is it paid?" className="flex flex-col gap-2">
-          {KIND_CHOICES.map((k) => {
-            const picked = choice === k.value;
-            return (
-              <label
-                key={k.value}
-                className="flex items-start gap-3 rounded-[10px] px-3 py-2.5 min-h-11"
-                style={{
-                  background: picked ? 'var(--soft)' : 'transparent',
-                  border: `1px solid ${picked ? 'var(--accent)' : 'var(--ctl-line)'}`,
-                  opacity: editing && !picked ? 0.5 : 1,
-                }}
-              >
-                <input
-                  type="radio"
-                  name={id('kind')}
-                  className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                  style={TICK}
-                  value={k.value}
-                  checked={picked}
-                  disabled={editing}
-                  onChange={() => setDraft((d) => withChoice(d, k.value))}
-                />
-                <span className="flex flex-col">
-                  <span className="c-s15 c-w6 c-t1">{k.label}</span>
-                  <span className="c-s14 c-t2">{k.hint}</span>
-                </span>
-              </label>
-            );
-          })}
+        <div className="flex flex-col gap-2">
+          <ChoiceCards
+            stack
+            label="How is it paid?"
+            choices={KIND_CHOICES.map((k) => ({ value: k.value, title: k.label, line: k.hint }))}
+            value={choice}
+            onChange={(value) => setDraft((d) => withChoice(d, value))}
+            disabled={editing}
+          />
           {/* Said while adding too, when there is still a choice to make (Kd's click-through). */}
           <p className="c-s14 c-t2 m-0">
             {editing
@@ -517,7 +462,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
           ) },
           { key: 'price', title: 'Price and payment', children: (<>
 
-        <Field id={id('price')} label={`Price (${currency})`} problem={problems?.price}>
+        <Field id={id('price')} label={`Price (${currencySymbol(currency)})`} problem={problems?.price}>
           <input
             id={id('price')}
             aria-invalid={problems?.price ? 'true' : undefined}
@@ -530,10 +475,10 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
           />
         </Field>
 
-        {editing ? <RaiseField gymId={gymId} draft={draft} setDraft={setDraft} currency={currency} problem={problems?.raise} id={id} busy={busy} /> : null}
+        {editing ? <RaiseField gymId={gymId} draft={draft} setDraft={setDraft} currency={currency} problem={problems?.raise} busy={busy} /> : null}
 
         {usesJoiningFee(choice) ? (
-          <Field id={id('joining-fee')} label={`Joining fee (${currency})`} problem={problems?.joiningFee}>
+          <Field id={id('joining-fee')} label={`Joining fee (${currencySymbol(currency)})`} problem={problems?.joiningFee}>
             <input
               id={id('joining-fee')}
               aria-invalid={problems?.joiningFee ? 'true' : undefined}
@@ -552,17 +497,16 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
           <legend className="c-label">Tax</legend>
           {taxRates.length > 0 ? <p className="c-s14 c-t3 m-0">Tick each tax charged on this membership. Leave all unticked for no tax.</p> : null}
           {taxRates.map((rate) => (
-            <label key={rate.id} className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-              <input type="checkbox" checked={draft.taxRateIds.includes(rate.id)} aria-invalid={problems?.tax ? 'true' : undefined} disabled={busy} onChange={(e) => tickRate(rate.id, e.target.checked)} />
+            <TickLine key={rate.id} checked={draft.taxRateIds.includes(rate.id)} invalid={Boolean(problems?.tax)} disabled={busy} onChange={(on) => tickRate(rate.id, on)}>
               {`${rate.name} ${pcmToTaxRateText(rate.pcm)}%`}
-            </label>
+            </TickLine>
           ))}
           {tickedRates.length > 1 && !problems?.tax ? <p className="c-s14 c-t2 m-0">{`Together: ${togetherText(tickedRates)}`}</p> : null}
           {problems?.tax ? <p className="c-s14 m-0" style={BAD}>{problems.tax}</p> : null}
           {addingRate ? null : (
             <p className="c-s14 c-t3 m-0 flex flex-wrap items-center gap-2">
-              {[taxRates.length === 0 ? 'You have no taxes yet.' : null, editing ? 'Members who already hold it keep the taxes they were sold with.' : null].filter((line) => line !== null).join(' ') || null}
-              <button type="button" className="c-btn-link c-s14 c-w6" style={{ minHeight: 44 }} disabled={busy} onClick={() => setAddingRate(true)}>
+              {[taxRates.length === 0 ? 'You have no taxes yet.' : null, editing ? say('Members who already hold it keep the taxes they were sold with.') : null].filter((line) => line !== null).join(' ') || null}
+              <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={busy} onClick={() => setAddingRate(true)}>
                 Add a tax
               </button>
             </p>
@@ -583,66 +527,67 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
         ) : null}
 
         {hasTerm ? (
-          <Field
-            id={id('term-count')}
-            label={choice === 'recurring' ? 'Charged every' : 'How long it lasts'}
-            problem={problems?.termCount}
-          >
-            <div className="flex gap-2" style={{ maxWidth: 360 }}>
-              <input
-                id={id('term-count')}
-                aria-invalid={problems?.termCount ? 'true' : undefined}
+          <Field label={choice === 'recurring' ? 'Charged every' : 'How long it lasts'} problem={problems?.termCount}>
+            <div className="flex flex-wrap items-center gap-2">
+              <CountInput
+                label={choice === 'recurring' ? 'Charged every' : 'How long it lasts'}
+                min={1}
+                max={MEMBERSHIP_TERM_COUNT_MAX}
                 value={draft.termCount}
-                inputMode="numeric"
-                onChange={text('termCount')}
-                className="c-input"
-                style={{ width: 104, flexShrink: 0 }}
+                invalid={Boolean(problems?.termCount)}
+                onChange={(termCount) => set({ termCount })}
               />
-              <select
-                aria-label={choice === 'recurring' ? 'Charged every: weeks, months or years' : 'How long it lasts: days, weeks, months or years'}
+              <PickList
+                chips={false}
+                label={choice === 'recurring' ? 'Charged every: weeks, months or years' : 'How long it lasts: days, weeks, months or years'}
+                options={termUnitOptions(choice)}
                 value={draft.termUnit}
-                onChange={text('termUnit')}
-                className="c-input"
-              >
-                {termUnitOptions(choice).map((u) => (
-                  <option key={u.value} value={u.value}>
-                    {u.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(termUnit) => set({ termUnit })}
+                width={180}
+              />
             </div>
           </Field>
         ) : null}
 
         {choice === 'recurring' ? (
-          <Field id={id('contract')} label="Minimum term" problem={problems?.contractPeriods}>
-            <select id={id('contract')} value={draft.contract} onChange={text('contract')} className="c-input" style={{ maxWidth: 280 }}>
-              <option value="none">No minimum term</option>
-              <option value="fixed">A minimum term</option>
-            </select>
+          <Field label="Minimum term" problem={problems?.contractPeriods}>
+            <PickList
+              label="Minimum term"
+              options={[
+                { value: 'none', label: 'No minimum term' },
+                { value: 'fixed', label: 'A minimum term' },
+              ]}
+              value={draft.contract}
+              onChange={(contract) => set({ contract })}
+            />
             {draft.contract === 'fixed' ? (
-              <div className="flex flex-wrap items-center gap-2" style={{ maxWidth: 520 }}>
-                <input
-                  id={id('contract-periods')}
-                  aria-label="How many payments the minimum term runs for"
-                  aria-invalid={problems?.contractPeriods ? 'true' : undefined}
+              <div className="flex flex-wrap items-center gap-2">
+                <CountInput
+                  label="How many payments the minimum term runs for"
+                  min={1}
+                  max={MEMBERSHIP_CONTRACT_PERIODS_MAX}
                   value={draft.contractPeriods}
-                  inputMode="numeric"
-                  onChange={text('contractPeriods')}
-                  className="c-input"
-                  style={{ width: 104, flexShrink: 0 }}
+                  invalid={Boolean(problems?.contractPeriods)}
+                  onChange={(contractPeriods) => set({ contractPeriods })}
                 />
                 <span className="c-s15 c-t1">payments, then</span>
-                <select aria-label="After the minimum term" value={draft.contractThen} onChange={text('contractThen')} className="c-input" style={{ maxWidth: 280 }}>
-                  <option value="renews">it renews until they cancel</option>
-                  <option value="ends">it ends</option>
-                </select>
+                <PickList
+                  chips={false}
+                  label="After the minimum term"
+                  options={[
+                    { value: 'renews', label: 'it renews until they cancel' },
+                    { value: 'ends', label: 'it ends' },
+                  ]}
+                  value={draft.contractThen}
+                  onChange={(contractThen) => set({ contractThen })}
+                  width={280}
+                />
               </div>
             ) : null}
             <p className="c-s14 c-t3 m-0">
               {[
-                draft.contract === 'fixed' ? contractHint(draft) : 'Members can cancel at any time.',
-                editing ? 'Members who already hold it keep the minimum term they joined on.' : null,
+                draft.contract === 'fixed' ? contractHint(draft) : say('Members can cancel at any time.'),
+                editing ? say('Members who already hold it keep the minimum term they joined on.') : null,
               ]
                 .filter((line) => line !== null)
                 .join(' ')}
@@ -651,7 +596,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
         ) : null}
 
         {choice === 'recurring' && draft.contract === 'fixed' ? (
-          <Field id={id('leave-fee')} label={`Early cancellation fee (${currency})`} problem={problems?.leaveFee}>
+          <Field id={id('leave-fee')} label={`Early cancellation fee (${currencySymbol(currency)})`} problem={problems?.leaveFee}>
             <input
               id={id('leave-fee')}
               aria-invalid={problems?.leaveFee ? 'true' : undefined}
@@ -664,8 +609,8 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
             />
             <p className="c-s14 c-t3 m-0">
               {[
-                'Added once to the bills of a member you cancel early, inside the minimum term. Members you release for a reason, such as moving away, pay none. Leave it empty for none.',
-                editing ? 'Members who already hold it keep the fee they joined on.' : null,
+                say('Added once to the bills of a member you cancel early, inside the minimum term. Members you release for a reason, such as moving away, pay none. Leave it empty for none.'),
+                editing ? say('Members who already hold it keep the fee they joined on.') : null,
               ]
                 .filter((line) => line !== null)
                 .join(' ')}
@@ -674,117 +619,101 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
         ) : null}
 
         {choice === 'recurring' ? (
-          <Field id={id('notice')} label="Notice to cancel" problem={problems?.noticeDays}>
-            <div className="flex flex-wrap items-center gap-2" style={{ maxWidth: 520 }}>
-              <input
-                id={id('notice')}
-                aria-invalid={problems?.noticeDays ? 'true' : undefined}
+          <Field label="Notice to cancel" problem={problems?.noticeDays}>
+            <div className="flex flex-wrap items-center gap-2">
+              <CountInput
+                label="Notice to cancel"
+                min={1}
+                max={MEMBERSHIP_NOTICE_DAYS_MAX}
                 value={draft.noticeDays}
-                inputMode="numeric"
-                onChange={text('noticeDays')}
-                className="c-input"
-                style={{ width: 104, flexShrink: 0 }}
+                invalid={Boolean(problems?.noticeDays)}
+                onChange={(noticeDays) => set({ noticeDays })}
               />
               <span className="c-s15 c-t1">days</span>
             </div>
             <p className="c-s14 c-t3 m-0">
-              {[noticeHint(draft), editing ? 'Members who already hold it keep the notice they joined on.' : null]
+              {[noticeHint(draft), editing ? say('Members who already hold it keep the notice they joined on.') : null]
                 .filter((line) => line !== null)
                 .join(' ')}
             </p>
           </Field>
         ) : null}
 
-        <Field id={id('cooling-off')} label="Cooling-off period" problem={problems?.coolingOffDays}>
-          <div className="flex flex-wrap items-center gap-2" style={{ maxWidth: 520 }}>
-            <input
-              id={id('cooling-off')}
-              aria-invalid={problems?.coolingOffDays ? 'true' : undefined}
+        <Field label="Cooling-off period" problem={problems?.coolingOffDays}>
+          <div className="flex flex-wrap items-center gap-2">
+            <CountInput
+              label="Cooling-off period"
+              min={1}
+              max={MEMBERSHIP_COOLING_OFF_DAYS_MAX}
               value={draft.coolingOffDays}
-              inputMode="numeric"
-              onChange={text('coolingOffDays')}
-              className="c-input"
-              style={{ width: 104, flexShrink: 0 }}
+              invalid={Boolean(problems?.coolingOffDays)}
+              onChange={(coolingOffDays) => set({ coolingOffDays })}
             />
             <span className="c-s15 c-t1">days</span>
           </div>
           <p className="c-s14 c-t3 m-0">
-            {[coolingOffHint(draft), editing ? 'Members who already hold it keep the cooling-off period they joined on.' : null]
+            {[coolingOffHint(draft), editing ? say('Members who already hold it keep the cooling-off period they joined on.') : null]
               .filter((line) => line !== null)
               .join(' ')}
           </p>
         </Field>
 
-        {choice === 'recurring' ? <ReminderField gymId={gymId} draft={draft} set={set} problem={problems?.renewalReminderDays} id={id} when="every_renewal" /> : null}
-        {choice === 'recurring' && draft.contract === 'fixed' ? <ReminderField gymId={gymId} draft={draft} set={set} problem={problems?.termReminderDays} id={id} when="term_end" /> : null}
+        {choice === 'recurring' ? <ReminderField gymId={gymId} draft={draft} set={set} problem={problems?.renewalReminderDays} when="every_renewal" /> : null}
+        {choice === 'recurring' && draft.contract === 'fixed' ? <ReminderField gymId={gymId} draft={draft} set={set} problem={problems?.termReminderDays} when="term_end" /> : null}
 
         {choice === 'pack' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" style={{ maxWidth: 480 }}>
-            <Field id={id('pack-classes')} label="Classes in the pack" problem={problems?.packClasses}>
-              <input id={id('pack-classes')} aria-invalid={problems?.packClasses ? 'true' : undefined} value={draft.packClasses} inputMode="numeric" onChange={text('packClasses')} className="c-input" />
+            <Field label="Classes in the pack" problem={problems?.packClasses}>
+              <CountInput label="Classes in the pack" min={1} max={MEMBERSHIP_PACK_CLASSES_MAX} value={draft.packClasses} invalid={Boolean(problems?.packClasses)} onChange={(packClasses) => set({ packClasses })} />
             </Field>
-            <Field id={id('pack-days')} label="Days to use them in" problem={problems?.packDays}>
-              <input id={id('pack-days')} aria-invalid={problems?.packDays ? 'true' : undefined} value={draft.packDays} inputMode="numeric" onChange={text('packDays')} className="c-input" />
+            <Field label="Days to use them in" problem={problems?.packDays}>
+              <CountInput label="Days to use them in" min={1} max={MEMBERSHIP_PACK_DAYS_MAX} value={draft.packDays} invalid={Boolean(problems?.packDays)} onChange={(packDays) => set({ packDays })} />
             </Field>
           </div>
         ) : null}
           </>) },
           ...(hasTerm || picksClasses || choice === 'pack' ? [{ key: 'includes', title: 'What it includes', children: (<>
           {hasTerm ? (
-            <Field id={id('access')} label="Classes">
-              <select id={id('access')} value={draft.access} onChange={text('access')} className="c-input">
-                {accessChoices(orgType).map((a) => (
-                  <option key={a.value} value={a.value}>
-                    {a.label}
-                  </option>
-                ))}
-              </select>
+            <Field label="Classes">
+              <PickList label="Classes" options={accessChoices(orgType)} value={draft.access} onChange={(access) => set({ access })} />
             </Field>
           ) : null}
 
           {hasTerm && draft.access === 'limited' ? (
-            <Field id={id('limit')} label="How many classes" problem={problems?.bookingsLimit}>
-              <div className="flex gap-2" style={{ maxWidth: 360 }}>
-                <input
-                  id={id('limit')}
-                  aria-invalid={problems?.bookingsLimit ? 'true' : undefined}
+            <Field label="How many classes" problem={problems?.bookingsLimit}>
+              <div className="flex flex-wrap items-center gap-2">
+                <CountInput
+                  label="How many classes"
+                  min={1}
+                  max={MEMBERSHIP_BOOKINGS_LIMIT_MAX}
                   value={draft.bookingsLimit}
-                  inputMode="numeric"
-                  onChange={text('bookingsLimit')}
-                  className="c-input"
-                  style={{ width: 104, flexShrink: 0 }}
+                  invalid={Boolean(problems?.bookingsLimit)}
+                  onChange={(bookingsLimit) => set({ bookingsLimit })}
                 />
-                <select aria-label="How many classes: a week or a month" value={draft.bookingsPeriod} onChange={text('bookingsPeriod')} className="c-input">
-                  {LIMIT_PERIOD_CHOICES.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+                <PickList chips={false} label="How many classes: a week or a month" options={LIMIT_PERIOD_CHOICES} value={draft.bookingsPeriod} onChange={(bookingsPeriod) => set({ bookingsPeriod })} width={180} />
               </div>
             </Field>
           ) : null}
 
           {picksClasses ? (
-            <Field id={id('scope')} label="Which classes" problem={problems?.classes}>
-              <select id={id('scope')} aria-invalid={problems?.classes ? 'true' : undefined} value={draft.classScope} onChange={text('classScope')} className="c-input">
-                <option value="all">Every class</option>
-                <option value="some">Only the classes I tick</option>
-                {choice === 'pack' ? <option value="none">No classes: personal training only</option> : null}
-              </select>
+            <Field label="Which classes" problem={problems?.classes}>
+              <PickList
+                label="Which classes"
+                options={[
+                  { value: 'all', label: 'Every class' },
+                  { value: 'some', label: 'Only the classes I tick' },
+                  ...(choice === 'pack' ? [{ value: 'none', label: 'No classes: personal training only' }] : []),
+                ]}
+                value={draft.classScope}
+                onChange={(classScope) => set({ classScope })}
+                invalid={Boolean(problems?.classes)}
+              />
               {draft.classScope === 'some' ? (
-                <div className="flex flex-col mt-1">
+                <div className="flex flex-col gap-2 mt-1">
                   {options.map((option) => (
-                    <label key={option.id} className="flex items-center gap-3 min-h-11 c-s15 c-t1">
-                      <input
-                        type="checkbox"
-                        className="w-[18px] h-[18px] flex-shrink-0"
-                        style={TICK}
-                        checked={draft.classIds.includes(option.id)}
-                        onChange={() => toggleClass(option.id)}
-                      />
+                    <TickLine key={option.id} checked={draft.classIds.includes(option.id)} onChange={() => toggleClass(option.id)}>
                       {option.name}
-                    </label>
+                    </TickLine>
                   ))}
                 </div>
               ) : null}
@@ -792,57 +721,27 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
           ) : null}
 
           {choice !== 'day_pass' ? (
-            <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
-              <input
-                type="checkbox"
-                className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                style={TICK}
-                checked={draftIncludesPt(draft)}
-                disabled={packForPtOnly(draft)}
-                onChange={(event) => set({ includesPt: event.target.checked })}
-              />
-              <span className="flex flex-col gap-0.5">
-                <span>Includes personal training</span>
-                <span className="c-s14 c-t2">
-                  {choice === 'pack'
-                    ? `Each session booked with ${aCoach(orgType)} uses one from the pack.`
-                    : `Sessions with ${aCoach(orgType)} can be booked on this membership.`}
-                </span>
-              </span>
-            </label>
+            <TickLine
+              checked={draftIncludesPt(draft)}
+              disabled={packForPtOnly(draft)}
+              onChange={(includesPt) => set({ includesPt })}
+              note={choice === 'pack' ? `Each session booked with ${aCoach(orgType)} uses one from the pack.` : `Sessions with ${aCoach(orgType)} can be booked on this membership.`}
+            >
+              Includes personal training
+            </TickLine>
           ) : null}
 
           {canLimitPt(draft) ? (
-            <Field id={id('pt-access')} label="Personal training sessions">
-              <select id={id('pt-access')} value={draft.ptAccess} onChange={text('ptAccess')} className="c-input">
-                {PT_LIMIT_CHOICES.map((a) => (
-                  <option key={a.value} value={a.value}>
-                    {a.label}
-                  </option>
-                ))}
-              </select>
+            <Field label="Personal training sessions">
+              <PickList label="Personal training sessions" options={PT_LIMIT_CHOICES} value={draft.ptAccess} onChange={(ptAccess) => set({ ptAccess })} />
             </Field>
           ) : null}
 
           {draftLimitsPt(draft) ? (
-            <Field id={id('pt-limit')} label="How many sessions" problem={problems?.ptLimit}>
-              <div className="flex gap-2" style={{ maxWidth: 360 }}>
-                <input
-                  id={id('pt-limit')}
-                  aria-invalid={problems?.ptLimit ? 'true' : undefined}
-                  value={draft.ptLimit}
-                  inputMode="numeric"
-                  onChange={text('ptLimit')}
-                  className="c-input"
-                  style={{ width: 104, flexShrink: 0 }}
-                />
-                <select aria-label="How many sessions: a week or a month" value={draft.ptPeriod} onChange={text('ptPeriod')} className="c-input">
-                  {LIMIT_PERIOD_CHOICES.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+            <Field label="How many sessions" problem={problems?.ptLimit}>
+              <div className="flex flex-wrap items-center gap-2">
+                <CountInput label="How many sessions" min={1} max={MEMBERSHIP_PT_LIMIT_MAX} value={draft.ptLimit} invalid={Boolean(problems?.ptLimit)} onChange={(ptLimit) => set({ ptLimit })} />
+                <PickList chips={false} label="How many sessions: a week or a month" options={LIMIT_PERIOD_CHOICES} value={draft.ptPeriod} onChange={(ptPeriod) => set({ ptPeriod })} width={180} />
               </div>
               <span className="c-s14 c-t2">
                 A week is Monday to Sunday; a month is the calendar month. Sessions not used are not carried over. Past the limit, a pack pays if the person has one.
@@ -900,44 +799,76 @@ function RowNote({ error, done }) {
   );
 }
 
+/** One membership, a line that opens for everything it says (33d-ii): its name, kind, price, Edit
+ *  and Archive are on the line; what somebody has to do about it (the member list's people, what
+ *  the last press did, the question an Archive asks) shows whether it is open or not. */
 /** `form`: this type's own form while it is being changed, or null. `box`: the box of
  *  who gets this type, while it is open. `note`: what the last press about this type did. */
 // `agreementLine`: which of the business's agreements it is signed with, once it has more than
 // one (18u-ii-a); `agreementTo`: Settings, for whoever may open it there.
-function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLine = null, agreementTo = null, sell = null, readOnly, busy, formOpen, ties, note = null, onEdit, onArchive, onGive, onUndo }) {
+function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLine = null, agreementTo = null, sell = null, readOnly, busy, formOpen, ties, note = null, open, onToggle, onEdit, onArchive, onGive, onUndo }) {
   const [asking, setAsking] = useState(false);
+  const inside = useId();
   // Sold in the app (18k-i): the tag while members can buy it; while Square still has to be set up, why not, and the
   // button to that place for whoever may.
   const sold = sell === null ? null : soldInAppWords(type, readOnly ? 'no_plan' : sell.state, orgWords(orgType).it);
   // No plan with us is not Square's to fix: its sentence stands alone (the page says why at the top).
   const fix = sold?.line && !readOnly ? sellInAppHint(sell.state, sell.canConnect).button : null;
   const price = priceParts(type);
+  // The kind and where it is sold are plain words: nothing here needs attention.
+  const said = [
+    kindTag(type),
+    // Ticked to sell in the app and not on sale: said on the line, with why, and the button to put it right, inside.
+    ...(sold?.tag ? [sold.tag] : sold?.line ? [NOT_ON_SALE] : []),
+    // Ticked in Your website (Q1): on it, with Join, only while the website is live and shows Memberships (Q3).
+    ...(type.shownOnPage === true && type.archivedAt === null ? [website === 'live' ? 'On your website' : 'Ticked for your website'] : []),
+  ];
   return (
-    <li className="c-item" data-testid="membership-type-row" data-type-row={type.id}>
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
-        <div className="flex flex-col gap-1 min-w-0 md:flex-1">
-          {/* The kind and "Sold in the app" are plain words: nothing here needs attention. */}
-          <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="c-s15 c-w6 c-t1 break-words min-w-0">{type.name}</span>
-            <span className="c-s14 c-t2">{kindTag(type)}</span>
-            {sold?.tag ? (
-              <>
-                <span className="c-s14 c-t2" aria-hidden="true">
-                  ·
-                </span>
-                <span className="c-s14 c-t2">{sold.tag}</span>
-              </>
-            ) : null}
-            {/* Ticked in Your website (Q1): on it, with Join, only while the website is live and shows Memberships (Q3). */}
-            {type.shownOnPage === true && type.archivedAt === null ? (
-              <>
-                <span className="c-s14 c-t2" aria-hidden="true">
-                  ·
-                </span>
-                <span className="c-s14 c-t2">{website === 'live' ? 'On your website' : 'Ticked for your website'}</span>
-              </>
-            ) : null}
-          </p>
+    <li className="c-item c-item-line" data-testid="membership-type-row" data-type-row={type.id}>
+      <OpenLine
+        open={open}
+        onToggle={onToggle}
+        panelId={inside}
+        name={type.name}
+        sub={said.map((words, i) => (
+          <span key={words}>
+            {i > 0 ? <span aria-hidden="true"> · </span> : null}
+            <span>{words}</span>
+          </span>
+        ))}
+        side={
+          <>
+            <div className="flex flex-col md:items-end md:text-right">
+              <span className="c-s15 c-w6 c-t1 c-num">{price.price}</span>
+              {price.detail !== null ? <span className="c-s14 c-t2">{price.detail}</span> : null}
+            </div>
+            {asking ? null : (
+              <div className="flex flex-wrap gap-2 md:justify-end">
+                <button
+                  type="button"
+                  disabled={readOnly || busy || formOpen}
+                  onClick={() => onEdit(type)}
+                  aria-label={`Edit ${type.name}`}
+                  className="c-btn c-btn-s c-btn-sm"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  disabled={readOnly || busy || formOpen}
+                  onClick={() => setAsking(true)}
+                  aria-label={`Archive ${type.name}`}
+                  className="c-btn c-btn-s c-btn-sm"
+                >
+                  Archive
+                </button>
+              </div>
+            )}
+          </>
+        }
+      />
+      <div id={inside} hidden={!open}>
+        <div className="c-oline-in">
           {type.description ? <p className="c-s14 c-t2 m-0 break-words">{type.description}</p> : null}
           {joiningFeeLine(type) !== null ? <p className="c-s14 c-t2 m-0">{joiningFeeLine(type)}</p> : null}
           {contractLine(type) !== null ? <p className="c-s14 c-t2 m-0">{contractLine(type)}</p> : null}
@@ -966,40 +897,12 @@ function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLin
             </div>
           ) : null}
         </div>
-        <div className="flex flex-col gap-2 flex-shrink-0 md:items-end md:text-right">
-          <div className="flex flex-col">
-            <span className="c-h3">{price.price}</span>
-            {price.detail !== null ? <span className="c-s14 c-t2">{price.detail}</span> : null}
-          </div>
-          {asking ? null : (
-          <div className="flex flex-wrap gap-2 md:justify-end">
-            <button
-              type="button"
-              disabled={readOnly || busy || formOpen}
-              onClick={() => onEdit(type)}
-              aria-label={`Edit ${type.name}`}
-              className="c-btn c-btn-s c-btn-sm"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              disabled={readOnly || busy || formOpen}
-              onClick={() => setAsking(true)}
-              aria-label={`Archive ${type.name}`}
-              className="c-btn c-btn-s c-btn-sm"
-            >
-              Archive
-            </button>
-          </div>
-          )}
-        </div>
       </div>
       <TypeTies type={type} ties={ties} off={readOnly || busy || formOpen} busy={busy} onGive={onGive} onUndo={onUndo} />
       {note !== null ? <RowNote error={note.error} done={note.done} /> : null}
       {asking ? (
         <ConfirmInline
-          question={`Archive ${type.name}? It leaves your list of what you sell. Nothing is deleted, and you can put it back.`}
+          question={`Archive ${type.name}? It leaves your price list. Nothing is deleted, and you can put it back.`}
           confirmLabel="Archive"
           busy={busy}
           onConfirm={() => {
@@ -1013,6 +916,9 @@ function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLin
     </li>
   );
 }
+
+/** On the line of a membership ticked to sell in the app that members cannot buy yet. */
+const NOT_ON_SALE = 'Not on sale in the app yet';
 
 /** What the last press did, or why it failed, brought into view: the row that was pressed
  *  may be a long way up the page. */
@@ -1076,7 +982,9 @@ export function WebsiteNotShowing({ website, ticked, to }) {
   );
 }
 
-export default function MembershipTypesPanel({ org, readOnly, openBox = null, onBoxOpened, section = null, typePage = null }) {
+/** `setUp`: a button on another page led to the member list's names that are not set up yet:
+ *  `{ word }`, the name whose Set up opens, or null for the whole list of them. */
+export default function MembershipTypesPanel({ org, readOnly, openBox = null, setUp = null, onBoxOpened, section = null, typePage = null }) {
   const gymId = org.id;
   const tabsId = useId();
   const asked = { key: section?.key ?? null, tab: section?.tab ?? 'price' };
@@ -1096,6 +1004,10 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
   const [savedNote, setSavedNote] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [showArchived, setShowArchived] = useState(false);
+  // The lines that are open, and what is typed in the search over them. Kept here, so a line is as it
+  // was when a membership's own page closes.
+  const lines = useOpenLines();
+  const [query, setQuery] = useState('');
   // The name from the member list the form was opened for, and the name whose
   // "Set up" question is open.
   const [draftWord, setDraftWord] = useState(null);
@@ -1199,6 +1111,35 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openBox, list, readOnly]);
 
+  // Led here to set a name up (33d-ii): its row in view with the question open, once its names are read.
+  const ledSetUp = useRef(false);
+  const waitingNames = notSetUp(fromList.words);
+  const namesRead = fromList.read;
+  const namesRefused = fromList.unread === 'refused';
+  useEffect(() => {
+    // Names that could not be read are said under the list; led on from there once Try again has them.
+    if (setUp === null || ledSetUp.current || list === null || !(namesRead || namesRefused)) return;
+    ledSetUp.current = true;
+    if (namesRefused) {
+      void Promise.resolve().then(() => setActionError(say("Your role doesn't show you the memberships on the member list. The owner can set them up.")));
+      onBoxOpened?.();
+      return;
+    }
+    const row = setUp.word === null ? (neverSetUp(fromList.words)[0] ?? waitingNames[0]) : waitingNames.find((w) => w.word === setUp.word);
+    // Set up meanwhile, or gone from the list: said, never a page that does nothing.
+    if (row === undefined) void Promise.resolve().then(() => setActionError(setUp.word === null ? say('Every membership on your member list is set up.') : `“${setUp.word}” no longer needs setting up.`));
+    else {
+      if (setUp.word !== null && !readOnly && row.link === null && list.types.length > 0) void Promise.resolve().then(() => setChoosing(row.word));
+      const place = [...document.querySelectorAll('[data-word-row]')].find((el) => el.getAttribute('data-word-row') === row.word) ?? null;
+      if (place !== null && typeof place.scrollIntoView === 'function') place.scrollIntoView({ block: 'center' });
+      const button = place?.querySelector('button') ?? null;
+      if (button !== null && !button.disabled) button.focus({ preventScroll: true });
+    }
+    onBoxOpened?.();
+    // Once: `ledSetUp` holds it, whatever the page draws again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setUp, list, namesRead, namesRefused]);
+
   // Who gets a type is asked in a box in the middle; what the last press did is said in that
   // type's row while it is on the page, and under the list otherwise.
   const liveIds = (list?.types ?? []).map((t) => t.id);
@@ -1234,6 +1175,8 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     const made = draft.id === null ? saved.types.find((t) => !had.has(t.id)) : undefined;
     // Back on the price list at the type's own row, where what happened is said.
     if (made !== undefined) backTo.current = { type: made.id };
+    // Its line has to be on the page to say so: a search it does not answer is cleared.
+    if (!lineMatches([body.name, body.description], query)) setQuery('');
     closeForm();
     if (draft.id !== null) setSavedNote({ typeId: draft.id, text: body.raise !== undefined ? raisedNote(saved.raised ?? 0, body.raise.noticeDays) : 'Saved.' });
     else if (forWord === null && made !== undefined) setSavedNote({ typeId: made.id, text: 'Added to your price list.' });
@@ -1363,6 +1306,11 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     />
   ) : null;
   const summary = withSetUpCount(typesSummary(list), fromList.words);
+  const noteOf = (type) =>
+    noteRow === type.id ? { error: fromList.error, done: fromList.done } : savedNote?.typeId === type.id ? { error: savedNote.error ?? null, done: savedNote.text } : null;
+  const searchable = (list?.types.length ?? 0) > SEARCH_PAST;
+  // A line with something to say about the last press stays, whatever is typed.
+  const shownTypes = (list?.types ?? []).filter((t) => !searchable || lineMatches([t.name, t.description, kindTag(t)], query) || noteOf(t) !== null);
   // The country is a box in Settings' details section ("Gym details", "Studio details"),
   // for whoever may change them: its button opens Settings there, at that box.
   const countryTo = placeFor(org.slug, viewerPrivileges(org), 'country');
@@ -1379,12 +1327,14 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     <div className="c-page c-touch-44">
       <header className="c-page-headrow">
         <div className="flex flex-col gap-1.5 min-w-0" style={{ flex: '1 1 360px' }}>
-          <h1 className="c-h1">Memberships</h1>
-          {org.name ? <p className="c-sub">{org.name}</p> : null}
+          <div>
+            <h1 className="c-h1">Memberships</h1>
+            {org.name ? <p className="c-sub">{org.name}</p> : null}
+          </div>
           <p className="c-s15 c-t2 m-0" style={{ maxWidth: 640 }}>
-            Your own list of what you sell. You name each one, set its price, and choose how it is paid and what it
+            The memberships and class packs you sell. Name each one, set its price, and choose how it is paid and what it
             includes.
-            {list?.currency ? ` New prices are in ${list.currency}.` : ''}
+            {list?.currency ? ` New prices are in ${currencyWords(list.currency)}.` : ''}
           </p>
         </div>
         {list !== null && loadError === null && list.currency !== null && canAddType(list) ? (
@@ -1441,8 +1391,8 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
             <div className="c-callout flex-col items-start">
               <p className="c-s15 m-0">
                 {canSetCountry
-                  ? `Set your country in ${details} before adding a membership type. Prices are in your country's own money.`
-                  : `A membership type can't be added until your country is set. Ask the owner to set it in ${details}. Prices are in your country's own money.`}
+                  ? `Set your country in ${details} before adding a membership type. Prices are in your country's currency.`
+                  : `A membership type can't be added until your country is set. Ask the owner to set it in ${details}. Prices are in your country's currency.`}
               </p>
               <PlaceLink to={countryTo} className="c-btn c-btn-s">
                 Set your country
@@ -1452,15 +1402,25 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
             <p className="c-s15 c-t2 m-0">{TOO_MANY_TYPES}</p>
           )}
 
-          <section className="c-card overflow-clip" aria-label="What you sell">
+          <section className="c-card overflow-clip" aria-label="Price list">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5 pb-4 md:px-6">
-              <h2 className="c-h2">What you sell</h2>
+              <h2 className="c-h2">Price list</h2>
               {summary ? <span className="c-s14 c-t3">{summary}</span> : null}
             </div>
             <WebsiteNotShowing website={list.website ?? 'live'} ticked={list.types.some((t) => t.shownOnPage === true)} to={websiteTo} />
-            {list.types.length > 0 ? (
-              <ul className="c-items px-4 pb-4 md:px-6 md:pb-6">
-                {list.types.map((type) => (
+            {searchable ? (
+              <div className="px-4 pb-4 md:px-6">
+                <LineSearch label="Search your memberships" value={query} onChange={setQuery} />
+              </div>
+            ) : null}
+            {searchable && shownTypes.length === 0 ? (
+              <p className="c-s15 c-t2 m-0 px-5 pb-5 md:px-6 md:pb-6" role="status">
+                No memberships match.
+              </p>
+            ) : null}
+            {shownTypes.length > 0 ? (
+              <ul className="c-items c-items-in">
+                {shownTypes.map((type) => (
                   <TypeRow
                     key={type.id}
                     type={type}
@@ -1474,7 +1434,9 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
                     busy={anyBusy}
                     formOpen={locked}
                     ties={typeTies(type, fromList.words, !readOnly)}
-                    note={noteRow === type.id ? { error: fromList.error, done: fromList.done } : savedNote?.typeId === type.id ? { error: savedNote.error ?? null, done: savedNote.text } : null}
+                    note={noteOf(type)}
+                    open={lines.isOpen(type.id, list.types.length)}
+                    onToggle={() => lines.setOpen(type.id, !lines.isOpen(type.id, list.types.length))}
                     onGive={(word, t) => void fromList.open(word.word, t.id)}
                     onUndo={(word) => void fromList.undo(word)}
                     onEdit={(t) => startDraft(draftFromType(t))}
@@ -1485,7 +1447,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
                   />
                 ))}
               </ul>
-            ) : (
+            ) : list.types.length > 0 ? null : (
               <p className="c-s15 c-t2 m-0 px-5 pb-5 md:px-6 md:pb-6" style={{ maxWidth: 640 }}>
                 You haven&apos;t added anything yet. Add each thing you sell, with your own name and price: a monthly
                 membership, a 10-class pack, a day pass, a free trial week.
@@ -1493,8 +1455,13 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
             )}
           </section>
 
+          {fromList.unread === 'failed' ? (
+            <div role="alert" ref={setUp === null ? undefined : intoView}>
+              <ConsoleFailed message={say("We couldn't load the memberships on your member list.")} onRetry={() => void fromList.reload()} newLook />
+            </div>
+          ) : null}
           <NotSetUp
-            rows={notSetUp(fromList.words)}
+            rows={waitingNames}
             types={list.types}
             canCreate={list.currency !== null && canAddType(list)}
             off={readOnly || anyBusy || locked}

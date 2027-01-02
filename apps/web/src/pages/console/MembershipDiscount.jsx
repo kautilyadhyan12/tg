@@ -1,7 +1,9 @@
 import { useId } from 'react';
 import { formatMinor } from '@app/shared';
+import PickList from '../../components/console/PickList';
 import { Tick } from './MemberListUpload';
 import { applyPromoCodeToType, discountOption, discountsForType, membershipPromoCodeNote, offeredDiscounts, oldMoneySaleLine } from './sellDiscountsView';
+import { say } from '../../utils/ownWords';
 
 // A DISCOUNT ON A MEMBERSHIP (spec Part 3 §14.3; ROADMAP 18b-ii-b): the Discount list and
 // the Promo code box, drawn the same on the Sell page's membership box and a person's Add
@@ -9,7 +11,6 @@ import { applyPromoCodeToType, discountOption, discountsForType, membershipPromo
 // discount the server will take on this type today is offered.
 
 export function MembershipDiscountPicker({ page, type, discountId, setDiscountId, code, setCode, disabled }) {
-  const listId = useId();
   const codeId = useId();
   const forMemberships = offeredDiscounts(page).filter((d) => d.forMemberships);
   if (type === null || forMemberships.length === 0) return null;
@@ -26,31 +27,23 @@ export function MembershipDiscountPicker({ page, type, discountId, setDiscountId
   return (
     <div className="flex flex-col gap-3">
       <div className="c-field">
-        <label className="c-label" htmlFor={listId}>
+        <span className="c-label" aria-hidden={usable.length === 0 ? undefined : true}>
           Discount
-        </label>
+        </span>
         {usable.length === 0 ? (
-          <p id={listId} className="c-s14 c-t2 m-0">
-            {`No discount applies to ${type.name} today.`}
-          </p>
+          <p className="c-s14 c-t2 m-0">{`No discount applies to ${type.name} today.`}</p>
         ) : (
-          <select
-            id={listId}
-            className="c-input"
+          <PickList
+            chips={false}
+            label="Discount"
+            options={[{ value: '', label: 'No discount' }, ...usable.map((d) => ({ value: d.id, label: discountOption(d) }))]}
             value={discount === null ? '' : discount.id}
             disabled={disabled}
-            onChange={(e) => {
-              setDiscountId(e.target.value);
+            onChange={(id) => {
+              setDiscountId(id);
               setCode({ ...code, note: null, appliedId: null });
             }}
-          >
-            <option value="">No discount</option>
-            {usable.map((d) => (
-              <option key={d.id} value={d.id}>
-                {discountOption(d)}
-              </option>
-            ))}
-          </select>
+          />
         )}
         {oldMoney !== null ? <p className="c-s14 c-t2 m-0">{oldMoney}</p> : null}
       </div>
@@ -85,7 +78,7 @@ export function MembershipDiscountPicker({ page, type, discountId, setDiscountId
               {note}
             </p>
           ) : (
-            <p className="c-s14 c-t3 m-0">If the member gives a code, type it here and press Apply.</p>
+            <p className="c-s14 c-t3 m-0">{say('If the member gives a code, type it here and press Apply.')}</p>
           )}
         </div>
       ) : null}

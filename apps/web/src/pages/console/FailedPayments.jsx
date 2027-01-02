@@ -17,8 +17,7 @@ import { Refusal } from './MemberListTags';
 import {
   FAILED_INTRO,
   FAILED_NONE,
-  FAILED_NO_SQUARE,
-  FAILED_NO_SQUARE_STAFF,
+  failedNotConnected,
   canAddCard,
   canSeeFailedPayments,
   chargeButton,
@@ -28,6 +27,8 @@ import {
   rowWhat,
   tryAgainDetail,
 } from './failedPaymentsView';
+import EmptyPage from '../../components/console/EmptyPage';
+import { say } from '../../utils/ownWords';
 
 // FAILED PAYMENTS (ROADMAP 18d-iii-ii-b; spec Part 3 §14.8): every card payment that was declined
 // and is still owed, the newest first, each with Try again where the card can be charged now, Add a
@@ -100,7 +101,7 @@ function Row({ row, read, readsBegun, org, readOnly, onOpenPerson, onTakePayment
           <p className="c-s14 c-t2">{rowWhat(row)}</p>
           {!state.done ? (
             <dl className="grid gap-x-4 gap-y-1 m-0 mt-1" style={{ gridTemplateColumns: 'minmax(96px, max-content) 1fr' }} data-testid="failed-payment-facts">
-              {rowFacts(row, org.timezone, org.country).map((fact) => (
+              {rowFacts(row, org.timezone, org.clockFormat).map((fact) => (
                 <Fragment key={fact.label}>
                   <dt className="c-s13 c-t3">{fact.label}</dt>
                   <dd className="c-s14 c-t1 m-0">{fact.value}</dd>
@@ -161,7 +162,7 @@ function Row({ row, read, readsBegun, org, readOnly, onOpenPerson, onTakePayment
       ) : null}
 
       {charging ? (
-        <div className="flex flex-col gap-3 p-4" style={{ border: '1px solid var(--line)', borderRadius: 12 }} data-testid="failed-payment-box">
+        <div className="flex flex-col gap-3 p-4" style={{ background: 'var(--inner)', borderRadius: 16 }} data-testid="failed-payment-box">
           <p className="c-s15 c-w6 c-t1">{shown === 'saved' ? `Card saved. Charge ${row.name}'s new card now?` : `Charge ${row.name}'s card again`}</p>
           <p className="c-s14 c-t2">{tryAgainDetail(row)}</p>
           <div className="flex flex-wrap gap-2">
@@ -272,7 +273,7 @@ export default function FailedPayments() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -287,9 +288,9 @@ export default function FailedPayments() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -303,7 +304,10 @@ export default function FailedPayments() {
   const refused = !may || mine.refused;
   const list = mine.list;
   const headline = list === null ? null : failedHeadline(list);
-  const paymentsTo = placeFor(orgSlug, privileges, 'payments');
+  const notConnected =
+    list === null || list.square
+      ? null
+      : failedNotConnected(org, { paymentsTo: placeFor(orgSlug, privileges, 'payments'), countryTo: placeFor(orgSlug, privileges, 'country') });
 
   return (
     <div className="c-page">
@@ -314,7 +318,7 @@ export default function FailedPayments() {
 
       {refused ? (
         <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2">{`Failed payments needs "Record members' payments" and "Keep the ${words.person} list and invite". Ask the owner to turn them on for you.`}</p>
+          <p className="c-s15 c-t2">{say`Failed payments needs "Record members' payments" and "Keep the ${words.person} list and invite". Ask the owner to turn them on for you.`}</p>
         </section>
       ) : list === null ? (
         mine.error !== null ? (
@@ -326,17 +330,17 @@ export default function FailedPayments() {
         <>
           {mine.error !== null ? <ConsoleFailed message={mine.error} onRetry={load} newLook /> : null}
 
-          {!list.square ? (
+          {notConnected !== null ? (
             <section className="c-card p-5 md:p-6 flex flex-col gap-3" data-testid="failed-payments-square">
-              <p className="c-s15 c-t2">{paymentsTo !== null ? FAILED_NO_SQUARE : FAILED_NO_SQUARE_STAFF}</p>
-              {paymentsTo !== null ? <PlaceLink to={paymentsTo}>Connect Square</PlaceLink> : null}
+              <p className="c-s15 c-t2">{notConnected.line}</p>
+              {notConnected.button !== null ? <PlaceLink to={notConnected.button.to}>{notConnected.button.label}</PlaceLink> : null}
             </section>
           ) : null}
 
           {list.count === 0 && list.payments.length === 0 ? (
             list.square ? (
               <section className="c-card p-5 md:p-6">
-                <p className="c-s15 c-t2" data-testid="failed-payments-none">{FAILED_NONE}</p>
+                <EmptyPage page="failed-payments" words={FAILED_NONE} testId="failed-payments-none" />
               </section>
             ) : null
           ) : (

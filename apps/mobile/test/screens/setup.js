@@ -108,6 +108,10 @@ jest.mock("expo-file-system", () => {
     text() {
       return Promise.resolve(files.get(this.uri) ?? "");
     }
+    textSync() {
+      if (!files.has(this.uri)) throw new Error("no such file");
+      return String(files.get(this.uri));
+    }
     create() {
       files.set(this.uri, "");
       wrote(this.uri);
@@ -234,7 +238,7 @@ jest.mock("expo-camera", () => {
   const { createElement, forwardRef, useCallback, useEffect, useImperativeHandle, useState } = require("react");
   const { View } = require("react-native");
   const granted = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
-  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false, held: null };
+  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false, held: null, box: null };
   const CameraView = forwardRef(function CameraView(props, ref) {
     useImperativeHandle(ref, () => ({
       takePictureAsync: () => {
@@ -273,9 +277,13 @@ jest.mock("expo-camera", () => {
     }, []);
     const ask = useCallback(() => {
       camera.asked += 1;
-      camera.permission = camera.afterAsk;
-      setNow(camera.afterAsk);
-      return Promise.resolve(camera.afterAsk);
+      const answer = () => {
+        camera.permission = camera.afterAsk;
+        setNow(camera.afterAsk);
+        return camera.afterAsk;
+      };
+      // The phone's box stays up until the test lets it go (`box`).
+      return camera.box === null ? Promise.resolve(answer()) : camera.box.then(answer);
     }, []);
     const read = useCallback(() => {
       setNow(camera.permission);
@@ -331,8 +339,9 @@ jest.mock("expo-media-library", () => {
   };
 });
 jest.mock("expo-image-manipulator", () => {
-  // `base64`: what the drawing gives back (`queue`, where set, first); `sizes`: each size it was asked to draw; `saves`: how it was asked to save.
-  const drawing = { base64: "", queue: [], sizes: [], crops: [], saves: [], fails: false };
+  // `base64`: what the drawing gives back (`queue`, where set, first); `sizes`: each size it was asked to draw; `saves`: how it was asked to save;
+  // `held`: a drawing the phone takes its time over, until the test lets it go.
+  const drawing = { base64: "", queue: [], sizes: [], crops: [], saves: [], fails: false, held: null };
   const image = (size) => ({
     width: size.width,
     height: size.height,
@@ -340,7 +349,8 @@ jest.mock("expo-image-manipulator", () => {
       drawing.saves.push({ format: options?.format, compress: options?.compress });
       if (drawing.fails) return Promise.reject(new Error("drawing"));
       const base64 = drawing.queue.shift() ?? drawing.base64;
-      return Promise.resolve({ uri: "file:///cache/small.jpg", ...size, ...(options?.base64 ? { base64 } : {}) });
+      const drawn = { uri: "file:///cache/small.jpg", ...size, ...(options?.base64 ? { base64 } : {}) };
+      return drawing.held === null ? Promise.resolve(drawn) : drawing.held.then(() => drawn);
     },
   });
   const manipulate = (source) => {
@@ -865,6 +875,44 @@ jest.mock("../../src/camera/poseCameraNative", () => {
     poseCamera,
     get PoseCameraView() {
       return poseCamera.missing ? null : PoseCameraStandIn;
+    },
+  };
+});
+// The phone's own code that turns the camera screen with the phone (53q-i), modules/screen-turn's. Missing unless a test says it is
+// there, as on a copy of the app built before it: the screen then stays upright. `tilt(gravity)`: the sensor's next reading; `asked`:
+// each way the app asked to be shown; `heard`: how many are listening.
+jest.mock("../../src/camera/screenTurnNative", () => {
+  const listeners = new Set();
+  const screenTurn = {
+    missing: true,
+    asked: [],
+    tilt: (gravity) => {
+      for (const heard of [...listeners]) heard({ gravity });
+    },
+    get heard() {
+      return listeners.size;
+    },
+    reset: () => {
+      screenTurn.missing = true;
+      screenTurn.asked = [];
+      listeners.clear();
+    },
+  };
+  const native = {
+    turnTo: (way) => {
+      screenTurn.asked.push(way);
+      return Promise.resolve();
+    },
+    addListener: (event, heard) => {
+      if (event !== "onTilt") throw new Error(event);
+      listeners.add(heard);
+      return { remove: () => listeners.delete(heard) };
+    },
+  };
+  return {
+    screenTurn,
+    get screenTurnNative() {
+      return screenTurn.missing ? null : native;
     },
   };
 });

@@ -60,6 +60,7 @@ import {
   ptTimeOffRefusal,
   ptTrainersResponseSchema,
   ptUsedOn,
+  mondayOf,
   ptWeekResponseSchema,
   type AddPtTimeOffRequest,
   type BookPtRequest,
@@ -97,7 +98,7 @@ export interface PtDeps {
 /** The route's rate limit, asked after standing: false when it has already answered 429. */
 export type Limit = () => Promise<boolean>;
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const forbidden = (): OrgsError => new OrgsError(403, "forbidden", "Your role doesn't allow that.");
 const appointmentNotFound = (): OrgsError => new OrgsError(404, "appointment_not_found", PT_WORDS.appointment_not_found);
 
@@ -283,7 +284,7 @@ export async function saveTrainer(
   return await getTrainers(deps, staffId, gymId, () => Promise.resolve(true));
 }
 
-/** Seven days of one trainer: the free times, the sessions booked and the classes they coach. */
+/** One week of one trainer, Monday to Sunday: the free times, the sessions booked and the classes they coach. */
 export async function getWeek(deps: PtDeps, staffId: string, gymId: string, query: PtWeekQuery, limit: Limit): Promise<PtWeekResponse | null> {
   const standing = await standingOf(deps, gymId, staffId);
   if (!standing.manages && query.trainer !== staffId) throw forbidden();
@@ -298,7 +299,8 @@ export async function getWeek(deps: PtDeps, staffId: string, gymId: string, quer
   const lastDay = addDays(today, PT_HORIZON_DAYS - 1);
   // Days gone by are read too, for marking who came; nothing on them is free.
   const firstDay = addDays(today, -PT_PAST_DAYS);
-  const from = query.from === undefined ? today : query.from < firstDay ? firstDay : query.from > lastDay ? lastDay : query.from;
+  const wanted = query.from === undefined ? today : query.from < firstDay ? firstDay : query.from > lastDay ? lastDay : query.from;
+  const from = mondayOf(wanted);
   const to = addDays(from, PT_WEEK_DAYS - 1);
   const days = Array.from({ length: PT_WEEK_DAYS }, (_, n) => addDays(from, n));
 

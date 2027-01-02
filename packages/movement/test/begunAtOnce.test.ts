@@ -66,8 +66,9 @@ describe("begun at once: said as their second rep begins", () => {
       else if (at < first.end - 300) early.push(v.video.label);
     }
     // They moved as they set up (a dumbbell brought to its place, a weight shifted from foot to foot), so their first counted rep was
-    // already their second.
-    expect(early).toEqual(["curl_incline_dumbbell_5", "strict_press_barbell_4_side 1.5-7.83 s", "shoulder_press_dumbbell_3 1.65-7.96 s", "calf_raise_smith_2 0-11.5 s", "fresh_calf_raise_2 0-10.8 s"]);
+    // already their second. The machine presser (54n-iii) rests as his video begins, his far arm hidden and his near elbow's reading, in 3D
+    // alone, falling from 144 degrees to 81 and rising again: a rep to it.
+    expect(early).toEqual(["curl_incline_dumbbell_5", "chest_press_machine_2", "strict_press_barbell_4_side 1.5-7.83 s", "shoulder_press_dumbbell_3 1.65-7.96 s", "calf_raise_smith_2 0-11.5 s", "fresh_calf_raise_2 0-10.8 s"]);
     // His second rep ends outside the start position as the camera sees it: told at his third. A man in his split stance, never seen to stand.
     expect(late).toEqual(["push_press_barbell_2 1.63-9.3 s: 2.5 s after it", "fresh_split_squat_smith_2: never"]);
   }, 180_000);

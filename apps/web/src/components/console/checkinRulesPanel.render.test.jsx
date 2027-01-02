@@ -80,18 +80,18 @@ describe('what the front desk follows', () => {
     const picked = (group) =>
       within(screen.getByRole('group', { name: group }))
         .getAllByRole('radio')
-        .map((radio) => [radio.value, radio.checked, radio.closest('label').className.includes('c-choice-on')]);
+        .map((radio) => [radio.closest('label').firstElementChild.nextElementSibling.textContent, radio.checked, radio.closest('label').className.includes('c-pickcard-on')]);
     expect(picked('Who the front desk checks in')).toEqual([
-      ['everyone', false, false],
-      ['current_membership', true, true],
+      ['Everyone on your list', false, false],
+      ['Only people with a current membership', true, true],
     ]);
     expect(picked('Someone with an overdue payment')).toEqual([
-      ['let_in', false, false],
-      ['see_staff', true, true],
+      ['Check them in', false, false],
+      ['Send them to staff', true, true],
     ]);
     expect(picked('Someone who has not signed your waiver')).toEqual([
-      ['let_in', false, false],
-      ['see_staff', true, true],
+      ['Check them in', false, false],
+      ['Send them to staff', true, true],
     ]);
     expect(screen.getByText('Only people with a current membership · overdue payments and waivers not signed sent to staff')).toBeTruthy();
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: false }));
@@ -184,7 +184,7 @@ describe('picking who can check in', () => {
     expect(within(box).getByText('and 2 more')).toBeTruthy();
     expect(within(box).getByText('The other 8 would be checked in as now.')).toBeTruthy();
     // People in the app who are on no record are stopped too, and the box says so.
-    expect(within(box).getByText('2 people in the app who are not on your Members list would also be sent to staff.')).toBeTruthy();
+    expect(within(box).getByText('2 people in the app who are not on your list would also be sent to staff.')).toBeTruthy();
     expect(within(box).getByText(/Your staff are always checked in when they scan their own pass\./)).toBeTruthy();
     // What the person at the desk reads, and where staff go.
     expect(within(box).getByText(/Please see a member of staff/)).toBeTruthy();

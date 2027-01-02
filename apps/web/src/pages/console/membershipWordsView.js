@@ -8,6 +8,7 @@
 // each date (`linkHeldMembership` in `@app/shared`); this file only puts them into words.
 import { formatMinor } from '@app/shared';
 import { dayWords } from './memberListView';
+import { say } from '../../utils/ownWords';
 
 const people = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`;
 
@@ -20,9 +21,20 @@ export function notSetUp(words) {
   return words.filter((w) => (w.link === null ? w.sameName === null : w.link.typeArchived));
 }
 
+/** Those of them that never had a price here: a name whose membership staff archived did. */
+export function neverSetUp(words) {
+  return words.filter((w) => w.link === null && w.sameName === null && (w.archivedName ?? null) === null);
+}
+
 /** "“Gold” · 6 people". */
 export function nameLine(w) {
   return `${quoted(w.word)} · ${people(w.people)}`;
+}
+
+/** Under a not-set-up name that is an archived type's own, never linked to it: what happened, or null. */
+export function archivedNameLine(w) {
+  if (w.link !== null || (w.archivedName ?? null) === null) return null;
+  return `You archived ${w.archivedName}. Put it back, or set ${quoted(w.word)} up again.`;
 }
 
 /** Under a not-set-up name whose type was archived: what happened, or null. */
@@ -45,19 +57,29 @@ export function archivedLine(w) {
 export function typeTies(type, words, canGive = true) {
   const ties = [];
   const never = (waiting) => `${String(waiting)} of them ${waiting === 1 ? 'has' : 'have'} never had it`;
+  // Fewer than all of those can be given it today (their list date has passed, say): the number Members says.
+  const canNow = (waiting, toGive, all) => {
+    if (toGive === undefined || toGive === waiting) return '';
+    if (toGive > 0) return ` ${String(toGive)} of them can be given it now.`;
+    if (waiting > 1) return ' None of them can be given it now.';
+    return all === 1 ? " They can't be given it now." : " That person can't be given it now.";
+  };
   // Somebody whose membership ended, and whose list shows a later end date. A gym that can
   // only read is not told it can renew.
   const renewals = (again) =>
-    ` ${endedLine(again === 1 ? "1 person's" : `${String(again)} people's`, type.name, again !== 1, 'member')}${canGive ? (again === 1 ? ' You can renew it.' : ' You can renew them.') : ''}`;
-  const ownName = (w, waiting, again) => ({
+    ` ${endedLine(again === 1 ? "1 person's" : `${String(again)} people's`, type.name, again !== 1, say('member'))}${canGive ? (again === 1 ? ' You can renew it.' : ' You can renew them.') : ''}`;
+  const ownName = (w, waiting, again, toGive) => ({
     word: w,
     text:
       (waiting === w.people
-        ? `${people(w.people)} on your member list ${w.people === 1 ? 'has' : 'have'} ${type.name}, but it is not on their ${w.people === 1 ? 'page' : 'pages'} yet.`
+        ? say`${people(w.people)} on your member list ${w.people === 1 ? 'has' : 'have'} ${type.name}, but it is not on their ${w.people === 1 ? 'page' : 'pages'} yet.`
         : waiting === 0
-          ? `On your member list ${people(w.people)} ${w.people === 1 ? 'has' : 'have'} ${type.name}.`
-          : `On your member list ${people(w.people)} ${w.people === 1 ? 'has' : 'have'} ${type.name}. ${never(waiting)} here.`) + (again > 0 ? renewals(again) : ''),
+          ? say`On your member list ${people(w.people)} ${w.people === 1 ? 'has' : 'have'} ${type.name}.`
+          : say`On your member list ${people(w.people)} ${w.people === 1 ? 'has' : 'have'} ${type.name}. ${never(waiting)} here.`) +
+      canNow(waiting, toGive, w.people) +
+      (again > 0 ? renewals(again) : ''),
     give: true,
+    ...(waiting > 0 && toGive === 0 && again === 0 ? { none: true } : {}),
     renew: waiting === 0,
     first: waiting === w.people,
     undo: false,
@@ -66,25 +88,26 @@ export function typeTies(type, words, canGive = true) {
   for (const w of words) {
     if (w.link !== null) {
       if (w.link.typeArchived || w.link.typeId !== type.id) continue;
-      const { waiting } = w.link;
+      const { waiting, toGive } = w.link;
       const again = w.link.again ?? 0;
       // The server says whether the name is the type's own: it folds both, the screen never does.
       if (w.link.ownName) {
-        if (waiting > 0 || again > 0) ties.push(ownName(w, waiting, again));
+        if (waiting > 0 || again > 0) ties.push(ownName(w, waiting, again, toGive));
         continue;
       }
-      const is = `On your member list this is ${quoted(w.word)} · ${people(w.people)}.`;
+      const is = say`On your member list this is ${quoted(w.word)} · ${people(w.people)}.`;
       ties.push({
         word: w,
-        text: (waiting === 0 ? is : waiting === w.people ? `${is} They have never had it.` : `${is} ${never(waiting)}.`) + (again > 0 ? renewals(again) : ''),
+        text: (waiting === 0 ? is : waiting === w.people ? `${is} They have never had it.` : `${is} ${never(waiting)}.`) + canNow(waiting, toGive, w.people) + (again > 0 ? renewals(again) : ''),
         give: waiting > 0 || again > 0,
+        ...(waiting > 0 && toGive === 0 && again === 0 ? { none: true } : {}),
         renew: waiting === 0 && again > 0,
         first: waiting === w.people,
         undo: true,
         own: false,
       });
     } else if (w.sameName !== null && w.sameName.typeId === type.id && (w.sameName.waiting > 0 || (w.sameName.again ?? 0) > 0)) {
-      ties.push(ownName(w, w.sameName.waiting, w.sameName.again ?? 0));
+      ties.push(ownName(w, w.sameName.waiting, w.sameName.again ?? 0, w.sameName.toGive));
     }
   }
   return ties;
@@ -92,18 +115,20 @@ export function typeTies(type, words, canGive = true) {
 
 /** The button on a type's row that opens the box for one of the list's names. */
 export function tieButton(type, tie) {
-  const who = tie.own ? 'on your member list' : `with ${tie.word.word} on your member list`;
+  const who = tie.own ? say('on your member list') : say`with ${tie.word.word} on your member list`;
+  // Nobody can be given it today: the box names who, and why.
+  if (tie.none === true) return { label: 'View reason', aria: `View reason: nobody ${who} can be given ${type.name} now`, main: false };
   if (tie.first) return { label: 'Give it to them', aria: `Give ${type.name} to the people ${who}`, main: true };
   // Only renewals wait: the button says so.
   if (tie.renew === true) return { label: 'Renew memberships', aria: `Renew ${type.name} for the people ${who}`, main: false };
-  return { label: 'See who can get it', aria: `See who ${who} can get ${type.name}`, main: false };
+  return { label: 'View who can get it', aria: `View who ${who} can get ${type.name}`, main: false };
 }
 
 /** The closed section's line, with how many of the list's names wait to be set up. */
 export function withSetUpCount(summary, words) {
   if (summary === undefined) return undefined;
   const n = notSetUp(words).length;
-  return n === 0 ? summary : `${summary} · ${String(n)} on your member list to set up`;
+  return n === 0 ? summary : say`${summary} · ${String(n)} on your member list to set up`;
 }
 
 /** "Set up" on a name, where the gym already has types: is it one of them, or new? */
@@ -120,7 +145,7 @@ export function chooserWords(w) {
 export function formWordsFor(w) {
   return {
     heading: `Add ${quoted(w.word)} as a membership type`,
-    hint: `${people(w.people)} on your member list ${w.people === 1 ? 'has' : 'have'} ${quoted(w.word)}. Add its price and how it is paid. Next you choose who gets it.`,
+    hint: say`${people(w.people)} on your member list ${w.people === 1 ? 'has' : 'have'} ${quoted(w.word)}. Add its price and how it is paid. Next you choose who gets it.`,
   };
 }
 
@@ -129,7 +154,7 @@ export function undoWords(w) {
   const typeName = w.link?.typeName ?? '';
   return {
     button: `This isn't ${quoted(w.word)}`,
-    question: `Stop counting ${quoted(w.word)} on your member list as ${typeName}? Nobody's membership changes: to take one away, cancel it on that person's page. ${quoted(w.word)} goes back under “not set up yet”.`,
+    question: say`Stop counting ${quoted(w.word)} on your member list as ${typeName}? Nobody's membership changes: to take one away, cancel it on that person's page. ${quoted(w.word)} goes back under “not set up yet”.`,
     confirm: 'Stop counting it',
     done: `Done. Nobody's membership changed. ${quoted(w.word)} is back under “not set up yet”.`,
   };
@@ -164,7 +189,7 @@ export function personNote(person) {
   }
 }
 
-/** How many people a group names before "See all", and how many more each press shows:
+/** How many people a group names before "View all", and how many more each press shows:
  *  the Remove box's own pattern (`MemberListRemove.jsx`). */
 export const NAMES_SHOWN = 3;
 export const NAMES_PAGE = 100;
@@ -242,7 +267,7 @@ export function leftOut(preview) {
       key: 'has',
       // In a box of renewals the people being renewed had it before too: say what is different.
       text: isRenewal(preview)
-        ? `${people(counts.has)} ${counts.has === 1 ? 'is' : 'are'} not renewed: they still have ${type.name}, staff cancelled it, or your member list shows no later end date for them.`
+        ? say`${people(counts.has)} ${counts.has === 1 ? 'is' : 'are'} not renewed: they still have ${type.name}, staff cancelled it, or your member list shows no later end date for them.`
         : `${people(counts.has)} already ${counts.has === 1 ? 'has' : 'have'} ${type.name}, or had it before.`,
     });
   }
@@ -252,7 +277,7 @@ export function leftOut(preview) {
   if (counts.past > 0) {
     lines.push({
       key: 'past',
-      text: `${counts.past === 1 ? '1 past member has' : `${counts.past.toLocaleString('en')} past members have`} ${quoted(preview.word)} too. They are not on your list now, so they get nothing.`,
+      text: `${counts.past === 1 ? say('1 past member has') : say`${counts.past.toLocaleString('en')} past members have`} ${quoted(preview.word)} too. They are not on your list now, so they get nothing.`,
     });
   }
   return lines;
@@ -288,8 +313,8 @@ export function renewLead(preview) {
   if (!isRenewal(preview)) return null;
   const { name } = preview.type;
   return preview.counts.again === 1
-    ? `This person's ${name} membership has ended, and your member list shows a later end date for them. They get a new ${name} up to that date.`
-    : `Their ${name} memberships have ended, and your member list shows a later end date for them. Each gets a new ${name} up to the date beside their name.`;
+    ? say`This person's ${name} membership has ended, and your member list shows a later end date for them. They get a new ${name} up to that date.`
+    : say`Their ${name} memberships have ended, and your member list shows a later end date for them. Each gets a new ${name} up to the date beside their name.`;
 }
 
 /** Somebody in a box of new people had the membership before and it ended: why they are
@@ -299,8 +324,8 @@ export function renewNote(preview) {
   if (again === 0 || isRenewal(preview)) return null;
   const { name } = preview.type;
   return again === 1
-    ? `1 of these people had ${name} before and it has ended. Your member list shows a later end date for them, so this renews it up to that date.`
-    : `${String(again)} of these people had ${name} before and it has ended. Your member list shows a later end date for them, so this renews it up to that date.`;
+    ? say`1 of these people had ${name} before and it has ended. Your member list shows a later end date for them, so this renews it up to that date.`
+    : say`${String(again)} of these people had ${name} before and it has ended. Your member list shows a later end date for them, so this renews it up to that date.`;
 }
 
 /** A pack's classes are not on the list: said before it is given. */
@@ -335,18 +360,18 @@ export function boxWords(preview, ticks, counted = false) {
   const heading = renewal
     ? `Renew ${name} for ${people(preview.counts.again)}?`
     : same
-      ? `Give ${name} to the people who have it on your member list?`
-      : `Give ${name} to the people with ${quoted(preview.word)} on your member list?`;
+      ? say`Give ${name} to the people who have it on your member list?`
+      : say`Give ${name} to the people with ${quoted(preview.word)} on your member list?`;
   if (n > 0) return { heading, button: renewal ? `Renew ${name} for ${people(n)}` : `Give ${name} to ${people(n)}`, nobody: null };
   if (same || counted) {
-    return { heading, button: null, nobody: anyone ? (renewal ? `Tick who to renew.` : `Tick who should get ${name}.`) : `Nobody on your member list can be given ${name} now.` };
+    return { heading, button: null, nobody: anyone ? (renewal ? `Tick who to renew.` : `Tick who should get ${name}.`) : say`Nobody on your member list can be given ${name} now.` };
   }
   return {
     heading,
     button: `Count ${quoted(preview.word)} as ${name}`,
     nobody: anyone
-      ? `Tick who should get ${name}. Or count ${quoted(preview.word)} on your member list as ${name} now, and give it to them later from this page.`
-      : `Nobody on your member list can be given ${name} now. You can still count ${quoted(preview.word)} on your member list as ${name}.`,
+      ? say`Tick who should get ${name}. Or count ${quoted(preview.word)} on your member list as ${name} now, and give it to them later from this page.`
+      : say`Nobody on your member list can be given ${name} now. You can still count ${quoted(preview.word)} on your member list as ${name}.`,
   };
 }
 
@@ -368,11 +393,14 @@ export function linkBody(preview, ticks, paid) {
 }
 
 /** The list's names that count as a live membership type, each with that type and how
- *  many of its people wait: never having had it, or with a later date on the list. */
+ *  many of its people wait: never having had it (`toGive` of them could be given it today,
+ *  as the server's own box would), or with a later date on the list. */
 function tiedNames(words) {
   return words.flatMap((w) => {
-    if (w.link !== null) return w.link.typeArchived ? [] : [{ w, typeId: w.link.typeId, typeName: w.link.typeName, own: w.link.ownName, waiting: w.link.waiting, again: w.link.again ?? 0 }];
-    return w.sameName === null ? [] : [{ w, typeId: w.sameName.typeId, typeName: w.sameName.typeName, own: true, waiting: w.sameName.waiting, again: w.sameName.again ?? 0 }];
+    if (w.link !== null) {
+      return w.link.typeArchived ? [] : [{ w, typeId: w.link.typeId, typeName: w.link.typeName, own: w.link.ownName, waiting: w.link.waiting, toGive: w.link.toGive ?? 0, again: w.link.again ?? 0 }];
+    }
+    return w.sameName === null ? [] : [{ w, typeId: w.sameName.typeId, typeName: w.sameName.typeName, own: true, waiting: w.sameName.waiting, toGive: w.sameName.toGive ?? 0, again: w.sameName.again ?? 0 }];
   });
 }
 
@@ -401,24 +429,99 @@ export function renewalsWaiting(words, peopleWords) {
         // For a gym that can only read: the fact, and nothing it cannot do.
         titleOff: one ? '1 membership has ended' : `${t.again.toLocaleString('en')} memberships have ended`,
         detail: t.waiting === 0 ? ended : `${ended} The same box also lists ${who(t.waiting)} who ${t.waiting === 1 ? 'has' : 'have'} never had ${t.typeName}.`,
-        button: t.waiting > 0 ? 'See who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
+        button: t.waiting > 0 ? 'View who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
         ask: `The owner can renew ${one ? 'it' : 'them'} on the Memberships page.`,
       };
     });
 }
 
+const whoOf = (n, peopleWords) => (n === 1 ? `1 ${peopleWords.person}` : `${n.toLocaleString('en')} ${peopleWords.people}`);
+
+/** "2 members have Monthly on your member list, but it is not on their pages yet." */
+function neverHad(t, peopleWords) {
+  const who = whoOf(t.toGive, peopleWords);
+  const one = t.toGive === 1;
+  return t.own
+    ? `${who} ${one ? 'has' : 'have'} ${t.typeName} on your ${peopleWords.person} list, but it is not on their ${one ? 'page' : 'pages'} yet.`
+    : `${who} ${one ? 'has' : 'have'} ${quoted(t.w.word)} on your ${peopleWords.person} list and ${one ? 'has' : 'have'} not been given ${t.typeName} yet.`;
+}
+
+const giveStep = (t, peopleWords) => ({
+  key: `give-${t.typeId}-${t.w.word}`,
+  typeId: t.typeId,
+  word: t.w.word,
+  text: neverHad(t, peopleWords),
+  button: `Give them ${t.typeName}`,
+  ask: 'The owner can give it to them on the Memberships page.',
+});
+
+/** The list's names that are none of the business's memberships yet, as ONE step: only for a
+ *  business that has set some up (`types`), as one that sells none here has nothing to do.
+ *  `typeId` is null: its button opens the page where they are set up, on the name itself where
+ *  there is one. A name whose membership was archived is left out: staff did that. */
+function setUpStep(words, types, peopleWords) {
+  if (!Array.isArray(types) || types.length === 0) return null;
+  const rows = neverSetUp(words);
+  if (rows.length === 0) return null;
+  const [first, second] = rows;
+  if (rows.length === 1) {
+    return {
+      key: 'set-up',
+      typeId: null,
+      word: first.word,
+      text: `${whoOf(first.people, peopleWords)} ${first.people === 1 ? 'has' : 'have'} ${quoted(first.word)} on your ${peopleWords.person} list, but it has no price here yet.`,
+      button: `Set up ${first.word}`,
+      ask: 'The owner can set it up on the Memberships page.',
+    };
+  }
+  const rest = rows.length - 2;
+  return {
+    key: 'set-up',
+    typeId: null,
+    word: null,
+    text: `${quoted(first.word)}${rest > 0 ? `, ${quoted(second.word)} and ${String(rest)} more` : ` and ${quoted(second.word)}`} on your ${peopleWords.person} list have no price here yet.`,
+    button: 'Set them up',
+    ask: 'The owner can set them up on the Memberships page.',
+  };
+}
+
+/** THE LINE ATOP MEMBERS while anybody's membership is on the list and not on their page, or a
+ *  name on the list is no membership yet (33d-ii): the import's own last words, kept until they
+ *  are done, for whoever pressed Done instead. Every name, one line each, the same sentences;
+ *  past `GIVE_LINES` the rest are counted, and one button opens them all. Null for nothing. */
+export const GIVE_LINES = 3;
+export function toGiveLines(words, types, peopleWords) {
+  const gives = tiedNames(words).filter((t) => t.toGive > 0);
+  const shown = gives.length > GIVE_LINES ? gives.slice(0, GIVE_LINES - 1) : gives;
+  const rest = gives.slice(shown.length);
+  const setUp = setUpStep(words, types, peopleWords);
+  const lines = [
+    ...shown.map((t) => giveStep(t, peopleWords)),
+    ...(rest.length > 0
+      ? [
+          {
+            key: 'give-rest',
+            typeId: null,
+            word: null,
+            all: true,
+            text: `${whoOf(rest.reduce((sum, t) => sum + t.toGive, 0), peopleWords)} on your ${peopleWords.person} list have ${String(rest.length)} other memberships that are not on their pages yet.`,
+            button: 'View all',
+            ask: 'The owner can give them on the Memberships page.',
+          },
+        ]
+      : []),
+    ...(setUp === null ? [] : [setUp]),
+  ];
+  return lines.length === 0 ? null : lines;
+}
+
 /** After an import: what is left to do about the memberships the gym has set up, a
  *  sentence and a button each, the renewals first. `words` are the list's membership
- *  names as the server reads them now; `peopleWords` the gym's own word for its people.
- *  Each step opens the box for that name on the Memberships page, so a name with both
- *  renewals and people who never had it is ONE step. `ask` is who can, for somebody who
- *  may not open that page. */
-export function afterImportSteps(words, peopleWords) {
-  const who = (n) => (n === 1 ? `1 ${peopleWords.person}` : `${n.toLocaleString('en')} ${peopleWords.people}`);
-  const never = (t) =>
-    t.own
-      ? `${who(t.waiting)} ${t.waiting === 1 ? 'has' : 'have'} ${t.typeName} on your ${peopleWords.person} list, but it is not on their ${t.waiting === 1 ? 'page' : 'pages'} yet.`
-      : `${who(t.waiting)} ${t.waiting === 1 ? 'has' : 'have'} ${quoted(t.w.word)} on your ${peopleWords.person} list and ${t.waiting === 1 ? 'has' : 'have'} not been given ${t.typeName} yet.`;
+ *  names as the server reads them now and `types` the gym's memberships; `peopleWords` the
+ *  gym's own word for its people. Each step opens the box for that name on the Memberships
+ *  page, so a name with both renewals and people who never had it is ONE step. `ask` is who
+ *  can, for somebody who may not open that page. */
+export function afterImportSteps(words, peopleWords, types = []) {
   const tied = tiedNames(words);
   const steps = [];
   for (const t of tied) {
@@ -429,27 +532,22 @@ export function afterImportSteps(words, peopleWords) {
       key: `renew-${t.typeId}-${t.w.word}`,
       typeId: t.typeId,
       word: t.w.word,
-      text: t.waiting === 0 ? ended : `${ended} ${never(t)}`,
-      button: t.waiting > 0 ? 'See who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
-      ask: t.waiting > 0 ? 'The owner can do both on the Memberships page.' : `The owner can renew ${one ? 'it' : 'them'} on the Memberships page.`,
+      text: t.toGive === 0 ? ended : `${ended} ${neverHad(t, peopleWords)}`,
+      button: t.toGive > 0 ? 'View who can get it' : one ? 'Renew their membership' : 'Renew their memberships',
+      ask: t.toGive > 0 ? 'The owner can do both on the Memberships page.' : `The owner can renew ${one ? 'it' : 'them'} on the Memberships page.`,
     });
   }
   for (const t of tied) {
-    if (t.waiting === 0 || t.again > 0) continue;
-    steps.push({
-      key: `give-${t.typeId}-${t.w.word}`,
-      typeId: t.typeId,
-      word: t.w.word,
-      text: never(t),
-      button: `Give them ${t.typeName}`,
-      ask: 'The owner can give it to them on the Memberships page.',
-    });
+    if (t.toGive === 0 || t.again > 0) continue;
+    steps.push(giveStep(t, peopleWords));
   }
+  const setUp = setUpStep(words, types, peopleWords);
+  if (setUp !== null) steps.push(setUp);
   return steps;
 }
 
 /** What the press did, said back in one line. */
 export function doneWords(given, word, typeName) {
-  if (given === 0) return `${quoted(word)} on your member list now counts as ${typeName}. Nobody was given it.`;
+  if (given === 0) return say`${quoted(word)} on your member list now counts as ${typeName}. Nobody was given it.`;
   return `${people(given)} now ${given === 1 ? 'has' : 'have'} ${typeName}. You can see it on each person's page.`;
 }

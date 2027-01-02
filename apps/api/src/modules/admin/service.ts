@@ -4,45 +4,42 @@ import type { Sql } from "postgres";
 import {
   ADMIN_DAY_PEOPLE_PAGE,
   ADMIN_DAYS_PAGE,
+  ADMIN_CHANGES_PAGE,
+  authEmailSchema,
+  blockReasonSchema,
+  closeReasonSchema,
+  type AdminChange,
+  type AdminChangesResponse,
   type AdminDayResponse,
   type AdminDayUsed,
   type AdminPeopleQuery,
   type AdminPeopleResponse,
+  type AdminPeopleSummary,
   type AdminPerson,
   type AdminPersonDaysResponse,
-  type AdminSetLimitsRequest,
-  type AdminSetLimitsResponse,
 } from "@app/shared";
-import type { RedisLike } from "../../redis.js";
-import { bustEntitlements, entitlementsOfMany } from "../entitlements/service.js";
+import { entitlementsOfMany } from "../entitlements/service.js";
+import { ownSubscriptionOf } from "../subscription/service.js";
+import { cursorOf, parseCursor } from "./cursor.js";
+import { keptBlock } from "./blocksRepo.js";
 import * as repo from "./repo.js";
 
 export interface AdminDeps {
   sql: Sql;
-  redis: RedisLike;
 }
 
 export const PAGE_SIZE = 50;
 
-function cursorOf(row: repo.PersonRow): string {
-  return `${row.created_us}_${row.id}`;
+/** The plan they bought, as their phone shows it, and whether it is a store's test purchase. */
+function ownOf(row: repo.PersonRow["own"]): AdminPerson["own"] {
+  const own = row === null ? null : ownSubscriptionOf(row);
+  return own === null || row === null ? null : { ...own, test: row.sandbox };
 }
 
-function parseCursor(after: string | undefined): { us: string; id: string } | null {
-  if (after === undefined) return null;
-  const cut = after.indexOf("_");
-  return { us: after.slice(0, cut), id: after.slice(cut + 1) };
-}
-
-export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Promise<AdminPeopleResponse> {
-  const rows = await repo.listPeople(deps.sql, {
-    search: query.search ?? null,
-    after: parseCursor(query.after),
-    limit: PAGE_SIZE + 1,
-  });
-  const page = rows.slice(0, PAGE_SIZE);
+/** The rows as the page shows them; `adminId` is whose page it is. */
+async function peopleOf(deps: AdminDeps, page: repo.PersonRow[], adminId: string): Promise<AdminPerson[]> {
   const plans = await entitlementsOfMany(deps.sql, page.map((row) => row.id));
-  const people = page.map((row): AdminPerson => {
+  return page.map((row): AdminPerson => {
     const entitlements = plans.get(row.id);
     if (entitlements === undefined) throw new Error("entitlementsOfMany answers for every person asked");
     return {
@@ -51,23 +48,98 @@ export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Prom
       email: row.email,
       signedUpAt: row.created_at.toISOString(),
       lastSeenAt: row.last_active_at === null ? null : row.last_active_at.toISOString(),
-      ownPlan: row.own_interval,
+      own: ownOf(row.own),
       gyms: row.gyms,
       // The limit and how it is counted; a business's free trial (4a-i) is named, never which one.
-      mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit, yours: row.meal_scans_a_day !== null },
-      routePlans: { window: entitlements.route_gen.window, limit: entitlements.route_gen.limit, yours: row.route_plans_a_day !== null },
+      mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit },
+      routePlans: { window: entitlements.route_gen.window, limit: entitlements.route_gen.limit },
+      block: row.blocked_at === null ? null : { at: row.blocked_at.toISOString(), reason: row.block_reason ?? "terms", note: row.block_note ?? "", told: row.block_told === true },
+      staff: row.staff,
+      sameMailbox: row.same_mailbox,
+      owns: row.owns,
+      emailProved: row.email_proved,
+      you: row.id === adminId,
     };
   });
-  const last = page[page.length - 1];
-  return { people, next: rows.length > PAGE_SIZE && last !== undefined ? cursorOf(last) : null };
 }
 
-/** Sets the number, then has every changed person's plan check read afresh: a check that read the
- *  old number just before the save cannot put it back (bustEntitlements gives them a new mark). */
-export async function setLimits(deps: AdminDeps, actorUserId: string, input: AdminSetLimitsRequest): Promise<AdminSetLimitsResponse> {
-  const result = await repo.setLimits(deps.sql, actorUserId, input);
-  await Promise.all(result.changed.map((id) => bustEntitlements(deps.redis, id)));
-  return { changed: result.changed.length, unchanged: result.unchanged, notFound: result.notFound };
+export async function listPeople(deps: AdminDeps, adminId: string, query: AdminPeopleQuery): Promise<AdminPeopleResponse> {
+  const email = query.search === undefined ? null : (authEmailSchema.safeParse(query.search).data ?? null);
+  const [rows, kept] = await Promise.all([
+    repo.listPeople(deps.sql, {
+      search: query.search ?? null,
+      mailbox: email,
+      show: query.show ?? null,
+      only: null,
+      after: parseCursor(query.after),
+      limit: PAGE_SIZE + 1,
+    }),
+    // A whole address searched for may be a blocked person's that no account uses (14e): no row says so.
+    email === null || query.after !== undefined ? null : keptBlock(deps.sql, email),
+  ]);
+  const page = rows.slice(0, PAGE_SIZE);
+  const last = page[page.length - 1];
+  return {
+    people: await peopleOf(deps, page, adminId),
+    next: rows.length > PAGE_SIZE && last !== undefined ? cursorOf(last) : null,
+    kept: kept === null || email === null ? null : { email, reason: kept.reason, until: kept.until.toISOString() },
+  };
+}
+
+/** One person as their row shows them, or null when they are not a person using the app. */
+export async function personRow(deps: AdminDeps, adminId: string, userId: string): Promise<AdminPerson | null> {
+  const rows = await repo.listPeople(deps.sql, { search: null, mailbox: null, show: null, only: userId, after: null, limit: 1 });
+  return (await peopleOf(deps, rows, adminId))[0] ?? null;
+}
+
+/** How many people have the app each way, and the month's AI cost (14c). */
+export async function peopleSummary(deps: AdminDeps, zone: string): Promise<AdminPeopleSummary> {
+  const [counts, cost] = await Promise.all([repo.countPeople(deps.sql), repo.aiCostThisMonth(deps.sql, zone)]);
+  return { ...counts, aiCostMicro: micro(cost) };
+}
+
+/** A change as the page lists it. */
+function changeOf(row: repo.ChangeRow): AdminChange {
+  const base = { id: row.id, at: row.at.toISOString() };
+  const kind = repo.CHANGE_KINDS[row.action];
+  switch (kind) {
+    case "limit":
+      if (row.feature === null) throw new Error(`the admin's change ${row.id} was written without its feature`);
+      return { ...base, kind, person: row.person, feature: row.feature, perDay: row.per_day };
+    case "website_taken_down":
+    case "website_put_back":
+    case "report_done":
+      return { ...base, kind, business: row.business };
+    case "trial_day":
+      if (row.day_from === null || row.day_to === null) throw new Error(`the admin's change ${row.id} was written without its days`);
+      return { ...base, kind, business: row.business, from: row.day_from, to: row.day_to };
+    case "trial_again":
+      if (row.day_to === null) throw new Error(`the admin's change ${row.id} was written without its day`);
+      return { ...base, kind, business: row.business, to: row.day_to };
+    case "codes_made":
+      return { ...base, kind, count: row.code_count ?? 1, days: row.code_days, note: row.code_note ?? "" };
+    case "person_blocked":
+      return { ...base, kind, person: row.person, reason: row.block_reason === null ? null : blockReasonSchema.parse(row.block_reason), note: row.block_note ?? "" };
+    case "person_unblocked":
+      return { ...base, kind, person: row.person };
+    case "sign_in_unblocked":
+      return { ...base, kind };
+    case "business_closed":
+      return { ...base, kind, business: row.business, reason: row.close_reason === null ? null : closeReasonSchema.parse(row.close_reason), note: row.close_note ?? "" };
+    case "business_opened":
+    case "look_cleared":
+      return { ...base, kind, business: row.business };
+    case "code_cancelled":
+      return { ...base, kind, firstLetters: row.code_letters, note: row.code_note ?? "" };
+  }
+}
+
+/** What you did: every change this admin made on the page, newest first, ADMIN_CHANGES_PAGE at a time (14c). */
+export async function changes(deps: AdminDeps, actorUserId: string, before: string | undefined): Promise<AdminChangesResponse> {
+  const rows = await repo.listChanges(deps.sql, { actorUserId, before: before ?? null, limit: ADMIN_CHANGES_PAGE + 1 });
+  const page = rows.slice(0, ADMIN_CHANGES_PAGE);
+  const last = page[page.length - 1];
+  return { changes: page.map(changeOf), next: rows.length > ADMIN_CHANGES_PAGE && last !== undefined ? last.id : null };
 }
 
 /** A sum of micro-dollars read as text, as a whole number the page can show. */

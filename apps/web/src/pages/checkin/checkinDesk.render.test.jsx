@@ -22,19 +22,31 @@ vi.mock('../../context/AuthContext', async () => {
   const listeners = new Set();
   const auth = {
     user: null,
+    // A sign-out the server has not heard.
+    owed: false,
     set(user) {
       auth.user = user;
       listeners.forEach((l) => l());
     },
   };
   const logout = vi.fn(async () => auth.set(null));
+  const finishSignOut = async () => {
+    auth.owed = false;
+    listeners.forEach((l) => l());
+    return true;
+  };
   const subscribe = (l) => {
     listeners.add(l);
     return () => listeners.delete(l);
   };
   return {
     testAuth: auth,
-    useAuth: () => ({ user: useSyncExternalStore(subscribe, () => auth.user), logout }),
+    useAuth: () => ({
+      user: useSyncExternalStore(subscribe, () => auth.user),
+      signOutOwed: useSyncExternalStore(subscribe, () => auth.owed),
+      logout,
+      finishSignOut,
+    }),
   };
 });
 
@@ -78,6 +90,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.history.replaceState(null, '', '/');
   testAuth.user = null;
+  testAuth.owed = false;
 });
 
 afterEach(() => {
@@ -306,6 +319,16 @@ describe('the worst thing: a desk in a browser somebody is signed in to', () => 
     expect(await screen.findByText('Scan your pass or key tag')).toBeTruthy();
     expect(checkinService.claimDevice).toHaveBeenCalledTimes(1);
     expect(checkinService.claimDevice).toHaveBeenCalledWith(TOKEN);
+  });
+
+  it('a sign-out the server has not heard keeps the desk shut, and says what to do', async () => {
+    window.localStorage.setItem(DESK_NAMES_KEY, JSON.stringify({ gymName: 'Iron House', deviceName: 'Front desk' }));
+    testAuth.owed = true;
+    mount();
+    expect(screen.getByText(/couldn’t finish signing out/)).toBeTruthy();
+    expect(screen.queryByLabelText(/scanner/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Scan your pass or key tag')).toBeTruthy();
   });
 
   it('a desk already set up stops scanning while somebody is signed in', async () => {

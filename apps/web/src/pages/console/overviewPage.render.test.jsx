@@ -224,7 +224,7 @@ describe('the page', () => {
     const box = within(await screen.findByTestId('todays-checkins'));
     expect(box.getAllByTestId('checkin-person')).toHaveLength(2);
     expect(box.getByText('5 people')).toBeTruthy();
-    fireEvent.click(box.getByRole('link', { name: /3 more — see everyone/ }));
+    fireEvent.click(box.getByRole('link', { name: /View all \(3 more\)/ }));
     expect(screen.getByTestId('where').textContent).toBe('/console/iron-house/attendance');
   });
 

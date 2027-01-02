@@ -4,8 +4,9 @@ import { AlertTriangle, Building2, Camera, CameraOff, CheckCircle2, Loader2, Log
 import { CHECKIN_WORDS } from '@app/shared';
 import { checkinService } from '../../api/checkinApi';
 import { useAuth } from '../../context/AuthContext';
+import SignOutOwed from '../../context/SignOutOwed';
 import useScreenAwake from '../../hooks/useScreenAwake';
-import { consoleLook } from '../console/consoleMenu';
+import { useConsoleLook } from '../../components/console/useConsoleLook';
 import DeskCamera from './DeskCamera';
 import { playDeskSound, wakeDeskSound } from './deskSound';
 import {
@@ -420,8 +421,8 @@ function Desk({ look }) {
 
 export default function CheckinDesk() {
   const location = useLocation();
-  const { user, logout } = useAuth();
-  const look = consoleLook(location.search, import.meta.env.DEV);
+  const { user, logout, signOutOwed } = useAuth();
+  const look = useConsoleLook();
   const setUp = location.pathname === '/check-in/setup';
   // Read once and kept in memory, so a set-up held back by a signed-in browser goes ahead
   // after Sign out without the link being opened again.
@@ -436,6 +437,17 @@ export default function CheckinDesk() {
   }, [setUp]);
 
   if (user !== null && user !== undefined) return <SignedIn look={look} user={user} logout={logout} />;
+  // Signed out here but not yet on the server: the browser still holds that sign-in, so the desk waits as it does above.
+  if (signOutOwed) {
+    return (
+      <DeskShell look={look}>
+        <main className="c-desk-mid">
+          <Mark tone="warn" />
+          <SignOutOwed />
+        </main>
+      </DeskShell>
+    );
+  }
   if (setUp) return <SetUp look={look} token={token} />;
   return <Desk look={look} />;
 }

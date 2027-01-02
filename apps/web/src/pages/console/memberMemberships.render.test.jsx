@@ -6,14 +6,15 @@
 // and a press sends exactly the membership and the step its question named.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { linesOf, pickLine, pickWay, pickedLine } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import {
   giveHeldMembership,
   heldMembershipView,
-  heldMembershipsResponseSchema,
   memberListEntryDetailSchema,
   moveHeldMembership,
 } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 // Their tags and staff notes (5d) have their own tests in `memberNotes.render.test.jsx`.
 const cb = vi.hoisted(() => ({ startPreview: vi.fn(), start: vi.fn() }));
@@ -72,6 +73,10 @@ const GYM = '11111111-1111-4111-8111-111111111111';
 const ADA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BEA = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TODAY = '2026-10-20';
+/** A button's full name: a small More ▾ says which payment or bill it is for only in its label. */
+const fullName = (b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label'));
+/** The buttons that do something: not the bills' arrows and months, which only choose what is on view. */
+const actsIn = (el) => el.getAllByRole('button').filter((b) => !b.matches('.c-bills-step, .c-bills-m')).map(fullName);
 
 const typeOf = (n, over = {}) => ({
   id: `22222222-2222-4222-8222-00000000000${String(n)}`,
@@ -126,7 +131,7 @@ function held(n, type, startsOn, paid, moves = []) {
 /** What the server answers: the memberships, and the gym's price list beside them. Where the
  *  business asks for an agreement, each membership's line asks for it unless it says not. */
 const answer = (memberships, past = false, more = {}) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past,
     memberships: (past ? memberships.map((m) => ({ ...m, billing: asPast(m.billing) })) : memberships).map((m) => ({ agreementAsked: more.agreementInUse === true, ...m })),
@@ -197,13 +202,13 @@ describe('whose membership is on screen', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, pack]));
     render(draw(ADA, 'Ada Lovelace'));
     const rows = await screen.findAllByTestId('held-membership');
-    expect(rows.map((r) => within(r).getByText(/Monthly|classes$/).textContent)).toEqual(['Gold Monthly', '10 classes']);
+    expect(rows.map((r) => within(r).getByRole('heading', { level: 4 }).textContent)).toEqual(['Gold Monthly', '10 classes']);
 
     // The pack owes its one payment, ten days late with no days of grace: Overdue (17i-ii). Gold is paid up to 4 Nov.
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
-    expect(within(packRow).getByTestId('held-payment').textContent).toBe('Overdue since 10 October 2026');
-    expect(within(goldRow).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 November 2026');
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+    expect(within(packRow).getByTestId('held-payment').textContent).toBe('Overdue since 10 Oct 2026');
+    expect(within(goldRow).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 Nov 2026');
     // The panel's colour says it too: red for overdue, plain for paid.
     expect([...within(packRow).getByTestId('held-payment').parentElement.classList].filter((c) => c.startsWith('c-held-fact-'))).toEqual(['c-held-fact-bad']);
     expect([...within(goldRow).getByTestId('held-payment').parentElement.classList].filter((c) => c.startsWith('c-held-fact-'))).toEqual([]);
@@ -219,11 +224,13 @@ describe('whose membership is on screen', () => {
     // Gold is paid up to 4 November: its next payment can be recorded, and the button says it is early.
     expect(within(goldRow).getByRole('button', { name: 'Record payment early' })).toBeTruthy();
     // The amount starts at what is left; how they paid is not guessed.
-    expect(within(form).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
+    expect(within(form).getByLabelText('Amount paid (£)').value).toBe('90.00');
     fireEvent.click(within(form).getByRole('button', { name: 'Record payment' }));
     expect(within(form).getByRole('alert').textContent).toBe('Choose a payment method.');
+    // Said with the buttons, which stay in sight: over the form's fields it was behind them.
+    expect(within(form).getByRole('alert').parentElement).toBe(within(form).getByRole('button', { name: 'Record payment' }).parentElement);
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    fireEvent.change(within(form).getByLabelText('Payment method'), { target: { value: 'card_at_desk' } });
+    pickWay(within(form).getByLabelText('Payment method'), 'card_at_desk');
     fireEvent.click(within(form).getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, pack.id, 'payments', {
@@ -273,7 +280,7 @@ describe('cancelling a membership that classes are booked with', () => {
     expect(ending.getByText("The app doesn't tell them yet. Let them know yourself.")).toBeTruthy();
     // No error sentence: it is a question, not a failure.
     expect(screen.queryByRole('alert')).toBeNull();
-    fireEvent.click(ending.getByRole('button', { name: 'See all' }));
+    fireEvent.click(ending.getByRole('button', { name: 'View all' }));
     expect(ending.getAllByRole('listitem')).toHaveLength(4);
     expect(ending.getByText('Boxing · Sat 24 Oct · 10:00 AM')).toBeTruthy();
     expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1);
@@ -317,12 +324,12 @@ describe('cancelling a membership that classes are booked with', () => {
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
-    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 November 2026' }));
+    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 Nov 2026' }));
     const ending = within(await screen.findByTestId('held-ending'));
-    expect(ending.getByText('Ada Lovelace has 1 class booked with Gold Monthly after 3 November 2026')).toBeTruthy();
-    expect(ending.getByText('Classes up to 3 November 2026 stay booked. So do classes booked with another membership or a pack.')).toBeTruthy();
+    expect(ending.getByText('Ada Lovelace has 1 class booked with Gold Monthly after 3 Nov 2026')).toBeTruthy();
+    expect(ending.getByText('Classes up to 3 Nov 2026 stay booked. So do classes booked with another membership or a pack.')).toBeTruthy();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([gold]));
-    fireEvent.click(ending.getByRole('button', { name: 'Cancel on 3 November 2026 and end 1 booking' }));
+    fireEvent.click(ending.getByRole('button', { name: 'Cancel on 3 Nov 2026 and end 1 booking' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'period_end', confirmBookings: 'd'.repeat(64) }));
   });
 });
@@ -376,8 +383,8 @@ describe('what the box draws', () => {
     const row = within(b.getByTestId('held-listed'));
     expect(row.getByText('Gold Plus')).toBeTruthy();
     expect(row.getByText('Not set up')).toBeTruthy();
-    expect(row.getByText('From your member list · Renews 13 October 2026')).toBeTruthy();
-    expect(row.getByText('This membership has no price here yet. Set it up in Memberships, and Leo Grant gets it.')).toBeTruthy();
+    expect(row.getByText('From your member list · Renews 13 Oct 2026')).toBeTruthy();
+    expect(row.getByText('This membership is not on your price list. Set it up in Memberships, and Leo Grant gets it.')).toBeTruthy();
     expect(b.queryByText('No membership yet.')).toBeNull();
     // It is not a membership held here: nothing to mark paid, freeze or cancel.
     expect(row.queryByRole('button')).toBeNull();
@@ -418,7 +425,7 @@ describe('what the box draws', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([], false, { listed }));
     render(draw(ADA, 'Leo Grant', { managesTypes: false, membershipsTo: null }));
     const row = within((await boxSoon()).getByTestId('held-listed'));
-    expect(row.getByText('This membership has no price here yet. Once the owner sets it up, Leo Grant gets it.')).toBeTruthy();
+    expect(row.getByText('This membership is not on your price list. Once the owner sets it up, Leo Grant gets it.')).toBeTruthy();
     expect(row.queryByRole('link')).toBeNull();
     fireEvent(window, new Event('focus'));
     expect(orgService.getHeldMemberships).toHaveBeenCalledTimes(1);
@@ -433,7 +440,7 @@ describe('what the box draws', () => {
     const row = within(b.getByTestId('held-listed'));
     expect(row.getByText(GOLD.name)).toBeTruthy();
     expect(row.getByText('Not added')).toBeTruthy();
-    expect(row.getByText('Your member list says “Gold” · Renews 14 September 2026')).toBeTruthy();
+    expect(row.getByText('Your member list says “Gold” · Renews 14 Sep 2026')).toBeTruthy();
     expect(row.getByText("Zara Ali doesn't have it here yet. Add it with Add membership, or go to Memberships to give it to everyone on your list who is missing it.")).toBeTruthy();
     expect(b.queryByText('No membership yet.')).toBeNull();
   });
@@ -463,16 +470,16 @@ describe('what the box draws', () => {
     const row = await screen.findByTestId('held-membership');
     expect(within(row).getByText('Frozen')).toBeTruthy();
     expect(within(row).getByText('£49.99 every month')).toBeTruthy();
-    expect(within(row).getByText('Started 4 October 2026 · Frozen since 10 October 2026')).toBeTruthy();
-    expect(within(row).getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
+    expect(within(row).getByText('Started 4 Oct 2026 · Frozen since 10 Oct 2026')).toBeTruthy();
+    expect(actsIn(within(row))).toEqual(['View receipt', 'More for the payment of £49.99', 'Record payment early', 'Unfreeze', 'Cancel membership']);
 
     // The cancelled one is behind one line: what was paid for it can be refunded, and nothing else.
     fireEvent.click(box().getByRole('button', { name: 'Show 5 earlier memberships' }));
     expect(box().getByTestId('held-older').textContent).toBe('4 older ones are not shown.');
     const rows = screen.getAllByTestId('held-membership');
     expect(rows).toHaveLength(2);
-    expect(within(rows[1]).getByText('Started 1 June 2026 · Cancelled 1 July 2026')).toBeTruthy();
-    expect(within(rows[1]).getAllByRole('button').map((x) => x.textContent || x.getAttribute('aria-label'))).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(within(rows[1]).getByText('Started 1 Jun 2026 · Cancelled 1 Jul 2026')).toBeTruthy();
+    expect(actsIn(within(rows[1]))).toEqual(['View receipt', 'More for the payment of £49.99']);
   });
 
   // 23a-ii: the ones that are over are folded away, so with nothing in use the box says
@@ -503,7 +510,7 @@ describe('what the box draws', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([held(1, GOLD, '2026-10-04', true)], true));
     const view = render(draw(ADA, 'Ada Lovelace'));
     expect(await (await boxSoon()).findByTestId('held-past-note')).toBeTruthy();
-    expect(box().getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['View receipt', 'More for the payment of £49.99']);
+    expect(actsIn(box())).toEqual(['View receipt', 'More for the payment of £49.99']);
     // Not in use, so not "Active".
     expect(box().getByText('Not in use')).toBeTruthy();
     expect(box().queryByText('Active')).toBeNull();
@@ -515,7 +522,7 @@ describe('what the box draws', () => {
     expect(screen.queryByTestId('held-past-note')).toBeNull();
     expect(box().getByText('Gold Monthly')).toBeTruthy();
     // A gym with no plan changes nothing; it still reads a payment's receipt.
-    expect(box().queryAllByRole('button').map((x) => x.textContent)).toEqual(['View receipt']);
+    expect(actsIn(box())).toEqual(['View receipt']);
   });
 
   it('says so when the memberships cannot be read, and Try again reads them again', async () => {
@@ -536,7 +543,7 @@ describe('adding a membership', () => {
     const view = render(draw(ADA, 'Ada Lovelace', { addNow: true }));
     const form = within(await screen.findByTestId('held-add'));
     expect(form.getByText('Add a membership for Ada Lovelace')).toBeTruthy();
-    expect(form.getByRole('combobox').value).toBe(PACK.id);
+    expect(pickedLine('Membership type', form)).toMatch(/^10 classes/);
     expect(form.getByRole('button', { name: 'Add membership' }).disabled).toBe(false);
     expect(orgService.giveHeldMembership).not.toHaveBeenCalled();
     // Cancel closes it (nothing changed, so it asks nothing), and it does not open by itself again.
@@ -549,14 +556,14 @@ describe('adding a membership', () => {
     for (const order of [[cancelled, earlier], [earlier, cancelled]]) {
       orgService.getHeldMemberships.mockResolvedValue(answer(order));
       const two = render(draw(ADA, 'Ada Lovelace', { addNow: true }));
-      expect(within(await screen.findByTestId('held-add')).getByRole('combobox').value).toBe(PACK.id);
+      expect(pickedLine('Membership type', within(await screen.findByTestId('held-add')))).toMatch(/^10 classes/);
       two.unmount();
     }
 
     // Somebody with a membership in use, or a type the gym no longer sells: nothing is picked for them.
     orgService.getHeldMemberships.mockResolvedValue(answer([cancelled], false, { types: [GOLD, typeOf(3, { name: 'Silver' })] }));
     const other = render(draw(ADA, 'Ada Lovelace', { addNow: true }));
-    expect(within(await screen.findByTestId('held-add')).getByRole('combobox').value).toBe('');
+    expect(pickedLine('Membership type', within(await screen.findByTestId('held-add')))).toBe('');
     other.unmount();
 
     // A gym that can only read, and a page opened the ordinary way: no form by itself.
@@ -575,12 +582,12 @@ describe('adding a membership', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([cancelled]));
     render(draw(ADA, 'Ada Lovelace', { addNow: true }));
     const form = within(await screen.findByTestId('held-add'));
-    expect(form.getByRole('combobox').value).toBe(PACK.id);
-    fireEvent.change(form.getByRole('combobox'), { target: { value: GOLD.id } });
+    expect(pickedLine('Membership type', form)).toMatch(/^10 classes/);
+    pickLine('Membership type', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
     expect(form.getByText("Your changes aren't saved. Close and lose them?")).toBeTruthy();
     fireEvent.click(form.getByRole('button', { name: 'Keep editing' }));
-    expect(form.getByRole('combobox').value).toBe(GOLD.id);
+    expect(pickedLine('Membership type', form)).toMatch(/^Gold Monthly/);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     fireEvent.click(await form.findByRole('button', { name: 'Close without saving' }));
     expect(screen.queryByTestId('held-add')).toBeNull();
@@ -599,10 +606,10 @@ describe('adding a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
     // The pack is not what Founders is for.
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: PACK.id } });
+    pickLine('Membership type', /^10 classes/, form);
     expect(form.getByText('No discount applies to 10 classes today.')).toBeTruthy();
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
-    fireEvent.change(form.getByLabelText('Discount'), { target: { value: founders.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
+    pickLine('Discount', /^Founders/, form);
     const lines = form.getByTestId('sale-summary');
     expect([...lines.querySelectorAll('dd')].map((x) => x.textContent)).toEqual(['£49.99', '-£10.00', '£39.99']);
     expect(form.getByText('Every payment is £39.99 while the membership lasts.')).toBeTruthy();
@@ -641,7 +648,7 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     const note = within(form.getByTestId('friend-gift'));
     expect(note.getByText("Friend's gift filled in")).toBeTruthy();
     expect(note.getByText('20% off their first membership payment. Refer a friend: Maya Patel invited them.')).toBeTruthy();
@@ -665,7 +672,7 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     expect(form.queryByTestId('friend-gift')).toBeNull();
   });
 
@@ -676,11 +683,11 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     const box = await boxSoon();
     expect((await box.findByTestId('member-gift-waiting')).textContent).toBe(
-      'Refer a friend gift, £10.00 off a membership, for inviting Tara Shah. It comes off their next bill by itself, or is filled in when you add a membership.',
+      'Refer a friend gift, £10.00 off a membership, for inviting Tara Shah. It comes off their next bill automatically, or is filled in when you add a membership.',
     );
     fireEvent.click(await box.findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     const note = within(form.getByTestId('member-gift'));
     expect(note.getByText('Refer a friend gift filled in')).toBeTruthy();
     expect(note.getByText('£10.00 off. Refer a friend: for inviting Tara Shah, who joined.')).toBeTruthy();
@@ -712,7 +719,7 @@ describe('adding a membership', () => {
     ]);
     fireEvent.click(await box.findByRole('button', { name: 'Add membership' }));
     let form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     expect(form.queryByTestId('member-gift')).toBeNull();
     cleanup();
 
@@ -721,12 +728,12 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     box = await boxSoon();
     expect((await box.findAllByTestId('member-gift-waiting')).map((x) => x.textContent)).toEqual([
-      'Refer a friend gift, £5.00 off a membership, for inviting Leo Grant. It comes off their next bill by itself, or is filled in when you add a membership.',
+      'Refer a friend gift, £5.00 off a membership, for inviting Leo Grant. It comes off their next bill automatically, or is filled in when you add a membership.',
       'Refer a friend gift, £10.00 off products, for inviting Tara Shah. It is filled in when you sell to them at Sell.',
     ]);
     fireEvent.click(await box.findByRole('button', { name: 'Add membership' }));
     form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     expect(within(form.getByTestId('member-gift')).getByText('£5.00 off. Refer a friend: for inviting Leo Grant, who joined.')).toBeTruthy();
   });
 
@@ -745,7 +752,7 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     const note = within(form.getByTestId('member-gift'));
     expect(note.getByText(`It can't be used on ${GOLD.name}, so it is kept for their next payment.`)).toBeTruthy();
     expect(note.queryByRole('button')).toBeNull();
@@ -769,9 +776,9 @@ describe('adding a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
     // A type with no tax shows no box of sums: the price is all there is.
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     expect(form.queryByTestId('sale-summary')).toBeNull();
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: TAXED.id } });
+    pickLine('Membership type', /^Gold VAT/, form);
     const lines = form.getByTestId('sale-summary');
     expect([...lines.querySelectorAll('dt')].map((x) => x.textContent)).toEqual(['Price', 'VAT 20%', 'Total']);
     expect([...lines.querySelectorAll('dd')].map((x) => x.textContent)).toEqual(['£50.00', '£10.00', '£60.00']);
@@ -802,7 +809,7 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: TAXED.id } });
+    pickLine('Membership type', /^Gold VAT/, form);
     const lines = form.getByTestId('sale-summary');
     expect([...lines.querySelectorAll('dt')].map((x) => x.textContent)).toEqual(['Total', 'Includes VAT 20%']);
     expect([...lines.querySelectorAll('dd')].map((x) => x.textContent)).toEqual(['£50.00', '£8.33']);
@@ -816,9 +823,9 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: PACK.id } });
+    pickLine('Membership type', /^10 classes/, form);
     // 20% of £90.00 is £18.00: £72.00 is what its bill will ask.
-    fireEvent.change(form.getByLabelText('Discount'), { target: { value: first.id } });
+    pickLine('Discount', /^First/, form);
     expect([...form.getByTestId('sale-summary').querySelectorAll('dd')].map((x) => x.textContent)).toEqual(['£90.00', '-£18.00', '£72.00']);
     expect(form.getByTestId('held-add-pay-later').textContent).toBe('Once it is added, record the payment on its bill.');
     expect(form.queryByRole('checkbox')).toBeNull();
@@ -831,7 +838,7 @@ describe('adding a membership', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     expect(form.queryByLabelText('Discount')).toBeNull();
     expect(form.queryByLabelText('Promo code')).toBeNull();
   });
@@ -846,14 +853,13 @@ describe('adding a membership', () => {
     expect(form.getByText('Add a membership for Ada Lovelace')).toBeTruthy();
     // Nothing chosen: nothing to add yet.
     expect(form.getByRole('button', { name: 'Add membership' }).disabled).toBe(true);
-    expect(form.getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Choose one',
+    expect(linesOf('Membership type', form)).toEqual([
       'Gold Monthly · £49.99 every month',
       '10 classes · £90.00 · 10 classes, used within 60 days',
     ]);
 
-    fireEvent.change(form.getByRole('combobox'), { target: { value: GOLD.id } });
-    expect(form.getByTestId('held-add-line').textContent).toBe('Started 20 October 2026 · Renews 20 November 2026');
+    pickLine('Membership type', /^Gold Monthly/, form);
+    expect(form.getByTestId('held-add-line').textContent).toBe('Started 20 Oct 2026 · Renews 20 Nov 2026');
     // Given owed: no paid tick and no way of paying is asked; its bill takes the payment (Kd, 2026-11-04).
     expect(form.queryByRole('checkbox')).toBeNull();
     expect(form.queryByLabelText('Payment method')).toBeNull();
@@ -910,7 +916,7 @@ describe('changing a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Cancel membership' }));
     const ask = within(screen.getByTestId('held-ask-cancel'));
     expect(ask.getByText("Cancel Ada Lovelace's Gold Monthly?")).toBeTruthy();
-    expect(ask.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel on 3 November 2026', 'Cancel today', 'Keep it']);
+    expect(ask.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel on 3 Nov 2026', 'Cancel today', 'Keep it']);
 
     // Keep it: nothing is sent.
     fireEvent.click(ask.getByRole('button', { name: 'Keep it' }));
@@ -918,10 +924,10 @@ describe('changing a membership', () => {
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
 
     fireEvent.click(box().getByRole('button', { name: 'Cancel membership' }));
-    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 November 2026' }));
+    fireEvent.click(within(screen.getByTestId('held-ask-cancel')).getByRole('button', { name: 'Cancel on 3 Nov 2026' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'period_end' }));
     expect(await (await boxSoon()).findByText("Gold Monthly will end and won't renew.")).toBeTruthy();
-    expect(box().getByText("Started 4 October 2026 · Ends 3 November 2026, won't renew")).toBeTruthy();
+    expect(box().getByText("Started 4 Oct 2026 · Ends 3 Nov 2026, won't renew")).toBeTruthy();
   });
 
   it('Freeze, Unfreeze and Void payment each send their own step', async () => {
@@ -947,8 +953,8 @@ describe('changing a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'More for the payment of £49.99' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /^Void payment/ }));
     const ask = within(screen.getByTestId('held-void-payment'));
-    expect(ask.getByText("Void the £49.99 payment recorded on 4 October 2026 for Ada Lovelace's Gold Monthly?")).toBeTruthy();
-    fireEvent.change(ask.getByLabelText('Why are you voiding it?'), { target: { value: 'mistake' } });
+    expect(ask.getByText("Void the £49.99 payment recorded on 4 Oct 2026 for Ada Lovelace's Gold Monthly?")).toBeTruthy();
+    pickLine('Why are you voiding it?', 'Recorded by mistake', ask);
     fireEvent.click(ask.getByRole('button', { name: 'Void payment' }));
     const paymentId = gold.billing.bills[0].payments[0].id;
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, gold.id, `payments/${paymentId}/void`, { reason: 'mistake' }));
@@ -987,10 +993,16 @@ describe('changing a membership', () => {
     const shown = { ...gold, billing: { ...gold.billing, bills: [owed, { ...bill, state: 'paid', payments: [pay] }] } };
     orgService.getHeldMemberships.mockResolvedValue(answer([shown]));
     render(draw(ADA, 'Ada Lovelace', { gym: { slug: 'demo', privileges: ['members.read'] } }));
-    const found = await (await boxSoon()).findByTestId('chargeback');
-    expect(found.textContent).toContain('The cardholder says they were charged twice.');
+    await boxSoon();
+    // The bill to be paid is on view; the chargeback is on October's, which says Paid: a line names it and opens it.
+    const elsewhere = await box().findByTestId('held-bills-elsewhere');
+    expect(elsewhere.textContent).toBe('There is a chargeback on the bill for 4 Oct – 3 Nov 2026.View bill');
+    expect(box().queryByTestId('chargeback')).toBeNull();
     expect(box().getByTestId('held-bill-declined').textContent).toBe("Not charged automatically because of a chargeback on Pat's payment. You can still charge the card here.");
     expect(box().getByRole('link', { name: "View Pat's page" }).getAttribute('href')).toContain('?person=77777777-7777-4777-8777-000000000004');
+    fireEvent.click(within(elsewhere).getByRole('button', { name: 'View bill' }));
+    expect(box().getByTestId('chargeback').textContent).toContain('The cardholder says they were charged twice.');
+    expect(box().queryByTestId('held-bills-elsewhere')).toBeNull();
     cleanup();
   });
 
@@ -1072,7 +1084,7 @@ describe('changing a membership', () => {
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Freeze' }));
     expect(
       within(screen.getByTestId('held-ask-freeze')).getByText(
-        "No freeze fee today: this month's is already on Ada Lovelace's bills. Then £10.00 from 20 November 2026, on the 20th of each month until it is unfrozen.",
+        "No freeze fee today: this month's is already on Ada Lovelace's bills. Then £10.00 from 20 Nov 2026, on the 20th of each month until it is unfrozen.",
       ),
     ).toBeTruthy();
   });
@@ -1157,7 +1169,7 @@ describe('Add member, then their membership on their page', () => {
     // Nothing is given until staff pick one and press.
     expect(orgService.giveHeldMembership).not.toHaveBeenCalled();
     // Given there owed, its payment is recorded on its bill.
-    fireEvent.change(form.getByLabelText('Membership type'), { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     expect(form.getByTestId('held-add-pay-later').textContent).toBe('Once it is added, record the payment on its bill.');
     orgService.giveHeldMembership.mockResolvedValue(answer([held(1, GOLD, TODAY, false)]));
     fireEvent.click(form.getByRole('button', { name: 'Add membership' }));
@@ -1165,6 +1177,9 @@ describe('Add member, then their membership on their page', () => {
     expect(orgService.giveHeldMembership.mock.calls[0][1]).toBe(BEA);
     expect(orgService.giveHeldMembership.mock.calls[0][2]).toMatchObject({ typeId: GOLD.id, paid: false });
     expect(await screen.findByText('Membership added. When they pay, press Record payment on its bill.')).toBeTruthy();
+    // Given: the line that asked for it is done with (33e).
+    await waitFor(() => expect(screen.queryByText(/Add their membership now/)).toBeNull());
+    expect(screen.queryByText(/Member added/)).toBeNull();
   });
 
   it('staff who cannot record payments are told who can, on the form that opens', async () => {
@@ -1175,7 +1190,7 @@ describe('Add member, then their membership on their page', () => {
     typeName('Email', 'bea@members.example');
     fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
     const form = within(await screen.findByTestId('held-add'));
-    fireEvent.change(form.getByLabelText('Membership type'), { target: { value: PACK.id } });
+    pickLine('Membership type', /^10 classes/, form);
     expect(form.queryByRole('checkbox')).toBeNull();
     expect(form.getByTestId('held-add-no-payments').textContent).toBe(
       `They will owe it until a payment is recorded. You can't record payments. Ask the owner to turn on "Record members' payments" for you.`,
@@ -1205,7 +1220,7 @@ describe('Add member, then their membership on their page', () => {
     typeName('Email', 'bea@members.example');
     fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
     const form = within(await screen.findByTestId('held-add'));
-    fireEvent.change(form.getByLabelText('Membership type'), { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Add membership' }));
     expect(await screen.findByText('Hand this screen to Bea Hart. They read the agreement and sign it themselves.')).toBeTruthy();
     expect(orgService.getMembershipAgreement).toHaveBeenCalledWith(GYM, BEA, given.id);
@@ -1283,7 +1298,7 @@ describe('Add member, then their membership on their page', () => {
       );
       expect(await screen.findByText('Bea Hart is on your list of members now.')).toBeTruthy();
       const form = within(await screen.findByTestId('held-add'));
-      await waitFor(() => expect(form.getByLabelText('Membership type').value).toBe(PACK.id));
+      await waitFor(() => expect(pickedLine('Membership type', form)).toMatch(/^10 classes/));
       // Picked, never given: staff still press Add membership. Nobody was added again from here.
       expect(orgService.giveHeldMembership).not.toHaveBeenCalled();
       expect(orgService.addMemberListEntry).not.toHaveBeenCalled();
@@ -1305,7 +1320,7 @@ describe('Add member, then their membership on their page', () => {
         />,
       );
       const form = within(await screen.findByTestId('held-add'));
-      expect(form.getByLabelText('Membership type').value).toBe('');
+      expect(pickedLine('Membership type', form)).toBe('');
     });
 
     it('with another name: asks, and nobody is joined until staff tick that it is them', async () => {
@@ -1575,7 +1590,7 @@ describe("on the person's page", () => {
     orgService.changeHeldMembership.mockRejectedValueOnce({ response: { status: 409, data: { error: 'conflict', message: 'Try again.' } } });
     fireEvent.click(box().getByRole('button', { name: 'Record payment' }));
     const pay = () => within(screen.getByTestId('held-pay'));
-    fireEvent.change(pay().getByLabelText('Payment method'), { target: { value: 'cash' } });
+    pickLine('Payment method', 'Cash', pay());
     fireEvent.click(pay().getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     await box().findByText('Try again.');
@@ -1629,7 +1644,7 @@ describe("on the person's page", () => {
 
     orgService.giveHeldMembership.mockResolvedValue(answer([held(1, GOLD, TODAY, true)]));
     fireEvent.click(box().getByRole('button', { name: 'Add membership' }));
-    fireEvent.change(box().getByRole('combobox'), { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, box());
     fireEvent.click(box().getByRole('button', { name: 'Add membership' }));
     await waitFor(() => expect(orgService.giveHeldMembership).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByText('Expired')).toBeNull());
@@ -1680,7 +1695,7 @@ describe("on the person's page", () => {
 
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([held(1, GOLD, '2026-10-04', true)]));
     fireEvent.click(box().getByRole('button', { name: 'Record payment' }));
-    fireEvent.change(within(screen.getByTestId('held-pay')).getByLabelText('Payment method'), { target: { value: 'cash' } });
+    pickWay(within(screen.getByTestId('held-pay')).getByLabelText('Payment method'), 'cash');
     fireEvent.click(within(screen.getByTestId('held-pay')).getByRole('button', { name: 'Record payment' }));
     await box().findByText('£49.99 recorded. That bill is paid.');
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([held(1, GOLD, '2026-10-04', false)]));
@@ -1757,8 +1772,8 @@ describe('cancelling a membership that personal training is booked with', () => 
     expect(ending.getByText('Ada Lovelace has personal training booked with Gold Monthly')).toBeTruthy();
     expect(ending.getByRole('heading', { name: '2 personal training sessions will be cancelled' })).toBeTruthy();
     expect(ending.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Wed 21 Oct · 10:00 AM–11:00 AMwith Sam Trainer',
-      'Fri 23 Oct · 9:00 AM–10:00 AMwith Sam Trainer',
+      'Wed 21 Oct · 10:00 AM – 11:00 AMwith Sam Trainer',
+      'Fri 23 Oct · 9:00 AM – 10:00 AMwith Sam Trainer',
     ]);
     expect(ending.getByText('Sessions booked with another membership or a pack stay booked.')).toBeTruthy();
     expect(ending.getByText("The app doesn't tell anybody yet. Let them know yourself.")).toBeTruthy();
@@ -1823,13 +1838,100 @@ describe('the membership agreement (18u-i)', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Add membership' }));
     expect(await screen.findByText('Hand this screen to Ada Lovelace. They read the agreement and sign it themselves.')).toBeTruthy();
     expect(orgService.getMembershipAgreement).toHaveBeenCalledWith(GYM, ADA, '44444444-4444-4444-8444-000000000001');
     fireEvent.click(screen.getByRole('button', { name: 'Sign later' }));
     expect(screen.getByText('Agreement not signed')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign agreement' })).toBeTruthy();
+  });
+
+  // The worst thing the page to sign could do: vanish from the member's hands, with what staff wrote under it. A membership
+  // no longer in use is folded away with the earlier ones, or gone from the answer, while they are still signing it.
+  describe('while a member signs, whatever the server says of the membership', () => {
+    const SIGN_BOX = {
+      gymName: 'Iron House',
+      personName: 'Ada Lovelace',
+      timezone: 'Europe/London',
+      minor: false,
+      agreement: { id: '66666666-6666-4666-8666-666666666666', version: 1, text: 'Cancel at the desk.' },
+      facts: [{ label: 'Membership', value: 'Gold Monthly' }],
+      factsKey: 'a'.repeat(64),
+      signed: null,
+      hasEmail: true,
+    };
+    const gold = held(1, GOLD, '2026-10-04', true);
+    const silver = held(2, { ...PACK, name: 'Silver pack' }, '2026-10-10', true);
+    const cancelled = held(1, GOLD, '2026-10-04', true, [[{ type: 'cancel', when: 'today' }, TODAY]]);
+    const news = async () => {
+      const reads = orgService.getHeldMemberships.mock.calls.length;
+      await act(async () => {
+        for (const listener of live.listeners) if (listener.gymId === GYM) listener.fn({ what: 'memberships', entryId: ADA });
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(orgService.getHeldMemberships.mock.calls.length).toBe(reads + 1);
+    };
+    const signing = async (memberships) => {
+      orgService.getHeldMemberships.mockResolvedValueOnce(answer(memberships, false, { agreementInUse: true }));
+      orgService.getMembershipAgreement.mockResolvedValue({ data: SIGN_BOX });
+      render(draw(ADA, 'Ada Lovelace'));
+      const row = (await screen.findAllByTestId('held-membership')).find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+      fireEvent.click(within(row).getByRole('button', { name: 'Sign agreement' }));
+      fireEvent.change(await screen.findByLabelText('Your full name'), { target: { value: 'Ada Lovelace' } });
+      fireEvent.click(screen.getByRole('checkbox'));
+    };
+    const page = () => screen.queryByRole('dialog', { name: 'Sign the agreement' });
+
+    it.each([
+      ['cancelled, the only one', [gold], [cancelled]],
+      ['cancelled, beside another', [gold, silver], [silver, cancelled]],
+      ['gone from the answer', [gold], []],
+      ['gone from the answer, beside another', [silver, gold], [silver]],
+    ])('%s: the page to sign stays, with what they typed, and Cancel closes it', async (_what, before, after) => {
+      await signing(before);
+      orgService.getHeldMemberships.mockResolvedValue(answer(after, false, { agreementInUse: true }));
+      await news();
+      expect(page()).not.toBeNull();
+      expect(screen.getByLabelText('Your full name').value).toBe('Ada Lovelace');
+      expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(page()).toBeNull();
+      // Closed, it is with the earlier memberships, or not on the page at all.
+      expect(screen.queryAllByText('Gold Monthly')).toHaveLength(0);
+    });
+
+    it.each([
+      ['cancelled', [cancelled]],
+      ['gone from the answer', []],
+    ])('signed, and %s before Done: "Please hand this screen back" stays until Done', async (_what, after) => {
+      await signing([gold]);
+      orgService.signMembershipAgreement.mockResolvedValue({ data: { signed: { at: '2026-10-20T10:00:00.000Z' }, emailed: 'sent' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
+      expect(await screen.findByText('Please hand this screen back.')).toBeTruthy();
+      orgService.getHeldMemberships.mockResolvedValue(answer(after, false, { agreementInUse: true }));
+      await news();
+      expect(screen.getByText('Please hand this screen back.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(page()).toBeNull();
+    });
+  });
+
+  it("where they may sign it is read again when the page says a payer or their details changed, and on news of the gym's people", async () => {
+    const inApp = (where) => answer([held(1, GOLD, '2026-10-04', true)], false, { agreementInUse: true, agreementInApp: where });
+    orgService.getHeldMemberships.mockResolvedValueOnce(inApp('after_joining')).mockResolvedValueOnce(inApp('no')).mockResolvedValue(inApp('now'));
+    const view = render(draw(ADA, 'Ada Lovelace', { readAgain: 0 }));
+    const line = await screen.findByTestId('held-agreement-line');
+    expect(line.textContent).toContain('They can sign it here, or in the app when they join.');
+    // A payer was named on this page: the app sends them to the front desk now.
+    view.rerender(draw(ADA, 'Ada Lovelace', { readAgain: 1 }));
+    await waitFor(() => expect(screen.getByTestId('held-agreement-line').textContent).toBe('Agreement not signed'));
+    // Their age or their account changed elsewhere.
+    act(() => {
+      for (const listener of live.listeners) if (listener.gymId === GYM) listener.fn({ what: 'people' });
+    });
+    await waitFor(() => expect(screen.getByTestId('held-agreement-line').textContent).toContain('They can sign it here, or in the app.'));
+    expect(orgService.getHeldMemberships).toHaveBeenCalledTimes(3);
   });
 
   it("under the business's Stop new bookings until they sign, a membership not signed says they can't book (18u-iv)", async () => {
@@ -1865,7 +1967,7 @@ describe('the membership agreement (18u-i)', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Add membership' }));
     expect(await (await boxSoon()).findByText('Membership added. When they pay, press Record payment on its bill.')).toBeTruthy();
     expect(screen.queryByText('Agreement not signed')).toBeNull();
@@ -1900,7 +2002,7 @@ describe('the membership agreement (18u-i)', () => {
     render(draw(ADA, 'Ada Lovelace'));
     fireEvent.click(await (await boxSoon()).findByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Add membership' }));
     expect(await (await boxSoon()).findByText('Membership added. When they pay, press Record payment on its bill.')).toBeTruthy();
     expect(screen.queryByTestId('held-agreement')).toBeNull();
@@ -2049,11 +2151,11 @@ describe('Take payment on Failed payments (18d-iii-ii-b)', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
     render(draw(ADA, 'Ada Lovelace', { payNow: { membershipId: pack.id, feeBillId: null } }));
     const rows = await screen.findAllByTestId('held-membership');
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
     const form = await within(packRow).findByTestId('held-pay');
     expect(within(form).getByText("Record a payment for Ada Lovelace's 10 classes")).toBeTruthy();
-    expect(within(form).getByLabelText('Amount paid (GBP)').value).toBe('90.00');
+    expect(within(form).getByLabelText('Amount paid (£)').value).toBe('90.00');
     expect(within(goldRow).queryByTestId('held-pay')).toBeNull();
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
   });
@@ -2257,17 +2359,17 @@ describe('cancelling a membership still in its contract', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
-    expect(b.getByTestId('held-contract-line').textContent).toBe('Minimum term: 12 months, until 3 October 2027');
+    expect(b.getByTestId('held-contract-line').textContent).toBe('Minimum term: 12 months, until 3 Oct 2027');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText('Ada Lovelace is in their minimum term until 3 October 2027. End it then, and they keep paying until then; or release them early.')).toBeTruthy();
+    expect(box.getByText('Ada Lovelace is in their minimum term until 3 Oct 2027. End it then, and they keep paying until then; or release them early.')).toBeTruthy();
     expect(box.queryByRole('button', { name: 'Cancel today' })).toBeNull();
     const ended = inContract([[{ type: 'cancel', when: 'contract_end' }, TODAY]]);
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([ended]));
-    fireEvent.click(box.getByRole('button', { name: 'End on 3 October 2027' }));
+    fireEvent.click(box.getByRole('button', { name: 'End on 3 Oct 2027' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'contract_end' });
-    expect(await b.findByText('Gold 12 months ends on 3 October 2027, at the end of its minimum term.')).toBeTruthy();
+    expect(await b.findByText('Gold 12 months ends on 3 Oct 2027, at the end of its minimum term.')).toBeTruthy();
   });
 
   it('releases nobody until a reason is picked, then sends that reason', async () => {
@@ -2280,7 +2382,7 @@ describe('cancelling a membership still in its contract', () => {
     fireEvent.click(box.getByRole('button', { name: 'Release today' }));
     expect(box.getByRole('alert').textContent).toBe('Pick why you are releasing them first.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    fireEvent.change(box.getByLabelText('Why are you releasing them?'), { target: { value: 'moved' } });
+    pickLine('Why are you releasing them?', 'Moved away', box);
     const released = { ...inContract([[{ type: 'cancel', when: 'today', release: 'moved' }, TODAY]]), release: 'moved' };
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([released]));
     fireEvent.click(box.getByRole('button', { name: 'Release today' }));
@@ -2310,9 +2412,9 @@ it('paid past the minimum term: End stops it at the end of what is paid, sending
     const b = await boxSoon();
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText(/has paid until 3 November 2027, past their minimum term/)).toBeTruthy();
+    expect(box.getByText(/has paid until 3 Nov 2027, past their minimum term/)).toBeTruthy();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([paidAhead]));
-    fireEvent.click(box.getByRole('button', { name: 'End on 3 November 2027' }));
+    fireEvent.click(box.getByRole('button', { name: 'End on 3 Nov 2027' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, paidAhead.id, 'cancel', { when: 'period_end' });
   });
@@ -2327,7 +2429,7 @@ it('paid past the minimum term: End stops it at the end of what is paid, sending
     const b = await boxSoon();
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    fireEvent.change(box.getByLabelText('Why are you releasing them?'), { target: { value: 'death' } });
+    pickLine('Why are you releasing them?', 'Death', box);
     fireEvent.click(box.getByRole('button', { name: 'Release today' }));
     const ending = within(await screen.findByTestId('held-ending'));
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([inContract([[{ type: 'cancel', when: 'today', release: 'death' }, TODAY]])]));
@@ -2351,14 +2453,14 @@ describe('cancelling a membership with a notice to cancel', () => {
     expect(b.getByTestId('held-notice-line').textContent).toBe('Notice to cancel: 30 days');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText("Ada Lovelace gives 30 days' notice. End it on 3 December 2026, and they keep paying until then; or end it sooner without notice.")).toBeTruthy();
+    expect(box.getByText("Ada Lovelace gives 30 days' notice. End it on 3 Dec 2026, and they keep paying until then; or end it sooner without notice.")).toBeTruthy();
     expect(box.queryByRole('button', { name: 'Cancel today' })).toBeNull();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([withNotice([[{ type: 'cancel', when: 'notice' }, TODAY]])]));
-    fireEvent.click(box.getByRole('button', { name: 'End on 3 December 2026' }));
+    fireEvent.click(box.getByRole('button', { name: 'End on 3 Dec 2026' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenLastCalledWith(GYM, ADA, gold.id, 'cancel', { when: 'notice' });
-    expect(await b.findByText('Gold 30 days ends on 3 December 2026, after the notice.')).toBeTruthy();
-    expect(b.getByTestId('held-notice-line').textContent).toBe('Notice given: it ends on 3 December 2026');
+    expect(await b.findByText('Gold 30 days ends on 3 Dec 2026, after the notice.')).toBeTruthy();
+    expect(b.getByTestId('held-notice-line').textContent).toBe('Notice given: it ends on 3 Dec 2026');
   });
 
   it('ends it sooner only once a reason is picked, and sends that reason', async () => {
@@ -2371,7 +2473,7 @@ describe('cancelling a membership with a notice to cancel', () => {
     fireEvent.click(box.getByRole('button', { name: 'End today without notice' }));
     expect(box.getByRole('alert').textContent).toBe('Pick why you are ending it without notice first.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    fireEvent.change(box.getByLabelText('Why are you ending it without notice?'), { target: { value: 'moved' } });
+    pickLine('Why are you ending it without notice?', 'Moved away', box);
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([{ ...withNotice([[{ type: 'cancel', when: 'today', release: 'moved' }, TODAY]]), noticeWaived: 'moved' }]));
     fireEvent.click(box.getByRole('button', { name: 'End today without notice' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
@@ -2400,7 +2502,7 @@ describe('cancelling early with the early cancellation fee', () => {
     expect(b.getByTestId('held-leave-fee-line').textContent).toBe('Early cancellation fee: £99.00');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const box = within(screen.getByTestId('held-ask-cancel'));
-    expect(box.getByText('Or cancel early: Ada Lovelace pays the early cancellation fee of £99.00, and it ends on 3 November 2026. A release has no fee.')).toBeTruthy();
+    expect(box.getByText('Or cancel early: Ada Lovelace pays the early cancellation fee of £99.00, and it ends on 3 Nov 2026. A release has no fee.')).toBeTruthy();
     // What the server sends back: paid to its last day, so nothing but the fee is owed.
     const left = inTerm([[{ type: 'cancel', when: 'leave_early' }, TODAY]]);
     const fee = {
@@ -2472,10 +2574,10 @@ describe('cancelling with a full refund in the cooling-off period', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
-    expect(b.getByTestId('held-cooling-off-line').textContent).toBe('Cooling-off period: until 21 October 2026');
+    expect(b.getByTestId('held-cooling-off-line').textContent).toBe('Cooling-off period: until 21 Oct 2026');
     fireEvent.click(b.getByRole('button', { name: 'Cancel membership' }));
     const ask = within(screen.getByTestId('held-ask-cancel'));
-    expect(within(screen.getByTestId('held-cooling-off')).getByText('Ada Lovelace is in their cooling-off period until 21 October 2026. Cancel today and refund the £49.99 they paid.')).toBeTruthy();
+    expect(within(screen.getByTestId('held-cooling-off')).getByText('Ada Lovelace is in their cooling-off period until 21 Oct 2026. Cancel today and refund the £49.99 they paid.')).toBeTruthy();
     // Cancel today is still there, under it, for staff who mean that instead.
     expect(ask.getByRole('button', { name: 'Cancel today' })).toBeTruthy();
     orgService.changeHeldMembership.mockResolvedValueOnce(answer([cooling('2026-10-18', [[COOL, TODAY]])]));
@@ -2488,11 +2590,11 @@ describe('cancelling with a full refund in the cooling-off period', () => {
     expect(line.getByText('Cancelled in its cooling-off period: £49.99 to refund')).toBeTruthy();
     expect(b.queryByRole('button', { name: /earlier membership/ })).toBeNull();
     expect(b.queryByTestId('held-cooling-off-line')).toBeNull();
-    // Refund opens Note a refund under the payment, the whole amount and its reason filled in.
+    // Refund opens Record a refund under the payment, the whole amount and its reason filled in.
     fireEvent.click(line.getByRole('button', { name: 'Refund' }));
     const form = within(screen.getByTestId('held-refund-form'));
     expect(form.getByDisplayValue('49.99')).toBeTruthy();
-    expect(form.getAllByRole('combobox')[1].value).toBe('leaving');
+    expect(pickedLine('Why it was refunded', form)).toBe('Leaving or cancelled');
   });
 
   it('the day after the last, neither the line nor the box offers it', async () => {
@@ -2515,13 +2617,13 @@ describe('cancelling with a full refund in the cooling-off period', () => {
     expect(line.queryByRole('button', { name: 'Refund' })).toBeNull();
   });
 
-  it("Refund on Overview's Refunds to review opens Note a refund for a payment taken by hand", async () => {
+  it("Refund on Overview's Refunds to review opens Record a refund for a payment taken by hand", async () => {
     const gold = cooling('2026-10-18', [[COOL, TODAY]]);
     orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw(ADA, 'Ada Lovelace', { refundNow: { membershipId: gold.id, paymentId: gold.billing.coolingOffRefund.paymentId, voidFeeId: null } }));
     const form = within(await screen.findByTestId('held-refund-form'));
     expect(form.getByDisplayValue('49.99')).toBeTruthy();
-    expect(form.getAllByRole('combobox')[1].value).toBe('leaving');
+    expect(pickedLine('Why it was refunded', form)).toBe('Leaving or cancelled');
     expect(screen.queryByTestId('card-refund-box')).toBeNull();
   });
 });
@@ -2589,7 +2691,7 @@ describe('a renewal reminder (18v-iv)', () => {
     render(draw(ADA, 'Ada Lovelace'));
     const b = await boxSoon();
     const lines = b.getAllByTestId('held-renewal-reminder').map((el) => el.textContent);
-    expect(lines.sort()).toEqual(['No renewal reminder can be emailed: whoever pays for it has no email address on their record.', 'Renewal reminder emailed on 18 Oct.', 'Minimum term reminder will be emailed on 25 Oct.'].sort());
+    expect(lines.sort()).toEqual(['No renewal reminder can be emailed: whoever pays for it has no email address.', 'Renewal reminder emailed on 18 Oct.', 'Minimum term reminder will be emailed on 25 Oct.'].sort());
   });
 });
 
@@ -2605,11 +2707,11 @@ describe('V2b-i: Add membership opens from the right', () => {
     expect(form.getByText('Nothing is added until you press Add membership.')).toBeTruthy();
     expect(screen.getByTestId('held-memberships')).toBeTruthy();
 
-    fireEvent.change(form.getByRole('combobox'), { target: { value: GOLD.id } });
+    pickLine('Membership type', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Close' }));
     expect(form.getByText("Your changes aren't saved. Close and lose them?")).toBeTruthy();
     fireEvent.click(form.getByRole('button', { name: 'Keep editing' }));
-    expect(form.getByRole('combobox').value).toBe(GOLD.id);
+    expect(pickedLine('Membership type', form)).toMatch(/^Gold Monthly/);
 
     fireEvent.click(form.getByRole('button', { name: 'Add membership' }));
     await waitFor(() => expect(orgService.giveHeldMembership).toHaveBeenCalledTimes(1));
@@ -2636,7 +2738,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     // One box, in the middle, over the page, named by its question.
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
@@ -2656,7 +2758,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
   it('Cancel membership on the first names the first; Keep it, Escape and pressing outside each send nothing and leave its buttons', async () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     const open = () => {
       fireEvent.click(within(rowOf(GOLD_ID)).getByRole('button', { name: 'Cancel membership' }));
       expect(within(ask()).getByText("Cancel Ada Lovelace's Gold Monthly?")).toBeTruthy();
@@ -2682,7 +2784,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockReturnValueOnce(slow.promise);
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     fireEvent.click(within(screen.getByTestId('held-ask-freeze')).getByRole('button', { name: 'Freeze' }));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -2699,12 +2801,12 @@ describe('V2b-ii: the money questions ask in the middle', () => {
   it('Back gives the keys back to the Freeze that opened the box', async () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     const freeze = within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' });
     freeze.focus();
     fireEvent.click(freeze);
-    expect(document.activeElement.textContent).toBe('Back');
-    fireEvent.click(within(ask()).getByRole('button', { name: 'Back' }));
+    expect(document.activeElement.textContent).toBe('Cancel');
+    fireEvent.click(within(ask()).getByRole('button', { name: 'Cancel' }));
     expect(document.activeElement).toBe(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
   });
 
@@ -2712,7 +2814,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     orgService.getHeldMemberships.mockResolvedValue(two());
     orgService.changeHeldMembership.mockRejectedValueOnce(refusal(500, { error: 'internal', message: 'Something went wrong.' }));
     render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     fireEvent.click(within(screen.getByTestId('held-ask-freeze')).getByRole('button', { name: 'Freeze' }));
     expect(await within(ask()).findByRole('alert')).toBeTruthy();
@@ -2725,7 +2827,7 @@ describe('V2b-ii: the money questions ask in the middle', () => {
       Promise.resolve(id === ADA ? two() : answer([held(5, GOLD, '2026-10-04', true)], false, { types: [GOLD, PACK, SILVER] })),
     );
     const view = render(draw(ADA, 'Ada Lovelace'));
-    await screen.findByText('Silver Monthly');
+    await screen.findByText('Silver Monthly', { selector: 'h4' });
     fireEvent.click(within(rowOf(SILVER_ID)).getByRole('button', { name: 'Freeze' }));
     expect(ask()).toBeTruthy();
     view.rerender(draw(BEA, 'Bea Hart'));

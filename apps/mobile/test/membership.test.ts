@@ -334,7 +334,7 @@ describe("a receipt's lines, as the browser prints them", () => {
       { label: "For", value: "Ravi Kumar" },
     ]);
     expect(receiptHead(payment({ person: "Aarav Sharma", paidBy: "Priya Sharma" })).at(-1)).toEqual({ label: "Paid by", value: "Priya Sharma" });
-    expect(receiptHead(payment({ paidBy: " " })).at(-1)).toEqual({ label: "Paid by", value: "No name on their record" });
+    expect(receiptHead(payment({ paidBy: " " })).at(-1)).toEqual({ label: "Paid by", value: "No name" });
     expect(receiptHead(payment({ paidBy: null, paidByDeleted: true })).at(-1)).toEqual({ label: "Paid by", value: "A deleted member" });
   });
 });

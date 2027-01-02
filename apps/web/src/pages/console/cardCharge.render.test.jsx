@@ -7,8 +7,10 @@
 // "paid".
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { answered, pickedWay, pickWay, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { cardChargeSchema, giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
+import { cardChargeSchema, giveHeldMembership, heldMembershipView } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -92,7 +94,7 @@ function held(n, paid) {
   };
 }
 const page = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships,
@@ -129,11 +131,11 @@ const draw = () =>
   );
 const openPay = async () => {
   const row = (await screen.findAllByTestId('held-membership'))[0];
+  await answered(orgService.getTerminalPayments);
   fireEvent.click(within(row).getByRole('button', { name: 'Record payment' }));
   return within(await screen.findByTestId('held-pay'));
 };
 const howPaid = (form) => form.getByLabelText('Payment method');
-const optionsOf = (select) => [...select.querySelectorAll('option')].map((o) => o.textContent);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -147,8 +149,8 @@ describe('Charge card on file: the worst thing first', () => {
     orgService.chargeCardOnFile.mockResolvedValue({ data: { charge: charge() } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))[1]).toBe('Card on file · Visa ending 1111'));
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayWords(howPaid(form))[0]).toBe('Card on file · Visa ending 1111'));
+    pickWay(howPaid(form), 'card_on_file');
     expect(form.getByText("Take a payment for Tara Singh's Gold Monthly")).toBeTruthy();
     expect(form.getByText("$49.99 is charged to Tara Singh's Visa ending 1111 as soon as you press Charge $49.99.")).toBeTruthy();
     // The by-hand line says no money is taken, which is false here.
@@ -170,8 +172,8 @@ describe('Charge card on file: the worst thing first', () => {
     orgService.chargeCardOnFile.mockResolvedValue({ data: { charge: charge({ step: 'charging', outcome: null, receiptNumber: null }) } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on file · Visa ending 1111'));
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on file · Visa ending 1111'));
+    pickWay(howPaid(form), 'card_on_file');
     fireEvent.click(form.getByRole('button', { name: 'Charge $49.99' }));
     expect(await screen.findByText("Square hasn't answered yet. The bill shows the payment as soon as it does, and Tara Singh is not charged twice.")).toBeTruthy();
     expect(screen.queryByText(/^Charged/)).toBeNull();
@@ -184,7 +186,7 @@ describe('Charge card on file: the form', () => {
     draw();
     const form = await openPay();
     await waitFor(() => expect(orgService.getTerminalPayments).toHaveBeenCalled());
-    expect(optionsOf(howPaid(form))).toEqual(['Choose one', 'Cash', 'Card at the desk', 'Bank transfer']);
+    expect(wayWords(howPaid(form))).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
   });
 
   it('a card saved in Card on file after the page opened is offered when Record payment opens', async () => {
@@ -193,15 +195,15 @@ describe('Charge card on file: the form', () => {
     draw();
     await waitFor(() => expect(orgService.getTerminalPayments).toHaveBeenCalledTimes(1));
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on file · Visa ending 1111'));
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on file · Visa ending 1111'));
   });
 
   it("names the payer whose card it is, and an expired card's chance", async () => {
     orgService.getTerminalPayments.mockReturnValue(box({ ...VISA, payerName: 'Priya Sharma', expired: true }));
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain("Card on file · Visa ending 1111 (Priya Sharma's)"));
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain("Card on file · Visa ending 1111 (Priya Sharma's)"));
+    pickWay(howPaid(form), 'card_on_file');
     expect(
       form.getByText(
         "$49.99 is charged to Priya Sharma's Visa ending 1111 as soon as you press Charge $49.99. Priya Sharma pays for Tara Singh. The card shows as expired: if the bank has issued a new one, Square may still take it.",
@@ -214,17 +216,19 @@ describe('Charge card on file: the form', () => {
     orgService.chargeCardOnFile.mockResolvedValue({ data: { charge: charge({ outcome: 'declined', reason: 'insufficient_funds', receiptNumber: null }) } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on file · Visa ending 1111'));
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on file · Visa ending 1111'));
+    pickWay(howPaid(form), 'card_on_file');
     fireEvent.click(form.getByRole('button', { name: 'Charge $49.99' }));
     const said = await form.findByTestId('card-charge-said');
     expect(said.textContent).toBe(
       "Visa ending 1111 was declined. The card did not have enough funds. Nothing was charged: ask Tara Singh for another card or another way to pay.",
     );
+    // With the buttons, which stay in sight, so nobody charges again for want of seeing it.
+    expect(said.parentElement).toBe(form.getByRole('button', { name: 'Cancel' }).parentElement);
     expect(screen.queryByText(/^Charged/)).toBeNull();
     // Ready for another way; a second charge is a new press, not the first one again.
-    expect(howPaid(form).value).toBe('');
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    expect(pickedWay(howPaid(form))).toBe('');
+    pickWay(howPaid(form), 'card_on_file');
     fireEvent.click(form.getByRole('button', { name: 'Charge $49.99' }));
     await waitFor(() => expect(orgService.chargeCardOnFile).toHaveBeenCalledTimes(2));
     expect(orgService.chargeCardOnFile.mock.calls[1][3].requestKey).not.toBe(orgService.chargeCardOnFile.mock.calls[0][3].requestKey);
@@ -236,8 +240,8 @@ describe('Charge card on file: the form', () => {
     orgService.chargeCardOnFile.mockRejectedValue({ response: { status: 409, data: { error: 'card_charge_wait', message: words } } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain('Card on file · Visa ending 1111'));
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain('Card on file · Visa ending 1111'));
+    pickWay(howPaid(form), 'card_on_file');
     fireEvent.click(form.getByRole('button', { name: 'Charge $49.99' }));
     const said = await form.findByTestId('card-charge-said');
     expect(said.textContent).toBe(words);
@@ -249,8 +253,8 @@ describe('Charge card on file: the form', () => {
     draw();
     const form = await openPay();
     const label = 'Card on file · Visa ending 1111 · cannot be charged';
-    await waitFor(() => expect(optionsOf(howPaid(form))).toContain(label));
-    const option = [...howPaid(form).querySelectorAll('option')].find((o) => o.value === 'card_on_file');
+    await waitFor(() => expect(wayWords(howPaid(form))).toContain(label));
+    const option = [...howPaid(form).querySelectorAll('input')].find((o) => o.value === 'card_on_file');
     expect(option?.disabled).toBe(true);
     expect(form.getByText('The bank declined this card permanently, so it cannot be charged again. Save another card, or collect payment using another method.')).toBeTruthy();
   });

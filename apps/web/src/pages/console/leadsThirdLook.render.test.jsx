@@ -222,7 +222,8 @@ describe('the boxes open where the board draws them', () => {
     fireEvent.click(within(box).getByRole('checkbox', { name: /I have permission to store their details/ }));
     fireEvent.click(within(box).getByRole('button', { name: 'Add 2 leads' }));
     expect((await within(box).findByTestId('lead-file-done')).textContent).toBe('2 leads added.');
-    expect(api.getLeads).toHaveBeenCalledTimes(2);
+    // The box says it first; the page reads its list again a moment after.
+    await waitFor(() => expect(api.getLeads).toHaveBeenCalledTimes(2));
     fireEvent.click(within(box).getByRole('button', { name: 'Done' }));
     expect(screen.queryByTestId('lead-file-box')).toBeNull();
     expect(screen.getByText('2 leads added.')).toBeTruthy();

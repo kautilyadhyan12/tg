@@ -93,6 +93,7 @@ const DEEP: RangeWords = { said: (by) => `${by} less deep`, next: "Take every re
 const LOWERED: RangeWords = { said: (by) => `Lowered ${by} less`, next: "Lower the weight as far as you did in your best reps." };
 const PRESSED: RangeWords = { said: (by) => `Pressed ${by} less`, next: "Press as high as you did in your best reps." };
 const PULLED: RangeWords = { said: (by) => `Pulled ${by} less`, next: "Pull the weight as high as you did in your best reps." };
+const ROWED: RangeWords = { said: (by) => `Pulled ${by} less`, next: "Pull your elbows back as far as you did in your best reps." };
 const RAISED: RangeWords = { said: (by) => `Went up ${by} less`, next: "Finish every rep as high as your best ones." };
 const HINGED: RangeWords = { said: (by) => `Bent ${by} less`, next: "Push your hips back as far as you did in your best reps." };
 /** For an exercise a newer server knows and this copy of the app does not. */
@@ -115,6 +116,10 @@ export const RANGE_WORDS: Readonly<Record<string, RangeWords>> = {
   "bench-press": LOWERED,
   "triceps-extension": LOWERED,
   "chest-fly": { said: (by) => `Opened ${by} less`, next: "Open your arms as wide as you did in your best reps." },
+  "machine-fly": { said: (by) => `Closed ${by} less`, next: "Bring your hands together on every rep." },
+  "machine-press": { said: (by) => `Pressed ${by} less`, next: "Push as far as you did in your best reps." },
+  "bent-over-row": ROWED,
+  "seated-row": ROWED,
   curl: { said: (by) => `Curled ${by} less`, next: "Curl as high as you did in your best reps." },
   "front-raise": { said: (by) => `Raised ${by} less`, next: "Raise the weight as high as you did in your best reps." },
   "overhead-press": PRESSED,
@@ -122,6 +127,10 @@ export const RANGE_WORDS: Readonly<Record<string, RangeWords>> = {
   "push-press": RAISED,
   "clean-and-jerk": RAISED,
   clean: PULLED,
+  snatch: RAISED,
+  "squat-snatch": RAISED,
+  "snatch-balance": DEEP,
+  burpee: { said: (by) => `Went down ${by} less`, next: "Go down as far as you did in your best reps." },
   "high-pull": PULLED,
   "calf-raise": { said: (by) => `Rose ${by} less`, next: "Rise as high as you did in your best reps." },
   "hip-thrust": { said: (by) => `Lifted ${by} less`, next: "Lift your hips as high as you did in your best reps." },

@@ -3,8 +3,9 @@
 // (`apps/api/src/modules/orgs/payers`); this file only puts it into words.
 import { MEMBER_FEE_WORDS, formatMinor } from '@app/shared';
 import { billDays, feesOwed, shortDay } from './memberBillsView';
+import { say } from '../../utils/ownWords';
 
-const nameOf = (name) => (typeof name === 'string' && name.trim() !== '' ? name : 'No name on their record');
+const nameOf = (name) => (typeof name === 'string' && name.trim() !== '' ? name : 'No name');
 
 /** The line at the top of the box: who pays for this person, whom they pay for, or neither. */
 export function payerLine(answer, name) {
@@ -56,7 +57,7 @@ export function removePayerWords(payerName, personName) {
 
 /** The search box's label, for each way it is opened. */
 export function findLabel(mode) {
-  return mode === 'payer' ? 'Find who pays, by name or member number' : 'Find who they pay for, by name or member number';
+  return mode === 'payer' ? say('Find who pays, by name or member number') : say('Find who they pay for, by name or member number');
 }
 
 /** What one person somebody pays for owes now, as the payer's box lists it: each

@@ -145,6 +145,22 @@ describe('reading a post’s comments', () => {
     expect(await failed.findByRole('alert')).toBeTruthy();
   });
 
+  it('a reply typed under a reported comment is kept when View fewer puts it out of sight (33f-ii)', async () => {
+    const five = Array.from({ length: 5 }, (_, i) => reportedItem({ comment: comment(`c${i}`, `Unkind ${i}`, { hidden: true }) }));
+    svc.reported.mockResolvedValue({ gymName: 'Iron House', items: five, total: 5 });
+    svc.list.mockResolvedValue(page([comment('c4', 'Unkind 4', { hidden: true })]));
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'View all 5 reported comments' }));
+    const last = () => screen.getAllByTestId('reported-comment')[4];
+    fireEvent.click(within(last()).getByRole('button', { name: "View this post's comments" }));
+    const typing = await within(last()).findByRole('textbox');
+    fireEvent.change(typing, { target: { value: 'Please be kind' } });
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(screen.getAllByTestId('reported-comment').filter((r) => !r.classList.contains('c-later'))).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'View all 5 reported comments' }));
+    expect(within(last()).getByRole('textbox').value).toBe('Please be kind');
+  });
+
   it('shows more comments on a second page without losing the first', async () => {
     svc.list.mockResolvedValueOnce(page([comment('c1', 'First one')], 'cursor-1')).mockResolvedValueOnce(page([comment('c2', 'Second one')]));
     await open();
@@ -160,7 +176,7 @@ describe('reading a post’s comments', () => {
     svc.reactors.mockResolvedValue({ reaction: 'like', total: 2, people: [{ name: 'Lily Liker', initials: 'LL' }, { name: null, initials: '' }] });
     await open();
     const panel = await openComments();
-    fireEvent.click(await panel.findByRole('button', { name: /See who/ }));
+    fireEvent.click(await panel.findByRole('button', { name: /View who/ }));
     expect(await panel.findByText('Lily Liker')).toBeTruthy();
     expect(panel.getByText('No name yet')).toBeTruthy();
     expect(svc.reactors).toHaveBeenCalledWith('g1', 'c9', 'like');

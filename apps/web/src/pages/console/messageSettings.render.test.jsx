@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { GYM_MESSAGE_OWN_LINE_WORDS, memberBillState, paymentNoticeAfterDays } from '@app/shared';
+import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 const getMessageSettings = vi.fn();
 const updateMessageSettings = vi.fn();
@@ -46,6 +47,9 @@ const theSwitch = (name) => screen.getByRole('switch', { name: `Send the ${name}
 const preview = (kind) => screen.getByTestId(`preview-${kind}`).textContent;
 const line = (name) => within(box(name)).getByLabelText('Add a line of your own (optional)');
 const save = () => screen.getByRole('button', { name: 'Save changes' });
+/** A message's own line, which opens for the rest of it (33f-ii). */
+const theLine = (name) => within(box(name)).getByRole('button', { name });
+const openLines = (...names) => (names.length === 0 ? NAMES : names).forEach((name) => fireEvent.click(theLine(name)));
 
 beforeEach(() => {
   getMessageSettings.mockReset();
@@ -75,10 +79,65 @@ describe('Automatic messages', () => {
     expect(theSwitch('Welcome').className.split(' ').includes('c-switch-on')).toBe(false);
     expect(updateMessageSettings).not.toHaveBeenCalled();
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledTimes(1);
     expect(updateMessageSettings.mock.calls[0][1].messages).toEqual(KINDS.map((kind) => ({ kind, on: kind !== 'welcome' && !offs.has(kind), ownLine: null })));
     expect(screen.getByText('6 of 10 on')).toBeTruthy();
+  });
+
+  // A list of ten lines (33f-ii): the last one is as near as the first, and nothing is hidden without saying so.
+  it('each message is one line with its name, when it is sent and its switch: the tenth is switched with none opened', async () => {
+    getMessageSettings.mockResolvedValue({ data: { ...START, reviewLink: 'https://g.page/r/abc/review' } });
+    updateMessageSettings.mockResolvedValue({ data: withKind('review', { on: true }, { reviewLink: 'https://g.page/r/abc/review' }) });
+    draw();
+    await loaded();
+    expect(NAMES.map((name) => theLine(name).getAttribute('aria-expanded'))).toEqual(NAMES.map(() => 'false'));
+    expect(NAMES.map((name) => within(box(name)).getByText((_, el) => el.className === 'c-s14 c-t2').textContent)).toEqual([
+      'When somebody joins your gym in the app',
+      'On day 2 of a trial',
+      '2 days before a trial ends',
+      '7 days before a membership ends',
+      "3 days after a payment's due date",
+      '2 hours before a class or session they booked',
+      "On a member's birthday",
+      'At 50 and 100 visits',
+      'After 10 days without a check-in',
+      'After 10 visits',
+    ]);
+    fireEvent.click(theSwitch('Ask for a review'));
+    fireEvent.click(save());
+    await screen.findByText('Saved. It applies from the next message sent.');
+    expect(updateMessageSettings.mock.calls[0][1].messages.at(-1)).toEqual({ kind: 'review', on: true, ownLine: null });
+    // None opened by it, the others' boxes never drawn.
+    expect(NAMES.map((name) => theLine(name).getAttribute('aria-expanded'))).toEqual(NAMES.map(() => 'false'));
+    expect(screen.queryByLabelText('Add a line of your own (optional)')).toBeNull();
+  });
+
+  it('a line opens for the whole of it and closes again, keeping what was typed; its short words follow what is picked', async () => {
+    getMessageSettings.mockResolvedValue({ data: START });
+    draw();
+    await loaded();
+    openLines('We miss you');
+    expect(theLine('We miss you').getAttribute('aria-expanded')).toBe('true');
+    pickLine('Days without a check-in', '14 days', within(box('We miss you')));
+    fireEvent.change(line('We miss you'), { target: { value: 'Come by.' } });
+    openLines('We miss you');
+    expect(screen.queryByTestId('preview-miss_you')).toBeNull();
+    expect(within(box('We miss you')).getByText('After 14 days without a check-in')).toBeTruthy();
+    expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
+    openLines('We miss you');
+    expect(line('We miss you').value).toBe('Come by.');
+  });
+
+  it('a closed line says when nobody gets it yet, only where it is on, and why it cannot be saved', async () => {
+    getMessageSettings.mockResolvedValue({ data: withKind('trial_ending', { on: false }, { trialOnList: false, checkIn: false }) });
+    draw();
+    await loaded();
+    expect(NAMES.filter((name) => within(box(name)).queryByText('Nobody gets it yet') !== null)).toEqual(['Trial check-in', 'Visit milestone', 'We miss you']);
+    openLines('Welcome');
+    fireEvent.change(line('Welcome'), { target: { value: 'Book at ironhouse.com' } });
+    openLines('Welcome');
+    expect(within(box('Welcome')).getByRole('alert').textContent).toBe(GYM_MESSAGE_OWN_LINE_WORDS.link);
   });
 
   it('inside Settings, a button to another page is a plain link: Settings asks Leave this page? in the middle, once', async () => {
@@ -93,6 +152,7 @@ describe('Automatic messages', () => {
     );
     await screen.findByText('9 of 10 on');
     fireEvent.click(theSwitch('Welcome'));
+    openLines('Payment overdue');
     expect(within(box('Payment overdue')).getByRole('link', { name: 'Open Billing rules' }).getAttribute('href')).toBe('/console/iron-house/memberships');
     expect(screen.queryByRole('button', { name: 'Open Billing rules' })).toBeNull();
     // The side list is told the section holds a change not saved, which is what Settings asks on.
@@ -103,6 +163,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
     await screen.findByText('9 of 10 on');
+    openLines();
     expect(screen.getAllByRole('switch').map((s) => [s.getAttribute('aria-label'), s.getAttribute('aria-checked')])).toEqual(NAMES.map((name) => [`Send the ${name} message`, name === 'Ask for a review' ? 'false' : 'true']));
     expect(preview('trial_check_in')).toBe("Hi [member's first name], how is your trial at Iron House going so far? If you have any questions or would like help getting started, just let us know.");
     expect(preview('trial_ending')).toBe("Hi [member's first name], your trial at Iron House ends on [its last day]. We hope you've enjoyed it. If you'd like to continue, we'll be glad to help you choose a membership.");
@@ -110,15 +171,15 @@ describe('Automatic messages', () => {
     expect(preview('payment_overdue')).toBe("Hi [member's first name], this is a reminder that your payment to Iron House is overdue. Please get in touch with us so we can help you settle it.");
     // No date and no amount of money stands in any example.
     expect(KINDS.map(preview).join(' ')).not.toMatch(/January|2026|[$£€₹]/);
-    expect(within(box('Trial check-in')).getByLabelText('Day of the trial').value).toBe('2');
-    expect(within(box('Trial ending')).getByLabelText('Days before a trial ends').value).toBe('2');
-    expect(within(box('Membership ending')).getByLabelText('Days before a membership ends').value).toBe('7');
+    expect(pickedLine('Day of the trial', within(box('Trial check-in')))).toBe('day 2');
+    expect(pickedLine('Days before a trial ends', within(box('Trial ending')))).toBe('2 days');
+    expect(pickedLine('Days before a membership ends', within(box('Membership ending')))).toBe('7 days');
     expect(within(box('Payment overdue')).getByText(/^Sent in the morning, 3 days after its due date: by then the bill reads Overdue on a member's page, and it never goes sooner than 3 days after\. One message covers every bill of theirs that is overdue that morning\./)).toBeTruthy();
     expect(within(box('Payment overdue')).getByText(/Never for a bill that is paid, cancelled or refunded, a membership that is frozen, cancelled or over, a membership taken from your own list with no payment recorded for it here, or a bill more than 30 days past that day\./)).toBeTruthy();
-    expect(within(box('Membership ending')).getByText(/One shorter than twice the notice you pick here is told halfway through instead: a month with 30 days picked is told 15 days before\./)).toBeTruthy();
-    expect(within(box('Trial ending')).getByText(/A trial shorter than twice the notice you pick here is told halfway through instead\./)).toBeTruthy();
+    expect(within(box('Membership ending')).getByText(/For a membership shorter than twice this notice, it is sent halfway through instead: with 30 days picked, a one-month membership gets it 15 days before\./)).toBeTruthy();
+    expect(within(box('Trial ending')).getByText(/For a trial shorter than twice this notice, it is sent halfway through instead\./)).toBeTruthy();
     expect(within(box('Payment overdue')).getByText(/No amount is shown\. A member cannot switch this one off\./)).toBeTruthy();
-    expect(within(box('Membership ending')).getByText(/A membership that renews by itself has no last day\./)).toBeTruthy();
+    expect(within(box('Membership ending')).getByText(/A membership that renews automatically has no last day\./)).toBeTruthy();
     expect(screen.getByText(/A member can switch them off for themselves, except Welcome and Payment overdue\./)).toBeTruthy();
     // Nothing is missing at this gym, so no row says nobody will get it.
     expect(screen.queryByText(/nobody will get (this|it) yet/)).toBeNull();
@@ -126,9 +187,9 @@ describe('Automatic messages', () => {
     expect(preview('birthday')).toBe("Happy birthday, [member's first name]! Wishing you a great day from all of us at Iron House.");
     expect(preview('milestone')).toBe("Congratulations, [member's first name]! You've now made 50 visits to Iron House. Well done.");
     expect(preview('miss_you')).toBe("Hi [member's first name], we haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.");
-    expect(within(box('Birthday')).getByText(/when the date of birth is already on your Members list\. Nobody gets one for 1 January or 31 December, or for a date that makes them under 18/)).toBeTruthy();
-    expect(within(box('Welcome')).getByText('Sent when somebody joins your gym in the app: within a quarter of an hour by day, and the next morning if they join at night. Not sent to your own staff.')).toBeTruthy();
-    expect(within(box('We miss you')).getByText(/Somebody who stopped coming more than 30 days before that gets none\./)).toBeTruthy();
+    expect(within(box('Birthday')).getByText(/when their date of birth is on your member list\. It isn't sent for 1 Jan or 31 Dec, or for a date that makes them under 18/)).toBeTruthy();
+    expect(within(box('Welcome')).getByText("Sent when somebody joins your gym in the app, within 15 minutes. If they join at night, it is sent the next morning. It isn't sent to your own staff.")).toBeTruthy();
+    expect(within(box('We miss you')).getByText(/It isn't sent to somebody who stopped coming more than 30 days before that\./)).toBeTruthy();
     expect(within(box('Visit milestone')).getByText(/A visit is a day the front desk or staff checked them in\./)).toBeTruthy();
     expect(screen.getByText(/Nobody gets more than one a day, apart from a class reminder, and none is sent at night\./)).toBeTruthy();
     expect(screen.getByText(/Where you see \[member's first name\] below, each member reads their own first name: "Happy birthday, Priya!"/)).toBeTruthy();
@@ -138,7 +199,7 @@ describe('Automatic messages', () => {
     expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.checked)).toEqual([false, false, true, true, false, false, false]);
     // The box is hidden: the chip lit is the only thing that shows a number is ticked.
     expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.closest('label').className.split(' ').includes('c-chip-on'))).toEqual([false, false, true, true, false, false, false]);
-    expect(within(box('We miss you')).getByLabelText('Days without a check-in').value).toBe('10');
+    expect(pickedLine('Days without a check-in', within(box('We miss you')))).toBe('10 days');
     expect(save().disabled).toBe(true);
     expect(screen.queryByText(/This one counts check-ins/)).toBeNull();
   });
@@ -151,13 +212,14 @@ describe('Automatic messages', () => {
     updateMessageSettings.mockResolvedValue({ data: after });
     draw();
     await loaded();
+    openLines();
     fireEvent.click(theSwitch('Birthday'));
     fireEvent.click(within(box('Visit milestone')).getByLabelText('10 visits'));
-    fireEvent.change(within(box('We miss you')).getByLabelText('Days without a check-in'), { target: { value: '14' } });
+    pickLine('Days without a check-in', '14 days', within(box('We miss you')));
     fireEvent.change(line('We miss you'), { target: { value: '  Your first class back is on us. ' } });
-    fireEvent.change(within(box('Trial check-in')).getByLabelText('Day of the trial'), { target: { value: '3' } });
-    fireEvent.change(within(box('Trial ending')).getByLabelText('Days before a trial ends'), { target: { value: '1' } });
-    fireEvent.change(within(box('Membership ending')).getByLabelText('Days before a membership ends'), { target: { value: '14' } });
+    pickLine('Day of the trial', 'day 3', within(box('Trial check-in')));
+    pickLine('Days before a trial ends', '1 day', within(box('Trial ending')));
+    pickLine('Days before a membership ends', '14 days', within(box('Membership ending')));
     // The words follow what is typed, before any save.
     expect(preview('miss_you')).toBe("Hi [member's first name], we haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.\nYour first class back is on us.");
     expect(preview('milestone')).toBe("Congratulations, [member's first name]! You've now made 10 visits to Iron House. Well done.");
@@ -165,7 +227,7 @@ describe('Automatic messages', () => {
     expect(updateMessageSettings).not.toHaveBeenCalled();
 
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledTimes(1);
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', {
       messages: KINDS.map((kind) => ({ kind, on: kind !== 'birthday' && kind !== 'review', ownLine: kind === 'miss_you' ? 'Your first class back is on us.' : null })),
@@ -190,6 +252,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
     await loaded();
+    openLines();
     const cases = [
       ['Book at ironhouse.com', GYM_MESSAGE_OWN_LINE_WORDS.link],
       ['Follow @ironhouse', GYM_MESSAGE_OWN_LINE_WORDS.at],
@@ -216,6 +279,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, checkIn: false } });
     draw();
     await loaded();
+    openLines();
     const note = 'This one counts check-ins. Nobody has been checked in at your gym in the last 30 days, so nobody will get it yet.';
     for (const name of ['Visit milestone', 'We miss you', 'Ask for a review']) {
       expect(within(box(name)).getByText(note)).toBeTruthy();
@@ -230,6 +294,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, checkIn: false } });
     draw({ ...ORG, staffRole: 'manager', privileges: ['org.manage'] });
     await loaded();
+    openLines();
     expect(within(box('We miss you')).getByText('Staff who can open Attendance check people in there.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open Attendance' })).toBeNull();
   });
@@ -244,6 +309,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, trialOnList: false, priceList: false, payments: false } });
     draw();
     await loaded();
+    openLines();
     for (const kind of ['trial_check_in', 'trial_ending']) expect(missing(kind).textContent).toContain(noTrial);
     for (const kind of ['membership_ending', 'payment_overdue']) expect(missing(kind).textContent).toContain(noList);
     for (const kind of ['welcome', 'birthday', 'milestone', 'miss_you']) expect(missing(kind)).toBeNull();
@@ -259,6 +325,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, trialOnList: false, payments: false, billsOverdueDays: 7 } });
     draw();
     await loaded();
+    openLines();
     expect(missing('membership_ending')).toBeNull();
     expect(missing('trial_check_in').textContent).toContain(noTrial);
     expect(missing('payment_overdue').textContent).toMatch(noPayments);
@@ -276,6 +343,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, trialOnList: false, priceList: false, payments: false } });
     draw({ ...ORG, staffRole: 'manager', privileges: ['org.manage'] });
     await loaded();
+    openLines();
     expect(missing('trial_check_in').textContent).toContain('Staff who can change the price list add one on Memberships.');
     expect(screen.queryByRole('button', { name: 'Open Memberships' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open Billing rules' })).toBeNull();
@@ -285,6 +353,7 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: { messages: START.messages, ...NUMBERS, checkIn: true } });
     draw();
     await loaded();
+    openLines();
     for (const kind of KINDS) expect(missing(kind)).toBeNull();
   });
 
@@ -293,6 +362,7 @@ describe('Automatic messages', () => {
     updateMessageSettings.mockRejectedValue({ response: { data: { message: "We can't keep a line with this word in it: darn. Take it out and try again." } } });
     draw();
     await loaded();
+    openLines('Birthday');
     fireEvent.change(line('Birthday'), { target: { value: 'darn good cake' } });
     fireEvent.click(save());
     await screen.findByText("We can't keep a line with this word in it: darn. Take it out and try again.");
@@ -311,11 +381,12 @@ describe('Automatic messages', () => {
     getMessageSettings.mockResolvedValue({ data: withKind('welcome', { on: false }) });
     draw({ ...ORG, orgType: 'studio' }, { readOnly: true });
     await screen.findByText('8 of 10 on');
+    openLines();
     expect(screen.getAllByRole('switch').every((s) => s.disabled)).toBe(true);
     expect(within(box('Ask for a review')).getByLabelText('Your review link').disabled).toBe(true);
     expect(line('Welcome').disabled).toBe(true);
     expect(save().disabled).toBe(true);
-    expect(within(box('Welcome')).getByText(/^Sent when somebody joins your studio in the app: within a quarter of an hour by day/)).toBeTruthy();
+    expect(within(box('Welcome')).getByText(/^Sent when somebody joins your studio in the app, within 15 minutes\./)).toBeTruthy();
     expect(within(box('Birthday')).getByText(/^Sent on a client's birthday, in the morning/)).toBeTruthy();
   });
 });
@@ -325,31 +396,31 @@ describe('the class reminder', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
     await loaded();
+    openLines('Class reminder');
     expect(preview('class_reminder')).toBe("Hi [member's first name], a reminder that you're booked for [the class's name] [its day and time] at Iron House. See you there.");
     const row = within(box('Class reminder'));
     const WHEN =
       'Sent before a class or a personal training session a member has booked, as long before it starts as you pick here. It names the class and its time, like "Yoga today at 18:00"; for personal training it names the trainer. None is sent at night, between 21:00 and 08:00. One whose time falls late in the evening goes at 18:00 that evening; one whose time falls after midnight goes at 08:00 that morning, or at 18:00 the evening before for a class before 09:00. ';
-    const REST = ' Nobody still waiting for a place gets it. It is sent as well as any other message that day.';
-    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last 2 hours before it starts gets none.${REST}`)).toBeTruthy();
-    const pick = row.getByLabelText('Hours before it starts');
-    expect(pick.value).toBe('2');
-    expect([...pick.options].map((o) => o.textContent)).toEqual(['1 hour', '2 hours', '3 hours', '12 hours', '24 hours']);
+    const REST = " It isn't sent to people on the waitlist. It is sent as well as any other message that day.";
+    expect(row.getByText(`${WHEN}It isn't sent to somebody who books, or gets a place from the waitlist, in the last 2 hours before it starts.${REST}`)).toBeTruthy();
+    expect(pickedLine('Hours before it starts', row)).toBe('2 hours');
+    expect(linesOf('Hours before it starts', row)).toEqual(['1 hour', '2 hours', '3 hours', '12 hours', '24 hours']);
     expect(screen.queryByTestId('missing-class_reminder')).toBeNull();
     // Nothing is sent before Save.
     // Save stays at the foot of the window; "You have changes…" appears only once something changed.
     expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
     expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
     // What a late booking gets follows the hours picked, as the sender's rule has it.
-    fireEvent.change(pick, { target: { value: '1' } });
-    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last hour before it starts gets none.${REST}`)).toBeTruthy();
-    fireEvent.change(pick, { target: { value: '24' } });
-    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded 2 hours before instead; in the last 2 hours, they get none.${REST}`)).toBeTruthy();
+    pickLine('Hours before it starts', '1 hour', row);
+    expect(row.getByText(`${WHEN}It isn't sent to somebody who books, or gets a place from the waitlist, in the last hour before it starts.${REST}`)).toBeTruthy();
+    pickLine('Hours before it starts', '24 hours', row);
+    expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded 2 hours before instead. In the last 2 hours, no reminder is sent.${REST}`)).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
     expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
     expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
     updateMessageSettings.mockResolvedValue({ data: { ...START, classReminderHours: 24 } });
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', { messages: START.messages, ...NUMBERS, classReminderHours: 24, version: 'v1' });
     expect(within(box('Class reminder')).getByLabelText('Hours before it starts').value).toBe('24');
     // "Saved." is said where Save was pressed.
@@ -360,6 +431,7 @@ describe('the class reminder', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw({ ...ORG, clockFormat: '12h' });
     await loaded();
+    openLines('Class reminder');
     expect(within(box('Class reminder')).getByText(/like "Yoga today at 6:00 PM".*between 9:00 PM and 8:00 AM\. One whose time falls late in the evening goes at 6:00 PM that evening; one whose time falls after midnight goes at 8:00 AM that morning, or at 6:00 PM the evening before for a class before 9:00 AM\./)).toBeTruthy();
   });
 
@@ -367,6 +439,7 @@ describe('the class reminder', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
     await loaded();
+    openLines('Welcome');
     const bar = () => within(screen.getByTestId('message-settings-save'));
     expect(bar().queryByRole('alert')).toBeNull();
     // A web address in the first row's line: Save is greyed, and its row says which and why.
@@ -375,9 +448,9 @@ describe('the class reminder', () => {
     expect(bar().getByRole('alert').textContent).toBe(`Welcome: ${GYM_MESSAGE_OWN_LINE_WORDS.link}`);
     fireEvent.change(line('Welcome'), { target: { value: 'See you at the desk.' } });
     expect(bar().queryByRole('alert')).toBeNull();
-    updateMessageSettings.mockRejectedValue({ response: { data: { message: 'This organisation is read-only right now.' } } });
+    updateMessageSettings.mockRejectedValue({ response: { data: { message: 'This business is read-only right now.' } } });
     fireEvent.click(save());
-    expect(await bar().findByText('This organisation is read-only right now.')).toBeTruthy();
+    expect(await bar().findByText('This business is read-only right now.')).toBeTruthy();
     expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
   });
 
@@ -385,6 +458,7 @@ describe('the class reminder', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, bookings: false } });
     draw({ ...ORG, privileges: ['org.manage', 'schedule.manage'] });
     await loaded();
+    openLines('Class reminder');
     const note = within(screen.getByTestId('missing-class_reminder'));
     expect(note.getByText('There is no class on your calendar and no trainer offers personal training, so no member has a booking and nobody will get this yet.')).toBeTruthy();
     expect(note.getByRole('button', { name: 'Open Classes' })).toBeTruthy();
@@ -393,6 +467,7 @@ describe('the class reminder', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, bookings: false } });
     draw({ ...ORG, staffRole: 'manager', privileges: ['org.manage'] });
     await loaded();
+    openLines('Class reminder');
     const asked = within(screen.getByTestId('missing-class_reminder'));
     expect(asked.getByText('Staff who can change the timetable add classes on Classes.')).toBeTruthy();
     expect(asked.queryByRole('button')).toBeNull();
@@ -401,6 +476,7 @@ describe('the class reminder', () => {
     getMessageSettings.mockResolvedValue({ data: { ...START, bookings: undefined } });
     draw();
     await loaded();
+    openLines('Class reminder');
     expect(screen.queryByTestId('missing-class_reminder')).toBeNull();
   });
 });
@@ -414,6 +490,7 @@ describe('ask for a review', () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
     await loaded();
+    openLines('Ask for a review');
     expect(preview('review')).toBe("Hi [member's first name], thank you for being a member of Iron House. If you have a minute, a short review would mean a lot to us.");
     expect(
       reviewBox().getByText(
@@ -421,8 +498,7 @@ describe('ask for a review', () => {
       ),
     ).toBeTruthy();
     expect(reviewBox().getByText('The page where people write a review of you. On Google, open your Business Profile, press Ask for reviews and copy the link.')).toBeTruthy();
-    const pick = reviewBox().getByLabelText('Visits before asking');
-    expect([pick.value, [...pick.options].map((o) => o.textContent)]).toEqual(['10', ['5 visits', '10 visits', '20 visits', '30 visits', '50 visits']]);
+    expect([pickedLine('Visits before asking', reviewBox()), linesOf('Visits before asking', reviewBox())]).toEqual(['10 visits', ['5 visits', '10 visits', '20 visits', '30 visits', '50 visits']]);
     expect(link().value).toBe('');
     expect(reviewBox().queryByRole('alert')).toBeNull();
   });
@@ -432,7 +508,9 @@ describe('ask for a review', () => {
     draw();
     await loaded();
     const bar = () => within(screen.getByTestId('message-settings-save'));
+    // Switched on without its link, the line opens on the box that takes it.
     fireEvent.click(theSwitch('Ask for a review'));
+    expect(theLine('Ask for a review').getAttribute('aria-expanded')).toBe('true');
     expect(reviewBox().getByRole('alert').textContent).toBe('Add your review link to switch this on, or switch it off.');
     expect(bar().getByRole('alert').textContent).toBe('Ask for a review: Add your review link to switch this on, or switch it off.');
     expect(save().disabled).toBe(true);
@@ -455,10 +533,10 @@ describe('ask for a review', () => {
     await loaded();
     fireEvent.click(theSwitch('Ask for a review'));
     fireEvent.change(link(), { target: { value: `  ${LINK} ` } });
-    fireEvent.change(reviewBox().getByLabelText('Visits before asking'), { target: { value: '20' } });
+    pickLine('Visits before asking', '20 visits', reviewBox());
     expect(reviewBox().queryByRole('alert')).toBeNull();
     fireEvent.click(save());
-    await screen.findByText('Saved. It holds from the next message sent.');
+    await screen.findByText('Saved. It applies from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', { messages: after.messages, ...NUMBERS, reviewVisits: 20, reviewLink: LINK, version: 'v1' });
     expect(screen.getByText('All 10 on')).toBeTruthy();
     expect(link().value).toBe(LINK);
@@ -473,13 +551,14 @@ describe('the box\'s own rules', () => {
     updateMessageSettings.mockRejectedValueOnce({ response: { status: 409, data: { error: 'message_settings_changed', message: changed } } });
     draw();
     await loaded();
-    fireEvent.change(within(box('We miss you')).getByLabelText('Days without a check-in'), { target: { value: '14' } });
+    openLines('We miss you');
+    pickLine('Days without a check-in', '14 days', within(box('We miss you')));
     fireEvent.click(save());
     expect(await screen.findByText(changed)).toBeTruthy();
     // Read again: Birthday as the other tab left it, We miss you as it is kept.
     await screen.findByText('8 of 10 on');
     expect(theSwitch('Birthday').getAttribute('aria-checked')).toBe('false');
-    expect(within(box('We miss you')).getByLabelText('Days without a check-in').value).toBe('10');
+    expect(pickedLine('Days without a check-in', within(box('We miss you')))).toBe('10 days');
     expect(getMessageSettings).toHaveBeenCalledTimes(2);
   });
 

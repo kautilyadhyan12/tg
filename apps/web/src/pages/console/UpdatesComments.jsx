@@ -4,8 +4,11 @@ import { Check, EyeOff, Flag, MessageCircle, Reply, Trash2, UserCheck, UserX } f
 import { staffCommentsService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { usePostedText } from '../../components/console/businessClock';
 import { intoView } from '../../components/console/intoView';
-import { authorInitials, authorName, postedText, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
+import { rowsShown } from '../../components/console/rowsShown';
+import ViewAll from '../../components/console/ViewAll';
+import { authorInitials, authorName, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import {
   canSendComment,
   commentCharsLine,
@@ -26,6 +29,8 @@ import {
 import PostReactions from './PostReactions';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
+import { avatarClass } from './personTone';
+import { say } from '../../utils/ownWords';
 
 // A POST'S COMMENTS, AS STAFF READ THEM (ROADMAP Stage 5 17e-ii; spec Part 3 §15.2), and the reported
 // comments at the top of the page. `posts.manage`'s; the server refuses anyone else.
@@ -106,6 +111,7 @@ function Composer({ gymId, post, replyTo, words, onSent, onCancel = null }) {
 
 /** One comment or reply, and under it whatever was pressed. */
 function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, where, onLeave, parentHidden = false, open, onToggleReplies, onRemove, onStop, onReplySent, said = null, children }) {
+  const postedText = usePostedText();
   const { orgSlug } = useParams();
   /** Which box is open: null, 'remove', 'stop' or 'reply'. */
   const [asking, setAsking] = useState(null);
@@ -128,7 +134,7 @@ function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, wher
         </Link>
       ) : null}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="c-avatar" style={{ width: 32, height: 32, fontSize: 14 }} aria-hidden="true">
+        <span className={avatarClass(authorName(comment, gymName))} style={{ width: 32, height: 32, borderRadius: 12, fontSize: 14 }} aria-hidden="true">
           {authorInitials(comment, gymName)}
         </span>
         <span className="min-w-0 flex-grow">
@@ -139,7 +145,7 @@ function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, wher
         {comment.authorStopped ? <span className="c-tag c-tag-warn">Stopped from posting and commenting</span> : null}
       </div>
       <p className="c-s15 c-t1 whitespace-pre-wrap break-words">
-        {comment.replyingTo !== null ? <span className="c-w6" style={{ color: 'var(--accent)' }}>{`${comment.replyingTo} `}</span> : null}
+        {comment.replyingTo !== null ? <span className="c-w6" style={{ color: 'var(--accent)' }}>{`${comment.replyingTo === 'A member' ? say('A member') : comment.replyingTo} `}</span> : null}
         {comment.body}
       </p>
       <PostReactions key={comment.id} thing={{ ...comment, mine: null }} readWho={(reaction) => staffCommentsService.reactors(gymId, comment.id, reaction)} quiet />
@@ -180,12 +186,12 @@ function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, wher
                   Reply
                 </button>
               ) : null}
-              <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+              <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
                 <Trash2 aria-hidden="true" className="w-4 h-4" />
                 {comment.parentId === null ? 'Remove comment' : 'Remove reply'}
               </button>
               {canStop && !comment.authorStopped ? (
-                <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-s c-btn-sm">
+                <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-d c-btn-sm">
                   <UserX aria-hidden="true" className="w-4 h-4" />
                   Stop posting and commenting
                 </button>
@@ -440,7 +446,8 @@ export function CommentsPanel({ gymId, gymName, post, words, readOnly, where = '
 }
 
 /** One reported comment: why, where, and Keep, Remove and Stop. */
-function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, onKeep, onRemove, onStop, refresh, onChanged, onCount, onStopped }) {
+function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, later, onKeep, onRemove, onStop, refresh, onChanged, onCount, onStopped }) {
+  const postedText = usePostedText();
   const [asking, setAsking] = useState(null);
   const [opened, setOpened] = useState(false);
   const { comment } = item;
@@ -451,7 +458,7 @@ function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, on
   const canStop = comment.fromMember && comment.authorId !== null;
   const noteTitle = reportNotesTitle(item);
   return (
-    <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid="reported-comment">
+    <li className={`c-card p-4 md:p-5 flex flex-col gap-3${later ? ' c-later' : ''}`} data-testid="reported-comment">
       <p className="c-s14 c-w6 flex items-start gap-2" style={{ color: 'var(--warn)' }}>
         <Flag aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" />
         <span>{reportedLine(item)}</span>
@@ -476,7 +483,7 @@ function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, on
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="c-avatar" style={{ width: 40, height: 40, fontSize: 14 }} aria-hidden="true">
+        <span className={avatarClass(authorName(comment, gymName), 'c-avatar-sm')} aria-hidden="true">
           {authorInitials(comment, gymName)}
         </span>
         <span className="min-w-0 flex-grow" style={{ flexBasis: 160 }}>
@@ -507,12 +514,12 @@ function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, on
             <Check aria-hidden="true" className="w-4 h-4" />
             Keep comment
           </button>
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             {box.confirm}
           </button>
           {canStop && !comment.authorStopped ? (
-            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-s c-btn-sm">
+            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-d c-btn-sm">
               <UserX aria-hidden="true" className="w-4 h-4" />
               Stop posting and commenting
             </button>
@@ -546,7 +553,7 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
   const [busy, setBusy] = useState(null);
   /** What the last press did, said where it was pressed: `{ id, index, inRow, text, bad }`. */
   const [said, setSaid] = useState(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(null);
   const { hash } = useLocation();
   const place = useRef(null);
   const shown = reported.items.length > 0;
@@ -605,7 +612,9 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
       <SaidHere said={said} />
     </li>
   );
-  const rows = all ? reported.items : reported.items.slice(0, Math.max(REPORTED_FIRST, where.at + 1));
+  const inSight = rowsShown(all, REPORTED_FIRST, where.at);
+  // After View fewer the rest are only out of sight: a reply being typed under one of them is kept.
+  const rows = all === null ? reported.items.slice(0, inSight) : reported.items;
   return (
     <section ref={place} id="reported-comments" className="flex flex-col gap-3" aria-label="Reported comments" data-testid="reported-comments">
       {shown ? (
@@ -620,9 +629,10 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
       ) : null}
       <ul className="flex flex-col gap-3">
         {rows.map((item, i) => [
-          where.at === i ? note : null,
+          where.at === i && i < inSight ? note : null,
           <ReportedComment
             key={item.comment.id}
+            later={i >= inSight}
             gymId={gymId}
             gymName={gymName}
             item={item}
@@ -639,13 +649,17 @@ export function ReportedComments({ gymId, gymName, reported, words, readOnly, re
             onStopped={onStopped}
           />,
         ])}
-        {where.at !== -1 && where.at >= rows.length ? note : null}
+        {where.at !== -1 && where.at >= Math.min(inSight, rows.length) ? note : null}
       </ul>
-      {!all && reported.items.length > rows.length ? (
-        <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-s self-start">
-          {`View all ${reported.items.length.toLocaleString('en')} reported comments`}
-        </button>
-      ) : null}
+      <ViewAll
+        all={all}
+        onChange={setAll}
+        count={reported.items.length}
+        first={REPORTED_FIRST}
+        shown={inSight}
+        label={`View all ${reported.items.length.toLocaleString('en')} reported comments`}
+        className="c-btn c-btn-s self-start"
+      />
     </section>
   );
 }

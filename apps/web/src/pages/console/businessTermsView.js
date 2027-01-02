@@ -1,4 +1,5 @@
-import { BUSINESS_DOCUMENTS, BUSINESS_DOCUMENT_KEYS, legalDayText } from '@app/shared';
+import { BUSINESS_DOCUMENTS, BUSINESS_DOCUMENT_KEYS } from '@app/shared';
+import { writtenDay } from '../../utils/dayAndTime';
 import { noteDay } from './memberListPeople';
 
 // KWAZO'S BUSINESS TERMS, ACCEPTED FOR A BUSINESS (ROADMAP Stage 4 item 15c): the words of the tick on Create, the
@@ -22,7 +23,7 @@ export function isAnOwner(org) {
 /** "Version 1 · Last updated 3 December 2026", as the document's own page says. */
 export function docVersionLine(key) {
   const doc = BUSINESS_DOCUMENTS[key];
-  return `Version ${doc.version} · Last updated ${legalDayText(doc.updatedOn)}`;
+  return `Version ${doc.version} · Last updated ${writtenDay(doc.updatedOn)}`;
 }
 
 /** The title of the box a document is read in. */
@@ -76,10 +77,10 @@ function takesSentence(changed, gymName, today) {
   const first = sorted[0];
   const both = changed.length > 1;
   if (first <= today) {
-    return ` The new ${both ? 'versions have' : 'version has'} applied to ${gymName} since ${legalDayText(first)}.`;
+    return ` The new ${both ? 'versions have' : 'version has'} applied to ${gymName} since ${writtenDay(first)}.`;
   }
-  if (sorted.length > 1) return ` The new versions take effect for ${gymName} from ${legalDayText(first)}.`;
-  return ` The new ${both ? 'versions take' : 'version takes'} effect for ${gymName} on ${legalDayText(first)}.`;
+  if (sorted.length > 1) return ` The new versions take effect for ${gymName} from ${writtenDay(first)}.`;
+  return ` The new ${both ? 'versions take' : 'version takes'} effect for ${gymName} on ${writtenDay(first)}.`;
 }
 
 /** One document's line in Settings: who accepted which version, and when, in the business's own time zone; for a new
@@ -95,8 +96,8 @@ export function docStatusLine(doc, timeZone, today = todayIn(timeZone)) {
     typeof takes !== 'string'
       ? ''
       : takes > today
-        ? ` takes effect on ${legalDayText(takes)} and`
-        : ` has applied since ${legalDayText(takes)} and`;
+        ? ` takes effect on ${writtenDay(takes)} and`
+        : ` has applied since ${writtenDay(takes)} and`;
   return `Version ${accepted.version} accepted by ${who} on ${day}. Version ${doc.version}${when} is waiting to be accepted.`;
 }
 

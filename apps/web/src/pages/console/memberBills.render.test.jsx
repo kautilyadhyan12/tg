@@ -7,8 +7,10 @@
 // the membership and period its form named.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { linesOf, pickLine, pickWay, pickedLine, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership } from '@app/shared';
+import { giveHeldMembership, heldMembershipView, moveHeldMembership } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -34,8 +36,9 @@ const { orgService } = await import('../../api/orgsApi');
 const MemberMemberships = (await import('./MemberMemberships')).default;
 const BillSettingsCard = (await import('../../components/console/BillSettingsCard')).default;
 
-/** What each button in a part says: its words, or a ⋯ its name. */
-const buttonsIn = (el) => within(el).getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'));
+/** Each button by its full name: a small More ▾ says which payment or bill it is for only in its label. The year's arrows and
+ *  its months only choose what is on view: they are not counted. */
+const buttonsIn = (el) => within(el).getAllByRole('button').filter((b) => !b.matches('.c-bills-step, .c-bills-m')).map((b) => (b.textContent === 'More' ? b.getAttribute('aria-label') : b.textContent || b.getAttribute('aria-label')));
 /** Opens a ⋯ by its name and presses the item that starts with these words. */
 const fromMenu = (el, menu, item) => {
   fireEvent.click(within(el).getByRole('button', { name: menu }));
@@ -47,7 +50,7 @@ const menuOf = (el, menu) => {
   return within(el).getAllByRole('menuitem').map((i) => i.textContent);
 };
 const BILL_MENU = /^More for the bill/;
-const REFUND_ITEM = 'Note a refundYou gave some or all of it back.';
+const REFUND_ITEM = 'Record a refundYou gave some or all of it back.';
 const VOID_ITEM = 'Void paymentIt was recorded by mistake. The bill is outstanding again.';
 
 const GYM = '11111111-1111-4111-8111-111111111111';
@@ -101,7 +104,7 @@ function held(n, type, startsOn, paid, moves = []) {
   };
 }
 const answer = (memberships, more = {}) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships: more.past === true ? memberships.map((m) => ({ ...m, billing: asPast(m.billing) })) : memberships,
@@ -138,11 +141,11 @@ describe('each bill reads the word the server sent, under its own membership', (
     orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
     render(draw());
     const rows = await rowsSoon();
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
-    expect(billsOf(goldRow)).toEqual(['4 Oct – 3 Nov 2026£49.99Paid£49.99Cash · 4 Oct 2026 · by Sam OwnerView receipt']);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    expect(billsOf(goldRow)).toEqual(['4 Oct – 3 Nov 2026£49.99Paid£49.99Cash · 4 Oct 2026 · by Sam OwnerView receiptMore']);
     // The pack's bill holds its Record payment and its ⋯ (Void bill): they act on that bill.
-    expect(billsOf(packRow)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026Record payment']);
+    expect(billsOf(packRow)).toEqual(['Whole membership£90.00OverdueDue 10 Oct 2026Record paymentMore']);
     expect(within(goldRow).queryByText('Overdue')).toBeNull();
     expect(within(goldRow).queryByText('Due')).toBeNull();
     expect(within(packRow).queryByText('Paid')).toBeNull();
@@ -153,20 +156,20 @@ describe('each bill reads the word the server sent, under its own membership', (
     orgService.getHeldMemberships.mockResolvedValue(answer([pack]));
     orgService.changeHeldMembership.mockResolvedValue(answer([pack]));
     const methodsShown = (row) =>
-      Array.from(within(within(row).getByTestId('held-pay')).getByLabelText('Payment method').options).map((o) => o.textContent);
+      wayWords(within(within(row).getByTestId('held-pay')).getByLabelText('Payment method'));
     render(draw({ gym: { country: 'GB' } }));
     const [elsewhere] = await rowsSoon();
     fireEvent.click(within(elsewhere).getByRole('button', { name: 'Record payment' }));
-    expect(methodsShown(elsewhere)).toEqual(['Choose one', 'Cash', 'Card at the desk', 'Bank transfer']);
+    expect(methodsShown(elsewhere)).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
     cleanup();
 
     render(draw({ gym: { country: 'IN' } }));
     const [row] = await rowsSoon();
     fireEvent.click(within(row).getByRole('button', { name: 'Record payment' }));
-    expect(methodsShown(row)).toEqual(['Choose one', 'Cash', 'UPI', 'Card at the desk', 'Bank transfer']);
+    expect(methodsShown(row)).toEqual(['Cash', 'UPI', 'Card at the desk', 'Bank transfer']);
     const form = within(within(row).getByTestId('held-pay'));
-    fireEvent.change(form.getByLabelText('Amount paid (GBP)'), { target: { value: '40' } });
-    fireEvent.change(form.getByLabelText('Payment method'), { target: { value: 'upi' } });
+    fireEvent.change(form.getByLabelText('Amount paid (£)'), { target: { value: '40' } });
+    pickWay(form.getByLabelText('Payment method'), 'upi');
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership.mock.calls[0][4]).toMatchObject({ amountMinor: 4000, method: 'upi' });
@@ -179,17 +182,17 @@ describe('each bill reads the word the server sent, under its own membership', (
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, pack]));
     render(draw());
     const rows = await rowsSoon();
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     fireEvent.click(within(packRow).getByRole('button', { name: 'Record payment' }));
     const form = within(within(packRow).getByTestId('held-pay'));
     // More than is left is caught here, and nothing is sent.
-    fireEvent.change(form.getByLabelText('Amount paid (GBP)'), { target: { value: '90.01' } });
-    fireEvent.change(form.getByLabelText('Payment method'), { target: { value: 'cash' } });
+    fireEvent.change(form.getByLabelText('Amount paid (£)'), { target: { value: '90.01' } });
+    pickWay(form.getByLabelText('Payment method'), 'cash');
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     expect(form.getByRole('alert').textContent).toBe('That is more than is due. £90.00 is due.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
     // Part of it.
-    fireEvent.change(form.getByLabelText('Amount paid (GBP)'), { target: { value: '40' } });
+    fireEvent.change(form.getByLabelText('Amount paid (£)'), { target: { value: '40' } });
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, pack.id, 'payments', {
@@ -210,27 +213,28 @@ describe('what the bills show', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([part]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(billsOf(row)).toEqual(['Whole membership£90.00OverdueDue 10 October 2026£40.00 paid · £50.00 due£40.00Bank transfer · 12 Oct 2026View receiptRecord payment']);
+    expect(billsOf(row)).toEqual(['Whole membership£90.00OverdueDue 10 Oct 2026£40.00 paid · £50.00 due£40.00Bank transfer · 12 Oct 2026View receiptMoreRecord payment']);
     fireEvent.click(within(row).getByRole('button', { name: 'Record payment' }));
-    expect(within(row).getByLabelText('Amount paid (GBP)').value).toBe('50.00');
+    expect(within(row).getByLabelText('Amount paid (£)').value).toBe('50.00');
     expect(within(row).getByText('£50.00 is due. This only writes it in your records: no money is taken.')).toBeTruthy();
   });
 
-  it('shows the two newest bills, and the rest behind one line', async () => {
+  it('one bill at a time under its months, each a press away', async () => {
     // Given on 4 July and paid each month since: four bills.
     const gold = held(1, GOLD, '2026-07-04', true, [
       [{ type: 'paid', paidPeriods: 2 }, '2026-08-04'],
       [{ type: 'paid', paidPeriods: 3 }, '2026-09-04'],
       [{ type: 'paid', paidPeriods: 4 }, '2026-10-04'],
     ]);
-    orgService.getHeldMemberships.mockResolvedValue(answer([{ ...gold, billing: { ...gold.billing, billsNotShown: 3 } }]));
+    orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(billsOf(row)).toHaveLength(2);
-    expect(billsOf(row)[0]).toContain('4 Oct – 3 Nov 2026');
-    fireEvent.click(within(row).getByRole('button', { name: 'Show all 4 bills' }));
-    expect(billsOf(row)).toHaveLength(4);
-    expect(within(row).getByText('3 older bills are not shown.')).toBeTruthy();
+    const shown = () => billsOf(row).map((bill) => bill.slice(0, 18));
+    expect(shown()).toEqual(['4 Oct – 3 Nov 2026']);
+    for (const [month, days] of [['July', '4 Jul – 3 Aug 2026'], ['August', '4 Aug – 3 Sep 2026'], ['September', '4 Sep – 3 Oct 2026']]) {
+      fireEvent.click(within(row).getByRole('button', { name: `${month} 2026, Paid` }));
+      expect(shown()).toEqual([days]);
+    }
   });
 
   it('a membership that is over and still owes a bill is not folded away, and its bill can be paid', async () => {
@@ -241,7 +245,7 @@ describe('what the bills show', () => {
     const rows = await rowsSoon();
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByText('Cancelled')).toBeTruthy();
-    expect(billsOf(rows[0])).toEqual(['4 Oct – 3 Nov 2026£49.99OverdueDue 4 October 2026Record payment']);
+    expect(billsOf(rows[0])).toEqual(['4 Oct – 3 Nov 2026£49.99OverdueDue 4 Oct 2026Record paymentMore']);
     // Its bill is paid or voided: nothing else can be done to a membership that is over.
     expect(buttonsIn(rows[0])).toEqual(['Record payment', 'More for the bill 4 Oct – 3 Nov 2026']);
     expect(menuOf(rows[0], BILL_MENU)).toEqual(['Void billNothing is outstanding for these days.']);
@@ -306,19 +310,18 @@ describe('a membership that is over', () => {
     expect(screen.getByRole('alertdialog').contains(screen.getByTestId('held-void-payment'))).toBe(true);
     expect(row.contains(screen.getByTestId('held-void-payment'))).toBe(false);
     const voidBox = within(screen.getByTestId('held-void-payment'));
-    expect(voidBox.getByText("Void the £5.00 payment recorded on 19 October 2026 for Ada Lovelace's One week?")).toBeTruthy();
+    expect(voidBox.getByText("Void the £5.00 payment recorded on 19 Oct 2026 for Ada Lovelace's One week?")).toBeTruthy();
     // Nothing is sent until a reason is picked.
     fireEvent.click(voidBox.getByRole('button', { name: 'Void payment' }));
     expect(voidBox.getByRole('alert').textContent).toBe('Pick why you are voiding it.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    expect(within(voidBox.getByLabelText('Why are you voiding it?')).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Choose one',
+    expect(linesOf('Why are you voiding it?', voidBox)).toEqual([
       'Recorded by mistake',
       'Wrong amount',
       'Wrong person',
       'Something else',
     ]);
-    fireEvent.change(voidBox.getByLabelText('Why are you voiding it?'), { target: { value: 'wrong_amount' } });
+    pickLine('Why are you voiding it?', 'Wrong amount', voidBox);
     fireEvent.click(voidBox.getByRole('button', { name: 'Void payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, part.id, `payments/${bill.payments[0].id}/void`, { reason: 'wrong_amount' }));
     // Said where it happened: who owes what again, and what to press next.
@@ -365,7 +368,7 @@ describe('one payment said back', () => {
     const [row] = await rowsSoon();
     fireEvent.click(within(row).getByRole('button', { name: 'Record payment' }));
     const form = within(within(row).getByTestId('held-pay'));
-    fireEvent.change(form.getByLabelText('Payment method'), { target: { value: 'cash' } });
+    pickWay(form.getByLabelText('Payment method'), 'cash');
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     expect(await screen.findByText('£49.99 recorded. That bill is paid.')).toBeTruthy();
     expect(screen.queryByText(/Gold Monthly is paid/)).toBeNull();
@@ -377,7 +380,7 @@ describe('staff without the payments tick', () => {
     orgService.getHeldMemberships.mockResolvedValue(withoutBills([held(2, PACK, '2026-10-10', false)]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(within(row).getByTestId('held-payment').textContent).toBe('Payment due since 10 October 2026');
+    expect(within(row).getByTestId('held-payment').textContent).toBe('Payment due since 10 Oct 2026');
     expect([...within(row).getByTestId('held-payment').parentElement.classList].filter((c) => c.startsWith('c-held-fact-'))).toEqual(['c-held-fact-warn']);
     expect(within(row).queryByTestId('held-bills')).toBeNull();
     expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Freeze', 'Cancel membership']);
@@ -391,7 +394,7 @@ describe('staff without the payments tick', () => {
     expect(within(row).queryByTestId('held-no-payments')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add membership' }));
     const form = within(screen.getByTestId('held-add'));
-    fireEvent.change(form.getByRole('combobox'), { target: { value: PACK.id } });
+    pickLine('Membership type', /^10 classes/, form);
     expect(form.queryByRole('checkbox')).toBeNull();
     expect(form.getByTestId('held-add-no-payments')).toBeTruthy();
     expect(form.getByRole('button', { name: 'Add membership' }).disabled).toBe(false);
@@ -410,11 +413,11 @@ describe('an older mark with no payment behind it', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Undo mark paid' }));
     fireEvent.click(within(screen.getByTestId('held-ask-undo')).getByRole('button', { name: 'Take it back' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, gold.id, 'paid', { paidPeriods: 0 }));
-    expect(await screen.findByText('The last payment noted for Gold Monthly was taken back.')).toBeTruthy();
+    expect(await screen.findByText('The last payment recorded for Gold Monthly was taken back.')).toBeTruthy();
   });
 });
 
-// ── 18a-ii: Void bill, Note a refund, Void refund (18o) ─────────────────────
+// ── 18a-ii: Void bill, Record a refund, Void refund (18o) ─────────────────────
 //
 // The worst this screen could do: cancel a bill or note a refund against a membership,
 // a bill or a payment other than the one on screen, or without saying what it changes.
@@ -428,8 +431,8 @@ describe('Void bill (was Cancel this bill)', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([gold, after]));
     render(draw());
     const rows = await rowsSoon();
-    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly') !== null);
-    const packRow = rows.find((r) => within(r).queryByText('10 classes') !== null);
+    const goldRow = rows.find((r) => within(r).queryByText('Gold Monthly', { selector: 'h4' }) !== null);
+    const packRow = rows.find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
     // Only the membership with a bill to pay has the button.
     expect(within(goldRow).queryByRole('button', { name: BILL_MENU })).toBeNull();
     fromMenu(packRow, BILL_MENU, 'Void bill');
@@ -444,14 +447,14 @@ describe('Void bill (was Cancel this bill)', () => {
     fireEvent.click(box.getByRole('button', { name: 'Void bill' }));
     expect(box.getByRole('alert').textContent).toBe('Pick why you are voiding it.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    fireEvent.change(box.getByLabelText('Why are you voiding it?'), { target: { value: 'not_charging' } });
+    pickLine('Why are you voiding it?', 'Not charging for this one', box);
     fireEvent.click(box.getByRole('button', { name: 'Void bill' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, pack.id, `bills/${pack.billing.bills[0].id}/cancel`, { reason: 'not_charging' });
     expect(await screen.findByText('That £90.00 bill was voided. Nothing is outstanding for it.')).toBeTruthy();
     // Afterwards: the bill reads Voided with who and why, the line never says Paid, and nothing is left to press for it.
-    const now = (await rowsSoon()).find((r) => within(r).queryByText('10 classes') !== null);
-    expect(billsOf(now)).toEqual(['Whole membership£90.00VoidedVoided 20 October 2026 by Sam Owner · Not charging for this one']);
+    const now = (await rowsSoon()).find((r) => within(r).queryByText('10 classes', { selector: 'h4' }) !== null);
+    expect(billsOf(now)).toEqual(['Whole membership£90.00VoidedVoided 20 Oct 2026 by Sam Owner · Not charging for this one']);
     expect(within(now).getByTestId('held-payment').textContent).toBe('Nothing to pay');
     expect(within(now).queryByRole('button', { name: BILL_MENU })).toBeNull();
     expect(within(now).queryByRole('button', { name: 'Record payment' })).toBeNull();
@@ -497,7 +500,7 @@ describe('Void bill (was Cancel this bill)', () => {
   });
 });
 
-describe('Note a refund', () => {
+describe('Record a refund', () => {
   it('is on the payment it is for, starts at what was paid, and sends that payment with the amount, how and why', async () => {
     const gold = held(1, GOLD, '2026-10-04', true);
     const refunded = { ...gold, billing: withRefund(gold.billing, 2000) };
@@ -505,24 +508,24 @@ describe('Note a refund', () => {
     orgService.changeHeldMembership.mockResolvedValue(answer([refunded]));
     render(draw());
     const [row] = await rowsSoon();
-    fromMenu(row, 'More for the payment of £49.99', 'Note a refund');
+    fromMenu(row, 'More for the payment of £49.99', 'Record a refund');
     const form = within(screen.getByTestId('held-refund-form'));
-    expect(form.getByText("Note a refund for Ada Lovelace's Gold Monthly")).toBeTruthy();
+    expect(form.getByText("Record a refund for Ada Lovelace's Gold Monthly")).toBeTruthy();
     expect(
       form.getByText(
-        'This is for the £49.99 paid on 4 October 2026. It only writes the refund in your records: give the money back yourself. Ada Lovelace keeps the membership and its dates: to end it, use Cancel membership.',
+        'This is for the £49.99 paid on 4 Oct 2026. It only writes the refund in your records: give the money back yourself. Ada Lovelace keeps the membership and its dates: to end it, use Cancel membership.',
       ),
     ).toBeTruthy();
-    expect(form.getByLabelText('Amount given back (GBP)').value).toBe('49.99');
+    expect(form.getByLabelText('Amount given back (£)').value).toBe('49.99');
     // More than was paid is caught here, and nothing is sent.
-    fireEvent.change(form.getByLabelText('Amount given back (GBP)'), { target: { value: '50' } });
-    fireEvent.change(form.getByLabelText('How you gave it back'), { target: { value: 'cash' } });
-    fireEvent.change(form.getByLabelText('Why it was refunded'), { target: { value: 'charged_too_much' } });
-    fireEvent.click(form.getByRole('button', { name: 'Note refund' }));
+    fireEvent.change(form.getByLabelText('Amount given back (£)'), { target: { value: '50' } });
+    pickWay(form.getByLabelText('How you gave it back'), 'cash');
+    pickLine('Why it was refunded', 'Charged too much', form);
+    fireEvent.click(form.getByRole('button', { name: 'Record refund' }));
     expect(form.getByRole('alert').textContent).toBe('That is more than can be refunded. £49.99 is the most.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    fireEvent.change(form.getByLabelText('Amount given back (GBP)'), { target: { value: '20' } });
-    fireEvent.click(form.getByRole('button', { name: 'Note refund' }));
+    fireEvent.change(form.getByLabelText('Amount given back (£)'), { target: { value: '20' } });
+    fireEvent.click(form.getByRole('button', { name: 'Record refund' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, gold.id, `payments/${gold.billing.bills[0].payments[0].id}/refunds`, {
       requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
@@ -530,38 +533,39 @@ describe('Note a refund', () => {
       method: 'cash',
       reason: 'charged_too_much',
     });
-    expect(await screen.findByText('£20.00 noted as refunded.')).toBeTruthy();
+    expect(await screen.findByText('£20.00 recorded as refunded.')).toBeTruthy();
     // The bill says part went back, with the refund on its own line; the membership's dates and "Paid" line stay.
     const [now] = await rowsSoon();
     expect(billsOf(now)).toEqual([
-      '4 Oct – 3 Nov 2026£49.99Part refunded£49.99Cash · 4 Oct 2026 · by Sam OwnerView receipt£20.00 noted as refunded.£20.00 refundedCash · 4 Oct 2026 · Charged too much · by Sam OwnerView receipt',
+      '4 Oct – 3 Nov 2026£49.99Part refunded£49.99Cash · 4 Oct 2026 · by Sam OwnerView receiptMore£20.00 recorded as refunded.£20.00 refundedCash · 4 Oct 2026 · Charged too much · by Sam OwnerView receiptMore',
     ]);
-    expect(within(now).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 November 2026');
+    expect(within(now).getByTestId('held-payment').textContent).toBe('Paid · next payment due 4 Nov 2026');
     // A payment with a refund on it is not offered to be voided: its ⋯ offers the rest of the refund only.
     expect(menuOf(now, 'More for the payment of £49.99')).toEqual([REFUND_ITEM]);
   });
 
-  it('a payment refunded in full has no Note a refund; Void refund asks, names the refund, asks why and sends it', async () => {
+  it('a payment refunded in full has no Record a refund; Void refund asks, names the refund, asks why and sends it', async () => {
     const gold = held(1, GOLD, '2026-10-04', true);
     const refunded = { ...gold, refundedInFull: true, billing: withRefund(gold.billing, 4999) };
     orgService.getHeldMemberships.mockResolvedValue(answer([refunded]));
     orgService.changeHeldMembership.mockResolvedValue(answer([gold]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(within(row).getByText('Refunded')).toBeTruthy();
+    expect(within(within(row).getByTestId('held-bill')).getByText('Refunded')).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'October 2026, Refunded' })).toBeTruthy();
     // All of it went back: the line above the bills never says Paid.
-    expect(within(row).getByTestId('held-payment').textContent).toBe('Refunded · next payment due 4 November 2026');
+    expect(within(row).getByTestId('held-payment').textContent).toBe('Refunded · next payment due 4 Nov 2026');
     // Nothing is left to refund or void on the payment: it has no ⋯; the refund has its own.
     expect(within(row).queryByRole('button', { name: 'More for the payment of £49.99' })).toBeNull();
-    expect(menuOf(row, 'More for the refund of £49.99, receipt #9000')).toEqual(['Void refundIt was noted by mistake. It will no longer count.']);
+    expect(menuOf(row, 'More for the refund of £49.99, receipt #9000')).toEqual(['Void refundIt was recorded by mistake. It will no longer count.']);
     fireEvent.click(within(row).getByRole('menuitem', { name: /^Void refund/ }));
     const box = within(screen.getByTestId('held-void-refund'));
-    expect(box.getByText("Void the £49.99 refund noted on 4 October 2026 for Ada Lovelace's Gold Monthly?")).toBeTruthy();
+    expect(box.getByText("Void the £49.99 refund recorded on 4 Oct 2026 for Ada Lovelace's Gold Monthly?")).toBeTruthy();
     fireEvent.click(box.getByRole('button', { name: 'Void refund' }));
     expect(box.getByRole('alert').textContent).toBe('Pick why you are voiding it.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    expect(within(box.getByLabelText('Why are you voiding it?')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose one', 'Noted by mistake', 'Wrong amount', 'Something else']);
-    fireEvent.change(box.getByLabelText('Why are you voiding it?'), { target: { value: 'mistake' } });
+    expect(linesOf('Why are you voiding it?', box)).toEqual(['Recorded by mistake', 'Wrong amount', 'Something else']);
+    pickLine('Why are you voiding it?', 'Recorded by mistake', box);
     fireEvent.click(box.getByRole('button', { name: 'Void refund' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     const payment = refunded.billing.bills[0].payments[0];
@@ -578,7 +582,7 @@ describe('Note a refund', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([{ ...gold, billing: { ...gold.billing, bills: [bill], undo: null } }]));
     render(draw());
     const [row] = await rowsSoon();
-    expect(menuOf(row, 'More for the refund of £10.00, receipt #51').map((line) => line.replace(/^Void refund/, ''))[0]).toBe('It was noted by mistake. It will no longer count.');
+    expect(menuOf(row, 'More for the refund of £10.00, receipt #51').map((line) => line.replace(/^Void refund/, ''))[0]).toBe('It was recorded by mistake. It will no longer count.');
     fireEvent.click(within(row).getByRole('menuitem', { name: /^Void refund/ }));
     const box = screen.getByTestId('held-void-refund');
     expect(screen.getByRole('alertdialog').contains(box)).toBe(true);
@@ -606,11 +610,11 @@ describe('Note a refund', () => {
     render(draw());
     const [row] = await rowsSoon();
     expect(billsOf(row)).toEqual([
-      '4 Oct – 3 Nov 2026£49.99OverdueDue 4 October 2026' +
-        '£49.99Cash · 4 Oct 2026 · by Sam OwnerVoided 4 October 2026View receipt' +
-        '£49.99Cash · 4 Oct 2026 · by Sam OwnerVoided 6 October 2026 by Priya Desk · Wrong personView receipt' +
-        '£20.00 refundedCash · 4 Oct 2026 · Charged too much · by Sam OwnerVoided 5 October 2026 by Priya Desk · Noted by mistakeView receipt' +
-        'Record payment',
+      '4 Oct – 3 Nov 2026£49.99OverdueDue 4 Oct 2026' +
+        '£49.99Cash · 4 Oct 2026 · by Sam OwnerVoided 4 Oct 2026View receipt' +
+        '£49.99Cash · 4 Oct 2026 · by Sam OwnerVoided 6 Oct 2026 by Priya Desk · Wrong personView receipt' +
+        '£20.00 refundedCash · 4 Oct 2026 · Charged too much · by Sam OwnerVoided 5 Oct 2026 by Priya Desk · Recorded by mistakeView receipt' +
+        'Record paymentMore',
     ]);
     const [, struck] = within(row).getAllByTestId('held-voided-payment');
     expect(within(struck).getByText('£49.99').style.textDecoration).toBe('line-through');
@@ -625,7 +629,7 @@ describe('Note a refund', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([refunded]));
     const first = render(draw({ readOnly: true }));
     await rowsSoon();
-    expect(screen.getByText('Part refunded')).toBeTruthy();
+    expect(within(screen.getByTestId('held-bill')).getByText('Part refunded')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^More for the/ })).toBeNull();
     first.unmount();
     orgService.getHeldMemberships.mockResolvedValue(withoutBills([gold]));
@@ -640,11 +644,11 @@ describe('Note a refund', () => {
     orgService.changeHeldMembership.mockRejectedValue({ response: { status: 409, data: { error: 'refund_too_much', message: 'All of that payment has already been refunded.' } } });
     render(draw());
     const [row] = await rowsSoon();
-    fromMenu(row, 'More for the payment of £49.99', 'Note a refund');
+    fromMenu(row, 'More for the payment of £49.99', 'Record a refund');
     const form = within(screen.getByTestId('held-refund-form'));
-    fireEvent.change(form.getByLabelText('How you gave it back'), { target: { value: 'cash' } });
-    fireEvent.change(form.getByLabelText('Why it was refunded'), { target: { value: 'other' } });
-    fireEvent.click(form.getByRole('button', { name: 'Note refund' }));
+    pickWay(form.getByLabelText('How you gave it back'), 'cash');
+    pickLine('Why it was refunded', 'Something else', form);
+    fireEvent.click(form.getByRole('button', { name: 'Record refund' }));
     expect((await screen.findByRole('alert')).textContent).toBe('All of that payment has already been refunded.');
     await waitFor(() => expect(orgService.getHeldMemberships).toHaveBeenCalledTimes(2));
     expect(screen.queryByTestId('held-refund-form')).toBeNull();
@@ -659,13 +663,13 @@ describe('the Bills card on Memberships', () => {
     orgService.saveBillSettings.mockResolvedValue({ data: { overdueAfterDays: 7, billDay: null, canChange: true } });
     render(<BillSettingsCard gymId={GYM} readOnly={false} />);
     await screen.findByTestId('bill-settings');
-    const pick = card().getByLabelText('Grace period before an unpaid bill reads Overdue');
-    expect(pick.value).toBe('0');
-    expect(card().getByText("A bill due on 1 March reads Overdue from 2 March if it isn't paid.")).toBeTruthy();
+    const GRACE = 'Grace period before an unpaid bill reads Overdue';
+    expect(pickedLine(GRACE, card())).toBe('None');
+    expect(card().getByText("A bill due on 1 Mar reads Overdue from 2 Mar if it isn't paid.")).toBeTruthy();
     // Nothing changed: nothing to save.
     expect(card().getByRole('button', { name: 'Save' }).disabled).toBe(true);
-    fireEvent.change(pick, { target: { value: '7' } });
-    expect(card().getByText("A bill due on 1 March reads Overdue from 9 March if it isn't paid.")).toBeTruthy();
+    pickLine(GRACE, '7 days', card());
+    expect(card().getByText("A bill due on 1 Mar reads Overdue from 9 Mar if it isn't paid.")).toBeTruthy();
     expect(orgService.saveBillSettings).not.toHaveBeenCalled();
     fireEvent.click(card().getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { overdueAfterDays: 7 }));
@@ -695,7 +699,7 @@ describe('the Bills card on Memberships', () => {
     orgService.saveBillSettings.mockRejectedValue({ response: { status: 409, data: { error: 'gym_not_on_plan', message: 'Start a plan to change this.' } } });
     const live = render(<BillSettingsCard gymId={GYM} readOnly={false} />);
     await screen.findByTestId('bill-settings');
-    fireEvent.change(card().getByLabelText('Grace period before an unpaid bill reads Overdue'), { target: { value: '5' } });
+    pickLine('Grace period before an unpaid bill reads Overdue', '5 days', card());
     fireEvent.click(card().getByRole('button', { name: 'Save' }));
     expect((await card().findByRole('alert')).textContent).toBe('Start a plan to change this.');
     live.unmount();
@@ -744,7 +748,7 @@ describe('a late cancel or no-show fee, under its membership (18h-i)', () => {
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     expect(form.getByRole('alert').textContent).toBe('Choose a payment method.');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
-    fireEvent.change(form.getByLabelText('Payment method'), { target: { value: 'card_at_desk' } });
+    pickWay(form.getByLabelText('Payment method'), 'card_at_desk');
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     await waitFor(() =>
       expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, gold.id, `fees/${FEE_ID}/payments`, {
@@ -784,7 +788,7 @@ describe('a late cancel or no-show fee, under its membership (18h-i)', () => {
     expect(within(item).getByTestId('held-fee-payment').textContent).toContain('Cash · 15 Oct 2026 · by Sam Owner');
     fromMenu(item, /^More for the payment/, 'Void payment');
     const ask = screen.getByTestId('held-fee-void');
-    fireEvent.change(within(ask).getByRole('combobox'), { target: { value: 'mistake' } });
+    pickLine('Why are you voiding it?', /by mistake$/, within(ask));
     fireEvent.click(within(ask).getByRole('button', { name: 'Void payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, gold.id, `fees/${FEE_ID}/payments/${PAY_ID}/void`, { reason: 'mistake' }));
   });
@@ -815,7 +819,7 @@ describe('a late cancel or no-show fee, under its membership (18h-i)', () => {
     const item = within(await feesIn()).getByTestId('held-fee');
     expect(item.textContent).toContain('Taken off');
     expect(item.textContent).toContain('No longer outstanding: they were marked Came, or the class was cancelled.');
-    expect(within(item).getByTestId('held-fee-voided-payment').textContent).toContain('Voided 16 October 2026 by Sam Owner');
+    expect(within(item).getByTestId('held-fee-voided-payment').textContent).toContain('Voided 16 Oct 2026 by Sam Owner');
     expect(within(item).queryByRole('button', { name: /Record payment|Waive fee/ })).toBeNull();
   });
 
@@ -825,7 +829,7 @@ describe('a late cancel or no-show fee, under its membership (18h-i)', () => {
     render(draw());
     const item = within(await feesIn()).getByTestId('held-fee');
     expect(item.textContent).toContain('Waived');
-    expect(item.textContent).toContain('Waived 16 October 2026 by Sam Owner');
+    expect(item.textContent).toContain('Waived 16 Oct 2026 by Sam Owner');
     expect(within(item).queryAllByRole('button')).toEqual([]);
   });
 });
@@ -855,7 +859,7 @@ describe('a member paying in the app (18k-ii-a)', () => {
   it('says who is paying and when the page closes, and Close payment page closes it and says so in the same place', async () => {
     orgService.getHeldMemberships.mockResolvedValueOnce(answer([paying()])).mockResolvedValue(answer([held(1, GOLD, TODAY, false)]));
     orgService.closeAppPayment.mockResolvedValue({ data: { outcome: 'closed' } });
-    render(draw({ gym: { timezone: 'America/Chicago' } }));
+    render(draw({ gym: { timezone: 'America/Chicago' }, clockFormat: '12h' }));
     const box = await screen.findByTestId('held-app-payment');
     expect(box.textContent).toContain('Ada Lovelace is paying this in the app. The payment page closes at 10:42 AM if it isn\x27t paid.');
     fireEvent.click(within(box).getByRole('button', { name: 'Close payment page' }));
@@ -878,7 +882,7 @@ describe('a member paying in the app (18k-ii-a)', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([{ ...m, billing: { ...m.billing, appCheck: { why: 'taken', amountMinor: 4999, on: TODAY, payerName: 'Ada Lovelace' } } }]));
     render(draw());
     expect((await screen.findByTestId('held-app-check')).textContent).toBe(
-      "Square charged Ada Lovelace £49.99 in the app on 20 October 2026, but the payment wasn't applied to this bill. Review it in your Square Dashboard before taking payment again. The card on file won't be charged automatically.",
+      "Square charged Ada Lovelace £49.99 in the app on 20 Oct 2026, but the payment wasn't applied to this bill. Review it in your Square Dashboard before taking payment again. The card on file won't be charged automatically.",
     );
     expect(within(screen.getByTestId('held-app-payment')).queryByRole('button')).toBeNull();
   });
@@ -887,7 +891,7 @@ describe('a member paying in the app (18k-ii-a)', () => {
     const m = held(1, GOLD, TODAY, false);
     orgService.getHeldMemberships.mockResolvedValue(answer([{ ...m, billing: { ...m.billing, appCheck: { why: 'taken', amountMinor: null, on: TODAY, payerName: null } } }]));
     render(draw());
-    expect((await screen.findByTestId('held-app-check')).textContent).toMatch(/^Square charged the member in the app on 20 October 2026, but the payment wasn't applied to this bill./);
+    expect((await screen.findByTestId('held-app-check')).textContent).toMatch(/^Square charged the member in the app on 20 Oct 2026, but the payment wasn't applied to this bill./);
   });
 
   it('Close payment page says to check Square where it may have been paid', async () => {
@@ -934,7 +938,7 @@ describe('a member paying a fee in the app (18k-ii-b)', () => {
   it('says under the fee who is paying it, and Close payment page closes it and says so there', async () => {
     orgService.getHeldMemberships.mockResolvedValueOnce(answer([withFee({ appPayment: OPEN })])).mockResolvedValue(answer([withFee()]));
     orgService.closeAppPayment.mockResolvedValue({ data: { outcome: 'closed' } });
-    render(draw({ gym: { timezone: 'America/Chicago' } }));
+    render(draw({ gym: { timezone: 'America/Chicago' }, clockFormat: '12h' }));
     const box = within(await screen.findByTestId('held-fee')).getByTestId('held-fee-app-payment');
     expect(box.textContent).toContain('Ada Lovelace is paying this fee in the app. The payment page closes at 10:42 AM if it isn\x27t paid.');
     // It is the fee's, so nothing is said above the bills.
@@ -957,7 +961,7 @@ describe('a member paying a fee in the app (18k-ii-b)', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([withFee({ appCheck: { why: 'taken', amountMinor: 1000, on: TODAY, payerName: 'Ada Lovelace' } })]));
     const { unmount } = render(draw());
     expect((await screen.findByTestId('held-fee-app-check')).textContent).toBe(
-      "Square charged Ada Lovelace £10.00 in the app on 20 October 2026, but the payment wasn't applied to this fee. Review it in your Square Dashboard before taking payment again.",
+      "Square charged Ada Lovelace £10.00 in the app on 20 Oct 2026, but the payment wasn't applied to this fee. Review it in your Square Dashboard before taking payment again.",
     );
     expect(within(screen.getByTestId('held-fee-app-payment')).queryByRole('button')).toBeNull();
     unmount();
@@ -966,7 +970,7 @@ describe('a member paying a fee in the app (18k-ii-b)', () => {
     );
     render(draw());
     expect((await screen.findByTestId('held-fee-app-check')).textContent).toBe(
-      "Square didn't confirm Ada Lovelace's payment in the app on 20 October 2026, so they may have been charged. Review it in your Square Dashboard before taking payment again. The card on file won't be charged automatically.",
+      "Square didn't confirm Ada Lovelace's payment in the app on 20 Oct 2026, so they may have been charged. Review it in your Square Dashboard before taking payment again. The card on file won't be charged automatically.",
     );
   });
 
@@ -1036,7 +1040,7 @@ describe('the strip under the name (V2a) and this box', () => {
     rerender(press(1));
     expect(within(row).getByTestId('held-pay')).toBeTruthy();
     // Closed with Back, the same press does not open it again; a new press does.
-    fireEvent.click(within(within(row).getByTestId('held-pay')).getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(within(row).getByTestId('held-pay')).getByRole('button', { name: 'Cancel' }));
     expect(within(row).queryByTestId('held-pay')).toBeNull();
     rerender(press(1));
     expect(within(row).queryByTestId('held-pay')).toBeNull();
@@ -1066,6 +1070,121 @@ describe('the strip under the name (V2a) and this box', () => {
     expect(within(screen.getByTestId('held-fee')).getByTestId('held-fee-pay')).toBeTruthy();
   });
 
+  // 33e: a person's page gives this box a place under the strip.
+  describe('Record payment opens where it was pressed', () => {
+    let slot;
+    beforeEach(() => {
+      slot = document.createElement('div');
+      document.body.append(slot);
+    });
+    afterEach(() => slot.remove());
+    const gold = held(1, GOLD, '2026-10-04', false);
+    const goldPaid = held(1, GOLD, '2026-10-04', true);
+    const pack = held(2, PACK, '2026-10-01', false);
+    const DONE = '£49.99 recorded. That bill is paid.';
+    const payCash = (box) => {
+      fireEvent.click(within(box).getByRole('radio', { name: 'Cash' }));
+      fireEvent.click(within(within(box).getByTestId('held-pay')).getByRole('button', { name: 'Record payment' }));
+    };
+    const billOf = (row) => within(row).getAllByTestId('held-bill')[0];
+
+    it('in the strip: under the strip and nowhere else, its buttons with it, and what it did is said there', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      const rows = await rowsSoon();
+      expect(slot.textContent).toBe('');
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      expect(screen.getAllByTestId('held-pay')).toHaveLength(1);
+      const form = within(within(slot).getByTestId('held-pay'));
+      expect(form.getAllByRole('button').map((b) => b.textContent)).toEqual(['Record payment', 'Cancel']);
+      for (const row of rows) expect(within(row).queryByTestId('held-pay')).toBeNull();
+      orgService.changeHeldMembership.mockResolvedValue(answer([goldPaid, pack]));
+      payCash(slot);
+      await waitFor(() => expect(within(slot).queryByTestId('held-pay')).toBeNull());
+      expect(orgService.changeHeldMembership.mock.calls[0].slice(2, 4)).toEqual([gold.id, 'payments']);
+      expect(within(slot).getByRole('status').textContent).toBe(DONE);
+      expect(screen.getAllByText(DONE)).toHaveLength(1);
+    });
+
+    it('in the strip, refused: said there, over the form that is still open', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
+      orgService.changeHeldMembership.mockRejectedValue({ response: { status: 409, data: { error: 'payment_too_much', message: 'That is more than is left on this bill.' } } });
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      payCash(slot);
+      expect((await within(slot).findByRole('alert')).textContent).toBe('That is more than is left on this bill.');
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+    });
+
+    it('on a bill: inside that bill, and what it did stays there', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      render(draw({ paySlot: slot }));
+      const [first, second] = await rowsSoon();
+      fireEvent.click(within(billOf(first)).getByRole('button', { name: 'Record payment' }));
+      expect(within(billOf(first)).getByTestId('held-pay')).toBeTruthy();
+      expect(slot.textContent).toBe('');
+      expect(within(second).queryByTestId('held-pay')).toBeNull();
+      orgService.changeHeldMembership.mockResolvedValue(answer([goldPaid, pack]));
+      payCash(billOf(first));
+      expect((await within(billOf(first)).findByRole('status')).textContent).toBe(DONE);
+      expect(screen.getAllByText(DONE)).toHaveLength(1);
+    });
+
+    it('on a bill while the strip has its form open: the form moves to that bill, for that membership', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      const [, second] = await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      fireEvent.click(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      expect(slot.textContent).toBe('');
+      expect(within(billOf(second)).getByLabelText('Amount paid (£)').value).toBe('90.00');
+    });
+
+    it('Cancel gives the keys back to the button it was opened with', async () => {
+      const strip = document.createElement('div');
+      strip.append(document.createElement('button'));
+      slot.before(strip);
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold, pack]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      const [, second] = await rowsSoon();
+      const cancel = (el) => fireEvent.click(within(within(el).getByTestId('held-pay')).getByRole('button', { name: 'Cancel' }));
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      cancel(slot);
+      expect(document.activeElement).toBe(strip.firstChild);
+      fireEvent.click(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      cancel(billOf(second));
+      expect(document.activeElement).toBe(within(billOf(second)).getByRole('button', { name: 'Record payment' }));
+      strip.remove();
+    });
+
+    it('for a fee named in the strip: that fee, under the strip', async () => {
+      const withFee = { ...goldPaid, billing: { ...goldPaid.billing, fees: [owedFee] } };
+      orgService.getHeldMemberships.mockResolvedValue(answer([withFee]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: withFee.id, feeBillId: FEE }) }));
+      expect(within(slot).getByTestId('held-fee-pay')).toBeTruthy();
+      expect(within(screen.getByTestId('held-fee')).queryByTestId('held-fee-pay')).toBeNull();
+    });
+
+    it('something else done after it: its line is said where that is, never under the strip', async () => {
+      orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
+      const { rerender } = render(draw({ stripAsk: null, paySlot: slot }));
+      await rowsSoon();
+      rerender(draw({ paySlot: slot, stripAsk: ask(1, { what: 'pay', membershipId: gold.id, feeBillId: null }) }));
+      orgService.changeHeldMembership.mockResolvedValue(answer([goldPaid]));
+      payCash(slot);
+      await within(slot).findByRole('status');
+      fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));
+      expect(slot.textContent).toBe('');
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Freeze/ }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(slot.textContent).toBe('');
+      expect(within(screen.getByTestId('held-memberships')).getByRole('status')).toBeTruthy();
+    });
+  });
+
   it('Add membership opens the Add form', async () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([]));
     const { rerender } = render(draw({ stripAsk: null }));
@@ -1079,10 +1198,10 @@ describe('the strip under the name (V2a) and this box', () => {
     const gold = { ...held(1, GOLD, '2026-10-04', true), agreementAsked: true };
     orgService.getHeldMemberships.mockResolvedValue(answer([gold], { agreementInUse: true }));
     const { rerender } = render(draw({ stripAsk: null }));
-    const [row] = await rowsSoon();
-    expect(within(row).queryByRole('group', { name: 'Sign the agreement' })).toBeNull();
+    await rowsSoon();
+    expect(screen.queryByRole('dialog', { name: 'Sign the agreement' })).toBeNull();
     rerender(draw({ stripAsk: ask(1, { what: 'agreement', membershipId: gold.id }) }));
-    expect(within(row).getByRole('group', { name: 'Sign the agreement' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Sign the agreement' })).toBeTruthy();
   });
 
   it('a press for a membership that is not theirs opens nothing', async () => {

@@ -1,5 +1,6 @@
 // STAFF CHECK-IN AND THE LIVE LOG, the pure half (Attendance; ROADMAP 16b-ii).
 import { CHECKIN_LOG_LIMIT, HELD_PAYMENT_WORDS, MEMBER_LIST_OVERDUE_WORD } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 /** Whether this person may check people in from the console. */
 export function canCheckPeopleIn(privileges) {
@@ -41,7 +42,7 @@ export function howLine(visit) {
       return by === null ? 'Checked in by staff' : `Checked in by ${by}`;
     case 'manual':
     case 'qr':
-      return 'From the member app';
+      return say('From the member app');
     default:
       return '';
   }

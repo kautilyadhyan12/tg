@@ -5,9 +5,12 @@ import { daysInPeriod, hoursWords } from '@app/shared';
 import { staffHoursService } from '../../api/staffHoursApi';
 import { errorText } from '../../api/orgsApi';
 import DatePick from '../../components/console/DatePick';
+import EmptyPage from '../../components/console/EmptyPage';
+import PickField from '../../components/console/PickField';
 import PlaceLink from '../../components/console/PlaceLink';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import ViewAll from '../../components/console/ViewAll';
 import { consoleIsReadOnly } from './billingView';
 import { placeFor } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
@@ -193,21 +196,14 @@ function WeekStart({ gymId, value, disabled, onSaved }) {
     }
   };
   return (
-    <label className="c-field c-hours-pick">
-      <span className="c-label">Week starts on</span>
-      <select className="c-sel" value={picked ?? value} disabled={disabled || saving} onChange={(e) => void pick(Number(e.target.value))}>
-        {WEEKDAYS.map((d) => (
-          <option key={d.iso} value={d.iso}>
-            {d.label}
-          </option>
-        ))}
-      </select>
+    <div className="c-hours-pick flex flex-col gap-2">
+      <PickField label="Week starts on" value={picked ?? value} disabled={disabled || saving} options={WEEKDAYS.map((d) => ({ value: d.iso, label: d.label }))} onChange={(day) => void pick(day)} />
       {said !== null ? (
         <span className="c-s14" role={said.good ? 'status' : 'alert'} style={{ color: said.good ? 'var(--good)' : 'var(--bad)' }}>
           {said.text}
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }
 
@@ -217,12 +213,16 @@ function AllHours({ org, data, shape, onOpen }) {
   const week = page.days.length <= 7;
   if (data.people.length === 0) {
     return (
-      <section className="c-card p-5 md:p-6 flex flex-col gap-3" data-testid="hours-none">
-        <h2 className="c-h2">No hours to show</h2>
-        <p className="c-s15 c-t2 m-0">Open a person in your staff list and press Switch on Records hours. They can then clock in and out at the top of the console, and their hours show here.</p>
-        <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'staff')} className="c-btn c-btn-p self-start">
-          Open staff list
-        </PlaceLink>
+      <section className="c-card p-5 md:p-6">
+        <EmptyPage
+          page="hours"
+          testId="hours-none"
+          words="No hours to show. Open a person in your staff list and press Switch on Records hours. They can then clock in and out at the top of the console, and their hours show here."
+        >
+          <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'staff')} className="c-btn c-btn-p">
+            Open staff list
+          </PlaceLink>
+        </EmptyPage>
       </section>
     );
   }
@@ -248,11 +248,9 @@ function AllHours({ org, data, shape, onOpen }) {
           ))}
         </ul>
       </div>
-      {!all && data.people.length > PEOPLE_FIRST ? (
+      {data.people.length > PEOPLE_FIRST ? (
         <div className="c-hours-all">
-          <button type="button" className="c-btn c-btn-s c-btn-w" onClick={() => setAll(true)}>
-            {`View all ${String(data.people.length)}`}
-          </button>
+          <ViewAll all={all} onChange={setAll} count={data.people.length} first={PEOPLE_FIRST} label={`View all ${String(data.people.length)}`} className="c-btn c-btn-s c-btn-w" />
         </div>
       ) : null}
     </section>
@@ -276,7 +274,7 @@ export default function StaffHours() {
   if (loading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -291,9 +289,9 @@ export default function StaffHours() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -357,25 +355,16 @@ function HoursPage({ org }) {
       ) : (
         <>
           <div className="c-hours-picks">
-            <label className="c-field c-hours-pick">
-              <span className="c-label">Period</span>
-              <select className="c-sel" value={asked.when} onChange={(e) => set({ when: e.target.value, from: null, to: null })}>
-                {PERIOD_CHOICES.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PickField className="c-hours-pick" label="Period" value={asked.when} options={PERIOD_CHOICES} onChange={(when) => set({ when, from: null, to: null })} />
             {asked.when === 'dates' ? (
               <>
                 <div className="c-field c-hours-pick">
                   <span className="c-label">First day</span>
-                  <DatePick newLook label="First day" value={asked.from} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ from: day })} />
+                  <DatePick label="First day" value={asked.from} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ from: day })} />
                 </div>
                 <div className="c-field c-hours-pick">
                   <span className="c-label">Last day</span>
-                  <DatePick newLook label="Last day" value={asked.to} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ to: day })} />
+                  <DatePick label="Last day" value={asked.to} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ to: day })} />
                 </div>
               </>
             ) : null}

@@ -7,7 +7,7 @@
 //
 // An estimate held to a rule, not money handled: nothing here is charged or stored, so the sums are plain numbers.
 import { describe, expect, it } from "vitest";
-import { STORE_PRICES } from "@app/shared";
+import { LOCAL_PRO_PRICES, STORE_PRICES } from "@app/shared";
 import { z } from "zod";
 import { RETIRED_PLAN_CODES, consumerRows, orgRows } from "../src/db/seed.js";
 
@@ -48,6 +48,14 @@ const leftElsewhere = (price: number, scans: number, store: StoreName): number =
   (price / HIGHEST_TAX) * (1 - STORE_FEE[store]) - scans * SCAN_COST_USD * SCAN_COST_TIMES - price * REVENUECAT;
 
 const { proMonthly, proYearly, scanPack } = STORE_PRICES;
+/** How much of each money a dollar was on 2026-12-31, the day Kd was shown the 17 countries' own prices (open.er-api.com). */
+const PER_USD: Record<string, number> = {
+  BRL: 5.69, MXN: 19.99, COP: 3417.35, PEN: 3.5, CLP: 1027.24, USD: 1, IDR: 18498.62, PHP: 64.32, VND: 25947.58,
+  THB: 33.99, KZT: 452.53, PLN: 4.19, HUF: 343.03, ZAR: 17.95, NGN: 1387.99,
+};
+const LOCAL = Object.entries(LOCAL_PRO_PRICES).map(([country, price]) => ({ country, ...price }));
+/** One of `LOCAL_PRO_PRICES` in dollars; a money with no rate here is no number, and fails every rule below. */
+const localInUsd = (hundredths: number, currency: string): number => hundredths / 100 / (PER_USD[currency] ?? Number.NaN);
 const STORES = ["Google Play", "the App Store"] as const;
 
 const memberScans = z.object({ meal_scan: z.object({ window: z.literal("day"), limit: z.number().int().positive() }) });
@@ -182,6 +190,26 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
     expect(scanPack).toEqual({ productId: "kwazo_scans_150", scans: 150, usd: 199, inr: 9900 }); // $1.99, ₹99
   });
 
+  it("KWAZO Pro has its own price in the 17 countries Kd said yes to, each as he was shown it (2026-12-31)", () => {
+    // Typed from the table he answered, month and year, in the country's own money: never worked out from the list.
+    const shown: Record<string, [number, number]> = {
+      BRA: [24.9, 189.9], MEX: [119, 899], COL: [19900, 149900], PER: [19.9, 149.9], CHL: [5490, 41990], ARG: [4.99, 37.99],
+      IDN: [59000, 449000], PHL: [229, 1790], VNM: [129000, 990000], THA: [179, 1390], KAZ: [2490, 18990], POL: [24.99, 189.99],
+      HUN: [2290, 17990], UKR: [4.99, 37.99], ZAF: [89.99, 699.99], NGA: [2900, 22900], KEN: [4.99, 37.99],
+    };
+    expect(Object.fromEntries(LOCAL.map((p) => [p.country, [p.month / 100, p.year / 100]]))).toEqual(shown);
+  });
+
+  it.each(LOCAL)("$country's own price leaves money in the worst case, even if its money loses half its worth, and is lower than the dollar one", ({ currency, month, year }) => {
+    for (const store of STORES) {
+      expect(leftElsewhere(localInUsd(month, currency) / 2, MONTH_OF_SCANS, store), `a month, ${store}`).toBeGreaterThan(0);
+      expect(leftElsewhere(localInUsd(year, currency) / 2, YEAR_OF_SCANS, store), `a year, ${store}`).toBeGreaterThan(0);
+    }
+    expect(localInUsd(month, currency)).toBeLessThan(proMonthly.usd / 100);
+    expect(localInUsd(year, currency)).toBeLessThan(proYearly.usd / 100);
+    expect(year, "a year costs less than twelve months").toBeLessThan(month * 12);
+  });
+
   it.each(STORES)("everything sold through %s leaves money in the worst case, in India and everywhere else", (store) => {
     const left: Record<string, number> = {
       "KWAZO Pro in India, a month": leftInIndia(proMonthly.inr / 100, MONTH_OF_SCANS, store),
@@ -210,6 +238,7 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
   it("is a guard that can fail: ₹60 a month in India, or eleven times the scans for $1.99, leaves nothing", () => {
     expect(leftInIndia(60, MONTH_OF_SCANS, "the App Store")).toBeLessThan(0);
     expect(leftElsewhere(1.99, 1650, "the App Store")).toBeLessThan(0);
+    expect(leftElsewhere(localInUsd(80_000, "NGN"), MONTH_OF_SCANS, "the App Store")).toBeLessThan(0); // ₦800 a month in Nigeria
   });
 
   it("refuses a size it cannot price, rather than passing it", () => {

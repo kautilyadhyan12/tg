@@ -35,7 +35,6 @@ import {
   cardNameParts,
   cardPaidByLine,
   gymPaymentsAvailability,
-  iphoneKeepsOnlineOut,
   memberCardResponseSchema,
   myCardResponseSchema,
   myCardStaysLine,
@@ -88,7 +87,7 @@ export const SQUARE_CARD_EVENTS: readonly string[] = ["card.automatically_update
  *  longer the person's here (seen 2026-10-20: Square keeps the card itself, marked enabled). */
 export const SQUARE_CUSTOMER_DELETED_EVENT = "customer.deleted";
 
-export const orgNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+export const orgNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 export const entryNotFound = (): OrgsError => new OrgsError(404, "entry_not_found", MEMBER_LIST_BY_HAND_WORDS.entry_not_found);
 export const unavailable = (): OrgsError => new OrgsError(503, "square_unavailable", MEMBER_CARD_WORDS.square_unavailable);
 export const notReady = (): OrgsError => new OrgsError(409, "card_not_ready", MEMBER_CARD_WORDS.not_ready);
@@ -311,9 +310,8 @@ async function ownRecord(deps: PaymentsDeps, gymId: string, userId: string): Pro
 }
 
 /** On an iPhone (41l-ii): a card saved on this record would pay for a membership, its own or one it pays for, that can book
- *  an online class, at a business outside the United States. Apple's rule keeps it out of the app. */
-export async function cardKeptOffIphone(sql: Sql | TransactionSql, gymId: string, entryId: string, country: string | null, now: Date, today: string): Promise<boolean> {
-  if (!iphoneKeepsOnlineOut(country)) return false;
+ *  an online class. Apple's rule keeps it out of the app. */
+export async function cardKeptOffIphone(sql: Sql | TransactionSql, gymId: string, entryId: string, now: Date, today: string): Promise<boolean> {
   const paysFor = await paidForBy(sql, gymId, entryId);
   return await cardPaysForOnline(sql, gymId, [entryId, ...paysFor.map((p) => p.entryId)], now, today);
 }
@@ -336,7 +334,7 @@ async function myView(deps: PaymentsDeps, gymId: string, mine: { own: string | n
   const now = deps.now();
   const today = dayInTz(now, gym.timezone);
   // Asked by an iPhone (41l-ii): a card that would pay for what books an online class is not saved in the app.
-  const keptOff = iphone && state === "ready" && live && payer === null && (await cardKeptOffIphone(deps.sql, gymId, mine.own, gym.country, now, today));
+  const keptOff = iphone && state === "ready" && live && payer === null && (await cardKeptOffIphone(deps.sql, gymId, mine.own, now, today));
   const canSave = state === "ready" && live && payer === null && !keptOff;
   const removal = shown === null || payer !== null ? NOT_SHOWN : await removalOf(deps.sql, gymId, mine.own, now, today);
   return myCardResponseSchema.parse({

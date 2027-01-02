@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { REFERRAL_WORDS } from '@app/shared';
+import { REFERRAL_WORDS, currencySymbol } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
 import { viewerPrivileges } from '../../pages/console/consoleView';
 import { placeFor } from '../../pages/console/consolePlaces';
+import CountInput from './CountInput';
+import PickList from './PickList';
 import PlaceLink from './PlaceLink';
 import {
   GIFT_DAYS_MOST,
@@ -24,6 +26,7 @@ import {
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // REFER A FRIEND (ROADMAP 20e-ii-a; spec Part 3 §16.3; the third look, V11-c): the owner switches
 // it on and sets each gift right here: for the member who invites, money off their next membership
@@ -36,12 +39,18 @@ import { useInSettings, useSettingsState } from './settingsSectionState';
 /** What a gift is: none, a percentage or an amount off, or (for the member) free days. */
 function GiveSelect({ title, gift, currency, days = false, disabled, onPick }) {
   return (
-    <select value={gift.give} onChange={(e) => onPick(e.target.value)} disabled={disabled} aria-label={`${title}: what they get`} className="c-input c-set-native">
-      <option value="none">No gift</option>
-      <option value="percent">A percentage off</option>
-      <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
-      {days ? <option value="days">Free days on their membership</option> : null}
-    </select>
+    <PickList
+      label={`${title}: what they get`}
+      options={[
+        { value: 'none', label: 'No gift' },
+        { value: 'percent', label: 'A percentage off' },
+        { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currencySymbol(currency)})` },
+        ...(days ? [{ value: 'days', label: 'Free days on their membership' }] : []),
+      ]}
+      value={gift.give}
+      onChange={onPick}
+      disabled={disabled}
+    />
   );
 }
 
@@ -61,13 +70,9 @@ function AmountRow({ label, sep = ': ', give, value, on, choices, disabled, onVa
       {offWords !== null ? (
         <span className="c-s14 c-t2 c-setref-off">{offWords}</span>
       ) : (
-        <select value={on} onChange={(e) => onOn(e.target.value)} disabled={disabled} aria-label={`${label}: off`} className="c-input c-set-native c-setref-on">
-          {choices.map((c) => (
-            <option key={c.key} value={c.key}>
-              off {c.label}
-            </option>
-          ))}
-        </select>
+        <div className="c-setref-on">
+          <PickList chips={false} label={`${label}: off`} options={choices.map((c) => ({ value: c.key, label: `off ${c.label}` }))} value={on} onChange={onOn} disabled={disabled} />
+        </div>
       )}
     </div>
   );
@@ -105,7 +110,7 @@ function GiftBox({ title, hint, gift, currency, codeLine = null, discountsTo = n
 /** The member's gift: money off a membership or products, or free days on their membership
  *  with, on a second line, the money a member with no membership gets instead. */
 function MemberGiftBox({ gift, currency, disabled, onChange }) {
-  const title = 'Gift for the member who invites';
+  const title = say('Gift for the member who invites');
   const set = (change) => onChange({ ...gift, ...change });
   const problem = memberGiftProblem(gift, currency);
   const typed = gift.give === 'days' ? gift.days !== '' || gift.backupValue !== '' : gift.value !== '';
@@ -114,35 +119,30 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
       <div className="c-field">
         <span className="c-label">{title}</span>
         <GiveSelect title={title} gift={gift} currency={currency} days disabled={disabled} onPick={(give) => set({ give })} />
-        <span className="c-hint">Given by itself once their friend joins and makes their first payment.</span>
+        <span className="c-hint">Given automatically once their friend joins and makes their first payment.</span>
       </div>
       {gift.give === 'none' ? null : gift.give === 'days' ? (
         <>
           <div className="c-setref-row">
-            <input
-              value={gift.days}
-              onChange={(e) => set({ days: e.target.value })}
-              disabled={disabled}
-              inputMode="numeric"
-              aria-label={`${title}: days`}
-              placeholder="14"
-              className="c-input c-setref-num"
-            />
+            <CountInput label={`${title}: days`} min={1} max={GIFT_DAYS_MOST} value={gift.days} onChange={(days) => set({ days })} disabled={disabled} invalid={problem !== null && gift.days !== ''} placeholder="14" />
             <span className="c-s14 c-t2 c-setref-off">{`free days, up to ${String(GIFT_DAYS_MOST)}`}</span>
           </div>
           <p className="c-s14 c-t2">Their next renewal, or the last day of their membership, moves later by these days. What they owe now stays the same.</p>
-          <p className="c-s14 c-w6 c-t1">A member with no membership then gets instead:</p>
+          <p className="c-s14 c-w6 c-t1">{say('A member with no membership then gets instead:')}</p>
           <div className="c-setref-row">
-            <select
-              value={gift.backupGive}
-              onChange={(e) => set({ backupGive: e.target.value })}
-              disabled={disabled}
-              aria-label={`${title}: with no membership, what they get`}
-              className="c-input c-set-native c-setref-on"
-            >
-              <option value="percent">A percentage off</option>
-              <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
-            </select>
+            <div className="c-setref-on">
+              <PickList
+                chips={false}
+                label={`${title}: with no membership, what they get`}
+                options={[
+                  { value: 'percent', label: 'A percentage off' },
+                  { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currencySymbol(currency)})` },
+                ]}
+                value={gift.backupGive}
+                onChange={(backupGive) => set({ backupGive })}
+                disabled={disabled}
+              />
+            </div>
             <AmountRow
               label={`${title}: with no membership`}
               sep=", "
@@ -283,8 +283,7 @@ export default function ReferralPanel({ org, readOnly }) {
       ) : (
         <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
           <p className="c-s14 c-t2 c-setmsg-intro">
-            Your members share their own invite link from the app. A friend who opens it can send you their details, and they arrive on Leads marked with who invited them. Choose a
-            thank-you gift for the member, a welcome gift for the friend, or both.
+            {say('Your members share their own invite link from the app. A friend who opens it can send you their details, and they arrive on Leads marked with who invited them. Choose a thank-you gift for the member, a welcome gift for the friend, or both.')}
           </p>
 
           <div className="c-setref-switch">
@@ -326,7 +325,7 @@ export default function ReferralPanel({ org, readOnly }) {
           ) : null}
 
           <div className="c-setref-gift">
-            <Preview title="What your members read" lines={memberPreview(draft, settings, org.name)} />
+            <Preview title={say('What your members read')} lines={memberPreview(draft, settings, org.name)} />
             <Preview title="What their friend reads" lines={friendPreview(draft, settings, org.name)} />
           </div>
 

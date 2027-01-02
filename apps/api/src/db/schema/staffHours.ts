@@ -1,4 +1,4 @@
-// The hours staff worked (spec Part 3 §19; ROADMAP Stage 2 item 32a-i). Mirrors `0303_staff_hours.sql`.
+// The hours staff worked (spec Part 3 §19; ROADMAP Stage 2 item 32a-i). Mirrors `0310_staff_hours.sql`.
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, pgTable, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt } from "./common.js";

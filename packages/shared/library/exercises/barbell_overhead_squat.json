@@ -45,6 +45,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 168415,
+    "page": "https://strengthlevel.com/strength-standards/overhead-squat",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Overhead Squat",

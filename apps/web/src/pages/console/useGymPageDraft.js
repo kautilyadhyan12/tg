@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
-import { COACH_WORDS, GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS, coachOfSpot, isCoachSpot } from '@app/shared';
+import { COACH_WORDS, GYM_PAGE_PHOTO_PLACE_WORDS, GYM_PAGE_SWITCHED_WORDS, SECTION_WORDS, coachOfSpot, isCoachSpot } from '@app/shared';
 import { gymToday } from './hoursView';
 import {
   answeredCoaches,
@@ -20,6 +20,7 @@ import {
   newPhotoReplaces,
   photoPlan,
   rebaseCoaches,
+  rebaseFields,
   rebaseSections,
   photosChanged,
   draftProblems,
@@ -40,6 +41,12 @@ export function doneLine(was, now, takenDown = false) {
   if (!now && was) return 'Your website is offline. Its link now shows that the page isn\u2019t available.';
   return now ? 'Saved. Your website is live.' : 'Saved. Your website is not published yet.';
 }
+
+/** The server's own refusal (`website_switched`), for what this window sends before the server's check, or without it. */
+const switched = (live) =>
+  Object.assign(new Error('website_switched'), {
+    response: { status: 409, data: { error: 'website_switched', message: live ? GYM_PAGE_SWITCHED_WORDS.published : GYM_PAGE_SWITCHED_WORDS.offline } },
+  });
 
 /** `timezone` is the business's own, for the special offer's last day (Q9-b). `start(page)` is the draft the page opens with
  *  (the first steps' own, for a page never saved). */
@@ -165,16 +172,23 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
    *  again. `shown`: Publish (true) or Take offline (false) saves with the website switched so, and everything else in the
    *  draft with it. Take offline switches it off first, with the words; Publish switches it on last, after the photos and
    *  logo, so a step refused part way never leaves it live showing what the owner removed. */
-  /** `agreed`: the coaches the business has just said agreed to be on the website, ticked in this Save. */
-  const save = (shown = draft.shown, agreed = []) => saveDraft({ ...answeredCoaches(draft, page, agreed), shown });
+  /** `agreed`: the coaches the business has just said agreed to be on the website, ticked in this Save. `from`: the draft
+   *  saved, where it is not the one on screen (a suggestion nobody touched is left out of Save for later, 33f-ii). Answers with
+   *  `ok`, whether the server has all of it; why not; and the draft as it now is. */
+  const save = (shown = draft.shown, agreed = [], from = draft) => saveDraft({ ...answeredCoaches(from, page, agreed), shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
-    if (busy || page === null || !pageChanged(draft, page)) return;
+    if (busy || page === null) return { ok: false, error: null, draft };
+    if (!pageChanged(draft, page)) {
+      // Nothing new to send; the draft is what was asked to be kept, so a suggestion left out of it is not taken as theirs.
+      setDraft(draft);
+      return { ok: true, error: null, draft };
+    }
     // Read on the business's day as it is now: an offer whose last day passed at midnight, after the page was last drawn,
     // holds Save, and the bar says which box (the page drawn again).
     if (Object.keys(draftProblems(draft, page, gymToday(timezone))).length > 0) {
       redraw();
-      return;
+      return { ok: false, error: null, draft };
     }
     setBusy(true);
     setError(null);
@@ -184,6 +198,12 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       // The address, phone or email changed here are Settings' own (Q9-a): saved first, through Settings' own save and its
       // own checks, so the website never shows a detail Settings refused.
       const contact = contactPatch(draft, page);
+      // The server refuses the words of a Save that did not ask to publish or take offline, where that was done since this
+      // window read the page. A detail, a photo or a logo goes by routes of its own, so the page is read first.
+      if (draft.shown === page.shown && (contact !== null || !fieldsChanged(draft, page))) {
+        const live = (await orgService.getGymPage(gymId)).data.page.shown;
+        if (live !== page.shown) throw switched(live);
+      }
       if (contact !== null) await orgService.updateOrg(gymId, contact);
       const plan = photoPlan(draft, page);
       const logoStep = logoPlan(draft, page);
@@ -214,25 +234,34 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       setPage(fresh);
       setDraft(pageDraft(fresh));
       setDone(doneLine(page.shown, fresh.shown, Boolean(fresh.takenDownAt)));
+      return { ok: true, error: null, draft: pageDraft(fresh) };
     } catch (err) {
-      setError(errorText(err, "We couldn't save your website. Please try again."));
+      let why = errorText(err, "We couldn't save your website. Please try again.");
+      let left = draft;
       try {
         fresh = (await orgService.getGymPage(gymId)).data.page;
         const unsent = unsentPhotos(draft, fresh);
-        const kept = liveMemberships(fieldsChanged(draft, fresh) ? draft : pageDraft(fresh), fresh);
+        // Published or not stays as the page now has it, unless this Save asked to switch it; what was not changed here is the
+        // page's as it now is, so pressing Save again never puts back what another window changed.
+        const mine = rebaseFields(draft.shown === page.shown ? { ...draft, shown: fresh.shown } : draft, page, fresh);
+        const kept = liveMemberships(fieldsChanged(mine, fresh) ? mine : pageDraft(fresh), fresh);
         setPage(fresh);
         // A detail Settings refused stays as typed, under its box, to be put right.
         const contact = contactPatch(draft, fresh) === null ? pageDraft(fresh).contact : draft.contact;
         // The sections and coaches merged with any change made in another window, so pressing Save again does only what this
         // one did.
         const merged = rebaseSections({ ...kept, contact, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) }, page, fresh);
-        setDraft(newPhotoReplaces(rebaseCoaches(merged, page, fresh)));
+        left = newPhotoReplaces(rebaseCoaches(merged, page, fresh));
       } catch {
         // The page could not be read again: the draft stays as it was, and Save tries all of it. A refusal over the sections
         // cannot say they now show the other window's changes: it says how to see them.
-        if (errorCode(err) === 'sections_changed') setError(SECTION_WORDS.changed_unread);
-        if (errorCode(err) === 'coaches_changed') setError(COACH_WORDS.changed_unread);
+        if (errorCode(err) === 'sections_changed') why = SECTION_WORDS.changed_unread;
+        if (errorCode(err) === 'coaches_changed') why = COACH_WORDS.changed_unread;
+        if (errorCode(err) === 'website_switched') why = GYM_PAGE_SWITCHED_WORDS.unread;
       }
+      setError(why);
+      setDraft(left);
+      return { ok: false, error: why, draft: left };
     } finally {
       setBusy(false);
     }

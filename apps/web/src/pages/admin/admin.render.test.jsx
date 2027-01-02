@@ -1,9 +1,8 @@
 // The admin page (ROADMAP Stage 2 item 14a-i), drawn: its own door (a fresh code, then Kd's
-// password), never a line in a gym's menu; ticked people get the number he picks after a box names
-// them; what happened is said in one line. The server's own refusal of everybody else, and the
+// password), never a line in a gym's menu; how each person has the app, and nothing that gives them more. The server's own refusal of everybody else, and the
 // door's rules, are `apps/api/test/admin.routes.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('../../api/adminApi', () => ({
@@ -13,7 +12,11 @@ vi.mock('../../api/adminApi', () => ({
     openDoor: vi.fn(),
     lock: vi.fn(),
     people: vi.fn(),
-    setLimits: vi.fn(),
+    peopleSummary: vi.fn(),
+    blockPerson: vi.fn(),
+    unblockPerson: vi.fn(),
+    liftKeptBlock: vi.fn(),
+    changes: vi.fn(),
     personDays: vi.fn(),
     day: vi.fn(),
     websites: vi.fn(),
@@ -21,6 +24,13 @@ vi.mock('../../api/adminApi', () => ({
     putBack: vi.fn(),
     reports: vi.fn(),
     reportDone: vi.fn(),
+    businesses: vi.fn(),
+    businessesSummary: vi.fn(),
+    setTrialDay: vi.fn(),
+    trialCodes: vi.fn(),
+    makeTrialCodes: vi.fn(),
+    makeSecondTrialCode: vi.fn(),
+    cancelTrialCode: vi.fn(),
   },
   isDoorShut: (err) => err?.response?.status === 403 && err?.response?.data?.error === 'admin_locked',
 }));
@@ -37,15 +47,19 @@ const person = (name, over = {}) => ({
   email: `${name.toLowerCase()}@gmail.com`,
   signedUpAt: '2026-11-08T09:00:00.000Z',
   lastSeenAt: null,
-  ownPlan: null,
+  own: null,
   gyms: [],
-  mealScans: { window: 'month', limit: 3, yours: false },
-  routePlans: { window: 'month', limit: 2, yours: false },
+  mealScans: { window: 'month', limit: 3 },
+  routePlans: { window: 'month', limit: 2 },
+  block: null,
+  owns: [],
+  emailProved: true,
+  you: false,
   ...over,
 });
 const asha = person('Asha', { id: 'a1' });
-const ben = person('Ben', { id: 'b1', gyms: ['Iron Gym'], mealScans: { window: 'day', limit: 15, yours: true } });
-const chen = person('Chen', { id: 'c1', ownPlan: 'month', mealScans: { window: 'day', limit: 15, yours: false } });
+const ben = person('Ben', { id: 'b1', gyms: ['Iron Gym'], mealScans: { window: 'day', limit: 15 } });
+const chen = person('Chen', { id: 'c1', own: { interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z', test: false }, mealScans: { window: 'day', limit: 15 } });
 
 function draw(path = '/admin') {
   return render(
@@ -60,12 +74,24 @@ function draw(path = '/admin') {
 
 const OPEN = { passwordSet: true, open: true, openUntil: '2026-11-08T21:40:00.000Z', fresh: true };
 
+it('a sign-out the server has not heard is said over the admin sign-in', () => {
+  const kept = { ...auth };
+  Object.assign(auth, { user: null, signOutOwed: true });
+  try {
+    draw();
+    expect(screen.getByText('Admin sign-in')).toBeTruthy();
+    expect(screen.getByText(/couldn’t finish signing out/)).toBeTruthy();
+  } finally {
+    Object.assign(auth, kept, { signOutOwed: false });
+  }
+});
+
 beforeEach(() => {
   auth.user = { id: 'kd', displayName: 'Kd', email: 'kd@gmail.com' };
   vi.mocked(adminService.door).mockResolvedValue(OPEN);
   vi.mocked(adminService.reports).mockResolvedValue({ reports: [], more: false });
   vi.mocked(adminService.people).mockResolvedValue({ people: [asha, ben, chen], next: null });
-  vi.mocked(adminService.setLimits).mockResolvedValue({ changed: 2, unchanged: 0, notFound: 0 });
+  vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, blocked: 0, aiCostMicro: 4123456 });
 });
 afterEach(() => {
   cleanup();
@@ -373,60 +399,11 @@ describe('the admin page', () => {
     await within(table).findByText('Asha');
     const rows = within(table).getAllByRole('row');
     expect(rows.map((r) => r.textContent)).toEqual([
-      'NameEmailSigned upLast seenPlanMeal scansRoute plansDays',
-      'Ashaasha@gmail.com8 Nov 2026Not recordedFree3 a month2 a monthDays',
-      'Benben@gmail.com8 Nov 2026Not recordedMember of Iron Gym15 a day · set by you2 a monthDays',
-      'Chenchen@gmail.com8 Nov 2026Not recorded$10 a month15 a day2 a monthDays',
+      'NameEmailSigned upLast seenPlanMeal scansRoute plansDays and Block',
+      'Ashaasha@gmail.com8 Nov 2026Not recordedFree3 a month2 a monthDaysBlock',
+      'Benben@gmail.com8 Nov 2026Not recordedCovered by Iron Gym15 a day2 a monthDaysBlock',
+      'Chenchen@gmail.com8 Nov 2026Not recordedPro, paid monthly on Google Play, renews 14 Jan 202715 a day2 a monthDaysBlock',
     ]);
-  });
-
-  it('ticked people get your number after a box names who changes and who does not; one line says what happened', async () => {
-    draw();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tick Asha' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Ben' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Chen' }));
-    expect(screen.getByText('3 people ticked')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Set meal scans' }));
-    const box = screen.getByRole('dialog', { name: 'Check before saving' });
-    expect(within(box).getByText('Give 2 people 15 meal scans a day?')).toBeTruthy();
-    expect(within(box).getByText('Asha and Chen')).toBeTruthy();
-    expect(within(box).getByText('No change for Ben: already 15 a day.')).toBeTruthy();
-    expect(adminService.setLimits).not.toHaveBeenCalled();
-    fireEvent.click(within(box).getByRole('button', { name: 'Yes, save' }));
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', '2 people now have 15 meal scans a day. 1 person already had it.');
-    expect(adminService.setLimits).toHaveBeenCalledWith({ userIds: ['a1', 'c1'], feature: 'meal_scan', perDay: 15 });
-    await waitFor(() => expect(adminService.people).toHaveBeenCalledTimes(2));
-  });
-
-  it('any number from 0 to 100, for route plans too, and Cancel changes nobody', async () => {
-    draw();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tick Asha' }));
-    const [what, howMany] = screen.getAllByRole('combobox');
-    expect(within(howMany).getAllByRole('option').map((o) => o.textContent)).toEqual(Array.from({ length: 101 }, (_x, n) => String(n)));
-    fireEvent.change(what, { target: { value: 'route_gen' } });
-    fireEvent.change(howMany, { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Set route plans' }));
-    expect(screen.getByText('Give 1 person 0 route plans a day?')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(adminService.setLimits).not.toHaveBeenCalled();
-  });
-
-  it("back to their plan's number: only those on your number change; nobody to change offers no Save", async () => {
-    vi.mocked(adminService.setLimits).mockResolvedValue({ changed: 1, unchanged: 0, notFound: 0 });
-    draw();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Tick Ben' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Asha' }));
-    fireEvent.click(screen.getByRole('button', { name: "Back to their plan's number" }));
-    expect(screen.getByText("Put 1 person back on their plan's meal scans?")).toBeTruthy();
-    expect(screen.getByText("No change for Asha: already on their plan's meal scans.")).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, save' }));
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', "1 person is back on their plan's meal scans. 1 person already had it.");
-    expect(adminService.setLimits).toHaveBeenCalledWith({ userIds: ['b1'], feature: 'meal_scan', perDay: null });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick Asha' }));
-    fireEvent.click(screen.getByRole('button', { name: "Back to their plan's number" }));
-    expect(screen.getByText('Nobody to change.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Yes, save' })).toBeNull();
   });
 
   it('searches by name or email, and Show more adds the next page', async () => {
@@ -448,16 +425,133 @@ describe('the admin page', () => {
   });
 });
 
+describe('how each person has the app (14c)', () => {
+  it('above the list: how many have the app each way, and the AI cost; pressing one shows only those people', async () => {
+    draw();
+    const group = await screen.findByRole('group', { name: 'Show people' }, SLOW);
+    await within(group).findByTestId('count-everyone');
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Everyone1,240', 'Paying12', 'Covered by a business800', 'Free425', 'Blocked0']);
+    expect(screen.getByText('AI cost this month:').textContent).toBe('AI cost this month: $4.12');
+    expect(adminService.peopleSummary).toHaveBeenCalledWith({ zone: myZone() });
+    vi.mocked(adminService.people).mockResolvedValue({ people: [chen], next: null });
+    fireEvent.click(within(group).getByRole('button', { name: /^Paying/ }));
+    await waitFor(() => expect(adminService.people).toHaveBeenLastCalledWith({ search: '', show: 'paying' }));
+    await waitFor(() => expect(screen.queryByText('Asha')).toBeNull());
+    expect(within(group).getByRole('button', { name: /^Paying/ }).getAttribute('aria-pressed')).toBe('true');
+    // Nobody of a kind says so.
+    vi.mocked(adminService.people).mockResolvedValue({ people: [], next: null });
+    fireEvent.click(within(group).getByRole('button', { name: /^Covered/ }));
+    expect(await screen.findByText('Nobody is covered by a business yet.')).toBeTruthy();
+  });
+
+  it('Test purchases is there once somebody has one, and lists them', async () => {
+    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 2, business: 800, free: 423, blocked: 0, aiCostMicro: 0 });
+    draw();
+    const chip = await screen.findByRole('button', { name: /^Test purchases/ }, SLOW);
+    expect(chip.textContent).toBe('Test purchases2');
+    vi.mocked(adminService.people).mockResolvedValue({ people: [{ ...chen, own: { ...chen.own, test: true } }], next: null });
+    // The last one goes while he is looking at them: the button he pressed stays.
+    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, blocked: 0, aiCostMicro: 0 });
+    fireEvent.click(chip);
+    expect(await screen.findByText('Pro, a test purchase on Google Play')).toBeTruthy();
+    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', show: 'test' });
+    expect(screen.getByRole('button', { name: /^Test purchases/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each([
+    ['before', ['late', 'paying']],
+    ['after', ['paying', 'late']],
+  ])("a filter pressed while Show more is on its way: the late page is dropped, though it comes %s the filter's own answer", async (_when, order) => {
+    const page = (names, next) => ({ people: names.map((name) => person(name, { id: name })), next });
+    let late;
+    let paying;
+    vi.mocked(adminService.people).mockImplementation(({ show = null, after = null } = {}) => {
+      if (after === 'everyone-2') return new Promise((r) => (late = r));
+      if (after === 'paying-2') return Promise.resolve(page(['PayerTwo'], null));
+      if (show === 'paying') return new Promise((r) => (paying = r));
+      return Promise.resolve(page(['FreeNew'], 'everyone-2'));
+    });
+    draw();
+    await screen.findByText('FreeNew', {}, SLOW);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(late).toBeTypeOf('function'));
+    fireEvent.click(screen.getByRole('button', { name: /^Paying/ }));
+    await waitFor(() => expect(paying).toBeTypeOf('function'));
+    // Before Paying's own answer nobody is shown under it.
+    expect(rowTexts(screen.getByRole('table'))).toEqual([]);
+    const answers = { late: () => late(page(['FreeOld'], 'everyone-3')), paying: () => paying(page(['PayerOne'], 'paying-2')) };
+    for (const which of order) {
+      await act(async () => answers[which]());
+      expect(screen.queryByText('FreeOld')).toBeNull();
+    }
+    expect(rowTexts(screen.getByRole('table')).map((r) => r[0])).toEqual(['PayerOne']);
+    // And the next page asked for is Paying's own.
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await screen.findByText('PayerTwo');
+    expect(rowTexts(screen.getByRole('table')).map((r) => r[0])).toEqual(['PayerOne', 'PayerTwo']);
+    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', show: 'paying', after: 'paying-2' });
+  });
+
+  it('nothing on the page gives a person anything: no tick, no number, no Pro (Kd, 2026-12-29)', async () => {
+    draw();
+    await screen.findByText('Asha', {}, SLOW);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.queryAllByRole('combobox')).toEqual([]);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent).filter((w) => /give|set|take back|tick/i.test(w))).toEqual([]);
+  });
+
+  it("back at the window the list and the counts are read again, but not under somebody's open days", async () => {
+    draw();
+    await screen.findByText('Asha');
+    await screen.findByTestId('count-everyone');
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
+    fireEvent.focus(window);
+    await waitFor(() => expect(adminService.people).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(adminService.peopleSummary).toHaveBeenCalledTimes(2));
+    vi.mocked(adminService.personDays).mockResolvedValue(benDays);
+    fireEvent.click(await daysButton('Ben'));
+    await screen.findByRole('region', { name: "Ben's days" }, SLOW);
+    spy.mockReturnValue(Date.now() + 10000);
+    fireEvent.focus(window);
+    await waitFor(() => expect(adminService.peopleSummary).toHaveBeenCalledTimes(3));
+    expect(adminService.people).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+
+  it('What you did: each change with when and whose email, newest first; Show more; nothing yet says so', async () => {
+    vi.mocked(adminService.changes)
+      .mockResolvedValueOnce({ changes: [{ id: '9', at: '2026-12-29T09:40:00.000Z', kind: 'website_put_back', business: 'Iron House' }, { id: '8', at: '2026-12-29T09:30:00.000Z', kind: 'website_taken_down', business: 'Iron House' }], next: '8' })
+      .mockResolvedValueOnce({ changes: [{ id: '7', at: '2026-12-28T09:30:00.000Z', kind: 'limit', person: { name: 'Leo', email: 'leo@gmail.com' }, feature: 'meal_scan', perDay: 15 }], next: null });
+    draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'What you did' }, SLOW));
+    const table = await screen.findByRole('table', {}, SLOW);
+    const shown = () => rowTexts(table).map((r) => r.slice(1));
+    expect(shown()).toEqual([
+      ['Put the website of Iron House back online', ''],
+      ['Took down the website of Iron House', ''],
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(shown()).toHaveLength(3));
+    expect(shown()[2]).toEqual(['Set meal scans to 15 a day for Leo', 'leo@gmail.com']);
+    expect(adminService.changes).toHaveBeenLastCalledWith({ before: '8' });
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    vi.mocked(adminService.changes).mockResolvedValue({ changes: [], next: null });
+    fireEvent.click(screen.getByRole('button', { name: 'People' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'What you did' }));
+    expect(await screen.findByText("You haven't changed anything here yet.")).toBeTruthy();
+  });
+});
+
 describe("the gym console", () => {
   it('has no Admin line, and never asks about the admin page', async () => {
     render(
       <MemoryRouter initialEntries={['/console']}>
         <Routes>
-          <Route path="/console" element={<ConsoleLayout><p>Your organisations</p></ConsoleLayout>} />
+          <Route path="/console" element={<ConsoleLayout><p>Your businesses</p></ConsoleLayout>} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Your organisations')).toBeTruthy();
+    expect(await screen.findByText('Your businesses')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByText('Admin')).toBeNull();
     expect(adminService.door).not.toHaveBeenCalled();

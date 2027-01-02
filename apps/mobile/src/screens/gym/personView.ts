@@ -1,5 +1,5 @@
 // A person's profile, in words: the old website's rules (its PersonProfile.jsx, deleted 2026-12-07). Pure, so tested alone.
-import type { GymPost, GymPostsResponse, LeaderboardBoard, LeaderboardPeriod, LeaderboardProfileResponse, PersonGymPostsResponse } from "@app/shared";
+import { PROFILE_MEDALS_SHOWN, TIER_NAMES, highestStages, type GymPost, type GymPostsResponse, type LeaderboardBoard, type LeaderboardPeriod, type LeaderboardProfileResponse, type PersonGymPostsResponse, type PersonTraining, type Units } from "@app/shared";
 import { PERIODS, ordinal } from "./leaderboardView";
 
 export const personPlacesPath = (gymId: string, userId: string, period: LeaderboardPeriod) =>
@@ -72,3 +72,61 @@ export function asFeed(page: PersonGymPostsResponse, gymId: string, gymName: str
     supportEmail: null,
   };
 }
+
+// ── Their training (38b): four numbers in one strip, and their badges in one row. ──
+
+export interface TrainingCell {
+  key: "workouts" | "reps" | "run" | "streak";
+  number: string;
+  /** Small beside the number: "km" or "mi". */
+  unit?: string;
+  label: string;
+}
+
+const count = (n: number): string => n.toLocaleString("en");
+
+/** A distance run, all time: one decimal under 100, whole from there, never rounded up past what was run. */
+function runNumber(metres: number, units: Units): string {
+  const each = units === "imperial" ? 1609.344 : 1000;
+  const tenths = Math.floor((Math.max(0, metres) / each) * 10 + 1e-9);
+  if (tenths >= 1000) return count(Math.floor(tenths / 10));
+  return tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1);
+}
+
+export function trainingCells(t: PersonTraining, units: Units): TrainingCell[] {
+  return [
+    { key: "workouts", number: count(t.workouts), label: t.workouts === 1 ? "Workout" : "Workouts" },
+    { key: "reps", number: count(t.reps), label: t.reps === 1 ? "Rep" : "Reps" },
+    { key: "run", number: runNumber(t.runMetres, units), unit: units === "imperial" ? "mi" : "km", label: "Run" },
+    { key: "streak", number: count(t.weekStreak), label: "Week streak" },
+  ];
+}
+
+/** The strip read aloud, in whole words. */
+export function trainingSaid(t: PersonTraining, units: Units): string {
+  const far = `${runNumber(t.runMetres, units)} ${units === "imperial" ? "miles" : "kilometres"} run`;
+  return `${count(t.workouts)} ${t.workouts === 1 ? "workout" : "workouts"}, ${count(t.reps)} ${t.reps === 1 ? "rep" : "reps"} counted by the camera, ${far}, ${count(t.weekStreak)}-week streak`;
+}
+
+export interface ProfileBadge {
+  /** The stage held, by its code: the medal's picture. */
+  code: string;
+  name: string;
+  /** "Gold". */
+  stage: string;
+}
+
+/** One medal a badge at the highest stage held, the newest reached first. One this phone cannot name or draw is left out,
+ *  never shown raw. */
+export const profileBadges = (codes: readonly string[], drawn: (code: string) => boolean): ProfileBadge[] =>
+  highestStages(codes)
+    .filter((s) => drawn(s.code))
+    .map((s) => ({ code: s.code, name: s.name, stage: TIER_NAMES[s.tier] }));
+
+/** The row: the newest few, and how many more the last circle stands for. */
+export function badgeRow(badges: readonly ProfileBadge[]): { shown: ProfileBadge[]; more: number } {
+  const shown = badges.slice(0, PROFILE_MEDALS_SHOWN);
+  return { shown, more: badges.length - shown.length };
+}
+
+export const badgesSaid = (n: number): string => (n === 1 ? "1 badge" : `${count(n)} badges`);

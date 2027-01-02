@@ -122,7 +122,7 @@ const { openPaddleCheckout } = await import('../../utils/paddleCheckout');
 const DAY = 24 * 60 * 60 * 1000;
 // Days from now, never a fixed date, so the tests do not expire.
 const ENDS = new Date(Date.now() + 12 * DAY).toISOString();
-const date = new Date(ENDS).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const date = new Date(ENDS).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** Kd's Paddle plan, handed over with the gym and confirmed to end: the next plan can be chosen. */
 const handedOver = (patch = {}) =>

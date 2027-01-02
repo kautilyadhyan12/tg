@@ -170,6 +170,17 @@ export function modalHeight(screen: number, window: number, bars: number): numbe
   return screen - window <= bars ? screen : window;
 }
 
+/** Room an iPad's own three buttons need at the top left of a window, measured on iPadOS 27.2: they reach 77 points down once
+ *  pressed, and a page's ✕ began at 45. */
+export const IPAD_BUTTONS = 32;
+
+/** How much lower a page's top stands: an iPad opens the iPhone app in a window of its own, narrower than its screen, and
+ *  draws the window's buttons over the place of a page's ✕, so pressing ✕ opened them and the page never closed (41p). None
+ *  on an iPhone, nor where the iPad shows the app alone, which has no such buttons. */
+export function ipadButtons(system: string | undefined, window: number, screen: number): number {
+  return system === "iPadOS" && window < screen ? IPAD_BUTTONS : 0;
+}
+
 /** How far the phone's own text-size setting may grow the app's words: the boxes are drawn to a size,
  *  and words past this would spill out of them. */
 export const MOST_TEXT_GROWTH = 1.3;
@@ -215,6 +226,28 @@ export function cameraSizes(screenHeight: number): { digits: number; tile: { wid
   return { digits, tile: { width: Math.round((tall * CAMERA_TILE.width) / CAMERA_TILE.height), height: tall }, laneFoot: Math.round(Math.min(CAMERA_LANE_FOOT, screenHeight * (CAMERA_LANE_FOOT / 960))) };
 }
 
+/** Whether the camera screen is on a phone lying on its side (53q-i): wider than tall, shorter than Android's own line for a big
+ *  screen (a tablet or an opened folding phone keeps the upright look, which has the height it needs), and wide enough for the
+ *  count, the person and the clip beside each other (a share of split screen is not). */
+export const SIDE_TALLEST = 600;
+export const SIDE_LEAST_WIDE = 560;
+export const lyingOnSide = (screen: { width: number; height: number }): boolean => screen.width > screen.height && screen.height < SIDE_TALLEST && screen.width >= SIDE_LEAST_WIDE;
+
+/** The camera screen with the phone on its side, as drawn (53q-i, 914 × 411), less on a shorter phone: the count's numerals; the
+ *  clip in its own shape, a wide one or a tall one, so none of it is cut; and the room at each side that the words at the foot and
+ *  the bar leave free, for the count and its lane at the left and the clip and the set's name at the right, as much at both so that
+ *  they stand in the middle. */
+export const CAMERA_SIDE = { digits: 74, wide: { width: 166, height: 94 }, tall: { width: 76, height: 135 }, beside: 184, foot: 540 } as const;
+export function cameraSideSizes(screen: { width: number; height: number }, clip: { width: number; height: number } | null): { digits: number; tile: { width: number; height: number }; beside: number } {
+  const share = Math.min(1, screen.height / 411);
+  const drawn = clip !== null && clip.width > clip.height ? CAMERA_SIDE.wide : CAMERA_SIDE.tall;
+  return {
+    digits: Math.round(CAMERA_SIDE.digits * share),
+    tile: { width: Math.round(drawn.width * share), height: Math.round(drawn.height * share) },
+    beside: Math.round(Math.max(CAMERA_SIDE.beside * share, (screen.width - CAMERA_SIDE.foot) / 2)),
+  };
+}
+
 /** How wide the camera clip's tab is ("Follow along" under it): the clip's own width, or as much wider as keeps its words from
  *  being drawn smaller than 12 points, and larger than that at the phone's larger text sizes. The words are 6.16 of their
  *  size wide (Inter Bold, read from the font's file); the arrow and the room beside them take 26. */
@@ -240,6 +273,15 @@ export function carvedSize(text: string, tall: number, room: number): number {
  *  never more of its height than on his. */
 export const FOLLOW_DIGITS = 72;
 export const followDigits = (screenHeight: number): number => Math.round(Math.min(FOLLOW_DIGITS, screenHeight * (FOLLOW_DIGITS / 960)));
+
+/** Follow along and a rest with the phone on its side (53q-ii, as drawn on Kd's phone, 960 × 432): the timer's digits, bigger than the
+ *  phone's height would give them upright, since nothing stands over or under them; and how wide the words and buttons stand at the left
+ *  of the clip. Less on a shorter or a narrower phone. */
+export const BESIDE_CLIP = { digits: 84, panel: 336, height: 432, share: 0.44 } as const;
+export const besideClip = (screen: { width: number; height: number }): { digits: number; panel: number } => ({
+  digits: Math.round(BESIDE_CLIP.digits * Math.min(1, screen.height / BESIDE_CLIP.height)),
+  panel: Math.round(Math.min(BESIDE_CLIP.panel, screen.width * BESIDE_CLIP.share)),
+});
 
 /** How wide a thing for sale stands on its shelf (44b, as drawn on Kd's phone), less on a narrower phone so the words beside
  *  it keep their room; and how wide it stands alone on its own page. */

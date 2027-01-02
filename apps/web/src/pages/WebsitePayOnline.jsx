@@ -107,8 +107,8 @@ function PayOnlineForm({ page, m, join, idPrefix, quote, setQuote }) {
   };
   const email = form.email.trim().toLowerCase();
   const howPaid = quote.cashApp ? WEBSITE_JOIN_WORDS.cashApp : WEBSITE_JOIN_WORDS.noCashApp;
-  const then = thenWords(shown, page.name);
-  const due = dueToday(shown);
+  const then = thenWords(shown, page.name, page.country);
+  const due = dueToday(shown, page.country);
 
   /** What they are joining changed while they typed: the box shows it as it is now, to read and tick again. */
   const startAgain = (fresh, words) => {

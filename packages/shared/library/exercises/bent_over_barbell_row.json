@@ -1,0 +1,321 @@
+{
+  "id": "bent_over_barbell_row",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "rear_delts"
+    ],
+    "also": [
+      "biceps",
+      "brachialis",
+      "brachioradialis",
+      "forearm_flexors",
+      "teres_major",
+      "infraspinatus"
+    ],
+    "steady": [
+      "lower_back",
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "abs",
+      "obliques",
+      "lower_traps"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "lifts": {
+    "count": 2162181,
+    "page": "https://strengthlevel.com/strength-standards/bent-over-row",
+    "read": "2026-12-29"
+  },
+  "text": {
+    "en": {
+      "name": "Bent-Over Barbell Row",
+      "otherNames": [
+        "Barbell row",
+        "Bent-over row",
+        "Barbell bent-over row"
+      ],
+      "about": "You lean forward from your hips with a flat back and pull a barbell up to your lower ribs. It builds your upper and middle back, and your lower back, glutes and hamstrings work hard to hold you still.",
+      "steps": [
+        "Stand with your feet hip to shoulder-width apart and the bar over the middle of your feet.",
+        "Hold the bar a little wider than your shoulders, palms facing you. Stand up with it, keeping your back flat.",
+        "Push your hips back with your knees slightly bent and lean forward, about halfway between upright and level with the floor, or a little lower.",
+        "Let your arms hang straight down. Look at the floor a little way ahead, so your neck stays in line with your back.",
+        "Take a breath and tighten your abs.",
+        "Breathe out and drive your elbows back towards your hips until the bar reaches your lower ribs.",
+        "Squeeze your shoulder blades together for a second. Keep your back still.",
+        "Breathe in and lower the bar slowly, for 2 to 3 seconds, until your arms are straight.",
+        "After the last rep, stand up tall, then put the bar down with a flat back."
+      ],
+      "mistakes": [
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, the biggest injury risk here. Use less weight and tighten your abs before every rep."
+        },
+        {
+          "id": "rises_as_pulls",
+          "says": "Standing up as you pull, which cheats the rep. Keep your back at the same angle from start to finish."
+        },
+        {
+          "id": "bar_drifts_away",
+          "says": "Bar drifts away from you, which strains your lower back. Keep it close, moving almost straight up and down."
+        },
+        {
+          "id": "shoulders_shrug",
+          "says": "Shoulders lift towards your ears, so the top of your shoulders does the work instead of your back. Keep them down."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows too wide, which strains your shoulders. Keep them about 45 degrees from your body."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy, so your reps get short and jerky. Choose one you can control without your back rising."
+        }
+      ],
+      "cautions": [
+        "Practise bending at the hips with no weight first. You should feel it in your hamstrings and glutes, not in your lower back.",
+        "Do a few lighter sets first to warm up.",
+        "If you have had back pain, check with a coach or physiotherapist before you lift heavy."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Bent-over Row",
+      "url": "https://exrx.net/WeightExercises/BackGeneral/BBBentOverRow"
+    },
+    {
+      "name": "PureGym, Exercises: Barbell Bent Over Row",
+      "url": "https://www.puregym.com/exercises/back/rows/barbell-bent-over-row/"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Bent-Over Row",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/12/bent-over-row/"
+    }
+  ],
+  "clip": {
+    "file": "fc1bc90b7c4a86965304e3a4bb023004f142ca3fa97f308005f7f9a8403ff346.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 115077,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CECDCF",
+        "#D0CFD2",
+        "#CECDCF",
+        "#CECFCD",
+        "#CECDD0",
+        "#CECFD0",
+        "#D0CFD2",
+        "#D0CFD2",
+        "#CCCDCE"
+      ],
+      "right": [
+        "#CECDCF",
+        "#CECDD0",
+        "#CCCDCF",
+        "#CDCDCF",
+        "#CDCFD0",
+        "#CDCFD0",
+        "#CECFD0",
+        "#CDCFD0",
+        "#CDCFD0"
+      ]
+    },
+    "floor": {
+      "at": 550,
+      "colour": "#8B9094"
+    }
+  },
+  "picture": {
+    "file": "994a4aa6ede1acf408fd38c0086a1ae32530be95870a6115d9567a0f9012fcfb.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 26592,
+    "ground": "#CECDCF",
+    "wall": {
+      "left": [
+        "#CECDCF",
+        "#CECDCF",
+        "#CFCECF",
+        "#CECDCF",
+        "#CECECF",
+        "#CECDCF",
+        "#CECDCF",
+        "#CECECF",
+        "#CFCFD0"
+      ],
+      "right": [
+        "#CECDCF",
+        "#CECDCF",
+        "#CECECF",
+        "#CECDCF",
+        "#CECDCF",
+        "#CDCDCE",
+        "#CECDCE",
+        "#CDCDCE",
+        "#CFCED0"
+      ]
+    },
+    "floor": {
+      "at": 424,
+      "colour": "#969598"
+    },
+    "small": {
+      "file": "9d93bee3ba3e953d02601413580336d379e68801e987421b2185ff59cfbafa44.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 4106
+    }
+  },
+  "tracked": {
+    "file": "3b129da312d00181cd9c8b3c151a5673f88f610a578551b040329705de25a3c6.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 18358,
+    "points": [
+      [
+        0.39,
+        0.398
+      ],
+      [
+        0.386,
+        0.38
+      ],
+      [
+        0.387,
+        0.376
+      ],
+      [
+        0.389,
+        0.372
+      ],
+      [
+        0.383,
+        0.384
+      ],
+      [
+        0.382,
+        0.383
+      ],
+      [
+        0.382,
+        0.383
+      ],
+      [
+        0.401,
+        0.356
+      ],
+      [
+        0.393,
+        0.368
+      ],
+      [
+        0.401,
+        0.4
+      ],
+      [
+        0.398,
+        0.405
+      ],
+      [
+        0.457,
+        0.367
+      ],
+      [
+        0.429,
+        0.414
+      ],
+      [
+        0.541,
+        0.387
+      ],
+      null,
+      [
+        0.52,
+        0.504
+      ],
+      null,
+      [
+        0.518,
+        0.536
+      ],
+      null,
+      [
+        0.509,
+        0.535
+      ],
+      null,
+      [
+        0.51,
+        0.528
+      ],
+      null,
+      [
+        0.564,
+        0.51
+      ],
+      [
+        0.53,
+        0.524
+      ],
+      [
+        0.539,
+        0.687
+      ],
+      [
+        0.475,
+        0.662
+      ],
+      [
+        0.532,
+        0.895
+      ],
+      [
+        0.486,
+        0.849
+      ],
+      [
+        0.546,
+        0.926
+      ],
+      [
+        0.501,
+        0.876
+      ],
+      [
+        0.491,
+        0.947
+      ],
+      [
+        0.448,
+        0.908
+      ]
+    ]
+  },
+  "starter": true
+}

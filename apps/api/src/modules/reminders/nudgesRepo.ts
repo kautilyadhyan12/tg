@@ -1,6 +1,7 @@
 // THE STREAK REMINDER, BADGES AND THE SUNDAY SUMMARY (ROADMAP Stage 5 item 19e-ii): what their sender reads
 // and writes. Every statement names the person in its WHERE.
 import type { Sql, TransactionSql } from "postgres";
+import type { StreakState } from "../gamification/streak.js";
 import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 import { inRunFor } from "../push/repo.js";
 import type { PhoneKind } from "../push/sender.js";
@@ -39,7 +40,7 @@ export interface NudgePerson {
   summaryWeek: string | null;
   recentPushes: Date[];
   lastActiveAt: Date;
-  streak: { current: number; longest: number; lastActivityDate: string | null; freezesAvailable: number };
+  streak: StreakState;
   /** Badges earned within the telling days and not told, oldest first. */
   untold: string[];
 }
@@ -52,6 +53,8 @@ export async function owedNudges(
   sql: SqlOrTx,
   input: {
     clocks: readonly NudgeClock[];
+    /** The day of the week the streak reminder goes, 1 (Monday) to 7. */
+    streakWeekday: number;
     streakFrom: number;
     summaryFrom: number;
     due: number;
@@ -67,7 +70,7 @@ export async function owedNudges(
     userIds?: readonly string[] | undefined;
   },
 ): Promise<NudgePerson[]> {
-  const { clocks, streakFrom, summaryFrom, due, open, close, streakLeast, badgesSince, openedSince, now, phones, userIds } = input;
+  const { clocks, streakWeekday, streakFrom, summaryFrom, due, open, close, streakLeast, badgesSince, openedSince, now, phones, userIds } = input;
   if (clocks.length === 0) return [];
   const rows = await sql<
     {
@@ -81,7 +84,7 @@ export async function owedNudges(
       last_active_at: Date;
       current: number | null;
       longest: number | null;
-      last_activity_date: string | null;
+      last_week: string | null;
       freezes_available: number | null;
       untold: string[];
     }[]
@@ -96,7 +99,7 @@ export async function owedNudges(
     )
     SELECT u.id AS user_id, c.zone, u.push_streak, u.push_badges, u.push_summary, u.summary_week::text AS summary_week,
            u.recent_pushes, COALESCE(u.last_active_at, u.created_at) AS last_active_at,
-           s.current, s.longest, s.last_activity_date::text AS last_activity_date, s.freezes_available,
+           s.current, s.longest, s.last_week::text AS last_week, s.freezes_available,
            COALESCE(b.codes, '{}') AS untold
     FROM users u
     JOIN c ON c.zone = COALESCE(u.timezone, '')
@@ -114,7 +117,7 @@ export async function owedNudges(
       )
       AND ${inRunFor(sql, sql`u.id`, phones, now)}
       AND (
-        (u.push_streak AND s.current >= ${streakLeast} AND c.minute BETWEEN ${streakFrom} AND ${streakFrom + due - 1})
+        (u.push_streak AND s.current >= ${streakLeast} AND s.last_week < c.monday AND c.weekday = ${streakWeekday} AND c.minute BETWEEN ${streakFrom} AND ${streakFrom + due - 1})
         OR (u.push_summary AND c.weekday = 7 AND (u.summary_week IS NULL OR u.summary_week < c.monday)
             AND c.minute BETWEEN ${summaryFrom} AND ${summaryFrom + due - 1})
         -- A badge waits on a Sunday until its summary is had or its time is past: the summary tells it.
@@ -136,7 +139,7 @@ export async function owedNudges(
     streak: {
       current: row.current ?? 0,
       longest: row.longest ?? 0,
-      lastActivityDate: row.last_activity_date,
+      lastWeek: row.last_week,
       freezesAvailable: row.freezes_available ?? 0,
     },
     untold: row.untold,
@@ -213,27 +216,6 @@ export async function skipSummary(sql: SqlOrTx, userId: string, monday: string):
   await sql`
     UPDATE users SET summary_week = ${monday}::date
     WHERE id = ${userId} AND (summary_week IS NULL OR summary_week < ${monday}::date)`;
-}
-
-/** Whether the person did anything that keeps a streak today on their clock: a workout, a run that counts,
- *  a visit (Kd 2026-09-01), or a gym workout from a watch (Kd 2026-12-04, 40d), as `getStreakDays` counts them.
- *  `since`: a bound well before the day began, for the index. */
-export async function activeOn(sql: SqlOrTx, userId: string, zone: string, day: string, since: Date, runFromM: number): Promise<boolean> {
-  const rows = await sql<{ yes: boolean }[]>`
-    SELECT EXISTS (
-      SELECT 1 FROM workouts WHERE user_id = ${userId} AND started_at >= ${since}
-        AND (started_at AT TIME ZONE ${zone})::date = ${day}::date
-    ) OR EXISTS (
-      SELECT 1 FROM runs WHERE user_id = ${userId} AND started_at >= ${since}
-        AND distance_m >= ${runFromM} AND run_calc_version IS NOT NULL
-        AND (started_at AT TIME ZONE ${zone})::date = ${day}::date
-    ) OR EXISTS (
-      SELECT 1 FROM gym_attendance WHERE user_id = ${userId} AND day = ${day}::date
-    ) OR EXISTS (
-      SELECT 1 FROM app_workouts a WHERE a.user_id = ${userId} AND a.started_at >= ${since}
-        AND (a.started_at AT TIME ZONE ${zone})::date = ${day}::date AND ${shownAppWorkout(sql)}
-    ) AS yes`;
-  return rows[0]?.yes === true;
 }
 
 export interface WeekCounts {

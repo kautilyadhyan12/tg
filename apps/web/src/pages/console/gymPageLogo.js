@@ -6,6 +6,7 @@ import { GYM_LOGO_SEND_SIDE, GYM_LOGO_SHARP_SIDE, GYM_LOGO_SMALL_SIDE, GYM_PAGE_
 import { qrWordsIn } from '../../utils/readQr';
 import { fitWithin } from '../../utils/shrinkPhoto';
 import { bytesToBase64 } from './memberListView';
+import { say } from '../../utils/ownWords';
 
 /** Longest side the edges are looked for at: twice what is sent, so a huge file never makes a huge canvas. */
 const LOOK_SIDE = GYM_LOGO_SEND_SIDE * 2;
@@ -113,7 +114,7 @@ export async function prepareLogo(file, dom = globalThis) {
 export function logoProblem(reason, name) {
   if (reason === 'empty') return `“${name}” has nothing in it to show. Choose another file.`;
   if (reason === 'too_big') return `“${name}” is too large even made smaller. Choose a smaller file.`;
-  if (reason === 'payment_qr') return `“${name}” ${PAYMENT_DETAILS_WORDS.qr}`;
+  if (reason === 'payment_qr') return `“${name}” ${say(PAYMENT_DETAILS_WORDS.qr)}`;
   return `We couldn't open “${name}”. Choose a PNG, JPEG or WebP logo.`;
 }
 

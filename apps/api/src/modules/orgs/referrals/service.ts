@@ -59,7 +59,7 @@ export interface ReferralDeps {
 
 type Limit = () => Promise<boolean>;
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 const inviteNotFound = (): OrgsError => new OrgsError(404, "invite_not_found", REFERRAL_WORDS.not_found);
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";

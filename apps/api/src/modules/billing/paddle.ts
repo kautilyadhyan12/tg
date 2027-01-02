@@ -66,8 +66,9 @@ export interface PaddleApi {
   getTransaction(id: string): Promise<PaddleResult<PaddleTransaction>>;
   cancelTransaction(id: string): Promise<PaddleResult<null>>;
   getSubscription(id: string): Promise<PaddleResult<PaddleSubscription>>;
-  /** A subscription's transactions, oldest first (the first page: 30). */
-  listSubscriptionTransactions(subscriptionId: string): Promise<PaddleResult<PaddleTransaction[]>>;
+  /** A subscription's transactions, 30 of them: from the oldest, among which is the checkout that made it, or from the newest, for
+   *  what it has paid since some day. */
+  listSubscriptionTransactions(subscriptionId: string, from?: "oldest" | "newest"): Promise<PaddleResult<PaddleTransaction[]>>;
   cancelSubscriptionNow(id: string): Promise<PaddleResult<null>>;
   /** Who paid: the customer's email (needs the key's `customer.read`). */
   getCustomer(id: string): Promise<PaddleResult<PaddleCustomer>>;
@@ -223,9 +224,9 @@ export function createPaddleApi(opts: {
       if (path === null) return { kind: "not_found" };
       return unwrap(await call("GET", path, paddleEnvelope(paddleSubscriptionSchema)));
     },
-    async listSubscriptionTransactions(subscriptionId) {
+    async listSubscriptionTransactions(subscriptionId, from = "oldest") {
       if (!paddleSubscriptionIdSchema.safeParse(subscriptionId).success) return { kind: "not_found" };
-      const query = new URLSearchParams({ subscription_id: subscriptionId, order_by: "id[ASC]", per_page: "30" });
+      const query = new URLSearchParams({ subscription_id: subscriptionId, order_by: `id[${from === "newest" ? "DESC" : "ASC"}]`, per_page: "30" });
       return unwrap(await call("GET", `/transactions?${query.toString()}`, paddleListEnvelope(paddleTransactionSchema)));
     },
     async cancelSubscriptionNow(id) {

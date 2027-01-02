@@ -2,6 +2,7 @@
 // sentences Sell's list shares. Only the network is mocked.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { linesOf, pickLine, pickWay } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 
 const svc = { purchases: vi.fn(), refundSale: vi.fn(), refundWholeSale: vi.fn(), voidSaleRefund: vi.fn(), getCardRefund: vi.fn(), refundToCard: vi.fn(), getWholeCardRefund: vi.fn(), refundWholeToCard: vi.fn() };
@@ -83,11 +84,11 @@ afterEach(() => {
 });
 
 describe('a sale paid on the Terminal', () => {
-  it('says Refund, with Refund to card and Note a refund; a sale paid by hand keeps its ⋯ and Refund sale', async () => {
+  it('says Refund, with Refund to card and Record a refund; a sale paid by hand keeps its ⋯ and Refund sale', async () => {
     draw([sale()]);
     fireEvent.click(await screen.findByRole('button', { name: 'Refund the sale of 2 × Water' }));
     const items = await screen.findAllByRole('menuitem');
-    expect(items.map((i) => i.textContent)).toEqual(['Refund to cardSquare sends the money back to the card that paid.', 'Note a refundYou gave it back another way, such as cash.']);
+    expect(items.map((i) => i.textContent)).toEqual(['Refund to cardSquare sends the money back to the card that paid.', 'Record a refundYou gave it back another way, such as cash.']);
     cleanup();
     draw([sale({ method: 'cash', toCard: false })]);
     fireEvent.click(await screen.findByRole('button', { name: 'More for the sale of 2 × Water' }));
@@ -102,7 +103,7 @@ describe('a sale paid on the Terminal', () => {
     draw([sale()]);
     await pressRefund('Refund to card');
     const box = await boxOpen();
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'returned' } });
+    pickLine('Why it is being refunded', 'Brought back', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $4.00 on the Terminal' }));
     const waiting = within(await screen.findByTestId('terminal-refund-wait'));
     svc.purchases.mockResolvedValue({ sales: [sale({ cardRefund: { amountMinor: 400, on: '2026-10-12', lost: false, onTerminal: true, decided: null } })], notShown: 0 });
@@ -127,8 +128,8 @@ describe('a sale paid on the Terminal', () => {
     fireEvent.click(box.getByRole('button', { name: 'Refund $4.00 to Visa ending 1111' }));
     expect(await box.findByRole('alert')).toBeTruthy();
     expect(svc.refundToCard).not.toHaveBeenCalled();
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'returned' } });
-    fireEvent.change(box.getByLabelText('How many went back on the shelf'), { target: { value: '2' } });
+    pickLine('Why it is being refunded', 'Brought back', box);
+    pickLine('How many went back on the shelf', '2', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $4.00 to Visa ending 1111' }));
     await waitFor(() => expect(svc.refundToCard).toHaveBeenCalledTimes(1));
     expect(svc.refundToCard.mock.calls[0].slice(0, 2)).toEqual(['g1', 's1']);
@@ -144,7 +145,7 @@ describe('a sale paid on the Terminal', () => {
     await pressRefund('Refund to card');
     const box = await boxOpen();
     expect(box.queryByLabelText('How many went back on the shelf')).toBeNull();
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'faulty' } });
+    pickLine('Why it is being refunded', 'Faulty or damaged', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $15.00 to Visa ending 1111' }));
     await waitFor(() => expect(svc.refundToCard).toHaveBeenCalledTimes(1));
     expect(svc.refundToCard.mock.calls[0][2]).toMatchObject({ restock: 0 });
@@ -155,7 +156,8 @@ describe('a sale paid on the Terminal', () => {
     draw([sale(), towel()]);
     await pressRefund('Refund to card');
     expect(screen.queryByTestId('card-refund-box')).toBeNull();
-    fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 's2' } });
+    await screen.findByLabelText('Which product was it for?');
+    pickLine('Which product was it for?', /Towel/);
     const box = await boxOpen();
     expect(svc.getCardRefund).toHaveBeenCalledWith('g1', 's2');
     expect(box.getByText('Refund 1 × Towel to the card')).toBeTruthy();
@@ -166,16 +168,16 @@ describe('a sale paid on the Terminal', () => {
     svc.refundWholeToCard.mockResolvedValue({ step: 'pending', amountMinor: 1900, currency: 'USD', card: VISA, pressId: PRESS });
     draw([sale(), towel()]);
     await pressRefund('Refund to card');
-    const list = await screen.findByLabelText('Which product was it for?');
-    expect(Array.from(list.options).map((o) => o.textContent)).toEqual(['Choose one', 'All products · $19.00 can be refunded', '2 × Water · $4.00 can be refunded', '1 × Towel · $15.00 can be refunded']);
-    fireEvent.change(list, { target: { value: 'all' } });
+    await screen.findByLabelText('Which product was it for?');
+    expect(linesOf('Which product was it for?')).toEqual(['All products · $19.00 can be refunded', '2 × Water · $4.00 can be refunded', '1 × Towel · $15.00 can be refunded']);
+    pickLine('Which product was it for?', /^All products/);
     const box = await boxOpen();
     expect(svc.getWholeCardRefund).toHaveBeenCalledWith('g1', 's1');
     expect(box.getByText('Refund all of this sale to the card')).toBeTruthy();
     expect(box.queryByLabelText(/Amount to refund/)).toBeNull();
     expect(box.queryByLabelText('Towel: how many went back on the shelf')).toBeNull();
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'returned' } });
-    fireEvent.change(box.getByLabelText('Water: how many went back on the shelf'), { target: { value: '2' } });
+    pickLine('Why it is being refunded', 'Brought back', box);
+    pickLine('Water: how many went back on the shelf', '2', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $19.00 to Visa ending 1111' }));
     await waitFor(() => expect(svc.refundWholeToCard).toHaveBeenCalledTimes(1));
     expect(svc.refundWholeToCard.mock.calls[0].slice(0, 2)).toEqual(['g1', 's1']);
@@ -187,44 +189,46 @@ describe('a sale paid on the Terminal', () => {
     svc.getCardRefund.mockResolvedValue({ card: VISA, leftMinor: 1500, refundedInSquareMinor: 0, block: null });
     draw([sale({ canRefund: false, toCard: false, refundedMinor: 400 }), towel()]);
     await pressRefund('Refund to card');
-    const list = await screen.findByLabelText('Which product was it for?');
-    expect(Array.from(list.options).map((o) => o.textContent)).toEqual(['Choose one', '1 × Towel · $15.00 can be refunded']);
+    await screen.findByLabelText('Which product was it for?');
+    expect(linesOf('Which product was it for?')).toEqual(['1 × Towel · $15.00 can be refunded']);
   });
 
-  it('Note a refund on All products: how and why, no amount, and its receipts said under the sale', async () => {
+  it('Record a refund on All products: how and why, no amount, and its receipts said under the sale', async () => {
     svc.refundWholeSale.mockResolvedValue({ receiptNumbers: [12, 13] });
     draw([sale(), towel()]);
-    await pressRefund('Note a refund');
-    fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 'all' } });
+    await pressRefund('Record a refund');
+    await screen.findByLabelText('Which product was it for?');
+    pickLine('Which product was it for?', /^All products/);
     const form = within(await screen.findByTestId('sale-refund-all-form'));
     expect(form.getByText('Refund all of this sale')).toBeTruthy();
-    expect(form.getByText('Sold on 12 Oct 2026 to Maya Patel for $19.00. $19.00 will be noted as refunded. This only writes the refund in your records: give the money back yourself.')).toBeTruthy();
-    fireEvent.click(form.getByRole('button', { name: 'Note refund' }));
+    expect(form.getByText('Sold on 12 Oct 2026 to Maya Patel for $19.00. $19.00 will be recorded as refunded. This only writes the refund in your records: give the money back yourself.')).toBeTruthy();
+    fireEvent.click(form.getByRole('button', { name: 'Record refund' }));
     expect((await form.findByRole('alert')).textContent).toBe('Pick how you gave it back.');
     expect(svc.refundWholeSale).not.toHaveBeenCalled();
-    fireEvent.change(form.getByLabelText('How you gave it back'), { target: { value: 'cash' } });
-    fireEvent.change(form.getByLabelText('Why it was refunded'), { target: { value: 'faulty' } });
-    fireEvent.change(form.getByLabelText('Water: how many went back on the shelf'), { target: { value: '1' } });
-    fireEvent.click(form.getByRole('button', { name: 'Note refund' }));
+    pickWay(form.getByLabelText('How you gave it back'), 'cash');
+    pickLine('Why it was refunded', 'Faulty or damaged', form);
+    pickLine('Water: how many went back on the shelf', '1', form);
+    fireEvent.click(form.getByRole('button', { name: 'Record refund' }));
     await waitFor(() => expect(svc.refundWholeSale).toHaveBeenCalledTimes(1));
     expect(svc.refundWholeSale.mock.calls[0][2]).toMatchObject({ totalMinor: 1900, method: 'cash', reason: 'faulty', shelf: [{ saleId: 's1', count: 1 }] });
-    expect((await screen.findByRole('status')).textContent).toBe('Refund noted: $19.00 back on all of this sale. Its receipts are #12 and #13.');
+    expect((await screen.findByRole('status')).textContent).toBe('Refund recorded: $19.00 back on all of this sale. Its receipts are #12 and #13.');
   });
 
-  it('where Square shows less left, the box says it comes by itself or one product at a time, with no Note a refund to count it twice (M7)', async () => {
+  it('where Square shows less left, the box says it comes by itself or one product at a time, with no Record a refund to count it twice (M7)', async () => {
     svc.getWholeCardRefund.mockResolvedValue({ card: VISA, leftMinor: 1600, refundedInSquareMinor: 300, block: 'less_in_square' });
     svc.getCardRefund.mockResolvedValue({ card: VISA, leftMinor: 1500, refundedInSquareMinor: 0, block: null });
     draw([sale(), towel()]);
     await pressRefund('Refund to card');
-    fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 'all' } });
+    await screen.findByLabelText('Which product was it for?');
+    pickLine('Which product was it for?', /^All products/);
     const box = await boxOpen();
-    expect(box.getByText(/It will appear here by itself within the hour, or you can refund one product at a time\./)).toBeTruthy();
+    expect(box.getByText(/It will appear here automatically within the hour, or you can refund one product at a time\./)).toBeTruthy();
     // The amount, named as a sale, and "within the hour" said once (M7, round one).
     expect(box.getByText('Square shows $3.00 of this sale was already refunded there.')).toBeTruthy();
     expect(screen.getByTestId('card-refund-box').textContent.split('within the hour')).toHaveLength(2);
-    expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
+    expect(box.queryByRole('button', { name: 'Record a refund' })).toBeNull();
     // One product at a time: picked from the list, its own Refund to card.
-    fireEvent.change(screen.getByLabelText('Which product was it for?'), { target: { value: 's2' } });
+    pickLine('Which product was it for?', /Towel/);
     const next = await boxOpen();
     expect(next.getByText('Refund 1 × Towel to the card')).toBeTruthy();
     expect(svc.refundSale).not.toHaveBeenCalled();
@@ -234,31 +238,34 @@ describe('a sale paid on the Terminal', () => {
     svc.getCardRefund.mockResolvedValue({ card: VISA, leftMinor: 0, refundedInSquareMinor: 1500, block: 'nothing_left' });
     draw([sale(), towel()]);
     await pressRefund('Refund to card');
-    fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 's2' } });
+    await screen.findByLabelText('Which product was it for?');
+    pickLine('Which product was it for?', /Towel/);
     const box = await boxOpen();
-    expect(box.getByText('Square shows $15.00 of this sale was already refunded there. It will appear here by itself within the hour.')).toBeTruthy();
-    expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
+    expect(box.getByText('Square shows $15.00 of this sale was already refunded there. It will appear here automatically within the hour.')).toBeTruthy();
+    expect(box.queryByRole('button', { name: 'Record a refund' })).toBeNull();
   });
 
-  it('where Square can refund nothing, Note a refund stays on all of the sale, saying the amount', async () => {
+  it('where Square can refund nothing, Record a refund stays on all of the sale, saying the amount', async () => {
     svc.getWholeCardRefund.mockResolvedValue({ card: VISA, leftMinor: 0, refundedInSquareMinor: 0, block: 'too_old' });
     draw([sale(), towel()]);
     await pressRefund('Refund to card');
-    fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 'all' } });
+    await screen.findByLabelText('Which product was it for?');
+    pickLine('Which product was it for?', /^All products/);
     const box = await boxOpen();
-    fireEvent.click(box.getByRole('button', { name: 'Note a refund' }));
-    expect(within(await screen.findByTestId('sale-refund-all-form')).getByText(/\$19\.00 will be noted as refunded/)).toBeTruthy();
+    fireEvent.click(box.getByRole('button', { name: 'Record a refund' }));
+    expect(within(await screen.findByTestId('sale-refund-all-form')).getByText(/\$19\.00 will be recorded as refunded/)).toBeTruthy();
   });
 
   it('a note on one product does not carry over: another product picked is Refund to card again', async () => {
     svc.getCardRefund.mockImplementation((_, saleId) => Promise.resolve(saleId === 's1' ? { card: VISA, leftMinor: 0, refundedInSquareMinor: 0, block: 'too_old' } : { card: VISA, leftMinor: 1500, refundedInSquareMinor: 0, block: null }));
     draw([sale(), towel()]);
     await pressRefund('Refund to card');
-    fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 's1' } });
+    await screen.findByLabelText('Which product was it for?');
+    pickLine('Which product was it for?', /Water/);
     const box = await boxOpen();
-    fireEvent.click(box.getByRole('button', { name: 'Note a refund' }));
+    fireEvent.click(box.getByRole('button', { name: 'Record a refund' }));
     await screen.findByTestId('sale-refund-form');
-    fireEvent.change(screen.getByLabelText('Which product was it for?'), { target: { value: 's2' } });
+    pickLine('Which product was it for?', /Towel/);
     const next = await boxOpen();
     expect(next.getByText('Refund 1 × Towel to the card')).toBeTruthy();
   });
@@ -270,7 +277,7 @@ describe('a sale paid on the Terminal', () => {
     draw([sale()]);
     await pressRefund('Refund to card');
     const box = await boxOpen();
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'returned' } });
+    pickLine('Why it is being refunded', 'Brought back', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $4.00 to Visa ending 1111' }));
     expect((await box.findByRole('alert')).textContent).toBe('Square refused this refund. No money went back.');
     fireEvent.click(box.getByRole('button', { name: 'Refund $4.00 to Visa ending 1111' }));
@@ -284,17 +291,17 @@ describe('a sale paid on the Terminal', () => {
     draw([sale()]);
     await pressRefund('Refund to card');
     const box = await boxOpen();
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'returned' } });
+    pickLine('Why it is being refunded', 'Brought back', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $4.00 to Visa ending 1111' }));
     expect((await box.findByRole('alert')).textContent).toBe("We couldn't reach Square. The refund may not have gone through: open the sale again before trying.");
   });
 
-  it('where Square cannot refund it, the box says so and Note a refund opens on the same product', async () => {
+  it('where Square cannot refund it, the box says so and Record a refund opens on the same product', async () => {
     svc.getCardRefund.mockResolvedValue({ card: VISA, leftMinor: 0, refundedInSquareMinor: 0, block: 'too_old' });
     draw([sale()]);
     await pressRefund('Refund to card');
     const box = await boxOpen();
-    fireEvent.click(box.getByRole('button', { name: 'Note a refund' }));
+    fireEvent.click(box.getByRole('button', { name: 'Record a refund' }));
     const form = within(await screen.findByTestId('sale-refund-form'));
     expect(form.getByText('Refund sale: 2 × Water')).toBeTruthy();
     expect(form.getByText(/give the money back yourself/)).toBeTruthy();
@@ -371,7 +378,7 @@ describe('the sentences of a sale refunded to the card', () => {
   it('the box says what Square gave back with no note here, and what is left', () => {
     const words = saleCardRefundWords(towel(), null, { card: VISA, leftMinor: 100, refundedInSquareMinor: 1800, block: null });
     expect(words.detail).toContain('to a walk-in for $15.00. $1.00 of it can still be refunded.');
-    expect(words.inSquare).toBe('Square shows $18.00 of this sale was already refunded there. It will appear here by itself within the hour.');
+    expect(words.inSquare).toBe('Square shows $18.00 of this sale was already refunded there. It will appear here automatically within the hour.');
   });
 
   it('what waits on Square', () => {

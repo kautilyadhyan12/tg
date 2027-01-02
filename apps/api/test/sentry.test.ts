@@ -14,6 +14,7 @@ import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { VisionProvider } from "../src/modules/nutrition/vision.adapter.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -98,6 +99,7 @@ d("what reaches Sentry: the real SDK, a real port, a recording transport", () =>
     const inject = (path: string, body: unknown) => built.inject({ method: "POST", url: path, headers: { "content-type": "application/json" }, payload: JSON.stringify(body) });
     expect((await inject("/v1/auth/register", { email: EMAIL, password: PASSWORD, displayName: "Sentry Probe" })).statusCode).toBe(201);
     const login = await inject("/v1/auth/login", { email: EMAIL, password: PASSWORD });
+    await allowAiPhotosByEmail(sql, EMAIL);
     access = login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
     refresh = login.cookies.find((c) => c.name === "refreshToken")?.value ?? "";
     expect([access.length > 0, refresh.length > 0]).toEqual([true, true]);

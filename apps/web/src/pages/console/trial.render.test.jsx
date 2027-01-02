@@ -214,6 +214,22 @@ describe('the plan card', () => {
     expect(screen.queryByTestId('console-banner')).toBeNull();
   });
 
+  it("names the free trial's last day on the business's own clock, not the reader's (14d)", async () => {
+    // The last second of a day in Chicago is the next day already on this computer's clock (the tests run on India's).
+    const lastSecond = '2027-01-29T05:59:59.000Z';
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-10T18:00:00.000Z') });
+    try {
+      orgService.getMine.mockResolvedValue(mineIs({ ...ORG, ownerTrialUsed: true, subscription: { status: 'trialing', trialEndsAt: lastSecond, seatCap: 2000 }, seatsUsed: 12 }));
+      renderConsole(Overview);
+      const on = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      const card = await screen.findByRole('region', { name: 'Plan' });
+      expect(card.textContent).toContain(`Ends ${on('2027-01-28')}`);
+      expect(card.textContent).not.toContain(on('2027-01-29'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('is not drawn at all for somebody without the billing tick', async () => {
     // §2.2's Billing row. A manager who may run the roster sees no billing card
     // — not a disabled one, which is the defect §2.2's own rules warn about.
@@ -285,7 +301,7 @@ describe('the plan card', () => {
     renderConsole(Overview);
 
     expect(await screen.findByText('Up to 500 members · $129 a month')).toBeTruthy();
-    const renews = new Date('2026-11-01T12:00:00.000Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const renews = new Date('2026-11-01T12:00:00.000Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     expect(screen.getByText(`Next payment $129 on ${renews}`)).toBeTruthy();
     expect(screen.queryByText(/^Ends /)).toBeNull();
   });
@@ -309,7 +325,7 @@ describe('the plan card', () => {
 
     expect(await screen.findByText('Up to 500 members · $129 a month')).toBeTruthy();
     expect(screen.queryByText(/^Next payment /)).toBeNull();
-    expect(screen.getByText(/didn't go through/)).toBeTruthy();
+    expect(screen.getByText(/^Payment failed\./)).toBeTruthy();
   });
 
   it('says a cancelled plan ends, rather than renews', async () => {
@@ -406,7 +422,7 @@ describe('the banner above every console screen', () => {
     );
     renderConsole(Members, '/console/iron-house/members');
     const banner = within(await screen.findByTestId('console-banner'));
-    expect(banner.getByText(/choose a plan under Plan on the Overview/)).toBeTruthy();
+    expect(banner.getByText(/Choose a plan so your members keep your gym's features/)).toBeTruthy();
     expect(banner.getByRole('link', { name: 'Open Plan' }).getAttribute('href')).toBe('/console/iron-house#plan');
     cleanup();
     // The plan's card is what that address names on the Overview.
@@ -435,7 +451,7 @@ describe('the banner above every console screen', () => {
     );
     renderConsole(Overview);
     const banner = within(await screen.findByTestId('console-banner'));
-    expect(banner.getByText(/your gym is full, so nobody else can join yet\. To have more than 2,000 members, write to us\./)).toBeTruthy();
+    expect(banner.getByText(/your gym is full, so nobody else can join\. Write to us to add more members\./)).toBeTruthy();
     expect(banner.getByRole('link', { name: 'Write to us' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
     expect(banner.queryByRole('link', { name: 'Open Plan' })).toBeNull();
   });
@@ -488,6 +504,23 @@ describe('the seat meter', () => {
     renderConsole(Members, '/console/iron-house/members');
 
     expect((await screen.findByTestId('seat-meter')).textContent).toMatch(/full/i);
+  });
+
+  it('is for whoever manages the plan: a manager reads the business’s name there, and the meter once nobody else can join', async () => {
+    const manager = { staffRole: 'manager', privileges: ORG.privileges.filter((p) => p !== 'billing.manage') };
+    orgService.getMine.mockResolvedValue(mineIs(onTrial({ seatsUsed: 42, ...manager })));
+    renderConsole(Members, '/console/iron-house/members');
+    const title = await screen.findByRole('heading', { level: 1, name: /^Members/ });
+    expect(title.nextElementSibling.textContent).toBe('Iron House');
+    expect(screen.queryByTestId('seat-meter')).toBeNull();
+    // Nor the free trial's countdown over the page.
+    expect(screen.queryByTestId('console-banner')).toBeNull();
+    cleanup();
+    resetConsoleOrgs();
+    orgService.getMine.mockResolvedValue(mineIs(onTrial({ seatsUsed: 300, ...manager })));
+    renderConsole(Members, '/console/iron-house/members');
+    expect((await screen.findByTestId('seat-meter')).textContent).toMatch(/full/i);
+    expect(screen.getByTestId('console-banner').textContent).toMatch(/nobody else can join/);
   });
 
   it('draws no meter at all for a gym on no plan', async () => {

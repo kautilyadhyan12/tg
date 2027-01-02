@@ -29,7 +29,8 @@ interface TopWords {
 interface PictureTopProps extends TopWords {
   /** The column the words line up with on a wide screen: a page's, unless what lies under the picture is a form's. */
   column?: number;
-  picture: PictureName;
+  /** Null: which picture it is waits on what the page is reading, and until then the band is the page's own dark. */
+  picture: PictureName | null;
   /** Its height for the phone's width: 0.6 is a band, 0.9 nearly a square. */
   tall: number;
   /** A band shorter than the picture, for the width, that keeps the picture's top: the page's words come
@@ -49,14 +50,14 @@ export function PictureTop({ picture, tall, band, look, above, eyebrow, title, f
   // On a wide screen where the band would show too little of it, the picture stands whole at the band's right (21h-iii-a).
   const split = pictureTopSplit(width, height, tall, band ?? tall);
   // Drawn at its whole height for the width and slid up behind the band.
-  const own = look === undefined ? null : Image.resolveAssetSource(pictures[picture]);
+  const own = look === undefined || picture === null ? null : Image.resolveAssetSource(pictures[picture]);
   const whole = own === null || own.width <= 0 ? 0 : Math.round((width * own.height) / own.width);
   const at = look === undefined || whole <= bandHeight ? null : { top: -Math.round((whole - bandHeight) * look), height: whole };
   return (
     <View style={[{ height: bandHeight }, split === null ? null : styles.splitGround]}>
       {/* The picture alone is cut to the band; the words and the button on it never are. */}
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
-        {split === null ? (
+        {picture === null ? null : split === null ? (
           <Image testID="picture-top-photo" source={pictures[picture]} resizeMode="cover" style={[styles.photo, at ?? [band === undefined ? styles.keepFoot : styles.keepTop, { height: Math.round(width * tall) }], { left: 0, width }]} accessible={false} />
         ) : (
           <WholeAtRight source={pictures[picture]} width={split} height={bandHeight} ground={colours.page} />

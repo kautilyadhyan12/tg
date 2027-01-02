@@ -41,7 +41,7 @@ describe('the reminder before a card expires', () => {
       'May have been emailed: the email service did not confirm it (1)',
       'Being sent (1)',
       'Will be emailed today (2)',
-      'Not emailed: no email address on their record (1)',
+      'Not emailed: no email address (1)',
       'Not emailed: their card pays for no membership that renews (1)',
       'Not emailed: the email could not be delivered (1)',
       'Not emailed: too close to the end of the month (1)',
@@ -64,7 +64,7 @@ describe('the reminder before a card expires', () => {
     expect(cardReminderLine(card)).toBe('Expiry reminder emailed on 1 Nov.');
     expect(cardReminderLine({ ...card, expiryReminder: 'sending' })).toBe('Expiry reminder being sent.');
     expect(cardReminderLine({ ...card, expiryReminder: 'maybe_emailed' })).toBe('The expiry reminder may have been emailed: the email service did not confirm it.');
-    expect(cardReminderLine({ ...card, expiryReminder: 'no_email' })).toBe('No expiry reminder was sent: there is no email address on their record.');
+    expect(cardReminderLine({ ...card, expiryReminder: 'no_email' })).toBe('No expiry reminder was sent: they have no email address.');
     expect(cardReminderLine({ ...card, expiryReminder: 'not_sent' })).toBe('The expiry reminder could not be delivered.');
     expect(cardReminderLine({ ...card, expiryReminder: null })).toBeNull();
     expect(cardReminderLine({ ...card, expiresThisMonth: false })).toBeNull();

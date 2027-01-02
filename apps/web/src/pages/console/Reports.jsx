@@ -67,6 +67,7 @@ import {
   trendPoints,
   wholeMonthsNote,
 } from './reportsView';
+import { say } from '../../utils/ownWords';
 
 // REPORTS (spec Part 3 §16.5; ROADMAP 21a-i, 21a-ii, 21b-i, 21d-i, 21d-ii): the gym's figures about its members,
 // its leads, its visits, its classes and its money, over the period picked at the top, each with how it is worked out, and a CSV of the counts. The menu draws the line
@@ -267,7 +268,7 @@ function MembersReport({ report, org, orgSlug }) {
   const months = monthRows(report);
   const leads = leadRows(report);
   const headline = leadsHeadline(report);
-  const leadsWorked = useHow('leads that became members', leadsHow(report));
+  const leadsWorked = useHow(say('leads that became members'), leadsHow(report));
   const monthsNote = wholeMonthsNote(report.period);
 
   return (
@@ -335,7 +336,7 @@ function MembersReport({ report, org, orgSlug }) {
             ask={`Staff who keep the ${words.person} list can add leads.`}
           />
         ) : (
-          <section className="c-card overflow-hidden" aria-label="Leads by where they heard of you" data-testid="leads-report">
+          <section className="c-card overflow-hidden" aria-label="Leads by source" data-testid="leads-report">
             <div className="px-4 md:px-5 pt-4 pb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex flex-col gap-1">
                 {headline.value !== null ? <p className="c-big-sm c-t1">{headline.value}</p> : <p className="c-s14 c-t2">{headline.line}</p>}
@@ -650,7 +651,7 @@ function StaffActivityLine({ orgSlug }) {
     <section id="reports-staff" className="c-rep-part flex flex-col gap-4" aria-label="Staff activity">
       <h2 className="c-h2">Staff activity</h2>
       <section className="c-card p-4 md:p-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <p className="c-s15 c-t2 m-0">Which worker did what in the console, and when.</p>
+        <p className="c-s15 c-t2 m-0">What each member of staff did in the console, and when.</p>
         <Link to={`/console/${orgSlug}/members?view=activity`} className="c-btn c-btn-s self-start md:self-auto">
           View staff activity
         </Link>
@@ -690,7 +691,8 @@ function useShownPart(ids) {
       }
       const there = list.map((id) => document.getElementById(id)).filter((el) => el !== null);
       if (there.length === 0) return;
-      let on = there[0].id;
+      // The first part of the page, not the first that has loaded: Staff activity is there before the figures are.
+      let on = list[0];
       for (const el of there) if (el.getBoundingClientRect().top <= SHOWN_LINE) on = el.id;
       const page = document.documentElement;
       if (page.scrollHeight > window.innerHeight && window.scrollY + window.innerHeight >= page.scrollHeight - 2) on = there[there.length - 1].id;
@@ -757,7 +759,7 @@ export default function Reports() {
   if (orgLoading) {
     return (
       <div className="c-page c-rep">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -772,9 +774,9 @@ export default function Reports() {
     return (
       <div className="c-page c-rep">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>

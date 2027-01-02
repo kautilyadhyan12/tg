@@ -153,6 +153,10 @@ describe("Staff activity's sentences", () => {
     ];
     for (const [action, over, line] of cases) expect(STAFF_LINES[action]?.(said(over)), action).toBe(line);
     // A studio's people are clients.
+    const stops = STAFF_LINES["org.agreement_bookings_changed"];
+    expect(stops?.(said({ meta: { unsigned: "let_book -> stop" }, words: orgWords("studio") }))).toBe("Stopped new bookings until clients sign their membership agreement");
+    expect(stops?.(said({ meta: { unsigned: "stop -> let_book" }, words: orgWords("studio") }))).toBe("Let clients book before they sign their membership agreement");
+    expect(stops?.(said({ meta: { unsigned: "let_book -> stop" } }))).toBe("Stopped new bookings until members sign their membership agreement");
     expect(STAFF_LINES["org.member_removed"]?.(said({ words: orgWords("studio") }))).toBe("Removed a client no longer on your list from the app");
   });
 

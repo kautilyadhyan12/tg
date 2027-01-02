@@ -11,7 +11,8 @@ import { cwd } from 'node:process';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { memberListConfirmedSchema, memberListLeaversSchema, memberListMissingSchema, memberListPreviewSchema, memberListRowsPageSchema } from '@app/shared';
+import { MEMBER_LIST_SAMPLE_CSV, memberListConfirmedSchema, memberListLeaversSchema, memberListMissingSchema, memberListPreviewSchema, memberListRowsPageSchema } from '@app/shared';
+import { pickLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -259,7 +260,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const hand = within(screen.getByTestId('hero-hand'));
     expect(hand.getByText('1')).toBeTruthy();
     expect(hand.getByText('added in this app, not in this file')).toBeTruthy();
-    fireEvent.click(hand.getByRole('button', { name: 'See who' }));
+    fireEvent.click(hand.getByRole('button', { name: 'View list' }));
     const group = within(screen.getByTestId('hand'));
     expect(within(group.getByTestId('hand-row')).getByTestId('gone-added').textContent).toMatch(/^Joined from your page · 21 Sep( 2026)?$/);
     expect(group.getByLabelText('Vera Ortiz stays on your list').checked).toBe(true);
@@ -290,7 +291,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const hand = within(screen.getByTestId('hero-hand'));
     expect(hand.getByText('2')).toBeTruthy();
     expect(hand.getByText('added in this app, not in this file')).toBeTruthy();
-    fireEvent.click(hand.getByRole('button', { name: 'See who' }));
+    fireEvent.click(hand.getByRole('button', { name: 'View list' }));
     const group = within(screen.getByTestId('hand'));
     expect(group.getByTestId('hand-help').textContent).toBe(
       'Added in this app, not from a file, so your file may not have them yet. They stay on your list. Untick anyone who has left.',
@@ -389,7 +390,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const priya = missingOne(4, 'Priya Nair', { inApp: true }, { source: 'typed', addedAt: '2026-09-20T09:00:00.000Z' });
     orgService.getMemberListMissing.mockResolvedValueOnce(missingRead([olivia, priya]));
     await reviewWith(preview({ list: list({ unchanged: 7, gone: 2 }), guard: { ...calm, entriesGoing: 2, listSize: 9 } }));
-    fireEvent.click(within(await screen.findByTestId('hero-hand')).getByRole('button', { name: 'See who' }));
+    fireEvent.click(within(await screen.findByTestId('hero-hand')).getByRole('button', { name: 'View list' }));
     fireEvent.click(screen.getByLabelText('Priya Nair stays on your list'));
     fireEvent.click(choice(/They're still members/));
     tickPermission();
@@ -586,8 +587,8 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     const card = within(await screen.findByTestId('missing'));
     fireEvent.click(await card.findByLabelText('Olivia Walker has left'));
     fireEvent.click(choice(/They've left/));
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
-    fireEvent.change(screen.getByLabelText('Status imports as'), { target: { value: 'membershipType' } });
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
+    pickLine('Status imports as', 'Membership');
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: oneMissing() } });
     orgService.getMemberListMissing.mockResolvedValueOnce(missingRead([olivia]));
     fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
@@ -781,6 +782,37 @@ describe('every part of the box, in its order', () => {
     }
   };
 
+  it('Upload names the columns it reads, and saves a sample file that has them; nothing is sent by either', async () => {
+    const saved = [];
+    const [make, press] = [URL.createObjectURL, HTMLAnchorElement.prototype.click];
+    URL.createObjectURL = (blob) => {
+      saved.push({ blob });
+      return 'blob:sample';
+    };
+    // Left in place: `saveFile` calls it a second later, after this test has ended.
+    URL.revokeObjectURL = () => {};
+    HTMLAnchorElement.prototype.click = function click() {
+      saved.at(-1).name = this.download;
+    };
+    try {
+      renderBox();
+      const read = within(screen.getByTestId('columns-read'));
+      expect(read.getByText('Everybody needs a name, and an email or a phone. The file can also have member number, status, membership, join date, end or renewal date, payment status and date of birth.')).toBeTruthy();
+      fireEvent.click(read.getByRole('button', { name: 'Download a sample file' }));
+      expect(saved.map((file) => file.name)).toEqual(['sample-member-list.csv']);
+      const text = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsText(saved[0].blob);
+      });
+      expect(text.split('\r\n')[0]).toBe('Name,Email,Phone,Member number,Status,Membership,Join date,End or renewal date,Payment status,Date of birth');
+      expect(text).toBe(MEMBER_LIST_SAMPLE_CSV);
+      expect(orgService.uploadMemberList).not.toHaveBeenCalled();
+    } finally {
+      [URL.createObjectURL, HTMLAnchorElement.prototype.click] = [make, press];
+    }
+  });
+
   it('Upload: both ways in, the drop box and its words, and pasted rows with Continue', async () => {
     renderBox();
     expect(screen.getByRole('heading', { name: 'Import members' })).toBeTruthy();
@@ -846,13 +878,13 @@ describe('every part of the box, in its order', () => {
       screen.getByRole('radio', { name: /They've left/ }),
       screen.getByRole('radio', { name: /They're still members/ }),
       at('4 of 5 columns matched'),
-      screen.getByRole('button', { name: 'See columns' }),
-      at('03/04/2026 is read as 3 April 2026'),
-      screen.getByRole('button', { name: 'Change to 4 March 2026' }),
+      screen.getByRole('button', { name: 'View columns' }),
+      at('03/04/2026 is read as 3 Apr 2026'),
+      screen.getByRole('button', { name: 'Change to 4 Mar 2026' }),
       at('Card numbers not imported'),
       at('4 phone numbers look unusual'),
       at("2 rows weren't imported"),
-      screen.getByRole('button', { name: 'See which' }),
+      screen.getByRole('button', { name: 'View list' }),
       at('Your staff changed the phone number of 2 members in this app. This file has different ones:'),
       at('Ada Lovelace, Bo Chen'),
       screen.getByLabelText('Use the phone number from this file for all 2'),
@@ -866,20 +898,20 @@ describe('every part of the box, in its order', () => {
     expect(within(rows[0]).getByText('olivia@members.example')).toBeTruthy();
     expect(within(rows[0]).getByTestId('gone-facts').textContent).toBe('Status: Active · Membership: Gold · Payment: Paid');
     expect(within(rows[1]).getByTestId('gone-facts').textContent).toBe('Status: Cancelled · Membership: Gold · Payment: Paid');
-    // Why? opens the warning's words, and See which names each row left out and why.
+    // Why? opens the warning's words, and View list names each row left out and why.
     fireEvent.click(screen.getByRole('button', { name: 'Why?' }));
     expect(screen.getByText(/look like a normal number for their country/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'See which' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View list' }));
     expect(at("Row 7, Walk-in Guest: no email or phone number, so they can't be matched or invited. Add one to your file to import them.")).toBeTruthy();
     expect(at("Row 9, Ada Lovelace: the same person as row 2, so they're imported once.")).toBeTruthy();
     // The columns open with every column, its example, what it imports as, and Never stored.
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
     expect(screen.getByTestId('columns-note')).toBeTruthy();
     expect(within(screen.getByTestId('column-0')).getByText('Ada Lovelace')).toBeTruthy();
     expect(screen.getByLabelText('Name imports as').value).toBe('fullName');
-    expect(within(screen.getByTestId('column-3')).getByRole('button', { name: 'Change to 4 March 2026' })).toBeTruthy();
+    expect(within(screen.getByTestId('column-3')).getByRole('button', { name: 'Change to 4 Mar 2026' })).toBeTruthy();
     expect(within(screen.getByTestId('column-4')).getByText('Never stored')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Status imports as'), { target: { value: 'dontKeep' } });
+    pickLine('Status imports as', "Don't import");
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Apply changes' })).toBeTruthy();
     expect(at('Apply your column changes first.')).toBeTruthy();
@@ -969,7 +1001,7 @@ describe('app members leaving with nobody else missing (the question as before)'
       preview({ dateColumns: [{ column: 3, field: 'joinedOn', order: 'dayFirst', from: 'country', example: { raw: '03/04/2026', read: '2026-04-03' }, notRead: 0 }] }),
     );
     orgService.uploadMemberList.mockReturnValueOnce(new Promise(() => {}));
-    const swap = screen.getByRole('button', { name: 'Change to 4 March 2026' });
+    const swap = screen.getByRole('button', { name: 'Change to 4 Mar 2026' });
     fireEvent.click(swap);
     await waitFor(() => expect(swap.disabled).toBe(true));
     fireEvent.click(swap);
@@ -991,16 +1023,16 @@ describe('a first import', () => {
     expect(importButton().disabled).toBe(false);
   });
 
-  it('"See who" opens the names', async () => {
+  it('"View list" opens the names', async () => {
     await reviewWith(preview());
     orgService.getMemberListRows.mockResolvedValueOnce(page('new', [person('Ada Lovelace', { status: null })], 30, 1));
-    fireEvent.click(screen.getByRole('button', { name: 'See who' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View list' }));
     expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
     expect(orgService.getMemberListRows).toHaveBeenCalledWith(GYM, UPLOAD, 'new', 0);
     expect(screen.getByRole('button', { name: 'Show more (29)' })).toBeTruthy();
   });
 
-  it('beside the new members, everyone already on your list, and See who opens them (Kd, 2026-09-29)', async () => {
+  it('beside the new members, everyone already on your list, and View list opens them (Kd, 2026-09-29)', async () => {
     await reviewWith(preview({ list: list({ new: 3, unchanged: 35, canBeInvited: 3 }) }));
     const hero = within(screen.getByTestId('hero'));
     expect(within(hero.getByTestId('hero-new')).getByText('3')).toBeTruthy();
@@ -1009,7 +1041,7 @@ describe('a first import', () => {
     expect(already.getByText('35')).toBeTruthy();
     expect(already.getByText('already on your list')).toBeTruthy();
     orgService.getMemberListRows.mockResolvedValueOnce(page('unchanged', [person('Ada Lovelace')], 35, 1));
-    fireEvent.click(already.getByRole('button', { name: 'See who' }));
+    fireEvent.click(already.getByRole('button', { name: 'View list' }));
     expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
     expect(orgService.getMemberListRows).toHaveBeenCalledWith(GYM, UPLOAD, 'unchanged', 0);
     expect(already.getByRole('button', { name: 'Hide' })).toBeTruthy();
@@ -1087,7 +1119,7 @@ describe('the checks', () => {
   it('names a column that is never imported, and it cannot be switched on', async () => {
     await reviewWith(preview());
     expect(screen.getByText('Card numbers not imported')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
     const card = within(screen.getByTestId('column-4'));
     expect(card.getByText('Never stored')).toBeTruthy();
     expect(card.queryByRole('combobox')).toBeNull();
@@ -1095,8 +1127,8 @@ describe('the checks', () => {
 
   it("a changed column is sent back as staff's mapping, and Import waits until it is applied", async () => {
     await reviewWith(preview());
-    fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
-    fireEvent.change(screen.getByLabelText('Status imports as'), { target: { value: 'membershipType' } });
+    fireEvent.click(screen.getByRole('button', { name: 'View columns' }));
+    pickLine('Status imports as', 'Membership');
     tickPermission();
     expect(importButton().disabled).toBe(true);
     expect(screen.getByText('Apply your column changes first.')).toBeTruthy();
@@ -1109,15 +1141,15 @@ describe('the checks', () => {
   it('a date nothing in the file settled says how it was read, and the other reading is one press away, and back', async () => {
     const joined = (order, read) => [{ column: 3, field: 'joinedOn', order, from: order === 'dayFirst' ? 'country' : 'chosen', example: { raw: '03/04/2026', read }, notRead: 0 }];
     await reviewWith(preview({ dateColumns: joined('dayFirst', '2026-04-03') }));
-    expect(screen.getByText('03/04/2026 is read as 3 April 2026')).toBeTruthy();
+    expect(screen.getByText('03/04/2026 is read as 3 Apr 2026')).toBeTruthy();
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: preview({ dateColumns: joined('monthFirst', '2026-03-04') }) } });
-    fireEvent.click(screen.getByRole('button', { name: 'Change to 4 March 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change to 4 Mar 2026' }));
     await waitFor(() => expect(orgService.uploadMemberList).toHaveBeenCalledTimes(2));
     expect(orgService.uploadMemberList.mock.calls[1][1].mapping.dateOrder).toEqual([{ column: 3, order: 'monthFirst' }]);
     // Read the other way, the line says so, and the same place puts it back.
-    expect(await screen.findByText('03/04/2026 is read as 4 March 2026')).toBeTruthy();
+    expect(await screen.findByText('03/04/2026 is read as 4 Mar 2026')).toBeTruthy();
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: preview({ dateColumns: joined('dayFirst', '2026-04-03') }) } });
-    fireEvent.click(screen.getByRole('button', { name: 'Change to 3 April 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change to 3 Apr 2026' }));
     await waitFor(() => expect(orgService.uploadMemberList).toHaveBeenCalledTimes(3));
     expect(orgService.uploadMemberList.mock.calls[2][1].mapping.dateOrder).toEqual([{ column: 3, order: 'dayFirst' }]);
   });
@@ -1125,7 +1157,7 @@ describe('the checks', () => {
   it('says how many of the columns it understood, and where the examples come from', async () => {
     await reviewWith(preview());
     expect(screen.getByTestId('columns-line').textContent).toContain('4 of 5 columns matched');
-    fireEvent.click(within(screen.getByTestId('columns-line')).getByRole('button', { name: 'See columns' }));
+    fireEvent.click(within(screen.getByTestId('columns-line')).getByRole('button', { name: 'View columns' }));
     expect(screen.getByTestId('columns-note').textContent).toBe('Examples are from the first row of your file.');
     // They open right under their own line, not at the bottom (Kd, 2026-09-29).
     expect(within(screen.getByTestId('columns-line')).getByTestId('columns')).toBeTruthy();
@@ -1137,7 +1169,7 @@ describe('the checks', () => {
         dateColumns: [{ column: 3, field: 'joinedOn', order: 'dayFirst', from: 'file', example: { raw: '25/12/2025', read: '2025-12-25' }, notRead: 0 }],
       }),
     );
-    expect(screen.queryByText('25/12/2025 is read as 25 December 2025')).toBeNull();
+    expect(screen.queryByText('25/12/2025 is read as 25 Dec 2025')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Change to/ })).toBeNull();
   });
 
@@ -1149,12 +1181,12 @@ describe('the checks', () => {
     expect(screen.getByText(/look like a normal number for their country/)).toBeTruthy();
   });
 
-  it('a warning with its rows opens on "See which": what to do, then each row as the file has it', async () => {
+  it('a warning with its rows opens on "View list": what to do, then each row as the file has it', async () => {
     const where = Array.from({ length: 30 }, (_, i) => ({ row: i + 2, name: `Person ${String(i)}`, column: 'Mobile', cell: `0000000${String(1000 + i)}`, sameAsRow: null }));
     await reviewWith(preview({ warnings: [{ code: 'phones_unusual', rows: 45, where }] }));
     const warning = screen.getByTestId('warning-phones_unusual');
     expect(within(warning).queryByText(/look like a normal number/)).toBeNull();
-    fireEvent.click(within(warning).getByRole('button', { name: 'See which' }));
+    fireEvent.click(within(warning).getByRole('button', { name: 'View list' }));
     expect(within(warning).getByText(/Correct any that are wrong in your file and upload it again, or in the app after you import\./)).toBeTruthy();
     const listed = () => within(within(warning).getByTestId('warning-rows')).getAllByRole('listitem').map((li) => li.textContent);
     expect(listed()).toHaveLength(20);
@@ -1179,12 +1211,12 @@ describe('the checks', () => {
       }),
     );
     const phones = screen.getByTestId('warning-phones_unusual');
-    fireEvent.click(within(phones).getByRole('button', { name: 'See which' }));
+    fireEvent.click(within(phones).getByRole('button', { name: 'View list' }));
     expect(within(phones).getByText('150 in all; the list shows the first 100.')).toBeTruthy();
     fireEvent.click(within(phones).getByRole('button', { name: 'Show the first 100' }));
     expect(within(within(phones).getByTestId('warning-rows')).getAllByRole('listitem')).toHaveLength(100);
     const dates = screen.getByTestId('warning-dates_not_read');
-    fireEvent.click(within(dates).getByRole('button', { name: 'See which' }));
+    fireEvent.click(within(dates).getByRole('button', { name: 'View list' }));
     expect(within(dates).queryByText(/in all/)).toBeNull();
     fireEvent.click(within(dates).getByRole('button', { name: 'Show all 25' }));
     expect(within(within(dates).getByTestId('warning-rows')).getAllByRole('listitem')).toHaveLength(25);
@@ -1243,6 +1275,37 @@ describe('Import and its refusals', () => {
     expect(orgService.getMembershipWords).toHaveBeenCalledWith(GYM);
     // Its own button is the main one; Done still closes.
     expect(done.getByRole('button', { name: 'Done' }).className).toContain('c-btn-s');
+  });
+
+  it('a name on the file that is not set up yet is still to do too, at a gym that has set some up (33d-ii)', async () => {
+    const MONTHLY = '55555555-5555-4555-8555-555555555556';
+    orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: preview({ list: list({ new: 4 }), mode: 'add' }) } });
+    render(
+      <MemoryRouter>
+        <MemberListUpload gymId={GYM} gym={{ name: 'Iron House Gym', slug: 'iron-house', orgType: 'gym', staffRole: 'owner' }} words={WORDS} readOnly={false} onClose={vi.fn()} onImported={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Paste rows' }));
+    fireEvent.change(screen.getByLabelText('Paste your rows'), { target: { value: 'Name\tEmail\nAda\tada@members.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Review' });
+    tickPermission();
+    orgService.confirmMemberList.mockResolvedValueOnce({ data: { confirmed: confirmedAnswer({ applied: list({ new: 4 }) }) } });
+    orgService.getMembershipWords.mockResolvedValueOnce({
+      data: {
+        words: [
+          { word: 'Monthly', people: 3, link: null, sameName: { typeId: MONTHLY, typeName: 'Monthly', waiting: 3, toGive: 3, again: 0 } },
+          { word: 'Quarterly', people: 1, link: null, sameName: null },
+        ],
+        types: [{ id: MONTHLY, name: 'Monthly' }],
+      },
+    });
+    fireEvent.click(importButton());
+    const next = within(await screen.findByTestId('member-import-next'));
+    expect(next.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Give them Monthly', `/console/iron-house/memberships?give=${MONTHLY}&name=Monthly`],
+      ['Set up Quarterly', '/console/iron-house/memberships?setup=1&name=Quarterly'],
+    ]);
   });
 
   it('somebody who may not open Memberships reads who can, with no button; with nothing waiting nothing is added', async () => {
@@ -1309,14 +1372,14 @@ describe('Import and its refusals', () => {
     expect(orgService.confirmMemberList.mock.calls[1][2]).toEqual({ permissionConfirmed: true, acknowledgeLargeChange: false, acknowledgeHandEdits: true });
   });
 
-  it("several people's details staff typed: the first three by name, and N more, and See all names everyone", async () => {
+  it("several people's details staff typed: the first three by name, and N more, and View all names everyone", async () => {
     await reviewWith(
       preview({ handEdits: { entries: 5, fields: ['phone number', 'membership type'], names: ['Ada Lee', 'Bo Chen', 'Cy Diaz', 'Di Evans', 'Ed Fox'] } }),
     );
     const box = within(screen.getByTestId('hand-edits'));
     expect(box.getByText('Your staff changed the phone number and membership type of 5 members in this app. This file has different ones:')).toBeTruthy();
-    expect(box.getByTestId('hand-edit-names').textContent).toBe('Ada Lee, Bo Chen, Cy Diaz and 2 more · See all');
-    fireEvent.click(box.getByRole('button', { name: 'See all' }));
+    expect(box.getByTestId('hand-edit-names').textContent).toBe('Ada Lee, Bo Chen, Cy Diaz and 2 more · View all');
+    fireEvent.click(box.getByRole('button', { name: 'View all' }));
     expect(box.getByTestId('hand-edit-names').textContent).toBe('Ada Lee, Bo Chen, Cy Diaz, Di Evans, Ed Fox');
     expect(box.getByLabelText('Use the phone number and membership type from this file for all 5')).toBeTruthy();
   });
@@ -1372,7 +1435,7 @@ describe('phone numbers left out because the gym has no country', () => {
 
   it.each([
     ['Why?', { code: 'phones_need_country', rows: 3 }],
-    ['See which', { code: 'phones_need_country', rows: 1, where }],
+    ['View list', { code: 'phones_need_country', rows: 1, where }],
   ])('behind "%s": the owner gets Set your country, which asks before leaving the review', async (opens, warning) => {
     const box = await reviewAs(OWNER_GYM, warning);
     expect(box.queryByRole('button', { name: 'Set your country' })).toBeNull();

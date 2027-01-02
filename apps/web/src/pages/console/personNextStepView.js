@@ -7,7 +7,8 @@
 import { MEMBER_FEE_WORDS, formatMinor } from '@app/shared';
 import { appPageOpenOn, billDays, feeForWords, feesOwed, NO_PAYMENTS_LINE, shortDay } from './memberBillsView';
 import { agreementLineParts, UNSIGNED_STOPS_LINE } from './agreementView';
-import { signedInApp } from './waiverView';
+import { signedInApp, waiverInApp, whereToSignLine } from './waiverView';
+import { say } from '../../utils/ownWords';
 
 const IN_USE = new Set(['active', 'frozen', 'upcoming']);
 const earlier = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -45,8 +46,9 @@ function paymentStep(held, canBill, readOnly) {
       membershipId: m.id,
       tone: 'warn',
       title: 'Payment due',
-      detail: since === null ? m.typeName : `Since ${shortDay(since)} · ${m.typeName}`,
-      note: [moreLine, canBill ? null : NO_PAYMENTS_LINE].filter((x) => x !== null).join(' ') || null,
+      // A day still to come is when it is due, not since when (a membership that starts later).
+      detail: since === null ? m.typeName : `${since > held.today ? 'Due' : 'Since'} ${shortDay(since)} · ${m.typeName}`,
+      note: [moreLine, canBill ? null : say(NO_PAYMENTS_LINE)].filter((x) => x !== null).join(' ') || null,
       button: null,
     };
   }
@@ -67,7 +69,7 @@ function paymentStep(held, canBill, readOnly) {
 function membershipStep(held, readOnly, managesTypes) {
   if (held.memberships.some((m) => IN_USE.has(m.view.status))) return null;
   const listed = held.listed ?? null;
-  const detail = listed === null ? null : `Your member list says ${listed.word}.`;
+  const detail = listed === null ? null : say`Your member list says ${listed.word}.`;
   if (held.types.length === 0) {
     return { kind: 'membership', tone: 'warn', title: 'No membership', detail, note: managesTypes ? 'No memberships set up yet.' : 'No memberships set up yet. Ask the owner to set them up.', button: null, setUp: managesTypes && !readOnly };
   }
@@ -84,14 +86,14 @@ function agreementStep(held, readOnly) {
     tone: 'warn',
     title: 'Agreement not signed',
     detail: m.agreementLink != null ? `${m.typeName} · Link to sign emailed` : m.typeName,
-    note: held.unsignedStopsBookings === true ? UNSIGNED_STOPS_LINE : null,
+    note: [readOnly ? null : whereToSignLine(held.agreementInApp), held.unsignedStopsBookings === true ? UNSIGNED_STOPS_LINE : null].filter((x) => x !== null).join(' ') || null,
     button: readOnly ? null : { label: 'Sign agreement', ask: { what: 'agreement', membershipId: m.id } },
   };
 }
 
 function waiverStep(person, readOnly) {
   if (person.waiverInUse !== true || signedInApp(person) || person.waiverDesk != null) return null;
-  return { kind: 'waiver', tone: 'warn', title: 'Waiver not signed', detail: null, note: null, button: readOnly ? null : { label: 'Sign waiver', ask: { what: 'waiver' } } };
+  return { kind: 'waiver', tone: 'warn', title: 'Waiver not signed', detail: readOnly ? null : whereToSignLine(waiverInApp(person)), note: null, button: readOnly ? null : { label: 'Sign waiver', ask: { what: 'waiver' } } };
 }
 
 const APP_BUTTONS = { invite: 'Invite to app', again: 'Send again', invite_again: 'Invite again' };

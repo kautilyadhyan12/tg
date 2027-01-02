@@ -49,6 +49,7 @@
   "energy": {
     "compendium": "02058"
   },
+  "lifts": null,
   "text": {
     "en": {
       "name": "Kettlebell Snatch",
@@ -323,6 +324,5 @@
         0.953
       ]
     ]
-  },
-  "starter": true
+  }
 }

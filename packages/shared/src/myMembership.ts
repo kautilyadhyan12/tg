@@ -115,8 +115,7 @@ export const myMembershipSchema = z
      *  null where there is nothing to cancel, and from an api too old to send it. */
     cancel: myMembershipCancelSchema.nullable().default(null),
     /** Apple's rule keeps its bills out of the iPhone app (41l-ii, `iphoneSales.ts`): its type can book an online class on
-     *  the business's timetable, at a business outside the United States. Its fees buy nothing, and are paid there as
-     *  before. Sent only to a phone that asks (`iphone`), so a phone built before it reads the page as it did. */
+     *  the business's timetable. Its fees buy nothing, and are paid there as before. Sent only to a phone that asks (`iphone`), so a phone built before it reads the page as it did. */
     notOnIphone: z.literal(true).optional(),
   })
   .strict();

@@ -187,6 +187,8 @@ class Space {
       readonly world: readonly (Vec | null)[];
       readonly downShown: number;
     } | null = null,
+    /** The middle of the picture, in this space's units; null where the body is not placed on it. */
+    readonly middle: Vec | null = null,
   ) {}
 
   reset(): void {
@@ -569,6 +571,47 @@ const FOOT_DEFS = [
   { name: "hips up the picture", unit: "legs", of: hipsUp },
 ] as const satisfies readonly Measure[];
 
+/** How high the shoulders stand over the middle of the picture, along "down", in legs (54u): as the hips' place on it (`hipsUp`), but
+ *  counted from the middle and not from the top. The body's size on the picture is misread now and then, 1.15 times too large in a
+ *  fast turn (Kd's man in grey), and a place 4 legs from the top then moves 0.6 of a leg; near the middle it moves 0.1. */
+const shouldersUp: Of = (s) => {
+  const d = s.down();
+  const middle = s.middle;
+  const seen = [KP.left_shoulder, KP.right_shoulder].flatMap((i) => {
+    const p = s.point(i);
+    return p === null || d === null || middle === null ? [] : [dot(middle, d) - dot(p, d)];
+  });
+  return seen.length === 0 || s.leg === null ? null : seen.reduce((a, b) => a + b, 0) / seen.length / s.perMetre / s.leg;
+};
+
+/** How high the shoulders stand over the hands, along "down", in legs: each shoulder over its own hand, the mean of the sides read
+ *  (54u). Two parts of one body on one picture, so no floor, no foot and no standing are needed, and the person's place on the
+ *  picture does not matter. */
+const overHands: Of = (s) => {
+  const d = s.down();
+  if (d === null || s.leg === null) return null;
+  const sides = [LEFT, RIGHT].flatMap((side) => {
+    const shoulder = s.point(side.shoulder);
+    const hand = s.point(side.wrist);
+    return shoulder === null || hand === null ? [] : [dot(hand, d) - dot(shoulder, d)];
+  });
+  return sides.length === 0 ? null : sides.reduce((a, b) => a + b, 0) / sides.length / s.perMetre / s.leg;
+};
+
+/**
+ * The shoulders' place on the picture itself (54u, the burpee; `shouldersUp`), kept out of the engine's own
+ * limits as a foot's own measures are. A height over the floor needs a foot in the picture, and a person who stands filling most of
+ * an upright phone's picture lies down with their feet out of the side of it: in Kd's Bar-Facing Burpee1 and 2 no height is given at
+ * the bottom of some of the burpees, where the shoulders themselves are read in every picture. And the shoulders, not the hips, say how
+ * low a person went: with the hands on the floor and the hips up they are as low as in a push-up's start. And the shoulders over the
+ * hands: 0.05 to 0.26 lying with the chest on the floor on Kd's four people's burpees, 0.6 and more with the arms straight either
+ * side of it (measured 2026-12-28).
+ */
+const PICTURE_DEFS = [
+  { name: "shoulders up the picture", unit: "legs", of: shouldersUp },
+  { name: "shoulders over hands", unit: "legs", of: overHands },
+] as const satisfies readonly Measure[];
+
 /**
  * Measures of both sides as one, read from the two sides' own readings (54d): the arms whose rep is the movement, side
  * on, where the far arm is hidden behind the body, and facing the phone, where the arm raised straight towards it is
@@ -611,6 +654,15 @@ const HIGHER_ARM = [
   { name: "higher arm elbow", unit: "degrees" },
 ] as const satisfies readonly { readonly name: string; readonly unit: Unit }[];
 
+/**
+ * The straighter of the two elbows (54n-iii): two arms pushing one machine's handles out together, seen from in front and to one side.
+ * The near arm points at the lens and its reading comes and goes on the picture, nearly 60 degrees more bent than the far arm's when
+ * it comes (Kd's machine presser in the black T-shirt at 10.8 s: 103 against 161, both arms 132 to 134 in 3D), so the middle of
+ * the two (`both elbows`) threw a press half way back for a picture or two and one press read as two. A limb pointing at the
+ * lens reads more bent than it is, never straighter by as much, so of two arms doing one thing the straighter is the truer.
+ */
+const STRAIGHTER_ELBOW = [{ name: "straighter elbow", unit: "degrees" }] as const satisfies readonly { readonly name: string; readonly unit: Unit }[];
+
 const ARMS: readonly { readonly lean: (typeof DEFS)[number]["name"]; readonly elbow: (typeof DEFS)[number]["name"] }[] = [
   { lean: "left upper arm lean", elbow: "left elbow" },
   { lean: "right upper arm lean", elbow: "right elbow" },
@@ -619,11 +671,13 @@ const ARMS: readonly { readonly lean: (typeof DEFS)[number]["name"]; readonly el
 export type MeasureName =
   | (typeof DEFS)[number]["name"]
   | (typeof FOOT_DEFS)[number]["name"]
+  | (typeof PICTURE_DEFS)[number]["name"]
   | (typeof BOTH_SIDES)[number]["name"]
-  | (typeof HIGHER_ARM)[number]["name"];
+  | (typeof HIGHER_ARM)[number]["name"]
+  | (typeof STRAIGHTER_ELBOW)[number]["name"];
 
 /** The fixed list, in order, with each measure's unit. */
-export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...BOTH_SIDES, ...HIGHER_ARM].map((m) => ({ name: m.name, unit: m.unit }));
+export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS, ...BOTH_SIDES, ...HIGHER_ARM, ...STRAIGHTER_ELBOW].map((m) => ({ name: m.name, unit: m.unit }));
 
 /** The measures of both sides (`BOTH_SIDES`), by name. */
 export const BOTH_SIDES_MEASURES: ReadonlySet<string> = new Set<string>(BOTH_SIDES.map((b) => b.name));
@@ -667,6 +721,14 @@ function bothSides(sides: readonly Reading[]): Reading {
   return { flat, world, shown, off: Math.max(...pictured.map((r) => r.off ?? Number.POSITIVE_INFINITY)) };
 }
 
+/** The straighter of the elbows the picture gives, with that elbow's own readings; where it gives neither, no flat reading, and in
+ *  3D the middle of those read (`STRAIGHTER_ELBOW`): never the straighter in 3D alone, whose guesses at a hidden arm run high. */
+function straighterElbow(elbows: readonly Reading[]): Reading {
+  const pictured = elbows.filter((r) => r.flat !== null && r.world !== null);
+  if (pictured.length === 0) return bothSides(elbows);
+  return pictured.reduce((a, b) => ((b.flat ?? 0) > (a.flat ?? 0) ? b : a));
+}
+
 /** The arm raised higher and that arm's elbow (`HIGHER_ARM`), from each arm's own readings: the arm whose lean reads higher,
  *  each on the picture where the picture gives it, else in 3D, and that arm's readings as they are. So where the picture
  *  refuses the raised arm it gives no flat reading of it, never the other arm's (a one-arm push press's bell arm, read in 3D
@@ -691,6 +753,12 @@ const HIGHER_HOLD = 500;
  *  higher one unread for a moment), and holding them blanked the drive for no cause; a one-arm kettlebell presser's free arm reads
  *  tens of degrees below her bell's arm (54 to 67 from hanging, her bell's arm 166 to 178, Kettlebell Push Press2). */
 const HIGHER_GAP = 10;
+
+/** How long a straighter arm gone unread holds its place (`BodyMeasures.straighterNow`), ms: less than the half second a rep whose
+ *  drive goes unread is waited for (matcher.ts `lost`), so what holds a rep never ends it. */
+const STRAIGHTER_HOLD = 400;
+/** How much more bent the elbow read instead must be for that hold, degrees: as `HIGHER_GAP`. */
+const STRAIGHTER_GAP = 10;
 
 export interface MeasuredBody {
   readonly t: number;
@@ -888,6 +956,10 @@ export class BodyMeasures {
   private lastT: number | null = null;
   /** The arm last read as the higher one, when, and how high (`higherNow`). */
   private higherLast: { readonly side: number; readonly t: number; readonly at: number } | null = null;
+  /** Each arm's elbow as the picture last gave it, and when (`straighterNow`). */
+  private elbowsLast: ({ readonly t: number; readonly at: number } | null)[] = ARMS.map(() => null);
+  /** The straighter elbow as given on the picture over the last `STRAIGHTER_HOLD` (`straighterNow`). */
+  private straighterGiven: { readonly t: number; readonly at: number }[] = [];
   private lengths = new Map<number, Memory>();
   private readonly flatFloor = new Floor();
   private readonly worldFloor = new Floor();
@@ -917,11 +989,36 @@ export class BodyMeasures {
     return found;
   }
 
+  /** The straighter elbow (`straighterElbow`), no reading while the arm that is likely the straighter goes unread for a moment. As a man
+   *  let a machine's handles back, his far arm, still straight, went unread on the picture, and the near one, pointing at the phone, read
+   *  105 where the far had read 162; the far came back at 145, and one press had ended and another begun (Machine Chest Press3 with every
+   *  point shaken 1 cm, or the phone 8 degrees further round: 4 and 5 counted of his 3; round one, H1). So nothing is read where the
+   *  elbow read bends `STRAIGHTER_GAP` or more below what was read within `STRAIGHTER_HOLD`, and an arm unread now either was itself read
+   *  that much straighter in that time, or still lies that much straighter in 3D. */
+  private straighterNow(t: number, readings: ReadonlyMap<MeasureName, Reading>): Reading {
+    const elbows = ARMS.flatMap((a) => readings.get(a.elbow) ?? []);
+    const found = straighterElbow(elbows);
+    elbows.forEach((r, side) => {
+      if (r.flat !== null && r.world !== null) this.elbowsLast[side] = { t, at: r.flat };
+    });
+    const at = found.flat;
+    if (at === null) return found;
+    const straighter = (x: number | null): boolean => x !== null && x > at + STRAIGHTER_GAP;
+    this.straighterGiven = this.straighterGiven.filter((g) => t - g.t <= STRAIGHTER_HOLD);
+    const wasRead = this.elbowsLast.some((last) => last !== null && last.t < t && t - last.t <= STRAIGHTER_HOLD && straighter(last.at));
+    const stillLies = this.straighterGiven.some((g) => straighter(g.at)) && elbows.some((r) => r.flat === null && straighter(r.world));
+    if (wasRead || stillLies) return { flat: null, world: null, shown: null, off: null };
+    this.straighterGiven.push({ t, at });
+    return found;
+  }
+
   next(body: SteadyBody): MeasuredBody {
     const { t, aspect, size: perMetre, points, fresh } = body;
     const limits = this.limits;
     if (fresh || (this.lastT !== null && t < this.lastT)) {
       this.higherLast = null;
+      this.elbowsLast = ARMS.map(() => null);
+      this.straighterGiven = [];
       this.lengths = new Map();
       this.flatFloor.reset();
       this.worldFloor.reset();
@@ -974,14 +1071,15 @@ export class BodyMeasures {
             length,
             world,
             downShown,
-          });
+          }, [aspect / 2, 0.5, 0]);
     // Without the body placed on the picture the 3D points have no floor: their heights wait.
     const worldFloor =
       offset === null || perMetre === null ? null : this.worldFloor.next(t, lowestFeet(placed, down), drops, perMetre, 1, hipsAlong(placed, down), lift, limits, tall);
-    const worldSpace = new Space(placed, down, worldFloor, 1, leg, trunk);
+    const middle: Vec | null = offset === null || perMetre === null ? null : [aspect / 2 / perMetre, 0.5 / perMetre, 0];
+    const worldSpace = new Space(placed, down, worldFloor, 1, leg, trunk, null, middle);
 
     const readings = new Map<MeasureName, Reading>();
-    for (const m of [...DEFS, ...FOOT_DEFS]) {
+    for (const m of [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS]) {
       const measure: Measure = m;
       const inWorld = finite(measure.of(worldSpace));
       let onPicture: number | null = null;
@@ -1006,6 +1104,7 @@ export class BodyMeasures {
     const none: Reading = { flat: null, world: null, shown: null, off: null };
     readings.set("higher upper arm lean", higher?.lean ?? none);
     readings.set("higher arm elbow", higher?.elbow ?? none);
+    readings.set("straighter elbow", this.straighterNow(t, readings));
     return { t, leg, trunk, onFloor: flatSpace !== null && this.flatFloor.settled, readings, fresh };
   }
 

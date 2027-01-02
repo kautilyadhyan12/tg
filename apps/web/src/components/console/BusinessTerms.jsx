@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, FileText, Loader2 } from 'lucide-react';
-import { businessAgreedNow } from '@app/shared';
+import { businessAgreedNow, orgWords } from '@app/shared';
 import { LegalDocumentBody } from '../../pages/LegalPage';
 import { errorCode, errorText, orgService } from '../../api/orgsApi';
 import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
@@ -22,6 +22,7 @@ import PlaceLink from './PlaceLink';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
+import TickLine from './TickLine';
 
 // KWAZO'S BUSINESS TERMS, ACCEPTED FOR A BUSINESS (ROADMAP Stage 4 item 15c), as business software asks for them: a tick
 // at sign-up, each document's name a link to read it; and when a version changes, the email (15d) and a line above the
@@ -78,16 +79,8 @@ export function AgreeTick({ keys, renewed = false, forName, checked, onChange, d
   const words = tickWords(keys.length, renewed, forName);
   return (
     <>
-      <label className="flex items-start gap-2.5 c-s15 c-t1" data-testid="terms-tick">
-        <input
-          type="checkbox"
-          className="mt-0.5 w-[18px] h-[18px] flex-shrink-0"
-          style={{ accentColor: 'var(--accent)' }}
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
-          disabled={disabled}
-        />
-        <span>
+      <div data-testid="terms-tick">
+        <TickLine checked={checked} onChange={onChange} disabled={disabled}>
           {words.before}{' '}
           {keys.map((key, i) => (
             <span key={key}>
@@ -96,8 +89,8 @@ export function AgreeTick({ keys, renewed = false, forName, checked, onChange, d
             </span>
           ))}
           {words.after}
-        </span>
-      </label>
+        </TickLine>
+      </div>
       {reading !== null ? <TermsDocument which={reading} onClose={() => setReading(null)} testId="terms-tick-read" /> : null}
     </>
   );
@@ -209,7 +202,7 @@ export function BusinessTermsPanel({ org }) {
   const [ticked, setTicked] = useState(false);
   useSettingsState({ line: termsSideLine(state.terms), attention: state.failed !== null && state.terms === null });
   const title = "KWAZO's Business Terms";
-  const sub = `The agreement between ${org.name} and KWAZO, and how KWAZO looks after your members' information. Only owners can see and accept it.`;
+  const sub = `The agreement between ${org.name} and KWAZO, and how KWAZO looks after your ${orgWords(org.orgType).people}' information. Only owners can see and accept it.`;
   if (state.terms === null) {
     return (
       <SettingsCard title={title} sub={sub}>

@@ -2120,7 +2120,56 @@
       "idx": 302,
       "version": "7",
       "when": 1791072000303,
-      "tag": "0303_staff_hours",
+      "tag": "0303_pro_is_bought",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1791072000304,
+      "tag": "0304_business_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1791072000305,
+      "tag": "0305_person_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1791072000306,
+      "tag": "0306_business_closures",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1791072000307,
+      "tag": "0307_rewards",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1791072000308,
+      "tag": "0308_admin_passes",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1791072000309,
+      "tag": "0309_ai_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1791072000310,
+      "tag": "0310_staff_hours",
       "breakpoints": true
     }
   ]

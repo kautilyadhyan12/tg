@@ -9,6 +9,24 @@ import { linkedJoinCodeSchema } from '@app/shared';
 
 export const CONSOLE_HOME = '/console';
 
+// ── One business opens by itself (Kd, 2026-12-27; rulings/2026-12-27-screen-sweep.md) ───
+// Every step of signing in hands the console's front page this mark, and only then may that page go
+// straight on to the one business a person has. "Your businesses" pressed in the console carries no
+// mark, so it always shows the list.
+
+/** The router state every step of signing in goes on with. */
+export const JUST_SIGNED_IN = Object.freeze({ justSignedIn: true });
+
+export const hasJustSignedIn = (location) => location?.state?.justSignedIn === true;
+
+/** The business to open for somebody who has just signed in, or null where the list decides something:
+ *  they have more than one, or none, or a staff invitation they have not answered. `orgs`: the ones they
+ *  own or work for, never one they are only a member of. */
+export function businessToOpen(orgs, invitations) {
+  if (orgs.length !== 1) return null;
+  return invitations.every((invitation) => invitation.state === 'declined') ? orgs[0] : null;
+}
+
 /** The tab's session store, or null when the environment has none.
  *
  *  NEVER assume one exists. These helpers are unit-tested under node, which has

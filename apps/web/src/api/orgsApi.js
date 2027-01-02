@@ -122,6 +122,7 @@ import {
   renewalReminderPreviewResponseSchema,
   priceRaisePreviewResponseSchema,
   heldMembershipsResponseSchema,
+  memberBillsYearResponseSchema,
   undoCancelAskSchema,
   memberGymTagsResponseSchema,
   memberPayersResponseSchema,
@@ -151,6 +152,7 @@ import {
   setGymHoursResponseSchema,
   myOrgApplicationsResponseSchema,
   myOrgsResponseSchema,
+  orgClosureResponseSchema,
   nudgeApplicationResponseSchema,
   orgApplicationPageSchema,
   orgCodeMutationResponseSchema,
@@ -228,6 +230,9 @@ function contractError(what) {
 }
 
 export const CHECKIN_PASS_TIMEOUT_MS = 10_000;
+/** Somebody who has just signed in sees nothing else until what they run and what they are invited to have answered (33g),
+ *  so each is waited for this long: without the first the page says so with Try again, without the second the list opens. */
+export const ARRIVAL_TIMEOUT_MS = 8_000;
 
 const tagsUrl = (gymId) => `/v1/orgs/${encodeURIComponent(gymId)}/member-list`;
 const notesUrl = (gymId, entryId) => `/v1/orgs/${encodeURIComponent(gymId)}/member-list/entries/${encodeURIComponent(entryId)}`;
@@ -278,8 +283,11 @@ export const orgService = {
 
   /** GET /v1/orgs/mine — every org the caller has any relationship with, each
    *  row carrying `staffRole` (null = member only) and `isMember`. Capped at
-   *  100 server-side; it does not paginate. */
-  getMine: () => readThrough(myOrgsResponseSchema, 'your gyms', authApi.get('/v1/orgs/mine')),
+   *  100 server-side; it does not paginate. `timeout`: how long to wait, where nothing else is on the screen. */
+  getMine: ({ timeout } = {}) => readThrough(myOrgsResponseSchema, 'your gyms', timeout === undefined ? authApi.get('/v1/orgs/mine') : authApi.get('/v1/orgs/mine', { timeout })),
+
+  /** GET /v1/orgs/:gymId/closure — when KWAZO closed this business, and why (14b): for its staff, while it is closed. */
+  getClosure: (gymId) => readThrough(orgClosureResponseSchema, 'why this business is closed', authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/closure`)),
 
   /** PATCH /v1/orgs/:gymId — the gym's own details: name, city, country, time
    *  zone. Gated on `org.manage`, the privilege Kd approved on 2026-08-26 and
@@ -1658,7 +1666,7 @@ export const orgService = {
 
   /** GET /v1/orgs/staff-invitations — staff invitations waiting for the signed-in address. */
   getMyStaffInvitations: () =>
-    readThrough(myStaffInvitationsResponseSchema, 'your invitations', authApi.get('/v1/orgs/staff-invitations')),
+    readThrough(myStaffInvitationsResponseSchema, 'your invitations', authApi.get('/v1/orgs/staff-invitations', { timeout: ARRIVAL_TIMEOUT_MS })),
 
   /** POST /v1/orgs/staff-invitations/:invitationId/accept — Accept: the console opens. */
   acceptStaffInvitation: (invitationId) =>
@@ -1899,6 +1907,16 @@ export const orgService = {
       heldMembershipsResponseSchema,
       "this person's memberships",
       authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/member-list/entries/${encodeURIComponent(entryId)}/memberships`),
+    ),
+  /** One year of a membership's bills (33e-ii), the page being sent only the newest. `asked`: { year }, or { paymentId } for
+   *  the year holding that payment. */
+  getMembershipBillsOfYear: (gymId, entryId, membershipId, asked) =>
+    readThrough(
+      memberBillsYearResponseSchema,
+      "this membership's bills",
+      authApi.get(
+        `/v1/orgs/${encodeURIComponent(gymId)}/member-list/entries/${encodeURIComponent(entryId)}/memberships/${encodeURIComponent(membershipId)}/bills?${new URLSearchParams(asked).toString()}`,
+      ),
     ),
   /** Who pays for a person, and whom they pay for (ROADMAP 18i): read with `members.confirm`,
    *  changed with `billing.members`. Each answers with that person's side of it. */
@@ -2353,7 +2371,7 @@ export const orgService = {
 
   /** GET …/class-bookings/ending — everybody whose booking a change to the timetable
    *  would end, a hundred at a time: `{ by: 'session' | 'slot' | 'class', id, from?, after? }`.
-   *  The box that asks shows the first few from the 409 itself; this is its "See all". */
+   *  The box that asks shows the first few from the 409 itself; this is its "View all". */
   getEndingBookings: (gymId, { by, id, from, after }) =>
     readThrough(
       classBookingsEndingResponseSchema,

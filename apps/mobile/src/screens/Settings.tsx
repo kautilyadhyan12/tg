@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type RefObject } 
 import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import {
   ACCOUNT_UNDO_DAYS,
+  AI_PHOTOS_WORDS,
   authEmailSchema,
   changeEmailResponseSchema,
   CURRENT_PARENT_VERSION,
@@ -9,7 +10,6 @@ import {
   dateOfBirthChangedSchema,
   dateOfBirthText,
   deleteAccountResponseSchema,
-  displayNameSchema,
   dpdpExportSchema,
   GYM_COMMENTS_CHANNEL,
   GYM_PAYMENTS_CHANNEL,
@@ -52,8 +52,7 @@ import { forgetStores } from "../library/myWorkout";
 import { SIGNED_OUT_NOTES } from "../session/session";
 import { useSession } from "../session/SessionProvider";
 import { HideMe, useHideMe } from "./gym/hideMe";
-import { askMyPictureAgain, useMyPicture } from "./gym/myPicture";
-import { MyPictureBox } from "./gym/MyPictureBox";
+import { askMyPictureAgain } from "./gym/myPicture";
 import { MyAvatar } from "./gym/MyPictureCircle";
 import { CanSee } from "./Invitation";
 import { tabWord } from "./placesHeading";
@@ -68,6 +67,7 @@ import { UNIT_OPTIONS } from "./setup/SetupScreens";
 import { setupPath } from "./setup/useSetupAnswers";
 import { RobotCheck } from "./RobotCheck";
 import { NO_ANSWER } from "./SignIn";
+import { AiPhotosSwitches, useAiPhotosSetting } from "./aiPhotos";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { CopyContext } from "./ThisCopy";
 import { subscriptionCheckSchema, subscriptionViewSchema, type SubscriptionView } from "@app/shared";
@@ -82,10 +82,14 @@ import { useProState } from "./pro/ProState";
 // code emailed to the account's own address; the undo is the link in the email that follows.
 // A gym's own owner deletes their account on the website where they manage the gym (19b-ii; Kd,
 // 2026-11-04): their box says so and opens the console's Your account page in the browser.
+// AI Photo Analysis (41n): whether the person's photos may go to OpenAI, asked first under their first photo.
 // Notifications (19d): one switch for each kind the app sends, saved on the account at once; off, the
 // server sends that kind to none of the person's phones. Android's own switch for the app is read too.
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The ways to sign in that this phone offers: an iPhone has Sign in with Apple too (41k-i). */
+export const signInWays = (os: string = Platform.OS): string => (os === "ios" ? "Email code, Apple or Google" : "Email code or Google");
 
 /** "October 2026", the month the account was made on the phone's own calendar, as the browser shows it. */
 export function memberSinceText(createdAt: string): string | null {
@@ -120,7 +124,7 @@ export const PUSH_SWITCHES: readonly { key: PushSwitch; channel: string; label: 
 
 /** The three the app decides by itself (19e-ii), under Your training for everyone. */
 export const PROGRESS_SWITCHES: readonly { key: PushSwitch; channel: string; label: string; on: string; off: string }[] = [
-  { key: "pushStreak", channel: TRAINING_PROGRESS_CHANNEL.id, label: "Streak reminder", on: "At 7 PM, on a day you haven’t trained yet.", off: "Off." },
+  { key: "pushStreak", channel: TRAINING_PROGRESS_CHANNEL.id, label: "Streak reminder", on: "On Saturday evening, in a week you haven’t trained yet.", off: "Off." },
   { key: "pushBadges", channel: TRAINING_PROGRESS_CHANNEL.id, label: "Badges", on: "When you earn a new badge.", off: "Off. New badges still show in Achievements." },
   { key: "pushSummary", channel: TRAINING_PROGRESS_CHANNEL.id, label: "Sunday summary", on: "Your week, on Sunday at 6 PM.", off: "Off." },
 ];
@@ -202,20 +206,22 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       back.remove();
     };
   }, [session, tries]);
-  const memberOf: Places = places.kind === "ok" ? { kind: "ok", orgs: places.orgs.filter((org) => org.isMember) } : places;
+  // Read from the server, or, where that read failed, the phone's own last answer for somebody with no business: nothing
+  // that is a business's is then drawn for them (21o). A member, or somebody not known, keeps it all, with Try again.
+  const alone = places.kind === "failed" && session.belongs() === false;
+  const memberOf: Places = alone ? { kind: "ok", orgs: [] } : places.kind === "ok" ? { kind: "ok", orgs: places.orgs.filter((org) => org.isMember) } : places;
   const subscription = useSubscription();
   return (
     <View testID="settings-page" style={styles.page}>
       <Profile since={since} />
       <SubscriptionPart subscription={subscription} />
-      <PhotoPart />
-      <NamePart saves={saves} />
       <UnitsPart saves={saves} />
       <HeartMonitorPart />
       <HealthConnectPart />
       <NotificationsPart push={push} setPush={setPush} saves={saves} places={memberOf} onAgain={() => { setPush({ kind: "loading" }); setPushTries((n) => n + 1); }} />
-      <BoardsPart boards={boards} belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
+      <BoardsPart boards={boards} places={memberOf} />
       <PlacesPart places={memberOf} onAgain={() => { setTries((n) => n + 1); }} />
+      <AiPhotosPart />
       <AccountPart
         onClose={onClose}
         saves={saves}
@@ -268,70 +274,6 @@ function Said({ words, bad }: { words: string | null; bad: boolean }) {
     <Txt kind="small" colour={bad ? "badText" : "goodText"}>
       {words}
     </Txt>
-  );
-}
-
-/** A photo the check refused, with the staff (44e). Each place's staff answer for their own members. */
-const PHOTO_WAITS = {
-  all: "The staff are checking your photo. Other members see your initials until they allow it.",
-  some: "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it.",
-} as const;
-
-/** Your photo (44d). Under 18 there is none to add, and nothing here. */
-function PhotoPart() {
-  const { state } = useSession();
-  const mine = useMyPicture(true);
-  const [open, setOpen] = useState(false);
-  const has = mine !== null && mine.pictureId !== null;
-  if (state.kind !== "in" || mine === null || !(has || mine.mayAdd)) return null;
-  return (
-    <Part title="Your photo" icon="camera">
-      <View style={styles.photoRow}>
-        <MyAvatar name={state.user.displayName} size={56} />
-        <Button label={has ? "Change photo" : "Add a photo"} kind="plain" small onPress={() => { setOpen(true); }} />
-      </View>
-      {mine.waiting === null ? null : <Txt kind="small">{PHOTO_WAITS[mine.waiting]}</Txt>}
-      <MyPictureBox open={open} has={has} onClose={() => { setOpen(false); }} />
-    </Part>
-  );
-}
-
-function NamePart({ saves }: { saves: RefObject<number> }) {
-  const { session, state } = useSession();
-  const now = state.kind === "in" ? state.user.displayName : "";
-  const [name, setName] = useState(now);
-  const [typing, setTyping] = useState(false);
-  const [busy, setBusy] = useState(false);
-  // A name changed elsewhere (the browser) shows here once the server has said it, unless the person is typing.
-  useEffect(() => {
-    if (!typing) setName(now);
-  }, [now, typing]);
-  const [said, setSaid] = useState<{ words: string; bad: boolean } | null>(null);
-  const typed = displayNameSchema.safeParse(name);
-  const changed = typed.success && typed.data !== now;
-  const save = async () => {
-    if (!typed.success || !changed || busy) return;
-    saves.current += 1;
-    setBusy(true);
-    setSaid(null);
-    const answer = await session.signedIn({ method: "PATCH", path: "/v1/users/me", body: { displayName: typed.data } }, userProfileResponseSchema);
-    setBusy(false);
-    if (answer.kind === "ok") {
-      await session.keepName(answer.data.user.displayName);
-      setName(answer.data.user.displayName);
-      setTyping(false);
-      setSaid({ words: "Your name is saved.", bad: false });
-    } else {
-      setSaid({ words: answer.kind === "refused" ? answer.message : NO_ANSWER, bad: true });
-    }
-  };
-  return (
-    <Part title="Your name" icon="user">
-      <Field label="Full name" bare placeholder="First and last name" value={name} onChange={(v) => { setName(v); setTyping(true); setSaid(null); }} name maxLength={100} onDone={() => void save()} />
-      {typed.success ? null : <Txt kind="small" colour="badText">Enter your name.</Txt>}
-      <Said words={said?.words ?? null} bad={said?.bad ?? false} />
-      {changed ? <Button label="Save name" small busy={busy} onPress={() => void save()} style={styles.start} /> : null}
-    </Part>
   );
 }
 
@@ -563,13 +505,26 @@ function NotificationsPart(props: { push: Push; setPush: (push: Push) => void; s
   );
 }
 
-function BoardsPart({ belongs, boards }: { belongs: boolean; boards: ReturnType<typeof useHideMe> }) {
+/** Hide me, for whoever is on a business's boards (21o; Kd, 2026-12-29): never for somebody with no business. */
+function BoardsPart({ places, boards }: { places: Places; boards: ReturnType<typeof useHideMe> }) {
   const { hide, busy, said, load, save } = boards;
-  if (hide.kind === "loading") return null;
+  if (hide.kind === "loading" || places.kind === "loading" || (places.kind === "ok" && places.orgs.length === 0)) return null;
+  const belongs = places.kind === "ok";
   return (
     <Part title="Leaderboards" icon="trophy">
       <HideMe hide={hide} busy={busy} said={said} onChange={(hidden) => void save(hidden)} onAgain={() => void load()} />
       {hide.kind === "ok" && belongs ? <Txt kind="small">The same at every place you belong to.</Txt> : null}
+    </Part>
+  );
+}
+
+/** AI Photo Analysis (41n): for everybody, as anybody can take a photo of a meal. */
+function AiPhotosPart() {
+  const setting = useAiPhotosSetting();
+  if (setting.now.kind === "loading") return null;
+  return (
+    <Part title={AI_PHOTOS_WORDS.title} icon="camera">
+      <AiPhotosSwitches {...setting} />
     </Part>
   );
 }
@@ -936,7 +891,7 @@ function AccountPart({
       <View style={styles.between}>
         <Txt kind="small">Sign-in</Txt>
         <Txt kind="strong" style={styles.value}>
-          Email code or Google
+          {signInWays()}
         </Txt>
       </View>
       {born === null ? null : <BornLine born={born} onBorn={onBorn} />}

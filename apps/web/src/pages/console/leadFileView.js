@@ -1,6 +1,7 @@
 // Leads from a file (ROADMAP 20c-iii): the words and choices of the Import leads panel,
 // worked out from the server's check. Pure, so each one is tested on its own.
 import { LEAD_FILE_FIELD_WORDS, LEAD_FILE_WORDS, LEAD_SOURCE_WORDS, leadFileNotAddedWords, leadFileWarningWords } from '@app/shared';
+import { sayReply } from '../../utils/ownWords';
 
 const count = (n) => n.toLocaleString('en');
 
@@ -70,7 +71,7 @@ export const addedTitle = (preview) => (preview.counts.add === 0 ? LEAD_FILE_WOR
 
 /** Somebody not added, as a row shows them: their name (or the row, with none) and why. */
 export function notAddedRow(entry) {
-  return { name: entry.fullName === '' ? `Row ${count(entry.row)}` : entry.fullName, why: leadFileNotAddedWords(entry) };
+  return { name: entry.fullName === '' ? `Row ${count(entry.row)}` : entry.fullName, why: sayReply(leadFileNotAddedWords(entry)) };
 }
 
 /** Rows not added that the file does not name one by one (past the listed ones). */

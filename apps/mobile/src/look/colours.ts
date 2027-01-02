@@ -642,6 +642,8 @@ export const medal = {
   levelWord: "#E8C98A",
   keyEmpty: "rgba(255,255,255,0.14)",
 } as const;
+/** A badge's stage in words, in its metal's colour (45b): platinum the ice blue of its medal. */
+export const stageColours = { bronze: "#E8A878", silver: "#DFE4EA", gold: "#F2C14E", platinum: "#6FD0FF" } as const;
 export const medalShades = {
   shelf: "linear-gradient(to bottom, #3a3129 0%, #1a1511 70%, #0e0b09 100%)",
   heading: "linear-gradient(90deg, rgba(255,190,120,0.35), rgba(255,190,120,0))",

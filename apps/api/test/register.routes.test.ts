@@ -763,7 +763,7 @@ d("the register: products, sales and tax (real Postgres)", () => {
       const refused = await sell(gymId, owner.cookies, sale(water.id, 199));
       expect(refused.statusCode).toBe(409);
       expect(errorOf(refused)).toBe("product_currency_changed");
-      expect(messageOf(refused)).toBe("Water is priced in USD, and you now sell in GBP. Nothing was sold: open Water under Products and save its price in GBP.");
+      expect(messageOf(refused)).toBe("Water is priced in US dollars, and you now sell in British pounds. Nothing was sold: open Water under Products and save its price in British pounds.");
       expect(await salesOf(gymId)).toEqual(before);
       expect(await stockOf(water.id)).toBe(7);
 

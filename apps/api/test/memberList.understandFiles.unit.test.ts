@@ -6,7 +6,7 @@
 // beside it, run over files nobody here typed.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MEMBER_LIST_COLUMN_SAMPLES, type MemberFileGrid, memberFileRefusalWords, memberFileResultSchema, memberListUnderstandResultSchema, type MemberListUnderstanding, type MemberListWarningRow } from "@app/shared";
+import { MEMBER_LIST_COLUMN_SAMPLES, MEMBER_LIST_FIELD_LABELS, MEMBER_LIST_SAMPLE_CSV, MEMBER_LIST_SAMPLE_ROWS, type MemberFileGrid, memberFileRefusalWords, memberFileResultSchema, memberListUnderstandResultSchema, type MemberListUnderstanding, type MemberListWarningRow } from "@app/shared";
 import { memberFilesOpen, understandMemberFile } from "../src/modules/orgs/memberList/parseMemberFile.js";
 import { openMemberFileContents } from "../src/modules/orgs/memberList/openFile.js";
 import { sniffMemberFile } from "../src/modules/orgs/memberList/sniff.js";
@@ -16,8 +16,9 @@ const FIXTURES = new URL("./fixtures/member-list/", import.meta.url);
 
 /** The sniff, then the worker's own code in-process, then the understanding —
  *  the route's own path (3a-iii) with the worker taken out of it. */
-async function understand(file: string, country: string | null = "IN"): Promise<MemberListUnderstanding> {
-  const bytes = fs.readFileSync(new URL(file, FIXTURES));
+const understand = (file: string, country: string | null = "IN"): Promise<MemberListUnderstanding> => understandBytes(fs.readFileSync(new URL(file, FIXTURES)), country);
+
+async function understandBytes(bytes: Buffer, country: string | null): Promise<MemberListUnderstanding> {
   const sniffed = sniffMemberFile(bytes);
   if (sniffed.kind === "refused") throw new Error(`refused at the sniff: ${sniffed.refusal.code}`);
   const opened = memberFileResultSchema.parse(await openMemberFileContents(sniffed.kind, bytes));
@@ -45,6 +46,18 @@ const STATUSES = [
   { label: "Frozen", count: 1 },
   { label: "Pending", count: 1 },
 ];
+
+describe("the sample file Import offers", () => {
+  // A business that fills it in and imports it is never asked what a column is, wherever it is.
+  it.each([["IN"], ["US"], ["GB"], ["JP"], [null]])("in %s, every column is read as its heading says, and everybody in it is kept whole", async (country) => {
+    const found = await understandBytes(Buffer.from(MEMBER_LIST_SAMPLE_CSV, "utf8"), country);
+    expect(found.columns.map((column) => (column.guess === null ? null : MEMBER_LIST_FIELD_LABELS[column.guess]))).toEqual(MEMBER_LIST_SAMPLE_ROWS[0]);
+    expect(found.needsMapping).toBe(false);
+    expect(found.warnings).toEqual([]);
+    expect(found.counts).toMatchObject({ dataRows: 2, kept: 2, noContact: 0, duplicates: 0, withEmail: 2, withPhone: 2, withMemberNumber: 2, withStatus: 2, withMembershipType: 2, withJoinedOn: 2, withEndsOn: 2, withPaymentStatus: 2, withDateOfBirth: 2 });
+    expect(found.rows[0]).toMatchObject({ fullName: "Ada Lovelace", email: "ada@example.com", phone: "+12025550123", memberNumber: "1001", status: "Active", membershipType: "Monthly", joinedOn: "2026-01-15", endsOn: "2027-01-15", paymentStatus: "Paid", dateOfBirth: "1990-12-10" });
+  });
+});
 
 describe("the Excel workbook", () => {
   it("is read into seven people, on the sheet that holds them", async () => {

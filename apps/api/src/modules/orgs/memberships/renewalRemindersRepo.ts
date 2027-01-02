@@ -66,7 +66,7 @@ export async function remindedHeld(
   });
 }
 
-/** The repeating memberships in use, of the gym's current records, of one line, one or these memberships, or one
+/** The recurring memberships in use, of the gym's current records, of one line, one or these memberships, or one
  *  record, each with whoever pays for it (18i) and the address on that record now (18w reads every line). */
 export async function payersHeld(sql: SqlOrTx, q: { gymId: string; typeId?: string; heldIds?: readonly string[]; entryId?: string }): Promise<PayerHeld[]> {
   return (await heldWithPayers(sql, { ...q, anyLine: true })).map((r) => r.held);

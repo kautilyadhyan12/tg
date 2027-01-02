@@ -2,6 +2,8 @@ import { orgWords } from '@app/shared';
 import { DETAILS_SECTIONS, SETTINGS_SECTION } from './consolePlaces';
 import { agreementOfSection } from './agreementView';
 import { memberContactTitle } from './memberContactView';
+import { zoneWords } from '../../components/console/timeZoneWords';
+import { say } from '../../utils/ownWords';
 
 // SETTINGS' SIDE LIST (V11-a; boards `Settings`, `PhoneSettings`): the sections in four groups,
 // each with a short line of its state, and one section shown at a time.
@@ -19,7 +21,7 @@ export function settingsGroups(orgType, may) {
         gym ? { id: SETTINGS_SECTION.details, title: `${words.itCap} details` } : null,
         gym || may.owner === true ? { id: SETTINGS_SECTION.payments, title: 'Payments' } : null,
         may.anyOwner === true ? { id: SETTINGS_SECTION.businessTerms, title: "KWAZO's Business Terms" } : null,
-        gym ? { id: SETTINGS_SECTION.hours, title: "When we're open" } : null,
+        gym ? { id: SETTINGS_SECTION.hours, title: "Opening hours" } : null,
         gym ? { id: SETTINGS_SECTION.memberContact, title: memberContactTitle(orgType) } : null,
       ],
     },
@@ -31,7 +33,7 @@ export function settingsGroups(orgType, may) {
         gym ? { id: SETTINGS_SECTION.referrals, title: 'Refer a friend' } : null,
         may.schedule === true ? { id: SETTINGS_SECTION.bookingRules, title: 'Booking rules' } : null,
         gym ? { id: SETTINGS_SECTION.agreement, title: 'Membership agreements' } : null,
-        gym ? { id: SETTINGS_SECTION.deletedForms, title: 'Signed forms of deleted members' } : null,
+        gym ? { id: SETTINGS_SECTION.deletedForms, title: say('Signed forms of deleted members') } : null,
       ],
     },
     {
@@ -73,14 +75,14 @@ export function shownSection(named, ids) {
   return { id: id ?? ids[0] ?? null, chosen: id !== null };
 }
 
-/** Gym details' line in the side list: where the gym is and the zone its day ends on. */
-export function detailsLine(org) {
+/** Gym details' line in the side list: where the gym is and the zone its day ends on, as a place. */
+export function detailsLine(org, now) {
   const city = typeof org?.city === 'string' ? org.city.trim() : '';
   const zone = typeof org?.timezone === 'string' ? org.timezone.trim() : '';
-  return [city, zone].filter((part) => part !== '').join(' · ');
+  return [city, zone === '' ? '' : zoneWords(zone, now)].filter((part) => part !== '').join(' · ');
 }
 
-/** When we're open's line in the side list, short: the section's own sentence says the rest. */
+/** Opening hours's line in the side list, short: the section's own sentence says the rest. */
 export function hoursLine(hours, loading) {
   if (loading) return 'Loading…';
   if (hours?.mode === 'open_24h') return 'Open 24 hours';

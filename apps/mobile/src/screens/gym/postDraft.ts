@@ -43,7 +43,7 @@ export function readDraftFile(text: string | null): DraftPost | null {
 }
 
 /** Under the box: who sees it. A full day is said by the server's own sentence when it happens. */
-export const postHint = (gymName: string): string => `Everyone at ${gymName} in the app sees it straight away. Where a photo was taken is never kept.`;
+export const postHint = (gymName: string): string => `Everyone at ${gymName} in the app sees it right away. Where a photo was taken is never kept.`;
 
 /** How many photos fit, then how many are on (Kd, 2026-12-23: "SHOULD HOW MANY PHOTOS CAN BE ATTACHED OR TAKEN BE SHOWN ?"). */
 export const photosLine = (on: number): string => (on === 0 ? `Up to ${String(GYM_POST_MAX_PHOTOS)} photos` : `${String(on)} of ${String(GYM_POST_MAX_PHOTOS)} photos`);

@@ -15,7 +15,11 @@ export interface Png {
 
 /** Reads an 8-bit colour PNG (types 2 and 6), enough to look inside the brand pictures in a test. */
 export function readPng(path: string): Png {
-  const b = readFileSync(path);
+  return decodePng(readFileSync(path), path);
+}
+
+/** The same for a PNG already in memory, as the one inside the website's tab icon. */
+export function decodePng(b: Buffer, path: string): Png {
   if (b.subarray(1, 4).toString("latin1") !== "PNG") throw new Error(`${path} is not a PNG`);
   const chunks: string[] = [];
   const idat: Buffer[] = [];

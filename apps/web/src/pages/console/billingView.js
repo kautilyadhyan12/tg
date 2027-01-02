@@ -50,6 +50,7 @@
 // Unreachable today only because nothing leaves `trialing`; pinned by a test.
 import { GYM_TRIAL_DAYS, LEGAL_FACTS, orgWords, PAID_PLAN_GRACE_DAYS, PLAN_CANCEL_DECIDE_HOURS, SMALLER_SIZE_DECIDE_HOURS } from '@app/shared';
 import { calendarDaysBetween } from '../../utils/joinClock';
+import { dayOf, timeOf } from '../../utils/dayAndTime';
 import { getItem, setItem } from '../../utils/storage';
 import { viewerPrivileges } from './consoleView';
 
@@ -173,16 +174,9 @@ export function consoleReadOnlyBanner(orgType) {
  *  payment method, or with Pay now for a plan paid through Razorpay (1d-ii). Staff who cannot
  *  manage billing are told who can, never to press a button they are not shown. */
 export function paymentOverdueBanner(orgType, canPay, through = 'paddle') {
-  const words = orgWords(orgType);
-  const fix =
-    through === 'razorpay'
-      ? canPay
-        ? "Press Pay now to pay it; once it's paid, everything opens again by itself."
-        : "Whoever manages billing can pay it; once it's paid, everything opens again by itself."
-      : canPay
-        ? 'Update your payment method to pay now; Paddle also tries your card again by itself.'
-        : 'Whoever manages billing can update the payment method; Paddle also tries the card again by itself.';
-  return `A payment for your ${words.it} is overdue. Nothing here can be changed and your ${words.people} get the free app only until it is paid. ${fix}`;
+  const until = `Payment overdue. Nothing here can be changed and your ${orgWords(orgType).people} get the free app only until`;
+  if (!canPay) return `${until} whoever manages billing pays it.`;
+  return through === 'razorpay' ? `${until} it is paid. Press Pay now to pay it.` : `${until} it is paid. Update your payment method to pay now.`;
 }
 
 /** Paid through Razorpay (an Indian gym, 1d-i). Its bill is paid, its card or bank account
@@ -274,7 +268,7 @@ export function planEndingText(org, now = Date.now()) {
   const sub = org?.subscription;
   if (sub?.paidThrough == null || sub?.cancelAtPeriodEnd !== true || sub?.handedOverBy != null || isFollowingPlan(sub)) return null;
   // Set to end by Cancel plan, or by a hand-over and then handed back: said without saying who.
-  if (canKeepPlan(org, now)) return `This plan is set to end. You can keep it until ${momentLabel(sub.keepUntil)}.`;
+  if (canKeepPlan(org, now)) return `This plan is set to end. You can keep it until ${momentLabel(sub.keepUntil, org)}.`;
   return "This plan is set to end and can't be kept now. You can choose a plan again once it ends.";
 }
 
@@ -306,7 +300,7 @@ export function cancelBox(org, now = Date.now()) {
   const deadline = Number.isFinite(end) ? end - PLAN_CANCEL_DECIDE_HOURS * 60 * 60 * 1000 : null;
   const mind =
     deadline !== null && deadline > now
-      ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString())}.`
+      ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString(), org)}.`
       : "It's too close to the end to change your mind after this.";
   if (sub.status === 'trialing') {
     return {
@@ -397,7 +391,7 @@ export function followingText(org, now = Date.now()) {
   const date = trialEndDateLabel(sub.currentPeriodEnd) ?? 'its first day';
   if (sub.cancelAtPeriodEnd === true) {
     return canKeepPlan(org, now)
-      ? `This plan was cancelled before it started, so nothing is charged. To keep it, press Keep my plan before ${momentLabel(sub.keepUntil)}.`
+      ? `This plan was cancelled before it started, so nothing is charged. To keep it, press Keep my plan before ${momentLabel(sub.keepUntil, org)}.`
       : `This plan was cancelled before it started, so nothing is charged. You can choose a plan again once the current one ends on ${date}.`;
   }
   // Razorpay's window took a small card or UPI check, given back: never "nothing is charged".
@@ -441,7 +435,7 @@ export function followingCancelBox(org, now = Date.now()) {
       "It won't start, and nothing is charged.",
       `${people} ${one ? 'keeps' : 'keep'} everything until ${date}, when ${followedPlanName(sub)} ends. Then they get the free app only.`,
       deadline !== null && deadline > now
-        ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString())}.`
+        ? `You can change your mind until ${momentLabel(new Date(deadline).toISOString(), org)}.`
         : "It's too close to the start to change your mind after this.",
     ],
     confirm: 'Cancel new plan',
@@ -534,11 +528,11 @@ function paidSeatCap(sub) {
   return Number.isFinite(sub?.planSeatCap) ? sub.planSeatCap : (sub?.seatCap ?? null);
 }
 
-/** "25 Oct, 10:07 pm" in the viewer's own locale, or null. */
-function momentLabel(iso) {
-  const at = new Date(iso ?? '');
-  if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+/** "25 Oct, 22:07": an instant in the viewer's own time zone, as every date of the plan they pay KWAZO for is
+ *  (`freeTrialZone`; spec Part 3 §17.16), written 12-hour or 24-hour as the business chose; null for one that can't be read. */
+function momentLabel(iso, org) {
+  const day = dayOf(iso, undefined, false);
+  return day === '' ? null : `${day}, ${timeOf(iso, undefined, org?.clockFormat)}`;
 }
 
 /** A PAID PLAN'S HEADLINE: "Up to 1,000 members · $199 a month". */
@@ -615,16 +609,17 @@ export function pendingFit(org, now = Date.now()) {
   if (pending == null || !Number.isFinite(used)) return null;
   if (used <= pending.seatCap) return { tooMany: false, text: `Your ${orgWords(org?.orgType).people} fit.` };
   const otherwise = isPaidThroughRazorpay(org) ? null : (pending.ifTooMany ?? null);
-  return { tooMany: true, text: tooManyWarning(used, pending.seatCap, pending.decideAt, sub, otherwise, org?.orgType, now) };
+  return { tooMany: true, text: tooManyWarning(used, pending.seatCap, pending.decideAt, sub, otherwise, org, now) };
 }
 
 /** "You have 250 members. Remove 50 by 24 Oct, 11:30 pm to move to 200. If not, you move to 500
  *  members ($129 a month)." — or stay on the gym's own size when nothing smaller fits. */
-function tooManyWarning(used, targetCap, decideAt, sub, fallback, orgType, now = Date.now()) {
+function tooManyWarning(used, targetCap, decideAt, sub, fallback, org, now = Date.now()) {
+  const orgType = org?.orgType;
   // Once the time has passed (an attempt at Paddle failed and is tried again), none is named:
   // the next attempt counts again.
   const at = new Date(decideAt ?? '').getTime();
-  const by = Number.isNaN(at) || at <= now ? null : momentLabel(decideAt);
+  const by = Number.isNaN(at) || at <= now ? null : momentLabel(decideAt, org);
   const stayCap = paidSeatCap(sub);
   const otherwise =
     fallback != null
@@ -756,7 +751,7 @@ export function sizeRows(plans, org) {
       kind: 'smaller',
       note: nextOn === null ? 'From your next payment' : `From ${nextOn}`,
       // Through Razorpay a gym with too many members on the day stays on its size (1d-iii-b).
-      warning: over ? tooManyWarning(used, cap, decideAt, sub, razorpay ? null : fallbackPlan(plans, used, onSize), org?.orgType) : null,
+      warning: over ? tooManyWarning(used, cap, decideAt, sub, razorpay ? null : fallbackPlan(plans, used, onSize), org) : null,
       disabled: false,
     };
   });
@@ -848,23 +843,23 @@ export function isTrialing(org) {
  *  past its own end date indefinitely"; since 2026-08-28 the 04:00 sweep ends one
  *  (:22341), so a gym is past its end date only until that job next runs. The
  *  case is smaller and it is not gone, so the negative is still returned and
- *  `bannerFor` below still decides the words. */
-export function trialDaysLeft(trialEndsAt, now = Date.now()) {
+ *  `bannerFor` below still decides the words.
+ *
+ *  `timeZone`: the business's own, for our own free trial (`freeTrialZone`). */
+export function trialDaysLeft(trialEndsAt, now = Date.now(), timeZone = undefined) {
   const at = new Date(trialEndsAt ?? '');
   if (Number.isNaN(at.getTime()) || !Number.isFinite(now)) return null;
-  return calendarDaysBetween(now, at.getTime());
+  return calendarDaysBetween(now, at.getTime(), timeZone);
 }
 
-/** The date the trial runs out, in the VIEWER's own locale.
- *
- *  The locale argument is left `undefined` deliberately, exactly as
- *  `formatJoinedAt` leaves it: four sites in this app force `'en-IN'` or
- *  `'en-US'` on every user on earth and have their own owed line naming each of
- *  them. This is not the place to add a fifth. */
-export function trialEndDateLabel(trialEndsAt) {
-  const at = new Date(trialEndsAt ?? '');
-  if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+/** Whose clock a free trial's last day is read on: the business's. A trial Kd gave days to runs to the last second of its
+ *  day there (14d), so on the clock of anybody further east it is already the next day, and the page would name a day later
+ *  than the one given. A trial paid for ends at a payment, an instant on the viewer's clock as every payment's date is. */
+export const freeTrialZone = (org) => (isSubscribed(org) ? undefined : org?.timezone);
+
+/** The date the trial runs out, "28 Jan", on `timeZone`'s clock (the viewer's own where none is given); null for none. */
+export function trialEndDateLabel(trialEndsAt, timeZone = undefined) {
+  return dayOf(trialEndsAt, timeZone, false) || null;
 }
 
 /** §4.2's own threshold, quoted not recalled: *"Seat pressure | members ≥ 90 %
@@ -926,13 +921,11 @@ export function seatMeter(org) {
  *
  *  **The trailing full stop now appears on all three surfaces.** Two of them
  *  had none; unifying the sentence is what makes one owner possible, and a
- *  meter that reads "42 of 300 members." on the roster and in the banner
+ *  meter that reads "42 of 300 members in the app." on the roster and in the banner
  *  is the same true sentence in both places. */
 export function seatLineText(meter, orgType) {
   if (meter === null || meter === undefined) return null;
-  return meter.full
-    ? `${meter.used.toLocaleString()} of ${meter.cap.toLocaleString()} ${orgWords(orgType).people} — your ${orgWords(orgType).it} is full, so nobody else can join yet.`
-    : `${meter.used.toLocaleString()} of ${meter.cap.toLocaleString()} ${orgWords(orgType).people}.`;
+  return meter.full ? memberMeterText(meter, orgType) : `${memberMeterText(meter, orgType)}.`;
 }
 
 /** Members' own meter line (spec Part 3 §18.2): "146 of 500 members in the app", and
@@ -941,7 +934,28 @@ export function memberMeterText(meter, orgType) {
   if (meter === null || meter === undefined) return null;
   const w = orgWords(orgType);
   const line = `${meter.used.toLocaleString()} of ${meter.cap.toLocaleString()} ${w.people} in the app`;
-  return meter.full ? `${line} — your ${w.it} is full, so nobody else can join yet.` : line;
+  return meter.full ? `${line} — your ${w.it} is full, so nobody else can join.` : line;
+}
+
+/** The plan's size under Members' title: for whoever manages the plan, and for everybody once the app is full, since
+ *  that stops whoever adds or invites people. */
+export function planSizeLine(org) {
+  const meter = seatMeter(org);
+  if (meter === null) return null;
+  return meter.full || canManageBilling(viewerPrivileges(org)) ? memberMeterText(meter, org?.orgType) : null;
+}
+
+/** A payment that failed, in one line: who tries again, what can be done now, and how long members keep the plan. */
+function failedPaymentText(org, managesPlan) {
+  const words = orgWords(org?.orgType);
+  const keep = `Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after it failed.`;
+  const razorpay = isPaidThroughRazorpay(org);
+  if (managesPlan) {
+    return razorpay ? `Payment failed. Razorpay will try again, or you can pay now. ${keep}` : `Payment failed. Paddle will try your card again, or you can update it. ${keep}`;
+  }
+  return razorpay
+    ? `Payment failed. Razorpay will try again, or whoever manages billing can pay it. ${keep}`
+    : `Payment failed. Paddle will try again, or whoever manages billing can update the card. ${keep}`;
 }
 
 /** Part 3 §4.2, the persistent slot above every console screen. One banner or
@@ -968,6 +982,9 @@ export function memberMeterText(meter, orgType) {
 export function bannerFor(org, now = Date.now()) {
   const sub = org?.subscription;
   const meter = seatMeter(org);
+  // The plan's own news (a free trial, a nearly full plan) is for whoever manages the plan. What stops anybody's work is
+  // for everybody: no plan, a payment overdue or failed, and a full app (Kd, 2026-12-29).
+  const managesPlan = canManageBilling(viewerPrivileges(org));
   // THE WORDS COME OFF THE ORG THIS BANNER IS ABOUT, so no caller has to know
   // there is a vocabulary at all (roadmap 2b).
   const words = orgWords(org?.orgType);
@@ -988,7 +1005,7 @@ export function bannerFor(org, now = Date.now()) {
       tone: 'danger',
       text:
         org?.paymentOverdue === true
-          ? paymentOverdueBanner(org?.orgType, canManageBilling(viewerPrivileges(org)), org?.paymentOverdueThrough ?? 'paddle')
+          ? paymentOverdueBanner(org?.orgType, managesPlan, org?.paymentOverdueThrough ?? 'paddle')
           : consoleReadOnlyBanner(org?.orgType),
       // §4.2 gives this row no dismissal and it would be wrong to invent one:
       // the only dismissible state is `trial_info`, where putting the notice
@@ -1005,23 +1022,17 @@ export function bannerFor(org, now = Date.now()) {
     return {
       key: 'past_due',
       tone: 'warn',
-      ...(canManageBilling(viewerPrivileges(org)) ? { place: 'plan' } : {}),
-      text: isPaidThroughRazorpay(org)
-        ? canManageBilling(viewerPrivileges(org))
-          ? `A payment for your ${words.it} didn't go through. Razorpay tries again by itself, or you can pay now under Plan on the Overview. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`
-          : `A payment for your ${words.it} didn't go through. Razorpay tries again by itself, or whoever manages billing can pay it now. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`
-        : canManageBilling(viewerPrivileges(org))
-        ? `A payment for your ${words.it} didn't go through. Paddle will try your card again by itself, or you can update your payment method under Plan on the Overview. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`
-        : `A payment for your ${words.it} didn't go through. Paddle will try the card again by itself, or whoever manages billing can update the payment method. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`,
+      ...(managesPlan ? { place: 'plan' } : {}),
+      text: failedPaymentText(org, managesPlan),
       dismissible: false,
     };
   }
 
   // A trial the gym has paid for needs no warning: the plan it chose starts by itself.
-  if (isTrialing(org) && !isSubscribed(org)) {
-    const days = trialDaysLeft(sub.trialEndsAt, now);
+  if (managesPlan && isTrialing(org) && !isSubscribed(org)) {
+    const days = trialDaysLeft(sub.trialEndsAt, now, freeTrialZone(org));
     if (days !== null && days <= TRIAL_URGENT_DAYS) {
-      const date = trialEndDateLabel(sub.trialEndsAt);
+      const date = trialEndDateLabel(sub.trialEndsAt, freeTrialZone(org));
       // §4.2: "amber, not dismissible". The second sentence is the spec's own
       // ("Members keep Pro features only if a plan is active") in the words this
       // product actually uses — nothing on this surface is called Pro, and a
@@ -1039,21 +1050,22 @@ export function bannerFor(org, now = Date.now()) {
       // the direction that costs a gym its members' trust.
       const text =
         days < 0
-          ? `Your trial is past its end date. Your ${words.people} keep your ${words.it}'s features while it is still running.`
-          : `Trial ends ${date ?? 'soon'}. Your ${words.people} keep your ${words.it}'s features only while a plan is active.` +
-            (canPayDuringTrial(org) ? ' To keep them, choose a plan under Plan on the Overview: you pay today and get its full size at once.' : '');
+          ? `Your free trial's last day has passed. Your ${words.people} keep your ${words.it}'s features until it is switched off.`
+          : canPayDuringTrial(org)
+            ? `Trial ends ${date ?? 'soon'}. Choose a plan so your ${words.people} keep your ${words.it}'s features. You pay today, and it starts right away.`
+            : `Trial ends ${date ?? 'soon'}. Your ${words.people} keep your ${words.it}'s features only while a plan is active.`;
       return { key: 'trial_urgent', tone: 'warn', text, dismissible: false, ...(days >= 0 && canPayDuringTrial(org) ? { place: 'plan' } : {}) };
     }
   }
 
-  if (meter?.pressure === true) {
+  if (meter?.pressure === true && (managesPlan || meter.full)) {
     // A business that already holds the biggest size it can buy (`trialMembers` from the server,
     // the biggest size of its own list: 2,000 in dollars, 1,000 in rupees): more is by
     // arrangement, and the banner's button writes to us, for whoever manages billing. On its free
     // trial (4a-i), and paying too (4b-i): Change size would list no bigger size. A trial begun
     // before, or a plan, on a smaller limit can still choose a bigger size.
     const atBiggest = Number.isFinite(org?.trialMembers) && meter.cap >= org.trialMembers;
-    const contact = atBiggest && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
+    const contact = atBiggest && managesPlan ? fullTrialContact() : null;
     const makeRoom = contact === null && canMakeRoomNow(org);
     return {
       key: 'seat_pressure',
@@ -1065,7 +1077,7 @@ export function bannerFor(org, now = Date.now()) {
         (makeRoom
           ? ' Press Change size under Plan on the Overview.'
           : contact !== null
-            ? ` To have more than ${meter.cap.toLocaleString()} ${words.people}, write to us.`
+            ? ` Write to us to add more ${words.people}.`
             : ''),
       ...(makeRoom ? { place: 'plan' } : {}),
       ...(contact !== null ? { mailto: contact } : {}),
@@ -1073,8 +1085,8 @@ export function bannerFor(org, now = Date.now()) {
     };
   }
 
-  if (isTrialing(org)) {
-    const days = trialDaysLeft(sub.trialEndsAt, now);
+  if (managesPlan && isTrialing(org)) {
+    const days = trialDaysLeft(sub.trialEndsAt, now, freeTrialZone(org));
     if (days === null) return null;
     // §4.2: "(dismissible/day)". The only dismissible state, and the only one
     // where dismissing is honest — the other three are about something the

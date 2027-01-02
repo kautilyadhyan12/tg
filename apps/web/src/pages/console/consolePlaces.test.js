@@ -9,6 +9,7 @@ import {
   calendarTo,
   canOpenPlace,
   dayOrNull,
+  membershipStepTo,
   placeFor,
   placeTo,
   sentencePlace,
@@ -146,6 +147,21 @@ describe('where each place is', () => {
     expect(trainerWeekTo('iron-house', 'a b&c')).toBe('/console/iron-house/personal-training?trainer=a%20b%26c');
     expect(trainerWeekTo('iron-house', null)).toBe('/console/iron-house/personal-training');
     expect(trainerWeekTo('', 'u-sam')).toBeNull();
+  });
+});
+
+describe('where a step about the list’s memberships leads (33d-ii)', () => {
+  it('to the box of one membership, to one name’s Set up, to every name waiting, or to the page', () => {
+    const TYPE = '55555555-5555-4555-8555-555555555501';
+    const at = (step) => membershipStepTo('iron-house', { typeId: null, word: null, ...step });
+    const M = '/console/iron-house/memberships';
+    expect(at({ typeId: TYPE, word: '50% off & Co' })).toBe(`${M}?give=${TYPE}&name=50%25%20off%20%26%20Co`);
+    expect(at({ word: 'Quarterly #2' })).toBe(`${M}?setup=1&name=Quarterly%20%232`);
+    expect(at({})).toBe(`${M}?setup=1`);
+    expect(at({ all: true })).toBe(M);
+    // What the address says is read back as the name itself.
+    expect(new URL(`https://x.test${at({ word: 'Quarterly #2' })}`).searchParams.get('name')).toBe('Quarterly #2');
+    expect(membershipStepTo('', { typeId: null, word: 'Quarterly' })).toBeNull();
   });
 });
 

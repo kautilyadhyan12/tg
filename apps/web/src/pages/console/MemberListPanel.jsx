@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronRight, ClipboardList, CreditCard, Download, ListChecks, Loader2, Mail, MessageSquare, Minus, Search, SlidersHorizontal, Tag, Trash2, Upload, UserMinus, UserPlus, X } from 'lucide-react';
@@ -19,8 +19,8 @@ import { FITNESS_PLAN_WORDS, canManagePlans } from './mealPlansView';
 import MemberListUpload from './MemberListUpload';
 import { saveFile } from './saveFile';
 import { staffTag, viewerPrivileges } from './consoleView';
-import { renewalsWaiting } from './membershipWordsView';
-import { canOpenPlace, membershipBoxTo, placeFor } from './consolePlaces';
+import { renewalsWaiting, toGiveLines } from './membershipWordsView';
+import { canOpenPlace, membershipBoxTo, membershipStepTo, placeFor } from './consolePlaces';
 import {
   CHIP_KINDS,
   EMPTY_FILTERS,
@@ -58,6 +58,11 @@ import {
   untickFromAll,
 } from './memberListPeople';
 import { quickFilters } from './memberQuickFilters';
+import { avatarClass } from './personTone';
+import { memberStatus } from './memberStatus';
+import LoadMore from '../../components/console/LoadMore';
+import StatusPill from '../../components/console/StatusPill';
+import { say } from '../../utils/ownWords';
 
 // The gym's own list on the Members screen (spec Part 3 §18.2–18.4; ROADMAP 5b-v-a-i),
 // drawn from `console.css` as `MembersList`, `MembersPhone` and `MembersFilter` show it:
@@ -287,24 +292,52 @@ function AppWord({ view }) {
   );
 }
 
+/** Notices drawn over the list before Show all. */
+const NOTICES_FOLDED = 1;
+
+/** THE NOTICES OVER THE LIST, IN ONE BOX (33e): however many there are, the first and a button for the rest, so they
+ *  never push the list out of the window; opened, they scroll inside the box and the button closes them again.
+ *  `notices`: `{ key, keep, node }`, each node one line; one marked `keep` says what the list shows now, so it stays. */
+function ListNotices({ notices }) {
+  const [all, setAll] = useState(false);
+  const first = notices.filter((notice, i) => i < NOTICES_FOLDED || notice.keep);
+  if (notices.length === 0) return null;
+  const folds = first.length < notices.length;
+  const open = all && folds;
+  return (
+    <section className="c-signs" aria-label="Notices" data-testid="list-notices">
+      <ul className={open ? 'c-signs-rows c-signs-all' : 'c-signs-rows'}>
+        {(open ? notices : first).map((notice) => (
+          <Fragment key={notice.key}>{notice.node}</Fragment>
+        ))}
+      </ul>
+      {folds ? (
+        <button type="button" className="c-btn c-btn-link c-s14 c-w6 c-signs-fold" aria-expanded={open} onClick={() => setAll(!open)}>
+          {open ? 'View fewer notices' : `View all ${count(notices.length)} notices`}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
 /** THE SIGN ATOP MEMBERS WHILE AN IMPORT LEFT ANYBODY TO REVIEW (5b-v-d-iv; RULINGS
- *  2026-09-29): it glows until nobody is left. See who opens the review page (Kd at the
+ *  2026-09-29): it glows until nobody is left. View list opens the review page (Kd at the
  *  click-through: names in the sign would pile up), and the list tags every one. */
 function ReviewSign({ review, words }) {
   const { orgSlug } = useParams();
   return (
-    <section className="c-callout items-start" data-testid="review-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <li className="c-sign" data-testid="review-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{reviewSignWords(review.count, words)}</span>
           <Link to={`/console/${orgSlug}/members/review`} className="c-s14 c-w6 c-lk" data-testid="review-see-who">
-            See who
+            View list
           </Link>
         </div>
         <span className="c-s14 c-t2">An import found something to check on each. They&apos;re tagged Review needed in the list.</span>
       </div>
-    </section>
+    </li>
   );
 }
 
@@ -315,9 +348,9 @@ function ReviewSign({ review, words }) {
  *  only read, which is told nothing it cannot do. */
 function RenewalsSign({ sign, to, off }) {
   return (
-    <section className="c-callout items-start" data-testid="renewals-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <li className="c-sign" data-testid="renewals-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{off ? sign.titleOff : sign.title}</span>
           {to !== null && !off ? (
@@ -328,7 +361,28 @@ function RenewalsSign({ sign, to, off }) {
         </div>
         <span className="c-s14 c-t2">{to !== null || off ? sign.detail : `${sign.detail} ${sign.ask}`}</span>
       </div>
-    </section>
+    </li>
+  );
+}
+
+/** THE SIGN WHILE A MEMBERSHIP ON THE LIST IS NOT ON SOMEBODY'S PAGE (33d-ii): what the import's
+ *  last screen said is still to do, for whoever pressed Done, until it is done. One a membership, with
+ *  its button. `to` is null for somebody who may not open Memberships, who reads who can. */
+function GiveSign({ line, to, off }) {
+  return (
+    <li className="c-sign" data-testid="give-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="c-s15">{to !== null || off ? line.text : `${line.text} ${line.ask}`}</span>
+          {to !== null && !off ? (
+            <Link to={to} className="c-s14 c-w6 c-lk">
+              {line.button}
+            </Link>
+          ) : null}
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -337,9 +391,9 @@ function RenewalsSign({ sign, to, off }) {
  *  those people in the list below; once it has, the sign says what can be done with each. */
 function OverSign({ sign, onReview, onShowOwing }) {
   return (
-    <section className="c-callout items-start" data-testid="over-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <li className="c-sign" data-testid="over-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{sign.title}</span>
           {sign.button !== null ? (
@@ -362,7 +416,7 @@ function OverSign({ sign, onReview, onShowOwing }) {
           </div>
         ) : null}
       </div>
-    </section>
+    </li>
   );
 }
 
@@ -371,18 +425,18 @@ function OverSign({ sign, onReview, onShowOwing }) {
 function DuplicatesSign({ duplicates }) {
   const { orgSlug } = useParams();
   return (
-    <section className="c-callout items-start" data-testid="duplicates-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <li className="c-sign" data-testid="duplicates-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{duplicatesSignWords(duplicates.count)}</span>
           <Link to={`/console/${orgSlug}/members/duplicates`} className="c-s14 c-w6 c-lk" data-testid="duplicates-review">
             Review
           </Link>
         </div>
-        <span className="c-s14 c-t2">Each is two records that share a name, a phone or a member number. Merge them, or mark them as different people.</span>
+        <span className="c-s14 c-t2">{say('Each is two profiles that share a name, a phone or a member number. Merge them, or mark them as different people.')}</span>
       </div>
-    </section>
+    </li>
   );
 }
 
@@ -423,7 +477,7 @@ export default function MemberListPanel({
 }) {
   const [list, setList] = useState(null);
   const [listError, setListError] = useState(null);
-  // Overview's "See who" beside Payment due opens the list already showing them, or the
+  // Overview's "View list" beside Payment due opens the list already showing them, or the
   // past members who still owe (20d-ii).
   const [filters, setFilters] = useState(() => startFilters(startShow));
   // Said once, when the list is first drawn: the filter is the list's own from then on.
@@ -434,18 +488,21 @@ export default function MemberListPanel({
     onStartTaken();
   }, [onStartTaken]);
   const [typed, setTyped] = useState('');
-  // "See all in Members" from search (`?search=`): the same words in this list's box, once.
+  // "View all in Members" from search (`?search=`): the same words in this list's box, once.
   useEffect(() => {
     if (startSearch === null) return;
     setTyped(startSearch);
+    // Asked for from search while somebody's page is open: the list is under it.
+    setOpenId(undefined);
     onStartSearchTaken();
   }, [startSearch, onStartSearchTaken]);
   const [page, setPage] = useState({ loading: true, error: null, entries: [], total: 0, cursor: null });
   const [loadingMore, setLoadingMore] = useState(false);
   const [tick, setTick] = useState(0);
-  // The list's membership names, read for the sign that says a renewal waits. Only for
-  // staff the server gives them to (`members.confirm`); anybody else reads no sign.
+  // The list's membership names, read for the signs that say a renewal waits, or a membership to
+  // give. Only for staff the server gives them to (`members.confirm`); anybody else reads no sign.
   const [listNames, setListNames] = useState([]);
+  const [listTypes, setListTypes] = useState([]);
   const readsNames = viewerPrivileges(gym).includes('members.confirm');
   useEffect(() => {
     if (gymId === null || !readsNames) return undefined;
@@ -453,7 +510,9 @@ export default function MemberListPanel({
     Promise.resolve()
       .then(() => orgService.getMembershipWords(gymId))
       .then((res) => {
-        if (!cancelled) setListNames(res.data.words);
+        if (cancelled) return;
+        setListNames(res.data.words);
+        setListTypes(res.data.types);
       })
       .catch(() => {
         if (!cancelled) setListNames([]);
@@ -463,6 +522,7 @@ export default function MemberListPanel({
     };
   }, [gymId, readsNames, refreshKey, tick]);
   const renewalSigns = readsNames && typeof gym?.slug === 'string' ? renewalsWaiting(listNames, words) : [];
+  const giveLines = readsNames && typeof gym?.slug === 'string' ? toGiveLines(listNames, listTypes, words) : null;
   const opensMemberships = canOpenPlace(viewerPrivileges(gym), 'memberships');
   /** undefined: no box open · null: adding somebody · an id: that person's page. */
   const [openId, setOpenId] = useState(undefined);
@@ -861,11 +921,31 @@ export default function MemberListPanel({
     change({ ...EMPTY_FILTERS, app: [word] });
   };
 
+  // One box for both pages below, by its key: a first import turns the empty page into the list, and the box must stay on
+  // what was imported, not start again.
+  const importBox = importing ? (
+    <MemberListUpload
+      key="import"
+      gymId={gymId}
+      gym={gym}
+      words={words}
+      readOnly={readOnly}
+      onClose={() => setImporting(false)}
+      onImported={() => {
+        setTick((n) => n + 1);
+        onRosterChanged();
+      }}
+      onShowNoCard={showNoCard}
+    />
+  ) : null;
+
   if (!page.loading && page.error === null && noList) {
     return (
       <div className="flex flex-col gap-5 md:gap-6" data-testid="member-list-panel">
         <section className="c-card px-6 py-12 flex flex-col items-center gap-3 text-center">
-          <UserPlus aria-hidden="true" className="w-7 h-7 c-t3" />
+          <span className="c-empty-ic" aria-hidden="true">
+            <UserPlus size={28} />
+          </span>
           <h2 className="c-h2">Your list is empty</h2>
           {goneLine ? <p className="c-s15 c-t1 max-w-[460px]" data-testid="members-gone-for-good">{goneLine}</p> : null}
           <p className="c-s15 c-t2 max-w-[460px]">Import your {words.people} from a spreadsheet, or add them one at a time.</p>
@@ -881,20 +961,7 @@ export default function MemberListPanel({
           </div>
         </section>
         {emptyExtra}
-        {importing ? (
-          <MemberListUpload
-            gymId={gymId}
-            gym={gym}
-            words={words}
-            readOnly={readOnly}
-            onClose={() => setImporting(false)}
-            onImported={() => {
-              setTick((n) => n + 1);
-              onRosterChanged();
-            }}
-            onShowNoCard={showNoCard}
-          />
-        ) : null}
+        {importBox}
         {openId !== undefined ? (
           <MemberListPerson
             key={openId ?? 'new'}
@@ -922,7 +989,7 @@ export default function MemberListPanel({
 
   const totalWords = !current
     ? `${count(page.total)} past ${page.total === 1 ? words.person : words.people}`
-    : `${count(page.total)} ${page.total === 1 ? words.person : words.people}${empty ? '' : ' match'}`;
+    : `${count(page.total)} ${page.total === 1 ? words.person : words.people}${empty ? ' on your list' : ' match'}`;
 
   /** "12 members", "1 past member". */
   const peopleWords = (k) => `${count(k)} ${current ? '' : 'past '}${k === 1 ? words.person : words.people}`;
@@ -1015,32 +1082,69 @@ export default function MemberListPanel({
     );
   }
 
-  return (
-    <div className={`flex flex-col gap-5 md:gap-6 ${picked > 0 ? 'pb-32 md:pb-0' : ''}`} data-testid="member-list-panel">
-      {(list?.review?.count ?? 0) > 0 ? <ReviewSign review={list.review} words={words} /> : null}
-      {(list?.duplicates?.count ?? 0) > 0 ? <DuplicatesSign duplicates={list.duplicates} /> : null}
-      {renewalSigns.map((sign) => (
-        <RenewalsSign key={sign.key} sign={sign} to={opensMemberships ? membershipBoxTo(gym.slug, sign.typeId, sign.word) : null} off={readOnly} />
-      ))}
-      {overCount > 0 || owingCount > 0 ? (
-        <OverSign
-          sign={overSignWords(overCount, words, { inView: overView, readOnly, owing: owingCount, owingInView: owingView })}
-          onReview={reviewOver}
-          onShowOwing={showOwing}
-        />
+  // Who needs a look and how many are shown: at the end of the quick filters' line, or of the tools' where there is none.
+  const totals = (
+    <span className="flex items-center gap-3 ml-auto md:min-h-10">
+      {/* Check these (§18.2), as one quiet link beside the count, as Leads keeps its
+          own line: it shows the people whose tag carries a ⚠. */}
+      {needsCheck > 0 && current ? (
+        <button
+          type="button"
+          onClick={() => seeWho('needs_check')}
+          data-testid="check-these"
+          className="c-btn-link c-s14 c-w6 flex items-center gap-1.5 whitespace-nowrap"
+          style={{ color: 'var(--warn)' }}
+        >
+          <AlertTriangle aria-hidden="true" className="w-4 h-4" />
+          {`${count(needsCheck)} need${needsCheck === 1 ? 's' : ''} attention`}
+        </button>
       ) : null}
+      {!page.loading && page.error === null ? (
+        <span className="c-s14 c-t2 c-num text-right whitespace-nowrap" data-testid="list-total">
+          {totalWords}
+        </span>
+      ) : null}
+    </span>
+  );
+
+  const notices = [
+    (list?.review?.count ?? 0) > 0 ? { key: 'review', node: <ReviewSign review={list.review} words={words} /> } : null,
+    (list?.duplicates?.count ?? 0) > 0 ? { key: 'duplicates', node: <DuplicatesSign duplicates={list.duplicates} /> } : null,
+    ...renewalSigns.map((sign) => ({
+      key: sign.key,
+      node: <RenewalsSign sign={sign} to={opensMemberships ? membershipBoxTo(gym.slug, sign.typeId, sign.word) : null} off={readOnly} />,
+    })),
+    ...(giveLines ?? []).map((line) => ({ key: line.key, node: <GiveSign line={line} to={opensMemberships ? membershipStepTo(gym.slug, line) : null} off={readOnly} /> })),
+    overCount > 0 || owingCount > 0
+      ? {
+          key: 'over',
+          keep: overView || owingView,
+          node: (
+            <OverSign
+              sign={overSignWords(overCount, words, { inView: overView, readOnly, owing: owingCount, owingInView: owingView })}
+              onReview={reviewOver}
+              onShowOwing={showOwing}
+            />
+          ),
+        }
+      : null,
+  ].filter((notice) => notice !== null);
+
+  return (
+    <div className={`flex flex-col gap-4 ${picked > 0 ? 'pb-32 md:pb-0' : ''}`} data-testid="member-list-panel">
+      <ListNotices notices={notices} />
       {/* The toolbar stays at the top of the screen on a computer while the list scrolls, and
           with people selected the bar over them sits in it (Kd, 2026-09-28: at the bottom of
           the list he had to scroll back up to act), as Gmail and HubSpot keep theirs. */}
       <div className="flex flex-col gap-3 c-sticky-tools">
         <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-3">
-          <label className="c-search w-full md:max-w-[460px] md:flex-grow">
+          <label className="c-search w-full md:w-auto md:flex-1 md:min-w-[240px] md:max-w-[460px]">
             <Search aria-hidden="true" className="w-[18px] h-[18px]" />
             <input
               type="search"
-              aria-label={`Search your ${words.people} by name, email, phone or member number`}
+              aria-label={say`Search your ${words.people} by name, email, phone or member number`}
               maxLength={MEMBER_LIST_QUERY_MAX_CHARS}
-              placeholder={phone ? 'Search' : 'Search by name, email, phone or member number'}
+              placeholder={phone ? 'Search' : say('Search by name, email, phone or member number')}
               value={typed}
               onChange={(e) => {
                 setTyped(e.target.value);
@@ -1063,7 +1167,7 @@ export default function MemberListPanel({
               </button>
             ) : null}
             {page.total > 0 && picked === 0 ? (
-              <button type="button" onClick={() => void download(null)} disabled={downloading} data-testid="download-shown" className="c-btn c-btn-quiet c-btn-lg">
+              <button type="button" onClick={() => void download(null)} disabled={downloading} data-testid="download-shown" className="c-btn c-btn-s c-btn-lg">
                 {downloading ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Download aria-hidden="true" className="w-4 h-4" />}
                 Export CSV
               </button>
@@ -1071,53 +1175,38 @@ export default function MemberListPanel({
             {/* What the gym has sent (20f-ii), for staff who may send: `sentMessagesTo` is its
                 page, given only to them. It stays with people ticked: it acts on nobody. */}
             {current && sentMessagesTo !== null ? (
-              <Link to={sentMessagesTo} data-testid="sent-messages" className="c-btn c-btn-quiet c-btn-lg">
+              <Link to={sentMessagesTo} data-testid="sent-messages" className="c-btn c-btn-s c-btn-sm">
                 <MessageSquare aria-hidden="true" className="w-4 h-4" />
                 Sent messages
               </Link>
             ) : null}
-            <span className="flex-grow" />
-            {/* Check these (§18.2), as one quiet link beside the count, as Leads keeps its
-                own line: it shows the people whose tag carries a ⚠. */}
-            {needsCheck > 0 && current ? (
-              <button
-                type="button"
-                onClick={() => seeWho('needs_check')}
-                data-testid="check-these"
-                className="c-btn-link c-s14 c-w6 flex items-center gap-1.5 whitespace-nowrap"
-                style={{ color: 'var(--warn)' }}
-              >
-                <AlertTriangle aria-hidden="true" className="w-4 h-4" />
-                {`${count(needsCheck)} need${needsCheck === 1 ? 's' : ''} attention`}
-              </button>
-            ) : null}
-            {!page.loading && page.error === null ? (
-              <span className="c-s14 c-t2 c-num text-right whitespace-nowrap" data-testid="list-total">
-                {totalWords}
-              </span>
-            ) : null}
+            {quick.length > 1 ? null : totals}
           </div>
         </div>
 
         {quick.length > 1 ? (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick filters" data-testid="quick-filters">
-            {quick.map((q) => (
-              <button
-                key={q.key}
-                type="button"
-                aria-pressed={q.on}
-                onClick={() => {
-                  if (q.key !== 'everyone' || !q.on) change(q.next);
-                }}
-                data-testid={`quick-${q.key}`}
-                className={q.on ? 'c-chip c-chip-on' : 'c-chip'}
-              >
-                {q.warn ? <span className="c-dot c-dot-warn" aria-hidden="true" /> : null}
-                {q.text}{q.count !== null ? ' ' : null}
-                {q.count !== null ? <span className="c-n">{count(q.count)}</span> : null}
-              </button>
-            ))}
-            <span className="c-s14 c-t2">Quick filters</span>
+          <div className="flex flex-wrap md:flex-nowrap items-center md:items-end gap-x-4 gap-y-2">
+            {/* On a phone one line that slides sideways, as the phone's own apps draw them. */}
+            <div className="c-quick" role="group" aria-label="Quick filters" data-testid="quick-filters">
+              {quick.map((q) => (
+                <button
+                  key={q.key}
+                  type="button"
+                  aria-pressed={q.on}
+                  onClick={() => {
+                    if (q.key !== 'everyone' || !q.on) change(q.next);
+                  }}
+                  data-testid={`quick-${q.key}`}
+                  className={q.on ? 'c-chip c-chip-on' : 'c-chip'}
+                >
+                  {q.warn ? <span className="c-dot c-dot-warn" aria-hidden="true" /> : null}
+                  {q.text}{q.count !== null ? ' ' : null}
+                  {q.count !== null ? <span className="c-n">{count(q.count)}</span> : null}
+                </button>
+              ))}
+              <span className="c-s14 c-t2">Quick filters</span>
+            </div>
+            {totals}
           </div>
         ) : null}
 
@@ -1336,20 +1425,7 @@ export default function MemberListPanel({
         />
       ) : null}
 
-      {importing ? (
-        <MemberListUpload
-          gymId={gymId}
-          gym={gym}
-          words={words}
-          readOnly={readOnly}
-          onClose={() => setImporting(false)}
-          onImported={() => {
-            setTick((n) => n + 1);
-            onRosterChanged();
-          }}
-          onShowNoCard={showNoCard}
-        />
-      ) : null}
+      {importBox}
 
       {tidyNote !== null ? (
         <p className="c-s14 c-t1" role="status" data-testid="tidy-note" ref={tidyNoteRef}>
@@ -1380,18 +1456,20 @@ export default function MemberListPanel({
           ) : null}
           <ul>
             {page.entries.map((e, i) => {
-              const app = appView(e.app, today);
+              const app = appView(e.app, today, gym?.timezone);
               const past = e.formerAt !== null;
               // What the membership they hold says, or the gym's own words (23a-i).
               const cells = rowCells(e, today);
-              // Status in plain words when all is well ("Active · Paid"); a payment due or
-              // overdue is the exception, and a tag.
-              const payPlain = !past && cells.payment !== null && !cells.owes;
-              const payTag = !past && cells.owes;
+              // One pill when all is well ("Active · Paid"); a payment due or overdue is a
+              // pill of its own, amber or red.
+              const { status, pay } = memberStatus(cells, past, (e.held ?? null) !== null);
+              // A phone's one line ends with the payment; one that is owed is its pill there too.
+              const owed = !past && cells.owes ? pay : null;
+              const line = rowWords(e, today, words.person, gym?.timezone);
               return (
                 <li
                   key={e.entryId}
-                  className={`flex flex-col ${i > 0 ? 'border-t' : 'md:border-t'} ${rowPicked(e.entryId) ? 'c-picked' : ''}`}
+                  className={`c-lit flex flex-col ${i > 0 ? 'border-t' : 'md:border-t'} ${rowPicked(e.entryId) ? 'c-picked' : ''}`}
                   style={{ borderColor: 'var(--line)' }}
                 >
                   <div className="flex items-start md:items-center pl-1">
@@ -1402,10 +1480,10 @@ export default function MemberListPanel({
                     type="button"
                     data-testid="list-row"
                     onClick={() => setOpenId(e.entryId)}
-                    className={`c-member-grid ${past ? 'c-member-grid-past' : ''} grid flex-grow min-w-0 text-left min-h-11 pr-4 py-3.5 md:pr-5 md:py-3`}
+                    className={`c-member-grid ${past ? 'c-member-grid-past' : ''} grid flex-grow min-w-0 text-left min-h-11 pr-4 py-2.5 md:pr-5 md:py-1`}
                   >
                     <span className="flex items-center gap-3 min-w-0" style={{ gridArea: 'who' }}>
-                    <span className="c-avatar c-avatar-sm c-avatar-md" aria-hidden="true">
+                    <span className={avatarClass(e.fullName, 'c-avatar-sm c-avatar-md')} aria-hidden="true">
                       {initialsOf(e.fullName || '')}
                     </span>
                     <span className="flex flex-col gap-0.5 min-w-0">
@@ -1432,36 +1510,45 @@ export default function MemberListPanel({
                       ) : null}
                     </span>
                     </span>
-                    <span className="md:hidden c-s14 c-t2" style={{ gridArea: 'words' }}>
-                      {rowWords(e, today, words.person).join(' · ')}
+                    <span className="md:hidden min-w-0 c-s14 c-t2" style={{ gridArea: 'words' }}>
+                      {(owed === null ? line : line.slice(0, -1)).join(' · ')}{' '}
+                      {owed !== null ? <StatusPill tone={owed.tone}>{owed.words}</StatusPill> : null}
+                      {/* The App word ends the same line on a phone; from 768 px it has a column. */}
+                      {phone ? (
+                        <span className="c-member-app">
+                          <AppWord view={app} />
+                        </span>
+                      ) : null}
                     </span>
                     <span className="hidden md:flex flex-col gap-0.5 min-w-0" style={{ gridArea: 'type' }}>
                       <span className="c-s14 c-t1 c-ell">{cells.membership ?? <span className="c-t3">—</span>}</span>
                       {!past && cells.ends !== null ? <span className="c-s14 c-t2 c-ell" data-testid="row-ends">{cells.ends}</span> : null}
                     </span>
-                    <span className="hidden md:flex flex-col items-start gap-1 min-w-0" style={{ gridArea: 'status' }}>
-                      {cells.status !== null || payPlain ? (
-                        <span className="c-s14 c-t1 c-ell max-w-full">
+                    <span className="hidden md:flex flex-wrap items-center gap-1 min-w-0" style={{ gridArea: 'status' }}>
+                      {status !== null ? (
+                        <StatusPill tone={status.tone} title={status.words}>
                           {cells.status}
-                          {cells.status !== null && payPlain ? ' · ' : null}
-                          {payPlain ? <span data-testid="row-pay">{cells.payment}</span> : null}
-                        </span>
+                          {cells.status !== null && status.settled !== null ? ' · ' : null}
+                          {status.settled !== null ? <span data-testid="row-pay">{status.settled}</span> : null}
+                        </StatusPill>
                       ) : null}
-                      {payTag ? (
-                        <span className={`c-tag ${cells.overdue ? 'c-tag-bad' : 'c-tag-warn'}`} data-testid="row-pay">
-                          {cells.payment}
-                        </span>
+                      {pay !== null ? (
+                        <StatusPill tone={pay.tone} title={pay.words} data-testid="row-pay">
+                          {pay.words}
+                        </StatusPill>
                       ) : null}
-                      {cells.status === null && !payPlain && !payTag ? <span className="c-s14 c-t3">—</span> : null}
+                      {status === null && pay === null ? <span className="c-s14 c-t3">—</span> : null}
                     </span>
                     {past ? (
                       <span className="hidden md:block c-s14 c-t2 c-ell" style={{ gridArea: 'ends' }}>
-                        {pastSince(e)}
+                        {pastSince(e, gym?.timezone)}
                       </span>
                     ) : null}
-                    <span className="pt-1 md:pt-0 min-w-0" style={{ gridArea: 'app' }}>
-                      <AppWord view={app} />
-                    </span>
+                    {phone ? null : (
+                      <span className="pt-1 md:pt-0 min-w-0" style={{ gridArea: 'app' }}>
+                        <AppWord view={app} />
+                      </span>
+                    )}
                     <ChevronRight aria-hidden="true" className="w-[18px] h-[18px] c-t3 self-center" style={{ gridArea: 'go' }} />
                   </button>
                   </div>
@@ -1535,10 +1622,7 @@ export default function MemberListPanel({
       ) : null}
 
       {!page.loading && page.cursor !== null ? (
-        <button type="button" onClick={loadMore} disabled={loadingMore} className="c-btn c-btn-s c-btn-lg w-full md:w-auto md:self-start">
-          {loadingMore ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
+        <LoadMore shown={`Showing ${count(page.entries.length)} of ${count(page.total)}`} busy={loadingMore} onClick={loadMore} />
       ) : null}
 
       {openId !== undefined ? (

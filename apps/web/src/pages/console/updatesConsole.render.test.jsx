@@ -127,8 +127,8 @@ describe('the page', () => {
     // The reactions as members see them: an icon and a number each, and none for a zero.
     const shown = within(within(pinned).getByTestId('reactions')).getAllByRole('button');
     expect(shown.map((el) => [el.getAttribute('aria-label'), el.textContent])).toEqual([
-      ['Like, 3 people. See who', '3'],
-      ['Strong, 1 person. See who', '1'],
+      ['Like, 3 people. View who reacted', '3'],
+      ['Strong, 1 person. View who reacted', '1'],
     ]);
     // Each icon is filled with the console's accent colour, by name.
     expect(shown.every((el) => el.querySelector('svg')?.style.fill === 'var(--accent)')).toBe(true);
@@ -141,7 +141,8 @@ describe('the page', () => {
 
   it('says there are no posts yet, and says a failed read failed', async () => {
     open();
-    expect(await screen.findByText('No posts yet. Write your first one above.')).toBeTruthy();
+    expect(await screen.findByText('No posts yet.')).toBeTruthy();
+    expect(screen.getByText('A post is news or a photo your members see in their app. Write your first one above.')).toBeTruthy();
     cleanup();
     resetConsoleOrgs();
     svc.list.mockRejectedValue(new Error('down'));
@@ -171,7 +172,7 @@ describe('the page', () => {
     open({ ...ORG, orgType: 'studio' });
     await screen.findByTestId('composer');
     expect(composer().getByRole('button', { name: 'Post to your clients' })).toBeTruthy();
-    expect(screen.getByText('Every one of your clients in the app sees it straight away. Nobody is emailed.')).toBeTruthy();
+    expect(screen.getByText('Every one of your clients in the app sees it right away. Nobody is emailed.')).toBeTruthy();
   });
 });
 
@@ -186,7 +187,7 @@ describe('who reacted', () => {
     await waitFor(() => expect(cards()).toHaveLength(1));
     const card = within(cards()[0]);
     expect(svc.reactors).not.toHaveBeenCalled();
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
     expect(svc.reactors).toHaveBeenCalledWith('g1', 'a', 'like');
     const box = within(await card.findByRole('region', { name: 'Who reacted Like' }));
     expect((await box.findAllByRole('listitem')).map((li) => li.textContent)).toEqual(['Asha Rao', 'No name yet']);
@@ -195,12 +196,12 @@ describe('who reacted', () => {
     expect(box.getByText('Like · 4 people')).toBeTruthy();
     expect(box.queryByText('Like · 3 people')).toBeNull();
     expect(box.getByText("Showing the newest 2 of 4. The others can't be listed here yet.")).toBeTruthy();
-    expect(card.getByRole('button', { name: 'Like, 3 people. See who' }).getAttribute('aria-expanded')).toBe('true');
+    expect(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }).getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(box.getByRole('button', { name: 'Close' }));
     expect(card.queryByRole('region')).toBeNull();
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
     expect(card.queryByRole('region')).toBeNull();
   });
 
@@ -213,8 +214,8 @@ describe('who reacted', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     const card = within(cards()[0]);
-    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. See who' }));
-    fireEvent.click(card.getByRole('button', { name: 'Fire, 1 person. See who' }));
+    fireEvent.click(card.getByRole('button', { name: 'Like, 3 people. View who reacted' }));
+    fireEvent.click(card.getByRole('button', { name: 'Fire, 1 person. View who reacted' }));
     const box = within(await card.findByRole('region', { name: 'Who reacted Fire' }));
     expect(await box.findByText('Chen Wu')).toBeTruthy();
     first({ reaction: 'like', total: 3, people: [{ name: 'Asha Rao', initials: 'AR' }] });
@@ -228,7 +229,7 @@ describe('who reacted', () => {
     svc.reactors.mockRejectedValue(new Error('down'));
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
-    fireEvent.click(within(cards()[0]).getByRole('button', { name: 'Like, 3 people. See who' }));
+    fireEvent.click(within(cards()[0]).getByRole('button', { name: 'Like, 3 people. View who reacted' }));
     expect((await within(cards()[0]).findByRole('alert')).textContent).toMatch(/Couldn't reach the server/);
   });
 });
@@ -877,6 +878,8 @@ describe('V9a, a busy day never stretches the page', () => {
     fireEvent.click(within(box).getByRole('button', { name: 'View all 200' }));
     expect(within(box).getAllByTestId('stopped-person').some((r) => r.className.includes('c-upd-later'))).toBe(false);
     expect(within(box).queryByRole('button', { name: 'View all 200' })).toBeNull();
+    fireEvent.click(within(box).getByRole('button', { name: 'View fewer' }));
+    expect(within(box).getAllByTestId('stopped-person').filter((r) => r.className.includes('c-upd-later'))).toHaveLength(195);
   });
 
   it('under two hundred stopped, the heading counts them all', async () => {
@@ -904,6 +907,57 @@ describe('V9a, a busy day never stretches the page', () => {
     expect(screen.getByText('Showing the 50 that have waited longest. 25 more will show as you answer these.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'View all 50 reported posts' }));
     expect(screen.getAllByTestId('reported-post')).toHaveLength(50);
+    // View fewer puts the rest out of sight, not away: what was being typed on one is kept (33f-ii).
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(screen.getAllByTestId('reported-post').filter((r) => !r.classList.contains('c-later'))).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'View all 50 reported posts' }));
+    expect(screen.getAllByTestId('reported-post').filter((r) => !r.classList.contains('c-later'))).toHaveLength(50);
+  });
+
+  it('a post kept or removed far down the open list: View fewer still shows only three, with what was said at the end of them', async () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      post: post(`r${i}`, `Reported ${i}`, { fromMember: true, authorId: 'u-w', author: { name: 'Wendy Writer', initials: 'WW' } }),
+      reports: 1,
+      allReports: 1,
+      reportsMark: 'c'.repeat(32),
+      reasons: { ...NO_REASONS, spam: 1 },
+      notes: [],
+      firstReportedAt: '2026-10-07T07:00:00.000Z',
+      lastReportedAt: '2026-10-07T08:00:00.000Z',
+    }));
+    svc.reported.mockResolvedValue({ ...reportedList(many), total: 6 });
+    svc.remove.mockResolvedValue({ removed: true });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'View all 6 reported posts' }));
+    svc.reported.mockResolvedValue({ ...reportedList(many.filter((_, i) => i !== 4)), total: 5 });
+    fireEvent.click(within(screen.getAllByTestId('reported-post')[4]).getByRole('button', { name: 'Remove post' }));
+    fireEvent.click(within(screen.getAllByTestId('reported-post')[4]).getByRole('group').querySelector('.c-btn-ds'));
+    await waitFor(() => expect(screen.getAllByTestId('reported-post')).toHaveLength(5));
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    const rows = screen.getAllByTestId('reported-post').filter((r) => !r.classList.contains('c-later'));
+    expect(rows.map((r) => r.textContent.match(/Reported \d/)[0])).toEqual(['Reported 0', 'Reported 1', 'Reported 2']);
+    expect(screen.getAllByTestId('said-here')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'View all 5 reported posts' })).toBeTruthy();
+  });
+
+  it('older posts close again: Show fewer posts leaves the newest, and Show older posts brings back what was read', async () => {
+    svc.list
+      .mockResolvedValueOnce(feed({ posts: [post('a', 'Newest', { createdAt: '2026-10-07T09:00:00.000Z' }), post('b', 'Middle', { createdAt: '2026-10-07T08:00:00.000Z' })], next: 'cursor-1' }))
+      .mockResolvedValueOnce(feed({ posts: [post('c', 'Older', { createdAt: '2026-10-07T07:00:00.000Z' })] }));
+    open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: 'Show fewer posts' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show older posts' }));
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    const inSight = () => cards().filter((card) => !card.classList.contains('c-later')).length;
+    expect(screen.queryByRole('button', { name: 'Show older posts' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer posts' }));
+    expect(inSight()).toBe(2);
+    // The button that went with its own press leaves the keyboard on the one in its place.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show older posts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show older posts' }));
+    expect(inSight()).toBe(3);
+    expect(svc.list).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -1159,5 +1213,17 @@ describe('photos to check (44e)', () => {
     expect(part().queryByRole('button', { name: /Allow|Remove|Stop/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'View all 50 photos to check' }));
     expect(screen.getAllByTestId('asked-photo')).toHaveLength(50);
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(screen.getAllByTestId('asked-photo')).toHaveLength(3);
+  });
+});
+
+// 33f-i: the day and the time a post was written is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says when a post was written on the business's own clock", async () => {
+    svc.list.mockResolvedValue(feed({ posts: [post('p1', 'Open late tonight', { createdAt: '2026-12-20T03:30:00.000Z' })] }));
+    open({ ...ORG, timezone: 'America/New_York', clockFormat: '12h' });
+    await screen.findByText('Open late tonight');
+    expect(cards()[0].textContent).toMatch(/19 Dec( 2026)?, 10:30 PM/);
   });
 });

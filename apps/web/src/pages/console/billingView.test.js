@@ -63,6 +63,7 @@ import {
   trialDaysLeft,
   trialEndDateLabel,
 } from './billingView';
+import { planState } from './paymentsOverviewView';
 import { setCurrentUserId } from '../../utils/storage';
 
 /** A fixed instant with plenty of room either side of local midnight, so a
@@ -253,6 +254,36 @@ describe('trialDaysLeft', () => {
   });
 });
 
+describe("a free trial's last day is the business's own (14d, round one's H2)", () => {
+  // The last second of 28 January in Chicago, as Kd's day is kept: already the 29th in New York, London and Kolkata.
+  const lastSecond = '2027-01-29T05:59:59.000Z';
+  const noonBefore = Date.parse('2027-01-27T18:00:00.000Z');
+  const shown = '28 Jan';
+
+  it('whoever reads it, wherever they are: the day Kd picked, and the days left to it', () => {
+    expect(trialEndDateLabel(lastSecond, 'America/Chicago')).toBe(shown);
+    expect(trialDaysLeft(lastSecond, noonBefore, 'America/Chicago')).toBe(1);
+    // It is the zone asked for that decides, not this computer's: a day later on a clock further east.
+    expect(trialEndDateLabel(lastSecond, 'Asia/Kolkata')).not.toBe(shown);
+    expect(trialDaysLeft(lastSecond, noonBefore, 'Asia/Kolkata')).toBe(2);
+    // From late evening in Chicago to the end of that same day.
+    expect(trialDaysLeft(lastSecond, Date.parse('2027-01-29T04:00:00.000Z'), 'America/Chicago')).toBe(0);
+  });
+
+  it('every place that says it asks for the business\'s zone', () => {
+    const org = { orgType: 'gym', timezone: 'America/Chicago', privileges: ['billing.manage'], subscription: { status: 'trialing', trialEndsAt: lastSecond, subscribed: false } };
+    expect(bannerFor(org, noonBefore).text).toMatch(new RegExp(`^Trial ends ${shown}\\.`));
+    expect(bannerFor({ ...org, timezone: 'Asia/Kolkata' }, noonBefore).text).not.toContain(shown);
+    expect(bannerFor(org, Date.parse('2027-01-08T18:00:00.000Z')).text).toBe('Free trial — 20 days left.');
+    expect(planState(org, noonBefore).text).toBe(`Free trial · ends ${shown}`);
+  });
+
+  it('a zone this browser cannot read falls back to the reader\'s own day, never to nothing', () => {
+    expect(trialEndDateLabel(lastSecond, 'Not/AZone')).toBe(trialEndDateLabel(lastSecond));
+    expect(trialDaysLeft(lastSecond, noonBefore, 'Not/AZone')).toBe(trialDaysLeft(lastSecond, noonBefore));
+  });
+});
+
 describe('trialEndDateLabel', () => {
   it('is null rather than a fabricated date', () => {
     expect(trialEndDateLabel(null)).toBeNull();
@@ -330,9 +361,9 @@ describe('seatLineText', () => {
     // An assertion made only against its own source moves whenever the source
     // does and proves nothing — :19960's tautological-golden-string finding,
     // which cost that round a second fix.
-    expect(seatLineText(seatMeter(trialing(20, { seatsUsed: 42 })))).toBe('42 of 300 members.');
+    expect(seatLineText(seatMeter(trialing(20, { seatsUsed: 42 })))).toBe('42 of 300 members in the app.');
     expect(seatLineText(seatMeter(trialing(20, { seatsUsed: 300 })))).toBe(
-      '300 of 300 members — your gym is full, so nobody else can join yet.',
+      '300 of 300 members in the app — your gym is full, so nobody else can join.',
     );
   });
 
@@ -352,7 +383,7 @@ describe('seatLineText', () => {
     const full = trialing(20, { seatsUsed: 300 });
     expect(bannerFor(full, NOW)?.text).toBe(seatLineText(seatMeter(full)));
     const atBiggest = trialing(20, { seatsUsed: 300, trialMembers: 300 });
-    expect(bannerFor(atBiggest, NOW)?.text).toBe(`${seatLineText(seatMeter(atBiggest))} To have more than 300 members, write to us.`);
+    expect(bannerFor(atBiggest, NOW)?.text).toBe(`${seatLineText(seatMeter(atBiggest))} Write to us to add more members.`);
   });
 });
 
@@ -491,7 +522,7 @@ describe('the read-only sentences at a studio', () => {
 
   it('says a studio is full in its own word', () => {
     expect(seatLineText({ used: 3, cap: 3, full: true, pressure: true }, 'studio')).toBe(
-      '3 of 3 clients — your studio is full, so nobody else can join yet.',
+      '3 of 3 clients in the app — your studio is full, so nobody else can join.',
     );
   });
 });
@@ -576,15 +607,16 @@ describe('bannerFor', () => {
     // nothing more.
     const b = bannerFor(trialing(-2), NOW);
     expect(b?.key).toBe('trial_urgent');
-    expect(b?.text).toContain('past its end date');
-    expect(b?.text).not.toMatch(/ended|expired/i);
+    expect(b?.text).toBe("Your free trial's last day has passed. Your members keep your gym's features until it is switched off.");
+    expect(b?.text).not.toMatch(/ended|expired|about to/i);
   });
 
-  it('carries one button only, to Plan on the Overview, and only where its sentence sends the reader there', () => {
+  it('carries one button only, to Plan on the Overview, and only where the reader has something to do there', () => {
     // The CTAs §4.2 pairs with each state open a Billing screen that does not exist, so
-    // none is offered. A sentence that names Plan on the Overview carries `place: 'plan'`
-    // (23d), where that card is; one that says "write to us" carries `mailto` (4a-i, a full
-    // free trial, for whoever pays); any other new field has to be added here on purpose.
+    // none is offered. A sentence about the plan or its card carries `place: 'plan'` (23d), where
+    // that card is; one that says "write to us" carries `mailto` (4a-i, a full free trial, for
+    // whoever pays); any other new field has to be added here on purpose. What staff who cannot
+    // manage the plan read is in `planNotices.render.test.jsx`, every role by every notice.
     const trainer = { staffRole: 'trainer', privileges: ['members.read'] };
     const lateBy = (over = {}) => gym({ subscription: { status: 'past_due', trialEndsAt: inDays(-10), seatCap: 100 }, ...over });
     const fullPaid = (over = {}) =>
@@ -596,24 +628,23 @@ describe('bannerFor', () => {
     const cases = [
       ['a trial with weeks left', trialing(27), false],
       ['a trial two days from its end, read by whoever pays', trialing(2), true],
-      ['the same trial, read by a trainer', trialing(2, trainer), false],
       ['a trial past its end date', trialing(-1), false],
       ['a full trial at the biggest size, read by whoever pays', trialing(20, { seatsUsed: 290, trialMembers: 300 }), false, true],
-      ['a full trial at the biggest size, read by a trainer', trialing(20, { seatsUsed: 290, trialMembers: 300, ...trainer }), false],
+      ['a full trial at the biggest size, read by a trainer', trialing(20, { seatsUsed: 300, trialMembers: 300, ...trainer }), false],
       ['a full trial begun before 4a-i, below the biggest size', trialing(20, { seatsUsed: 290, trialMembers: 2000 }), false],
       ['a failed payment, read by whoever pays', lateBy(), true],
       ['a failed payment, read by a trainer', lateBy(trainer), false],
       ['a full paying gym, read by whoever pays', fullPaid(), true],
       ['a full paying gym at its list\'s biggest size, read by whoever pays', fullPaid({ trialMembers: 100 }), false, true],
-      ['a full paying gym, read by a trainer', fullPaid(trainer), false],
+      ['a full paying gym, read by a trainer', fullPaid({ seatsUsed: 100, ...trainer }), false],
       ['a gym with no plan', gym({ consoleReadOnly: true }), false],
     ];
     for (const [what, org, sent, mail = false] of cases) {
       const b = bannerFor(org, NOW);
       expect(b, what).not.toBeNull();
-      // The button and the words that name its place go together, both ways.
-      expect(b.text.includes('under Plan on the Overview'), what).toBe(sent);
-      expect(b.text.includes('write to us'), what).toBe(mail);
+      // The button and the words that say what to do there go together, both ways.
+      expect(/Press Change size under Plan on the Overview|Choose a plan|you can update it/.test(b.text), what).toBe(sent);
+      expect(/write to us/i.test(b.text), what).toBe(mail);
       expect(Object.keys(b).sort(), what).toEqual(['dismissible', 'key', 'text', 'tone', ...(sent ? ['place'] : []), ...(mail ? ['mailto'] : [])].sort());
       expect(b.place, what).toBe(sent ? 'plan' : undefined);
     }
@@ -658,7 +689,7 @@ describe('bannerFor', () => {
     // The payment method is updated on Paddle's page from the plan card (1c-i), and the grace is
     // the worker's 2 days (Kd, RULINGS 2026-09-24); it promises no retry of its own.
     expect(b?.text).toBe(
-      "A payment for your gym didn't go through. Paddle will try your card again by itself, or you can update your payment method under Plan on the Overview. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Paddle will try your card again, or you can update it. Your members keep everything for 2 days after it failed.',
     );
     expect(b?.text).not.toMatch(/retry|retrying/i);
   });
@@ -667,16 +698,16 @@ describe('bannerFor', () => {
     const owed = gym({ subscription: null, consoleReadOnly: true, paymentOverdue: true });
     expect(bannerFor(owed, NOW)).toMatchObject({
       key: 'read_only',
-      text: 'A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Update your payment method to pay now; Paddle also tries your card again by itself.',
+      text: 'Payment overdue. Nothing here can be changed and your members get the free app only until it is paid. Update your payment method to pay now.',
     });
     // Staff who cannot pay are told who can, not to press what they are not shown.
     const trainer = { ...owed, staffRole: 'trainer', privileges: ['members.read'] };
     expect(bannerFor(trainer, NOW)?.text).toBe(
-      'A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Whoever manages billing can update the payment method; Paddle also tries the card again by itself.',
+      'Payment overdue. Nothing here can be changed and your members get the free app only until whoever manages billing pays it.',
     );
     const lateForTrainer = gym({ staffRole: 'trainer', privileges: ['members.read'], subscription: { status: 'past_due', seatCap: 100 } });
     expect(bannerFor(lateForTrainer, NOW)?.text).toBe(
-      "A payment for your gym didn't go through. Paddle will try the card again by itself, or whoever manages billing can update the payment method. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Paddle will try again, or whoever manages billing can update the card. Your members keep everything for 2 days after it failed.',
     );
     // Without the flag (an older api, or a trial that ended) it is the plain read-only line.
     expect(bannerFor(gym({ subscription: null, consoleReadOnly: true }), NOW)?.text).toMatch(/has no plan/);
@@ -927,15 +958,16 @@ describe('the banner for a trial the gym has paid for', () => {
 
   it('tells a free trial’s billing staff, near the end, that choosing a plan is paying today', () => {
     const text = bannerFor(trialing(2), NOW)?.text;
-    expect(text).toContain('To keep them, choose a plan under Plan on the Overview: you pay today and get its full size at once.');
+    expect(text).toContain("Choose a plan so your members keep your gym's features. You pay today, and it starts right away.");
     expect(text).not.toContain('when the trial ends');
-    expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)?.text).not.toContain('choose a plan');
+    // Staff who cannot choose a plan are not told to (33d-i): `planNotices.render.test.jsx` has every role.
+    expect(bannerFor(trialing(2, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)).toBeNull();
   });
 
   it('a business full at the biggest size it can buy writes to us, with a button that opens an email, on its trial or paying; one on a smaller size does not', () => {
     const fullTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000 }, seatsUsed: 2000, trialMembers: 2000 });
     const b = bannerFor(fullTrial, NOW);
-    expect(b?.text).toBe('2,000 of 2,000 members — your gym is full, so nobody else can join yet. To have more than 2,000 members, write to us.');
+    expect(b?.text).toBe('2,000 of 2,000 members in the app — your gym is full, so nobody else can join. Write to us to add more members.');
     expect(b?.mailto).toBe('support@getkwazo.com');
     expect(b?.place).toBeUndefined();
     const paidTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(10), seatCap: 2000, subscribed: true, priceLabel: '$379', currentPeriodEnd: inDays(10) }, seatsUsed: 2000, trialMembers: 2000 });
@@ -946,7 +978,7 @@ describe('the banner for a trial the gym has paid for', () => {
     // An Indian business paying for 1,000, its list's biggest (4b-i): Change size has nothing bigger, so it writes to us.
     const india = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 1000, subscribed: true, priceLabel: '₹6,499', currentPeriodEnd: inDays(20) }, seatsUsed: 1000, trialMembers: 1000 });
     const full = bannerFor(india, NOW);
-    expect(full?.text).toBe('1,000 of 1,000 members — your gym is full, so nobody else can join yet. To have more than 1,000 members, write to us.');
+    expect(full?.text).toBe('1,000 of 1,000 members in the app — your gym is full, so nobody else can join. Write to us to add more members.');
     expect(full?.mailto).toBe('support@getkwazo.com');
     expect(full?.place).toBeUndefined();
     // Read by a trainer: neither button.
@@ -955,7 +987,7 @@ describe('the banner for a trial the gym has paid for', () => {
     expect(trainerReads?.place).toBeUndefined();
     // A trial begun before 4a-i, full at its old 100: it can still choose a bigger size, so no Write to us (review, L1).
     const oldTrial = gym({ subscription: { status: 'trialing', trialEndsAt: inDays(5), seatCap: 100 }, seatsUsed: 100, trialMembers: 2000 });
-    expect(bannerFor(oldTrial, NOW)?.text).toBe('100 of 100 members — your gym is full, so nobody else can join yet.');
+    expect(bannerFor(oldTrial, NOW)?.text).toBe('100 of 100 members in the app — your gym is full, so nobody else can join.');
     expect(bannerFor(oldTrial, NOW)?.mailto).toBeUndefined();
     // And a server before 4a-i, which does not say the trial's size: none either.
     expect(bannerFor({ ...fullTrial, trialMembers: undefined }, NOW)?.mailto).toBeUndefined();
@@ -983,7 +1015,7 @@ describe('the banner for a trial the gym has paid for', () => {
 
   it('points a full paying gym at a bigger size', () => {
     const full = gym({ subscription: { status: 'active', trialEndsAt: null, seatCap: 100, subscribed: true, priceLabel: '$79', currentPeriodEnd: inDays(20) }, seatsUsed: 95 });
-    expect(bannerFor(full, NOW)?.text).toBe('95 of 100 members. Press Change size under Plan on the Overview.');
+    expect(bannerFor(full, NOW)?.text).toBe('95 of 100 members in the app. Press Change size under Plan on the Overview.');
   });
 });
 
@@ -1015,7 +1047,7 @@ describe('a smaller size and the Plan card (1c-iii)', () => {
   it('says what will change and whether the members fit, with how many to remove and by when', () => {
     expect(pendingChangeText(waiting, 'gym')).toBe(`Changing to 500 members ($129 a month) on ${trialEndDateLabel(END)}`);
     expect(pendingChangeText(paying, 'gym')).toBeNull();
-    const by = new Date('2036-10-25T03:00:00.000Z').toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const by = new Date('2036-10-25T03:00:00.000Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     expect(pendingFit(gym(waiting, 1100))).toEqual({
       tooMany: true,
       text: `You have ${(1100).toLocaleString()} members. Remove 600 by ${by} to move to 500. If not, you stay on ${(1000).toLocaleString()} members ($199 a month).`,
@@ -1211,12 +1243,12 @@ describe('an Indian gym paying through Razorpay (1d-i)', () => {
 
   it('an overdue payment is paid with Pay now (1d-ii), never on Paddle\'s page; staff who can\'t pay are told who can', () => {
     expect(paymentOverdueBanner('gym', true, 'razorpay')).toBe(
-      "A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Press Pay now to pay it; once it's paid, everything opens again by itself.",
+      'Payment overdue. Nothing here can be changed and your members get the free app only until it is paid. Press Pay now to pay it.',
     );
     expect(paymentOverdueBanner('gym', false, 'razorpay')).toBe(
-      "A payment for your gym is overdue. Nothing here can be changed and your members get the free app only until it is paid. Whoever manages billing can pay it; once it's paid, everything opens again by itself.",
+      'Payment overdue. Nothing here can be changed and your members get the free app only until whoever manages billing pays it.',
     );
-    expect(paymentOverdueBanner('gym', true)).toMatch(/Paddle also tries your card/);
+    expect(paymentOverdueBanner('gym', true)).toMatch(/Update your payment method to pay now\.$/);
   });
 });
 
@@ -1341,10 +1373,10 @@ describe('a plan paid through Razorpay, managed from the console (1d-ii)', () =>
 
   it('a failed payment on a Razorpay plan says Pay now, to billing staff only', () => {
     expect(bannerFor(gym({ status: 'past_due' }), NOW)?.text).toBe(
-      "A payment for your gym didn't go through. Razorpay tries again by itself, or you can pay now under Plan on the Overview. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Razorpay will try again, or you can pay now. Your members keep everything for 2 days after it failed.',
     );
     expect(bannerFor(gym({ status: 'past_due' }, { staffRole: 'trainer', privileges: ['members.read'] }), NOW)?.text).toBe(
-      "A payment for your gym didn't go through. Razorpay tries again by itself, or whoever manages billing can pay it now. Your members keep everything for 2 days after a failed payment.",
+      'Payment failed. Razorpay will try again, or whoever manages billing can pay it. Your members keep everything for 2 days after it failed.',
     );
   });
 });

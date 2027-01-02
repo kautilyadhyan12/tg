@@ -29,7 +29,6 @@ import {
   myCancelDoneSchema,
   myCancelFrontDeskSooner,
   myCancelFrozen,
-  iphoneKeepsOnlineOut,
   memberGiftOff,
   periodListedMinor,
   myCancelLines,
@@ -91,8 +90,6 @@ const changed = (): OrgsError => new OrgsError(409, "cancel_changed", MY_CANCEL_
 export interface Whose {
   gymName: string;
   timezone: string;
-  /** The business's country; null where it has none. */
-  country: string | null;
   /** The record the membership is on. */
   entryId: string;
   /** The reader's own record. */
@@ -102,17 +99,17 @@ export interface Whose {
 /** Whose it is, or 404; a member somebody else pays for is told who can cancel it (409). Asked again under the locks. */
 export async function whoseOf(sql: Sql | TransactionSql, gymId: string, userId: string, membershipId: string): Promise<Whose> {
   const reader = await repo.readerOf(sql, gymId, userId);
-  if (reader === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (reader === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   const own = reader.entryId !== null && reader.holders === 1 ? reader.entryId : null;
   const entryId = await cancels.recordOfMembership(sql, gymId, membershipId);
   if (own === null || entryId === null) throw notFound();
   if (entryId === own) {
     const payer = await payerOf(sql, gymId, own);
     if (payer !== null) throw new OrgsError(409, "paid_by_someone", myCancelPaidByLine(payer.name));
-    return { gymName: reader.gymName, timezone: reader.timezone, country: reader.country, entryId, ownId: own };
+    return { gymName: reader.gymName, timezone: reader.timezone, entryId, ownId: own };
   }
   if (!(await paidForBy(sql, gymId, own)).some((p) => p.entryId === entryId)) throw notFound();
-  return { gymName: reader.gymName, timezone: reader.timezone, country: reader.country, entryId, ownId: own };
+  return { gymName: reader.gymName, timezone: reader.timezone, entryId, ownId: own };
 }
 
 /** The payments still to come before `lastDay`, after the cancel, as their bills will open: none for one that no longer
@@ -229,8 +226,8 @@ async function workOut(tx: TransactionSql, gymId: string, whose: Whose, membersh
   const notes: string[] = [];
   if (owedMinor > 0 && choices.some((c) => c.when !== "cooling_off")) {
     const payer = (await payerOf(tx, gymId, whose.entryId))?.entryId ?? whose.entryId;
-    // Apple's rule on an iPhone (41l-ii): asked only by an iPhone, and only outside the United States.
-    const keptOut = iphone && iphoneKeepsOnlineOut(whose.country) && (await heldBookingOnline(tx, gymId, [row.id], now, today)).has(row.id);
+    // Apple's rule on an iPhone (41l-ii): asked only by an iPhone.
+    const keptOut = iphone && (await heldBookingOnline(tx, gymId, [row.id], now, today)).has(row.id);
     notes.push(myCancelOwedNote(owedMinor, row.currency, whose.gymName, await cancels.chargeableCard(tx, gymId, payer), !keptOut));
   }
   if (choices.length > 0 && myCancelFrontDeskSooner(m, today)) notes.push(MY_CANCEL_WORDS.frontDeskSooner);
@@ -379,7 +376,7 @@ export async function cancelInApp(deps: CancelDeps, userId: string, gymId: strin
 /** Why they are leaving, once the cancel is done: theirs alone to answer, once. */
 export async function setCancelReason(deps: CancelDeps, userId: string, gymId: string, cancelId: string, reason: MyCancelReason, limit: Limit): Promise<MyCancelReasonResponse | null> {
   const reader = await repo.readerOf(deps.sql, gymId, userId);
-  if (reader === null) throw new OrgsError(404, "org_not_found", "Organisation not found.");
+  if (reader === null) throw new OrgsError(404, "org_not_found", "Business not found.");
   if (!(await limit())) return null;
   const stands = await cancels.setReason(deps.sql, gymId, cancelId, userId, reason, deps.now());
   if (stands === null) throw new OrgsError(404, "cancel_not_found", "Cancel not found.");

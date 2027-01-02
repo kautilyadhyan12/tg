@@ -11,15 +11,60 @@ appId: ${APP_ID}
 - tapOn: "Turn On All|Select All [0-9]+ Topics"
 # iOS 27 puts Allow and Don't Allow at the foot of the box's list, and keeps a pair of its own at the top that nothing
 # draws, both on one line, where a press misses (the line to the Duo, 2026-12-16). The pair drawn is one above the other.
+# Where an app asks to read, the first is named Continue and a second page follows (41k-ii, the line to a small iPhone).
 - scrollUntilVisible:
     element:
       text: "Don.t Allow"
       below:
-        text: "Allow"
+        text: "Allow|Continue"
     direction: DOWN
     # The list is three screens long at the largest text, and a swipe takes about 5 s on a busy Mac.
     timeout: 120000
 - tapOn:
-    text: "Allow"
+    text: "Allow|Continue"
     above:
       text: "Don.t Allow"
+# The second page, for an app that reads: "How much data would you like to share?", its Allow grey until one of the two is
+# chosen. Where the choices are read, the first is pressed, the past 30 days, which is what KWAZO says it starts with. At
+# the largest text Apple's page is read as one block and neither choice in it is read, however it is scrolled (41k-ii, the
+# line): there the list is scrolled to its end, where the second choice, everything recorded, lies over Allow, and it is
+# pressed where it lies. Then Allow, found as on the first page. A press that chose nothing leaves Allow grey, and the
+# walk red at the words it waits for next.
+- extendedWaitUntil:
+    visible: "How much data would you like to share.*"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "How much data would you like to share.*"
+    commands:
+      - extendedWaitUntil:
+          visible: "Past 30 Days and Future Data"
+          timeout: 5000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Past 30 Days and Future Data"
+          commands:
+            - tapOn: "Past 30 Days and Future Data"
+      - runFlow:
+          when:
+            notVisible: "Past 30 Days and Future Data"
+          commands:
+            - repeat:
+                times: 8
+                commands:
+                  - scroll
+            - tapOn:
+                point: "50%,45%"
+      - scrollUntilVisible:
+          element:
+            text: "Don.t Allow"
+            below:
+              text: "Allow"
+          direction: DOWN
+          timeout: 120000
+      - tapOn:
+          text: "Allow"
+          above:
+            text: "Don.t Allow"

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { gymDiscountSchema } from "./discounts.js";
 import { chargebackSeenSchema } from "./chargebacks.js";
 import { cardRefundOpenSchema, memberPaymentByHandSchema, memberPaymentMethodSchema, receiptNumberSchema, salePaymentMethodSchema } from "./memberBills.js";
-import { MEMBERSHIP_PRICE_MINOR_MAX, SALES_TAX_PCM_MAX, TAX_RATES_MAX } from "./memberships.js";
+import { MEMBERSHIP_PRICE_MINOR_MAX, SALES_TAX_PCM_MAX, TAX_RATES_MAX, currencyName } from "./memberships.js";
 import { isRealDay } from "./discounts.js";
 import { saleRefundSchema } from "./saleRefunds.js";
 import { VISIBLE_TEXT } from "./visibleText.js";
@@ -444,7 +444,7 @@ export const dayPaymentSchema = z
 export type DayPayment = z.infer<typeof dayPaymentSchema>;
 
 /** The day's takings in the gym's own money: product sales that stand and membership
- *  payments that stand, together, by how each was paid. Refunds noted today are said
+ *  payments that stand, together, by how each was paid. Refunds recorded today are said
  *  beside the total, never taken off it. A sale or payment taken in another money (the
  *  gym changed its country) is in no sum here: `otherCurrency` says how many there are. */
 export const saleTotalsSchema = z
@@ -546,7 +546,7 @@ export const sellPageResponseSchema = z
      *  (`SALES_SHOWN` apiece); null for a reader who cannot record payments. */
     payments: z.array(dayPaymentSchema).nullable(),
     paymentsNotShown: z.number().int().min(0),
-    /** Today's takings, added up. */
+    /** Today's sales, added up. */
     totals: saleTotalsSchema,
     /** The same, for each kind (18q-ii). */
     kinds: z.object({ products: kindTotalsSchema, memberships: kindTotalsSchema, fees: kindTotalsSchema }).strict(),
@@ -695,8 +695,8 @@ export const REGISTER_WORDS = {
 /** A product priced in a money the gym no longer uses (it changed its country): it is
  *  not sold until its price is saved again, so a day's total is never two moneys added. */
 export function productCurrencyWords(name: string, was: string, now: string | null): string {
-  if (now === null) return `${name} is priced in ${was}. Nothing was sold: set your country in Settings first.`;
-  return `${name} is priced in ${was}, and you now sell in ${now}. Nothing was sold: open ${name} under Products and save its price in ${now}.`;
+  if (now === null) return `${name} is priced in ${currencyName(was)}. Nothing was sold: set your country in Settings first.`;
+  return `${name} is priced in ${currencyName(was)}, and you now sell in ${currencyName(now)}. Nothing was sold: open ${name} under Products and save its price in ${currencyName(now)}.`;
 }
 
 const counted = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;

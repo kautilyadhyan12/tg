@@ -32,6 +32,7 @@ import {
   seatMeter,
   sizeFittedText,
   sizeKeptText,
+  freeTrialZone,
   trialEndDateLabel,
 } from '../../pages/console/billingView';
 import { viewerPrivileges } from '../../pages/console/consoleView';
@@ -169,7 +170,7 @@ export default function TrialCard({ org }) {
   const words = orgWords(org?.orgType);
   const trialing = isTrialing(org);
   const subscribed = isSubscribed(org);
-  const endsOn = trialing ? trialEndDateLabel(sub.trialEndsAt) : null;
+  const endsOn = trialing ? trialEndDateLabel(sub.trialEndsAt, freeTrialZone(org)) : null;
   const firstPayment = firstPaymentText(sub);
   const nextSize = nextSizeText(sub, org?.orgType);
   const nextPayment = nextPaymentText(sub);
@@ -353,7 +354,7 @@ export default function TrialCard({ org }) {
           </p>
         ) : null}
         {payNow ? (
-          <p className={line}>{`Your free trial carries on until it ends. To have more ${words.people} now, choose a plan: you pay today and get its full size at once.`}</p>
+          <p className={line}>{`Your free trial continues until it ends. To have more ${words.people} now, choose a plan. You pay today, and its full limit applies right away.`}</p>
         ) : null}
         {acts ? (
           <div className="c-ov-plan-acts">

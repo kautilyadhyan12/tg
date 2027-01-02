@@ -304,7 +304,8 @@ describe("KWAZO Pro on an iPhone, through the App Store (41l)", () => {
     await waitFor(async () => {
       expect((await planRow()).getByText("KWAZO Pro · Monthly")).toBeTruthy();
     });
-    expect(screen.getByLabelText("Manage in the App Store")).toBeTruthy();
+    // The page leaves once its box has (41p), and Settings' own Manage is the one left.
+    await waitFor(() => { expect(screen.getByLabelText("Manage in the App Store")).toBeTruthy(); }, { timeout: 3000 });
     expect(store.calls).toEqual([`prepare ${RAVI.id}`, `prices ${RAVI.id}`, `buy ${RAVI.id} month`]);
   });
 

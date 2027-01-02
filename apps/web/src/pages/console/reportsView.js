@@ -286,7 +286,7 @@ export function leadsHeadline(report) {
 
 /** How the leads figure is worked out, for the period shown. */
 export const leadsHow = (report) =>
-  `Leads added from ${dayText(report.period.from)} to today that are marked Joined, out of every lead added in those days, by where they heard of you. Leads you deleted are not counted.`;
+  `Leads added from ${dayText(report.period.from)} to today that are marked Joined, out of every lead added in those days, by source. Leads you deleted are not counted.`;
 
 const cell = (value) => `"${String(value).replace(/"/g, '""')}"`;
 /** A cell a spreadsheet would run as a formula is kept as words: for any name staff typed. */
@@ -310,7 +310,7 @@ export function membersCsv(report, words) {
 export function leadsCsv(report) {
   const shares = everJoined(report);
   return csv([
-    ['Where they heard of you', 'Leads', 'Joined', 'Share %'],
+    ['Source', 'Leads', 'Joined', 'Share %'],
     ...report.leads.sources.map((s) => [sourceWord(s.source), s.leads, shares ? s.joined : '', shares ? s.percent : '']),
     ['All leads', report.leads.total, shares ? report.leads.joined : '', shares ? (report.leads.percent ?? '') : ''],
   ]);

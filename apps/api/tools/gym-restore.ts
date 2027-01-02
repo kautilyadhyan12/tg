@@ -1,5 +1,5 @@
-// RE-OPEN A CLOSED GYM — the other half of the archive sweep, and today the only
-// way back from `archived`.
+// RE-OPEN A CLOSED GYM — the other half of the archive sweep. Kd's admin page opens one again
+// too (Businesses, Open again; 14b), and carries its plan on at once; here the worker does that.
 //
 //   corepack pnpm --filter api exec tsx tools/gym-restore.ts --gym=<name-or-uuid>
 //

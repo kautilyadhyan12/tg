@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { Flag, ImagePlus, UserCheck, X } from 'lucide-react';
 import { askedPhotosService, postPhotoUrl, staffCommentsService, staffPicturesService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
+import { BusinessClockContext } from '../../components/console/businessClock';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import {
@@ -43,6 +44,10 @@ import { orgWords, viewerPrivileges } from './consoleView';
 import { canManageChallenges } from './challengesView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import { GYM_POST_STOPS_SHOWN } from '@app/shared';
+import EmptyPage from '../../components/console/EmptyPage';
+import ViewAll from '../../components/console/ViewAll';
+import { rowsShown } from '../../components/console/rowsShown';
+import { heldPress } from '../../components/console/floating';
 
 // The gym's Updates, for staff (ROADMAP 19b-i, 19b-ii-a; spec Part 3 §15.2, §15.3): write a
 // post with up to four photos, pin it to the top, remove it; let members post, answer the
@@ -200,7 +205,7 @@ function Composer({ gymId, gymName, words, said, onPosted }) {
           {sending ? 'Posting…' : `Post to your ${words.people}`}
         </button>
       </div>
-      <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed.`}</p>
+      <p className="c-hint">{`Every one of your ${words.people} in the app sees it right away. Nobody is emailed.`}</p>
       <SaidHere said={said} />
     </section>
   );
@@ -230,8 +235,10 @@ export default function Updates() {
   /** What the last press did, said where it was pressed (CLAUDE.md §4): `{ list, id, index, inRow, text, bad }`,
    *  `list` one of 'write', 'switch', 'stopped', 'reported' or 'posts'. */
   const [said, setSaid] = useState(null);
-  const [reportedAll, setReportedAll] = useState(false);
+  const [reportedAll, setReportedAll] = useState(null);
   const [stoppedAll, setStoppedAll] = useState(false);
+  /** `after`: how many posts there were before the first "Show older posts"; `closed`: "Show fewer posts" pressed since. */
+  const [older, setOlder] = useState({ after: null, closed: false });
   const [viewing, setViewing] = useState(null);
   /** The person whose posts are open in a box. */
   const [person, setPerson] = useState(null);
@@ -304,6 +311,13 @@ export default function Updates() {
   };
 
   const showMore = async () => {
+    // Older posts already read, put out of sight by "Show fewer posts", come back as they were.
+    if (older.closed) {
+      setOlder((was) => ({ ...was, closed: false }));
+      return;
+    }
+    const newest = postsBelow(state.feed, side.reported, side.asked).length;
+    setOlder((was) => (was.after === null ? { ...was, after: newest } : was));
     setMore({ loading: true, error: null });
     try {
       const page = await staffPostsService.list(gymId, state.feed.next);
@@ -425,7 +439,7 @@ export default function Updates() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -440,9 +454,9 @@ export default function Updates() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -452,6 +466,7 @@ export default function Updates() {
   const feed = state.feed;
   const reported = side.reported;
   const all = feed === null ? [] : postsBelow(feed, reported, side.asked);
+  const postsShown = older.closed ? older.after : Infinity;
   const none = feed !== null && feed.pinned.length + feed.posts.length === 0;
   const stoppedPeople = side.stopped?.people ?? [];
   const switchLines = feed === null ? null : memberPostsSwitch(feed.membersCanPost, words);
@@ -461,7 +476,9 @@ export default function Updates() {
   const postsSaid = saidPlace(saidIn('posts'), all.map((p) => p.id));
   const reportedSaid = saidPlace(saidIn('reported'), (reported?.items ?? []).map((item) => item.post.id));
   const stoppedSaid = saidPlace(saidIn('stopped'), stoppedPeople.map((p) => p.userId));
-  const reportedRows = reported === null ? [] : reportedAll ? reported.items : reported.items.slice(0, Math.max(REPORTED_FIRST, reportedSaid.at + 1));
+  const reportedShown = rowsShown(reportedAll, REPORTED_FIRST, reportedSaid.at);
+  // After View fewer the rest are only out of sight: a reply being typed on one of them is kept.
+  const reportedRows = reported === null ? [] : reportedAll === null ? reported.items.slice(0, reportedShown) : reported.items;
   const noteRow = (key) => (
     <li key={key} className="list-none">
       <SaidHere said={said} />
@@ -487,238 +504,256 @@ export default function Updates() {
   );
   const sideShown = switchLines !== null || stoppedPeople.length > 0 || stoppedSaid.at !== -1;
   return (
-    <div className="c-page c-com">
-      <header className="flex flex-col gap-1.5 min-w-0">
-        <h1 className="c-h1">Updates</h1>
-        <p className="c-sub">{`News from ${org.name} that your ${words.people} read in their app`}</p>
-      </header>
+    <BusinessClockContext.Provider value={org}>
+      <div className="c-page c-com">
+        <header className="flex flex-col gap-1.5 min-w-0">
+          <h1 className="c-h1">Updates</h1>
+          <p className="c-sub">{`News from ${org.name} that your ${words.people} read in their app`}</p>
+        </header>
 
-      {readOnly && !state.refused ? (
-        <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2">{`${readOnlyNote(org?.orgType)} Your ${words.people} can't see these posts until then.`}</p>
-        </section>
-      ) : null}
+        {readOnly && !state.refused ? (
+          <section className="c-card p-5 md:p-6">
+            <p className="c-s15 c-t2">{`${readOnlyNote(org?.orgType)} Your ${words.people} can't see these posts until then.`}</p>
+          </section>
+        ) : null}
 
-      {state.refused ? (
-        <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2">{state.error}</p>
-        </section>
-      ) : (
-        <div className="c-upd-grid">
-          {!readOnly && gymId !== null ? (
-            <div className="c-upd-write">
-              <Composer
-                gymId={gymId}
-                gymName={org.name}
-                words={words}
-                said={saidIn('write')}
-                onPosted={() => {
-                  setSaid({ list: 'write', id: null, index: -1, inRow: true, text: `Posted. Your ${words.people} can see it now.`, bad: false });
-                  load();
-                }}
-              />
-            </div>
-          ) : null}
-
-          {sideShown ? (
-            <aside className="c-upd-side" aria-label="Who can post">
-              {switchLines !== null ? (
-                <section className="c-card" aria-label={`What your ${words.people} can do`}>
-                  {switchRow('post', switchLines, feed.membersCanPost)}
-                  {switchRow('comment', commentSwitchLines, feed.membersCanComment)}
-                </section>
-              ) : null}
-
-              {stoppedPeople.length > 0 || stoppedSaid.at !== -1 ? (
-                <section className="c-card flex flex-col" aria-label="Stopped from posting and commenting" data-testid="stopped">
-                  <div className="px-4 md:px-5 pt-4 pb-2 flex flex-col gap-1">
-                    {/* The server sends the newest 200 and no total: at 200 the heading carries no count. */}
-                    <h2 className="c-s15 c-w6 c-t1">
-                      {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? 'Stopped from posting and commenting' : `Stopped from posting and commenting (${stoppedPeople.length.toLocaleString('en')})`}
-                    </h2>
-                    <p className="c-s14 c-t2">They can read and react, but not post or comment, until you let them again.</p>
-                    {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? (
-                      <p className="c-s14 c-t2">{`Showing the ${GYM_POST_STOPS_SHOWN} stopped most recently. If more are stopped, they can be let back from a post or comment of theirs.`}</p>
-                    ) : null}
-                  </div>
-                  <ul className={stoppedPeople.length > STOPPED_FIRST ? 'c-upd-many' : undefined}>
-                    {stoppedPeople.map((one, i) => [
-                      stoppedSaid.at === i ? noteRow('said') : null,
-                      <li key={one.userId} className={`c-row flex-wrap${i >= STOPPED_FIRST && !stoppedAll ? ' c-upd-later' : ''}`} data-testid="stopped-person">
-                        <span className="c-s15 c-t1 min-w-0 flex-grow break-words" style={{ flexBasis: 120 }}>
-                          {one.name ?? 'No name yet'}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={readOnly || busy === one.userId}
-                          onClick={() =>
-                            act(
-                              { id: one.userId },
-                              () => staffPostsService.setStopped(gymId, one.userId, false),
-                              stopBox(one.name).undone,
-                              (shown) => withStopped(shown, one.userId, false),
-                              'stopped',
-                              false,
-                            )
-                          }
-                          className="c-btn c-btn-s c-btn-sm"
-                        >
-                          <UserCheck aria-hidden="true" className="w-4 h-4" />
-                          Let them post and comment again
-                        </button>
-                        {stoppedSaid.inRow === one.userId ? <SaidHere said={said} className="w-full" /> : null}
-                      </li>,
-                    ])}
-                    {stoppedSaid.at !== -1 && stoppedSaid.at >= stoppedPeople.length ? noteRow('said-end') : null}
-                  </ul>
-                  {stoppedPeople.length > STOPPED_FIRST && !stoppedAll ? (
-                    <button type="button" onClick={() => setStoppedAll(true)} className="c-btn c-btn-link c-upd-all c-touch self-start mx-4 md:mx-5 mb-3">
-                      {`View all ${stoppedPeople.length.toLocaleString('en')}`}
-                    </button>
-                  ) : null}
-                </section>
-              ) : null}
-            </aside>
-          ) : null}
-
-          <div className="c-upd-feed">
-            {side.asked !== null ? (
-              <AskedPhotos
-                gymId={gymId}
-                gymName={org.name}
-                asked={side.asked}
-                words={words}
-                readOnly={readOnly}
-                onAnswered={load}
-                onStopped={onStopped}
-                onOpen={(p, index) => setViewing({ post: p, index })}
-                onPerson={(p) => setPerson(personOf(p))}
-              />
-            ) : null}
-
-            {reported !== null && (reported.items.length > 0 || reportedSaid.at !== -1) ? (
-              <section id="reported" className="flex flex-col gap-3" aria-label="Reported posts" data-testid="reported">
-                {reported.items.length > 0 ? (
-                  <div className="flex flex-col gap-1">
-                    <h2 className="c-s15 c-w6 c-t1 flex items-center gap-2">
-                      <Flag aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--warn)' }} />
-                      {reportedTitle(reported.total)}
-                    </h2>
-                    <p className="c-s14 c-t2">{reportedHelp(words)}</p>
-                    {waiting !== null ? <p className="c-s14 c-t2">{waiting}</p> : null}
-                  </div>
-                ) : null}
-                <ul className="flex flex-col gap-3">
-                  {reportedRows.map((item, i) => [
-                    reportedSaid.at === i ? noteRow('said') : null,
-                    <PostCard
-                      key={item.post.id}
-                      gymId={gymId}
-                      gymName={reported.gymName}
-                      post={item.post}
-                      report={item}
-                      pinnedCount={0}
-                      words={words}
-                      readOnly={readOnly}
-                      busy={busy === item.post.id}
-                      said={reportedSaid.inRow === item.post.id ? said : null}
-                      {...cardActions('reported')}
-                    />,
-                  ])}
-                  {reportedSaid.at !== -1 && reportedSaid.at >= reportedRows.length ? noteRow('said-end') : null}
-                </ul>
-                {!reportedAll && reported.items.length > reportedRows.length ? (
-                  <button type="button" onClick={() => setReportedAll(true)} className="c-btn c-btn-s self-start">
-                    {`View all ${reported.items.length.toLocaleString('en')} reported posts`}
-                  </button>
-                ) : null}
-              </section>
-            ) : null}
-
-            {side.reportedComments !== null ? (
-              <ReportedComments
-                gymId={gymId}
-                gymName={org.name}
-                reported={side.reportedComments}
-                words={words}
-                readOnly={readOnly}
-                refresh={commentsRefresh}
-                onAnswered={onCommentAnswered}
-                onCount={onCommentCount}
-                onStopped={onStopped}
-              />
-            ) : null}
-
-            {side.reportedPhotos !== null ? (
-              <ReportedPhotos gymId={gymId} reported={side.reportedPhotos} words={words} readOnly={readOnly} onAnswered={loadSide} onStopped={onStopped} />
-            ) : null}
-
-            {state.loading ? <ConsoleLoading label="Loading your updates…" newLook /> : null}
-            {!state.loading && feed === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
-
-            {none && postsSaid.at === -1 ? (
-              <section className="c-card p-5 md:p-6">
-                <p className="c-s15 c-t2">{readOnly ? 'No posts yet.' : 'No posts yet. Write your first one above.'}</p>
-              </section>
-            ) : null}
-
-            {all.length > 0 || postsSaid.at !== -1 ? (
-              <section className="flex flex-col gap-3" aria-label="Posts">
-                <h2 className="c-s15 c-w6 c-t1">Posts</h2>
-                <ul className="flex flex-col gap-3">
-                  {all.map((post, i) => [
-                    postsSaid.at === i ? noteRow('said') : null,
-                    <PostCard
-                      key={post.id}
-                      gymId={gymId}
-                      gymName={feed.gymName}
-                      post={post}
-                      pinnedCount={feed.pinned.length}
-                      reportedRead={reported !== null}
-                      words={words}
-                      readOnly={readOnly}
-                      busy={busy === post.id}
-                      said={postsSaid.inRow === post.id ? said : null}
-                      {...cardActions('posts')}
-                    />,
-                  ])}
-                  {postsSaid.at !== -1 && postsSaid.at >= all.length ? noteRow('said-end') : null}
-                </ul>
-              </section>
-            ) : null}
-
-            {feed !== null && feed.next !== null ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={showMore} disabled={more.loading} className="c-btn c-btn-s">
-                  {more.loading ? 'Loading…' : 'Show older posts'}
-                </button>
-                {more.error !== null ? (
-                  <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-                    {more.error}
-                  </span>
-                ) : null}
+        {state.refused ? (
+          <section className="c-card p-5 md:p-6">
+            <p className="c-s15 c-t2">{state.error}</p>
+          </section>
+        ) : (
+          <div className="c-upd-grid">
+            {!readOnly && gymId !== null ? (
+              <div className="c-upd-write">
+                <Composer
+                  gymId={gymId}
+                  gymName={org.name}
+                  words={words}
+                  said={saidIn('write')}
+                  onPosted={() => {
+                    setSaid({ list: 'write', id: null, index: -1, inRow: true, text: `Posted. Your ${words.people} can see it now.`, bad: false });
+                    load();
+                  }}
+                />
               </div>
             ) : null}
+
+            {sideShown ? (
+              <aside className="c-upd-side" aria-label="Who can post">
+                {switchLines !== null ? (
+                  <section className="c-card" aria-label={`What your ${words.people} can do`}>
+                    {switchRow('post', switchLines, feed.membersCanPost)}
+                    {switchRow('comment', commentSwitchLines, feed.membersCanComment)}
+                  </section>
+                ) : null}
+
+                {stoppedPeople.length > 0 || stoppedSaid.at !== -1 ? (
+                  <section className="c-card flex flex-col" aria-label="Stopped from posting and commenting" data-testid="stopped">
+                    <div className="px-4 md:px-5 pt-4 pb-2 flex flex-col gap-1">
+                      {/* The server sends the newest 200 and no total: at 200 the heading carries no count. */}
+                      <h2 className="c-s15 c-w6 c-t1">
+                        {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? 'Stopped from posting and commenting' : `Stopped from posting and commenting (${stoppedPeople.length.toLocaleString('en')})`}
+                      </h2>
+                      <p className="c-s14 c-t2">They can read and react, but not post or comment, until you let them again.</p>
+                      {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? (
+                        <p className="c-s14 c-t2">{`Showing the ${GYM_POST_STOPS_SHOWN} stopped most recently. If more are stopped, they can be let back from a post or comment of theirs.`}</p>
+                      ) : null}
+                    </div>
+                    <ul className={stoppedPeople.length > STOPPED_FIRST ? 'c-upd-many' : undefined}>
+                      {stoppedPeople.map((one, i) => [
+                        stoppedSaid.at === i ? noteRow('said') : null,
+                        <li key={one.userId} className={`c-row flex-wrap${i >= STOPPED_FIRST && !stoppedAll ? ' c-upd-later' : ''}`} data-testid="stopped-person">
+                          <span className="c-s15 c-t1 min-w-0 flex-grow break-words" style={{ flexBasis: 120 }}>
+                            {one.name ?? 'No name yet'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={readOnly || busy === one.userId}
+                            onClick={() =>
+                              act(
+                                { id: one.userId },
+                                () => staffPostsService.setStopped(gymId, one.userId, false),
+                                stopBox(one.name).undone,
+                                (shown) => withStopped(shown, one.userId, false),
+                                'stopped',
+                                false,
+                              )
+                            }
+                            className="c-btn c-btn-s c-btn-sm"
+                          >
+                            <UserCheck aria-hidden="true" className="w-4 h-4" />
+                            Let them post and comment again
+                          </button>
+                          {stoppedSaid.inRow === one.userId ? <SaidHere said={said} className="w-full" /> : null}
+                        </li>,
+                      ])}
+                      {stoppedSaid.at !== -1 && stoppedSaid.at >= stoppedPeople.length ? noteRow('said-end') : null}
+                    </ul>
+                    <ViewAll
+                      all={stoppedAll}
+                      onChange={setStoppedAll}
+                      count={stoppedPeople.length}
+                      first={STOPPED_FIRST}
+                      label={`View all ${stoppedPeople.length.toLocaleString('en')}`}
+                      className="c-btn c-btn-link c-upd-all c-touch self-start mx-4 md:mx-5 mb-3"
+                    />
+                  </section>
+                ) : null}
+              </aside>
+            ) : null}
+
+            <div className="c-upd-feed">
+              {side.asked !== null ? (
+                <AskedPhotos
+                  gymId={gymId}
+                  gymName={org.name}
+                  asked={side.asked}
+                  words={words}
+                  readOnly={readOnly}
+                  onAnswered={load}
+                  onStopped={onStopped}
+                  onOpen={(p, index) => setViewing({ post: p, index })}
+                  onPerson={(p) => setPerson(personOf(p))}
+                />
+              ) : null}
+
+              {reported !== null && (reported.items.length > 0 || reportedSaid.at !== -1) ? (
+                <section id="reported" className="flex flex-col gap-3" aria-label="Reported posts" data-testid="reported">
+                  {reported.items.length > 0 ? (
+                    <div className="flex flex-col gap-1">
+                      <h2 className="c-s15 c-w6 c-t1 flex items-center gap-2">
+                        <Flag aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--warn)' }} />
+                        {reportedTitle(reported.total)}
+                      </h2>
+                      <p className="c-s14 c-t2">{reportedHelp(words)}</p>
+                      {waiting !== null ? <p className="c-s14 c-t2">{waiting}</p> : null}
+                    </div>
+                  ) : null}
+                  <ul className="flex flex-col gap-3">
+                    {reportedRows.map((item, i) => [
+                      reportedSaid.at === i && i < reportedShown ? noteRow('said') : null,
+                      <PostCard
+                        key={item.post.id}
+                        later={i >= reportedShown}
+                        gymId={gymId}
+                        gymName={reported.gymName}
+                        post={item.post}
+                        report={item}
+                        pinnedCount={0}
+                        words={words}
+                        readOnly={readOnly}
+                        busy={busy === item.post.id}
+                        said={reportedSaid.inRow === item.post.id ? said : null}
+                        {...cardActions('reported')}
+                      />,
+                    ])}
+                    {reportedSaid.at !== -1 && reportedSaid.at >= Math.min(reportedShown, reportedRows.length) ? noteRow('said-end') : null}
+                  </ul>
+                  <ViewAll
+                    all={reportedAll}
+                    onChange={setReportedAll}
+                    count={reported.items.length}
+                    first={REPORTED_FIRST}
+                    shown={reportedShown}
+                    label={`View all ${reported.items.length.toLocaleString('en')} reported posts`}
+                    className="c-btn c-btn-s self-start"
+                  />
+                </section>
+              ) : null}
+
+              {side.reportedComments !== null ? (
+                <ReportedComments
+                  gymId={gymId}
+                  gymName={org.name}
+                  reported={side.reportedComments}
+                  words={words}
+                  readOnly={readOnly}
+                  refresh={commentsRefresh}
+                  onAnswered={onCommentAnswered}
+                  onCount={onCommentCount}
+                  onStopped={onStopped}
+                />
+              ) : null}
+
+              {side.reportedPhotos !== null ? (
+                <ReportedPhotos gymId={gymId} reported={side.reportedPhotos} words={words} readOnly={readOnly} onAnswered={loadSide} onStopped={onStopped} />
+              ) : null}
+
+              {state.loading ? <ConsoleLoading label="Loading your updates…" newLook /> : null}
+              {!state.loading && feed === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
+
+              {none && postsSaid.at === -1 ? (
+                <section className="c-card p-5 md:p-6">
+                  <EmptyPage page="updates" words={`No posts yet. A post is news or a photo your ${words.people} see in their app.${readOnly ? '' : ' Write your first one above.'}`} />
+                </section>
+              ) : null}
+
+              {all.length > 0 || postsSaid.at !== -1 ? (
+                <section className="flex flex-col gap-3" aria-label="Posts">
+                  <h2 className="c-s15 c-w6 c-t1">Posts</h2>
+                  <ul className="flex flex-col gap-3">
+                    {all.map((post, i) => [
+                      postsSaid.at === i && i < postsShown ? noteRow('said') : null,
+                      <PostCard
+                        key={post.id}
+                        later={i >= postsShown}
+                        gymId={gymId}
+                        gymName={feed.gymName}
+                        post={post}
+                        pinnedCount={feed.pinned.length}
+                        reportedRead={reported !== null}
+                        words={words}
+                        readOnly={readOnly}
+                        busy={busy === post.id}
+                        said={postsSaid.inRow === post.id ? said : null}
+                        {...cardActions('posts')}
+                      />,
+                    ])}
+                    {postsSaid.at !== -1 && postsSaid.at >= Math.min(postsShown, all.length) ? noteRow('said-end') : null}
+                  </ul>
+                </section>
+              ) : null}
+
+              {feed !== null && (feed.next !== null || older.after !== null) ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  {feed.next !== null || (older.closed && all.length > older.after) ? (
+                    <button type="button" onClick={showMore} disabled={more.loading} className="c-btn c-btn-s">
+                      {more.loading ? 'Loading…' : 'Show older posts'}
+                    </button>
+                  ) : null}
+                  {older.after !== null && !older.closed && all.length > older.after ? (
+                    <button type="button" onClick={(e) => heldPress(e.currentTarget, () => setOlder((was) => ({ ...was, closed: true })))} disabled={more.loading} className="c-btn c-btn-s">
+                      Show fewer posts
+                    </button>
+                  ) : null}
+                  {more.error !== null ? (
+                    <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
+                      {more.error}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {person !== null ? (
-        <PersonPostsBox gymId={gymId} gymName={org.name} person={person} words={words} readOnly={readOnly} onClose={() => setPerson(null)} onChanged={load} />
-      ) : null}
+        {person !== null ? (
+          <PersonPostsBox gymId={gymId} gymName={org.name} person={person} words={words} readOnly={readOnly} onClose={() => setPerson(null)} onChanged={load} />
+        ) : null}
 
-      {viewing !== null ? (
-        <PhotoViewer
-          photos={viewing.post.photos.map((photo, i) => ({
-            key: photo.id,
-            src: postPhotoUrl({ gymId, postId: viewing.post.id, photoId: photo.id }),
-            alt: `Photo ${i + 1} of ${viewing.post.photos.length}`,
-          }))}
-          index={viewing.index}
-          onIndex={(index) => setViewing((v) => (v === null ? v : { ...v, index }))}
-          onClose={() => setViewing(null)}
-        />
-      ) : null}
-    </div>
+        {viewing !== null ? (
+          <PhotoViewer
+            photos={viewing.post.photos.map((photo, i) => ({
+              key: photo.id,
+              src: postPhotoUrl({ gymId, postId: viewing.post.id, photoId: photo.id }),
+              alt: `Photo ${i + 1} of ${viewing.post.photos.length}`,
+            }))}
+            index={viewing.index}
+            onIndex={(index) => setViewing((v) => (v === null ? v : { ...v, index }))}
+            onClose={() => setViewing(null)}
+          />
+        ) : null}
+      </div>
+    </BusinessClockContext.Provider>
   );
 }

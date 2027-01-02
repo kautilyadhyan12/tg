@@ -9,12 +9,22 @@ import type { IncomingMessage } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import {
+  adminBlockRequestSchema,
+  adminBusinessesQuerySchema,
+  adminClearLookRequestSchema,
+  adminCloseRequestSchema,
+  adminChangesQuerySchema,
+  adminCodesQuerySchema,
   adminDayQuerySchema,
+  adminLiftKeptRequestSchema,
+  adminMakeCodesRequestSchema,
   adminPagesQuerySchema,
   adminPasswordRequestSchema,
   adminPeopleQuerySchema,
+  adminPeopleSummaryQuerySchema,
   adminPersonDaysQuerySchema,
-  adminSetLimitsRequestSchema,
+  adminSecondTrialRequestSchema,
+  adminTrialDayRequestSchema,
   calendarDaySchema,
 } from "@app/shared";
 import { knownTimeZone } from "../timeZones/repo.js";
@@ -27,7 +37,17 @@ import { argon2idHasher, type PasswordHasher } from "../auth/service.js";
 import { ACCESS_COOKIE, verifyAccessTokenClaims } from "../auth/tokens.js";
 import { DoorError, doorState, lock, makePassword, requireOpenDoor, UNAVAILABLE, unlock } from "./door.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
+import * as blocks from "./blocks.js";
+import * as businesses from "./businesses.js";
+import * as closures from "./closures.js";
+import { trialCodeHasher } from "../orgs/secondTrialCode.js";
+import { createCodeBox } from "./codeBox.js";
+import * as looks from "./looks.js";
+import { AdminRefusal } from "./refusal.js";
 import * as service from "./service.js";
+import * as trialCodes from "./trialCodes.js";
+import type { BillingDeps } from "../billing/service.js";
+import type { LiveNewsSender } from "../live/news.js";
 import { websiteServingOf } from "../orgs/gymPage/websiteRoutes.js";
 import * as websites from "./websites.js";
 
@@ -40,6 +60,13 @@ export interface AdminRouteDeps {
   now?: () => Date;
   /** The email to a business's owners when its website is taken down (Q6). */
   takeDownEmail: websites.TakeDownEmailSender;
+  /** The email with the reason to a person Kd has blocked (14e). */
+  blockedEmail: blocks.BlocksDeps["email"];
+  /** The email with the reason to the owners of a business Kd has closed (14b). */
+  closedEmail: closures.ClosuresDeps["email"];
+  /** The companies a business's plan is paid through, which closing it stops. */
+  billing: BillingDeps;
+  news: LiveNewsSender;
 }
 
 /** The access token a raw request carries, as `accessClaimsOf` reads it: the Bearer header, else the cookie. */
@@ -216,12 +243,30 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   app.get("/v1/admin/people", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
     const query = parseOr400(adminPeopleQuerySchema, req.query, req, reply);
     if (query === null) return;
-    return noStore(reply).status(200).send(await service.listPeople(deps, query));
+    return noStore(reply).status(200).send(await service.listPeople(deps, adminUserId(req), query));
   });
 
   /** The admin's own zone, from the browser, by today's name (item 42); one the database cannot read days in is read
    *  as UTC, and the answer's `zone` says so. */
   const readableZone = async (zone: string): Promise<string> => (await knownTimeZone(deps.sql, zone)) ?? "UTC";
+
+  /** How many people have the app each way, and what AI has cost this month (14c). */
+  app.get("/v1/admin/people/summary", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminPeopleSummaryQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await service.peopleSummary(deps, await readableZone(query.zone)));
+  });
+
+  /** A change's answer, or the words of the one the server would not make. */
+  const changeReply = async (reply: FastifyReply, run: () => Promise<unknown>) => {
+    try {
+      return await noStore(reply).status(200).send(await run());
+    } catch (err) {
+      if (err instanceof AdminRefusal) return await noStore(reply).status(err.statusCode).send({ error: err.code, message: err.message, requestId: reply.request.id });
+      throw err;
+    }
+  };
+
   const notFound = async (req: FastifyRequest, reply: FastifyReply) =>
     await reply.status(404).send({ error: "not_found", message: "Person not found", requestId: req.id });
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -248,6 +293,34 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     const query = parseOr400(adminDayQuerySchema, req.query, req, reply);
     if (query === null) return;
     return noStore(reply).status(200).send(await service.dayPeople(deps, { day, zone: await readableZone(query.zone), from: Number(query.from ?? "0") }));
+  });
+
+  // ── BLOCK A PERSON, AND LET THEM BACK IN (14e) ──
+  const blockDeps: blocks.BlocksDeps = {
+    sql: deps.sql,
+    log: app.log,
+    email: deps.blockedEmail,
+    webOrigin: deps.config.WEB_ORIGIN,
+    news: deps.news,
+    now: deps.now ?? (() => new Date()),
+  };
+  app.post<{ Params: { id: string } }>("/v1/admin/people/:id/block", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return notFound(req, reply);
+    const body = parseOr400(adminBlockRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => blocks.blockPerson(blockDeps, adminUserId(req), req.params.id, body));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/people/:id/unblock", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return notFound(req, reply);
+    return changeReply(reply, () => blocks.unblockPerson(blockDeps, adminUserId(req), req.params.id));
+  });
+
+  /** A blocked person who deleted their account: their address, let back in. */
+  app.post("/v1/admin/blocked-sign-ins/lift", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminLiftKeptRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => blocks.liftKeptBlock(blockDeps, adminUserId(req), body.email));
   });
 
   // ── BUSINESS WEBSITES (Q6): find one, take it down, put it back ──
@@ -279,7 +352,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
   );
   app.post<{ Params: { id: string } }>("/v1/admin/reports/:id/done", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
     if (!UUID.test(req.params.id)) return noWebsite(req, reply);
-    return noStore(reply).status(200).send(await websites.reportDone(websiteDeps, req.params.id));
+    return noStore(reply).status(200).send(await websites.reportDone(websiteDeps, adminUserId(req), req.params.id));
   });
 
   app.post<{ Params: { id: string } }>("/v1/admin/websites/:id/put-back", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
@@ -288,9 +361,86 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     return done === null ? noWebsite(req, reply) : noStore(reply).status(200).send(done);
   });
 
-  app.put("/v1/admin/limits", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
-    const body = parseOr400(adminSetLimitsRequestSchema, req.body, req, reply);
+  // ── BUSINESSES AND THEIR PLANS, AND THE FREE TRIAL CODES (14d) ──
+  const now = deps.now ?? (() => new Date());
+  const businessDeps: businesses.BusinessesDeps = { sql: deps.sql, log: app.log, now };
+  const codeDeps: trialCodes.CodesDeps = { sql: deps.sql, now, box: createCodeBox(deps.config.JWT_SECRET), hash: trialCodeHasher(deps.config.JWT_SECRET) };
+  const noSuch = async (req: FastifyRequest, reply: FastifyReply, what: string) =>
+    await reply.status(404).send({ error: "not_found", message: `${what} not found`, requestId: req.id });
+
+  app.get("/v1/admin/businesses", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminBusinessesQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await businesses.listBusinesses(businessDeps, query));
+  });
+
+  app.get("/v1/admin/businesses/summary", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (_req, reply) =>
+    noStore(reply).status(200).send(await businesses.businessesSummary(businessDeps)),
+  );
+
+  /** One business's free trial: a new last day, or started again after it ended and it never paid. */
+  app.post<{ Params: { id: string } }>("/v1/admin/businesses/:id/trial-day", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    const body = parseOr400(adminTrialDayRequestSchema, req.body, req, reply);
     if (body === null) return;
-    return noStore(reply).status(200).send(await service.setLimits(deps, adminUserId(req), body));
+    return changeReply(reply, async () => ({ business: await businesses.setTrialDay(businessDeps, adminUserId(req), req.params.id, body) }));
+  });
+
+  // ── CLOSE A BUSINESS AND OPEN IT AGAIN, AND THE "HAVE A LOOK" WARNINGS (14b) ──
+  const closureDeps: closures.ClosuresDeps = { sql: deps.sql, log: app.log, email: deps.closedEmail, billing: deps.billing, news: deps.news, now };
+  app.post<{ Params: { id: string } }>("/v1/admin/businesses/:id/close", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    const body = parseOr400(adminCloseRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => closures.closeBusiness(closureDeps, adminUserId(req), req.params.id, body));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/businesses/:id/open", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    return changeReply(reply, () => closures.openBusiness(closureDeps, adminUserId(req), req.params.id));
+  });
+
+  app.get("/v1/admin/looks", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (_req, reply) =>
+    noStore(reply).status(200).send(await looks.listLooks(businessDeps)),
+  );
+
+  app.post<{ Params: { id: string } }>("/v1/admin/looks/:id/clear", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    const body = parseOr400(adminClearLookRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => looks.clearLook(businessDeps, adminUserId(req), req.params.id, body));
+  });
+
+  app.get("/v1/admin/trial-codes", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminCodesQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await trialCodes.listCodes(codeDeps, query.after));
+  });
+
+  /** Codes for a longer first free trial, for businesses only. */
+  app.post("/v1/admin/trial-codes", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminMakeCodesRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    const zone = await readableZone(body.zone);
+    return changeReply(reply, () => trialCodes.makeCodes(codeDeps, adminUserId(req), { ...body, zone }));
+  });
+
+  /** A code for one owner's second free trial. */
+  app.post("/v1/admin/trial-codes/second", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminSecondTrialRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => trialCodes.makeSecondTrial(codeDeps, adminUserId(req), body));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/trial-codes/:id/cancel", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Code");
+    return changeReply(reply, async () => ({ code: await trialCodes.cancelCode(codeDeps, adminUserId(req), req.params.id) }));
+  });
+
+  /** What you did (14c): every change made here, newest first. */
+  app.get("/v1/admin/changes", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminChangesQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await service.changes(deps, adminUserId(req), query.before));
   });
 }

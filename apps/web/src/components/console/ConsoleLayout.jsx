@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
-import { Bell, Search, Building2, ChevronDown, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
+import { Bell, Search, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound } from 'lucide-react';
 import AskName from './AskName';
 import ConsoleBanner from './ConsoleBanner';
 import { BusinessTermsLine } from './BusinessTerms';
@@ -11,26 +11,35 @@ import SizeDecisionPrompt from './SizeDecisionPrompt';
 import { OpenUnder } from './ConsoleBoxes';
 import { PAGE_ICONS } from './consoleIcons';
 import { railScroller, scrollToShow } from './railScroll';
+import { useSlimMenu } from './slimMenu';
 import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from '../../pages/console/useConsoleOrg';
+import ClosedBusiness from './ClosedBusiness';
 import { useConsoleSignOut } from '../../pages/console/consoleSignOut';
 import { needsName } from '../../pages/console/useOwnName';
-import { consoleLook, consoleMenu, menuGroups, moreIsCurrent, readFolded, writeFolded } from '../../pages/console/consoleMenu';
+import { consoleMenu, menuGroups, moreIsCurrent, partClass, readFolded, writeFolded } from '../../pages/console/consoleMenu';
 import { newMenu } from '../../pages/console/consoleNew';
 import { attentionLines, bellLabel, countText, menuCounts, moreCount, seesAnyPart } from '../../pages/console/attentionView';
 import { AttentionContext, useAttentionRead } from '../../pages/console/useAttention';
 import MenuCount from './MenuCount';
+import RailMore from './RailMore';
+import RailTip from './RailTip';
 import SetupTag from './SetupTag';
 import StaffClock from './StaffClock';
+import { SwitchPersonAsk, SwitchPersonButton, SwitchPersonPress } from './SwitchPerson';
 import { usePaymentSetup } from '../../pages/console/usePaymentSetup';
 import SearchField from './ConsoleSearch';
-import { opensSearch, searchCatalogue, searchKeysLabel } from '../../pages/console/searchPlaces';
+import { opensSearch, pageNote, searchCatalogue, searchKeysLabel } from '../../pages/console/searchPlaces';
 import { searchFindsPeople, searchPlaceholder } from '../../pages/console/searchPeople';
 import { initialsOf } from '../../pages/console/memberListPeople';
 import { orgTypeLabel, roleLabel, viewerPrivileges } from '../../pages/console/consoleView';
 import { consoleIsReadOnly } from '../../pages/console/billingView';
 import { PageOverContext, pageLabelFor, usePageOverShell } from './pageOver';
+import { speakAs } from '../../utils/ownWords';
+import LookChoice from './LookChoice';
+import { useConsoleLook } from './useConsoleLook';
 import './console.css';
+import { avatarClass, withTone } from '../../pages/console/personTone';
 
 // The console's own shell (spec Part 3 §3.1, §17): the menu on the left from 768 px; below
 // that the gym's name on top and four tabs plus More at the bottom. It is not `AppLayout`,
@@ -43,36 +52,72 @@ import './console.css';
 // The role comes from the same kept list of gyms the screen inside reads
 // (`pages/console/consoleOrgs.js`), so the shell asks the server nothing of its own.
 
-/** The gym's name at the top of the menu: tapping it opens "Your organisations". With no
- *  gym to name (still loading, or an address that is not one of the person's gyms) it
- *  says whose console this is, as the menu did before R1. */
-function GymSwitcher({ org, fallback, compact }) {
-  const place = org ? [org.city, orgTypeLabel(org.orgType)].filter(Boolean).join(' · ') : '';
+/** The gym's name at the top of a phone: tapping it opens "Your businesses". With no gym to name
+ *  (still loading, or an address that is not one of the person's gyms) it says whose console this is. */
+function GymSwitcher({ org, fallback }) {
   const title = org?.name ?? fallback;
-  const label = `${title}${org?.city ? `, ${org.city}` : ''}. Switch to another organisation`;
+  const label = `${title}${org?.city ? `, ${org.city}` : ''}. Switch to another business`;
   return (
-    <Link to="/console" aria-label={label} className={compact ? 'c-topbar-gym' : 'c-switcher'}>
+    <Link to="/console" aria-label={label} className="c-topbar-gym">
       <span className="c-gymicon">
-        <Building2 size={compact ? 18 : 20} />
+        <Building2 size={18} />
       </span>
       <span className="c-switcher-text">
-        <span className={`${compact ? 'c-s16' : 'c-s15'} c-w6 c-ell`}>{title}</span>
-        {!compact && place ? (
+        <span className="c-s16 c-w6 c-ell">{title}</span>
+      </span>
+      <ChevronRight size={16} style={{ color: 'var(--rail-t3)' }} />
+    </Link>
+  );
+}
+
+/** The gym's name at the top of the menu: pressing it makes the menu slim, and wide again (Kd, 33d-i's
+ *  click-through). Your businesses is under your name at the menu's foot. */
+function MenuTop({ org, fallback, slim, onPress }) {
+  const place = org ? [org.city, orgTypeLabel(org.orgType)].filter(Boolean).join(' · ') : '';
+  const title = org?.name ?? fallback;
+  const does = slim ? 'Expand menu' : 'Collapse menu';
+  // Collapsed, this is the one place in the menu that names the business; open, a long name is cut.
+  const tip = `${title} · ${does}`;
+  const Arrows = slim ? ChevronsRight : ChevronsLeft;
+  return (
+    <button type="button" className="c-switcher" title={slim ? undefined : tip} data-tip={tip} aria-label={`${title}. ${does}`} aria-expanded={!slim} onClick={onPress} data-testid="menu-top">
+      <span className="c-gymicon">
+        <Building2 size={20} />
+      </span>
+      <span className="c-switcher-text">
+        <span className="c-s15 c-w6 c-ell">{title}</span>
+        {place ? (
           <span className="c-s14 c-ell" style={{ color: 'var(--rail-t3)' }}>
             {place}
           </span>
         ) : null}
       </span>
-      <ChevronsUpDown size={16} style={{ color: 'var(--rail-t3)' }} />
-    </Link>
+      <Arrows size={18} aria-hidden="true" className="c-switcher-arrows" />
+    </button>
   );
 }
 
-/** One line of the menu on a computer. */
-function RailLink({ page, dot }) {
-  const Icon = PAGE_ICONS[page.key];
+/** The top of the menu before a business is chosen. */
+function RailTitle({ name, slim }) {
+  if (!slim) return <div className="c-rail-title">{name}</div>;
   return (
-    <NavLink to={page.to} end={page.end} className={({ isActive }) => `c-nav${isActive ? ' c-nav-on' : ''}`}>
+    <div className="c-rail-title" data-tip={name}>
+      <span className="c-gymicon">
+        <Building2 size={20} aria-hidden="true" />
+      </span>
+      <span className="sr-only">{name}</span>
+    </div>
+  );
+}
+
+/** One line of the menu on a computer. What the page is for is said when it is pointed at, and to a screen reader after
+ *  its name. */
+function RailLink({ page, dot, orgType, slim, onPress }) {
+  const Icon = PAGE_ICONS[page.key];
+  const note = pageNote(page.key, orgType);
+  const tip = [page.label, note, dot?.type === SetupTag ? 'Set up' : null].filter(Boolean).join(' · ');
+  return (
+    <NavLink to={page.to} end={page.end} onClick={(e) => onPress(e, page)} data-tip={tip} title={slim ? undefined : (note ?? undefined)} aria-description={slim ? (note ?? undefined) : undefined} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
       <Icon size={18} />
       <span className="c-ell">{page.label}</span>
       {dot}
@@ -102,11 +147,11 @@ function deviceStore() {
 /** One of the menu's five groups. Pressing its heading folds it; a folded group keeps its
  *  heading, so it is one press from open again, and a dot of a page inside it (Review needed
  *  on Members) moves to the heading, so nothing waiting is folded out of sight. */
-function RailGroup({ group, folded, onToggle, dot }) {
+function RailGroup({ group, folded, onToggle, dot, orgType, slim, onPress }) {
   const listId = `rail-list-${group.key}`;
   const waiting = folded ? (group.pages.map((page) => dot(page)).find((d) => d !== null) ?? null) : null;
   return (
-    <div role="group" aria-labelledby={`rail-grp-${group.key}`} className="c-rail-group">
+    <div role="group" aria-labelledby={`rail-grp-${group.key}`} data-part={group.label} className={`c-rail-group ${partClass(group.key)}`}>
       <p className="c-rail-grp">
         <button
           type="button"
@@ -125,21 +170,10 @@ function RailGroup({ group, folded, onToggle, dot }) {
       </p>
       <div id={listId} className="c-rail-list" hidden={folded}>
         {group.pages.map((page) => (
-          <RailLink key={page.key} page={page} dot={dot(page)} />
+          <RailLink key={page.key} page={page} dot={dot(page)} orgType={orgType} slim={slim} onPress={onPress} />
         ))}
       </div>
     </div>
-  );
-}
-
-/** Switch person (Kd, 2026-12-04): signs this person out of this computer only and opens the sign-in page for
- *  the next one, with Shared computer ticked. */
-function SwitchPersonButton({ onPress, busy, className }) {
-  return (
-    <button type="button" className={className} onClick={onPress} disabled={busy} title="Switch person" data-testid="switch-person">
-      <UsersRound size={18} aria-hidden="true" />
-      <span className="c-switch-person-words">Switch person</span>
-    </button>
   );
 }
 
@@ -149,7 +183,7 @@ function SignedInAs({ name, role }) {
   return (
     <span className="c-who" data-testid="signed-in-as">
       <span className="sr-only">Signed in as </span>
-      <span className="c-avatar c-who-av" aria-hidden="true">
+      <span className={avatarClass(name, 'c-who-av')} aria-hidden="true">
         {initialsOf(name)}
       </span>
       <span className="c-who-text">
@@ -164,6 +198,7 @@ function SignedInAs({ name, role }) {
  *  organisations (on a business's pages), Switch person and Sign out. */
 function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut, switchPerson, signingOut }) {
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const anchor = useRef(null);
   const close = () => setOpen(false);
   return (
@@ -175,9 +210,10 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
         aria-current={onAccount ? 'page' : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
+        data-tip={[name || 'Your account', role].filter(Boolean).join(' · ')}
         onClick={() => setOpen((was) => !was)}
       >
-        <span className="c-rail-av" aria-hidden="true">
+        <span className={withTone(name, 'c-rail-av')} aria-hidden="true">
           {name ? initialsOf(name) : <UserRound size={16} />}
         </span>
         <span className="c-rail-you">
@@ -204,17 +240,26 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
             {withOrganisations ? (
               <Link to="/console" className="c-menu-row" onClick={close}>
                 <Building2 size={18} aria-hidden="true" />
-                Your organisations
+                Your businesses
               </Link>
             ) : null}
-            <SwitchPersonButton className="c-menu-row" onPress={switchPerson} busy={signingOut} />
+            <SwitchPersonPress
+              className="c-menu-row"
+              onClick={() => {
+                close();
+                setAsking(true);
+              }}
+              disabled={signingOut}
+            />
             <button type="button" className="c-menu-row" onClick={signOut} disabled={signingOut}>
               <LogOut size={18} aria-hidden="true" />
               {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>
+          <LookChoice />
         </OpenUnder>
       ) : null}
+      {asking ? <SwitchPersonAsk anchorRef={anchor} onClose={() => setAsking(false)} onSwitch={switchPerson} busy={signingOut} /> : null}
     </>
   );
 }
@@ -332,23 +377,35 @@ function NewButton({ offer }) {
  *  your organisation open without it: an invitation and that form ask it themselves. */
 export default function ConsoleLayout({ children }) {
   const { user } = useAuth();
-  const { search } = useLocation();
   const { orgSlug } = useParams();
-  if (orgSlug !== undefined && needsName(user)) return <AskName look={consoleLook(search, import.meta.env.DEV)} />;
-  return <ConsoleShell>{children}</ConsoleShell>;
+  const look = useConsoleLook();
+  if (orgSlug !== undefined && needsName(user)) return <AskName look={look} />;
+  return <ConsoleShell look={look}>{children}</ConsoleShell>;
 }
 
-function ConsoleShell({ children }) {
-  const { orgSlug } = useParams();
-  const { pathname, search, key: visit } = useLocation();
+function ConsoleShell({ look, children }) {
+  const { orgSlug: asked } = useParams();
+  const { pathname, key: visit } = useLocation();
   const { user } = useAuth();
   // Nothing is asked on `/console` and `/console/new`, which have no gym. A failed read is
   // the screen's to show; here it only means no role yet.
-  const { org } = useConsoleOrg(orgSlug);
+  const { org: found } = useConsoleOrg(asked);
+  // A business KWAZO has closed (14b) has no menu, no bell and no plan box: one page says so, on every address of its console.
+  const closed = found?.status === 'archived' ? found : null;
+  const org = closed === null ? found : null;
+  const orgSlug = closed === null ? asked : undefined;
   const { signingOut, signOut, switchPerson } = useConsoleSignOut();
 
   const words = orgWords(org?.orgType);
-  const consoleName = `${words.itCap} console`;
+  // Every sentence of the pages inside, in this business's own word; a gym's once the console is left.
+  const kind = found?.orgType;
+  speakAs(kind);
+  useLayoutEffect(() => {
+    speakAs(kind);
+    return () => speakAs(undefined);
+  }, [kind]);
+  // Before a business is chosen, or while it is being read, its kind is not known.
+  const consoleName = org?.orgType == null ? 'Business console' : `${words.itCap} console`;
   const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType, org?.ownHours) : null;
   // Members glows while an import left anybody to review (5b-v-d-iv; Kd: "if gym dont see
   // them they will forget"). The server counts it only for staff who may see the list.
@@ -369,7 +426,13 @@ function ConsoleShell({ children }) {
   const paymentSetup = usePaymentSetup(org?.id ?? null, menu !== null && menu.pages.some((p) => p.key === 'payments'));
   // A page drawn over this one (a member's page, V2a): where it draws, the name of the page it
   // was opened from, and how many are open; while one is, the page under it is hidden as it is.
-  const { setSlot: setOverSlot, hidden: overHides, pageOver } = usePageOverShell(menu ? pageLabelFor(menu.pages, pathname) : null);
+  const { setSlot: setOverSlot, hidden: overHides, closeOver, pageOver } = usePageOverShell(menu ? pageLabelFor(menu.pages, pathname) : null);
+  /** A press on the menu's line for the page already open: with a person's page over it, it goes back to the page, as the
+   *  link at that page's top does. A press that opens another tab or window is the browser's own. */
+  const pressLine = (e, page) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (page.to.split(/[?#]/)[0] === pathname && closeOver()) e.preventDefault();
+  };
   /** A page's mark in the menu: its count where something waits, else Payments overview's Set up,
    *  else Members' Review needed dot. */
   const mark = (page) => {
@@ -414,12 +477,18 @@ function ConsoleShell({ children }) {
   // is never folded away: arriving on it shows its group open for this visit only, and the
   // device keeps their choice.
   const [folded, setFolded] = useState(() => readFolded(deviceStore()));
-  const currentGroup = menu?.pages.find((p) => pathname === p.to || (!p.end && pathname.startsWith(`${p.to}/`)))?.group ?? null;
+  const { slim, named, turn: turnMenu } = useSlimMenu(deviceStore());
+  const current = menu?.pages.find((p) => pathname === p.to || (!p.end && pathname.startsWith(`${p.to}/`))) ?? null;
+  const currentGroup = current?.group ?? null;
+  // Settings is a line of its own at the menu's foot (33d-i): being on it opens no group.
+  const settings = menu?.pages.find((p) => p.key === 'settings') ?? null;
+  const listed = menu ? menu.pages.filter((p) => p !== settings) : [];
+  const litGroup = current === settings ? null : currentGroup;
   const [openNow, setOpenNow] = useState(null);
   const [groupSeen, setGroupSeen] = useState(null);
-  if (currentGroup !== groupSeen) {
-    setGroupSeen(currentGroup);
-    setOpenNow(currentGroup);
+  if (litGroup !== groupSeen) {
+    setGroupSeen(litGroup);
+    setOpenNow(litGroup);
   }
   const isFolded = (key) => folded.includes(key) && openNow !== key;
   const toggleGroup = (key) => {
@@ -435,61 +504,79 @@ function ConsoleShell({ children }) {
   }, [folded]);
 
   // A page opened from somewhere else than the menu (a button, a link, a reload) has its lit
-  // line on screen in the menu too. In a short window the whole menu scrolls, and you and
-  // Sign out stay over its foot, so the line is kept clear of them.
+  // line on screen in the menu too. In a short window the whole menu scrolls and its foot
+  // (Settings and you) stays over it, so the line is kept clear of the foot.
   const railRef = useRef(null);
   const navRef = useRef(null);
+  const footRef = useRef(null);
   const pageCount = menu ? menu.pages.length : 0;
-  useEffect(() => {
+  const showLitLine = useCallback(() => {
     const rail = railRef.current;
     const box = railScroller(rail, navRef.current);
-    const on = rail?.querySelector('nav .c-nav-on') ?? null;
-    const cover = box === rail ? (rail?.querySelector('.c-rail-me')?.offsetHeight ?? 0) : 0;
-    scrollToShow(box, on, 8 + cover);
-  }, [pathname, pageCount]);
+    const on = navRef.current?.querySelector('.c-nav-on') ?? null;
+    const cover = box === rail ? (footRef.current?.offsetHeight ?? 0) : 0;
+    scrollToShow(box, on, 8, cover);
+  }, []);
+  useEffect(() => {
+    showLitLine();
+  }, [showLitLine, pathname, pageCount, slim]);
+
+  // You, at the menu's foot: your name opens Your account (Delete account is in it, 19b-ii),
+  // Your businesses, Switch person and Sign out.
+  const you = (
+    <YouMenu
+      name={name}
+      role={role}
+      accountTo={menu ? `/console/${orgSlug}/account` : null}
+      onAccount={menu !== null && pathname === `/console/${orgSlug}/account`}
+      withOrganisations={menu !== null || closed !== null}
+      signOut={signOut}
+      switchPerson={switchPerson}
+      signingOut={signingOut}
+    />
+  );
 
   return (
-    <div className={`c-console t-${consoleLook(search, import.meta.env.DEV)}`}>
+    <div className={`c-console t-${look}${slim ? ' c-slim' : ''}${slim && named ? ' c-slim-named' : ''}`}>
       {/* ── The menu, on a computer ─────────────────────────────────────────── */}
       <aside ref={railRef} className="c-rail" data-testid="console-rail">
-        {menu ? <GymSwitcher org={org} fallback={consoleName} /> : <div className="c-rail-title">{consoleName}</div>}
+        {menu ? <MenuTop org={org} fallback={consoleName} slim={slim} onPress={turnMenu} /> : <RailTitle name={consoleName} slim={slim} />}
 
         {menu ? (
-          <nav ref={navRef} aria-label="Console" className="c-rail-nav">
+          <nav aria-label="Console" className="c-rail-box">
             {/* Overview on top, then the five groups (spec Part 3 §17.10 rule 7). */}
-            <RailLink page={menu.pages[0]} dot={mark(menu.pages[0])} />
-            {menuGroups(menu.pages).map((group) => (
-              <RailGroup
-                key={group.key}
-                group={group}
-                folded={isFolded(group.key)}
-                onToggle={() => toggleGroup(group.key)}
-                dot={mark}
-              />
-            ))}
+            <div ref={navRef} className="c-rail-nav">
+              <RailLink page={menu.pages[0]} dot={mark(menu.pages[0])} orgType={org?.orgType} slim={slim} onPress={pressLine} />
+              {menuGroups(listed).map((group) => (
+                <RailGroup
+                  key={group.key}
+                  group={group}
+                  folded={!slim && isFolded(group.key)}
+                  onToggle={() => toggleGroup(group.key)}
+                  dot={mark}
+                  orgType={org?.orgType}
+                  slim={slim}
+                  onPress={pressLine}
+                />
+              ))}
+            </div>
+            {/* Always on screen, however short the window: the list above scrolls on its own. */}
+            <div ref={footRef} className="c-rail-foot">
+              <RailMore railRef={railRef} listRef={navRef} footRef={footRef} pages={listed.map((p) => p.key).join(' ')} onShown={showLitLine} />
+              {settings ? <RailLink page={settings} dot={mark(settings)} orgType={org?.orgType} slim={slim} onPress={pressLine} /> : null}
+              {you}
+            </div>
           </nav>
         ) : (
-          <div className="c-rail-fill" />
+          <>
+            <div className="c-rail-fill" />
+            <div className="c-rail-foot">{you}</div>
+          </>
         )}
-
-        {/* Always on screen, however short the window: the list above scrolls on its own. Your
-            name opens Your account (Delete account is in it, 19b-ii), Your organisations and
-            Sign out. */}
-        <div className="c-rail-foot">
-          <YouMenu
-            name={name}
-            role={role}
-            accountTo={menu ? `/console/${orgSlug}/account` : null}
-            onAccount={menu !== null && pathname === `/console/${orgSlug}/account`}
-            withOrganisations={menu !== null}
-            signOut={signOut}
-            switchPerson={switchPerson}
-            signingOut={signingOut}
-          />
-        </div>
       </aside>
+      {slim && !named ? <RailTip railRef={railRef} /> : null}
 
-      <main className="c-main">
+      <main className={`c-main ${partClass(currentGroup)}`}>
 
         {/* ── The top bar, on a phone. With a gym it holds the gym's name, and Sign out is
                under More; without one (your organisations, create) Sign out is here. ── */}
@@ -498,7 +585,7 @@ function ConsoleShell({ children }) {
             <SearchField key={`phone:${visit}`} phone orgSlug={orgSlug} people={people} catalogue={catalogue} placeholder={placeholder} onLeave={() => setPhoneSearch(false)} />
           ) : menu ? (
             <>
-              <GymSwitcher org={org} fallback={consoleName} compact />
+              <GymSwitcher org={org} fallback={consoleName} />
               <span className="c-topbar-end">
                 <button type="button" className="c-bell" aria-label="Search" onClick={() => setPhoneSearch(true)} data-testid="console-search-phone">
                   <Search size={20} aria-hidden="true" />
@@ -506,7 +593,7 @@ function ConsoleShell({ children }) {
                 {showBell ? <BellButton lines={lines} onOpen={reloadAttention} /> : null}
                 {name ? (
                   <Link to={menu.moreTo} className="c-topbar-me" aria-label={`${name}: your account and Sign out, under More`}>
-                    <span className="c-rail-av" aria-hidden="true">
+                    <span className={withTone(name, 'c-rail-av')} aria-hidden="true">
                       {initialsOf(name)}
                     </span>
                   </Link>
@@ -519,7 +606,7 @@ function ConsoleShell({ children }) {
                 {consoleName}
               </span>
               <span className="c-topbar-end">
-                <SwitchPersonButton className="c-btn c-topbar-btn" onPress={switchPerson} busy={signingOut} />
+                <SwitchPersonButton className="c-btn c-topbar-btn" onSwitch={switchPerson} busy={signingOut} />
                 <button type="button" onClick={signOut} disabled={signingOut} className="c-btn c-topbar-btn">
                   <LogOut size={18} />
                   {signOutWords}
@@ -549,7 +636,7 @@ function ConsoleShell({ children }) {
             </>
           ) : null}
           <SignedInAs name={name} role={role} />
-          <SwitchPersonButton className="c-btn c-btn-s c-switch-person" onPress={switchPerson} busy={signingOut} />
+          <SwitchPersonButton className="c-btn c-btn-s c-switch-person" onSwitch={switchPerson} busy={signingOut} />
         </div>
 
         {/* Clock in and Clock out (32a-i), for whoever records hours here. */}
@@ -563,8 +650,8 @@ function ConsoleShell({ children }) {
           <AttentionContext.Provider value={{ attention, counts, reload: reloadAttention, paymentSetup }}>
             <div ref={setOverSlot} data-testid="console-page-over" />
             <div style={{ display: overHides ? 'none' : 'contents' }} data-testid="console-page">
-              <Fragment key={`screen:${orgSlug ?? 'no-gym'}`}>
-                <ConsolePageGuard resetKey={pathname}>{children}</ConsolePageGuard>
+              <Fragment key={`screen:${asked ?? 'no-gym'}`}>
+                <ConsolePageGuard resetKey={pathname}>{closed === null ? children : <ClosedBusiness org={closed} />}</ConsolePageGuard>
               </Fragment>
             </div>
           </AttentionContext.Provider>
@@ -593,7 +680,8 @@ function ConsoleShell({ children }) {
                 key={page.key}
                 to={page.to}
                 end={page.end}
-                className={({ isActive }) => `c-tab${isActive ? ' c-tab-on' : ''}`}
+                onClick={(e) => pressLine(e, page)}
+                className={({ isActive }) => `c-tab ${partClass(page.group)}${isActive ? ' c-tab-on' : ''}`}
               >
                 <span className="c-tab-icon">
                   <Icon size={22} />
@@ -605,7 +693,7 @@ function ConsoleShell({ children }) {
           })}
           <Link
             to={menu.moreTo}
-            className={`c-tab${moreOn ? ' c-tab-on' : ''}`}
+            className={`c-tab ${partClass(currentGroup)}${moreOn ? ' c-tab-on' : ''}`}
             aria-current={moreOn ? 'page' : undefined}
           >
             <span className="c-tab-icon">

@@ -39,7 +39,7 @@ describe('the price list', () => {
     expect(draftProblems(draft({ noticeDays: '30' }), 'USD')?.noticeDays).toBeUndefined();
     // A minimum term that ends by itself takes none (round one, H2).
     expect(draftProblems(draft({ noticeDays: '30', contract: 'fixed', contractPeriods: '12', contractThen: 'ends' }), 'USD')?.noticeDays).toBe(
-      'A minimum term that ends by itself has no notice to cancel. Leave it empty.',
+      'A minimum term that ends automatically has no notice to cancel. Leave it empty.',
     );
   });
 
@@ -61,18 +61,18 @@ describe("a person's page", () => {
     expect(noticeShownLine(m)).toBe('Notice to cancel: 30 days');
     const words = askWords('cancel', m, 'Ana', '2026-11-10');
     expect(words.question).toBe("Cancel Ana's Gold Monthly?");
-    expect(words.detail).toBe("Ana gives 30 days' notice. End it on 31 December 2026, and they keep paying until then; or end it sooner without notice.");
-    expect(words.endButton).toBe('End on 31 December 2026');
+    expect(words.detail).toBe("Ana gives 30 days' notice. End it on 31 Dec 2026, and they keep paying until then; or end it sooner without notice.");
+    expect(words.endButton).toBe('End on 31 Dec 2026');
     expect(words.endWhen).toBe('notice');
-    expect(words.releaseLaterButton).toBe('End on 30 November 2026 without notice');
+    expect(words.releaseLaterButton).toBe('End on 30 Nov 2026 without notice');
     expect(words.releaseButton).toBe('End today without notice');
-    expect(doneWords('cancelNotice', m)).toBe('Gold Monthly ends on 31 December 2026, after the notice.');
+    expect(doneWords('cancelNotice', m)).toBe('Gold Monthly ends on 31 Dec 2026, after the notice.');
   });
 
   it('paid as far as the notice runs: one End button, on the end of what is paid, and no reason asked for it', () => {
     const m = held(notice30, '2026-10-01', 3, '2026-11-10');
     const words = askWords('cancel', m, 'Ana', '2026-11-10');
-    expect(words.endButton).toBe('End on 31 December 2026');
+    expect(words.endButton).toBe('End on 31 Dec 2026');
     expect(words.endWhen).toBe('period_end');
     expect(words.releaseLaterButton).toBeNull();
   });
@@ -84,17 +84,17 @@ describe("a person's page", () => {
     if (!frozen.ok) throw new Error(frozen.reason);
     const m = { id: 'h1', typeName: 'Gold Monthly', kind: 'recurring', termCount: 1, termUnit: 'month', release: null, noticeWaived: null, view: heldMembershipView(frozen.membership, '2026-11-10') };
     const words = askWords('cancel', m, 'Ana', '2026-11-10');
-    expect(words.detail).toBe("Ana gives 30 days' notice and has paid up to 5 January 2027. End it then, with no more payments; or end it sooner without notice.");
-    expect(words.endButton).toBe('End on 5 January 2027');
+    expect(words.detail).toBe("Ana gives 30 days' notice and has paid up to 5 Jan 2027. End it then, with no more payments; or end it sooner without notice.");
+    expect(words.endButton).toBe('End on 5 Jan 2027');
     expect(words.endWhen).toBe('notice');
   });
 
   it('notice given: its line says the day, and Cancel offers only ending sooner, with a reason', () => {
     const m = held(notice30, '2026-10-01', 2, '2026-11-10', { type: 'cancel', when: 'notice' });
-    expect(noticeShownLine(m)).toBe('Notice given: it ends on 31 December 2026');
+    expect(noticeShownLine(m)).toBe('Notice given: it ends on 31 Dec 2026');
     const words = askWords('cancel', m, 'Ana', '2026-11-12');
     expect(words.endButton).toBeNull();
-    expect(words.detail).toBe('Ana has given notice: it ends on 31 December 2026. To stop it sooner, end it without notice.');
+    expect(words.detail).toBe('Ana has given notice: it ends on 31 Dec 2026. To stop it sooner, end it without notice.');
   });
 
   it('a member ended without notice reads why', () => {
@@ -108,16 +108,16 @@ describe("a person's page", () => {
     const m = held({ ...notice30, contractPeriods: 12, contractThen: 'renews' }, '2026-10-01', 12, '2027-09-15');
     m.contractPeriods = 12;
     const words = askWords('cancel', m, 'Ana', '2027-09-15');
-    expect(words.endButton).toBe('End on 31 October 2027');
+    expect(words.endButton).toBe('End on 31 Oct 2027');
     expect(words.endWhen).toBe('notice');
     expect(words.releaseButton).toBe('Release today');
     // Paid to the term's end, ending then is before the notice ends: offered, with a reason (round one, L2).
-    expect(words.releaseLaterButton).toBe('Release on 30 September 2027');
+    expect(words.releaseLaterButton).toBe('Release on 30 Sep 2027');
   });
 
   it('with no notice, the Cancel box is as it was', () => {
     const m = held(monthly, '2026-10-01', 2, '2026-11-10');
     expect(noticeShownLine(m)).toBeNull();
-    expect(askWords('cancel', m, 'Ana', '2026-11-10')).toMatchObject({ button: 'Cancel today', laterButton: 'Cancel on 30 November 2026' });
+    expect(askWords('cancel', m, 'Ana', '2026-11-10')).toMatchObject({ button: 'Cancel today', laterButton: 'Cancel on 30 Nov 2026' });
   });
 });

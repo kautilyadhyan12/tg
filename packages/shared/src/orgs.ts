@@ -708,9 +708,9 @@ export type StartOrgTrialResponse = z.infer<typeof startOrgTrialResponseSchema>;
 export const TRIAL_DEVICE_COOKIE = "trial_mark";
 export const trialDeviceMarkSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
-/** The second-trial code (Stage 3 item 2e-i): ten letters and numbers Kd sends a real owner
- *  of two gyms, written as two groups of five. Nothing that reads like another (I, L, O, 0,
- *  1) is in one. */
+/** A free trial code Kd makes: a second free trial for a real owner of two gyms (Stage 3 item 2e-i), or a longer first one for
+ *  a new business (Stage 2 item 14d). Ten letters and numbers, written as two groups of five. Nothing that reads like
+ *  another (I, L, O, 0, 1) is in one. */
 export const SECOND_TRIAL_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const SECOND_TRIAL_CODE_LENGTH = 10;
 
@@ -723,7 +723,7 @@ export function normaliseSecondTrialCode(typed: string): string | null {
   return code;
 }
 
-/** Starting the gym's free trial. `code` is a second-trial code; a code of the wrong shape is
+/** Starting the gym's free trial. `code` is a free trial code from us, of either kind; one of the wrong shape is
  *  answered as one that is not valid, not as a broken request. */
 export const startOrgTrialRequestSchema = z
   .object({ code: z.string().max(40).optional() })
@@ -2331,7 +2331,7 @@ export type RemoveOrgStaffResponse = z.infer<typeof removeOrgStaffResponseSchema
 /** THE THIRD STATE IS THE WHOLE FEATURE'S FAILURE MODE, so it is in the type.
  *
  *  `unset` — nobody has said anything, and members are told NOTHING about
- *  opening times. `open_24h` — Kd's *"or 24 hour open"*, a flag rather than a
+ *  opening hours. `open_24h` — Kd's *"or 24 hour open"*, a flag rather than a
  *  fake 00:00–23:59 row. `scheduled` — the week below is the answer, and only
  *  now does a weekday with no sessions mean CLOSED.
  *
@@ -2884,7 +2884,7 @@ export const ON_A_ROLL_MIN_SPAN_DAYS = (ON_A_ROLL_MIN_WEEKS - 1) * 7;
  *
  *  **BOTH ARE COUNTED FROM `gym_attendance` AT THIS GYM AND NOWHERE ELSE.**
  *  :26469 §1.3 is Kd's ruling that a gym is never shown what a member did away
- *  from it, and `getStreakDays` — the member's own streak — is the obvious
+ *  from it, and `trainingDays` — the member's own streak — is the obvious
  *  function to reach for and is wrong TWICE: it unions workouts anywhere, and it
  *  spends Part 7 §3.2 FREEZES, so it reports days nobody attended. A gym-facing
  *  figure built on it would print *"5 days in a row"* for somebody who came

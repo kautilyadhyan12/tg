@@ -10,7 +10,7 @@ import { Redis } from "ioredis";
 import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
-import { liveNewsForGymSchema, type LiveNews } from "@app/shared";
+import { liveLinesEndSchema, liveNewsForGymSchema, type LiveNews } from "@app/shared";
 import type { LiveHub } from "./hub.js";
 import { gymsOfMember } from "./repo.js";
 
@@ -32,12 +32,16 @@ export function liveChannel(databaseUrl: string): string {
 export interface LiveNewsSender {
   /** To the gym's open lines, or with `userId` to that one person's there. */
   tell(gymId: string, news: LiveNews, userId?: string): void;
+  /** Ends the open lines of somebody signed out everywhere, on every server that holds one. A lost word leaves a line that still ends
+   *  by itself within its 15 minutes, and carries only what to read again, which they can no longer read. */
+  endLinesOf(userId: string): void;
   close(): Promise<void>;
 }
 
 /** Nobody to tell: a server that holds no lines and has no Redis. */
 export const NO_NEWS: LiveNewsSender = {
   tell() {},
+  endLinesOf() {},
   async close() {},
 };
 
@@ -45,6 +49,9 @@ export function createLocalNews(hub: LiveHub): LiveNewsSender {
   return {
     tell(gymId, news, userId) {
       hub.deliver(gymId, news, userId);
+    },
+    endLinesOf(userId) {
+      hub.endLinesOf(userId);
     },
     async close() {},
   };
@@ -54,16 +61,21 @@ export function createRedisNews(url: string, channel: string, log: FastifyBaseLo
   const client = new Redis(url, { maxRetriesPerRequest: 1, commandTimeout: 5_000, enableOfflineQueue: false });
   // A Redis that is down is said by the refused publish below, not by every reconnect.
   client.on("error", () => undefined);
+  const send = (message: { success: true; data: unknown } | { success: false }): void => {
+    if (!message.success) {
+      log.warn("live.news_not_sent");
+      return;
+    }
+    client.publish(channel, JSON.stringify(message.data)).catch(() => {
+      log.warn("live.news_not_sent");
+    });
+  };
   return {
     tell(gymId, news, userId) {
-      const message = liveNewsForGymSchema.safeParse({ gymId, news, ...(userId === undefined ? {} : { userId }) });
-      if (!message.success) {
-        log.warn("live.news_not_sent");
-        return;
-      }
-      client.publish(channel, JSON.stringify(message.data)).catch(() => {
-        log.warn("live.news_not_sent");
-      });
+      send(liveNewsForGymSchema.safeParse({ gymId, news, ...(userId === undefined ? {} : { userId }) }));
+    },
+    endLinesOf(userId) {
+      send(liveLinesEndSchema.safeParse({ endLinesOf: userId }));
     },
     async close() {
       await client.quit().catch(() => {
@@ -90,6 +102,11 @@ export function hearRedisNews(url: string, channel: string, hub: LiveHub, log: F
       parsed = JSON.parse(raw);
     } catch {
       parsed = null;
+    }
+    const ends = liveLinesEndSchema.safeParse(parsed);
+    if (ends.success) {
+      hub.endLinesOf(ends.data.endLinesOf);
+      return;
     }
     const message = liveNewsForGymSchema.safeParse(parsed);
     if (!message.success) {

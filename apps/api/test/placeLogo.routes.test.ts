@@ -308,7 +308,7 @@ d("a business's logo, for the people the app names it to (real Postgres, real di
   );
 
   it(
-    "a business that has closed: whoever it had only invited is told it is not there; its member, whose list still names it, reads it",
+    "a business that has closed: whoever it had only invited is told it is not there, and so is its member, whose list no longer names it (14b)",
     async () => {
       const gym = await makeGym("closed-owner", "Closed Gym");
       const logo = await setLogo(gym, { contentBase64: IPHONE });
@@ -320,6 +320,9 @@ d("a business's logo, for the people the app names it to (real Postgres, real di
       await sql`UPDATE gyms SET status = 'archived' WHERE id = ${gym.id}`;
       expect((await invitationsOf(invited)).invitations).toEqual([]);
       expect((await read(gym, logo.id, invited)).statusCode).toBe(404);
+      expect((await placesOf(member)).orgs).toEqual([]);
+      expect((await read(gym, logo.id, member)).statusCode).toBe(404);
+      await sql`UPDATE gyms SET status = 'active' WHERE id = ${gym.id}`;
       expect((await placesOf(member)).orgs.map((org) => org.logoId)).toEqual([logo.id]);
       expect((await read(gym, logo.id, member)).statusCode).toBe(200);
     },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { AlertTriangle, CheckCircle2, CreditCard, Info, Loader2 } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
@@ -22,6 +22,7 @@ import {
   askCardsTo,
   billingElsewhereLine,
 } from '../../pages/console/paymentsView';
+import ChoiceCards from './ChoiceCards';
 import PlaceLink from './PlaceLink';
 import SquareTerminals from './SquareTerminals';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
@@ -30,6 +31,7 @@ import FreshCodeBox, { FreshCodeForm } from './FreshCode';
 import { needsFreshCode } from './freshCodeView';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsShown, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // PAYMENTS (ROADMAP 18d-i; the third look, V11-b): the gym connects its own Square account, so its
 // members' card payments go to the gym's own bank account. Only the gym's own owner connects, picks
@@ -56,7 +58,7 @@ const goTo = (url) => window.location.assign(url);
 
 export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo = null, openSquare = goTo }) {
   const gymId = org.id;
-  const pickName = useId();
+
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -274,17 +276,21 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
           </p>
           {owner ? (
             <form onSubmit={chooseLocation} className="c-stack">
-              <fieldset className="c-setpay-pick">
-                <legend className="c-s15 c-w6 c-t1">Which of this Square account&apos;s locations is {org.name}?</legend>
+              <div className="c-setpay-pick">
+                <span className="c-s15 c-w6 c-t1" aria-hidden="true">
+                  Which of this Square account&apos;s locations is {org.name}?
+                </span>
                 <div className="c-setpay-locs">
-                  {square.locations.map((place) => (
-                    <label key={place.id} className={`c-choice${picked === place.id ? ' c-choice-on' : ''}`}>
-                      <input type="radio" name={pickName} value={place.id} checked={picked === place.id} onChange={() => setPicked(place.id)} disabled={busy !== null || readOnly} />
-                      <span className="c-s15 c-w6">{place.name}</span>
-                    </label>
-                  ))}
+                  <ChoiceCards
+                    stack
+                    label={`Which of this Square account's locations is ${org.name}?`}
+                    choices={square.locations.map((place) => ({ value: place.id, title: place.name }))}
+                    value={picked}
+                    onChange={setPicked}
+                    disabled={busy !== null || readOnly}
+                  />
                 </div>
-              </fieldset>
+              </div>
               {chooseDone}
               <div className="c-box-foot c-set-foot">
                 <button ref={locationButton} type="submit" disabled={picked === null || busy !== null || readOnly} className="c-btn c-btn-p" aria-expanded={confirming?.kind === 'location'}>
@@ -360,7 +366,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
           {cardsTo !== null ? (
             <PlaceLink to={cardsTo} className="c-btn c-btn-s c-setpay-wrap self-start" data-testid="ask-cards">
               <CreditCard aria-hidden="true" className="w-4 h-4" />
-              {ASK_CARDS_WORDS}
+              {say(ASK_CARDS_WORDS)}
             </PlaceLink>
           ) : null}
           {disconnectArea(square)}
@@ -390,8 +396,8 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
             </p>
           ) : null}
           <div className="c-setpay-setup">
-            <h3 className="c-h3">{SQUARE_HEADING}</h3>
-            <p className="c-s14 c-t2">{SQUARE_INTRO}</p>
+            <h3 className="c-h3">{say(SQUARE_HEADING)}</h3>
+            <p className="c-s14 c-t2">{say(SQUARE_INTRO)}</p>
             <p className="c-s14 c-w6 c-t1">{SQUARE_NO_FEE}</p>
             {owner ? (
               <>

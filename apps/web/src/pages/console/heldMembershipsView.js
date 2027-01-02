@@ -29,8 +29,9 @@ import {
 import { dayHeading } from './classesView';
 import { clockLabel } from './hoursView';
 import { dayWords } from './memberListView';
+import { say } from '../../utils/ownWords';
 
-const TONES = { upcoming: 'plain', active: 'green', frozen: 'orange', ended: 'plain', cancelled: 'plain' };
+const TONES = { upcoming: 'plain', active: 'green', frozen: 'blue', ended: 'plain', cancelled: 'plain' };
 
 /** The word beside a membership's name. A past member's memberships are kept and not in
  *  use, so one that would be running says so instead of "Active". */
@@ -98,10 +99,10 @@ export function listedRow(listed, name, managesTypes = true) {
     return {
       title: listed.word,
       tag: 'Not set up',
-      from: withDay('From your member list'),
+      from: withDay(say('From your member list')),
       note: managesTypes
-        ? `This membership has no price here yet. Set it up in Memberships, and ${name} gets it.`
-        : `This membership has no price here yet. Once the owner sets it up, ${name} gets it.`,
+        ? `This membership is not on your price list. Set it up in Memberships, and ${name} gets it.`
+        : `This membership is not on your price list. Once the owner sets it up, ${name} gets it.`,
       // The note names the Memberships page: the screen puts a button to it underneath.
       toMemberships: managesTypes,
     };
@@ -109,7 +110,7 @@ export function listedRow(listed, name, managesTypes = true) {
   return {
     title: listed.type.name,
     tag: 'Not added',
-    from: withDay(listed.ownName ? 'From your member list' : `Your member list says “${listed.word}”`),
+    from: withDay(listed.ownName ? say('From your member list') : say`Your member list says “${listed.word}”`),
     note: managesTypes
       ? `${who} doesn't have it here yet. Add it with Add membership, or go to Memberships to give it to everyone on your list who is missing it.`
       : `${who} doesn't have it here yet. Add it with Add membership.`,
@@ -456,7 +457,7 @@ export const ENDING_MOVED = 'The classes changed while this was open. Check them
 /** The same, for a box that also names personal training sessions (17e-iv-a). */
 export const ENDING_MOVED_WITH_SESSIONS = 'What is booked changed while this was open. Check it and press again.';
 
-/** How many of the classes the box lists before "See all". */
+/** How many of the classes the box lists before "View all". */
 export const ENDING_CLASSES_SHOWN = 3;
 
 /** The box that asks before a cancel ends the classes booked on the membership: who

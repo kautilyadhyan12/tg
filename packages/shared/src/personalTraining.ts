@@ -586,8 +586,8 @@ export const ptAppointmentSchema = z
   .strict();
 export type PtAppointment = z.infer<typeof ptAppointmentSchema>;
 
-/** `from`: the first of the seven days, the gym's own; today when left out. It can be up
- *  to `PT_PAST_DAYS` back, for marking who came. */
+/** `from`: any day of the week wanted, the gym's own; today when left out. The server moves it
+ *  back to its Monday. It can be up to `PT_PAST_DAYS` back, for marking who came. */
 export const ptWeekQuerySchema = z.object({ trainer: z.uuid(), from: classDaySchema.optional() }).strict();
 export type PtWeekQuery = z.infer<typeof ptWeekQuerySchema>;
 
@@ -598,7 +598,7 @@ export const ptCoachedClassSchema = z
   .strict();
 export type PtCoachedClass = z.infer<typeof ptCoachedClassSchema>;
 
-/** Seven days of one trainer: each day's free times (minutes from midnight on the gym's
+/** One week of one trainer, Monday to Sunday: each day's free times (minutes from midnight on the gym's
  *  clock), the sessions booked on it and the classes they coach on it, the earliest first. */
 export const ptWeekResponseSchema = z
   .object({

@@ -8,6 +8,8 @@ import ClassBookingsList from '../../components/console/ClassBookingsList';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { intoView } from '../../components/console/intoView';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import PickList from '../../components/console/PickList';
+import ViewAll from '../../components/console/ViewAll';
 import { bookingsAsked, endingMark } from './bookingsEndView';
 import { sessionsAsked } from './trainerSessionsView';
 import { RunFields, StartTimePick } from './ClassFields';
@@ -18,13 +20,16 @@ import MemberListPerson from './MemberListPerson';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
 import { placeTo } from './consolePlaces';
 import { addDays } from './hoursView';
+import { NEXT_WEEK, PREVIOUS_WEEK } from './personalTrainingView';
 import {
   canGoForward,
   classSwatch,
   dayDraft,
+  dayHeading,
   dayProblem,
   dayRequest,
   filterWeek,
+  keepTimesWhole,
   peopleLine,
   replaceQuestion,
   replacesAsked,
@@ -189,7 +194,7 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
       disabled={busy}
       className="c-btn c-btn-s c-btn-lg"
     >
-      Close
+      Cancel
     </button>
   );
 
@@ -289,7 +294,7 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
         <button type="button" onClick={() => setMode('online')} className="c-btn c-btn-s c-btn-lg">
           {onlineButton(session)}
         </button>
-        <button type="button" onClick={() => setMode('cancel')} className="c-btn c-btn-ghost c-btn-lg">
+        <button type="button" onClick={() => setMode('cancel')} className="c-btn c-btn-d c-btn-lg">
           Cancel class
         </button>
       </>
@@ -516,31 +521,26 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
   return (
     <section className="c-card p-4 md:p-6 flex flex-col gap-5 min-w-0" aria-label="Calendar">
       <div className="c-week-bar">
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="c-week-steps">
           <button
             type="button"
             onClick={() => goTo(addDays(lists.weekStart, -7))}
             disabled={loading || lists.weekStart === ''}
-            aria-label="Week before"
-            className="c-icon-btn c-t1"
-            style={{ border: '1px solid var(--ctl-line)', width: 44, height: 44 }}
+            aria-label={PREVIOUS_WEEK}
+            className="c-btn c-btn-s c-week-step"
           >
             <ChevronLeft aria-hidden="true" className="w-[18px] h-[18px]" />
+            {PREVIOUS_WEEK}
           </button>
-          <div className="c-s16 c-w6 c-t1 c-num min-w-[10rem] text-center">{weekTitle(lists.weekStart)}</div>
+          <div className="c-week-name c-s16 c-w6 c-t1 c-num">{weekTitle(lists.weekStart)}</div>
           <button
             type="button"
             onClick={() => goTo(addDays(lists.weekStart, 7))}
             disabled={loading || !canGoForward(lists.weekStart, lists.lastWeekStart)}
-            aria-label="Week after"
-            className="c-icon-btn c-t1"
-            style={{
-              border: '1px solid var(--ctl-line)',
-              width: 44,
-              height: 44,
-              opacity: canGoForward(lists.weekStart, lists.lastWeekStart) ? 1 : 0.35,
-            }}
+            aria-label={NEXT_WEEK}
+            className="c-btn c-btn-s c-week-step"
           >
+            {NEXT_WEEK}
             <ChevronRight aria-hidden="true" className="w-[18px] h-[18px]" />
           </button>
           {thisWeek || lists.weekStart === '' ? null : (
@@ -552,38 +552,24 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
 
         {lists.sessions.length === 0 && filter === EMPTY_FILTER ? null : (
           <div className="grid grid-cols-2 gap-2 xl:flex xl:ml-auto">
-            <select
-              aria-label="Show which class"
-              value={filter.classTypeId}
-              onChange={(e) => {
-                const choice = choices.classes.find((c) => c.value === e.target.value);
-                setFilter({ ...filter, classTypeId: e.target.value, className: choice?.label ?? '' });
-              }}
-              className="c-input xl:!w-[200px]"
-            >
-              <option value="">All classes</option>
-              {choices.classes.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Show which coach"
-              value={filter.coach}
-              onChange={(e) => {
-                const choice = choices.coaches.find((c) => c.value === e.target.value);
-                setFilter({ ...filter, coach: e.target.value, coachLabel: choice?.label ?? '' });
-              }}
-              className="c-input xl:!w-[200px]"
-            >
-              <option value="">All coaches</option>
-              {choices.coaches.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-0 xl:w-[172px]">
+              <PickList
+                chips={false}
+                label="Show which class"
+                options={[{ value: '', label: 'All classes' }, ...choices.classes]}
+                value={filter.classTypeId}
+                onChange={(classTypeId) => setFilter({ ...filter, classTypeId, className: choices.classes.find((c) => c.value === classTypeId)?.label ?? '' })}
+              />
+            </div>
+            <div className="min-w-0 xl:w-[172px]">
+              <PickList
+                chips={false}
+                label="Show which coach"
+                options={[{ value: '', label: 'All coaches' }, ...choices.coaches]}
+                value={filter.coach}
+                onChange={(coach) => setFilter({ ...filter, coach, coachLabel: choices.coaches.find((c) => c.value === coach)?.label ?? '' })}
+              />
+            </div>
           </div>
         )}
       </div>
@@ -597,7 +583,14 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
       {!loading && failed === null ? (
         <>
           {shown.length === 0 ? (
-            <p className="c-s15 c-t2">{lists.sessions.length === 0 ? 'No classes this week.' : 'No classes match.'}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="c-s15 c-t2 m-0">{lists.sessions.length === 0 ? 'No classes this week.' : 'No classes match.'}</p>
+              {lists.sessions.length === 0 && lists.nextClassDay !== null ? (
+                <button type="button" onClick={() => goTo(lists.nextClassDay)} className="c-btn c-btn-p">
+                  {`Next class: ${dayHeading(lists.nextClassDay)}`}
+                </button>
+              ) : null}
+            </div>
           ) : null}
           {/* One list of days: a column each on a wide screen, stacked on a phone. */}
           <div className="c-week-cols c-week-scroll" data-testid="class-week">
@@ -627,7 +620,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
                         className={later ? 'c-week-card c-week-later' : 'c-week-card'}
                         style={{ borderLeftColor: classSwatch(s.colour) ?? 'var(--ctl-line)' }}
                       >
-                        <span className={cancelled ? 'c-t2 c-num' : 'c-t1 c-num'}>{sessionTimeLine(s, lists.clockFormat)}</span>
+                        <span className={cancelled ? 'c-t2 c-num' : 'c-t1 c-num'}>{keepTimesWhole(sessionTimeLine(s, lists.clockFormat))}</span>
                         <span className={cancelled ? 'c-w6 c-t2 line-through' : 'c-w6 c-t1'}>{s.name}</span>
                         <span className="c-t2">{peopleLine(s)}</span>
                         {s.online === true && !cancelled ? <span className="c-w6 c-lk">Online</span> : null}
@@ -639,11 +632,14 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
                       </button>
                     );
                   })}
-                  {column.sessions.length > DAY_FIRST && !allOfDay ? (
-                    <button type="button" onClick={() => setDaysAll([...daysAll, column.date])} className="c-btn c-btn-link c-week-all self-start">
-                      View all {column.sessions.length} classes
-                    </button>
-                  ) : null}
+                  <ViewAll
+                    all={allOfDay}
+                    onChange={(all) => setDaysAll(all ? [...daysAll, column.date] : daysAll.filter((date) => date !== column.date))}
+                    count={column.sessions.length}
+                    first={DAY_FIRST}
+                    label={`View all ${String(column.sessions.length)} classes`}
+                    className="c-btn c-btn-link c-week-all self-start"
+                  />
                 </div>
               );
             })}

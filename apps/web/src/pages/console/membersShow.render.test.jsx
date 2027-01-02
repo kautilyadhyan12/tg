@@ -1,4 +1,4 @@
-// Members opened from Overview's Last 7 days box (ROADMAP 20d-ii): "See who" beside
+// Members opened from Overview's Last 7 days box (ROADMAP 20d-ii): "View list" beside
 // Payment due lands on the list already showing them, and the address stops asking.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react';
@@ -15,6 +15,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       getNotMe: vi.fn(),
       getMemberList: vi.fn(),
       getMemberListEntries: vi.fn(),
+      getMemberListEntry: vi.fn(),
       getMembershipWords: vi.fn(),
     },
   };
@@ -119,6 +120,26 @@ describe("Members opened from Overview's Payment due row", () => {
     await waitFor(() => expect(orgService.getMemberListEntries).toHaveBeenLastCalledWith(GYM, ''));
     await waitFor(() => expect(address()).toBe('/console/iron-house/members?look=light'));
     expect(screen.queryByTestId('showing')).toBeNull();
+  });
+});
+
+describe('a link to one person (`?person=`)', () => {
+  const BEA = '22222222-2222-4222-8222-222222222222';
+  it('opens their page even when the business loads after the page is drawn, and the address stops asking', async () => {
+    let arrive;
+    orgService.getMine.mockReturnValue(
+      new Promise((resolve) => {
+        arrive = () => resolve({ data: { orgs: [ORG] } });
+      }),
+    );
+    orgService.getMemberListEntry.mockReturnValue(new Promise(() => undefined));
+    draw(`/console/iron-house/members?person=${BEA}`);
+    // Slow internet: a moment with nothing known of the business.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(orgService.getMemberListEntry).not.toHaveBeenCalled();
+    arrive();
+    await waitFor(() => expect(orgService.getMemberListEntry).toHaveBeenCalledWith(GYM, BEA));
+    await waitFor(() => expect(address()).toBe('/console/iron-house/members'));
   });
 });
 

@@ -77,6 +77,6 @@ brief is in its `reviews/44-briefs/`.
   to do with money), 44c and 44d feature folder 1's (what is on, the boards, Updates and people's pictures), so no two
   jobs change the same file; 44a is first because it holds the top every page shares; 44d is last because it puts
   people's pictures into circles the others build. Sizes: 44a and 44c Ordinary, 44b and 44d Risky, 53p Ordinary.
-- 2026-12-23 · **Not part of this plan.** The new rules for points, badges and the streak (feature folder 2's
+- 2026-12-23 · *(Named by Kd on 2026-12-29: ROADMAP item 45, `rulings/2026-12-29-no-card-until-pro.md`.)* **Not part of this plan.** The new rules for points, badges and the streak (feature folder 2's
   `reviews/2026-12-23-rewards/rules.md`, passed on paper) and the Dashboard's Today (43h) are recorded and not asked to be
   built: Kd names them when he wants them.

@@ -83,14 +83,13 @@ export function savingPercent(monthly: number, yearly: number): number | null {
 
 export const intervalWord = (interval: Interval): string => (interval === "year" ? "Yearly" : "Monthly");
 
-/** "KWAZO Pro · Yearly"; a gift is neither monthly nor yearly, so it is "KWAZO Pro" alone. */
-export const planWords = (own: NonNullable<SubscriptionView["own"]>): string => (own.from === "gift" ? PRO : `${PRO} · ${intervalWord(own.interval)}`);
+/** "KWAZO Pro · Yearly". */
+export const planWords = (own: NonNullable<SubscriptionView["own"]>): string => `${PRO} · ${intervalWord(own.interval)}`;
 
-/** The line under "You have KWAZO Pro": "Yearly. Renews on 13 Dec 2027."; a gift, "Ends on 13 Dec 2027." */
+/** The line under "You have KWAZO Pro": "Yearly. Renews on 13 Dec 2027." */
 export function haveLine(own: NonNullable<SubscriptionView["own"]>): string {
   const day = own.periodEnd === null ? null : dayText(own.periodEnd);
   const when = day === null ? null : `${own.renews ? "Renews" : "Ends"} on ${day}.`;
-  if (own.from === "gift") return when ?? "";
   return when === null ? `${intervalWord(own.interval)}.` : `${intervalWord(own.interval)}. ${when}`;
 }
 
@@ -124,6 +123,14 @@ export interface SubscriptionLines {
   action: { kind: "see_pro" } | ({ kind: "manage" } & ManageAction) | null;
 }
 
+/** For somebody paying for themselves whose business pays for its members too (41n; Kd, 2026-12-31): said, so that nobody goes
+ *  on paying unaware. Not for a plan already cancelled, nor for a business whose own may end (`mayEnd`). */
+export function alsoIncludedLine(view: SubscriptionView): string | null {
+  const paying = view.businesses.filter((b) => b.mayEnd !== true).map((b) => b.name);
+  if (view.own?.renews !== true || paying.length === 0) return null;
+  return `${namesLine(paying)} ${paying.length === 1 ? "includes KWAZO for its" : "include KWAZO for their"} members. Your own plan renews until you cancel it.`;
+}
+
 /** Settings' Subscription part. A person who pays for themselves is told about their own plan; a member of a business
  *  without one, only that the business includes the app, never set against KWAZO Pro (Kd, 2026-12-13). */
 export function subscriptionLines(view: SubscriptionView): SubscriptionLines {
@@ -137,8 +144,8 @@ export function subscriptionLines(view: SubscriptionView): SubscriptionLines {
   const day = own.periodEnd === null ? null : dayText(own.periodEnd);
   const date = day === null ? null : { label: own.renews ? ("Renews" as const) : ("Ends" as const), value: day };
   const plan = planWords(own);
-  if (own.from === "gift") return { plan, date, problem: null, note: null, action: null };
-  if (own.from === "elsewhere") return { plan, date, problem: null, note: "Managed where you bought it.", action: null };
+  const also = alsoIncludedLine(view);
+  if (own.from === "elsewhere") return { plan, date, problem: null, note: [also, "Managed where you bought it."].filter((line) => line !== null).join(" "), action: null };
   const store = STORE_NAME[own.from];
   const url = MANAGE_URL[own.from];
   if (own.status === "past_due") {
@@ -146,17 +153,17 @@ export function subscriptionLines(view: SubscriptionView): SubscriptionLines {
       plan,
       date: null,
       problem: `${capital(store)} couldn’t take your last payment. Update it to keep ${PRO}.`,
-      note: null,
+      note: also,
       action: { kind: "manage", label: `Fix in ${store}`, url },
     };
   }
-  return { plan, date, problem: null, note: null, action: { kind: "manage", label: `Manage in ${store}`, url } };
+  return { plan, date, problem: null, note: also, action: { kind: "manage", label: `Manage in ${store}`, url } };
 }
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** In the Delete account box: a plan the store will keep charging for, unless it is cancelled there. Null otherwise
- *  (no plan of their own, a gift, a plan already cancelled, or one bought elsewhere). */
+ *  (no plan of their own, a plan already cancelled, or one bought elsewhere). */
 export function deleteWarning(view: SubscriptionView | null): ({ words: string } & ManageAction) | null {
   const own = view?.own ?? null;
   if (own === null || (own.from !== "google_play" && own.from !== "app_store") || !own.renews) return null;

@@ -9,6 +9,7 @@ import {
   tidyMemberTagName,
 } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
+import { bringInSight } from '../../components/console/floating';
 import { newRequestKey } from './heldMembershipsView';
 import { noteDay } from './memberListPeople';
 
@@ -23,7 +24,8 @@ const SMALL = 'c-btn c-btn-s c-btn-sm';
 /** How close to the limit a note is before the box says how many characters are left. */
 const NEAR_LIMIT = 200;
 
-export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone = null }) {
+/** `onTyping`: told whether the note box holds words not saved yet, so the page can ask before it is left. */
+export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone = null, onTyping }) {
   const [state, setState] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -31,6 +33,11 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
   /** What was refused, and in which box: { box: 'tags' | 'notes', text }. */
   const [refusal, setRefusal] = useState(null);
   const [draft, setDraft] = useState('');
+  const typing = draft.trim() !== '';
+  useEffect(() => {
+    onTyping?.(typing);
+    return () => onTyping?.(false);
+  }, [onTyping, typing]);
   /** The key of the note being typed: the same press sent twice is one note. */
   const [requestKey, setRequestKey] = useState(newRequestKey);
   const [deleting, setDeleting] = useState(null);
@@ -157,6 +164,7 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
   const newest = new Set(shown.notes.map((note) => note.id));
   const olderMine = older !== null && older.entryId === entryId ? older : null;
   const notes = [...shown.notes, ...(olderMine === null ? [] : olderMine.notes.filter((note) => !newest.has(note.id)))];
+  const showsOlder = olderMine !== null && olderMine.notes.length > 0;
   const moreNotes = olderMine === null ? shown.notesTotal > shown.notes.length : olderMine.more;
   const oldestShown = notes[notes.length - 1];
 
@@ -175,7 +183,7 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
                   <button
                     type="button"
                     className="c-chip"
-                    aria-label={`Take the tag ${tag.name} off ${who}`}
+                    aria-label={`Remove the tag ${tag.name} from ${who}`}
                     disabled={busy}
                     onClick={() => {
                       setRefusal(null);
@@ -195,11 +203,11 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
         {takingOff !== null && held.has(takingOff.id) && !readOnly ? (
           <div className="c-inbox flex flex-col gap-2" data-testid="member-tag-off" ref={(el) => el?.scrollIntoView?.({ block: 'nearest' })}>
             <p className="c-s14 c-w6 c-t1 m-0">
-              Take the tag {takingOff.name} off {who}? It stays one of your tags.
+              Remove the tag {takingOff.name} from {who}? It stays one of your tags.
             </p>
             <div className="c-inbox-a">
               <button type="button" className="c-btn c-btn-p" disabled={busy} onClick={() => void takeTagOff(takingOff.id)}>
-                Take it off
+                Remove
               </button>
               <button type="button" className="c-btn c-btn-s" disabled={busy} onClick={() => setTakingOff(null)}>
                 Keep it
@@ -333,7 +341,7 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
                     {note.authorName ?? MEMBER_NOTE_NO_AUTHOR_WORDS} · {noteDay(note.createdAt, timeZone)}
                   </span>
                   {readOnly || deleting === note.id ? null : (
-                    <button type="button" className="c-btn c-btn-quiet c-btn-sm" disabled={busy} onClick={() => setDeleting(note.id)}>
+                    <button type="button" className="c-btn c-btn-d c-btn-sm" disabled={busy} onClick={() => setDeleting(note.id)}>
                       Delete
                     </button>
                   )}
@@ -356,14 +364,33 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
             ))}
           </ul>
         )}
-        {moreNotes && oldestShown !== undefined ? (
+        {(moreNotes && oldestShown !== undefined) || showsOlder ? (
           <div className="flex items-center gap-3 flex-wrap" data-testid="member-notes-older">
-            <span className="c-s14 c-t2">
-              Showing the newest {notes.length.toLocaleString('en')} of {Math.max(shown.notesTotal, notes.length + 1).toLocaleString('en')} notes.
-            </span>
-            <button type="button" className={SMALL} disabled={busy} onClick={() => void showOlder(oldestShown.id)}>
-              Show older notes
-            </button>
+            {moreNotes && oldestShown !== undefined ? (
+              <>
+                <span className="c-s14 c-t2">
+                  Showing the newest {notes.length.toLocaleString('en')} of {Math.max(shown.notesTotal, notes.length + 1).toLocaleString('en')} notes.
+                </span>
+                <button type="button" className={SMALL} disabled={busy} onClick={() => void showOlder(oldestShown.id)}>
+                  Show older notes
+                </button>
+              </>
+            ) : null}
+            {showsOlder ? (
+              <button
+                type="button"
+                className={SMALL}
+                disabled={busy}
+                onClick={(event) => {
+                  const list = event.currentTarget.parentElement.previousElementSibling;
+                  setOlder(null);
+                  setDeleting(null);
+                  if (list !== null) requestAnimationFrame(() => bringInSight(list));
+                }}
+              >
+                View fewer notes
+              </button>
+            ) : null}
           </div>
         ) : null}
       </section>

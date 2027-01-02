@@ -3,7 +3,8 @@
 // no network and no jsdom needed. redirectToLogin is window-guarded, so the
 // redirect cases stub a minimal `window`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import authApi, { authService } from './authApi';
+import authApi, { authService, refreshSession } from './authApi';
+import { readBlockedNotice } from '../context/blockedNotice';
 
 // Mock adapter driven by a per-url handler map. Each handler receives the axios
 // config and the 1-based call count for that url, and returns { status, data }.
@@ -146,6 +147,30 @@ describe('authApi refresh-retry interceptor (v1 §6.1)', () => {
 });
 
 // Two console windows are two copies of this file sharing one cookie jar (18-i's review, C1).
+describe('a person KWAZO has blocked (14e)', () => {
+  const kept = new Map();
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) };
+  const words = 'Your account is blocked for spam or being a fake account.';
+
+  // The server says it once and clears the cookies, so whoever asked first must keep it: the console's live line asks by itself.
+  it.each([
+    ["the live line's own renewal", () => refreshSession()],
+    ['a read that met a 401', () => authService.getMe()],
+  ])('the reason is kept for the sign-in page, whoever asked first: %s', async (_who, ask) => {
+    kept.clear();
+    vi.stubGlobal('sessionStorage', store);
+    installAdapter({
+      '/v1/auth/me': () => ({ status: 401 }),
+      '/v1/auth/refresh': (_c, n) => ({ status: 401, data: n === 1 ? { error: 'account_blocked', message: words } : { error: 'invalid_refresh', message: 'Invalid refresh token' } }),
+    });
+    await expect(ask()).rejects.toMatchObject({ response: { status: 401 } });
+    expect(readBlockedNotice()).toBe(words);
+    // The next read finds no cookie, and does not take the words away.
+    await expect(authService.getMe()).rejects.toBeTruthy();
+    expect(readBlockedNotice()).toBe(words);
+  });
+});
+
 describe('refreshes from two tabs of one browser', () => {
   /** The server's rule: a refresh cookie presented after it was rotated ends the whole sign-in. */
   function sessionServer() {

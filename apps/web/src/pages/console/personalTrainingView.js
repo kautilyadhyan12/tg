@@ -31,8 +31,8 @@ export function ptIntroManager(orgType) {
 export const PT_INTRO_OWN = 'One-to-one sessions. Set when you are available; the sessions booked with you appear below.';
 
 /** Said once beside the hours: they are set once, and the timetable is already counted. */
-export const hoursRepeat = (orgType) => `These hours repeat every week. A class ${aCoach(orgType)} coaches is taken off their available times by itself.`;
-export const HOURS_REPEAT_OWN = 'These hours repeat every week. A class you coach is taken off your available times by itself.';
+export const hoursRepeat = (orgType) => `These hours repeat every week. A class ${aCoach(orgType)} coaches is taken off their available times automatically.`;
+export const HOURS_REPEAT_OWN = 'These hours repeat every week. A class you coach is taken off your available times automatically.';
 
 /** EVERY STEP TO A FIRST SESSION, each with a tick once it is done and a button that opens
  *  the place it is done in (ROADMAP 23d). For whoever runs the timetable.
@@ -56,16 +56,23 @@ export function setupSteps(list, { orgSlug, privileges, orgType } = {}) {
   const membershipsTo = to('memberships');
   const membersTo = to('members');
   const openMembers = membersTo === null ? null : { label: `Open ${words.peopleCap}`, to: membersTo };
+  const groups = trainerGroups(list.trainers);
+  const trainerDone = groups.setUp.some((t) => t.offers === true && Array.isArray(t.hours) && t.hours.length > 0);
 
   const steps = [
     {
       key: 'trainer',
-      done: trainerGroups(list.trainers).setUp.some((t) => t.offers === true && Array.isArray(t.hours) && t.hours.length > 0),
+      done: trainerDone,
       title: `Add ${aCoach(orgType)} and set their hours`,
       line:
         inviteTo === null
           ? `Pick somebody on your staff under Add ${aCoach(orgType)}, and set the hours they are available. The owner can invite somebody who is not on your staff yet.`
           : `Pick somebody on your staff under Add ${aCoach(orgType)}, and set the hours they are available. Invite anybody who is not on your staff yet.`,
+      // Somebody on the staff can be added: the picker further down the page, with the only one there already picked.
+      start:
+        trainerDone || groups.others.length === 0
+          ? null
+          : { label: `Add ${aCoach(orgType)}`, pick: groups.others.length === 1 ? groups.others[0].userId : '' },
       // Inviting changes the gym, so a gym with no live plan gets it greyed.
       action: inviteTo === null ? null : { label: 'Invite staff', to: inviteTo, changes: true },
     },
@@ -77,15 +84,15 @@ export function setupSteps(list, { orgSlug, privileges, orgType } = {}) {
             title: 'Sell a membership or pack that includes personal training',
             line:
               membershipsTo === null
-                ? 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. A session is booked on it.'
-                : 'On Memberships, tick "Includes personal training" on a membership or pack you sell. A session is booked on it.',
+                ? 'Ask the owner to tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.'
+                : 'On Memberships, tick "Includes personal training" on a membership or pack you sell. Personal training sessions are booked with it.',
             action: membershipsTo === null ? null : { label: 'Open Memberships', to: membershipsTo },
           },
           {
             key: 'held',
             done: setup.somebodyHoldsIt === true,
             title: `Give it to a ${words.person}`,
-            line: `Open the person on ${words.peopleCap} and press Add membership. They can then be booked.`,
+            line: `Open the ${words.person}'s page and press Add membership. They can then be booked.`,
             action: openMembers,
           },
         ]
@@ -93,7 +100,7 @@ export function setupSteps(list, { orgSlug, privileges, orgType } = {}) {
           {
             key: 'people',
             done: setup.listHasPeople === true,
-            title: `Put your ${words.people} on your list`,
+            title: `Add your ${words.people} to your list`,
             line: `Anybody on your ${words.person} list can be booked. Import your list, or add people one at a time.`,
             action: openMembers,
           },
@@ -325,9 +332,11 @@ export function canGoEarlier(week) {
   return week.from > (week.firstDay ?? week.today);
 }
 
-/** Said over a week that holds days gone by; null for any other. */
+/** Said over a week with sessions on days gone by; null for any other. */
 export function pastDaysNote(week) {
-  return week.from < week.today ? 'Days that have passed are shown so you can mark who came.' : null;
+  return week.from < week.today && week.days.some((day) => day.localDate < week.today && day.appointments.length > 0)
+    ? 'Days that have passed are shown so you can mark who came.'
+    : null;
 }
 
 /** Came or no-show, for a session that has started (`canMark`); null for any other. What
@@ -347,7 +356,7 @@ const FEE_STATE_WORDS = {
   refund_pending: 'Refund pending',
   refunded: 'Refunded',
   waived: 'Waived',
-  held: 'Comes off by itself if the payment being taken now does not go through',
+  held: 'Comes off automatically if the payment being taken now does not go through',
   check: 'May have been paid: check Square, then waive it on their page',
 };
 
@@ -368,7 +377,7 @@ function heldFeeNote(appointment, currency) {
   if (typeof currency !== 'string' || (state !== 'held' && state !== 'check')) return null;
   const amount = formatMinor(appointment.fee.amountMinor, currency);
   return state === 'held'
-    ? `Their ${amount} no-show fee comes off by itself if the payment being taken now does not go through.`
+    ? `Their ${amount} no-show fee comes off automatically if the payment being taken now does not go through.`
     : `Their ${amount} no-show fee may have been paid. Check Square, then waive it on their page.`;
 }
 
@@ -419,9 +428,9 @@ export function canGoLater(week) {
   return week.to < week.lastDay;
 }
 
-/** How far ahead the page goes, said under the week: "Sessions can be booked up to Tue 1 Dec." */
+/** How far ahead the page goes, said under the week: "Staff can book sessions up to Tue 1 Dec." */
 export function bookableUntil(week) {
-  return `Sessions can be booked up to ${dayLabel(week.lastDay)}.`;
+  return `Staff can book sessions up to ${dayLabel(week.lastDay)}.`;
 }
 
 /** A class the trainer coaches, as their day lists it: "10:15 – 11:00 · Spin". */
@@ -568,7 +577,7 @@ export function timeOffAsked(err) {
   return parsed.success && parsed.data.sessions.count + parsed.data.classes.count > 0 ? parsed.data : null;
 }
 
-/** How many of each the box lists before "See all". */
+/** How many of each the box lists before "View all". */
 export const TIME_OFF_BOX_FIRST = 3;
 
 const counted = (n, one, many) => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en')} ${many}`);
@@ -624,8 +633,9 @@ export function dayHeading(localDate, today) {
 
 /** Why a trainer's week shows no free times at all, or null when that needs no words. */
 export function noTimesNote(week, trainer) {
-  if (week.sessionMinutes === null) return `${trainerName(trainer)} has no hours yet. Set their hours to book sessions.`;
-  if (!week.offers) return `${trainerName(trainer)} isn't taking sessions. Their booked sessions are still shown.`;
+  const own = trainer?.mine === true;
+  if (week.sessionMinutes === null) return own ? 'You have no hours yet. Set your hours to book sessions.' : `${trainerName(trainer)} has no hours yet. Set their hours to book sessions.`;
+  if (!week.offers) return own ? "You aren't taking sessions. Your booked sessions are still shown." : `${trainerName(trainer)} isn't taking sessions. Their booked sessions are still shown.`;
   return null;
 }
 

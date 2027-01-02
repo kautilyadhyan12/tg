@@ -675,7 +675,8 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
                        WHERE h.gym_id = g.id AND h.user_id = s.user_id AND h.clocked_out_at IS NULL) THEN 'clocks'
                 WHEN EXISTS (SELECT 1 FROM gym_staff_hours h WHERE h.gym_id = g.id AND h.user_id = s.user_id) THEN 'kept'
            END AS own_hours,
-           (m.id IS NOT NULL) AS is_member,
+           -- A business Kd has closed (14b) is no place of its members'; its staff still see it, to read why.
+           (m.id IS NOT NULL AND g.status = 'active') AS is_member,
            m.joined_at,
            sub.status AS sub_status,
            sub.trial_ends_at AS sub_trial_ends_at,
@@ -783,10 +784,11 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            EXISTS (
              SELECT 1 FROM subscriptions fs
              WHERE fs.owner_type = 'gym' AND fs.owner_id = g.id AND fs.trial_check = 'ended'
-               -- Until a free trial a second-trial code started has followed it (2e-i).
+               -- Until a free trial a code of Kd's started, or one he gave himself, has followed it (2e-i, 14d).
                AND NOT EXISTS (
-                 SELECT 1 FROM subscriptions ls JOIN second_trial_codes c ON c.subscription_id = ls.id
+                 SELECT 1 FROM subscriptions ls LEFT JOIN second_trial_codes c ON c.subscription_id = ls.id
                  WHERE ls.owner_type = 'gym' AND ls.owner_id = g.id AND ls.created_at > fs.created_at
+                   AND (c.id IS NOT NULL OR ls.trial_given_at IS NOT NULL)
                )
            ) AND NOT EXISTS (
              SELECT 1 FROM subscriptions ps
@@ -899,7 +901,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
         AND su.status IN ('trialing','active','past_due')
       LIMIT 1
     ) sub ON true
-    WHERE s.user_id IS NOT NULL OR m.id IS NOT NULL
+    WHERE s.user_id IS NOT NULL OR (m.id IS NOT NULL AND g.status = 'active')
     ORDER BY g.created_at DESC, g.id DESC
     LIMIT ${MY_ORGS_LIMIT}`;
   return rows.map((r) => ({
@@ -1903,7 +1905,7 @@ export async function gymSeatCap(sql: SqlOrTx, gymId: string): Promise<number | 
 export async function gymHasLivePlan(sql: SqlOrTx, gymId: string): Promise<boolean> {
   const rows = await sql<{ live: boolean }[]>`
     SELECT EXISTS (
-      SELECT 1 FROM subscriptions s
+      SELECT 1 FROM subscriptions s JOIN gyms g ON g.id = s.owner_id AND g.status = 'active' -- closed by Kd (14b): nothing runs
       WHERE s.owner_type = 'gym' AND s.owner_id = ${gymId}
         AND s.status IN ('trialing','active','past_due') -- read-only gate, §4.1's live set
     ) AS live`;
@@ -1944,9 +1946,10 @@ export type RestoreGymOutcome =
  *  **IT EXISTS BECAUSE THE AUTOMATIC WAY BACK CANNOT BE BUILT YET, and Kd was
  *  told that before he ruled the four months.** Part 3 §4.2 says an archived gym
  *  is *"restorable by reactivating"* — i.e. by paying — and nothing in this
- *  product can put a gym back on a plan: `subscriptions` has exactly two writers
+ *  product could put a gym back on a plan then: `subscriptions` had exactly two writers
  *  in `apps/api/src`, the INSERT in `startGymTrial` and the UPDATE in
- *  `trialSweep.ts` (re-measured 2026-08-31). So the trigger for the automatic
+ *  `trialSweep.ts` (measured 2026-08-31; since then the payment code writes it, and
+ *  Kd's own press, `admin/businessesRepo.ts` `setTrialDay`, which refuses a closed gym). So the trigger for the automatic
  *  half belongs to the payment card and is on its `OWED.md` line; this is the
  *  operator's hand in the meantime, driven by `tools/gym-restore.ts`.
  *
@@ -1975,63 +1978,71 @@ export async function restoreGym(
   sql: Sql,
   input: { gymId: string; actorUserId: string | null; via: string },
 ): Promise<RestoreGymOutcome> {
-  return await sql.begin(async (tx) => {
-    const rows = await tx<RawOrg[]>`
-      SELECT id, slug, name, city, country, org_type, timezone, locale,
-             currency_display, clock_format, manual_attendance_enabled, status
-      FROM gyms WHERE id = ${input.gymId}
-      -- THE LOCK IS ON ITS OWN LINE ON PURPOSE, and not for taste. NO BACKTICKS
-      -- IN HERE: one ends the literal, and I incurred that slip twice in this
-      -- card alone. Written as one line this SELECT is byte-identical to
-      -- claimSeat's, whose lock is what mutant O1 deletes to prove the seat race
-      -- is guarded — and an anchor
-      -- matching twice mutates whichever line comes first, silently testing the
-      -- wrong guarantee (:10726's shape; :15770 forbids re-aiming the mutant at
-      -- whichever line wins). The harness's pre-check ABORTED on exactly this
-      -- while this function was being written, before a byte was mutated, and
-      -- the remedy is :21157 §5's: make the new text unique in the SOURCE and
-      -- leave the existing mutant untouched.
-      FOR UPDATE`;
-    const raw = rows[0];
-    if (raw === undefined) return { kind: "not_found" };
-    const org = toOrgRow(raw);
-    // Not an error and not silently "restored" either: the caller asked for a
-    // state that already holds, and telling them which is what stops an
-    // operator re-running this and believing they fixed something.
-    if (org.status !== "archived") return { kind: "not_archived", org };
-    // An archived gym's owner may delete their account (19b-ii), so its owner is asked for again
-    // here, held against a deletion until this commits.
-    const owner = await tx`
-      SELECT 1 FROM users u JOIN gyms g ON g.owner_user_id = u.id
-      WHERE g.id = ${input.gymId} AND u.status = 'active' FOR SHARE OF u`;
-    if (owner.length === 0) return { kind: "owner_gone", org };
+  return await sql.begin((tx) => restoreGymIn(tx, input));
+}
 
-    const updated = await tx<RawOrg[]>`
-      UPDATE gyms SET status = 'active'
-      WHERE id = ${input.gymId} AND status = 'archived'
-      RETURNING id, slug, name, city, country, org_type, timezone, locale,
-                currency_display, clock_format, manual_attendance_enabled, status`;
-    const updatedRaw = updated[0];
-    if (updatedRaw === undefined) {
-      // Unreachable under the `FOR UPDATE` above, which is exactly why it is
-      // loud rather than a fabricated success (`applyByCode`'s precedent).
-      throw new Error("gym row vanished between its lock and its restore");
-    }
+/** The same in the caller's own step: Kd's Open again (14b), which names its own `action` for What you did. */
+export async function restoreGymIn(
+  tx: TransactionSql,
+  input: { gymId: string; actorUserId: string | null; via: string; action?: "admin.business_opened" },
+): Promise<RestoreGymOutcome> {
+  const rows = await tx<RawOrg[]>`
+    SELECT id, slug, name, city, country, org_type, timezone, locale,
+           currency_display, clock_format, manual_attendance_enabled, status
+    FROM gyms WHERE id = ${input.gymId}
+    -- THE LOCK IS ON ITS OWN LINE ON PURPOSE, and not for taste. NO BACKTICKS
+    -- IN HERE: one ends the literal, and I incurred that slip twice in this
+    -- card alone. Written as one line this SELECT is byte-identical to
+    -- claimSeat's, whose lock is what mutant O1 deletes to prove the seat race
+    -- is guarded — and an anchor
+    -- matching twice mutates whichever line comes first, silently testing the
+    -- wrong guarantee (:10726's shape; :15770 forbids re-aiming the mutant at
+    -- whichever line wins). The harness's pre-check ABORTED on exactly this
+    -- while this function was being written, before a byte was mutated, and
+    -- the remedy is :21157 §5's: make the new text unique in the SOURCE and
+    -- leave the existing mutant untouched.
+    FOR UPDATE`;
+  const raw = rows[0];
+  if (raw === undefined) return { kind: "not_found" };
+  const org = toOrgRow(raw);
+  // Not an error and not silently "restored" either: the caller asked for a
+  // state that already holds, and telling them which is what stops an
+  // operator re-running this and believing they fixed something.
+  if (org.status !== "archived") return { kind: "not_archived", org };
+  // An archived gym's owner may delete their account (19b-ii), so its owner is asked for again
+  // here, held against a deletion until this commits.
+  const owner = await tx`
+    SELECT 1 FROM users u JOIN gyms g ON g.owner_user_id = u.id
+    WHERE g.id = ${input.gymId} AND u.status = 'active' FOR SHARE OF u`;
+  if (owner.length === 0) return { kind: "owner_gone", org };
 
-    // Part 3 §3.3, and the row that answers "who let this gym back in" —
-    // `via` names the surface because the admin panel will be a second caller
-    // and a hardcoded string here would then be a lie (:19016's first slice).
-    await insertAudit(tx, {
-      actorUserId: input.actorUserId,
-      gymId: input.gymId,
-      action: "org.restored",
-      targetType: "gym",
-      targetId: input.gymId,
-      meta: { via: input.via },
-    });
+  const updated = await tx<RawOrg[]>`
+    UPDATE gyms SET status = 'active'
+    WHERE id = ${input.gymId} AND status = 'archived'
+    RETURNING id, slug, name, city, country, org_type, timezone, locale,
+              currency_display, clock_format, manual_attendance_enabled, status`;
+  const updatedRaw = updated[0];
+  if (updatedRaw === undefined) {
+    // Unreachable under the `FOR UPDATE` above, which is exactly why it is
+    // loud rather than a fabricated success (`applyByCode`'s precedent).
+    throw new Error("gym row vanished between its lock and its restore");
+  }
+  // Kd's closing of it (14b) ends with it; the plan that closing set to end is carried on by the caller or the worker.
+  await tx`UPDATE admin_closures SET opened_at = GREATEST(now(), closed_at) WHERE gym_id = ${input.gymId} AND opened_at IS NULL`;
 
-    return { kind: "restored", org: toOrgRow(updatedRaw) };
+  // Part 3 §3.3, and the row that answers "who let this gym back in" —
+  // `via` names the surface because the admin panel will be a second caller
+  // and a hardcoded string here would then be a lie (:19016's first slice).
+  await insertAudit(tx, {
+    actorUserId: input.actorUserId,
+    gymId: input.gymId,
+    action: input.action ?? "org.restored",
+    targetType: "gym",
+    targetId: input.gymId,
+    meta: { via: input.via },
   });
+
+  return { kind: "restored", org: toOrgRow(updatedRaw) };
 }
 
 export interface GymSubscriptionRow {
@@ -2225,8 +2236,12 @@ export type StartTrialOutcome =
   // `byOwner`: whether the person who pressed is the owner, whose trial it was.
   | { kind: "trial_already_used"; byOwner: boolean; gymOnly: boolean }
   | { kind: "trial_used_on_device" }
-  // A second-trial code was typed that is not one Kd made for this owner, unused and in date.
+  // What was typed is no code of ours, one used, cancelled or out of date, or one Kd made for another owner.
   | { kind: "trial_code_not_valid" }
+  // A code for a longer first free trial (14d), where the owner, or (`gymOnly`) the gym itself, has had one: it is not used.
+  | { kind: "trial_code_first_only"; gymOnly: boolean }
+  // A code typed for a gym whose free trial is running already, started without it: it is not used.
+  | { kind: "trial_already_running" }
   // `byOwner`: whether the person who pressed is the owner, who can confirm it.
   | { kind: "email_not_confirmed"; byOwner: boolean }
   // No `currency` on this arm: it carried one for four commits and no caller
@@ -2235,6 +2250,12 @@ export type StartTrialOutcome =
   | { kind: "no_plan" }
   | { kind: "org_archived" }
   | { kind: "not_found" };
+
+/** A free trial code as typed: what it may be kept under (none where it is no code of ours), and its first letters. */
+export interface TypedTrialCode {
+  hashes: readonly string[];
+  firstLetters: string | null;
+}
 
 /** THE GYM STARTS ITS OWN FREE TRIAL — the first statement in this product
  *  that has ever written `subscriptions`, and the reason the seat cap stops being
@@ -2320,9 +2341,8 @@ export async function startGymTrial(
   sql: Sql,
   // `deviceHash`: the SHA-256 of the browser's trial mark (2c), never the mark. The route always
   // sends one (a request with no mark is given a new one); null is a caller with no request.
-  // `code`: a second-trial code typed with the press (2e-i), as its SHA-256, or a null hash
-  // when what was typed cannot be a code; null when none was typed.
-  input: { gymId: string; actorUserId: string; deviceHash: string | null; code: { hash: string | null } | null },
+  // `code`: a free trial code typed with the press (2e-i, 14d), as what it may be kept under; null when none was typed.
+  input: { gymId: string; actorUserId: string; deviceHash: string | null; code: TypedTrialCode | null },
 ): Promise<StartTrialOutcome> {
   return await sql.begin(async (tx) => {
     // The trailing note is not decoration: `await lockOrgRow(tx, input.gymId);`
@@ -2339,7 +2359,17 @@ export async function startGymTrial(
     if (toOrgStatus(gym.status) === "archived") return { kind: "org_archived" };
 
     const existing = await gymLiveSubscription(tx, input.gymId);
-    if (existing !== null) return { kind: "already_subscribed", subscription: existing };
+    if (existing !== null) {
+      // On its free trial already: said as it is, unless a code was typed that this trial did not start with, which would
+      // else look used while its days were never given (14d).
+      if (input.code !== null && existing.status === "trialing" && (existing.provider === "none" || existing.provider === "pilot")) {
+        const byIt = await tx`
+          SELECT 1 FROM second_trial_codes c JOIN subscriptions s ON s.id = c.subscription_id
+          WHERE c.code_hash = ANY(${[...input.code.hashes]}::text[]) AND s.owner_type = 'gym' AND s.owner_id = ${input.gymId} AND s.status = 'trialing'`;
+        if (byIt.length === 0) return { kind: "trial_already_running" };
+      }
+      return { kind: "already_subscribed", subscription: existing };
+    }
     // An unpaid plan its company still retries (4c): paying it opens it again, so it is paid, as Subscribe says too
     // (`beginCheckout`). A trial beside it would open the console with nothing paid, and stand in that plan's way.
     const overdue = await tx<{ provider: string }[]>`
@@ -2404,31 +2434,37 @@ export async function startGymTrial(
         LIMIT 1`;
       if (onDevice[0] !== undefined) refused = "trial_used_on_device";
     }
-    // A second-trial code (2e-i) lets past those two rules once: one Kd made for this owner's
-    // address, however spelled, unused and in date. It is spent only when it is needed, and
-    // only by a confirmed owner. The person's lock is held, so one code starts one trial.
+    if (refused !== null && input.code === null) {
+      return refused === "trial_already_used"
+        ? { kind: refused, byOwner: input.actorUserId === gym.owner_user_id, gymOnly: !usedHere.theirs }
+        : { kind: refused };
+    }
+    if (owner?.confirmed !== true || (input.code !== null && personKey === null)) {
+      return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
+    }
+    // A code from us, unused, not cancelled and in date. Its row is locked, so of two gyms that type one code at the same
+    // instant the second waits, and then finds it used. A code of the wrong kind for this gym is never spent.
+    //   A second free trial (2e-i): made for this owner's address, however spelled. It lets past both rules above, and is
+    //   spent only where one of them would have refused.
+    //   A longer first free trial (14d): for whichever business types it first. One free trial per person still holds; one
+    //   device, one trial does not (Kd gave the code by hand, often from his own computer).
     let codeId: string | null = null;
-    if (refused !== null) {
-      if (input.code === null) {
-        return refused === "trial_already_used"
-          ? { kind: refused, byOwner: input.actorUserId === gym.owner_user_id, gymOnly: !usedHere.theirs }
-          : { kind: refused };
-      }
-      if (personKey === null) {
-        return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
-      }
-      const codes = await tx<{ id: string }[]>`
-        SELECT id FROM second_trial_codes
-        WHERE code_hash = ${input.code.hash}
-          AND person_hash = encode(sha256(convert_to(${personKey}, 'UTF8')), 'hex')
-          AND used_at IS NULL AND expires_at > now()
+    let codeDays: number | null = null;
+    if (input.code !== null) {
+      const codes = await tx<{ id: string; trial_days: number | null; theirs: boolean | null }[]>`
+        SELECT id, trial_days, person_hash = encode(sha256(convert_to(${personKey}, 'UTF8')), 'hex') AS theirs
+        FROM second_trial_codes
+        WHERE code_hash = ANY(${[...input.code.hashes]}::text[]) AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > now()
         FOR UPDATE`;
       const code = codes[0];
-      if (code === undefined) return { kind: "trial_code_not_valid" };
-      codeId = code.id;
-    }
-    if (owner?.confirmed !== true) {
-      return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
+      if (code === undefined || (code.trial_days === null && code.theirs !== true)) return { kind: "trial_code_not_valid" };
+      if (code.trial_days !== null) {
+        if (refused === "trial_already_used") return { kind: "trial_code_first_only", gymOnly: !usedHere.theirs };
+        codeId = code.id;
+        codeDays = code.trial_days;
+      } else if (refused !== null) {
+        codeId = code.id;
+      }
     }
 
     /** THE TRIAL'S SIZE IS THE BIGGEST ONE OF THE GYM'S OWN LIST (Kd, 2026-12-16; the smallest at 100 members
@@ -2439,15 +2475,12 @@ export async function startGymTrial(
     if (plan === null) return { kind: "no_plan" };
 
     const trialSeatCap = plan.seatCap;
-    const inserted = await tx<{ id: string; status: string; trial_ends_at: Date | null }[]>`
-      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, trial_member_scans, provider, trial_device_hash)
-      VALUES ('gym', ${input.gymId}, ${plan.id}, 'trialing',
-              now() + ${plan.trialDays} * INTERVAL '1 day', ${trialSeatCap}, ${GYM_TRIAL_SCANS}, 'none', ${input.deviceHash})
-      RETURNING id, status, trial_ends_at`;
-    const row = inserted[0];
-    if (row === undefined) throw new Error("subscription insert returned no row");
+    const row = await insertFreeTrial(tx, { gymId: input.gymId, plan, ends: { inDays: codeDays ?? plan.trialDays }, deviceHash: input.deviceHash, givenAt: null });
     if (codeId !== null) {
-      await tx`UPDATE second_trial_codes SET used_at = now(), subscription_id = ${row.id} WHERE id = ${codeId}`;
+      // Used: the code itself is not kept any more, and its first letters, which open nothing now, are.
+      await tx`
+        UPDATE second_trial_codes SET used_at = now(), subscription_id = ${row.id}, code_locked = NULL, first_letters = COALESCE(first_letters, ${input.code?.firstLetters ?? null})
+        WHERE id = ${codeId}`;
     }
 
     const subscription = toGymSubscription({
@@ -2494,13 +2527,30 @@ export async function startGymTrial(
         trialEndsAt: subscription.trialEndsAt?.toISOString() ?? null,
         seatCap: subscription.seatCap === null ? null : String(subscription.seatCap),
         currency: gym.currency_display,
-        // The second-trial code that let it start (2e-i), or null.
+        // The code from us it started with (2e-i, 14d), or null.
         secondTrialCode: codeId,
       },
     });
 
     return { kind: "started", subscription };
   });
+}
+
+/** The one place our own free trial is written: the gym's own press above, and Kd starting an ended one again
+ *  (`admin/businessesRepo.ts`, 14d). The caller holds the gym's lock (`lockOrgRow`) and has found no live plan. `givenAt`: when
+ *  Kd gave it himself, or null. */
+export async function insertFreeTrial(
+  tx: TransactionSql,
+  input: { gymId: string; plan: TrialPlanRow; ends: { inDays: number } | { at: Date }; deviceHash: string | null; givenAt: Date | null },
+): Promise<{ id: string; status: string; trial_ends_at: Date | null }> {
+  const endsAt = "at" in input.ends ? tx`${input.ends.at}::timestamptz` : tx`now() + ${input.ends.inDays} * INTERVAL '1 day'`;
+  const inserted = await tx<{ id: string; status: string; trial_ends_at: Date | null }[]>`
+    INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, trial_member_scans, provider, trial_device_hash, trial_given_at)
+    VALUES ('gym', ${input.gymId}, ${input.plan.id}, 'trialing', ${endsAt}, ${input.plan.seatCap}, ${GYM_TRIAL_SCANS}, 'none', ${input.deviceHash}, ${input.givenAt})
+    RETURNING id, status, trial_ends_at`;
+  const row = inserted[0];
+  if (row === undefined) throw new Error("subscription insert returned no row");
+  return row;
 }
 
 /** THE TRIAL BELONGS TO THE GYM (Stage 3 item 2d): looks at the gym's people and ends its
@@ -2516,7 +2566,8 @@ export async function checkTrialFirstPeople(tx: TransactionSql, gymId: string): 
     WHERE owner_type = 'gym' AND owner_id = ${gymId}
       AND status = 'trialing' AND provider = 'none' AND (trial_check IS NULL OR trial_check = 'look')
       AND trial_ends_at > now()
-      -- A free trial a second-trial code started is one Kd has looked at (2e-i).
+      -- A free trial a code of Kd's started, or whose last day he set himself, is one he has looked at (2e-i, 14d).
+      AND trial_given_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM second_trial_codes c WHERE c.subscription_id = subscriptions.id)`;
   const sub = subs[0];
   if (sub === undefined) return { kind: "none" };
@@ -5905,7 +5956,7 @@ const REGULARS_LOOKBACK_DAYS = 400;
  *
  *  **EVERY FIGURE COMES FROM `gym_attendance` AT THIS GYM AND NOWHERE ELSE.**
  *  :26469 §1.3 is his ruling that a gym is never shown what a member did away
- *  from it. **`getStreakDays` in `modules/gamification` is the obvious function
+ *  from it. **`trainingDays` in `modules/gamification` is the obvious function
  *  to reach for and is wrong TWICE OVER**: it unions workouts from every gym and
  *  from home, AND it spends Part 7 §3.2 freezes, so it reports days on which
  *  nobody attended anything. A gym-facing *"5 days in a row"* for a member who
@@ -6126,7 +6177,7 @@ export interface GymSlippingAwayResult {
  *
  *  **IT MUST NEVER READ `org_member_stats` AND MUST NEVER IMPORT FROM
  *  `gamification/`** — the view counts workouts ANYWHERE and has sat unread since
- *  `0001_init` (:29961 §6.1, :36503 §3b), and `getStreakDays` unions every gym
+ *  `0001_init` (:29961 §6.1, :36503 §3b), and `trainingDays` unions every gym
  *  and spends freezes. Both are the obvious thing to reach for on this screen and
  *  both are :26469 §1.3's one forbidden thing.
  *

@@ -182,9 +182,9 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.hours_set": () => "Changed the opening hours",
   "org.day_closed": (s) => `Marked the ${s.words.it} closed${onDay(s, "day")}`,
   "org.day_reopened": (s) => `Marked the ${s.words.it} open again${onDay(s, "day")}`,
-  "org.start_here_hidden": () => "Hid Start here",
+  "org.start_here_hidden": () => "Hid the Getting started list",
   "org.business_terms_accepted": () => "Accepted KWAZO's Business Terms and Data Processing Agreement",
-  "org.start_here_shown": () => "Showed Start here again",
+  "org.start_here_shown": () => "Showed the Getting started list again",
   // The gym's own Square account (18d-i).
   "org.payments_square_connected": (s) => `Connected Square${quoted(text(s, "business"))}`,
   "org.payments_square_location_set": (s) => `Chose the Square location${quoted(text(s, "location"))}`,
@@ -253,7 +253,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.member_note_added": (s) => `Added a note to ${person(s)}`,
   "org.member_note_deleted": (s) => `Deleted a note on ${person(s)}`,
   "org.member_tag_added": (s) => `Added a tag to ${person(s)}`,
-  "org.member_tag_removed": (s) => `Took a tag off ${person(s)}`,
+  "org.member_tag_removed": (s) => `Removed a tag from ${person(s)}`,
   "org.member_tag_added_to_selected": (s) => `Added the tag${quoted(s.about)} to ${people(count(s, "people"), s.words)}`,
   "org.member_tag_removed_from_selected": (s) => `Took the tag${quoted(s.about)} off ${people(count(s, "people"), s.words)}`,
   "org.member_tag_renamed": (s) => `Renamed a tag${s.about === null ? "" : ` to “${s.about}”`}`,
@@ -361,7 +361,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   },
   "org.sale_refund_replaced": (s) => {
     const amount = money(s, "amountMinor");
-    return `A noted refund${amount === null ? "" : ` of ${amount}`} on a sale of ${text(s, "product") ?? "a product"} was replaced by Square's own record`;
+    return `A recorded refund${amount === null ? "" : ` of ${amount}`} on a sale of ${text(s, "product") ?? "a product"} was replaced by Square's own record`;
   },
   "org.member_refund_in_square": (s) => {
     const amount = money(s, "amountMinor");
@@ -399,7 +399,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.autopay_pause_ended_by_payer": (s) => `The pause of automatic payments for ${person(s)} ended, as somebody else now pays for them`,
   "org.member_refund_replaced": (s) => {
     const amount = money(s, "amountMinor");
-    return `A noted refund${amount === null ? "" : ` of ${amount}`} for ${person(s)} was replaced by Square's own record`;
+    return `A recorded refund${amount === null ? "" : ` of ${amount}`} for ${person(s)} was replaced by Square's own record`;
   },
   "org.member_refund_failed": (s) => {
     const amount = money(s, "amountMinor");
@@ -561,8 +561,8 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   // Before they book (18u-iv): meta `unsigned` is "let_book -> stop" or the other way.
   "org.agreement_bookings_changed": (s) =>
     (text(s, "unsigned") ?? "").endsWith("stop")
-      ? "Stopped new bookings until members sign their membership agreement"
-      : "Let members book before they sign their membership agreement",
+      ? `Stopped new bookings until ${s.words.people} sign their membership agreement`
+      : `Let ${s.words.people} book before they sign their membership agreement`,
 
   // Leads
   "org.lead_added": (s) => `Added ${lead(s)}`,

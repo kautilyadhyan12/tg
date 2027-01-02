@@ -67,8 +67,8 @@ describe("a gift is promised only while its code can be used today", () => {
   const cases: [string, Partial<ReferralGiftTerms>, boolean, string | null][] = [
     ["in use", {}, true, null],
     ["its last day is today", { endsOn: "2026-10-15" }, true, null],
-    ["ended yesterday", { endsOn: "2026-10-14" }, false, "It ended on 14 October 2026."],
-    ["starts tomorrow", { startsOn: "2026-10-16" }, false, "It starts on 16 October 2026."],
+    ["ended yesterday", { endsOn: "2026-10-14" }, false, "It ended on 14 Oct 2026."],
+    ["starts tomorrow", { startsOn: "2026-10-16" }, false, "It starts on 16 Oct 2026."],
     ["starts today", { startsOn: "2026-10-15" }, true, null],
     ["used up", { maxUses: 3, uses: 3 }, false, "It has been used as many times as it allows."],
     ["one use left", { maxUses: 3, uses: 2 }, true, null],
@@ -252,6 +252,8 @@ describe("who invited a lead", () => {
     [{ name: null, member: false }, "Invited by a member who has since deleted their account"],
   ])("%j", (by, words) => {
     expect(invitedByWords(by)).toBe(words);
+    // A studio's own word, and nothing else of the sentence.
+    expect(invitedByWords(by, "client")).toBe(words.replace("a member", "a client"));
   });
   it("a lead from before this job reads as invited by nobody", () => {
     const lead = leadSchema.parse({

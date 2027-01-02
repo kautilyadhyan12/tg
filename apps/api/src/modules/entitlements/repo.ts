@@ -63,6 +63,7 @@ export async function getCandidates(sql: Sql | TransactionSql, userId: string): 
     SELECT p.rank, NULL, p.member_entitlements,
            s.id, s.owner_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
     FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active' -- a business Kd has closed gives nothing (14b)
     JOIN subscriptions s ON s.owner_type='gym' AND s.owner_id=m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     JOIN plans p ON p.id = s.plan_id
@@ -87,7 +88,7 @@ export async function getGymMemberDocs(sql: Sql, gymIds: readonly string[]): Pro
   const rows = await sql<RawCandidate[]>`
     SELECT DISTINCT ON (s.owner_id) p.rank, NULL::jsonb AS entitlements, p.member_entitlements,
            s.id AS sub_id, s.owner_id AS gym_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
-    FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+    FROM subscriptions s JOIN plans p ON p.id = s.plan_id JOIN gyms g ON g.id = s.owner_id AND g.status = 'active'
     WHERE s.owner_type='gym' AND s.owner_id = ANY(${[...gymIds]}::uuid[])
       AND s.status IN ('trialing','active','past_due')
     ORDER BY s.owner_id, p.rank DESC`;
@@ -110,20 +111,6 @@ export async function getFreePlanDoc(sql: Sql | TransactionSql): Promise<unknown
   return rows[0].entitlements;
 }
 
-/** Kd's own numbers a day for this person, set on the admin page (ROADMAP Stage 2 item 14a-i);
- *  null for a feature he set none for. */
-export async function getOwnLimits(sql: Sql, userId: string): Promise<OwnLimits> {
-  const rows = await sql<{ meal_scans_a_day: number | null; route_plans_a_day: number | null }[]>`
-    SELECT meal_scans_a_day, route_plans_a_day FROM usage_limits WHERE user_id = ${userId}`;
-  const row = rows[0];
-  return { mealScan: row?.meal_scans_a_day ?? null, routeGen: row?.route_plans_a_day ?? null };
-}
-
-export interface OwnLimits {
-  mealScan: number | null;
-  routeGen: number | null;
-}
-
 /** `getCandidates` for many people at once, for the admin page's list: the same two arms, keyed by
  *  the person. `admin.routes.test.ts`'s twin check holds the two to one answer. */
 export async function getCandidatesMany(sql: Sql, userIds: readonly string[]): Promise<Map<string, CandidateRow[]>> {
@@ -138,6 +125,7 @@ export async function getCandidatesMany(sql: Sql, userIds: readonly string[]): P
     SELECT m.user_id, p.rank, NULL, p.member_entitlements,
            s.id, s.owner_id, s.status, s.provider, s.trial_ends_at, s.trial_member_scans
     FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type='gym' AND s.owner_id=m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     JOIN plans p ON p.id = s.plan_id
@@ -145,11 +133,4 @@ export async function getCandidatesMany(sql: Sql, userIds: readonly string[]): P
   const byPerson = new Map<string, CandidateRow[]>(userIds.map((id) => [id, []]));
   for (const r of rows) byPerson.get(r.user_id)?.push(toCandidate(r));
   return byPerson;
-}
-
-/** `getOwnLimits` for many people at once. */
-export async function getOwnLimitsMany(sql: Sql, userIds: readonly string[]): Promise<Map<string, OwnLimits>> {
-  const rows = await sql<{ user_id: string; meal_scans_a_day: number | null; route_plans_a_day: number | null }[]>`
-    SELECT user_id, meal_scans_a_day, route_plans_a_day FROM usage_limits WHERE user_id = ANY(${[...userIds]}::uuid[])`;
-  return new Map(rows.map((r) => [r.user_id, { mealScan: r.meal_scans_a_day, routeGen: r.route_plans_a_day }]));
 }

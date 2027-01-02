@@ -80,7 +80,7 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
   const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
   /** One run of the worker's job; `aheadMs` runs it that far in the future (see the Paddle
    *  suite: an event's `not_before` is Postgres's clock, so at least a second ahead). */
-  const runWorker = (aheadMs = 1000) =>
+  const runWorker = (aheadMs = 1000, keyId = KEY_ID) =>
     processRazorpayEvents({
       report: (err) => {
         reported.push(err.message);
@@ -88,7 +88,7 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       sql,
       redis: createMemoryRedis(),
       paddle: null,
-      razorpay: { api: razorpay, keyId: KEY_ID },
+      razorpay: { api: razorpay, keyId },
       log: silent,
       now: () => new Date(Date.now() + aheadMs),
     });
@@ -302,6 +302,21 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       const cleared = await patch(`/v1/orgs/${gymId}`, { billingMobile: null }, user.cookies);
       expect(JSON.parse(cleared.body)).toMatchObject({ billingMobile: null });
       expect((await sql`SELECT billing_mobile FROM gyms WHERE id = ${gymId}`)[0]).toEqual({ billing_mobile: null });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a plan paid for with Razorpay's test key is kept as a test, and one paid for with a live key is not (14d)",
+    async () => {
+      for (const keyId of [KEY_ID, KEY_ID.replace("test", "live")]) {
+        const a = await owner();
+        const { subscriptionId } = opened(await checkout(a.gymId, a.cookies, BIG));
+        razorpay.authenticate(subscriptionId);
+        await signedWebhook(subscriptionId);
+        await runWorker(1000, keyId);
+        expect(await sql`SELECT status, sandbox FROM subscriptions WHERE provider_ref = ${subscriptionId}`).toEqual([{ status: "active", sandbox: keyId === KEY_ID }]);
+      }
     },
     TEST_TIMEOUT_MS,
   );
@@ -1884,6 +1899,44 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       }
       expect((await planRow(a.gymId))?.cancel_sent_at).not.toBeNull();
       expect((await runAt(end, -HOUR_MS)).cancels).toMatchObject({ sent: 0, failed: 0 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a business Kd has closed (14b): the worker's minute sets its plan to end and ends one whose payment failed; opened again, the first carries on",
+    async () => {
+      razorpay.clock = Math.floor(Date.now() / 1000);
+      const running = await owner();
+      const failed = await owner();
+      const refs: string[] = [];
+      for (const a of [running, failed]) {
+        const { subscriptionId } = opened(await checkout(a.gymId, a.cookies, BIG));
+        razorpay.authenticate(subscriptionId);
+        await signedWebhook(subscriptionId);
+        refs.push(subscriptionId);
+      }
+      const [runs, fails] = [refs[0] ?? "", refs[1] ?? ""];
+      await runWorker();
+      razorpay.fail(fails);
+      await signedWebhook(fails, "subscription.pending");
+      await runWorker();
+      for (const [a, ref] of [[running, runs], [failed, fails]] as const) {
+        await sql`UPDATE gyms SET status = 'archived', archived_at = now() WHERE id = ${a.gymId}`;
+        await sql`INSERT INTO admin_closures (gym_id, reason, closed_at, stopped_subscription_id) SELECT ${a.gymId}, 'fraud', now(), id FROM subscriptions WHERE provider_ref = ${ref}`;
+      }
+      expect((await runWorker()).closedPlans).toBeGreaterThanOrEqual(2);
+      const rows = () => sql`SELECT provider_ref, status, cancel_at_period_end FROM subscriptions WHERE provider_ref IN (${runs}, ${fails}) ORDER BY provider_ref = ${fails}`;
+      expect(await rows()).toEqual([
+        { provider_ref: runs, status: "active", cancel_at_period_end: true },
+        { provider_ref: fails, status: "expired", cancel_at_period_end: true },
+      ]);
+      expect(razorpay.cancelled).toContain(fails);
+      expect(razorpay.cancelled).not.toContain(runs);
+      await sql`UPDATE gyms SET status = 'active' WHERE id = ${running.gymId}`;
+      await sql`UPDATE admin_closures SET opened_at = now() WHERE gym_id = ${running.gymId}`;
+      await runWorker();
+      expect((await rows())[0]).toMatchObject({ status: "active", cancel_at_period_end: false });
     },
     TEST_TIMEOUT_MS,
   );

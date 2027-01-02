@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { ChevronDown, Copy, Loader2, Plus } from 'lucide-react';
+import ChoiceCards from './ChoiceCards';
 import { ConsoleFailed } from './ConsoleStates';
+import DatePick from './DatePick';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
 // `_ _ : _ _`, shared with the Classes screen since 17b-i — see its own header.
 import TimePick from './TimePick';
+import { intoView } from './intoView';
 import {
   WEEKDAYS,
   closureAbsentReason,
@@ -87,6 +90,8 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
    *  **Everything starts FOLDED**, because the folded row already shows the
    *  day's times — the point was a shorter screen, not a hidden one. */
   const [openDays, setOpenDays] = useState(() => new Set());
+  /** The times just added, which come into sight. */
+  const [added, setAdded] = useState(null);
   const [clockSaving, setClockSaving] = useState(false);
   // Closed on a date lists the next few; View all lists every one, in a box that scrolls.
   const [allClosures, setAllClosures] = useState(false);
@@ -117,7 +122,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
           // the very sentence :26736 forbids in front of an owner. The section
           // forces itself open so the failure is seen rather than hidden behind
           // a heading.
-          setLoadError(errorText(err, "We couldn't load your opening times."));
+          setLoadError(errorText(err, "We couldn't load your opening hours."));
           setLoading(false);
         }),
     // `useCallback` rather than an eslint exemption: the only thing this closes
@@ -196,6 +201,8 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
 
   const addSession = (weekday) => {
     if (draft === null) return;
+    const id = mintSessionId();
+    setAdded(id);
     edit({
       ...draft,
       days: draft.days.map((day) =>
@@ -206,7 +213,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
               // ITS OWN IDENTITY FROM THE MOMENT IT EXISTS — see `mintSessionId`.
               // A row identified by its position hands its contents to whichever
               // row moves into that position when another one is deleted.
-              sessions: [...day.sessions, { id: mintSessionId(), opens: '', closes: '' }],
+              sessions: [...day.sessions, { id, opens: '', closes: '' }],
             },
       ),
     });
@@ -241,7 +248,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
    *  at all (`unset` is not a sendable mode), and that gym is precisely the one
    *  sitting on this screen about to type its first timetable — it must be able
    *  to pick its clock first. It also means flipping the display never touches
-   *  the week, so it cannot fail for a reason about opening times.
+   *  the week, so it cannot fail for a reason about opening hours.
    *
    *  **The console's kept org answer is refreshed quietly afterwards**, because
    *  the same row feeds this panel's fallback and every other screen. */
@@ -296,7 +303,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
       setDraft(fresh);
       setSaved(true);
     } catch (err) {
-      setSaveError(errorText(err, "We couldn't save your opening times. Please try again."));
+      setSaveError(errorText(err, "We couldn't save your opening hours. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -348,14 +355,14 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
   const closureCount = (hours?.closures ?? []).length;
 
   return (
-    <SettingsCard title="When we're open" sub={loading || loadError !== null ? 'Your opening times.' : hoursSummary(hours, org?.orgType)}>
+    <SettingsCard title="Opening hours" sub={loading || loadError !== null ? 'Your opening hours.' : hoursSummary(hours, org?.orgType)}>
       <div className="c-stack" style={{ gap: 28 }}>
         {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org?.orgType)}</p> : null}
 
         {loading ? (
           <p className="c-s14 c-t2 flex items-center gap-2">
             <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-            Loading your opening times…
+            Loading your opening hours…
           </p>
         ) : loadError !== null ? (
           <ConsoleFailed message={loadError} onRetry={retry} newLook />
@@ -370,23 +377,16 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                 {/* "Time format", the word calendars and gym software use for it (Kd asked, 2026-11-29). */}
                 <legend className="c-label">Time format</legend>
                 <span className="c-hint">How times are shown to you and to your {words.people}.</span>
-                <div className="c-set-radios">
-                  {[
-                    ['12h', '12-hour'],
-                    ['24h', '24-hour'],
-                  ].map(([value, label]) => (
-                    <label key={value} className={`c-choice c-set-radio${clockFormat === value ? ' c-choice-on' : ''}`}>
-                      <input
-                        type="radio"
-                        name="clock-format"
-                        checked={clockFormat === value}
-                        onChange={() => void changeClock(value)}
-                        disabled={!allowed || readOnly || clockSaving}
-                      />
-                      <span className="c-s15 c-w6">{label}</span>
-                    </label>
-                  ))}
-                </div>
+                <ChoiceCards
+                  label="Time format"
+                  choices={[
+                    { value: '12h', title: '12-hour' },
+                    { value: '24h', title: '24-hour' },
+                  ]}
+                  value={clockFormat}
+                  onChange={(clock) => void changeClock(clock)}
+                  disabled={!allowed || readOnly || clockSaving}
+                />
               </fieldset>
 
               {/* THE THREE STATES, AND `unset` IS SHOWN AS A SENTENCE RATHER THAN OFFERED AS A
@@ -396,20 +396,19 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                 <legend className="c-label">When is your {words.it} open?</legend>
                 {draft?.mode === 'unset' ? (
                   <span className="c-hint">
-                    You haven&apos;t said yet. Until you do, your {words.people} aren&apos;t shown anything about your opening times.
+                    Not set yet. Your {words.people} don&apos;t see any opening hours in the app until you set them.
                   </span>
                 ) : null}
-                <div className="c-set-radios">
-                  {[
-                    ['open_24h', 'Open 24 hours'],
-                    ['scheduled', 'Set opening times'],
-                  ].map(([value, label]) => (
-                    <label key={value} className={`c-choice c-set-radio${draft?.mode === value ? ' c-choice-on' : ''}`}>
-                      <input type="radio" name="hours-mode" checked={draft?.mode === value} onChange={() => setMode(value)} disabled={controlsOff} />
-                      <span className="c-s15 c-w6">{label}</span>
-                    </label>
-                  ))}
-                </div>
+                <ChoiceCards
+                  label={`When is your ${words.it} open?`}
+                  choices={[
+                    { value: 'open_24h', title: 'Open 24 hours' },
+                    { value: 'scheduled', title: 'Set opening hours' },
+                  ]}
+                  value={draft?.mode}
+                  onChange={setMode}
+                  disabled={controlsOff}
+                />
               </fieldset>
 
               {draft?.mode === 'scheduled' ? (
@@ -445,7 +444,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                                  with an index, deleting a row handed the next row's data to the
                                  deleted row's still-mounted boxes. The row wraps between the
                                  two times, never inside one. */
-                              <div key={session.id} className="c-set-session">
+                              <div key={session.id} ref={added === session.id ? intoView : null} className="c-set-session">
                                 {/* The label carries the session number: a day can hold many. */}
                                 <TimePick
                                   label={`${weekday.label} session ${String(index + 1)} opens`}
@@ -454,7 +453,6 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                                   clockFormat={clockFormat}
                                   onChange={(v) => editSession(weekday.iso, session.id, 'opens', v)}
                                   disabled={controlsOff}
-                                  newLook
                                 />
                                 <span className="c-s14 c-t2 h-11 flex items-center">to</span>
                                 <TimePick
@@ -464,14 +462,13 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                                   clockFormat={clockFormat}
                                   onChange={(v) => editSession(weekday.iso, session.id, 'closes', v)}
                                   disabled={controlsOff}
-                                  newLook
                                 />
                                 <button
                                   type="button"
                                   onClick={() => removeSession(weekday.iso, session.id)}
                                   disabled={controlsOff}
                                   aria-label={`Remove ${weekday.label} session ${String(index + 1)}`}
-                                  className="c-btn c-btn-quiet c-btn-sm"
+                                  className="c-btn c-btn-s c-btn-sm self-center"
                                 >
                                   Remove
                                 </button>
@@ -517,7 +514,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
               <div className="c-box-foot c-set-foot">
                 <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
                   {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-                  Save opening times
+                  Save opening hours
                 </button>
                 {saved ? (
                   <span className="c-s14 c-t2" role="status">
@@ -536,34 +533,24 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
             <div className="c-stack c-set-part" style={{ gap: 16 }}>
               <div className="c-stack-xs">
                 <h3 className="c-h3">Closed on a date</h3>
-                <p className="c-s14 c-t2">For a holiday or a one-off. It clears itself once the date has passed.</p>
+                <p className="c-s14 c-t2">For a holiday or a one-off closure. The date is removed automatically once it has passed.</p>
               </div>
 
               <form onSubmit={closeDay} className="c-set-close">
-                <label className="c-field">
+                <div className="c-field">
                   <span className="c-label">Date</span>
-                  <input
-                    type="date"
+                  {/* No `min` and no `max`: the server takes a day that has passed on purpose, and
+                      `closureAbsentReason` says what became of it. */}
+                  <DatePick
+                    label="Date to close"
                     value={closureDay}
-                    onChange={(e) => setClosureDay(e.target.value)}
-                    /* THE WHOLE BOX OPENS THE CALENDAR (Kd, 2026-09-01: "for date i have to hand
-                       type men"). `showPicker` throws where it is unsupported or not
-                       user-activated, and typing must keep working then. */
-                    onClick={(e) => {
-                      try {
-                        e.currentTarget.showPicker();
-                      } catch {
-                        /* older browser, or not user-activated — typing still works */
-                      }
-                    }}
-                    /* NO `min` AND NO `max`: an HTML `min` silently refuses the form, which
-                       made a past closure impossible to record, and the server takes one on
-                       purpose. `closureAbsentReason` says what became of it instead. */
+                    today={today}
+                    yearSelect
+                    onChange={setClosureDay}
+                    onClear={() => setClosureDay('')}
                     disabled={!allowed || readOnly || closureBusy}
-                    aria-label="Date to close"
-                    className="c-input c-set-native"
                   />
-                </label>
+                </div>
                 <label className="c-field c-set-close-why">
                   <span className="c-label">Reason (optional)</span>
                   <input

@@ -85,7 +85,7 @@ function stepsServer(user = RAVI, keep = true) {
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
     "/v1/users/me": ok(profile(true, user)),
     "/v1/progress/overview": ok({ totalWorkouts: 0, totalKcal: 0, totalDurationMs: 0, avgFormScore: null, currentStreak: 0, longestStreak: 0, consistencyPct: 0, totalRuns: 0, runDurationMs: 0, runKcal: 0, limitedToDays: 90 }),
-    "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, lastActivityDate: null, freezesAvailable: 0 }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
+    "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, freezesAvailable: 0, thisWeek: false, freezeLastWeek: false }, week: { weekStart: "2026-12-28", trainingDays: 0, days: [], plannedDays: null, perfect: false }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [], safeMode: false }),
     "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
     "/v1/workouts": ok({ items: [], nextCursor: null, limitedToDays: 90, hasAnyWorkouts: false }),
     "/v1/geo/runs": ok({ items: [], nextCursor: null, months: [], total: { runs: 0, distanceM: 0 } }),

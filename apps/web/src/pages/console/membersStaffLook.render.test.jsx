@@ -131,7 +131,7 @@ describe('the worst thing: the person pressed, and only them', () => {
     const mira = await openPerson('u3', 'Mira Sen');
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(mira.getByText('mira@example.com')).toBeTruthy();
-    fireEvent.click(mira.getByLabelText(/^See who came in/));
+    fireEvent.click(mira.getByLabelText(/^View who came in/));
     fireEvent.click(within(mira.getByTestId('privileges-foot')).getByRole('button', { name: 'Save permissions' }));
     expect(await mira.findByText('Permissions saved.')).toBeTruthy();
     expect(orgService.updateStaffPrivileges).toHaveBeenCalledTimes(1);
@@ -184,25 +184,25 @@ describe('a change not saved', () => {
   it('closing with a box changed asks first; Keep editing keeps the tick, and nothing is sent', async () => {
     drawStaff();
     const mira = await openPerson('u3', 'Mira Sen');
-    fireEvent.click(mira.getByLabelText(/^See who came in/));
+    fireEvent.click(mira.getByLabelText(/^View who came in/));
     expect(mira.getByText("You have changes that aren't saved.")).toBeTruthy();
     fireEvent.click(mira.getByRole('button', { name: 'Close' }));
     fireEvent.click(mira.getByRole('button', { name: 'Keep editing' }));
-    expect(mira.getByLabelText(/^See who came in/).checked).toBe(true);
+    expect(mira.getByLabelText(/^View who came in/).checked).toBe(true);
     fireEvent.click(mira.getByRole('button', { name: 'Close' }));
     fireEvent.click(mira.getByRole('button', { name: 'Close without saving' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(orgService.updateStaffPrivileges).not.toHaveBeenCalled();
   });
 
-  it('See activity with a box changed asks first too', async () => {
+  it('View activity with a box changed asks first too', async () => {
     drawStaff();
     const mira = await openPerson('u3', 'Mira Sen');
-    fireEvent.click(mira.getByLabelText(/^See who came in/));
-    fireEvent.click(mira.getByRole('button', { name: 'See activity' }));
+    fireEvent.click(mira.getByLabelText(/^View who came in/));
+    fireEvent.click(mira.getByRole('button', { name: 'View activity' }));
     expect(screen.getByRole('dialog', { name: 'Mira Sen' })).toBeTruthy();
     expect(activity.list).not.toHaveBeenCalled();
-    // Close without saving goes where See activity leads: Staff activity, showing Mira alone.
+    // Close without saving goes where View activity leads: Staff activity, showing Mira alone.
     fireEvent.click(mira.getByRole('button', { name: 'Close without saving' }));
     expect(await screen.findByRole('heading', { name: 'Staff activity' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();

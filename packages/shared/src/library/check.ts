@@ -52,6 +52,8 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
   const names = new Map<string, { file: string; at: string; name: string }>();
   /** Every picture and clip already named, to the file and fact that names it: one exercise's, never two (62a). */
   const media = new Map<string, { file: string; at: string }>();
+  /** Every page a count was read from, to the file that names it: one exercise's, never two (63h). */
+  const counts = new Map<string, string>();
 
   for (const file of [...input.exerciseFiles].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const before = faults.length;
@@ -113,6 +115,13 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
     // A floor line is a row of its own picture or clip (65a): one past its foot would run the floor's colour round nothing.
     for (const [at, media] of [["picture.floor.at", ex.picture], ["clip.floor.at", ex.clip]] as const) {
       if (media?.floor !== undefined && media.floor.at >= media.height) fault(at, `${String(media.floor.at)} is past the foot of a file ${String(media.height)} rows tall`);
+    }
+
+    // One page's count is one exercise's: named by a second, the Library would list that one as common as the first (63h).
+    if (ex.lifts !== null) {
+      const held = counts.get(ex.lifts.page);
+      if (held !== undefined) fault("lifts.page", `${ex.lifts.page} is already ${held}'s; an exercise with no page of its own has null`);
+      else counts.set(ex.lifts.page, file.name);
     }
 
     if (ex.set.measuredIn === "reps" && ex.set.eachSide && ex.set.sidesTakeTurns === true) {

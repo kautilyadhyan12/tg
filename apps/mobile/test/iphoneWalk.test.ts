@@ -26,7 +26,7 @@ const ASKED_ONLY_ON_IOS_26 = [
   "02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask", "33-workout-asks-training", "33-workout-asks-training-answered",
   "34-workout-asks-equipment", "34-workout-asks-equipment-answered", "41-food-asks", "41-food-asks-answered", "63-try-camera-first", "64-link-asks",
 ];
-const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "34-form-report", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera", "64-link"];
+const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "33-apple-health", "34-form-report", "35-exercise-start", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages", "63-try-camera", "64-link"];
 const code = (yaml: string): string =>
   yaml
     .split("\n")
@@ -266,7 +266,7 @@ describe("what the walk keeps and talks to", () => {
     expect(Object.fromEntries(iphones.map((iphone) => [iphone.key, iphone.runner]))).toEqual({
       small: "xcode-27",
       large: "xcode-27",
-      "largest-text": "xcode-27",
+      "larger-text": "xcode-27",
       duo: "xcode-27",
     });
     expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual([]);
@@ -284,19 +284,27 @@ describe("what the walk keeps and talks to", () => {
     expect(SETUP_BEFORE_43B).toHaveLength(13);
     const SETUP_43B = ["10-setup-about", "10-setup-about-answered", "11-setup-week", "11-setup-week-answered", "12-setup-health", "12-setup-health-answered", "14-setup-all-set", "14-setup-all-set-lower"];
     expect(expectedPictures(all)).toEqual(expect.arrayContaining([...ON_IOS_26.filter((name) => !SETUP_BEFORE_43B.includes(name)), ...SETUP_43B]));
+    // One more since 41k-ii, a new picture and never one of iOS 26's moved there: what is on the screen when Apple's box is
+    // not read the first time KWAZO asks for it (screens/33-apple-health.yaml).
+    const FIRST_ASK = "33-apple-health-first-ask";
+    expect(ON_IOS_26).not.toContain(FIRST_ASK);
     expect(walk.slice(walk.indexOf("const ASKED_ONLY"), walk.indexOf("]);", walk.indexOf("const ASKED_ONLY"))).match(/"[0-9a-z-]+"/g)).toEqual(
-      ASKED_ONLY_ON_IOS_26.map((name) => `"${name}"`),
+      [...ASKED_ONLY_ON_IOS_26, FIRST_ASK].sort().map((name) => `"${name}"`),
     );
     // No part is skipped or shortened for one iPhone: a flow never asks which iPhone, which iOS or what size it runs on.
     for (const flow of all) expect(code(flow)).not.toMatch(/Duo|iOS ?2[67]|platform:|maestro\.platform|DEVICE|SHAPE|TEXT_SIZE/);
   });
 
-  it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
-    expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "the largest text", "the iPhone Duo"]);
-    expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
+  it("walks a small iPhone, a large one, larger text and the iPhone Duo, each on its own Mac", () => {
+    expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "larger text", "the iPhone Duo"]);
+    // The top of the phone's own Text Size slider, a size people use: never the accessibility sizes above it, where the
+    // walk spent its time on Apple's own boxes (Kd, 2026-12-27, rulings/2026-12-27-41k-ii.md).
+    const larger = iphones.find((iphone) => iphone.key === "larger-text")?.text ?? "";
+    expect(larger).toBe("extra-extra-extra-large");
     expect(iphones.find((iphone) => iphone.key === "duo")?.devices).toBe("iPhone Duo");
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
-    // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
+    // Three Macs at a time: the account has five, and every other folder's iPhone check needs one. Four at once lost the
+    // fourth walk to "not acquired" (41k-ii, run 52071860394).
     expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
     // An iPhone marked owed is walked and pictured, named as owed, its red not the run's (none is since 41j-i).
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");

@@ -14,7 +14,7 @@ import {
   type NoDeficitReason,
   type PutGoalRequest,
 } from "@app/shared";
-import { dayInTz, reconciledStreak, safeTimeZone } from "../gamification/service.js";
+import { currentStreak, dayInTz, safeTimeZone, trainingDaysBetween } from "../gamification/service.js";
 import { targetsForPlan } from "../nutrition/service.js";
 import { getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { goalHeld, measureGoal, windowSpan, type GoalFacts, type GoalRules, type StoredGoal } from "./measure.js";
@@ -55,7 +55,7 @@ function rulesOf(read: PlanRead): GoalRules {
   };
 }
 
-const WORKOUT_KINDS: readonly GoalKind[] = ["training_days", "calories_burned", "active_minutes"];
+const WORKOUT_KINDS: readonly GoalKind[] = ["calories_burned", "active_minutes"];
 const MEAL_KINDS: readonly GoalKind[] = ["calories_within", "protein", "food_logged_days"];
 
 const storedOf = (row: repo.GoalRow): StoredGoal => ({
@@ -76,17 +76,19 @@ async function measured(deps: GoalsDeps, userId: string, rows: readonly repo.Goa
   const today = dayInTz((deps.now ?? (() => new Date()))(), timeZone);
   const read = await getUserPlanAndCutRules(sql, userId, null);
 
+  const trainingSpan = windowSpan(of(["training_days"]), today);
   const workoutSpan = windowSpan(of(WORKOUT_KINDS), today);
   const mealSpan = windowSpan(of(MEAL_KINDS), today);
   const visitSpan = windowSpan(of(["gym_visits"]), today);
   const exerciseIds = [...new Set(stored.flatMap((g) => (g.kind === "reps_in_set" && g.exerciseId !== null ? [g.exerciseId] : [])))];
 
-  const [workoutDays, mealDays, visitDays, bestReps, streak, rings] = await Promise.all([
+  const [trainingDays, workoutDays, mealDays, visitDays, bestReps, streak, rings] = await Promise.all([
+    trainingSpan === null ? [] : trainingDaysBetween({ sql }, userId, ctx.timezone, trainingSpan.start, trainingSpan.end),
     workoutSpan === null ? [] : repo.workoutDays(sql, userId, timeZone, workoutSpan.start, workoutSpan.end),
     mealSpan === null ? [] : repo.mealDays(sql, userId, timeZone, mealSpan.start, mealSpan.end),
     visitSpan === null ? [] : repo.visitDays(sql, userId, visitSpan.start, visitSpan.end),
     exerciseIds.length === 0 ? new Map<string, number>() : repo.bestReps(sql, userId, exerciseIds),
-    has("streak") ? reconciledStreak({ sql }, userId, ctx.timezone).then((s) => s.current) : 0,
+    has("streak") ? currentStreak({ sql }, userId, ctx.timezone).then((s) => s.current) : 0,
     // The rings' own answer, so a calories goal can never show a second daily number.
     has("calories_within") || has("protein") ? targetsForPlan({ sql }, userId, read).then((t) => t.targets) : null,
   ]);
@@ -94,6 +96,7 @@ async function measured(deps: GoalsDeps, userId: string, rows: readonly repo.Goa
   const facts: GoalFacts = {
     today,
     rules: rulesOf(read),
+    trainingDays,
     workoutDays,
     mealDays,
     visitDays,

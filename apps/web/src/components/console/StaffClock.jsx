@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, Loader2 } from 'lucide-react';
+import PickField from './PickField';
 import TimePick from './TimePick';
 import { OpenUnder } from './ConsoleBoxes';
 import { useAuth } from '../../context/AuthContext';
@@ -27,19 +28,10 @@ function FinishForm({ open, today, clockFormat, busy, refusal, onSave, onCancel 
         if (time !== '') onSave({ day, time });
       }}
     >
-      <label className="c-field">
-        <span className="c-label">Day</span>
-        <select className="c-sel" value={day} disabled={busy} onChange={(e) => setDay(e.target.value)}>
-          {days.map((d) => (
-            <option key={d.value} value={d.value}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PickField label="Day" value={day} options={days} disabled={busy} onChange={setDay} />
       <div className="c-field">
         <span className="c-label">Time you finished</span>
-        <TimePick newLook label="Time you finished" kind="opens" value={time} clockFormat={clockFormat} onChange={setTime} disabled={busy} />
+        <TimePick label="Time you finished" kind="opens" value={time} clockFormat={clockFormat} onChange={setTime} disabled={busy} />
       </div>
       {refusal !== null ? (
         <p className="c-s14 m-0" role="alert" style={{ color: 'var(--bad)' }}>

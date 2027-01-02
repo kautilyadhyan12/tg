@@ -83,8 +83,9 @@ import { currentPace, indoorSumsAt, marksOf, pacing, saveRequestOf, sentOf, sums
 import { indoorPace, stepsAMinute } from "./indoorSteps";
 import { runMotionNative } from "./runMotionNative";
 import { TreadmillCard } from "./IndoorParts";
-import { clock, distance, pace, paceWord, runName, runWhen, unitWord, METRES_PER_MILE } from "./runWords";
+import { clock, distance, pace, paceWord, runName, runPicture, runWhen, unitWord, METRES_PER_MILE } from "./runWords";
 import { useProNow } from "../pro/ProTeaser";
+import { SharePage } from "../share/SharePage";
 
 /** What stood in the way of Start, said under it with its button. */
 /** "battery": the phone limits this app in the background, so a run stops recording with the screen off (37l).
@@ -132,6 +133,8 @@ interface RunLayerValue {
   run: LiveRun | null;
   units: Units;
   done: RunDone;
+  /** The run just saved is still on its own page over the tabs, until Done (21o). */
+  savedOpen: boolean;
   clearDone: () => void;
   /** Android refused to start the run after 3, 2, 1: the Running page says so. Cleared at the next Start,
    *  when somebody else signs in, and when the Running page is left. */
@@ -210,6 +213,14 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState(true);
   const [counting, setCounting] = useState<{ autoPause: boolean; guide: KeptRunGuide | null; indoor: { stepsOff: boolean } | null } | null>(null);
   const [done, setDone] = useState<RunDone>(null);
+  // The run just saved keeps its page until Done (21o; Kd, 2026-12-29: "in that page there is no share button only after it
+  // is saved and i went back"): Share is where Save was pressed. Only its own person's, whoever signs in next.
+  const [savedRun, setSavedRun] = useState<LiveRun | null>(null);
+  const keptOpen = savedRun !== null && savedRun.userId === me ? savedRun : null;
+  // The saved run's id, from Save on: the recorder waits for Android's location to stop before it lets the run go, and Done
+  // pressed meanwhile never brings its Save and Discard back (21o's review, L2).
+  const [letGo, setLetGo] = useState<string | null>(null);
+  const letting = useRef<Promise<void>>(Promise.resolve());
   const [startFailed, setStartFailed] = useState(false);
   const [kg, setKg] = useState(0);
   // A start that failed is the person's own: never said to whoever signs in next on this phone.
@@ -256,7 +267,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     if (decided) setOpenedFinished(null);
   }, [decided]);
   const hidden = openedFinished !== null && run?.runId === openedFinished && (held || outbox === null || !outboxView.ready);
-  const shownRun = hidden ? null : run;
+  const shownRun = hidden || (run !== null && run.runId === letGo) ? null : run;
 
   // The run kept on the phone, once: after the app was closed, it is there to carry on or finish. A
   // run whose service Android stopped (the phone restarted) is paused where its last point was.
@@ -270,6 +281,11 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
       await pauseRun(kept.lastFix?.at ?? kept.startedAt);
     });
   }, [me]);
+
+  // The recorder lets the saved run go once its page holds it, never before: the page is not drawn again from nothing.
+  useEffect(() => {
+    if (letGo !== null && run?.runId === letGo) letting.current = forgetRun().catch(() => undefined);
+  }, [letGo, run]);
 
   // The person's weight, for the calories as the run goes (the server works them out again): read
   // when a run is there, never at every opening of the app.
@@ -321,6 +337,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
       // run's service off with the screen off indoors too (37q-ii-b, as 37l outdoors).
       if (!anyway && batteryLimited()) return "battery";
       setDone(null);
+      setSavedRun(null);
       setShown(true);
       setCounting({ autoPause, guide, indoor: { stepsOff: withoutSteps } });
       return null;
@@ -330,6 +347,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     // The location first, as Android asks it; then, only on a phone that limits this app, the battery (37l).
     if (!anyway && batteryLimited()) return "battery";
     setDone(null);
+    setSavedRun(null);
     setShown(true);
     setCounting({ autoPause, guide, indoor: null });
     return null;
@@ -339,6 +357,8 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     const count = counting;
     setCounting(null);
     if (count === null || me === null) return;
+    // The run before it is let go first, or what clears that one would clear this one.
+    await letting.current;
     Vibration.vibrate(300);
     try {
       // The phone's proper random source, as a workout's id (the two extra passes over running, security L3): the id is
@@ -361,6 +381,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
       run: shownRun,
       units,
       done,
+      savedOpen: keptOpen !== null,
       clearDone: () => {
         setDone(null);
       },
@@ -369,10 +390,14 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
         setStartFailed(false);
       },
     }),
-    [start, shownRun, units, done, startFailed],
+    [start, shownRun, units, done, keptOpen, startFailed],
   );
 
   const barUp = shownRun !== null && counting === null && !shown;
+  const finishedRun = keptOpen ?? (shownRun?.phase === "finished" ? shownRun : null);
+  const closeSaved = () => {
+    setSavedRun(null);
+  };
   return (
     <RunLayerContext.Provider value={value}>
       {/* Every tab's page keeps room at its foot for the bar while it is up. */}
@@ -387,19 +412,33 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
           }}
         />
       ) : null}
-      <Modal visible={counting !== null || (shownRun !== null && shown)} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { setShown(false); }}>
+      <Modal
+        visible={counting !== null || keptOpen !== null || (shownRun !== null && shown)}
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => {
+          if (keptOpen !== null) closeSaved();
+          else setShown(false);
+        }}
+      >
         {counting !== null ? (
           <Countdown onGo={() => void go()} />
-        ) : shownRun === null ? null : shownRun.phase === "finished" ? (
+        ) : finishedRun !== null ? (
           <Summary
-            run={shownRun}
+            key={finishedRun.runId}
+            run={finishedRun}
             units={units}
             kg={kg}
-            onSaved={(name, runId) => {
-              setDone({ name, runId });
+            saved={keptOpen !== null}
+            onSaved={(name) => {
+              setDone({ name, runId: finishedRun.runId });
+              setSavedRun(finishedRun);
+              setLetGo(finishedRun.runId);
             }}
+            onDone={closeSaved}
           />
-        ) : (
+        ) : shownRun === null ? null : (
           <Live run={shownRun} units={units} kg={kg} onHide={() => { setShown(false); }} />
         )}
       </Modal>
@@ -883,7 +922,9 @@ function RoundButton({ label, kind, onPress, busy }: { label: "Pause" | "Resume"
 
 // ── After Finish ──────────────────────────────────────────────────────────────────────────────
 
-function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: number; onSaved: (name: string, runId: string) => void }) {
+/** The finished run: Save or Discard; once `saved`, the same page with where the run is now, Share and Done in their place (21o),
+ *  and nothing left to change on it: what is changed after Save is changed on the run's own page. */
+function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; units: Units; kg: number; saved: boolean; onSaved: (name: string) => void; onDone: () => void }) {
   // The pace chart is KWAZO Pro's (21e-iii).
   const free = useProNow() === "free";
   const { outbox, view } = useRunOutbox();
@@ -913,6 +954,9 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notKept, setNotKept] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const scroller = useRef<ScrollView>(null);
   // What the server is sent: asked for the climb now (37b-ii), and saved with the same points at Save.
   const sent = useMemo((): RunClimbRequest => sentOf(run), [run]);
   // Indoors no climb is asked: there is no route (37q-ii-a).
@@ -935,35 +979,59 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
     };
   }, [session, view.sent]);
   // An indoor run never sets a record (Kd, 2026-11-28, `rulings/2026-11-28-37q-i.md`).
-  const beaten = records === null || otherWaiting || indoor !== null ? [] : newRecords(sums.bests, sums.distanceM, records, units);
+  const beatenNow = records === null || otherWaiting || indoor !== null ? [] : newRecords(sums.bests, sums.distanceM, records, units);
+  const zonesNow = zoneSeconds === null || maxNow === null ? null : { max: maxNow, seconds: zoneSeconds };
+  // As it stood at Save: the server's records hold this run from then on, and would take its new record away.
+  const [atSave, setAtSave] = useState<typeof beatenNow | null>(null);
+  const beaten = saved && atSave !== null ? atSave : beatenNow;
 
   const save = async () => {
     if (outbox === null || busy) return;
     setBusy(true);
     const kept = name.trim() === "" ? runName(startedAt) : name.trim().slice(0, 60);
     const body = saveRequestOf(run, sent, kept, effort, note.trim() === "" ? null : note.trim().slice(0, 1000), indoor === null ? null : treadmillM);
-    // The recorder's own files go only once the outbox holds the run on the phone (round one, L1).
+    // The recorder's own files go only once the outbox holds the run on the phone (round one, L1): `onSaved` lets them go.
     if (!(await outbox.add(body))) {
       setBusy(false);
       setNotKept(true);
       return;
     }
-    await forgetRun();
-    // Said at once; the send goes on behind, and the Running page says when the server has it.
-    onSaved(kept, body.runId);
-    void outbox.send();
+    // Said at once; the send goes on behind, and this page and the Running page say when the server has it.
+    setBusy(false);
+    setNotKept(false);
+    setNaming(false);
+    setName(kept);
+    setAtSave(beatenNow);
+    setSending(true);
+    onSaved(kept);
+    scroller.current?.scrollTo({ y: 0, animated: true });
+    await outbox.send();
+    setSending(false);
   };
+  const refused = saved ? view.refused.find((r) => r.runId === run.runId) : undefined;
+  const waits = saved && refused === undefined && view.waiting.some((r) => r.runId === run.runId);
+  const deleted = saved && view.deleted.includes(run.runId);
+  const onServer = saved && refused === undefined && !waits && !deleted;
+  // The zones as the server worked them out, once it has the run; until then as it will, from the maximum known now (21o's
+  // review, H1: "No heart rate zones for this run" was said while the server was adding them).
+  const asSaved = saved ? view.saved.find((r) => r.id === run.runId) : undefined;
+  const zones = asSaved === undefined ? zonesNow : asSaved.heartZones;
+  const zonesKnown = asSaved !== undefined || (onServer && heartMaxRead.kind === "ok");
 
   return (
     <View style={styles.summaryPage}>
-      <ScrollView contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
+      <ScrollView ref={scroller} contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         <StripPicture strip={clockStrip} style={styles.bleed}>
           <PictureTop
-            picture="greekrun"
+            picture={runPicture(startedAt)}
             tall={0.7}
             eyebrow={runWhen(startedAt)}
             foot={
-              naming ? (
+              saved ? (
+                <Txt kind="hero" numberOfLines={2}>
+                  {name}
+                </Txt>
+              ) : naming ? (
                 <View style={styles.nameBox}>
                   <TextInput
                     accessibilityLabel="Run name"
@@ -1013,7 +1081,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
           />
           {indoorNow === null ? (
             <RouteCard track={sums.track} starts={sums.trackStarts} units={units} name={name} distanceM={sums.distanceM} movingS={sums.movingS} />
-          ) : (
+          ) : saved ? null : (
             <TreadmillCard units={units} stepsM={indoorNow.stepsM} movingS={indoorNow.movingS} taken={indoorNow.distanceFrom === "treadmill"} onTyped={setTreadmillM} />
           )}
           <PaceCard paceLine={sums.paceLine} hillLine={climb.kind === "done" ? climb.hills : []} distanceM={sums.distanceM} movingS={sums.movingS} units={units} locked={free && sums.paceLine.length >= 2} />
@@ -1021,11 +1089,11 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
             heartAvg={heart?.avg ?? null}
             heartMax={heart?.max ?? null}
             line={heartLine}
-            zones={zoneSeconds === null || maxNow === null ? null : { max: maxNow, seconds: zoneSeconds }}
+            zones={zones}
             maxRead={heartMaxRead}
             distanceM={sums.distanceM}
             units={units}
-            when="summary"
+            when={!saved ? "summary" : refused !== undefined || deleted ? "lost" : zonesKnown ? "saved" : "sending"}
             onSetMax={() => {
               setSettingMax(true);
             }}
@@ -1037,32 +1105,78 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
             }}
           />
           <SplitsCard splits={units === "imperial" ? sums.splitsMi : sums.splitsKm} units={units} />
-          <FeelCard effort={effort} onPick={setEffort} />
-          <NoteCard note={note} onChange={setNote} />
+          {saved ? null : (
+            <>
+              <FeelCard effort={effort} onPick={setEffort} />
+              <NoteCard note={note} onChange={setNote} />
+            </>
+          )}
         </View>
       </ScrollView>
       {clockStrip.strip}
       {/* Save and Discard always on screen, under the run however long its page: a finished run is
           never left unsaved because its buttons were out of sight (Kd, 2026-11-26). */}
       <View style={[styles.summaryFoot, { paddingBottom: insets.bottom + 12 }]}>
-        <View testID="summary-foot" style={styles.summaryFootLines}>
-          {notKept ? (
-            <Txt kind="small" colour="badText" style={styles.centredWords}>
-              Your run couldn't be kept on this phone. Press Save run again.
-            </Txt>
-          ) : null}
-          <View style={styles.summaryActions}>
-            <Button
-              kind="dangerLink"
-              label="Discard run"
-              onPress={() => {
-                setAsking(true);
-              }}
-            />
-            <Button label="Save run" onPress={() => void save()} busy={busy} style={styles.grow} />
+        {saved ? (
+          <View testID="run-saved" style={styles.summaryFootLines}>
+            <View style={styles.savedLine} accessibilityLiveRegion="polite">
+              <Icon name={onServer ? "check" : refused !== undefined ? "warn" : deleted ? "trash" : "phone"} size={20} colour={onServer ? "goodText" : refused !== undefined ? "badText" : deleted ? "textSoft" : "orangeLight"} />
+              <View style={styles.grow}>
+                <Txt kind="strong" colour={refused !== undefined ? "badText" : "text"}>
+                  {onServer ? "Saved to your account" : refused !== undefined ? refused.message : deleted ? "This run was deleted." : "Saved on this phone"}
+                </Txt>
+                {onServer || refused !== undefined || deleted ? null : (
+                  <Txt kind="small">{view.failing.includes(run.runId) ? "Not sent yet. Trying again soon." : sending ? "Sending…" : "It will be sent when you're online."}</Txt>
+                )}
+              </View>
+            </View>
+            <View style={styles.summaryActions}>
+              {/* Each in a half of its own: a button that came beside another, the phone drew narrower than it. */}
+              <View style={styles.grow}>
+                <Button wide kind={waits || deleted ? "main" : "plain"} label="Done" onPress={onDone} />
+              </View>
+              {refused === undefined ? null : (
+                <View style={styles.grow}>
+                  <Button
+                    wide
+                    label="Try again"
+                    say={`Send ${name} again`}
+                    busy={sending}
+                    onPress={() => {
+                      setSending(true);
+                      void outbox?.retryRefused(run.runId).then(() => outbox.send()).then(() => { setSending(false); });
+                    }}
+                  />
+                </View>
+              )}
+              {onServer ? (
+                <View style={styles.grow}>
+                  <Button wide icon="shareUp" label="Share" say={`Share ${name}`} onPress={() => { setSharing(true); }} />
+                </View>
+              ) : null}
+            </View>
           </View>
-        </View>
+        ) : (
+          <View testID="summary-foot" style={styles.summaryFootLines}>
+            {notKept ? (
+              <Txt kind="small" colour="badText" style={styles.centredWords}>
+                Your run couldn't be kept on this phone. Press Save run again.
+              </Txt>
+            ) : null}
+            <View style={styles.summaryActions}>
+              <Button
+                kind="dangerLink"
+                label="Discard run"
+                onPress={() => {
+                  setAsking(true);
+                }}
+              />
+              <Button label="Save run" onPress={() => void save()} busy={busy} style={styles.grow} />
+            </View>
+          </View>
+        )}
       </View>
+      <SharePage what={sharing && onServer ? { kind: "run", id: run.runId } : null} units={units} onClose={() => { setSharing(false); }} />
       <Sheet
         open={asking}
         title="Discard this run?"
@@ -1255,6 +1369,7 @@ const styles = StyleSheet.create({
   summaryFootLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 8 },
   summaryColumn: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - sizes.edge * 2, gap: 14 },
   summaryActions: { flexDirection: "row", alignItems: "center", gap: 16 },
+  savedLine: { flexDirection: "row", alignItems: "center", gap: 10 },
   centred: { alignSelf: "center" },
   centredWords: { textAlign: "center" },
 });

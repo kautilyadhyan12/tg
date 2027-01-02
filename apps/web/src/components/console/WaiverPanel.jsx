@@ -10,6 +10,7 @@ import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import PlaceLink from './PlaceLink';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsShown, useSettingsState } from './settingsSectionState';
+import { say } from '../../utils/ownWords';
 
 // WAIVER (ROADMAP 3e-i; the third look, V11-d), on `org.manage` as the server gates it. The gym
 // writes its own waiver; people read it and sign by typing their name when they join in the app,
@@ -18,7 +19,7 @@ import { useInSettings, useSettingsShown, useSettingsState } from './settingsSec
 // window; Turn off asks under its button (from the bottom on a phone).
 
 // `membersName`: what this person's menu calls the Members page (`membersPageName`).
-export default function WaiverPanel({ org, readOnly, membersTo = '../members', membersName = 'Members' }) {
+export default function WaiverPanel({ org, readOnly, membersTo = '../members', membersName = say('Members') }) {
   const gymId = org.id;
   const fieldId = useId();
   const turnOffButton = useRef(null);
@@ -96,7 +97,7 @@ export default function WaiverPanel({ org, readOnly, membersTo = '../members', m
       setData(res.data);
       setDraft(res.data.waiver?.text ?? '');
       setAsking(false);
-      setDoneLine('Waiver turned off. Members are not asked to sign it.');
+      setDoneLine(say('Waiver turned off. Members are not asked to sign it.'));
     } catch (err) {
       // Said inside the question, which stays open.
       setStopError(errorText(err, "We couldn't stop your waiver."));
@@ -130,8 +131,7 @@ export default function WaiverPanel({ org, readOnly, membersTo = '../members', m
                 <span className="c-strip-words">
                   <span className="c-s15 c-w6 c-t1">No waiver yet.</span>
                   <span className="c-s14 c-t1">
-                    Write or paste your waiver below. Members sign it in the app when they join, or at the front desk on your screen. We do not write or review your
-                    waiver.
+                    {say('Write or paste your waiver below. Members sign it in the app when they join, or at the front desk on your screen. We do not write or review your waiver.')}
                   </span>
                 </span>
               </div>
@@ -140,7 +140,7 @@ export default function WaiverPanel({ org, readOnly, membersTo = '../members', m
             {data.waiver !== null && !data.inUse ? (
               <div className="c-strip c-strip-plain">
                 <span className="c-strip-words">
-                  <span className="c-s14 c-t1">This waiver is turned off. Members are not asked to sign it. To turn it back on, select Use this waiver.</span>
+                  <span className="c-s14 c-t1">{say('This waiver is turned off. Members are not asked to sign it. To turn it back on, select Use this waiver.')}</span>
                 </span>
               </div>
             ) : null}
@@ -176,7 +176,7 @@ export default function WaiverPanel({ org, readOnly, membersTo = '../members', m
                 <p className="c-s15 c-w6 c-t1">Who has signed</p>
                 <p className="c-s14 c-t1">{signedCount(data).replace(/^./, (first) => first.toUpperCase())}.</p>
                 <p className="c-s14 c-t2">
-                  To see whether a member has signed, open the member on {membersName} and go to App.
+                  {say('To check whether a member has signed, open their page from')} {membersName} and look under App.
                 </p>
                 <PlaceLink to={membersTo} guard={guard}>
                   Open {membersName}

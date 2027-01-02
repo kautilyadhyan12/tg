@@ -6,9 +6,8 @@
 // module; written here like the nutrition/coach tasks' disclosed crossings
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
-import { mostlyOverlaps, namedByHour, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
+import { RUN_COUNTS_FROM_M, mostlyOverlaps, namedByHour, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
-import { RUN_COUNTS_FROM_M } from "../gamification/xp.js";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
 const DAY_MS = 86_400_000;
@@ -500,6 +499,7 @@ export async function insertRouteGenCostEvent(
 export async function getLiveGymId(sql: Sql, userId: string): Promise<string | null> {
   const rows = await sql<{ gym_id: string }[]>`
     SELECT m.gym_id FROM gym_members m
+    JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id
                          AND s.status IN ('trialing','active','past_due')
     WHERE m.user_id = ${userId} AND m.removed_at IS NULL

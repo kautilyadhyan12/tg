@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
+import { linesOf, pickLine, pickTime, pickedLine } from '../../test-pickers';
 
 const svc = {
   clock: vi.fn(),
@@ -194,11 +195,12 @@ describe('Hours and pay', () => {
     svc.all.mockResolvedValue(ALL);
     openPage();
     await screen.findByTestId('hours-row-u-arjun');
-    fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'last-month' } });
+    expect(linesOf('Period')).toEqual(['This week', 'Last week', 'This month', 'Last month', 'Choose dates']);
+    pickLine('Period', 'Last month');
     await waitFor(() => expect(svc.all).toHaveBeenLastCalledWith('g1', { period: 'last-month' }));
     expect(where.search).toBe('?when=last-month');
     const before = svc.all.mock.calls.length;
-    fireEvent.change(await screen.findByLabelText('Period'), { target: { value: 'dates' } });
+    pickLine('Period', 'Choose dates');
     expect(await screen.findByText('Choose the first and the last day.')).toBeTruthy();
     expect(svc.all.mock.calls.length).toBe(before);
   });
@@ -208,7 +210,8 @@ describe('Hours and pay', () => {
     svc.all.mockReturnValueOnce(new Promise((resolve) => { late = resolve; }));
     svc.all.mockResolvedValue({ ...ALL, from: '2026-12-14', to: '2026-12-20', people: [person('u-arjun', 'Arjun Das', [60, 0, 0, 0, 0, 0, 0])] });
     openPage();
-    fireEvent.change(await screen.findByLabelText('Period'), { target: { value: 'last-week' } });
+    await screen.findByLabelText('Period');
+    pickLine('Period', 'Last week');
     expect(await screen.findByText('Mon 14 to Sun 20 Dec')).toBeTruthy();
     await act(async () => late(ALL));
     expect(screen.getByText('All staff:').textContent).toBe('All staff: 1 h');
@@ -218,24 +221,26 @@ describe('Hours and pay', () => {
     svc.all.mockResolvedValue(ALL);
     svc.setWeekStart.mockResolvedValue({ weekStart: 7 });
     openPage();
-    const pick = await screen.findByLabelText(/Week starts on/);
+    await screen.findByLabelText('Week starts on');
+    expect(pickedLine('Week starts on')).toBe('Monday');
     svc.all.mockResolvedValue({ ...ALL, weekStart: 7 });
-    fireEvent.change(pick, { target: { value: '7' } });
+    pickLine('Week starts on', 'Sunday');
     // It stays on the day picked while that is saved and the hours are read again.
-    expect(pick.value).toBe('7');
+    expect(pickedLine('Week starts on')).toBe('Sunday');
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(svc.setWeekStart).toHaveBeenCalledWith('g1', 7);
-    await waitFor(() => expect(screen.getByLabelText(/Week starts on/).value).toBe('7'));
+    await waitFor(() => expect(svc.all.mock.calls.length).toBe(2));
+    expect(pickedLine('Week starts on')).toBe('Sunday');
   });
 
   it('a week start that is refused goes back to the day it was, and says why', async () => {
     svc.all.mockResolvedValue(ALL);
     svc.setWeekStart.mockRejectedValue(refusal(409, 'gym_not_on_plan', 'Choose a plan to make changes.'));
     openPage();
-    const pick = await screen.findByLabelText(/Week starts on/);
-    fireEvent.change(pick, { target: { value: '7' } });
+    await screen.findByLabelText('Week starts on');
+    pickLine('Week starts on', 'Sunday');
     expect(await screen.findByText('Choose a plan to make changes.')).toBeTruthy();
-    expect(pick.value).toBe('1');
+    expect(pickedLine('Week starts on')).toBe('Monday');
   });
 
   it('is read again when somebody clocks, the open person with it', async () => {
@@ -258,13 +263,15 @@ describe('Hours and pay', () => {
     expect(await screen.findByTestId('hours-row-u-arjun')).toBeTruthy();
   });
 
-  it('a long list shows ten people and a View all button on a phone', async () => {
+  it('a long list shows ten people and a View all button on a phone, and View fewer after it', async () => {
     svc.all.mockResolvedValue({ ...ALL, people: Array.from({ length: 14 }, (_, i) => person(`u-${i}`, `Person ${i}`, [0, 0, 0, 0, 0, 0, 0])) });
     openPage();
     const later = () => screen.getAllByTestId(/^hours-row-/).filter((r) => r.className.includes('c-hours-later')).length;
     fireEvent.click(await screen.findByRole('button', { name: 'View all 14' }));
     expect(later()).toBe(0);
     expect(screen.queryByRole('button', { name: 'View all 14' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View fewer' }));
+    expect(later()).toBe(4);
   });
 });
 
@@ -313,17 +320,29 @@ describe('the clock', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add finish time' }));
     const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
     expect(box.getByRole('button', { name: 'Save finish time' }).disabled).toBe(true);
-    const [day, hour, minute, half] = box.getAllByRole('combobox');
-    expect([...day.options].map((o) => o.textContent)).toEqual(['Wed 23 Dec', 'Thu 24 Dec']);
-    fireEvent.change(hour, { target: { value: '5' } });
-    fireEvent.change(minute, { target: { value: '30' } });
-    fireEvent.change(half, { target: { value: 'PM' } });
+    expect(linesOf('Day', box)).toEqual(['Wed 23 Dec', 'Thu 24 Dec']);
+    expect(pickedLine('Day', box)).toBe('Wed 23 Dec');
+    pickTime('Time you finished', { hour: '5', minute: '30', meridiem: 'PM' }, box);
     fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
     expect(await box.findByText('That time has not come yet.')).toBeTruthy();
     fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
     expect(await screen.findByText('Finish time saved')).toBeTruthy();
     for (const call of svc.clockOut.mock.calls) expect(call).toEqual(['g1', 'e9', { day: '2026-12-23', time: '17:30' }]);
     expect(screen.getByRole('button', { name: 'Clock in' })).toBeTruthy();
+  });
+
+  it('a shift that ended after midnight is sent with the day they picked', async () => {
+    vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
+    svc.clock.mockResolvedValue({ ...running(), today: '2026-12-24' });
+    svc.clockOut.mockResolvedValue({ ...IDLE, today: '2026-12-24' });
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add finish time' }));
+    const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
+    pickLine('Day', 'Thu 24 Dec', box);
+    pickTime('Time you finished', { hour: '12', minute: '15', meridiem: 'AM' }, box);
+    fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
+    expect(await screen.findByText('Finish time saved')).toBeTruthy();
+    expect(svc.clockOut.mock.calls).toEqual([['g1', 'e9', { day: '2026-12-24', time: '00:15' }]]);
   });
 
   it('a press whose answer was lost keeps its key; a new press after it was used up gets another', async () => {

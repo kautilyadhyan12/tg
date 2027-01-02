@@ -1,136 +1,150 @@
-// P2.3 — achievement catalog + evaluator, ported from badges.py (v1 §6.1:
-// "Port badges.py/challenges.py logic"; Part 4 §3.8: achievements "seeded
-// from badges.py port"). Each badge's `tier` is ported from badges.py:11-16,
-// which the XP recompute reads for badge XP (DECISIONS 2026-07-24 — XP storage
-// added; the P2.3 GAP-1 "XP not ported" deferral is discharged). Variety
-// re-keyed to families F1–F12 (GAP-4). Values cited to badges.py lines.
-// Meal/photo criteria are seeded but their stats evaluate to 0 until
-// those modules land (P2.5/P2.6) — data, not code.
+// The badges (ROADMAP 45a; Kd's rules of 2026-12-23): what each counts. Their names, their codes and where each stage begins
+// are `BADGES` in @app/shared. Pure. Nothing earned is ever taken away: a stage held stays held (`user_achievements`).
 import { z } from "zod";
-import type { Badge, FoodWeekDay } from "@app/shared";
-import { TIER_XP, type BadgeTier } from "./xp.js";
+import { BADGES, BADGE_KEYS, badgeStage, type Badge, type BadgeKey, type BadgeTier } from "@app/shared";
+import { TIER_XP } from "./xp.js";
 
-/** criteria jsonb shape (Part 4 §3.8). stat = key into the evaluator's
- *  stats record; minWorkouts = form_master's "over 5 workouts" guard, counted in
- *  workouts the camera scored, as the average it guards is (35c-iii's review)
- *  (badges.py:284). */
-export const criteriaSchema = z
-  .object({
-    stat: z.string().min(1),
-    gte: z.number(),
-    minWorkouts: z.number().int().positive().optional(),
-  })
-  .strict();
-export type Criteria = z.infer<typeof criteriaSchema>;
+/** The figures the badges are judged on. */
+export interface BadgeStats {
+  workouts: number;
+  /** The longest streak ever, which a stage is given on; and the streak now, which "how far along" shows. */
+  longestStreak: number;
+  currentStreak: number;
+  perfectWeeks: number;
+  hoursTrained: number;
+  kcalBurned: number;
+  perfectFormWorkouts: number;
+  form90Workouts: number;
+  exerciseFamilies: number;
+  morningWorkouts: number;
+  nightWorkouts: number;
+  kmRun: number;
+  meals: number;
+  photoMeals: number;
+  foodDays: number;
+  /** Null: Your week in food could not be read, so the badge waits for the next save or read. */
+  proteinDays: number | null;
+  steps: number;
+  gymVisitDays: number;
+  classesAttended: number;
+  gymChallenges: number;
+  weeklyChallenges: number;
+  monthsEarned: number;
+}
 
-export interface AchievementSeed {
-  code: string;
-  nameKey: string;
+interface BadgeRule {
+  stat: keyof BadgeStats;
+  /** What "how far along" shows, where it is not what the stage is given on. */
+  shows?: keyof BadgeStats;
   icon: string;
-  /** badges.py tier; drives badge XP (TIER_XP). Not stored in the DB
-   *  `achievements` table (no column) — seed.ts ignores it; the future badge
-   *  catalog card is where it lands in the DB if that endpoint serves it. */
+  /** Another member of the person's gym may see it on their profile: training alone, never food, calories or steps
+   *  (Kd, 2026-11-01). A badge is the person's alone until it is put here. */
+  othersMaySee?: true;
+  /** A workout's save can earn it, so the screen after the workout says so. */
+  byWorkout?: true;
+}
+
+const RULES: Readonly<Record<BadgeKey, BadgeRule>> = {
+  workouts: { stat: "workouts", icon: "💪", othersMaySee: true, byWorkout: true },
+  week_streak: { stat: "longestStreak", shows: "currentStreak", icon: "🔥", othersMaySee: true, byWorkout: true },
+  perfect_week: { stat: "perfectWeeks", icon: "🏋️", byWorkout: true },
+  training_time: { stat: "hoursTrained", icon: "⏱️", byWorkout: true },
+  calories: { stat: "kcalBurned", icon: "⚡", byWorkout: true },
+  perfect_form: { stat: "perfectFormWorkouts", icon: "🎨", othersMaySee: true, byWorkout: true },
+  form_master: { stat: "form90Workouts", icon: "🧘", othersMaySee: true, byWorkout: true },
+  variety: { stat: "exerciseFamilies", icon: "🎭", othersMaySee: true, byWorkout: true },
+  early_bird: { stat: "morningWorkouts", icon: "🌅", othersMaySee: true, byWorkout: true },
+  night_owl: { stat: "nightWorkouts", icon: "🌙", othersMaySee: true, byWorkout: true },
+  distance_run: { stat: "kmRun", icon: "🏃" },
+  first_meal: { stat: "meals", icon: "🍎" },
+  food_days: { stat: "foodDays", icon: "🥗" },
+  protein_target: { stat: "proteinDays", icon: "🥩" },
+  first_meal_photo: { stat: "photoMeals", icon: "📸" },
+  steps: { stat: "steps", icon: "👟" },
+  gym_visits: { stat: "gymVisitDays", icon: "🏢" },
+  classes: { stat: "classesAttended", icon: "🧑‍🤝‍🧑" },
+  gym_challenges: { stat: "gymChallenges", icon: "🏅" },
+  weekly_challenges: { stat: "weeklyChallenges", icon: "🎯", byWorkout: true },
+  month_badge: { stat: "monthsEarned", icon: "📅", byWorkout: true },
+};
+
+/** Shown only to a member of a business, or to somebody who has earned a stage of it. */
+const AT_A_GYM: ReadonlySet<BadgeKey> = new Set(["gym_visits", "classes", "gym_challenges"]);
+
+/** criteria jsonb shape (Part 4 §3.8). */
+export const criteriaSchema = z.object({ stat: z.string().min(1), gte: z.number() }).strict();
+
+interface Stage {
+  code: string;
+  badge: BadgeKey;
   tier: BadgeTier;
-  criteria: Criteria;
+  gte: number;
 }
 
-// badges.py:20-198 — same ids, icons, tiers; names become message keys
-// (R5-style message-keys-not-strings, v1 §5.2).
-export const ACHIEVEMENTS: readonly AchievementSeed[] = [
-  { code: "first_workout", nameKey: "achievement.first_workout", icon: "🎯", tier: "bronze", criteria: { stat: "total_workouts", gte: 1 } },
-  { code: "ten_workouts", nameKey: "achievement.ten_workouts", icon: "💪", tier: "silver", criteria: { stat: "total_workouts", gte: 10 } },
-  { code: "fifty_workouts", nameKey: "achievement.fifty_workouts", icon: "🏆", tier: "gold", criteria: { stat: "total_workouts", gte: 50 } },
-  { code: "hundred_workouts", nameKey: "achievement.hundred_workouts", icon: "⭐", tier: "platinum", criteria: { stat: "total_workouts", gte: 100 } },
-  { code: "streak_3", nameKey: "achievement.streak_3", icon: "🔥", tier: "bronze", criteria: { stat: "current_streak", gte: 3 } }, // gitleaks:allow
-  { code: "streak_7", nameKey: "achievement.streak_7", icon: "🔥", tier: "silver", criteria: { stat: "current_streak", gte: 7 } }, // gitleaks:allow
-  { code: "streak_30", nameKey: "achievement.streak_30", icon: "🔥", tier: "gold", criteria: { stat: "current_streak", gte: 30 } }, // gitleaks:allow
-  { code: "streak_100", nameKey: "achievement.streak_100", icon: "💎", tier: "platinum", criteria: { stat: "current_streak", gte: 100 } }, // gitleaks:allow
-  { code: "form_perfect", nameKey: "achievement.form_perfect", icon: "🎨", tier: "silver", criteria: { stat: "perfect_form_count", gte: 1 } },
-  { code: "form_master", nameKey: "achievement.form_master", icon: "🧘", tier: "gold", criteria: { stat: "avg_form_last5", gte: 90, minWorkouts: 5 } },
-  { code: "calorie_1k", nameKey: "achievement.calorie_1k", icon: "⚡", tier: "bronze", criteria: { stat: "total_kcal", gte: 1000 } }, // gitleaks:allow
-  { code: "calorie_10k", nameKey: "achievement.calorie_10k", icon: "🌋", tier: "gold", criteria: { stat: "total_kcal", gte: 10000 } }, // gitleaks:allow
-  { code: "early_bird", nameKey: "achievement.early_bird", icon: "🌅", tier: "silver", criteria: { stat: "morning_workouts", gte: 5 } },
-  { code: "night_owl", nameKey: "achievement.night_owl", icon: "🌙", tier: "silver", criteria: { stat: "night_workouts", gte: 5 } },
-  { code: "variety_5", nameKey: "achievement.variety_5", icon: "🎭", tier: "silver", criteria: { stat: "families_tried", gte: 5 } }, // gitleaks:allow
-  { code: "variety_all", nameKey: "achievement.variety_all", icon: "🌈", tier: "gold", criteria: { stat: "families_tried", gte: 12 } },
-  { code: "first_meal", nameKey: "achievement.first_meal", icon: "🍎", tier: "bronze", criteria: { stat: "total_meals", gte: 1 } },
-  { code: "macro_master", nameKey: "achievement.macro_master", icon: "🥩", tier: "gold", criteria: { stat: "protein_target_streak", gte: 7 } },
-  { code: "photo_meal", nameKey: "achievement.photo_meal", icon: "📸", tier: "bronze", criteria: { stat: "photo_meals_logged", gte: 1 } },
-];
+/** Every stage of every badge, in the shelves' order. */
+export const STAGES: readonly Stage[] = BADGE_KEYS.flatMap((badge) => BADGES[badge].stages.map(([code, tier, gte]) => ({ code, badge, tier, gte })));
 
-/** code → tier, built once from the catalog so the two cannot drift. */
-const TIER_BY_CODE: ReadonlyMap<string, BadgeTier> = new Map(
-  ACHIEVEMENTS.map((a) => [a.code, a.tier]),
-);
+/** The `achievements` table's rows (`db/seed.ts`). */
+export const ACHIEVEMENTS = STAGES.map((s) => ({
+  code: s.code,
+  nameKey: `achievement.${s.code}`,
+  icon: RULES[s.badge].icon,
+  criteria: { stat: RULES[s.badge].stat, gte: s.gte },
+}));
 
-/** badges.py:280-300 / gamification.py:246-262 — the XP a set of EARNED badges
- *  grants, summed by tier. An unknown code contributes 0 (defensive; the
- *  evaluator only ever produces codes from ACHIEVEMENTS). */
-export function badgeXpForCodes(codes: readonly string[]): number {
-  let sum = 0;
-  for (const code of codes) {
-    const tier = TIER_BY_CODE.get(code);
-    if (tier !== undefined) sum += TIER_XP[tier];
-  }
-  return sum;
+export function medalOthersMaySee(code: string): boolean {
+  const stage = badgeStage(code);
+  return stage !== null && RULES[stage.badge].othersMaySee === true;
 }
 
-export type Stats = Readonly<Record<string, number>>;
-
-/** badges.py:257-308 check engine, generalized: a stat the codebase can't
- *  produce yet simply reads 0 (never earned, never crashes). */
-export function evaluate(criteria: Criteria, stats: Stats): boolean {
-  const value = stats[criteria.stat] ?? 0;
-  if (criteria.minWorkouts !== undefined && (stats["scored_workouts"] ?? 0) < criteria.minWorkouts) {
-    return false;
-  }
-  return value >= criteria.gte;
+export function workoutCanEarn(code: string): boolean {
+  const stage = badgeStage(code);
+  return stage !== null && RULES[stage.badge].byWorkout === true;
 }
 
-export function earnedCodes(stats: Stats): string[] {
-  return ACHIEVEMENTS.filter((a) => evaluate(a.criteria, stats)).map((a) => a.code);
+/** These stages with where each begins, in the shelves' order, a badge's lowest first; a code the app does not know is left out. */
+export const stagesOf = (codes: readonly string[]): { code: string; target: number }[] =>
+  STAGES.filter((s) => codes.includes(s.code)).map((s) => ({ code: s.code, target: s.gte }));
+
+/** The XP these stages give. A code the app does not know gives none. */
+export const badgeXpForCodes = (codes: readonly string[]): number =>
+  codes.reduce((sum, code) => {
+    const stage = badgeStage(code);
+    return stage === null ? sum : sum + TIER_XP[stage.tier];
+  }, 0);
+
+/** Safe mode never urges effort: Calories Burned is neither shown nor given while it is on, as the weekly calorie
+ *  challenges are not. A stage already held stays held. */
+const paused = (badge: BadgeKey, safeMode: boolean): boolean => safeMode && badge === "calories";
+
+/** Whether the person is shown a stage they hold: not one Safe mode pauses, which is back once it is off. */
+export function stageShown(code: string, safeMode: boolean): boolean {
+  const stage = badgeStage(code);
+  return stage === null || !paused(stage.badge, safeMode);
 }
 
-/** A day of Your week in food, as Macro Master reads it: whether it is today, and its bands
- *  (null on a day with no meal, or no target to read it against). */
-export type ProteinDay = Pick<FoodWeekDay, "day" | "today" | "bands">;
-
-/** The days in a row the person hit their protein target (ROADMAP 35c-iii; Macro Master),
- *  ending today, or yesterday while today has not hit it yet. A day hits when Your week in
- *  food bands its protein on or over the target, read by that screen's own function
- *  (`foodWeek`): a day against the targets kept on it or else today's, today always
- *  against today's. So the two screens cannot disagree about a day. */
-export function proteinRun(days: readonly ProteinDay[]): number {
-  const hit = (d: ProteinDay) => d.bands !== null && d.bands.proteinG !== "under";
-  const newestFirst = [...days].sort((x, y) => (x.day < y.day ? 1 : -1));
-  const from = newestFirst[0]?.today === true && !hit(newestFirst[0]) ? 1 : 0;
-  let run = 0;
-  for (const d of newestFirst.slice(from)) {
-    if (!hit(d)) break;
-    run += 1;
-  }
-  return run;
+/** The stages these figures reach. */
+export function reachedCodes(stats: BadgeStats, safeMode: boolean): string[] {
+  return STAGES.filter((s) => !paused(s.badge, safeMode) && (stats[RULES[s.badge].stat] ?? 0) >= s.gte).map((s) => s.code);
 }
 
-
-/** Every badge for the person (ROADMAP 35c-iii): earned ones with their day, the rest
- *  with how far along they are. `current` never passes the target, and is floored, so
- *  an average of 89.6 reads 89 of 90 and never as reached. */
-export function badgeList(stats: Stats, earned: ReadonlyMap<string, Date>): Badge[] {
-  return ACHIEVEMENTS.map((a): Badge => {
-    const at = earned.get(a.code);
-    const { gte, minWorkouts } = a.criteria;
-    const value = Math.floor(stats[a.criteria.stat] ?? 0);
-    const workouts = Math.floor(stats["scored_workouts"] ?? 0);
+/** Every badge's stages for the person: a stage held with its day, the rest with how far along they are, floored, so 9.9
+ *  hours of 10 never reads as reached. */
+export function badgeList(stats: BadgeStats, earned: ReadonlyMap<string, Date>, who: { safeMode: boolean; atAGym: boolean }): Badge[] {
+  const holds = new Set(STAGES.filter((s) => earned.has(s.code)).map((s) => s.badge));
+  return STAGES.filter((s) => !paused(s.badge, who.safeMode) && (!AT_A_GYM.has(s.badge) || who.atAGym || holds.has(s.badge))).map((s): Badge => {
+    const rule = RULES[s.badge];
+    const at = earned.get(s.code);
+    const count = Math.max(0, Math.floor(stats[rule.shows ?? rule.stat] ?? 0));
     return {
-      code: a.code,
-      tier: a.tier,
-      xp: TIER_XP[a.tier],
+      code: s.code,
+      badge: s.badge,
+      tier: s.tier,
+      xp: TIER_XP[s.tier],
       earnedAt: at === undefined ? null : at.toISOString(),
-      current: at === undefined ? Math.min(Math.max(value, 0), gte) : gte,
-      target: gte,
-      workoutsFirst:
-        minWorkouts === undefined ? null : { current: at === undefined ? Math.min(workouts, minWorkouts) : minWorkouts, target: minWorkouts },
+      current: at === undefined ? Math.min(count, s.gte) : s.gte,
+      target: s.gte,
+      count,
     };
   });
 }

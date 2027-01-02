@@ -139,7 +139,7 @@ describe('the counts and the bell', () => {
     const box = within(screen.getByRole('dialog', { name: 'Needs attention' }));
     expect(box.getAllByTestId('attention-line').map((l) => l.textContent)).toEqual([
       '3 failed card paymentsDeclined, still outstanding$60.00View',
-      '6 members with a payment duePlus 1 past memberView',
+      '6 members with a payment dueOn your member list, plus 1 past memberView',
       '2 members at riskStopped comingView',
       '1 reported postKeep or remove each oneView',
       '5 new leadsNot contacted yetView',

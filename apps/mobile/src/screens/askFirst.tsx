@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { answerValue, onboardingResponseSchema, screenAnswered, workoutsDetail, type OnboardingAnswers } from "@app/shared";
 import { Button } from "../look/Button";
 import { colours, sizes } from "../look/colours";
@@ -98,6 +98,14 @@ export function AskFirstProvider({ children }: { children: ReactNode }) {
     [answers, version, again, open],
   );
 
+  // An iPhone drops a window asked for while another is closing: what the box's last button goes on to (a workout's screen, a run's,
+  // a scan) waits there until the box has gone (41p). Android's goes on at once, as before.
+  const after = useRef<(() => void) | null>(null);
+  const boxGone = () => {
+    const go = after.current;
+    after.current = null;
+    go?.();
+  };
   const closed = (thenToo: boolean) => {
     const was = open;
     if (thenToo && was !== null) given.current.add(was.kind);
@@ -105,7 +113,9 @@ export function AskFirstProvider({ children }: { children: ReactNode }) {
     // Only the food box's answers change what the food pages read (re-check N2).
     if (was?.kind === "food") setVersion((n) => n + 1);
     again();
-    if (thenToo) was?.then?.();
+    if (!thenToo) return;
+    if (Platform.OS === "ios") after.current = was?.then ?? null;
+    else was?.then?.();
   };
 
   return (
@@ -114,6 +124,7 @@ export function AskFirstProvider({ children }: { children: ReactNode }) {
       <FoodAnswers
         open={open?.kind === "food"}
         done={open?.done ?? "Done"}
+        onGone={boxGone}
         onClose={() => {
           closed(false);
         }}
@@ -124,6 +135,7 @@ export function AskFirstProvider({ children }: { children: ReactNode }) {
       <TrainingAnswers
         open={open?.kind === "training"}
         done={open?.done ?? "Done"}
+        onGone={boxGone}
         onClose={() => {
           closed(false);
         }}

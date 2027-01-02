@@ -47,6 +47,11 @@ import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_sq
 import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_overhead_press.json";
 import kettlebellPushPressCamera from "@app/movement/exercises/kettlebell_push_press.json";
 import kettlebellSnatchCamera from "@app/movement/exercises/kettlebell_snatch.json";
+import barFacingBurpeeCamera from "@app/movement/exercises/bar_facing_burpee.json";
+import barbellPowerSnatchCamera from "@app/movement/exercises/barbell_power_snatch.json";
+import barbellSnatchBalanceCamera from "@app/movement/exercises/barbell_snatch_balance.json";
+import barbellSquatSnatchCamera from "@app/movement/exercises/barbell_squat_snatch.json";
+import dumbbellSquatSnatchCamera from "@app/movement/exercises/dumbbell_squat_snatch.json";
 import barbellCleanAndJerkCamera from "@app/movement/exercises/barbell_clean_and_jerk.json";
 import barbellHangPowerCleanCamera from "@app/movement/exercises/barbell_hang_power_clean.json";
 import barbellSumoDeadliftHighPullCamera from "@app/movement/exercises/barbell_sumo_deadlift_high_pull.json";
@@ -60,6 +65,12 @@ import pvcSnatchGripDeadliftCamera from "@app/movement/exercises/pvc_snatch_grip
 import seatedDumbbellCurlCamera from "@app/movement/exercises/seated_dumbbell_curl.json";
 import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
 import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
+import machineChestFlyCamera from "@app/movement/exercises/machine_chest_fly.json";
+import machineChestPressCamera from "@app/movement/exercises/machine_chest_press.json";
+import bentOverBarbellRowCamera from "@app/movement/exercises/bent_over_barbell_row.json";
+import oneArmKettlebellRowCamera from "@app/movement/exercises/one_arm_kettlebell_row.json";
+import seatedCableRowCamera from "@app/movement/exercises/seated_cable_row.json";
+import plateLoadedLowRowCamera from "@app/movement/exercises/plate_loaded_low_row.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
 import squatCamera from "@app/movement/exercises/squat.json";
@@ -77,14 +88,22 @@ import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overh
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
 import benchPress from "@app/movement/movements/bench-press.json";
 import chestFly from "@app/movement/movements/chest-fly.json";
+import machineFly from "@app/movement/movements/machine-fly.json";
+import machinePress from "@app/movement/movements/machine-press.json";
+import bentOverRow from "@app/movement/movements/bent-over-row.json";
+import seatedRow from "@app/movement/movements/seated-row.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
 import goodMorning from "@app/movement/movements/good-morning.json";
+import burpee from "@app/movement/movements/burpee.json";
 import hipExtension from "@app/movement/movements/hip-extension.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import kettlebellSnatch from "@app/movement/movements/kettlebell-snatch.json";
+import snatch from "@app/movement/movements/snatch.json";
+import snatchBalance from "@app/movement/movements/snatch-balance.json";
+import squatSnatch from "@app/movement/movements/squat-snatch.json";
 import clean from "@app/movement/movements/clean.json";
 import cleanAndJerk from "@app/movement/movements/clean-and-jerk.json";
 import highPull from "@app/movement/movements/high-pull.json";
@@ -101,7 +120,8 @@ import tricepsExtension from "@app/movement/movements/triceps-extension.json";
 import stepUp from "@app/movement/movements/step-up.json";
 import swing from "@app/movement/movements/swing.json";
 import squat from "@app/movement/movements/squat.json";
-import type { ExerciseCamera, Movement } from "@app/shared";
+import wideJson from "@app/movement/wide-exercises.json";
+import { wideExercisesSchema, type ExerciseCamera, type Movement } from "@app/shared";
 import type { PictureName } from "../look/pictures";
 import type { Place } from "./setUpGuide";
 
@@ -247,6 +267,17 @@ const barbellHangPowerCleanWithCamera = withCamera(clean, barbellHangPowerCleanC
 const dumbbellPowerCleanWithCamera = withCamera(clean, dumbbellPowerCleanCamera);
 const barbellSumoDeadliftHighPullWithCamera = withCamera(highPull, barbellSumoDeadliftHighPullCamera);
 const barbellCleanAndJerkWithCamera = withCamera(cleanAndJerk, barbellCleanAndJerkCamera);
+// The snatches (54t-iii), three movements of their own: the snatch, the weight lifted from the thighs or the floor to straight arms
+// overhead in one lift, never resting on the shoulders, and caught as the hips drop under it; the squat snatch, the same caught in a
+// full squat, with a bar or one dumbbell, each arm read by itself; and the snatch balance, begun with the bar on the upper back and
+// caught overhead at the bottom of a full squat, counted from the hips as the squat is.
+const barbellPowerSnatchWithCamera = withCamera(snatch, barbellPowerSnatchCamera);
+const barbellSquatSnatchWithCamera = withCamera(squatSnatch, barbellSquatSnatchCamera);
+const dumbbellSquatSnatchWithCamera = withCamera(squatSnatch, dumbbellSquatSnatchCamera);
+const barbellSnatchBalanceWithCamera = withCamera(snatchBalance, barbellSnatchBalanceCamera);
+// The burpee (54u), a movement of its own: the chest to the floor, back up, and a jump over the bar, with no still moment between
+// two. Seen side on, from the end of the bar; the bar stays where it lies, so it is the phone that moves back.
+const barFacingBurpeeWithCamera = withCamera(burpee, barFacingBurpeeCamera);
 
 // The curls (54m-i), a movement of their own read on each arm by itself: from the arm extended, the forearm rises as the elbow
 // bends, the upper arm staying where it is, and back down; standing, seated, on an incline bench or at a preacher bench, both
@@ -281,6 +312,15 @@ const closeGripKettlebellFloorPressWithCamera = withCamera(benchPress, closeGrip
 // again. The camera counts them. The incline fly's phone goes in front of the bench, though its picture shows the man from behind.
 const declineDumbbellChestFlyWithCamera = withCamera(chestFly, declineDumbbellChestFlyCamera);
 const inclineDumbbellChestFlyWithCamera = withCamera(chestFly, inclineDumbbellChestFlyCamera);
+// The machine chest fly and the machine chest press (54n-iii), two movements of their own, sat at a machine: the fly's hands come
+// together from wide open, seen from in front; the press's elbows straighten from the chest, seen from in front and a little to one
+// side. Each picture shows where its phone stands. The camera counts them.
+const machineChestFlyWithCamera = withCamera(machineFly, machineChestFlyCamera);
+const machineChestPressWithCamera = withCamera(machinePress, machineChestPressCamera);
+const bentOverBarbellRowWithCamera = withCamera(bentOverRow, bentOverBarbellRowCamera);
+const oneArmKettlebellRowWithCamera = withCamera(bentOverRow, oneArmKettlebellRowCamera);
+const seatedCableRowWithCamera = withCamera(seatedRow, seatedCableRowCamera);
+const plateLoadedLowRowWithCamera = withCamera(seatedRow, plateLoadedLowRowCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
@@ -349,6 +389,12 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "kettlebell-floor-press", name: "Close-Grip Kettlebell Floor Press", ...closeGripKettlebellFloorPressWithCamera, libraryId: "close_grip_kettlebell_floor_press", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "decline-dumbbell-chest-fly", name: "Decline Dumbbell Chest Fly", ...declineDumbbellChestFlyWithCamera, libraryId: "decline_dumbbell_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "incline-dumbbell-chest-fly", name: "Incline Dumbbell Chest Fly", ...inclineDumbbellChestFlyWithCamera, libraryId: "incline_dumbbell_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "in front" },
+  { key: "machine-chest-fly", name: "Machine Chest Fly", ...machineChestFlyWithCamera, libraryId: "machine_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "machine-chest-press", name: "Machine Chest Press", ...machineChestPressWithCamera, libraryId: "machine_chest_press", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "bent-over-barbell-row", name: "Bent-Over Barbell Row", ...bentOverBarbellRowWithCamera, libraryId: "bent_over_barbell_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "one-arm-kettlebell-row", name: "One-Arm Kettlebell Row", ...oneArmKettlebellRowWithCamera, libraryId: "one_arm_kettlebell_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "near hand" },
+  { key: "seated-cable-row", name: "Seated Cable Row", ...seatedCableRowWithCamera, libraryId: "seated_cable_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "plate-loaded-low-row", name: "Plate-Loaded Low Row", ...plateLoadedLowRowWithCamera, libraryId: "plate_loaded_low_row", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: "barbell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: "kettlebell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: "barbell_push_jerk", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
@@ -363,6 +409,11 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "dumbbell-power-clean", name: "Dumbbell Power Clean", ...dumbbellPowerCleanWithCamera, libraryId: "dumbbell_power_clean", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free" },
   { key: "barbell-sumo-deadlift-high-pull", name: "Barbell Sumo Deadlift High Pull", ...barbellSumoDeadliftHighPullWithCamera, libraryId: "barbell_sumo_deadlift_high_pull", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "fixed" },
   { key: "barbell-clean-and-jerk", name: "Barbell Clean and Jerk", ...barbellCleanAndJerkWithCamera, libraryId: "barbell_clean_and_jerk", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
+  { key: "barbell-power-snatch", name: "Barbell Power Snatch", ...barbellPowerSnatchWithCamera, libraryId: "barbell_power_snatch", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "fixed" },
+  { key: "barbell-squat-snatch", name: "Barbell Squat Snatch", ...barbellSquatSnatchWithCamera, libraryId: "barbell_squat_snatch", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
+  { key: "dumbbell-squat-snatch", name: "Dumbbell Squat Snatch", ...dumbbellSquatSnatchWithCamera, libraryId: "dumbbell_squat_snatch", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free", side: "near hand, dumbbell" },
+  { key: "barbell-snatch-balance", name: "Barbell Snatch Balance", ...barbellSnatchBalanceWithCamera, libraryId: "barbell_snatch_balance", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
+  { key: "bar-facing-burpee", name: "Bar-Facing Burpee", ...barFacingBurpeeWithCamera, libraryId: "bar_facing_burpee", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 
@@ -379,6 +430,13 @@ export function cameraFor(libraryId: string, measuredIn: string): CameraExercise
   return CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.measuredIn === measuredIn) ?? null;
 }
 
+/** The exercises whose body lies clearly wider than it is tall, by their camera files' ids (a hold's by its line's key), as worked out
+ *  from their real videos (`corepack pnpm --filter @app/movement body-shape --write`; 53q-ii). */
+const WIDE: ReadonlySet<string> = new Set(wideExercisesSchema.parse(wideJson));
+
+/** What the camera screen's set-up knows of this exercise's place (`Place`), its one reading of it for every host. */
+export const setUpOf = (e: CameraExercise): Place => ({ needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), wide: WIDE.has(e.camera?.id ?? e.key) });
+
 /** The camera question's picture of a Library exercise (53m-i), to be asked for ahead: only where the camera counts it, the rule
  *  the workout asks by, as no other exercise ever opens the question (53m-i's review, D3: at 2000 exercises a count-by-hand
  *  exercise's 11 to 42 KB would be kept on the phone for nothing). */
@@ -387,16 +445,16 @@ export function questionPictureOf(e: { readonly id: string; readonly set: { read
 }
 
 /** Where the camera counts for this person, on this phone. `here`: the phone has the camera module. `starterOnly`: the
- *  person is on the free plan, as the server says (ROADMAP Stage 5 21e-iv-b; Kd, rulings/2026-12-14-21e-iv-b.md), so it
- *  counts only each movement's starter exercise; while the plan is not known it counts every one, so nobody who pays is
- *  locked out by a lost signal. */
+ *  person is on the free plan, as the server says (ROADMAP Stage 5 21e-iv-b), so it counts only Kd's 20 free exercises (63h,
+ *  rulings/2026-12-29-63h.md; `starter` on the Library's file); while the plan is not known it counts every one, so nobody who
+ *  pays is locked out by a lost signal. */
 export interface CameraReach {
   readonly here: boolean;
   readonly starterOnly: boolean;
 }
 
 /** The camera's reading of a Library exercise for this person, on this phone: none where the phone has no camera module,
- *  or where the free plan leaves it to the hand (not its movement's starter), whatever the list holds. The page's label
+ *  or where the free plan leaves it to the hand (not one of the 20 free), whatever the list holds. The page's label
  *  and the Library's filter ask it past the plan (`countedBy`, 65f). */
 export function cameraHere(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): CameraExercise | null {
   if (!reach.here || (reach.starterOnly && !entry.starter)) return null;
@@ -407,7 +465,7 @@ export function cameraHere(reach: CameraReach, entry: { readonly id: string; rea
  *  the free plan's lock is said when the camera is chosen (21e-iv-b, Kd's click-through). */
 export const onThisPhone = (reach: CameraReach): CameraReach => ({ here: reach.here, starterOnly: false });
 
-/** Whether the person's plan leaves this exercise's camera to KWAZO Pro: the free plan, and not its movement's starter.
+/** Whether the person's plan leaves this exercise's camera to KWAZO Pro: the free plan, and not one of the 20 free.
  *  `starter` undefined, as a workout kept before 21e-iv-b has it: not known, and the camera counts it (round one L1). */
 export const cameraLocked = (reach: CameraReach, starter: boolean | undefined): boolean => reach.starterOnly && starter === false;
 

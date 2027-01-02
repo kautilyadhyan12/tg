@@ -324,7 +324,7 @@ d("a business's website on its own address (real Postgres)", () => {
   );
 
   it(
-    "a website arrives drawn (Q14-a): as it is saved now, in the visitor's language; one that cannot be drawn still arrives, undrawn, with its data",
+    "a website arrives drawn (Q14-a): as it is saved now, its days written for the business's country whatever the visitor's browser asks for; one that cannot be drawn still arrives, undrawn, with its data",
     async () => {
       // Read as the server started: no visitor waited for it.
       expect(readBeforeAVisit).toBe(1);
@@ -335,7 +335,7 @@ d("a business's website on its own address (real Postgres)", () => {
         must(app).inject({ method: "GET", url: `/v1/public/pages/${gym.org.slug}`, remoteAddress: nextIp(), headers: { host: PAGES_HOST, ...(language === undefined ? {} : { "accept-language": language }) } });
       const from = Date.now();
       const first = drawnFrom((await visit("de-DE,de;q=0.9,en;q=0.8")).body);
-      expect(first).toMatchObject({ page: { headline: "The old words" }, drawn: { locale: "de-DE" } });
+      expect(first).toMatchObject({ page: { headline: "The old words", country: "IN" }, drawn: { embedded: false } });
       // As of now, or "Open today" and an offer's last day would be another day's.
       const at = Date.parse(writtenWebsitePageSchema.parse(first).drawn?.at ?? "");
       expect(at).toBeGreaterThanOrEqual(from);
@@ -344,7 +344,7 @@ d("a business's website on its own address (real Postgres)", () => {
       await saved(gym, owner.cookies, { headline: "The new words" });
       const next = await visit();
       expect(next.body).not.toContain("The old words");
-      expect(drawnFrom(next.body)).toMatchObject({ page: { headline: "The new words" }, drawn: { locale: "en" } });
+      expect(drawnFrom(next.body)).toMatchObject({ page: { headline: "The new words", country: "IN" }, drawn: { embedded: false } });
 
       await saved(gym, owner.cookies, { headline: "CANNOT BE DRAWN" });
       const undrawn = await visit();

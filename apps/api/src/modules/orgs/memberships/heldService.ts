@@ -32,12 +32,16 @@ import {
   discountNothingOffWords,
   discountRefusalWords,
   addTerms,
+  billMonths,
+  billedOnceAYear,
   formatMinor,
   freezeFeeApplies,
   heldMembershipView,
   memberCurrencyForCountry,
   heldMembershipsResponseSchema,
   memberBillState,
+  memberBillsYearResponseSchema,
+  paymentAsks,
   memberCancelTarget,
   memberPayTarget,
   memberUndoTarget,
@@ -56,7 +60,10 @@ import {
   type HeldMembershipShown,
   type HeldMembershipView,
   type HeldMembershipsResponse,
+  type MemberBill,
   type MemberBilling,
+  type MemberBillsYearQuery,
+  type MemberBillsYearResponse,
   type MemberFee,
   type MemberPayment,
   type MemberPaymentByHand,
@@ -79,9 +86,10 @@ import * as changeRepo from "./changeRepo.js";
 import { membershipDiscounts } from "../register/discountsRepo.js";
 import { friendGiftOffer } from "../referrals/friendGift.js";
 import { giftDaysOn, giftsOnBills, waitingGiftFor } from "../referrals/memberGiftRepo.js";
-import { billDayOf, overdueDaysOf, type BillRow, type PaymentRow, type RefundRow, type VoidedPaymentRow, type VoidedRefundRow } from "./billsSql.js";
+import { billDayOf, overdueDaysOf, readYearOfBills, type BillRow, type PaymentRow, type RefundRow, type VoidedPaymentRow, type VoidedRefundRow } from "./billsSql.js";
 import * as feesRepo from "./feesRepo.js";
 import * as agreementRepo from "../agreement/repo.js";
+import { signsInApp } from "../agreement/toSign.js";
 import { recordStopped, unsignedStopsRecord } from "../classes/bookingStops.js";
 import { freezeFeeOf } from "./freezeFees.js";
 import { chargesOfBills } from "../payments/cardChargesRepo.js";
@@ -116,6 +124,121 @@ const NO_PERIOD_ENDS: PeriodEnds = { notRecorded: null, cardDeclined: null, card
 /** In use first, then the ones that are over; newest start first within each. */
 const ORDER: Record<HeldMembershipShown, number> = { active: 0, frozen: 0, upcoming: 1, ended: 2, cancelled: 2 };
 
+/** What each bill and payment says besides its own row, by its id: read once for all of them. */
+interface BillContext {
+  today: string;
+  overdueAfterDays: number;
+  gifts: ReadonlyMap<string, { offMinor: number; currency: string; friendName: string | null }>;
+  charges: Charges;
+  /** Each bill's and fee's payments on the Terminal that Square took and could not record, or never answered (M5). */
+  terminal: TerminalEnds;
+  presses: Awaited<ReturnType<typeof openPressesOf>>;
+  chargebacks: Map<string, ChargebackSeen[]>;
+  chargeStops: Map<string, ChargeStop>;
+}
+
+const refundSeen = (r: RefundRow, today: string) => ({
+  id: r.id,
+  amountMinor: r.amountMinor,
+  method: r.method,
+  refundedOn: r.refundedOn,
+  reason: r.reason,
+  by: r.by,
+  receiptNumber: r.receiptNumber,
+  square:
+    r.square === null
+      ? null
+      : { state: r.square.state, card: r.square.card, late: r.square.state === "pending" && daysBetween(r.square.startedOn, today) > CARD_REFUND_LIMITS.pendingDays, pressId: r.square.pressId, inSquare: r.square.inSquare, shelfAsked: false },
+});
+
+/** One bill as a person's page draws it, with its payments, its refunds and those staff voided. `part`: the membership's
+ *  first bill is for the part month before the gym's billing day (18y). */
+function billSeen(
+  b: BillRow,
+  part: boolean,
+  payments: readonly PaymentRow[],
+  refunds: readonly RefundRow[],
+  voided: { payments: readonly VoidedPaymentRow[]; refunds: readonly VoidedRefundRow[] },
+  ctx: BillContext,
+): MemberBill {
+  const refundsOf = (paymentId: string) => refunds.filter((r) => r.paymentId === paymentId).map((r) => refundSeen(r, ctx.today));
+  const voidedRefundsOf = (paymentId: string) => voided.refunds.filter((r) => r.paymentId === paymentId).map((r) => ({ ...refundSeen(r, ctx.today), voided: r.voided }));
+  return {
+    id: b.id,
+    periodIndex: b.periodIndex,
+    covers: b.covers,
+    part: b.periodIndex === 0 && part,
+    amountMinor: b.amountMinor,
+    taxes: b.taxes,
+    joiningFeeMinor: b.joiningFeeMinor,
+    changeCreditMinor: b.changeCreditMinor,
+    movedMinor: b.movedMinor,
+    paidMinor: b.paidMinor,
+    dueOn: b.dueOn,
+    state: memberBillState(b, ctx.today, ctx.overdueAfterDays),
+    refundedMinor: b.refundedMinor,
+    cancelled: b.cancelled,
+    gift: ctx.gifts.get(b.id) ?? null,
+    payments: payments
+      .filter((p) => p.billId === b.id)
+      .map((p) => ({
+        id: p.id,
+        amountMinor: p.amountMinor,
+        method: p.method,
+        paidOn: p.paidOn,
+        by: p.by,
+        refunds: refundsOf(p.id),
+        voidedRefunds: voidedRefundsOf(p.id),
+        refundableMinor: paymentRefundableMinor(b, p),
+        cardRefund: ctx.presses.get(p.id) ?? null,
+        chargebacks: ctx.chargebacks.get(p.id) ?? [],
+        receiptNumber: p.receiptNumber,
+        card: ctx.charges.cardOfPayment.get(p.id) ?? null,
+      })),
+    voidedPayments: voided.payments
+      .filter((p) => p.billId === b.id)
+      .map((p) => ({
+        id: p.id,
+        amountMinor: p.amountMinor,
+        method: p.method,
+        paidOn: p.paidOn,
+        by: p.by,
+        voidedRefunds: voidedRefundsOf(p.id),
+        receiptNumber: p.receiptNumber,
+        card: ctx.charges.cardOfPayment.get(p.id) ?? null,
+        voided: p.voided,
+      })),
+    chargeStop: ctx.chargeStops.get(b.id) ?? null,
+    // A decline is said while the bill is still owed (18d-iii-i).
+    cardDeclined: b.status === "open" ? (ctx.charges.declined.get(b.id) ?? null) : null,
+    cardUnchecked: b.status === "open" ? (ctx.charges.unchecked.get(b.id) ?? null) : null,
+    // A refusal, and money Square took that is not on it, are said while it is owed too (M5).
+    cardRefused: b.status === "open" ? (ctx.charges.refused.get(b.id) ?? null) : null,
+    notRecorded: b.status === "open" ? newerOf(ctx.charges.notRecorded.get(b.id) ?? null, ctx.terminal.notRecorded.get(b.id) ?? null) : null,
+    terminalUnchecked: b.status === "open" ? (ctx.terminal.unchecked.get(b.id) ?? null) : null,
+    charging: ctx.charges.charging.has(b.id),
+  };
+}
+
+/** Every month with a bill (33e-ii), from all of a membership's bills, the refunds on each found once. */
+function monthsOf(bills: readonly BillRow[], payments: readonly PaymentRow[], refunds: readonly RefundRow[], ctx: Pick<BillContext, "today" | "overdueAfterDays">): MemberBilling["months"] {
+  const billOfPayment = new Map(payments.map((p) => [p.id, p.billId]));
+  const onBill = new Map<string, RefundRow[]>();
+  for (const r of refunds) {
+    const billId = billOfPayment.get(r.paymentId);
+    if (billId !== undefined) onBill.set(billId, [...(onBill.get(billId) ?? []), r]);
+  }
+  return billMonths(
+    bills.map((b) => ({
+      covers: b.covers,
+      dueOn: b.dueOn,
+      state: memberBillState(b, ctx.today, ctx.overdueAfterDays),
+      refundedMinor: b.refundedMinor,
+      payments: [{ refunds: onBill.get(b.id) ?? [] }],
+    })),
+  );
+}
+
 /** One membership's bills, newest first, and the one payment that can be recorded or
  *  taken back now, the one bill that can be cancelled and what each payment can still be
  *  refunded: what the write will be decided by, worked out by the same rules. */
@@ -126,19 +249,12 @@ function billingOf(
   refunds: readonly RefundRow[],
   voided: { payments: readonly VoidedPaymentRow[]; refunds: readonly VoidedRefundRow[] },
   fees: { fees: readonly FeeRow[]; payments: readonly FeePaymentRow[] },
-  ctx: {
-    today: string;
+  ctx: BillContext & {
     past: boolean;
-    overdueAfterDays: number;
-    gifts: ReadonlyMap<string, { offMinor: number; currency: string; friendName: string | null }>;
-    charges: Charges;
-    /** Each bill's and fee's payments on the Terminal that Square took and could not record, or never answered (M5). */
-    terminal: TerminalEnds;
+    /** For the person's page, not the member's own view (`readOwnHeld`), which lists only the newest payments. */
+    staffPage: boolean;
     /** What a period with no bill yet says, by `periodKey` (M5): said with `pay` where it is that period. */
     periodEnds: Map<string, PeriodEnds>;
-    presses: Awaited<ReturnType<typeof openPressesOf>>;
-    chargebacks: Map<string, ChargebackSeen[]>;
-    chargeStops: Map<string, ChargeStop>;
     /** A member's payment page open on each membership (18k-ii-a), for its bill or one of its fees (18k-ii-b). */
     appOpen: Map<string, OpenPage>;
     /** The newest page on each membership's bills, and on each fee, that ended with money Square may have taken and that is
@@ -158,87 +274,26 @@ function billingOf(
   // settled (paid, cancelled or refunded) is not one.
   const settledAt = (index: number): boolean => bills.some((b) => b.periodIndex === index && b.status !== "open");
   // The newest bills, and always the one a payment is taken for, however old: what can be
-  // paid or cancelled is never left off the page.
-  const newest = bills.slice(0, BILLS_SHOWN);
+  // paid or cancelled is never left off the page. Billed at most once a year, staff are sent all of them: they are drawn as a list.
+  const newest = ctx.staffPage && billedOnceAYear(row.membership) ? [...bills] : bills.slice(0, BILLS_SHOWN);
   const owedBill = pay === null ? undefined : bills.find((b) => b.periodIndex === pay.periodIndex);
   const coolingOffRefund = coolingOffRefundOf(row.membership, view, bills, payments);
   // Every bill with money of its cooling-off refund left on it, however old, as the bill owed is: Overview's Refund
   // opens each of those payments here (18v-iii; round one, L2).
   const refundBills = coolingOffRefund === null ? [] : bills.filter((b) => payments.some((p) => p.billId === b.id && paymentRefundableMinor(b, p) > 0));
-  const sent = [owedBill, ...refundBills].reduce<BillRow[]>((list, b) => (b === undefined || list.includes(b) ? list : [...list, b]), newest);
+  // And every one with something to see to that its month does not say: a payment to check in Square on a bill still owed, a
+  // chargeback, a refund not answered. Overview opens this page on each.
+  const asking = new Set(payments.filter((p) => paymentAsks({ cardRefund: ctx.presses.get(p.id) ?? null, chargebacks: ctx.chargebacks.get(p.id) ?? [] }) !== null).map((p) => p.billId));
+  const unanswered = [ctx.charges.unchecked, ctx.charges.notRecorded, ctx.terminal.unchecked, ctx.terminal.notRecorded];
+  const toCheck = ctx.staffPage ? bills.filter((b) => asking.has(b.id) || (b.status === "open" && unanswered.some((found) => found.has(b.id)))) : [];
+  const sent = [owedBill, ...refundBills, ...toCheck].reduce<BillRow[]>((list, b) => (b === undefined || list.includes(b) ? list : [...list, b]), newest);
   const mark = !ctx.past && newestBack === null && view.can.undoPaid !== null && !settledAt(view.can.undoPaid.paidPeriods) ? view.can.undoPaid : null;
-  const refundOf = (r: RefundRow) => ({
-    id: r.id,
-    amountMinor: r.amountMinor,
-    method: r.method,
-    refundedOn: r.refundedOn,
-    reason: r.reason,
-    by: r.by,
-    receiptNumber: r.receiptNumber,
-    square:
-      r.square === null
-        ? null
-        : { state: r.square.state, card: r.square.card, late: r.square.state === "pending" && daysBetween(r.square.startedOn, ctx.today) > CARD_REFUND_LIMITS.pendingDays, pressId: r.square.pressId, inSquare: r.square.inSquare, shelfAsked: false },
-  });
-  const refundsOf = (paymentId: string) => refunds.filter((r) => r.paymentId === paymentId).map(refundOf);
-  const voidedRefundsOf = (paymentId: string) => voided.refunds.filter((r) => r.paymentId === paymentId).map((r) => ({ ...refundOf(r), voided: r.voided }));
+  const refundsOf = (paymentId: string) => refunds.filter((r) => r.paymentId === paymentId).map((r) => refundSeen(r, ctx.today));
+  const voidedRefundsOf = (paymentId: string) => voided.refunds.filter((r) => r.paymentId === paymentId).map((r) => ({ ...refundSeen(r, ctx.today), voided: r.voided }));
   return {
-    bills: sent.map((b) => ({
-      id: b.id,
-      periodIndex: b.periodIndex,
-      covers: b.covers,
-      part: b.periodIndex === 0 && row.membership.fullFrom !== null,
-      amountMinor: b.amountMinor,
-      taxes: b.taxes,
-      joiningFeeMinor: b.joiningFeeMinor,
-      changeCreditMinor: b.changeCreditMinor,
-      movedMinor: b.movedMinor,
-      paidMinor: b.paidMinor,
-      dueOn: b.dueOn,
-      state: memberBillState(b, ctx.today, ctx.overdueAfterDays),
-      refundedMinor: b.refundedMinor,
-      cancelled: b.cancelled,
-      gift: ctx.gifts.get(b.id) ?? null,
-      payments: payments
-        .filter((p) => p.billId === b.id)
-        .map((p) => ({
-          id: p.id,
-          amountMinor: p.amountMinor,
-          method: p.method,
-          paidOn: p.paidOn,
-          by: p.by,
-          refunds: refundsOf(p.id),
-          voidedRefunds: voidedRefundsOf(p.id),
-          refundableMinor: paymentRefundableMinor(b, p),
-          cardRefund: ctx.presses.get(p.id) ?? null,
-          chargebacks: ctx.chargebacks.get(p.id) ?? [],
-          receiptNumber: p.receiptNumber,
-          card: ctx.charges.cardOfPayment.get(p.id) ?? null,
-        })),
-      voidedPayments: voided.payments
-        .filter((p) => p.billId === b.id)
-        .map((p) => ({
-          id: p.id,
-          amountMinor: p.amountMinor,
-          method: p.method,
-          paidOn: p.paidOn,
-          by: p.by,
-          voidedRefunds: voidedRefundsOf(p.id),
-          receiptNumber: p.receiptNumber,
-          card: ctx.charges.cardOfPayment.get(p.id) ?? null,
-          voided: p.voided,
-        })),
-      chargeStop: ctx.chargeStops.get(b.id) ?? null,
-      // A decline is said while the bill is still owed (18d-iii-i).
-      cardDeclined: b.status === "open" ? (ctx.charges.declined.get(b.id) ?? null) : null,
-      cardUnchecked: b.status === "open" ? (ctx.charges.unchecked.get(b.id) ?? null) : null,
-      // A refusal, and money Square took that is not on it, are said while it is owed too (M5).
-      cardRefused: b.status === "open" ? (ctx.charges.refused.get(b.id) ?? null) : null,
-      notRecorded: b.status === "open" ? newerOf(ctx.charges.notRecorded.get(b.id) ?? null, ctx.terminal.notRecorded.get(b.id) ?? null) : null,
-      terminalUnchecked: b.status === "open" ? (ctx.terminal.unchecked.get(b.id) ?? null) : null,
-      charging: ctx.charges.charging.has(b.id),
-    })),
+    bills: sent.map((b) => billSeen(b, row.membership.fullFrom !== null, payments, refunds, voided, ctx)),
     billsNotShown: bills.length - sent.length,
+    months: monthsOf(bills, payments, refunds, ctx),
     pay:
       pay === null
         ? null
@@ -492,7 +547,7 @@ export async function readOr404(deps: HeldDeps, gymId: string, entryId: string, 
   const appChecks = canBill ? await checksOnMemberships(deps.sql, gymId, heldIds) : { bills: new Map<string, AppCheckRow>(), fees: new Map<string, AppCheckRow>() };
   // A member buying a line in the app for this record (18k-iii-a), and purchases that gave nothing, for who takes payments.
   const [appBuying, appBuyChecks] = canBill ? await Promise.all([openPurchaseOf(deps.sql, gymId, entryId), purchaseChecksOf(deps.sql, gymId, entryId)]) : [null, []];
-  const ctx = { today, past: list.past, overdueAfterDays: list.overdueAfterDays, gifts, charges, terminal, periodEnds, presses, chargebacks, chargeStops, appOpen, appChecks };
+  const ctx = { today, past: list.past, staffPage: offers, overdueAfterDays: list.overdueAfterDays, gifts, charges, terminal, periodEnds, presses, chargebacks, chargeStops, appOpen, appChecks };
   // The page reads a membership as the next write will find it: with its count moved
   // over the periods nobody was asked for (`countAfterGap`), which `settle` then writes.
   const asOfToday = (row: repo.HeldRow): repo.HeldRow => (list.past ? row : readAsOfToday(row, list.bills, today));
@@ -616,6 +671,11 @@ export async function readOr404(deps: HeldDeps, gymId: string, entryId: string, 
     })),
     agreementInUse: anyAsked,
     unsignedStopsBookings: anyAsked && unsignedStops,
+    // Read only while one of them waits to be signed.
+    agreementInApp:
+      !list.past && listed.some((id) => asked.has(id) && !agreementSigned.has(id))
+        ? await signsInApp(deps.sql, { gymId, entryId, today, now: deps.now() })
+        : "no",
     renewalReminders: list.past ? [] : await remindersOfRecord(deps.sql, deps.emailKey ?? null, gymId, entryId, today),
     priceRaises: list.past ? [] : await raisesOfRecord(deps.sql, deps.emailKey ?? null, gymId, entryId, today),
     earlierNotShown: over.length - shown.length + stored,
@@ -759,6 +819,36 @@ export async function getHeldMemberships(
 ): Promise<HeldMembershipsResponse> {
   const { org, privileges } = await requirePrivilege(deps, gymId, userId, "members.confirm");
   return await readOr404(deps, gymId, entryId, dayInTz(deps.now(), org.timezone), privileges.includes(BILLING));
+}
+
+/** One year of a membership's bills (33e-ii), each as the person's page draws it, for staff who may record payments:
+ *  `readOr404` sends the newest, and what every month says. */
+export async function getMembershipBillsOfYear(
+  deps: HeldDeps,
+  userId: string,
+  gymId: string,
+  entryId: string,
+  membershipId: string,
+  asked: MemberBillsYearQuery,
+): Promise<MemberBillsYearResponse> {
+  const { org, privileges } = await requirePrivilege(deps, gymId, userId, "members.confirm");
+  if (!privileges.includes(BILLING)) throw new OrgsError(403, "forbidden", NO_BILLING);
+  const now = deps.now();
+  const read = await readYearOfBills(deps.sql, gymId, entryId, membershipId, asked);
+  if (read === null) throw new OrgsError(404, "held_membership_not_found", "That membership was not found.");
+  const billIds = read.bills.map((b) => b.id);
+  const paymentIds = read.payments.map((p) => p.id);
+  const [gifts, charges, terminal, presses, chargebacks, chargeStops] = await Promise.all([
+    giftsOnBills(deps.sql, gymId, billIds),
+    chargesOfBills(deps.sql, gymId, billIds, paymentIds, now),
+    terminalEndsOfBills(deps.sql, gymId, billIds),
+    openPressesOf(deps.sql, gymId, paymentIds),
+    chargebacksOfPayments(deps.sql, gymId, paymentIds, now),
+    chargeStopsOfBills(deps.sql, gymId, billIds, now),
+  ]);
+  const ctx: BillContext = { today: dayInTz(now, org.timezone), overdueAfterDays: read.overdueAfterDays, gifts, charges, terminal, presses, chargebacks, chargeStops };
+  const voided = { payments: read.voidedPayments, refunds: read.voidedRefunds };
+  return memberBillsYearResponseSchema.parse({ membershipId, year: read.year, bills: read.bills.map((b) => billSeen(b, read.part, read.payments, read.refunds, voided, ctx)) });
 }
 
 /** One record's memberships with their bills, as staff who take payments read them, for the

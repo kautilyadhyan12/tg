@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Loader2, UserCheck } from 'lucide-react';
 import { memberListReviewShortWords, orgWords } from '@app/shared';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import ScrollJump from '../../components/console/ScrollJump';
@@ -122,9 +122,9 @@ export default function MembersReview() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -148,6 +148,9 @@ export default function MembersReview() {
 
       {!page.loading && page.error === null && page.total === 0 ? (
         <section className="c-card px-6 py-12 flex flex-col items-center gap-3 text-center" data-testid="review-none">
+          <span className="c-empty-ic" aria-hidden="true">
+            <UserCheck size={28} />
+          </span>
           <h2 className="c-h2">Nobody needs review</h2>
           <p className="c-s15 c-t2 max-w-[460px]">Everything your imports found has been fixed or checked.</p>
           <Link to={back} className="c-btn c-btn-s c-btn-lg mt-2">

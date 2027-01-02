@@ -15,6 +15,7 @@ import {
   workoutCountText,
 } from '../../components/gym/leaderboardView';
 import { gymToday } from './hoursView';
+import DatePick from '../../components/console/DatePick';
 import PlaceLink from '../../components/console/PlaceLink';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { viewerPrivileges } from './consoleView';
@@ -32,6 +33,7 @@ import {
   takeOffBox,
 } from './leaderboardStaffView';
 import PersonPosts from './PersonPosts';
+import { BusinessClockContext } from '../../components/console/businessClock';
 
 // One person on the console's leaderboard (ROADMAP 19a-iii): their place and number on all
 // three boards, what counted for each, and Take off the board / Put back. Before either
@@ -39,16 +41,7 @@ import PersonPosts from './PersonPosts';
 // person. Staff who check people in also fix a visit here
 // (19a-iv): Remove beside each visit and Add a visit under Visits, each behind its own box.
 
-// A click anywhere on the box opens the calendar, not only its small icon.
-const openCalendar = (e) => {
-  try {
-    e.currentTarget.showPicker();
-  } catch {
-    // An older browser: the box is still typed into.
-  }
-};
-
-function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
+function Counted({ gymId, userId, boardId, period, clockFormat, canFix, onRemove, onAdd }) {
   const [state, setState] = useState({ loading: true, error: null, data: null });
   useEffect(() => {
     let live = true;
@@ -91,13 +84,13 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
                 </span>
                 {day.visits.map((v) => (
                   <span key={v.id} className="c-s14 c-t2 flex items-center justify-between gap-3">
-                    <span>{visitText(v, d.timezone)}</span>
+                    <span>{visitText(v, d.timezone, clockFormat)}</span>
                     {canFix ? (
                       <button
                         type="button"
                         onClick={() => onRemove(v, day, d)}
-                        aria-label={`Remove the visit on ${dayLabel(day.day)}: ${visitText(v, d.timezone)}`}
-                        className="c-btn c-btn-link c-btn-sm flex-shrink-0"
+                        aria-label={`Remove the visit on ${dayLabel(day.day)}: ${visitText(v, d.timezone, clockFormat)}`}
+                        className="c-btn c-btn-d c-btn-sm flex-shrink-0"
                       >
                         Remove
                       </button>
@@ -186,6 +179,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     load();
   }, [load]);
 
+  const clockFormat = gym.clockFormat === '12h' ? '12h' : '24h';
   const profile = state.profile;
   const person = profile ?? row;
   const periodLabel = PERIODS.find((p) => p.id === period)?.label.toLowerCase() ?? '';
@@ -194,7 +188,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     fix === null
       ? null
       : fix.kind === 'remove'
-        ? { ...removeVisitBox(nameOf(person), fix.visit, fix.day, fix.counted), ready: true }
+        ? { ...removeVisitBox(nameOf(person), fix.visit, fix.day, fix.counted, clockFormat), ready: true }
         : addVisitBox(nameOf(person), fixDay, fix.counted);
   const box = fixBox ?? (asking === null || profile === null ? null : takeOffBox(profile, asking, gym.name, words));
   const addWindow = addVisitWindow(gymToday(gym.timezone));
@@ -263,27 +257,28 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     body = (
       <div className="flex flex-col gap-5" data-testid={fix !== null ? 'visit-box' : 'take-off-box'}>
         {fix?.kind === 'add' ? (
-          <label className="c-field">
+          <div className="c-field">
             <span className="c-label">Day they came</span>
-            <input
-              type="date"
-              className="c-input"
+            <DatePick
+              label="Day they came"
               value={fixDay}
               min={addWindow.min}
               max={addWindow.max}
-              onChange={(e) => setFixDay(e.target.value)}
-              onClick={openCalendar}
-              data-testid="add-visit-day"
+              today={gymToday(gym.timezone)}
+              yearSelect
+              emptyText="Pick a date"
+              onChange={setFixDay}
+              onClear={() => setFixDay('')}
+              testId="add-visit-day"
             />
             <span className="c-s14 c-t2">
               {attendanceTo === null
-                ? 'Press the box to pick from a calendar: an earlier day, up to 62 days back. For today, ask somebody who checks people in.'
-                : 'Press the box to pick from a calendar: an earlier day, up to 62 days back. For today, use Check in on Attendance.'}
+                ? 'Pick an earlier day, up to 62 days back. For today, ask somebody who checks people in.'
+                : 'Pick an earlier day, up to 62 days back. For today, use Check in on Attendance.'}
             </span>
-          </label>
+          </div>
         ) : null}
-        {/* Outside the label, so pressing it opens Attendance and not the calendar. It leaves
-            this box, so it asks first once a day is picked. */}
+        {/* It leaves this box, so it asks first once a day is picked. */}
         {fix?.kind === 'add' ? (
           <PlaceLink to={attendanceTo} guard={fixDay !== ''}>
             Open Attendance
@@ -337,7 +332,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
                       {panelPlace(b, profile.hidden) ?? ordinal(b.place)} · {valueText(b.value, b.board)}
                     </span>
                   </div>
-                  <button type="button" aria-expanded={isOpen} onClick={() => setCounted(isOpen ? null : b.board)} className="c-btn c-btn-link c-btn-sm">
+                  <button type="button" aria-expanded={isOpen} onClick={() => setCounted(isOpen ? null : b.board)} className="c-btn c-btn-s c-btn-sm">
                     {isOpen ? 'Hide' : 'What counted'}
                   </button>
                 </div>
@@ -347,6 +342,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
                       key={countedRead}
                       gymId={gymId}
                       userId={row.userId}
+                      clockFormat={clockFormat}
                       boardId={b.board}
                       period={period}
                       canFix={canFix === true && !readOnly}
@@ -360,7 +356,11 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
           })}
         </section>
 
-        {canSeePosts ? <PersonPosts gymId={gymId} gymName={gym.name} person={{ userId: row.userId, name: profile.name }} words={words} readOnly={readOnly} /> : null}
+        {canSeePosts ? (
+          <BusinessClockContext.Provider value={gym}>
+            <PersonPosts gymId={gymId} gymName={gym.name} person={{ userId: row.userId, name: profile.name }} words={words} readOnly={readOnly} />
+          </BusinessClockContext.Provider>
+        ) : null}
 
         <p className="c-s14 c-t2">
           <Link to={`/console/${orgSlug}/members?view=app`} className="c-lk c-w6">
@@ -420,6 +420,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     <SidePanel
       title={title}
       avatar={box === null && profile !== null ? profile.initials : null}
+      avatarName={profile?.name ?? null}
       testId="person-box"
       saveLabel={null}
       busy={saving}

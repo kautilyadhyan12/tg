@@ -39,6 +39,7 @@ import {
 import { Question } from '../../components/console/ConsoleBoxes';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import DatePick from '../../components/console/DatePick';
+import PickList from '../../components/console/PickList';
 import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
@@ -98,6 +99,7 @@ import {
   websiteNote,
   whatsappDigits,
 } from './gymPageView';
+import { say } from '../../utils/ownWords';
 
 // What the owner changes on Your website, one part at a time (ROADMAP 20c-iv-a, Q1 to Q3): the same controls in the
 // builder's questions and in the panel that opens when a part is pressed. `g` is the website's draft (`useGymPageDraft`);
@@ -126,7 +128,8 @@ export function Tick({ checked, label, hint = null, disabled, onChange }) {
   );
 }
 
-export function CopyButton({ text, label }) {
+/** `name`: what a screen reader calls the button where several say the same `label`. */
+export function CopyButton({ text, label, name }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -138,7 +141,7 @@ export function CopyButton({ text, label }) {
     }
   };
   return (
-    <button type="button" onClick={copy} className="c-btn c-btn-sm c-btn-s">
+    <button type="button" onClick={copy} aria-label={copied ? undefined : name} className="c-btn c-btn-sm c-btn-s">
       {copied ? <Check aria-hidden="true" className="w-4 h-4" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
       {copied ? 'Copied' : label}
     </button>
@@ -316,7 +319,7 @@ export function AboutControls({ g, off, ideas = [] }) {
           value={g.draft.about}
           disabled={off}
           onChange={(e) => g.edit({ ...g.draft, about: e.target.value })}
-          placeholder="What your members like about you: the space, the coaches, the classes."
+          placeholder={say('What your members like about you: the space, the coaches, the classes.')}
           className="c-area"
           aria-invalid={g.problems?.about !== undefined}
           aria-describedby={g.problems?.about !== undefined ? 'about-problem' : undefined}
@@ -361,7 +364,7 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
             ? 'Optional. A clear photo of their face, which they agreed to. With no photo, their initials are shown.'
             : wheel
               ? `Optional. Up to ${most} photos that ${wheelWords(draft.look).do} at the top of your website. Until you add ${GYM_PAGE_WHEEL_ALONE}, our pictures fill the rest of ${where}.`
-            : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : place === 'faq' ? 'what people ask about' : 'your facilities'}. No photos? Leave this empty.`}
+            : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? say('what members get') : place === 'faq' ? 'what people ask about' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
       {wheel && mine.length > 0 && !showsWheel(draft.look) ? <span className="c-hint">Visitors don&apos;t see these photos now. They show only when your look is 3D gallery, Showroom or Drive.</span> : null}
       {mine.length > 0 ? (
@@ -672,7 +675,7 @@ export function ReachControls({ g, off, gym }) {
         {box(
           'phone',
           'Phone',
-          'Your business phone in Settings. Members also press it in the app to call you.',
+          say('Your business phone in Settings. Members also press it in the app to call you.'),
           <input aria-label="Phone" type="tel" autoComplete="off" maxLength={GYM_CONTACT_PHONE_MAX_CHARS} className="c-input" placeholder="+1 512 555 0142" {...typed('phone')} />,
         )}
         <Tick
@@ -690,7 +693,7 @@ export function ReachControls({ g, off, gym }) {
       {box(
         'email',
         'Email',
-        'Your business email in Settings. Members also see it in the app.',
+        say('Your business email in Settings. Members also see it in the app.'),
         <input aria-label="Email" type="email" autoComplete="off" maxLength={GYM_CONTACT_EMAIL_MAX_CHARS} className="c-input" placeholder="hello@yourbusiness.com" {...typed('email')} />,
       )}
       <div className="c-field">
@@ -918,9 +921,8 @@ export function OfferControls({ g, off }) {
           today={today}
           onChange={(ends) => g.edit(editOffer(draft, 'ends', ends))}
           disabled={off}
-          newLook
         />
-        <span className="c-hint">Visitors see it until the end of this day, then it comes off your website by itself.</span>
+        <span className="c-hint">Visitors see it until the end of this day, then it comes off your website automatically.</span>
         <Problem id="offer-ends-problem" text={problems['offer-ends']} />
         {ended && problems['offer-ends'] === undefined ? (
           <span className="c-err" role="status">
@@ -1209,32 +1211,28 @@ export function CoachControls({ g, gym, off, mayChange, id, index, count }) {
           onChange={() => g.edit(toggleCoachAgreed(draft, id))}
         />
       </div>
-      <label className="c-field">
-        <span className="c-label">Who is it</span>
-        <select
-          className="c-sel"
-          aria-label={`Who ${who} is`}
+      <div className="c-field">
+        <span className="c-label" aria-hidden="true">
+          Who is it
+        </span>
+        <PickList
+          chips={false}
+          label={`Who ${who} is`}
+          options={[
+            { value: '', label: 'Someone not on your staff list' },
+            ...(listed ? [] : [{ value: c.staffUserId, label: name === '' ? 'Somebody who has left' : `${name} (has left)` }]),
+            ...staff.map((s) => ({ value: s.userId, label: s.name })),
+          ]}
           value={c.staffUserId ?? ''}
           disabled={off}
-          onChange={(e) => {
-            const person = staff.find((s) => s.userId === e.target.value) ?? null;
-            g.edit(pickCoachPerson(draft, id, person, staff));
-          }}
-        >
-          <option value="">Someone not on your staff list</option>
-          {!listed ? <option value={c.staffUserId}>{name === '' ? 'Somebody who has left' : `${name} (has left)`}</option> : null}
-          {staff.map((s) => (
-            <option key={s.userId} value={s.userId}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+          onChange={(userId) => g.edit(pickCoachPerson(draft, id, staff.find((s) => s.userId === userId) ?? null, staff))}
+        />
         <span className="c-hint">
           {c.staffUserId === null
             ? `Pick them if they are on your staff, so they come off your website when they leave.`
-            : 'They come off your website by themselves if they leave your staff.'}
+            : 'They come off your website automatically if they leave your staff.'}
         </span>
-      </label>
+      </div>
       <label className="c-field">
         <span className="c-label">Name on your website</span>
         <input
@@ -1351,7 +1349,7 @@ export function ClassesControls({ g, gym, off, guard, asked = false }) {
       <p className="c-s15 c-t2">
         {count === 0
           ? 'You have no classes in the next 7 days. Visitors don’t see this part until there are some.'
-          : 'Your website shows your classes for the next 7 days, as Classes has them, and moves on by itself each day.'}
+          : 'Your website shows your classes for the next 7 days, as Classes has them, and moves on automatically each day.'}
       </p>
       <p className="c-s14 c-t2">{`A class’s ${words.one} is named only if they are shown under ${words.title}. Video links of online classes are never shown.`}</p>
       {place === null ? (

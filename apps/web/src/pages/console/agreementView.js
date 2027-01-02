@@ -1,4 +1,5 @@
 import { AGREEMENT_AGREE_LABEL, AGREEMENT_NAME_MAX, MAIN_AGREEMENT_NAME, WAIVER_MAX_CHARS, cardName, cleanWaiverText } from '@app/shared';
+import { say } from '../../utils/ownWords';
 
 // The words of the membership agreement (ROADMAP 18u-i): Settings' box, worked out from what the
 // server sent (`gymAgreementResponseSchema`) and what is typed, and the box under a membership on
@@ -50,16 +51,16 @@ export function agreementAsksLine(data, draft) {
 /** What the save did, said beside the button. */
 export function agreementSavedLine(before, after) {
   if (before !== null && before.agreement !== null && !before.inUse && after.inUse && before.agreement.version === after.agreement?.version) {
-    return 'Agreement turned on. Members sign it when they get a membership.';
+    return say('Agreement turned on. Members sign it when they get a membership.');
   }
-  return before?.agreement == null ? 'Agreement saved. Members sign it when they get a membership.' : 'Changes saved. New memberships are signed with the new terms.';
+  return before?.agreement == null ? say('Agreement saved. Members sign it when they get a membership.') : 'Changes saved. New memberships are signed with the new terms.';
 }
 
 /** The box that asks before the agreement is stopped: who changes and who does not. */
 export function agreementStopWords() {
   return {
     question: 'Turn off this agreement?',
-    changes: 'Members will not be asked to sign an agreement when they get a membership.',
+    changes: say('Members will not be asked to sign an agreement when they get a membership.'),
     kept: 'Signed agreements are kept. You can turn it back on at any time.',
   };
 }
@@ -129,11 +130,18 @@ export function unsignedNames(stopped) {
 /** Said beside "Agreement not signed" while the business stops new bookings until it is (18u-iv). */
 export const UNSIGNED_STOPS_LINE = "Can't book until signed.";
 
+/** Over the paper that opens by itself after Add membership, whose own line is behind the page. `inApp`: where else
+ *  they may sign it (`agreementInApp`). */
+export function membershipAddedLine(personName, inApp) {
+  const later = inApp === 'now' ? ', or later in the app' : inApp === 'after_joining' ? ', or in the app when they join' : '';
+  return `Membership added. ${personName === '' ? 'They' : personName} can sign the agreement now${later}.`;
+}
+
 /** What Email a link to sign did, said under the membership. */
 export function agreementLinkSentLine(emailed, days) {
   if (emailed === 'sent') return `A link to sign was emailed to them. It works for ${String(days)} days.`;
   if (emailed === 'recent') return "A link to sign was emailed to them less than a minute ago. If it hasn't arrived, try again in a minute.";
-  if (emailed === 'no_email') return 'There is no email address on their record. Add one to their details, then try again.';
+  if (emailed === 'no_email') return 'They have no email address. Add one to their details, then try again.';
   if (emailed === 'blocked') return "Their email address can't receive our emails. Check it in their details.";
   return "The link didn't send. Try again later.";
 }
@@ -161,7 +169,7 @@ export function agreementBoxWords(personName, signer, minor) {
 /** What the box says once it has signed, by what became of the copy. */
 export function agreementSignedLine(emailed) {
   if (emailed === 'sent') return 'Signed. A copy was emailed to them.';
-  if (emailed === 'no_email') return 'Signed. There is no email address on their record, so no copy was emailed.';
+  if (emailed === 'no_email') return 'Signed. They have no email address, so no copy was emailed.';
   if (emailed === 'blocked') return "Signed. Their email address can't receive our emails, so no copy was sent. Check it in their details.";
   return "Signed, but the copy didn't send. Press View, then Email a copy to try again.";
 }
@@ -186,13 +194,13 @@ export function agreementCopyLine(signed, hasEmail, when) {
     const day = when(signed.emailedAt);
     return day === '' ? 'A copy was emailed to them.' : `A copy was emailed to them on ${day}.`;
   }
-  return hasEmail ? 'No copy has been emailed yet.' : 'There is no email address on their record, so no copy was emailed.';
+  return hasEmail ? 'No copy has been emailed yet.' : 'They have no email address, so no copy was emailed.';
 }
 
 /** What Email a copy did. */
 export function agreementResentLine(emailed) {
   if (emailed === 'sent') return 'A copy was emailed to them.';
-  if (emailed === 'no_email') return 'There is no email address on their record. Add one to their details, then try again.';
+  if (emailed === 'no_email') return 'They have no email address. Add one to their details, then try again.';
   if (emailed === 'blocked') return "Their email address can't receive our emails. Check it in their details.";
   return "The copy didn't send. Try again later.";
 }
@@ -216,7 +224,7 @@ export const usedForNames = (data, agreementId) => data.prices.filter((p) => p.a
 
 /** The line under another agreement in Settings' list. */
 export function otherAgreementLine(data, other) {
-  if (!other.inUse) return 'Turned off. Members are not asked to sign it.';
+  if (!other.inUse) return say('Turned off. Members are not asked to sign it.');
   const names = usedForNames(data, other.id);
   const used = names.length === 0 ? 'Not used for any membership' : `Used for: ${someNames(names)}`;
   return `${used} · ${signedLine(other.signed)}`;
@@ -226,7 +234,7 @@ export function otherAgreementLine(data, other) {
 export function mainAgreementLine(data) {
   // Said only of a default agreement that is written and asked for.
   if (data.agreement === null) return null;
-  if (!data.inUse) return 'Turned off. Members are not asked to sign it.';
+  if (!data.inUse) return say('Turned off. Members are not asked to sign it.');
   const elsewhere = data.prices.filter((p) => p.agreementId !== null).map((p) => p.name);
   if (elsewhere.length === 0) return 'Used for all memberships.';
   if (elsewhere.length === data.prices.length) return 'Not used: every membership has its own agreement.';
@@ -238,7 +246,7 @@ export const AGREEMENTS_ABOUT =
   'A membership agreement is signed each time a member gets a membership. It covers the price, renewal and cancellation. Use one agreement for all memberships, or add separate agreements for memberships with different terms.';
 
 /** The waiver's line at the top of its box, with the business's name. */
-export const waiverAbout = (gymName) => `A waiver is signed once by each member before they train at ${gymName}. It covers health and the risk of injury.`;
+export const waiverAbout = (gymName) => say`A waiver is signed once by each member before they train at ${gymName}. It covers health and the risk of injury.`;
 
 /** The address of one of the business's other agreements in Settings, from the Settings address. */
 export const otherAgreementTo = (settingsTo, agreementId) => (settingsTo === null || agreementId == null ? settingsTo : settingsTo.replace(/#.*$/, `#agreement-${agreementId}`));
@@ -303,7 +311,7 @@ export function otherSavedLine(name, data, after) {
   const names = usedForNames(after, saved.id);
   return names.length === 0
     ? `${saved.name} saved. Select the memberships it is for.`
-    : `${saved.name} saved. Members who get ${someNames(names)} will sign it.`;
+    : say`${saved.name} saved. Members who get ${someNames(names)} will sign it.`;
 }
 
 /** The box that asks before another agreement is stopped. */
@@ -311,7 +319,7 @@ export function otherStopWords(data, other) {
   const names = usedForNames(data, other.id);
   return {
     question: `Turn off ${other.name}?`,
-    changes: names.length === 0 ? 'Members will not be asked to sign it.' : `Members who get ${someNames(names)} will not be asked to sign an agreement.`,
+    changes: names.length === 0 ? say('Members will not be asked to sign it.') : say`Members who get ${someNames(names)} will not be asked to sign an agreement.`,
     kept: 'Signed agreements are kept. You can turn it back on at any time.',
   };
 }

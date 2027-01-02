@@ -34,11 +34,31 @@ import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import { pageSuggestions } from './pageWords';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useGymPageDraft } from './useGymPageDraft';
+import { useBackAsks } from './useBackAsks';
 import { useLeaveGuard } from './useLeaveGuard';
-import { askDraft, builderPage, coachesToAsk, coachesWaiting, hiddenParts, hidePart, movePart, photosIn, problemPart, sectionOf, showPart } from './gymPageView';
+import {
+  askDraft,
+  builderPage,
+  coachesToAsk,
+  coachesWaiting,
+  draftProblems,
+  hiddenParts,
+  hidePart,
+  leaveSaveWords,
+  sameAnswer,
+  movePart,
+  pageChanged,
+  pageDraft,
+  photosIn,
+  problemPart,
+  sectionOf,
+  showPart,
+} from './gymPageView';
 import { CardBox, CardPanel, CardPreview, VisitsBox } from './WebsiteCardBox';
 import { useCardSketch, useWebsiteCard } from './useWebsiteCard';
 import { copiedLink, ownLink } from './websiteCard';
+import { dayOf } from '../../utils/dayAndTime';
+import { getItem, removeItem, setItem } from '../../utils/storage';
 
 // YOUR WEBSITE (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the business's own website, built full screen, one
 // question at a time, with the real website building beside the questions (Kd, 2026-12-09: "like chatgpt ... it asks the
@@ -96,12 +116,20 @@ const QUESTIONS = [
   {
     key: 'reach',
     part: 'contact',
-    title: 'How people reach you',
+    title: 'Contact details',
     line: 'Tick what your website shows. Nothing here is shown until you tick it. Add your links too.',
     fields: ['reach', 'links', 'contact'],
   },
   { key: 'look', part: 'top', title: 'Pick a look', line: 'How your website looks, and its colour. You can change both at any time.', fields: ['look', 'colour', 'photos'] },
 ];
+
+// WHERE THEY STOPPED ANSWERING (33f-ii): the answers saved with Save for later are the website's own, on the server; the question
+// they stopped on is kept by this browser, for this person, and is where Your website opens next.
+const stoppedKey = (gymId) => `website_question_${gymId}`;
+const stoppedAt = (gymId) => {
+  const at = QUESTIONS.findIndex((q) => q.key === getItem(stoppedKey(gymId)));
+  return at === -1 ? null : at;
+};
 
 /** The console's own menu and bars, covered while the website is built full screen: nothing behind it can be pressed. */
 const CONSOLE_FRAME = '.c-rail, .c-topbar, .c-pagebar, .c-tabbar';
@@ -130,9 +158,9 @@ export default function ConsoleGymPage() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -161,17 +189,25 @@ function useWholeWindow(ref) {
 function Website({ org }) {
   const readOnly = consoleIsReadOnly(org);
   const ideas = useMemo(() => pageSuggestions(org), [org]);
-  const g = useGymPageDraft(org.id, org.timezone);
+  /** The question they stopped on, read as the page opens. A website visitors can see opens on itself. */
+  const [stopped] = useState(() => stoppedAt(org.id));
+  const goesOn = (p) => stopped !== null && p.mayChange === true && !readOnly && !p.shown;
+  const opened = (p) => (goesOn(p) ? askDraft(QUESTIONS[stopped].key, pageDraft(p), p, org) : pageDraft(p));
+  const g = useGymPageDraft(org.id, org.timezone, opened);
   const { page, draft } = g;
   const mayChange = page?.mayChange === true && !readOnly;
   const off = g.busy || g.preparing || g.preparingLogo || !mayChange;
 
-  /** `welcome`, `ask` (the questions) or `site` (the whole website); a website never saved starts with the questions. */
+  /** `welcome`, `ask` (the questions), `later` (they were just saved for later) or `site` (the whole website); a website never
+   *  saved starts with the questions, and one saved for later goes on from the question they stopped on. */
   const [chosen, setChosen] = useState(null);
-  const stage = chosen ?? (page === null ? null : page.setUp === false && mayChange ? 'welcome' : 'site');
-  const [step, setStep] = useState(0);
-  /** What each question changes, put back as it was when the question began if it is skipped. */
-  const [began, setBegan] = useState(null);
+  const stage = chosen ?? (page === null ? null : goesOn(page) ? 'ask' : page.setUp === false && mayChange ? 'welcome' : 'site');
+  const [step, setStep] = useState(stopped ?? 0);
+  /** The draft the question on screen began with, put back if it is skipped, and the one with its suggestion in place. */
+  const [startedOn, setBegan] = useState(null);
+  const began = startedOn ?? (page !== null && goesOn(page) ? { step: stopped, draft: pageDraft(page), filled: opened(page) } : null);
+  /** Why the last Save for later pressed at a question was refused. */
+  const [laterError, setLaterError] = useState(null);
   /** The part pressed on the website, whose box is open in the side panel, or null. A section removed in another window,
    *  found when a Save is refused, closes its box (Q10). */
   const [pressed, setPart] = useState(null);
@@ -186,12 +222,37 @@ function Website({ org }) {
   const panelRef = useRef(null);
   useWholeWindow(shellRef);
 
+  const question = stage === 'ask' ? QUESTIONS[step] : null;
+  /** The draft with this question's answer as it was when the question began. */
+  const withoutAnswer = () => {
+    const was = began !== null && began.step === step ? began.draft : draft;
+    const back = { ...draft, ...Object.fromEntries(question.fields.map((field) => [field, was[field]])) };
+    // A photo put back is only this question's: the other places' photos stay as they are now. The sections' question's are
+    // the photos of every section of the business's own.
+    if (question.fields.includes('photos')) {
+      const place = question.key === 'main' ? 'main' : question.key === 'look' ? 'wheel' : question.part;
+      const mine = (p) =>
+        question.key === 'sections' ? !isPhotoPlace(p.place) && !isCoachSpot(p.place) : question.key === 'coaches' ? isCoachSpot(p.place) : p.place === place;
+      back.photos = [...draft.photos.filter((p) => !mine(p)), ...was.photos.filter(mine)];
+    }
+    return back;
+  };
+  /** What a save made at a question keeps: everything on screen, but for a suggestion they have not touched, which is still the
+   *  app's words and not theirs. It is offered again when they come back. */
+  const untouched = question !== null && began !== null && began.step === step && question.fields.every((field) => sameAnswer(draft[field], began.filled[field]));
+  const keeping = untouched ? withoutAnswer() : draft;
+  const losing = mayChange && page !== null && pageChanged(keeping, page);
+  /** The part holding a box that cannot be saved as typed, or null. */
+  const [stuck] = page === null ? [] : Object.keys(draftProblems(keeping, page, g.today));
+  const stuckPart = stuck === undefined ? null : problemPart(stuck);
+
   // Leaving with changes not saved asks first, in the middle of the window.
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(null);
   const ask = useCallback((to) => setLeaving({ go: typeof to === 'function' ? to : null, to: typeof to === 'string' ? to : null }), []);
-  useLeaveGuard(mayChange && g.changed, ask, pathname);
+  useLeaveGuard(losing, ask, pathname);
+  useBackAsks(losing, ask, () => navigate(`/console/${org.slug}`));
 
   /** Phone or Computer, on a screen wide enough to draw a computer's website; a phone's screen draws the phone's. */
   const [wide] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
@@ -219,7 +280,6 @@ function Website({ org }) {
     };
   }, [org.id]);
 
-  const question = stage === 'ask' ? QUESTIONS[step] : null;
   /** The part the website shows lit: the one the question is about (for the sections, the newest one), or the one whose box
    *  is open. */
   const asked = question === null ? null : question.key === 'sections' ? (draft.sections.at(-1)?.id ?? null) : question.part;
@@ -294,35 +354,72 @@ function Website({ org }) {
   // A question opens with its suggestion in place where there is nothing yet; Skip puts back the draft from before it.
   // `base`: the draft it opens on, the one a Skip has just put back included (this render's `g.draft` is from before it).
   const goStep = (next, base = g.draft) => {
-    setBegan({ step: next, draft: base });
     const filled = askDraft(QUESTIONS[next].key, base, page, org);
+    setBegan({ step: next, draft: base, filled });
     if (filled !== base) g.edit(filled);
     setStep(next);
-  };
-  const begin = () => {
     setChosen('ask');
-    goStep(0);
+    setLaterError(null);
   };
+  const begin = () => goStep(0);
   const finish = () => {
+    removeItem(stoppedKey(org.id));
     setChosen('site');
     setFirstTime(true);
     setPart(null);
   };
   const forward = (base = g.draft) => (step === QUESTIONS.length - 1 ? finish() : goStep(step + 1, base));
   const skip = () => {
-    const was = began !== null && began.step === step ? began.draft : g.draft;
-    const kept = Object.fromEntries(question.fields.map((field) => [field, was[field]]));
-    // A photo skipped is only this question's: the other places' photos stay as they are now. The sections' question's are
-    // the photos of every section of the business's own.
-    if (question.fields.includes('photos')) {
-      const place = question.key === 'main' ? 'main' : question.key === 'look' ? 'wheel' : question.part;
-      const mine = (p) =>
-        question.key === 'sections' ? !isPhotoPlace(p.place) && !isCoachSpot(p.place) : question.key === 'coaches' ? isCoachSpot(p.place) : p.place === place;
-      kept.photos = [...g.draft.photos.filter((p) => !mine(p)), ...was.photos.filter(mine)];
-    }
-    const back = { ...g.draft, ...kept };
+    const back = withoutAnswer();
     g.edit(back);
     forward(back);
+  };
+  /** The whole website, from the middle of the questions. */
+  const seeWebsite = () => {
+    if (untouched) g.edit(keeping);
+    removeItem(stoppedKey(org.id));
+    setPart(null);
+    setChosen('site');
+  };
+
+  /** Everything given so far saved, and the website left as it is: not published stays so. Refused, the question on screen is
+   *  drawn again as it was. */
+  const keepAnswers = async (agreed = []) => {
+    const at = question;
+    const kept = await g.save(page.shown, agreed, keeping);
+    if (at !== null) {
+      if (!kept.ok) goStep(step, kept.draft);
+      else if (!page.shown) setItem(stoppedKey(org.id), at.key);
+    }
+    return kept;
+  };
+  const saveForLater = async () => {
+    const kept = await keepAnswers();
+    if (!kept.ok) setLaterError(kept.error);
+    // Published somewhere else meanwhile, and saved knowing it: the whole website, with its line that it is live.
+    else setChosen(page.shown ? 'site' : 'later');
+  };
+  const goAway = (to) => {
+    setLeaving(null);
+    setAgreeing(null);
+    if (to.go !== null) to.go();
+    else navigate(to.to);
+  };
+  /** Saved, then gone; a save that is refused keeps the box, saying why. A website visitors can see first asks who agreed to be
+   *  on it, as its own Save does. */
+  const saveAndGo = async (to, agreed = null) => {
+    const people = agreed === null ? coachesToAsk(keeping, page, page.shown) : [];
+    if (people.length > 0) {
+      setLeaving(null);
+      setAgreeing({ people, shown: page.shown, leave: to });
+      return;
+    }
+    const kept = await keepAnswers(agreed ?? []);
+    if (kept.ok) goAway(to);
+    else {
+      setAgreeing(null);
+      setLeaving({ ...to, error: kept.error });
+    }
   };
 
   const stillHere = <StillHere look={draft.look} moves={moves} onMoves={setMoves} gaveUp={gaveUp} onAgain={() => setTries(tries + 1)} />;
@@ -498,9 +595,16 @@ function Website({ org }) {
     panel = (
       <div className="flex flex-col gap-5" data-testid="page-setup" aria-label={`Question ${step + 1} of ${QUESTIONS.length}`} role="group">
         <div className="flex flex-col gap-2">
-          <p className="c-eyebrow">
-            Question {step + 1} of {QUESTIONS.length}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <p className="c-eyebrow">
+              Question {step + 1} of {QUESTIONS.length}
+            </p>
+            {page.shown && laterError === null ? null : (
+              <button type="button" onClick={() => void saveForLater()} disabled={off || stuckPart !== null} className="c-btn c-btn-link c-touch">
+                {leaveSaveWords(page).button}
+              </button>
+            )}
+          </div>
           <div className="c-wb-progress" aria-hidden="true">
             <span style={{ width: `${((step + 1) / QUESTIONS.length) * 100}%` }} />
           </div>
@@ -509,7 +613,18 @@ function Website({ org }) {
           <h1 className="c-h1">{typeof question.title === 'function' ? question.title(org) : question.title}</h1>
           <p className="c-sub">{typeof question.line === 'function' ? question.line(org) : question.line}</p>
         </div>
+        {laterError !== null ? (
+          <p className="c-err m-0" role="alert">
+            {laterError}
+          </p>
+        ) : null}
         {controls[question.key]}
+        {/* Saved before, there is a whole website to see: nobody goes through the rest of the questions to reach it. */}
+        {page.setUp ? (
+          <button type="button" onClick={seeWebsite} disabled={off} className="c-btn c-btn-link c-touch self-start">
+            See my website
+          </button>
+        ) : null}
       </div>
     );
     foot = (
@@ -529,8 +644,25 @@ function Website({ org }) {
           disabled={g.preparing || g.preparingLogo || questionBlocked(question)}
           className="c-btn c-btn-p c-btn-lg ml-auto"
         >
-          {step === QUESTIONS.length - 1 ? 'See my website' : 'Next'}
+          {step === QUESTIONS.length - 1 ? 'View my website' : 'Next'}
         </button>
+      </div>
+    );
+  } else if (stage === 'later') {
+    const at = QUESTIONS[step];
+    const title = typeof at.title === 'function' ? at.title(org) : at.title;
+    panel = (
+      <div className="flex flex-col gap-4" data-testid="page-saved-for-later">
+        <h1 className="c-h1">Your answers are saved</h1>
+        <p className="c-sub">{`Nobody sees your website until you press Publish. Next time on this device, you go on from question ${step + 1}, ${title}.`}</p>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <button type="button" onClick={() => goStep(step)} className="c-btn c-btn-p c-btn-lg">
+            Carry on
+          </button>
+          <Link to={`/console/${org.slug}`} className="c-btn c-btn-s c-btn-lg">
+            Back to the console
+          </Link>
+        </div>
       </div>
     );
   } else if (stage === 'site' && card.open) {
@@ -604,7 +736,7 @@ function Website({ org }) {
         </div>
         {page.takenDownAt ? (
           <div className="c-callout flex-col items-start" role="status" data-testid="website-taken-down">
-            <p className="c-s15 m-0">{WEBSITE_TAKEN_DOWN_WORDS.banner(takenDownDay(page.takenDownAt, org.timezone))}</p>
+            <p className="c-s15 m-0">{WEBSITE_TAKEN_DOWN_WORDS.banner(dayOf(page.takenDownAt, org.timezone))}</p>
             <p className="c-s14 c-t2 m-0">{WEBSITE_TAKEN_DOWN_WORDS.ask}</p>
           </div>
         ) : null}
@@ -708,6 +840,10 @@ function Website({ org }) {
           verb={page.shown ? 'Save' : 'Publish'}
           busy={g.busy}
           onSave={async (ids) => {
+            if (agreeing.leave !== undefined) {
+              await saveAndGo(agreeing.leave, ids);
+              return;
+            }
             await g.save(agreeing.shown, ids);
             setAgreeing(null);
           }}
@@ -734,14 +870,18 @@ function Website({ org }) {
           title="Leave your website?"
           confirmLabel="Leave without saving"
           cancelLabel="Stay here"
-          onConfirm={() => {
-            setLeaving(null);
-            if (leaving.go !== null) leaving.go();
-            else navigate(leaving.to);
-          }}
+          busy={g.busy}
+          error={leaving.error ?? null}
+          other={stuckPart !== null ? null : { label: leaveSaveWords(page).button, onPress: () => void saveAndGo({ go: leaving.go, to: leaving.to }), disabled: off }}
+          onConfirm={() => goAway(leaving)}
           onCancel={() => setLeaving(null)}
         >
           <p className="c-s15 c-t2">Your changes to your website are not saved. If you leave now, they will be lost.</p>
+          <p className="c-s15 c-t2">
+            {stuckPart !== null
+              ? `A box in ${stuckPart === 'top' ? 'the top of your website' : partTitle(stuckPart)} can't be saved as it is. Stay here to fix it, or leave without saving.`
+              : leaveSaveWords(page).line}
+          </p>
         </Question>
       ) : null}
     </div>
@@ -806,16 +946,6 @@ const namesOf = (people) => {
   return names.length <= 2 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 };
 
-/** The day KWAZO took the website down, as the business reads dates, in its own time zone. */
-function takenDownDay(at, timezone) {
-  const when = new Date(at);
-  try {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone ?? undefined }).format(when);
-  } catch {
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(when);
-  }
-}
-
 /** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands, and who is
  *  not shown on it though they are in Your website (`onTeam` opens the box of the first; `teamTitle` is null where the list is open already). */
 function PublishBar({ g, off, onOffline, onSave, teamTitle, onTeam, fixTitle = null, onFix = null }) {
@@ -863,7 +993,7 @@ function PublishBar({ g, off, onOffline, onSave, teamTitle, onTeam, fixTitle = n
         </button>
       ) : null}
       {live && !g.changed ? (
-        <button type="button" onClick={onOffline} disabled={off} className="c-btn c-btn-s">
+        <button type="button" onClick={onOffline} disabled={off} className="c-btn c-btn-d">
           Take offline
         </button>
       ) : null}

@@ -9,7 +9,9 @@ import { Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { Segments } from "../look/Choice";
 import { RunningTab } from "./running/RunningTab";
-import { SettingsPage } from "./Settings";
+import { userProfileResponseSchema } from "@app/shared";
+import { MyProfile } from "./MyProfile";
+import { SettingsPage, memberSinceText } from "./Settings";
 import { Setup, accountUnits } from "./setup/Setup";
 import { SignOutAsk } from "./SignOutAsk";
 import { ProgressPage } from "./progress/ProgressPage";
@@ -18,7 +20,6 @@ import { TryCameraLink } from "./camera/TryCamera";
 import { ThisCopy } from "./ThisCopy";
 import { LibraryPart } from "./library/LibraryPart";
 import { MyWorkoutPart } from "./library/MyWorkoutPart";
-import { useMyPicture } from "./gym/myPicture";
 import { MyAvatar } from "./gym/MyPictureCircle";
 import { useMyWorkout } from "./library/useLibrary";
 import { useIsFocused } from "@react-navigation/native";
@@ -132,23 +133,55 @@ export function MeScreen() {
 
 /** Whose account this phone is signed in to. */
 function Account() {
-  const { state } = useSession();
+  const { session, state } = useSession();
+  // Your profile (38b) opens from here: the day they joined is read as it opens.
+  const [open, setOpen] = useState(false);
+  const [since, setSince] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const run = { live: true };
+    void session.signedIn({ method: "GET", path: "/v1/users/me" }, userProfileResponseSchema).then((answer) => {
+      if (run.live && answer.kind === "ok") setSince(memberSinceText(answer.data.user.createdAt));
+    });
+    return () => {
+      run.live = false;
+    };
+  }, [open, session]);
   if (state.kind !== "in") return null;
   const { displayName, email } = state.user;
   return (
-    <Card style={styles.row}>
-      <MyAvatar name={displayName} size={48} />
-      <View style={styles.grow}>
-        <Txt kind="strong" numberOfLines={1}>
-          {displayName}
-        </Txt>
-        {email === null ? null : (
-          <Txt kind="small" numberOfLines={1}>
-            {email}
-          </Txt>
-        )}
-      </View>
-    </Card>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Your profile, ${displayName}${email === null ? "" : `, ${email}`}`}
+        style={styles.press}
+        onPress={() => {
+          setOpen(true);
+        }}
+      >
+        <Card style={styles.row}>
+          <MyAvatar name={displayName} size={48} />
+          <View style={styles.grow}>
+            <Txt kind="strong" numberOfLines={1}>
+              {displayName}
+            </Txt>
+            {email === null ? null : (
+              <Txt kind="small" numberOfLines={1}>
+                {email}
+              </Txt>
+            )}
+          </View>
+          <Icon name="go" size={18} colour="textFaint" />
+        </Card>
+      </Pressable>
+      <MyProfile
+        open={open}
+        since={since}
+        onClose={() => {
+          setOpen(false);
+        }}
+      />
+    </>
   );
 }
 
@@ -255,11 +288,9 @@ function AchievementsCard() {
   );
 }
 
-/** Settings, opened over the tab: the name, units, Hide me, what each place can see, the account. */
+/** Settings, opened over the tab: units, Hide me, what each place can see, the account. */
 function SettingsLink() {
   const [open, setOpen] = useState(false);
-  // Your photo is in Settings, for whoever may add one (44d).
-  const mayAddPhoto = useMyPicture(true)?.mayAdd === true;
   return (
     <>
       <Pressable
@@ -274,7 +305,7 @@ function SettingsLink() {
           <Badge icon="settings" />
           <View style={styles.grow}>
             <Txt kind="strong">Settings</Txt>
-            <Txt kind="small">{`Subscription, ${mayAddPhoto ? "photo, " : ""}name, units, heart rate monitor, ${healthStoreName()}, notifications, privacy and account`}</Txt>
+            <Txt kind="small">{`Subscription, units, heart rate monitor, ${healthStoreName()}, notifications, privacy and account`}</Txt>
           </View>
           <Icon name="go" size={18} colour="textFaint" />
         </Card>

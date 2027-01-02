@@ -1,10 +1,12 @@
 // The words of Settings → Signed forms of deleted members (ROADMAP 18u-iii). `when` writes a day in
 // the business's calendar.
 
-export const deletedFormsAbout = (gymName) =>
-  `When you delete a member for good, the waivers and membership agreements they signed at ${gymName} are kept here for six years, in case you need them for a claim. Only you can see them.`;
+import { say } from '../../utils/ownWords';
 
-export const deletedFormsNotOwner = (gymName) => `Only the owner of ${gymName} can see the signed forms of deleted members.`;
+export const deletedFormsAbout = (gymName) =>
+  say`When you delete a member for good, the waivers and membership agreements they signed at ${gymName} are kept here for six years, in case you need them for a claim. Only you can see them.`;
+
+export const deletedFormsNotOwner = (gymName) => say`Only the owner of ${gymName} can see the signed forms of deleted members.`;
 
 /** The side list's line: how many are kept, whatever is searched, in words a new business reads
  *  alone (Kd at V11-e's click-through asked what "None kept" meant). */
@@ -43,7 +45,7 @@ export function deletedFormKeptLine(form, when) {
 
 export function deletedFormsEmptyLine(searched) {
   return searched === ''
-    ? 'No signed forms are kept. When you delete a member for good, the waiver and membership agreements they signed appear here.'
+    ? say('No signed forms are kept. When you delete a member for good, the waiver and membership agreements they signed appear here.')
     : `No signed forms match “${searched}”.`;
 }
 

@@ -7,6 +7,7 @@ import { applyStartedTrial, refreshConsoleOrgsAfterChange } from '../../pages/co
 import { fullTrialContact, planPriceText, planPromptFor, planSeatLabel, pricesNote, trialOfferText } from '../../pages/console/billingView';
 import ListDownload from './ListDownload';
 import PaymentsDownloadAll from './PaymentsDownloadAll';
+import PlansBelow from './PlansBelow';
 import ManagePaymentButton from './ManagePaymentButton';
 import RazorpayPlanActions from './RazorpayPlanActions';
 import { usePaddleSubscribe } from './usePaddleSubscribe';
@@ -129,10 +130,12 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
   // anybody else is told who can, with no button that cannot help them.
   const [needsCode, setNeedsCode] = useState(false);
   const [waitsForOwner, setWaitsForOwner] = useState(false);
-  // A second-trial code from us (2e-i): what is typed, the press under way, and the answer.
+  // A free trial code from us (2e-i, 14d): what is typed, the press under way, and the answer.
   const [code, setCode] = useState('');
   const [usingCode, setUsingCode] = useState(false);
   const [codeError, setCodeError] = useState(null);
+  // The free trial had started already, so the code was not used (14d): said here, with the way on beside it.
+  const [runningAlready, setRunningAlready] = useState(false);
   const [plans, setPlans] = useState({ loading: true, error: null, retryable: true, list: null, payOnline: 'unavailable', supportEmail: null });
   const [attempt, setAttempt] = useState(0);
   const gymId = org?.id ?? null;
@@ -166,7 +169,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
    *  Two lines do it. Focus moves INTO the dialog when it appears, and Tab
    *  cycles inside it. Nothing here can close the prompt — the trap has no
    *  escape of its own, which is the point: `Escape` still does nothing, and the
-   *  only ways out remain "Your organisations" and Sign out, both inside the trap.
+   *  only ways out remain "Your businesses" and Sign out, both inside the trap.
    *
    *  **`inert` on the shell was the other route and was NOT taken:** this
    *  component is mounted in two places (the console shell and the gym-created
@@ -257,7 +260,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
    *  prompt closes by itself once Paddle's payment reaches the gym (the webhook, then
    *  the worker's next run, about a minute). */
   const watchForPayment = () => {
-    setOverdueNote('When the payment goes through, this page opens again by itself. It can take a minute.');
+    setOverdueNote('When the payment goes through, this page opens again automatically. It can take a minute.');
     if (watching.current) return;
     watching.current = true;
     void (async () => {
@@ -282,7 +285,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
       //
       // THE ANSWER GOES INTO THE SHARED STORE RATHER THAN INTO THIS COMPONENT,
       // and that is what closes the prompt honestly: held here, it would die
-      // with the component the moment the owner walked out through "Your organisations",
+      // with the component the moment the owner walked out through "Your businesses",
       // and a background re-read that failed would then put an unclosable
       // prompt back over a gym that IS trialling. The store keeps the fact for
       // every reader — this prompt and the Overview's plan card — until the
@@ -308,8 +311,8 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
     }
   };
 
-  /** A second-trial code from us (2e-i) starts the free trial the door refused. Started, the
-   *  prompt closes as it does for the trial button; refused, the server's line shows here. */
+  /** A free trial code from us starts the free trial: a longer first one (14d), or the second the door refused (2e-i).
+   *  Started, the prompt closes as it does for the trial button; refused, the server's line shows here. */
   const submitCode = async (e) => {
     e.preventDefault();
     if (gymId === null || usingCode || code.trim() === '') return;
@@ -320,9 +323,17 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
       applyStartedTrial(gymId, res.data?.subscription ?? null);
       refreshConsoleOrgsAfterChange();
     } catch (err) {
-      // An owner whose address was never confirmed confirms it by the code sign-in first.
+      const line = errorText(err, "We couldn't check that code. Please try again.");
+      // An owner whose address was never confirmed confirms it by the code sign-in first; on the first face that takes the
+      // form's place, with why above it.
       if (errorCode(err) === 'email_not_confirmed') setNeedsCode(true);
-      setCodeError(errorText(err, "We couldn't check that code. Please try again."));
+      if (errorCode(err) === 'owner_email_not_confirmed' && showing === 'trial') setWaitsForOwner(true);
+      if (showing === 'trial' && ['email_not_confirmed', 'owner_email_not_confirmed'].includes(errorCode(err))) setError(line);
+      else setCodeError(line);
+      // The trial was spent since this page was read: the face that says a plan is needed, with this line under its form.
+      if (errorCode(err) === 'trial_code_first_only') setTrialSpent(true);
+      if (errorCode(err) === 'trial_already_running') setRunningAlready(true);
+      if (errorCode(err) === 'payment_overdue') refreshConsoleOrgsAfterChange();
     } finally {
       setUsingCode(false);
     }
@@ -393,6 +404,44 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
     </div>
   );
 
+  /** Where a free trial code from us is typed: under the first face's own free trial button (a longer one, 14d), and where a
+   *  plan is needed (a second one, 2e-i). The server knows which kind it is. */
+  const codeForm = (
+    <form onSubmit={submitCode} className="c-field">
+      <label htmlFor={`${titleId}-code`} className="c-label">
+        Have a free trial code from us?
+      </label>
+      <div className="flex gap-2">
+        <input
+          id={`${titleId}-code`}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="ABCDE-FGHJK"
+          maxLength={40}
+          autoComplete="off"
+          spellCheck={false}
+          className="c-input flex-1 min-w-0 uppercase"
+        />
+        <button type="submit" disabled={usingCode || code.trim() === ''} className="c-btn c-btn-s">
+          {usingCode ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
+          {usingCode ? 'Checking…' : 'Use code'}
+        </button>
+      </div>
+      {codeError !== null ? <p className="c-err m-0">{codeError}</p> : null}
+      {/* Read again, the business is on its free trial and this box closes. */}
+      {runningAlready ? (
+        <button type="button" onClick={() => refreshConsoleOrgsAfterChange()} className="c-btn c-btn-p self-start">
+          Continue
+        </button>
+      ) : null}
+      {needsCode ? (
+        <button type="button" onClick={onSignOut} disabled={signingOut} className="c-btn c-btn-lg c-btn-p c-btn-w">
+          {signingOut ? 'Signing out…' : 'Sign in with an email code'}
+        </button>
+      ) : null}
+    </form>
+  );
+
   return (
     <div data-testid="plan-modal" className="contents">
       {/* The cover: nearly solid, so nothing behind it can be read, and with NO `onClick`. */}
@@ -431,7 +480,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
               // Paid through Razorpay (1d-ii): Pay now opens Razorpay's page for the bill owed.
               <>
                 <p className="c-s14 c-t2 m-0" data-testid="overdue-razorpay">
-                  Pay the bill that&apos;s owed and everything opens again by itself. To have your next
+                  Pay the bill that&apos;s owed and everything opens again automatically. To have your next
                   payments go through, update your payment method too.
                 </p>
                 <div className="mt-2">
@@ -442,7 +491,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
               <>
                 <p className="c-s14 c-t2 m-0">
                   Updating your payment method pays what&apos;s owed and opens everything again. Paddle
-                  also tries your card again by itself; if that works, everything opens again on its own.
+                  also tries your card again automatically; if that works, everything opens again.
                 </p>
                 <div className="mt-2">
                   <ManagePaymentButton main gymId={gymId} label="Update payment method" onOpened={watchForPayment} />
@@ -510,11 +559,14 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
           </p>
         )}
 
+        {/* A code for a longer free trial (14d): beside the button that would start the usual one, so it is seen first. */}
+        {showing === 'trial' && !needsCode && !waitsForOwner ? codeForm : null}
+
         {/* Or a plan now (Kd, 2026-12-16): every size, its price and its Subscribe, paid today. */}
         {showing === 'trial' && !needsCode && !waitsForOwner ? (
           <div className="c-plan-gate-part c-stack-s" data-testid="trial-plans">
             <p className="c-eyebrow m-0">Or choose a plan</p>
-            {plans.payOnline === 'available' ? <p className="c-s14 c-t2 m-0">You pay today, and your plan starts at once.</p> : null}
+            {plans.payOnline === 'available' ? <p className="c-s14 c-t2 m-0">You pay today, and your plan starts right away.</p> : null}
             {priceList}
             <p className="c-s14 c-t2 m-0">
               {paying?.phase === 'confirming'
@@ -537,7 +589,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
           </div>
         ) : null}
 
-        {/* How to reach us, and a second-trial code from us (2e-i): only where a plan is needed. */}
+        {/* How to reach us, and a code for a second free trial (2e-i): where a plan is needed. */}
         {showing === 'subscribe' ? (
           <div className="c-plan-gate-part c-stack-s">
             {plans.supportEmail !== null ? (
@@ -549,33 +601,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
                 .
               </p>
             ) : null}
-            <form onSubmit={submitCode} className="c-field">
-              <label htmlFor={`${titleId}-code`} className="c-label">
-                Have a free trial code from us?
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id={`${titleId}-code`}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="ABCDE-FGHJK"
-                  maxLength={40}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="c-input flex-1 min-w-0 uppercase"
-                />
-                <button type="submit" disabled={usingCode || code.trim() === ''} className="c-btn c-btn-s">
-                  {usingCode ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
-                  {usingCode ? 'Checking…' : 'Use code'}
-                </button>
-              </div>
-              {codeError !== null ? <p className="c-err m-0">{codeError}</p> : null}
-              {needsCode ? (
-                <button type="button" onClick={onSignOut} disabled={signingOut} className="c-btn c-btn-lg c-btn-p c-btn-w">
-                  {signingOut ? 'Signing out…' : 'Sign in with an email code'}
-                </button>
-              ) : null}
-            </form>
+            {codeForm}
           </div>
         ) : null}
 
@@ -589,8 +615,9 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
 
         {/* ── The two ways out, and neither is a way past: pinned at the foot, in sight however long the box ── */}
         <div className="c-ask-foot c-plan-gate-foot">
+          <PlansBelow boxRef={dialogRef} sizes={plans.list?.length ?? 0} />
           <Link to="/console" className="c-btn c-btn-quiet">
-            Your organisations
+            Your businesses
           </Link>
           <button type="button" onClick={onSignOut} disabled={signingOut} className="c-btn c-btn-quiet">
             {signingOut ? 'Signing out…' : 'Sign out'}

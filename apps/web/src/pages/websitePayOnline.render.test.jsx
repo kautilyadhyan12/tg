@@ -79,6 +79,8 @@ const payment = (state, more = {}) => ({ data: { payment: { id: PAYMENT, state, 
 const turnstile = { render: vi.fn(), reset: vi.fn(), remove: vi.fn() };
 
 beforeEach(() => {
+  // A day carries its year only when it is not this one, so today is fixed (the clock alone; the timers are real).
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });
   window.turnstile = turnstile;
   window.history.replaceState(null, '', '/gyms/canal-street-gym');
   window.sessionStorage.clear();
@@ -91,6 +93,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   delete window.turnstile;
 });
 
@@ -350,5 +353,32 @@ describe('back from Square', () => {
     await screen.findByRole('heading', { name: 'Memberships' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.joinStatus).not.toHaveBeenCalled();
+  });
+});
+
+// 33f-i: the first renewal's day, the way the business's country writes it, as the rest of its website does.
+describe('the day of the next payment', () => {
+  it.each([
+    ['US', 'from February 1, 2027,'],
+    ['GB', 'from 1 February 2027,'],
+  ])('is written as people do in %s', async (country, day) => {
+    api.getPage.mockResolvedValue({ data: { page: { ...PAGE, country } } });
+    const box = await openGold();
+    expect(box.textContent).toContain(day);
+  });
+  // And the days a part month's first payment is for, under Due today.
+  it.each([
+    ['US', 'For January 18, 2027 to January 31, 2027.'],
+    ['GB', 'For 18 January 2027 to 31 January 2027.'],
+  ])('so are the days the first payment covers, in %s', async (country, words) => {
+    api.getPage.mockResolvedValue({ data: { page: { ...PAGE, country } } });
+    api.joinQuote.mockImplementation((_slug, body) => {
+      const line = lineFor(body.name);
+      return Promise.resolve({ data: { ...quoted(body.name).data, line: { ...line, firstPayment: { ...line.firstPayment, part: true, covers: { from: '2027-01-18', to: '2027-01-31' } } } } });
+    });
+    draw();
+    await screen.findByRole('heading', { name: 'Memberships' });
+    fireEvent.click(within(line('Gold Monthly')).getByRole('button', { name: 'Join' }));
+    expect(await within(line('Gold Monthly')).findByText(words, { exact: false })).toBeTruthy();
   });
 });

@@ -59,14 +59,15 @@ describe("real videos", () => {
   });
 });
 
-it("the words for a rep the camera could not see are the arms' own for a movement that reads the arms and the trunk alone", () => {
+it("the words for a rep the camera could not see are the arms' own for a movement that must read the arms and the trunk alone", () => {
   const unseen = new Map(readFiles().movements.map(({ name, file }) => [name, "rules" in file ? [...new Set(file.rules.flatMap((r) => r.unseen ?? []))] : "unseen" in file ? [file.unseen] : []]));
   const upper = [...unseen].filter(([, w]) => w.includes("Keep your upper body in view.")).map(([name]) => name);
-  expect(upper.sort()).toEqual(["bench-press", "chest-fly", "curl", "triceps-extension"]);
+  expect(upper.sort()).toEqual(["bench-press", "bent-over-row", "chest-fly", "curl", "machine-fly", "machine-press", "seated-row", "triceps-extension"]);
   for (const name of upper) {
     expect(unseen.get(name)).toEqual(["Keep your upper body in view."]);
     const m = readMovement(name);
-    const reads = [...m.ready, ...m.rules].flatMap((r) => ("measures" in r.read ? r.read.measures : [])).concat(m.drive.measure);
+    // The machine press reads the thighs, sat down, only where the camera sees them (54n-iii): never a part it needs.
+    const reads = [...m.ready, ...m.rules].filter((r) => r.seen !== "when-seen").flatMap((r) => ("measures" in r.read ? r.read.measures : [])).concat(m.drive.measure);
     expect(reads.filter((r) => /knee|shin|thigh|ankle|heel|foot|feet/.test(r))).toEqual([]);
   }
   expect(ruleWords(readFiles())).toContain("Keep your whole body in view.");

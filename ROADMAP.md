@@ -102,7 +102,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 - **Two web folders on Kd's own laptop, from 2026-10-16** (Kd, `rulings/2026-10-16-borrowed-laptop-back.md`). The borrowed laptop went back that day, for good; the three lines above are finished here, each area whole in one folder, the new look still last. **Web folder 1** (database `aihg_web1`), after its own 5e-ii: 18n (built, PR #298; Kd's click-through and the review left) → 5f → 5f-ii → 5f-iii → 18q → 18h-i → 18h-ii → 18i → 18j → 18d-i → 5f-iv → 18d-ii → 18d-iii → 18d-iv → 18k → 18l (Kd's Square sign-up worked 2026-10-19) → *the two extra passes over money* → Stage 4 item 15 → **the second look (item 22, Kd 2026-10-18): V1 → V2a → V2b → V3a → V3b → V4a → V4b → V5 → V6**. **Web folder 2** (`D:\Projects\ai-home-gym-web2`, database `aihg_web2`), after its own 20g: ~~2d~~ (merged, PR #297) → ~~2d-ii~~ (merged, PR #301) → ~~2c~~ (merged, PR #302) → ~~2e-i~~ (merged, PR #305) → ~~2e-ii~~ (merged, PR #308) → ~~*the two extra passes over the free trial*~~ (2h, merged, PR #310) → 4b-ii → 4b-iii → *the two extra passes over 4b* → 19b-iii (once Kd's Cloudflare Stream account exists) → **the second look: V7 → V8 → V9a → V9b → V10 → V11**, each once V1 has merged → Stage 4 items 1 and 4.
 - **The money plan of 2026-10-22** (Kd: *"yes to whole roadmap with split"*; `rulings/2026-10-21-money-plan.md`, spec Part 3 §14.8; first launch India, the US and Canada). **Web folder 1** next: 18d-vi → 18r → 18d-iii → 18d-iii-c → 18d-iii-b → 18d-iv → 18k → 18l (these two once web folder 2 has merged 18u and 18v) → *the two extra passes over money* → Stage 4 item 15 → V1 to V6. **Web folder 2** next: Stage 4 item 16 (S1) → item 17 (S2) → 18t → 18x → 18y → 18z → 17i → 17i-ii → 18u-i → 18u-ii-a → 18u-ii-b → Stage 4 item 18 (live updates; Kd, 2026-10-24) → 18u-iii → 18u-iv → 18v → 18w → 18f, then V7 to V11 and Stage 4 items 1 and 4 as before, with item 19 (the real site under heavy load) straight after item 1.
 - **One web folder on a second laptop, from 2026-10-26** (Kd, `rulings/2026-10-26-one-web-folder.md`): web folders 1 and 2 take no more jobs; what is left of both their lists above is built in ONE folder on a second laptop (12 GB, a Pentium of 2015, a hard disk), one job at a time, each list's own order kept and nothing dropped: 18d-iii-b-ii-b-ii-b → 18d-iii-b-ii-c → 18d-iii-b-iii (a planning job; Kd, 2026-10-29) → 18d-iii-b-v (Square Point of Sale taken out; Kd, 2026-10-30) → 18d-iv → 18d-vi-c → 18d-vii (it waits for Stage 5 item 20's saving their card) → 18u-iii → 18u-iv → 18v (18b-iv straight after 18v-ii-a; Kd, 2026-11-04) → 18b-v → 24a (moved up after 18b-v-b; Kd, 2026-11-05: feature folder 2's 31g waits for it) → 18w → 18k (5e-iii straight after 18k-iii-b; Kd, 2026-11-07) → 18l → 18f (once Razorpay accepts Kd's sign-up; passed over until then) → *the two extra passes over money* → V0-a → V0-b → V0-c → V1 → V2a → V2b → V3a → V3b → V4a → V4b → V5 → V6 → V7 → V8 → V9a → V9b → V10 → V11 → Stage 4 item 15 (after the second look; Kd, 2026-11-15) → ~~Stage 4 item 1~~ (moved to feature folder 1's 21a, Kd 2026-11-07) → item 19 → 18d-v → item 4 → 5b-vi (it waits for photo storage, and had fallen off both lists) → 24b → 24c (Kd, 2026-11-03; 24b and 24c wait for their phone items). A job line below that says "Web folder 1" or "Web folder 2" is this folder's. **Next, after the job it has open: Stage 2 item 14a, the admin page's base (Kd, 2026-11-07), in two (14a-i, then 14a-ii; Kd, 2026-11-08), before Stage 5's closed test (21d).** **NEXT in the web folder (Kd, 2026-12-08, `rulings/2026-12-08-q-join-page-and-card.md`: item 29 first, then item 28): Q1 → Q2 → Q3 → Q9 (Q9-a, then Q9-b) → Q10 → Q11 (with Q12) (Kd, 2026-12-09, `rulings/2026-12-09-q3.md`) → Q4 (with Q5; it waits for the website's final address; the jobs after it go ahead until then) → Q6 → Q7 (with M11) → Q8 (after 18f); then 28a → 28b (with 28c). Five places joined on 2026-12-11, nothing dropped (Kd, `rulings/2026-12-11-web-jobs-joined.md`). "Build the next thing" there takes the first of these not ticked whose needs are met.**
-- **Two web folders on the second laptop, from 2026-12-12** (Kd, `rulings/2026-12-12-two-web-folders.md`): the web folder (`C:\Projects\ai-home-gym`) keeps the website and payments, Q4 (with Q5) → Q6 → Q7 (with M11) → Q8 (after 18f), Q13-a to Q13-d when Kd names them, then the rest of the line above; THE SECOND WEB FOLDER (`C:\Projects\ai-home-gym-2`, its own database, Redis number and addresses) builds messages, invitations and plans, 28a → 28b (with 28c) → 14e-ii → 24b, item 28 now beside item 29, not after it. Heavy steps take turns between the two (`C:\Projects\tools\turn.ps1`), the folder that merges second mends a clash, and a job line below that says "Web folder 1" or "Web folder 2" is the web folder's, never the second web folder's. **Since 2026-12-25** (Kd, `rulings/2026-12-25-web-jobs-plan.md`): the web folder takes item 30 (30a → 30b → 30d) next after the job it has open; the second web folder takes item 31 (31a → 31b → 31c) next after the job it has open, then item 32 (32a → 32b → 32c → 32d).
+- **Two web folders on the second laptop, from 2026-12-12** (Kd, `rulings/2026-12-12-two-web-folders.md`): the web folder (`C:\Projects\ai-home-gym`) keeps the website and payments, Q4 (with Q5) → Q6 → Q7 (with M11) → Q8 (after 18f), Q13-a to Q13-d when Kd names them, then the rest of the line above; THE SECOND WEB FOLDER (`C:\Projects\ai-home-gym-2`, its own database, Redis number and addresses) builds messages, invitations and plans, 28a → 28b (with 28c) → 14e-ii → 24b, item 28 now beside item 29, not after it. Heavy steps take turns between the two (`C:\Projects\tools\turn.ps1`), the folder that merges second mends a clash, and a job line below that says "Web folder 1" or "Web folder 2" is the web folder's, never the second web folder's. **Since 2026-12-25** (Kd, `rulings/2026-12-25-web-jobs-plan.md`): the web folder takes item 30 (30a → 30b → 30d) next after the job it has open; the second web folder takes item 31 (31a → 31b → 31c) next after the job it has open, then item 32 (32a → 32b → 32c → 32d). **Since 2026-12-27** (Kd, `rulings/2026-12-27-screen-sweep.md`): the web folder takes item 33 next, all of it (33a → 33h), then 17j, then 30d and the rest of its list as it stood.
 - **Four folders on Kd's own laptop (Kd, RULINGS 2026-10-12).** While the borrowed laptop builds the web, Kd's own laptop builds the phone app and the exercises, three folders running at a time since 2026-10-26 (`rulings/2026-10-26-three-phone-folders.md`; two before): **feature folders 1 and 2** (`D:\Projects\ai-home-gym`, `D:\Projects\ai-home-gym-b`) and **exercise folders 1 and 2** (`D:\Projects\ai-home-gym-ex1`, `D:\Projects\ai-home-gym-ex2`). Their four lists are in Stage 5, and no member screen is built for the browser there. Since the borrowed laptop went back (2026-10-16), the web was built beside them in web folders 1 and 2, and since 2026-10-26 on a second laptop (the lines above).
 - **Rules between the folders:** records (RULINGS, this file, HANDOFF) are written on the job's own branch, each job touching only its own lines; jobs merge ONE at a time, and the one that merges second first takes `master` in, re-runs its checks, and — if both added a migration — renames its own to the next free number and re-stamps its journal entry, because Drizzle applies migrations in the journal's time order and would skip an older-stamped one on a database that has already moved past it. **Since 2026-10-13** (the ruling of that day, `rulings/`): a job writes its rulings and its handoff in files of its own (`rulings/`, `handoff/`), and what a job does when another folder merges first is CLAUDE.md §2.7.
 - **The chat's estimates, agreed as the working plan, never a promise:** a gym's first day on the web (Folder A through 16c) about 29–30 September · the whole gym side about 8–10 October · the phone app's first version with testers about 20–24 October · in the stores late October to early November.
@@ -205,12 +205,16 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 11. [ ] ~~Photo sharing to the gym (one-week life, reactions only, report-and-remove)~~ (**item 19b since 2026-09-22**), the photo/stats editor.
 12. [ ] ~~Reports section~~ (**item 21 since 2026-09-22**); billing section buttons; the seat cap re-counted (**by 4c's rule since 2026-09-21**); the two sweeps run in production configuration.
 13. ~~The invite card~~ — **moved to Stage 5 item 7** the same day it was planned (Kd, 2026-09-13); the emailed invitation (items 3 and 5) is the main path instead.
-14. **Kd's admin panel** (split 2026-11-07, Kd: its base before Google's closed test, Stage 5 item 21d; `rulings/2026-11-07-21-closed-test-early.md` keeps the line as first written).
+14. **Kd's admin panel** (split 2026-11-07, Kd: its base before Google's closed test, Stage 5 item 21d; `rulings/2026-11-07-21-closed-test-early.md` keeps the line as first written). **More control, planned 2026-12-29** (Kd, `rulings/2026-12-29-14-admin-control-plan.md`; `handoff/2026-12-29-14-admin-control-plan.md` before any plan): 14c to 14f, and 14b, are built in feature folder 2 (Kd: *"it will be built here"*), in the order 14c → 14d → 14e → 14b → 14f, before the stores' release and before a business is given the console. The web folders take no job on the admin page. Left: the next migration written once the online server runs 0303 or later drops the empty `usage_limits` (`handoff/2026-12-29-14d.md`).
     - 14a. **The admin page's base** (split 2026-11-08 in two; Kd: no tester plan, he sets each person's own numbers; `rulings/2026-11-08-14a-i.md` keeps the line as first written).
       - 14a-i. [x] **The people and their numbers, at their own door** — merged 2026-11-08 (PR #501).
       - 14a-ii. [x] **Each person's days** — merged 2026-11-08 (PR #504); the two extra passes over all of 14a done, merged 2026-11-08 (PR #506).
       - 14a-iii. [x] **What each person used on a day** — merged 2026-11-17 (PR #575).
-    - 14b. [ ] **The "have a look" warnings** (Stage 3 item 2e-ii), newest first, and Kd clears one (Kd, 2026-10-17); read in the worker or from a cache, never inside a request (about 150 ms of the server's own time a read at 20,000 gyms; 2h, security L5). Last, as before.
+    - 14b. [x] **Close a business and open it again, and the "have a look" warnings** — merged 2026-12-30 (PR #950).
+    - 14c. [x] **How each person has the app; KWAZO Pro is only bought** — merged 2026-12-29 (PR #937).
+    - 14d. [x] **Businesses and their plans, and free trial codes** — merged 2026-12-29 (PR #944).
+    - 14e. [x] **Block a person** — merged 2026-12-30 (PR #948).
+    - 14f. [x] **The two extra passes over 14c, 14d, 14e and 14b** — merged 2026-12-30 (PR #953).
 15. [ ] **Gym management features** (Kd, RULINGS 2026-09-19: *"it will be a management app but the management feature we will built later"*). What a gym runs its members with: plans, fees, start, renewal and expiry dates, payments and who has paid, reminders. The member list (items 3 and 5) is its first piece and already serves a gym with no other software; this line adds the rest. Not planned yet: a Fable planning chat first, which also settles with Kd where it sits in the order and how it meets Stage 3 item 3 (the gym marks a member paid) and Stage 2 items 8 and 9 (classes; the gym's own prices). The upload then learns those columns (spec Part 3 §9.11). **2026-09-21: the upload learns them NOW** — the file's membership type, dates and payment-status word are kept by 3a-v (Part 2 of the re-plan, spec §11); what is left of this line — plans as things a gym sells, taking payments, reminders — is planned in Parts 4, 5 and 7.
 
 16. **Check-in at the front desk** (RULINGS 2026-09-21, Part 3 of the re-plan; spec Part 3 §12). After 3a-v-b — a visit hangs on the durable member record. Every card Opus xhigh; the two extra passes run once over 16a–16c before any gym uses it.
@@ -260,6 +264,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 17h. [x] **The two extra passes' fixes** over what a gym sells — merged 2026-10-10 (PR #212).
    - 17i. [x] **Stop new bookings while a payment is overdue** — merged 2026-10-23 (PR #343).
    - 17i-ii. [x] **The Members list says Overdue** — merged 2026-10-23 (PR #346).
+   - 17j. [ ] **Staff book a member into a class** (Kd, 2026-12-27, `rulings/2026-12-27-screen-sweep.md`): "Book a member" on a class session, as personal training has, for somebody who phones or is at the desk. Not planned yet. The web folder, after item 33.
 18. **Money between a member and their gym** (RULINGS 2026-09-22, Part 5 of the re-plan; spec Part 3 §14) — it takes in Stage 3 item 3 and what is left of item 9. The app never holds the money and takes no part of it. Every card Opus xhigh.
    - 18a. **The notebook** (§14.2), split 2026-10-10 in two (too big for one terminal; the line as first written is in `archive/records/ROADMAP-stories.md`):
      - 18a-i. [x] **Bills and payments on a person's page** — merged 2026-10-10 (PR #215).
@@ -611,6 +616,19 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 32b. [ ] **Staff pay: the rates and the sum**: a monthly salary, an hourly rate, a rate a class, a person who came and a personal training session; the Pay page for a period, each line opening what is behind it. After 32a-ii. Risky; Opus xhigh.
    - 32c. [ ] **Staff pay: adjustments, paid, the statement and the download**: Bonus, Advance and Deduction, Mark as paid locks the period, a pay statement to print, each person reads their own. After 32b. Risky; Opus xhigh.
    - 32d. [ ] **The two extra passes over 32a to 32c**, once, before a business uses it.
+33. **The console, easier for a person** (Kd, 2026-12-27, `rulings/2026-12-27-screen-sweep.md`; each job's plan in `docs/design/console-sweep/plan.md`, the findings and the approved picture beside it). No feature, button, field or permission is removed or made to work differently. The web folder, next, in this order; the second web folder's 32a-i (pull request #920) merges after them (Kd, the same day).
+   - 33a. [x] **Sell: the payment method above Take payment, named on the button** — merged 2026-12-28 (PR #926).
+   - 33b. [x] **The new look, and the Light · Dark · Auto switch** — merged 2026-12-28 (PR #930).
+   - 33c-i. [x] **Every page but the money forms uses the new controls** — merged 2026-12-28 (PR #933).
+   - 33c-ii. [x] **The money forms use the new controls** — merged 2026-12-29 (PR #935).
+   - 33d-i. [x] **Pages that fit the window: the menu, the notices and the top of every page** — merged 2026-12-29 (PR #941).
+   - 33d-ii. [x] **Pages that fit the window: the lists and the calendar** — merged 2026-12-30 (PR #947).
+   - 33e. [x] **A person's page** — merged 2026-12-30 (PR #951).
+   - 33e-ii. [x] **A person's bills as a year of months** — merged 2026-12-30 (PR #954).
+   - 33f-i. [x] **The words, and one way to write days and times** — merged 2026-12-31 (PR #959).
+   - 33f-ii. [x] **The missing next steps** — merged 2027-01-01 (PR #961).
+   - 33g. [x] **Getting in and out** — merged 2027-01-01 (PR #968).
+   - 33h. [ ] **"Other fitness business" at sign-up**, the sixth kind, with a migration. Ordinary; Opus high.
 
 ## Stage 3 — Money
 
@@ -700,7 +718,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 19. [ ] **The real site under heavy load, before launch** (Kd, 2026-10-24): the live server tested with thousands of pretend staff and members at once, at launch size, then 10 and 100 times it; more than one api server; alarms when answers slow down. After item 1. Meal photos too (Kd, 2026-10-30): a waiting line so a rush waits seconds instead of being refused, and OpenAI's top level ($500 of credit, 30,000 requests a minute).
 20. [ ] **Cheaper scan models tried on Kd's eight plates** (2026-10-30): today's price list has vision models below Luna, none tested. Foods found, calories and cost side by side, for cents; the choice is Kd's.
 21. [ ] **A lost database connection must not end the api** (item 33's data pass, 2026-11-01): `postgres` 3.4.9 threw uncaught when a connection ended during a transaction, and every gym stops with it. Read upstream's fix, then a test that ends one.
-22. [ ] **A daily ceiling on what the scanner spends** (before publishing, not the closed test: Kd 2026-11-09, each tester's own scan limit on the admin page caps the test) (item 33's security pass, 2026-11-01): past Kd's amount scanning turns off and Sentry is told; refuse a photo over about 2,000 px.
+22. [ ] **A daily ceiling on what the scanner spends** (before publishing, not the closed test: Kd 2026-11-09; each tester's own plan caps the test since 14c) (item 33's security pass, 2026-11-01): past Kd's amount scanning turns off and Sentry is told; refuse a photo over about 2,000 px. Its switch, the day's spend and Kd's amount are shown on the admin page (Kd, 2026-12-29, `rulings/2026-12-29-14-admin-control-plan.md`).
 23. [ ] **Every other route's body, read before sign-in** (item 33's security pass, 2026-11-01): the photo routes settle who is asking first; the others read up to Fastify's limit first. Measure at full size. And a lost reply to a photo scan costs a use (its data pass, L11): plan it.
 24. [x] **The old password sign-in closed on the server** — merged 2026-12-05 (PR #742).
 25. [x] **Shared computer and Switch person** — merged 2026-12-05 (PR #745).
@@ -719,7 +737,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 **Feature folder 1 — `D:\Projects\ai-home-gym`: getting into the app, and the member's gym.**
 
 10. [x] **The empty app, on Kd's phone** — merged 2026-10-13 (PR #237; ticked with 11b, on Kd's look at the phone).
-    - 10a. [ ] **The website styles' speed test** (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`, `rulings/2026-12-24-q13c.md`, `rulings/2026-12-25-q13d.md`): the ten website styles that move, measured on this laptop and Kd's Android phone; the steps are at the end of `handoff/2026-12-23-q13b.md`. Before the live server is next updated. Risk: none to a person; Opus high.
+    - 10a. [ ] **The website styles' speed test** (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`, `rulings/2026-12-24-q13c.md`, `rulings/2026-12-25-q13d.md`): the ten website styles that move, measured on this laptop and Kd's Android phone; the steps are at the end of `handoff/2026-12-23-q13b.md`. Before the live server is next updated (the update of 2026-12-27 went without it: Kd, `rulings/2026-12-27-41k-iv.md`). Risk: none to a person; Opus high.
 11. **The look, and five tabs**: Dashboard · Workout · Food · Gym · Me (the first was "Today" until Kd's word on 2026-10-13; split 2026-10-13: the pictures first, as the console's were). The look is the MEMBER WEB's own, fitted to a phone, dark only (`rulings/2026-10-13-stage5-11a-phone-look-pictures.md`).
     - 11a. [x] **The look as pictures** — merged 2026-10-13 (PR #246).
     - 11b. [x] **The look in the app** — merged 2026-10-13 (PR #250).
@@ -817,7 +835,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21c. **The store version and Play Console** (split 2026-11-15 in two, the store's app first; `handoff/2026-11-15-21c-i.md` keeps the line as first written).
       - 21c-i. [x] **The store version on Kd's phone** · merged 2026-11-15 · PR #557
       - 21c-ii. [x] **KWAZO on Google Play's closed test** · merged 2026-11-16 · PR #560
-    - 21d. [ ] **Google's closed test**, 14 days, at least 12 testers: starts once 21a to 21c, 21f, 12e, 14d, 31h and Stage 2's 14a-i and 14a-ii are done (Kd raises his testers' meal scans on the admin page), never waiting for workouts or exercises, which arrive by update. Production access is applied for the day after, while at least 12 testers are still in; publishing waits for the finished app.
+    - 21d. [ ] **Google's closed test**, 14 days, at least 12 testers: starts once 21a to 21c, 21f, 12e, 14d, 31h and Stage 2's 14a-i and 14a-ii are done (testers have what their plan gives; one who tests KWAZO Pro buys it as a store's test purchase: Kd, 2026-12-29, `rulings/2026-12-29-14c.md`), never waiting for workouts or exercises, which arrive by update. Production access is applied for the day after, while at least 12 testers are still in; publishing waits for the finished app.
     - 21e. **Paying in the app and production** (planned 2026-12-05 on Kd's prices, $7.99 a month and $69.99 a year, and his free plan, `rulings/2026-12-05-21e-plan.md`; split in six, buying first; `handoff/2026-12-05-21e-plan.md` keeps the line as first written and the plan).
       - 21e-i. [x] **A purchase on Google Play reaches the server** · merged 2026-12-13 · PR #794
       - 21e-ii. [x] **The plan page and Buy on the phone** · merged 2026-12-13 · PR #817
@@ -826,7 +844,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 21e-iv-a. [x] **7 days of history** · merged 2026-12-14 · PR #825
         - 21e-iv-b. [x] **2 saved workouts of 5 exercises, and the camera on the starter exercises** · merged 2026-12-15 · PR #829
       - 21e-v. [x] **The two extra passes over paying in the app** · merged 2026-12-25 · PR #901
-      - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this.
+      - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this. **Built in feature folder 2** with managed publishing on and a PDF and videos for Google's reviewer (Kd, 2027-01-01, `rulings/2027-01-01-release-for-apple.md`).
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
     - 21h. **Google Play's three notes for the next version** (Kd, 2026-12-05, `rulings/2026-12-05-release-487003.md`); none stops production; 21h-i before 21e-vi.
@@ -835,7 +853,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21h-iii. **KWAZO on every device and shape** (Kd, 2026-12-19: *"it should work in all devices and shapes"*, `rulings/2026-12-19-21h-iii-a.md`; split in three, the line as first written in `handoff/2026-12-19-21h-iii-a.md`): phones upright; tablets, opened folding phones and the iPad turn.
         - 21h-iii-a. [x] **The look on big screens, and the main pages sideways** · merged 2026-12-20 · PR #862
         - 21h-iii-b. [ ] **Every other page sideways**: Food's, the Gym's, the Library's, Progress, Achievements, sharing, KWAZO Pro and Running's pages, walked the same way and put right.
-        - 21h-iii-c. [ ] **KWAZO on iPad**: an iPad app too, turning at any window size, the iPhone upright; the iPad on the iPhone walk's list and its App Store pictures; before anything goes to Apple (41m).
+        - 21h-iii-c. [ ] **KWAZO on iPad**: an iPad app too, turning at any window size, the iPhone upright; the iPad on the iPhone walk's list and its App Store pictures. **After the App Store launch, in an update** (Kd, 2026-12-31, `rulings/2026-12-31-app-store-first.md`).
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store (now 150 for $1.99, ₹99 in India, for a member of any paying business: 21l). After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [x] **A pack bought on Google Play reaches the server** · merged 2026-12-15 · PR #831
       - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833
@@ -843,8 +861,16 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
     - 21k. [x] **A declined card's third try is never lost** · merged 2026-12-19 · PR #860
     - 21l. [x] **India's own price for KWAZO Pro, and 150 extra photo scans for $1.99 (₹99 in India) in every country** · merged 2026-12-26 · PR #906
+    - 21m. [x] **The KWAZO sun: a new logo in the wizard's place, on the icon, the opening screen, notifications, the stores and the website's tab** · merged 2026-12-27 · PR #917
+    - 21n. **KWAZO made fast and light** (Kd, 2026-12-27, `rulings/2026-12-27-21n-plan.md`; what was measured and the plan of each job in `handoff/2026-12-27-21n-plan.md`): feature folder 1's, three jobs; nothing removed from any feature, no new package, no cost. **All three wait until KWAZO is out in the Play Store and the App Store** (Kd, 2026-12-30, `rulings/2026-12-30-21n-after-release.md`).
+      - 21n-i. [ ] **A fast start and a lighter download**: the phone measured first, on a sheet every later job runs again; a page's code loaded when it is first used, the payment library's website code and the 14 unused font files out of the app, a size check at every store build, a check on GitHub that they stay out, a limit on the opening time; each change kept only if the sheet shows it saves. After the release; read `handoff/2026-12-30-21n-after-release.md` too.
+      - 21n-ii. [ ] **Pages show at once**: a page's last answer kept on the phone for its own person, shown at once and read again behind, and not asked again within a short time; only the person's own numbers on the phone's files, nothing of another person's or a business's; all of it gone at sign-out.
+      - 21n-iii. [ ] **Smooth screens and a limit on storage**: the three slowest screens of 21n-i's sheet put right and measured again; the map's, the pictures' and the web view's own stores at set sizes, so the whole app stays under 200 MB on a member's phone.
+    - 21o. [x] **Four faults Kd named, as one job** — merged 2026-12-29 (PR #943).
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
+
+**Also this folder's since 2026-12-29 (Kd, `rulings/2026-12-29-14-admin-control-plan.md`): Stage 2's admin jobs 14c, 14d, 14e, 14b and 14f, in that order, before the stores' release.**
 
 30. **Goals, server side** (Stage 1's 5a; split 2026-10-12). It needs no phone, so it is this folder's first job.
     - 30a. [x] **Keep, change, remove and measure a goal** — merged 2026-10-13 (PR #233).
@@ -970,7 +996,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 37w. [x] **The gym’s run plan on the phone** · merged 2026-12-02 · PR #709
 38. **The global board, with Follow and a stranger's profile**: after launch, once the app has users; kept, not shown (Kd, 2026-12-04, `rulings/2026-12-04-global-board-later.md`; its whole line is in `handoff/2026-12-04-global-board-later.md`).
     - 38a. [x] **The global board hidden on the phone** · merged 2026-12-04 · PR #741
-    - 38b. [ ] **A person's profile with their stats, for a member with no gym too** (Kd, 2026-12-04): planned when it is reached.
+    - 38b. [x] **A person's profile with their training and badges** · merged 2026-12-27 · PR #919
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version (item 41f). Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
     - Split in 40a's plan, which Kd approved on 2026-12-03 (`rulings/2026-12-03-40a.md`): Health Connect first (*"for health connect as of now"*), one kind of thing a job; Garmin's and Polar's own connections and the file upload after.
       - 40a. [x] **Runs from a watch through Health Connect** — merged 2026-12-03 (PR #722).
@@ -1001,6 +1027,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 44c. [x] **Classes, Events, Inbox, Personal training, Leaderboard and Challenges** · merged 2026-12-24 · PR #886
     - 44d. [x] **Updates and a person's page, with a person's own photo** · merged 2026-12-24 · PR #889
     - 44e. [x] **A member's photo is checked before anybody sees it** · merged 2026-12-25 · PR #894
+45. **The rewards, redone** (Kd, 2026-12-23 and 2026-12-29, `rulings/2026-12-29-no-card-until-pro.md`): badges in up to four stages, a streak counted in weeks, new points. The rules he passed on paper and the pictures are feature folder 2's `reviews/2026-12-23-rewards/`, not in git (`rules.md` first). Feature folder 1, after 63h; `handoff/2026-12-29-no-card-until-pro.md` says what is passed and what is not.
+    - 45a. [x] **The rewards' new rules on the server** — merged 2026-12-30 (PR #952).
+    - 45b. [x] **The badges' shelves, a badge's page, the new medals, and the Dashboard's and Results' words** — merged 2026-12-30 (PR #956).
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
 41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes over paying once, after 41l-i, over both phones (21e-v; Kd, 2026-12-16, `rulings/2026-12-16-41l.md`). Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`; since 2026-12-15, `rulings/2026-12-15-41b-iii.md`): feature folder 1 41i, feature folder 2 every other. Thirteen jobs:
     - 41a. [x] **The iPhone app builds and opens** — merged 2026-12-09 (PR #776).
@@ -1023,11 +1052,16 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41k. **Sign in with Apple and with Google on iPhone**, in three (41k-i's plan, 2026-12-16; the passes, Kd, 2026-12-17):
       - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
       - 41k-iii. [x] **The two extra passes over sign-in and notifications on iPhone** — merged 2026-12-26 (PR #911).
-      - 41k-ii. [ ] **The online server updated, the full walk on all four iPhones green, and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, the walk (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), then friends with iPhones, Apple reviewing the test once (41i's). Ordinary.
+      - 41k-ii. [x] **The iPhone walk put right, and green on all four iPhones** — merged 2026-12-27 (PR #922).
+      - 41k-iv. [x] **The online server updated, Android's store version 519078 and the iPhone's build 12 at TestFlight** — merged 2026-12-27 (PR #923).
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
       - 41l-ii. [x] **Online classes and Apple's rule** — merged 2026-12-17 (PR #844).
-    - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. It waits for 44e (Apple's rule 1.2 asks for a filter before posting; Kd, 2026-12-24). Ordinary.
+    - 41n. [x] **Asked before a photo goes to OpenAI, and online classes kept out of the iPhone app in every country** — merged 2026-12-31 (PR #960).
+    - 41o. [x] **Selling through the App Store set up, and KWAZO Pro's own price in 17 countries** — merged 2026-12-31 (PR #963).
+    - 41p. [x] **One iPhone's walk, a look on an iPad, the App Store pictures, and the video and document for Apple's reviewer** — merged 2026-12-31 (PR #964).
+    - 41q. [x] **Apple's reviewers' three sign-ins** — merged 2027-01-01 (PR #965).
+    - 41m. [x] **The App Store page and Apple's review** — sent to Apple 2027-01-01 (PR #966).
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.
 
@@ -1091,6 +1125,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53n. [x] **How to do the exercise, after three movements in a row that are not it** — merged 2026-12-22 (PR #878).
     - 53o. [x] **Begun straight away: asked to hold still, and the big headings' letters** — merged 2026-12-23 (PR #879).
     - 53p. [x] **The camera screen's new look, while it tracks a set** — merged 2026-12-23 (PR #883).
+    - 53q. **The camera follows the phone, upright or on its side** (Kd, 2026-12-29, `rulings/2026-12-29-phone-on-its-side-plan.md`), two jobs, the screen first:
+        - 53q-i. [x] **The camera screen turns with the phone** — merged 2026-12-30 (PR #949).
+        - 53q-ii. [x] **Whichever way the phone stands, a workout works** — merged 2026-12-30 (PR #957).
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [x] **The squat jack** — merged 2026-12-02 (PR #715).
@@ -1104,6 +1141,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54v. [x] **The proof keeps what it has read** — merged 2026-12-04 (PR #736).
     - 54h. [x] **The calf raises** (Smith machine, plain and dumbbell) — merged 2026-12-04 (PR #739).
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
+    - **Since 2026-12-28 a job here is a camera job** (Kd; `rulings/2026-12-28-camera-and-page-jobs.md`; spec Part 2 §12.4): the camera's work, the phone's own reading, the voice, the form score and a short look that each new camera screen opens; no Library page, picture or clip. Its exercises wait, named in `apps/mobile/test/waitingForPage.ts`, for a page job (65). 54t-iii and 54n-iii, open that day, finish with their own pages.
     - **Since 2026-12-10, in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`; spec Part 2 §12.8 "Two folders"): exercise folder 1 builds 54l-ii, 54s-i, 54s-ii, 54t-i, 54t-ii, 54t-iii and 54u, in that order; exercise folder 2 builds 54m-i, 54m-ii, 54n-i, 54n-ii, 54n-iii, 54o-i, 54o-ii, 54p, 54q-i, 54q-ii and 54r, in that order. Folder 1, done first, takes folder 2's from the bottom (54r, 54q-ii, 54q-i). The folder that merges second mends a clash, and a mend made after the review goes back to that reviewer.
     - 54k. **On movements the camera already counts:**
         - 54k-i. [x] **Squats with a weight** — merged 2026-12-08 (PR #768).
@@ -1121,9 +1159,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
         - 54n-i. [x] **Bench presses** — merged 2026-12-13 (PR #808).
         - 54n-ii. [x] **The dumbbell chest flies** (2: decline, incline) — merged 2026-12-22 (PR #875).
-        - 54n-iii. [ ] **The machine chest fly and the machine chest press** (2; `rulings/2026-12-22-54n-ii.md`), and a spoken line for where the decline fly's phone goes.
+        - 54n-iii. [x] **The machine chest fly and the machine chest press** (2) — merged 2026-12-28 (PR #927).
     - 54o. **Pulling** (exercise folder 2)**:**
-        - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
+        - 54o-i. [x] **Rows** (4) — merged 2026-12-29 (PR #932).
         - 54o-ii. [ ] **Pulls from above** (4): lat pulldown, reverse-grip, straight-arm, cable face pull.
     - 54p. [ ] **Straight arms** (4; exercise folder 2): the weight-plate halo (54e until 2026-12-03) and the kettlebell halo, the PVC pass-through, the chest-supported reverse fly.
     - 54q. **On the bars and the captain's chair** (exercise folder 2)**:**
@@ -1137,8 +1175,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54t. **The fast lifts:**
         - 54t-i. [x] **Kettlebell swings and the kettlebell snatch** — merged 2026-12-21 (PR #869).
         - 54t-ii. [x] **Cleans** — merged 2026-12-22 (PR #873).
-        - 54t-iii. [ ] **Snatches** (4): power, squat, dumbbell squat, snatch balance.
-    - 54u. [ ] **The bar-facing burpee** (1).
+        - 54t-iii. [x] **Snatches** — merged 2026-12-28 (PR #928).
+    - 54u. [x] **The bar-facing burpee** — merged 2026-12-28 (PR #934).
 55. Folded into 54 on 2026-11-16.
 
 **Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60. **Since 2026-12-10 it builds job 54's families 54m to 54r first** (Kd; `rulings/2026-12-10-exercise-split.md`; the list is under item 54, and spec Part 2 §12 is read whole before any plan): its own open jobs, 62c, 63d, 64d and 65, wait until those are done. **Since 2026-12-24 65c, 62d and 65d to 65g come first** (Kd; `rulings/2026-12-24-65c.md`), then 54n-iii and on.
@@ -1163,6 +1201,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
     - 63f. [x] **The Library's bar stays, and an empty workout says what to do** — merged 2026-12-02 (PR #708).
     - 63g. [x] **Sets and reps on an exercise's page, remembered** — merged 2026-12-02 (PR #713).
+    - 63h. [x] **The camera free on 20 exercises, and the Library's most common first** — merged 2026-12-29 (PR #945).
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).
@@ -1182,6 +1221,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
     - 65b. [x] **The Smith machine's four exercises and the plain Calf Raise in the Library** — merged 2026-12-05 (PR #749).
     - **Before 54n-iii and the rest of job 54 in this folder** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`): the 63 finished camera exercises with no page.
+    - **Page jobs, since 2026-12-28** (Kd; `rulings/2026-12-28-camera-and-page-jobs.md`): the page, pictures and clip of the exercises named in `apps/mobile/test/waitingForPage.ts`, with the walk on the phone; as many as Kd says, when he says, in whichever exercise folder he asks, numbered 65l and on as he calls them. It replaces "each camera job adds its own exercises' Library pages" of 2026-12-24.
     - 65c. [x] **Squats, lunges and the step-up in the Library** (13) — merged 2026-12-24 (PR #888).
     - 65d. [x] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups in the Library** (12) — merged 2026-12-24 (PR #893).
     - 65e. [x] **Shoulder presses, the front raise, bench presses and chest flies in the Library** (14) — merged 2026-12-24 (PR #896).
@@ -1195,6 +1235,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
       number proved or refused on the kept videos. After 65i-c; its place among 65h and job 54 is Kd's to say.
     - 65g. [x] **The fast lifts in the Library** (14) — merged 2026-12-25 (PR #902).
+    - 65l. [x] **The rows and the bar-facing burpee in the Library** (5) — merged 2026-12-29 (PR #940).
     - 65h. [ ] **New clips before launch** (Kd, 2026-12-24, `rulings/2026-12-24-65d.md`): the 45-Degree Hip Extension (his back flat), the PVC Snatch-Grip Deadlift (a very wide grip), the Kettlebell Deadlift (from the floor and back to it). Kd makes the three `final` folders; the clip tool does the rest. And a sharper Cable Preacher Curl (65f; his is 640×360).
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**

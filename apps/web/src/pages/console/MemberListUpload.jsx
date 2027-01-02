@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ClipboardPaste,
+  Download,
   Columns3,
   ExternalLink,
   FileSpreadsheet,
@@ -23,6 +24,7 @@ import {
   MEMBER_FILE_MAX_BYTES,
   MEMBER_LIST_EVERYBODY_WORDS,
   MEMBER_LIST_NOT_IN_A_FILE_WORDS,
+  MEMBER_LIST_SAMPLE_CSV,
   MEMBER_LIST_OTHER_SOFTWARE_STEPS,
   MEMBER_LIST_PERMISSION_WORDS,
   MEMBER_LIST_SAVE_XLS_WORDS,
@@ -35,6 +37,7 @@ import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import {
   addedHere,
   FIELDS,
+  COLUMNS_READ_WORDS,
   FIELD_LABELS,
   bytesToBase64,
   columnName,
@@ -72,14 +75,18 @@ import {
   withDateOrder,
 } from './memberListView';
 import { goneWords, gymToday } from './memberListPeople';
+import PickList from '../../components/console/PickList';
 import SentencePlace from '../../components/console/SentencePlace';
+import TickLine from '../../components/console/TickLine';
+import { saveFile } from './saveFile';
 import PlaceLink from '../../components/console/PlaceLink';
 import { afterImportSteps } from './membershipWordsView';
 import { ASK_CARDS_WORDS, billingElsewhereLine } from './paymentsView';
-import { canOpenPlace, membershipBoxTo } from './consolePlaces';
+import { canOpenPlace, membershipStepTo } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
 import MemberListImportLeavers from './MemberListImportLeavers';
 import MemberListMissing from './MemberListMissing';
+import { say, sayReply } from '../../utils/ownWords';
 
 // Importing a member list (ROADMAP 5a; spec Part 3 §9.14): Upload, then Review. The
 // server reads, counts and applies; this box shows what matters and sends staff's
@@ -121,7 +128,7 @@ function Badge({ icon: Icon, tone, size = 32 }) {
   );
 }
 
-/** One of Review's big numbers, with See who under it: "3 new members", "35 already on your
+/** One of Review's big numbers, with View list under it: "3 new members", "35 already on your
  *  list" (Kd, 2026-09-29: "should show beside … 35 members already in your list and if
  *  clicked … can see who these people are"). */
 function BigCount({ n, label, open, onToggle, testId }) {
@@ -130,7 +137,7 @@ function BigCount({ n, label, open, onToggle, testId }) {
       <div className="c-big c-t1">{count(n)}</div>
       <div className="c-s15 c-t2 mt-1">{label}</div>
       <button type="button" onClick={onToggle} className={`${LINK} mt-1`}>
-        {open ? 'Hide' : 'See who'}
+        {open ? 'Hide' : 'View list'}
       </button>
     </div>
   );
@@ -185,7 +192,7 @@ function WarningRows({ warning, gym }) {
   const unlisted = warning.rows - warning.where.length;
   return (
     <div className="flex flex-col gap-2">
-      <p>{memberListWarningWords(warning)}</p>
+      <p>{sayReply(memberListWarningWords(warning))}</p>
       <WarningPlace warning={warning} gym={gym} />
       <ul className="flex flex-col gap-1 c-t1" data-testid="warning-rows">
         {shown.map((w, i) => (
@@ -225,16 +232,16 @@ function NumberMoves({ numbers }) {
   );
 }
 
-function Names({ page, note, onMore, onRetry }) {
+function Names({ page, timeZone, note, onMore, onRetry }) {
   if (page === undefined) return null;
-  const today = gymToday();
+  const today = gymToday(timeZone);
   return (
-    <div className="rounded-xl overflow-hidden border" style={{ background: 'var(--raise)', borderColor: 'var(--raise-line)' }}>
+    <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--raise)' }}>
       {note ? <div className="px-4 pt-3 c-s13 c-t2">{note}</div> : null}
       <ul className="py-1 max-h-[360px] overflow-y-auto">
         {page.people.map((p, i) => {
           // Somebody the file leaves out is shown as the list knows them today.
-          const gone = p.onList === null ? null : goneWords(p, today);
+          const gone = p.onList === null ? null : goneWords(p, today, timeZone);
           const status =
             gone !== null ? null : p.wasStatus !== null && p.status !== null && p.wasStatus !== p.status ? `${p.wasStatus} → ${p.status}` : p.status;
           return (
@@ -288,7 +295,7 @@ function Choice({ on, title, sub, onClick, disabled }) {
       aria-checked={on}
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-xl px-4 py-3 min-h-[44px] text-center border disabled:opacity-50 ${on ? 'c-picked' : ''}`}
+      className={`c-mayoff rounded-xl px-4 py-3 min-h-[44px] text-center border ${on ? 'c-picked' : ''}`}
       style={{ background: on ? undefined : 'var(--card)', borderColor: on ? 'var(--accent)' : 'var(--ctl-line)' }}
     >
       <span className="block c-s15 c-w6 c-t1">{title}</span>
@@ -297,30 +304,22 @@ function Choice({ on, title, sub, onClick, disabled }) {
   );
 }
 
-/** A tick box in the console's look; the real checkbox underneath keeps the label, the
- *  keyboard and screen readers working. */
+/** The console's own tick, by the name the forms that share it use. */
 export function Tick({ checked, onChange, children }) {
   return (
-    <label className="flex items-center gap-3 cursor-pointer min-h-[44px] c-s15 c-w5 c-t1">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only peer" />
-      <span
-        aria-hidden="true"
-        className={`${checked ? 'c-check c-check-on' : 'c-check'} peer-focus-visible:ring-2 peer-focus-visible:ring-[color:var(--accent)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[color:var(--sheet)]`}
-      >
-        {checked ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : null}
-      </span>
-      <span>{children}</span>
-    </label>
+    <TickLine checked={checked} onChange={onChange}>
+      {children}
+    </TickLine>
   );
 }
 
 /** The tiles side by side; four go two by two on a phone. */
 const TILE_COLUMNS = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-4' };
 
-/** How many names show before "and N more · See all". */
+/** How many names show before "and N more · View all". */
 const NAMES_FIRST = 3;
 
-/** "Olivia Bennett, Noah Patel, Leo Walker and 4 more · See all". */
+/** "Olivia Bennett, Noah Patel, Leo Walker and 4 more · View all". */
 function SomeNames({ names, total }) {
   const [all, setAll] = useState(false);
   const shown = all ? names : names.slice(0, NAMES_FIRST);
@@ -333,7 +332,7 @@ function SomeNames({ names, total }) {
         <>
           {' · '}
           <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-link c-s14 c-w6">
-            See all
+            View all
           </button>
         </>
       ) : null}
@@ -484,7 +483,7 @@ function SoftwarePick({ labelId, choice, onChoose }) {
           aria-labelledby={labelId}
           onKeyDown={onKey}
           className="absolute left-0 right-0 top-full mt-1.5 rounded-[14px] p-1.5 z-10 flex flex-col max-h-[320px] overflow-y-auto"
-          style={{ background: 'var(--sheet)', border: '1px solid var(--card-line)', boxShadow: 'var(--pop)' }}
+          style={{ background: 'var(--sheet)', border: '1px solid var(--raise-line)', boxShadow: 'var(--pop)' }}
         >
           {SOFTWARE_CHOICES.map(([value, label]) => (
             <button
@@ -608,7 +607,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
   const [done, setDone] = useState(null);
   // The list's membership names as they stand once the import is in: what is still to
   // do about them is said on the last screen, each with its button.
-  const [after, setAfter] = useState([]);
+  const [after, setAfter] = useState({ words: [], types: [] });
 
   // The page behind stays still, and the box takes the keyboard's focus.
   useEffect(() => {
@@ -774,7 +773,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     setWhy(null);
     setError(null);
     setDone(null);
-    setAfter([]);
+    setAfter({ words: [], types: [] });
     if (clearPaste) setPaste('');
   };
 
@@ -813,8 +812,8 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     // Somebody who may not open a member's page is refused the names, and reads no steps.
     Promise.resolve()
       .then(() => orgService.getMembershipWords(gymId))
-      .then((res) => setAfter(res.data.words))
-      .catch(() => setAfter([]));
+      .then((res) => setAfter({ words: res.data.words, types: res.data.types }))
+      .catch(() => setAfter({ words: [], types: [] }));
   };
 
   /** A refused Import: the numbers it carries go on screen, with its sentence. */
@@ -897,6 +896,13 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
         <p className="c-s14 c-t2 -mt-1" data-testid="file-kinds">
           Works with CSV and Excel (.xlsx) files, or rows pasted from a spreadsheet.
         </p>
+        <div className="flex flex-col items-start gap-2.5 -mt-2" data-testid="columns-read">
+          <p className="c-s14 c-t2 m-0">{say(COLUMNS_READ_WORDS)}</p>
+          <button type="button" onClick={() => saveFile(new Blob([MEMBER_LIST_SAMPLE_CSV], { type: 'text/csv;charset=utf-8' }), 'sample-member-list.csv')} className="c-btn c-btn-s c-btn-sm">
+            <Download aria-hidden="true" className="w-4 h-4" />
+            Download a sample file
+          </button>
+        </div>
         <SoftwareSteps />
         {/* Two ways in, both in plain sight: a quiet second tab went unseen at Kd's
             click-through, so each carries its icon and full-strength words. */}
@@ -1031,6 +1037,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     const toggleHand = () => setOpenGroup((open) => (open === 'hand' ? null : 'hand'));
     const namesFor = (group) => (
       <Names
+        timeZone={gym?.timezone}
         page={pages[group]}
         note={groupNote(preview, group, words)}
         onMore={() => loadPage(preview.uploadId, group, pages[group].cursor)}
@@ -1088,7 +1095,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
             <div className="c-s14 c-t2 mt-1">{count(summary.unchanged)} already on your list</div>
             {summary.unchanged > 0 ? (
               <button type="button" onClick={() => toggleGroup('unchanged')} className={`${LINK} mt-1`}>
-                {openGroup === 'unchanged' ? 'Hide' : 'See who'}
+                {openGroup === 'unchanged' ? 'Hide' : 'View list'}
               </button>
             ) : null}
           </div>
@@ -1137,6 +1144,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
             </div>
             <MemberListMissing
               people={handGroup}
+              timeZone={gym?.timezone}
               ticked={kept}
               onTicked={setKept}
               tickLabel={(name) => `${name} stays on your list`}
@@ -1181,7 +1189,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
             {!marking ? (
               wholeList ? namesFor(missing.group) : null
             ) : markSet !== null ? (
-              <MemberListMissing people={fileGroup} ticked={left} onTicked={setLeft} tickLabel={(name) => `${name} has left`} disabled={busy !== null || readOnly} />
+              <MemberListMissing people={fileGroup} timeZone={gym?.timezone} ticked={left} onTicked={setLeft} tickLabel={(name) => `${name} has left`} disabled={busy !== null || readOnly} />
             ) : missingSet === 'error' ? (
               <div role="alert" className="c-banner-danger rounded-xl px-4 py-3 c-s14 c-w5 flex items-center justify-between gap-3">
                 We couldn&apos;t load the names.
@@ -1242,7 +1250,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
           </section>
         ) : null}
 
-        <div className="c-card overflow-hidden">
+        <div className="c-card">
           <div>
             <Line
               testId="columns-line"
@@ -1256,7 +1264,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                     : `${count(importedColumnCount(preview.columns, mapping))} of ${count(preview.columns.length)} columns matched`
               }
               sub={preview.needsMapping ? 'Pick which column is which' : null}
-              action={columnsOpen ? 'Hide columns' : 'See columns'}
+              action={columnsOpen ? 'Hide columns' : 'View columns'}
               onAction={() => setColumnsOpen((o) => !o)}
               below={
                 columnsOpen ? (
@@ -1277,7 +1285,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                           <div className="c-s15 c-w6 c-t1 c-ell">{columnName(c)}</div>
                           {c.neverKept === null && disbelieved(c) ? (
                             <div className="c-s13 c-w6" style={{ color: 'var(--warn)' }}>
-                              Doesn&apos;t look like {FIELD_LABELS[c.headerSays].toLowerCase()}
+                              Doesn&apos;t look like {say(FIELD_LABELS[c.headerSays]).toLowerCase()}
                             </div>
                           ) : reading !== null ? (
                             <div className="c-s13 c-t2 flex items-center gap-1.5 flex-wrap">
@@ -1301,21 +1309,18 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                             <Lock aria-hidden="true" className="w-3.5 h-3.5" /> Never stored
                           </span>
                         ) : (
-                          <select
-                            aria-label={`${columnName(c)} imports as`}
-                            value={roleOfColumn(mapping, c.index)}
-                            onChange={(e) => setMapping((m) => withColumnRole(m, c.index, e.target.value))}
-                            className="c-input flex-shrink-0 max-w-[48%]"
-                            style={{ width: 'auto' }}
-                          >
-                            {FIELDS.map((field) => (
-                              <option key={field} value={field}>
-                                {FIELD_LABELS[field]}
-                              </option>
-                            ))}
-                            <option value="extra">Keep as its own column</option>
-                            <option value="dontKeep">Don&apos;t import</option>
-                          </select>
+                          <div className="flex-shrink-0 w-[48%] max-w-[260px]">
+                            <PickList
+                              label={`${columnName(c)} imports as`}
+                              options={[
+                                ...FIELDS.map((field) => ({ value: field, label: say(FIELD_LABELS[field]) })),
+                                { value: 'extra', label: 'Keep as its own column' },
+                                { value: 'dontKeep', label: "Don't import" },
+                              ]}
+                              value={roleOfColumn(mapping, c.index)}
+                              onChange={(role) => setMapping((m) => withColumnRole(m, c.index, role))}
+                            />
+                          </div>
                         )}
                       </div>
                     );
@@ -1355,7 +1360,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 icon={AlertTriangle}
                 tone="amber"
                 title={numbersNotGivenTitle(preview.numbers, words)}
-                sub="Your member numbers are too long to continue. Give them a number in your file."
+                sub={say('Your member numbers are too long to continue. Give them a number in your file.')}
                 testId="numbers-not-given"
               />
             ) : null}
@@ -1365,7 +1370,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 tone="amber"
                 title={numbersMovedTitle(preview.numbers)}
                 sub="Your file gives their numbers to other people"
-                action={why === 'numbers' ? 'Hide' : 'See which'}
+                action={why === 'numbers' ? 'Hide' : 'View list'}
                 onAction={() => setWhy((open) => (open === 'numbers' ? null : 'numbers'))}
                 detail={why === 'numbers' ? <NumberMoves numbers={preview.numbers} /> : null}
                 testId="numbers-moved"
@@ -1382,14 +1387,14 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                   icon={AlertTriangle}
                   tone="amber"
                   title={warningTitle(w)}
-                  action={why === w.code ? 'Hide' : listed ? 'See which' : 'Why?'}
+                  action={why === w.code ? 'Hide' : listed ? 'View list' : 'Why?'}
                   onAction={() => setWhy((open) => (open === w.code ? null : w.code))}
                   detail={
                     why !== w.code ? null : listed ? (
                       <WarningRows warning={w} gym={gym} />
                     ) : (
                       <span className="flex flex-col gap-2">
-                        {memberListWarningWords(w)}
+                        {sayReply(memberListWarningWords(w))}
                         <WarningPlace warning={w} gym={gym} />
                       </span>
                     )
@@ -1403,7 +1408,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                 icon={AlertTriangle}
                 tone="plain"
                 title={skippedTitle(skipped)}
-                action={why === 'skipped' ? 'Hide' : 'See which'}
+                action={why === 'skipped' ? 'Hide' : 'View list'}
                 onAction={() => setWhy((open) => (open === 'skipped' ? null : 'skipped'))}
                 detail={
                   why === 'skipped' ? (
@@ -1450,7 +1455,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
     );
   } else {
     const said = doneWords(done, words);
-    const steps = typeof gym?.slug === 'string' ? afterImportSteps(after, words) : [];
+    const steps = typeof gym?.slug === 'string' ? afterImportSteps(after.words, words, after.types) : [];
     const mayOpen = canOpenPlace(viewerPrivileges(gym), 'memberships');
     body = (
       <div className="text-center pt-6 pb-2" data-testid="member-import-done">
@@ -1467,7 +1472,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
         </p>
         {onShowNoCard !== null ? (
           <button type="button" onClick={onShowNoCard} className="c-btn-link c-w6 c-s14 mt-1" data-testid="ask-cards">
-            {ASK_CARDS_WORDS}
+            {say(ASK_CARDS_WORDS)}
           </button>
         ) : null}
         {steps.length > 0 ? (
@@ -1477,7 +1482,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
               <div key={step.key} className="c-callout flex-col items-start">
                 <p className="c-s15 m-0">{step.text}</p>
                 {mayOpen ? (
-                  <PlaceLink to={membershipBoxTo(gym.slug, step.typeId, step.word)} className="c-btn c-btn-p">
+                  <PlaceLink to={membershipStepTo(gym.slug, step)} className="c-btn c-btn-p">
                     {step.button}
                   </PlaceLink>
                 ) : (
@@ -1511,7 +1516,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
           tabIndex={-1}
           onKeyDown={keepFocusInside}
           className="c-sheet w-full sm:max-w-[660px] min-h-[100dvh] sm:min-h-0 sm:rounded-[20px] sm:border p-4 sm:p-7 flex flex-col gap-4 outline-none"
-          style={{ borderColor: 'var(--card-line)' }}
+          style={{ borderColor: 'var(--raise-line)' }}
         >
           <div className="flex items-center gap-3">
             {stage === 'review' ? (

@@ -21,13 +21,13 @@ import {
 const LINK = 'https://us02web.zoom.us/j/81234567890?pwd=abc';
 
 describe('the line about the iPhone app under the tick (41l-ii)', () => {
-  it('is said where the business sells in the app outside the United States, and nowhere else', () => {
+  it('is said wherever the business sells in the app, the United States included (41n), and nowhere else', () => {
     expect(ONLINE_IPHONE).toBe(
       "While this class is online, Apple's App Store rules stop members using an iPhone from buying or paying in the app for a membership or pack that includes it. Sell those at your front desk.",
     );
-    for (const country of ['GB', 'CA', 'IE', 'FR', 'ES', 'AU', 'JP']) expect(onlineIphoneNote(country), country).toBe(ONLINE_IPHONE);
-    // The United States: Apple lets the app sell it. India: nothing is sold in the app until Razorpay. No country: unknown.
-    for (const country of ['US', 'IN', null, undefined, '']) expect(onlineIphoneNote(country), String(country)).toBe('');
+    for (const country of ['US', 'GB', 'CA', 'IE', 'FR', 'ES', 'AU', 'JP']) expect(onlineIphoneNote(country), country).toBe(ONLINE_IPHONE);
+    // India: nothing is sold in the app until Razorpay. No country: unknown.
+    for (const country of ['IN', null, undefined, '']) expect(onlineIphoneNote(country), String(country)).toBe('');
   });
 });
 
@@ -43,7 +43,7 @@ describe('the Online class tick and its link', () => {
   });
 
   it('the button names what it will do', () => {
-    expect(onlineButton({ online: false, onlineLink: null })).toBe('Make it online');
+    expect(onlineButton({ online: false, onlineLink: null })).toBe('Add a video link');
     expect(onlineButton({ online: true, onlineLink: null })).toBe('Add the link');
     expect(onlineButton({ online: true, onlineLink: LINK })).toBe('Change link');
   });

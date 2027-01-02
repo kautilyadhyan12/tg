@@ -17,7 +17,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { AgreementLinkLetter } from "../src/modules/orgs/agreement/email.js";
 import { createLiveHub, type LiveHub } from "../src/modules/live/hub.js";
-import { hearRedisNews, liveChannel } from "../src/modules/live/news.js";
+import { createRedisNews, hearRedisNews, liveChannel } from "../src/modules/live/news.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
@@ -773,6 +773,59 @@ d("live updates: the console's open line (real Postgres)", () => {
         expect(lineB.messages).toEqual([READY, news(other)]);
         lineA.close();
         lineB.close();
+      },
+      T,
+    );
+
+    it(
+      "somebody signed out everywhere: their lines on the other server end, and nobody else's",
+      async () => {
+        const a = await makeBusiness("Live Redis Ended Gym");
+        const b = await makeBusiness("Live Redis Kept Gym");
+        const [lineA, lineB] = [await openLine(linesBase, a.gymId, a.owner.cookies), await openLine(linesBase, b.gymId, b.owner.cookies)];
+        const [who] = await sql<{ id: string }[]>`SELECT owner_user_id AS id FROM gyms WHERE id = ${a.gymId}`;
+        const news = createRedisNews(redisUrl ?? "", liveChannel(url ?? ""), api().log);
+        // Its connection is made in a moment; a word sent before it is lost, as any news is.
+        const again = setInterval(() => {
+          news.endLinesOf(who?.id ?? "");
+        }, 100);
+        try {
+          await until(() => lineA.ended, 10_000);
+        } finally {
+          clearInterval(again);
+        }
+        await pause(200);
+        expect(lineB.ended).toBe(false);
+        lineB.close();
+        await news.close();
+      },
+      T,
+    );
+
+    it(
+      "news for one person (their own clock, 32a-i) reaches their lines on the other server, and nobody else's at that business",
+      async () => {
+        const a = await makeBusiness("Live Redis One Person Gym");
+        const arjun = await makeUser("arjun");
+        await makeStaff(a.org, a.owner, arjun);
+        const [ownerLine, arjunLine] = [await openLine(linesBase, a.gymId, a.owner.cookies), await openLine(linesBase, a.gymId, arjun.cookies)];
+        const yours = { what: "staffHours", change: "yours" } as const;
+        const sender = createRedisNews(redisUrl ?? "", liveChannel(url ?? ""), api().log);
+        // As above: a word sent before its connection is made is lost.
+        const again = setInterval(() => {
+          sender.tell(a.gymId, yours, arjun.userId);
+        }, 100);
+        try {
+          await until(() => arjunLine.messages.length > 1, 10_000);
+        } finally {
+          clearInterval(again);
+        }
+        await pause(200);
+        expect(arjunLine.messages[1]).toEqual(yours);
+        expect(ownerLine.messages).toEqual([READY]);
+        ownerLine.close();
+        arjunLine.close();
+        await sender.close();
       },
       T,
     );

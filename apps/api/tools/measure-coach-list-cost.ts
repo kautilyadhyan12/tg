@@ -80,6 +80,7 @@ try {
     randomBytes: (n) => randomBytes(n),
     joinCodes: false,
     webOrigin: "http://localhost:5173",
+    trialCodeHash: (code) => code,
     invites: null,
     supportEmail: null,
     log: { warn: () => undefined },

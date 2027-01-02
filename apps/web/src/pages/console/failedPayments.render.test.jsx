@@ -45,6 +45,7 @@ const ORG = {
   staffRole: 'owner',
   privileges: ['members.read', 'members.confirm', 'billing.members', 'org.manage'],
   timezone: 'America/Chicago',
+  clockFormat: '12h',
   country: 'US',
   orgType: 'gym',
   subscription: { status: 'trialing', trialEndsAt: '2099-01-01T00:00:00.000Z' },
@@ -442,7 +443,8 @@ describe('Failed payments', () => {
   it('none: says so; Square not connected: the owner gets Connect Square, other staff are told who can', async () => {
     svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [] }));
     open();
-    await screen.findByText('No failed payments. When a payment to a card on file fails, it is listed here.');
+    await screen.findByText('No failed payments.');
+    screen.getByText('When a payment to a card on file fails, it is listed here.');
     cleanup();
     resetConsoleOrgs();
     svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [], square: false }));
@@ -454,6 +456,14 @@ describe('Failed payments', () => {
     open(FRONT_DESK);
     await screen.findByText('Cards on file are charged through Square. The owner can connect Square in Settings.');
     expect(screen.queryByRole('link', { name: 'Connect Square' })).toBeNull();
+  });
+
+  it("in a country with no card payments yet it says what Settings says, and never Connect Square (33f-ii)", async () => {
+    svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [], square: false }));
+    open({ ...ORG, country: 'IN', orgType: 'studio' });
+    await screen.findByText("Card and UPI payments for studios in India are coming soon. Until then, record the payments you take at the desk on each person's page.");
+    expect(screen.queryByRole('link', { name: 'Connect Square' })).toBeNull();
+    expect(document.body.textContent).not.toContain('Square');
   });
 
   it('staff who do not record payments are told so, and the list is never asked for', async () => {

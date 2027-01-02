@@ -1,0 +1,208 @@
+{
+  "format": 1,
+  "name": "snatch",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, facing you or half turned, the whole body and the bar in the picture, overhead included.",
+  "lastRep": "may end at the far end",
+  "startPosition": "left as the rep begins",
+  "still": {
+    "at": 0.15,
+    "from": "A weight hanging between the legs is never quite still: lowered and lifted again within half a second, the hand moves 0.05 of a leg in its stillest 0.2 s, and the 3D reading standing in where the picture loses it lies 0.1 higher (Dumbbell Squat Snatch4). At 0.1 it was lost with the phone 3 to 8 degrees round, at 0.15 never; on the laptop's reading as filmed no video counts otherwise (54t-iii)."
+  },
+  "drive": {
+    "measure": "wrists height",
+    "toward": "higher",
+    "read": "either",
+    "sides": "each"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 45,
+      "from": "The arm hanging, the weight at the thighs or on the floor: the forearm within 45 degrees of hanging, the clean's line (a definition, not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 140,
+      "seen": "when-seen",
+      "from": "The arm straight: the elbow within 40 degrees of straight where the camera sees it, the clean's line (a definition, not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.3,
+      "seen": "when-seen",
+      "from": "On the feet, not sitting or lying: the hips at least 0.3 of a leg above the floor where the camera reads them. The lowest a lifter sets up at the bar is 0.39 (Barbell Squat Snatch4), under the clean's 0.45."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 1,
+      "seen": "always",
+      "standard": {
+        "at": 1,
+        "room": "none",
+        "source": "From straight arms hanging to straight arms overhead: at the hang the hands are about 1.1 legs up, overhead and standing 2.2 to 2.4, so the shortest snatch, from the hang, lifts them at least 1.0. The least any of Kd's eight snatchers rises is 1.38, a dumbbell from the hang; 1.9 and more from the floor (54t-iii, as filmed and under the replays that set numbers)."
+      },
+      "short": "Take it all the way overhead to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 1 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 1.47."
+    },
+    {
+      "name": "arms overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 115,
+      "seen": "or another movement",
+      "standard": {
+        "at": 115,
+        "room": "none",
+        "source": "Overhead with a snatch's wide grip: the upper arm at least 115 degrees from hanging at the top. The least a snatch reads is 130.60 (Kd's eight people, as filmed and under the replays that set numbers), and his widest overhead squats hold the bar at 119 to 121; a clean racks it at 113 at the most as filmed (Barbell Hang Power Clean4)."
+      },
+      "from": "Set by movement-check from its standard, 115 (its source beside it), used as it is. The people's furthest rep reads 130.60."
+    },
+    {
+      "name": "arms straight",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 141,
+      "seen": "or another movement",
+      "standard": {
+        "at": 141,
+        "room": "none",
+        "source": "The high pull's own line the other way (54t-ii): its elbows lead, bent to 141 degrees at the most at the top (135.25 the straightest of Kd's five people), where a bar snatched overhead is held on straight arms, 165 at the least as filmed. So every pull is one or the other."
+      },
+      "from": "Set by movement-check from its standard, 141 (its source beside it), used as it is. The people's furthest rep reads 163.39."
+    },
+    {
+      "name": "one lift",
+      "role": "match",
+      "at": "before the bottom",
+      "read": {
+        "kind": "held",
+        "position": [
+          {
+            "read": {
+              "kind": "gap",
+              "from": [
+                "wrists height"
+              ],
+              "less": [
+                "shoulders height"
+              ]
+            },
+            "atLeast": -0.3
+          },
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "upper arms lean"
+              ]
+            },
+            "atMost": 110
+          }
+        ]
+      },
+      "atMost": 1,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1,
+        "room": "none",
+        "source": "One lift, the weight never resting at the shoulders: the hand at shoulder height with the arm below overhead for at most 1 s. A snatch passes there in 0.13 to 0.33 s, up to 0.67 done twice as slowly (Kd's eight people, measured 2026-12-27); a clean and jerk rests the bar there 3.87 to 7.13 s (his five), 2.90 at the least done faster."
+      },
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 1 (its source beside it), used as it is. The people's furthest rep reads 0.33."
+    },
+    {
+      "name": "catch",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "sink",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.1,
+      "seen": "or another movement",
+      "standard": {
+        "at": 0.1,
+        "room": "none",
+        "source": "The hips drop under the bar as it goes up: at least 0.1 of a leg, however light and high the catch (54t-ii's review, H2). A swing's drop 0.06 there at the most, its arms as high as a wide grip's; a high pull's, up to 0.16 done slower, is kept out by its bent elbows; a snatch's 0.22 at the least. On the hips, since facing the phone a knee bending towards it reads straighter."
+      },
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 0.1 (its source beside it), used as it is. The people's furthest rep reads 0.22."
+    },
+    {
+      "name": "stands tall",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "seen": "or another movement",
+      "standard": {
+        "at": 160,
+        "room": "none",
+        "source": "Standing tall with the weight overhead: the straighter knee within 20 degrees of straight (the usual definition, the clean's; not fitted). The least a snatch reads is 165.44 (Kd's eight people, as filmed and under the replays that set numbers)."
+      },
+      "from": "Set by movement-check from its standard, 160 (its source beside it), used as it is. The people's furthest rep reads 172.90."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.01 of their set's own best (30 reps of 1 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Not lowered all the way",
+      "next": "Lower the weight back to where you started.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0 of where their set's first ones did, as a share of how far they go (20 reps of 1 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
+}

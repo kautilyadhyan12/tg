@@ -86,6 +86,8 @@ export function appPaymentCheckStatus(
   day: string,
   /** `dueOn` in words, for a period with no bill yet: "the payment due 2 January 2027" in place of "the bill". */
   due: string | null = null,
+  /** What the business calls one of its people. */
+  person = "member",
 ): string {
   const charged =
     row.via === "terminal"
@@ -95,7 +97,7 @@ export function appPaymentCheckStatus(
         : `Charged${money === null ? "" : ` ${money}`} on ${day}`;
   const status =
     row.why === "unknown"
-      ? `Not confirmed by Square on ${day}. The member may have been charged.`
+      ? `Not confirmed by Square on ${day}. The ${person} may have been charged.`
       : row.kind === "purchase"
         ? `${charged}, but ${row.typeName} wasn't added.`
         : `${charged}, but not applied to the ${row.kind === "fee" ? "fee" : due === null ? "bill" : `payment due ${due}`}.`;

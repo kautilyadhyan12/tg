@@ -3,8 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { Loader2, MessageSquare } from 'lucide-react';
 import { atRiskService } from '../../api/atRiskApi';
 import { orgService, errorStatus, errorText } from '../../api/orgsApi';
+import ChoiceCards from '../../components/console/ChoiceCards';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import PickField from '../../components/console/PickField';
 import PlaceLink from '../../components/console/PlaceLink';
+import { heldPress } from '../../components/console/floating';
 import { useConsoleOrg } from './useConsoleOrg';
 import { canRemoveMembers, orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
@@ -36,6 +39,7 @@ import {
   rowFacts,
   shownName,
 } from './atRiskView';
+import { avatarClass } from './personTone';
 
 // AT RISK (spec Part 3 §16.4; ROADMAP 20d-i): the people who used to come and have
 // stopped, each with their last check-in and one press to send them a come-back message.
@@ -50,8 +54,6 @@ function Numbers({ gymId, settings, locked, lockedNote, onSaved }) {
   const [draft, setDraft] = useState(settings);
   const [state, setState] = useState({ saving: false, error: null, saved: false });
   const changed = draft.quietDays !== settings.quietDays || draft.weeksCame !== settings.weeksCame;
-  const quietId = useId();
-  const weeksId = useId();
 
   const save = async () => {
     setState({ saving: true, error: null, saved: false });
@@ -63,8 +65,8 @@ function Numbers({ gymId, settings, locked, lockedNote, onSaved }) {
       setState({ saving: false, error: errorText(err, "We couldn't save that. Try again."), saved: false });
     }
   };
-  const pick = (field) => (e) => {
-    setDraft((was) => ({ ...was, [field]: Number(e.target.value) }));
+  const pick = (field) => (days) => {
+    setDraft((was) => ({ ...was, [field]: days }));
     setState((was) => ({ ...was, error: null, saved: false }));
   };
 
@@ -72,30 +74,8 @@ function Numbers({ gymId, settings, locked, lockedNote, onSaved }) {
     <section className="c-card p-5 flex flex-col gap-4" aria-label="Who is listed">
       <h2 className="c-h3">Who is listed</h2>
       <div className="flex flex-col gap-4">
-        <div className="c-field">
-          <label className="c-label" htmlFor={quietId}>
-            Not come in for
-          </label>
-          <select id={quietId} className="c-input" value={draft.quietDays} disabled={locked || state.saving} onChange={pick('quietDays')}>
-            {QUIET_CHOICES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="c-field">
-          <label className="c-label" htmlFor={weeksId}>
-            After coming in at least
-          </label>
-          <select id={weeksId} className="c-input" value={draft.weeksCame} disabled={locked || state.saving} onChange={pick('weeksCame')}>
-            {WEEKS_CHOICES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <PickField label="No visit in the last" options={QUIET_CHOICES} value={draft.quietDays} disabled={locked || state.saving} onChange={pick('quietDays')} />
+        <PickField label="Before that, came in at least" options={WEEKS_CHOICES} value={draft.weeksCame} disabled={locked || state.saving} onChange={pick('weeksCame')} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="c-btn c-btn-p" disabled={locked || !changed || state.saving} onClick={() => void save()}>
@@ -124,7 +104,6 @@ function Row({ person, org, readOnly, canWrite, onOpenPerson, onSent }) {
   /** The gym's own words, and the box's own key: the same box pressed twice sends once. */
   const [own, setOwn] = useState('');
   const [key, setKey] = useState(newKey);
-  const groupName = useId();
   const ownId = useId();
   const writing = preset === OWN_CHOICE;
   const left = ownWordsLeft(own);
@@ -151,7 +130,7 @@ function Row({ person, org, readOnly, canWrite, onOpenPerson, onSent }) {
   return (
     <li className="flex flex-col gap-3 px-4 py-4 md:px-5" style={{ borderTop: '1px solid var(--line)' }} data-testid="at-risk-row">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="c-avatar c-avatar-sm c-avatar-md" aria-hidden="true">
+        <span className={avatarClass(name.full, 'c-avatar-sm c-avatar-md')} aria-hidden="true">
           {initialsOf(name.full)}
         </span>
         <div className="flex flex-col gap-1 min-w-[200px] flex-1">
@@ -196,20 +175,14 @@ function Row({ person, org, readOnly, canWrite, onOpenPerson, onSent }) {
         <fieldset className="c-inbox flex flex-col gap-3" style={{ border: 0, margin: 0, minWidth: 0 }}>
           <legend className="c-s15 c-w6 c-t1 float-left w-full p-0">{`Message to ${name.full}`}</legend>
           <p className="c-s14 c-t2">{messageBoxNote(name.first, canWrite)}</p>
-          <div className="flex flex-col">
-            {MESSAGE_CHOICES.map((choice) => (
-              <label key={choice.preset} className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-                <input type="radio" name={groupName} value={choice.preset} checked={preset === choice.preset} disabled={state.sending} onChange={() => setPreset(choice.preset)} />
-                {choice.text}
-              </label>
-            ))}
-            {canWrite ? (
-              <label className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-                <input type="radio" name={groupName} value={OWN_CHOICE} checked={writing} disabled={state.sending} onChange={() => setPreset(OWN_CHOICE)} />
-                {OWN_LABEL}
-              </label>
-            ) : null}
-          </div>
+          <ChoiceCards
+            stack
+            label={`Message to ${name.full}`}
+            choices={[...MESSAGE_CHOICES.map((choice) => ({ value: choice.preset, title: choice.text })), ...(canWrite ? [{ value: OWN_CHOICE, title: OWN_LABEL }] : [])]}
+            value={preset}
+            onChange={setPreset}
+            disabled={state.sending}
+          />
           {writing ? (
             <div className="c-field">
               <label className="c-label" htmlFor={ownId}>
@@ -287,7 +260,7 @@ export default function AtRisk() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -302,9 +275,9 @@ export default function AtRisk() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -388,11 +361,18 @@ export default function AtRisk() {
                     ))}
                   </ul>
                 ) : null}
-                {list.people.length > shown ? (
-                  <div className="px-4 py-3 md:px-5" style={{ borderTop: '1px solid var(--line)' }}>
-                    <button type="button" className="c-btn c-btn-s w-full md:w-auto" onClick={() => setShown((was) => was + PAGE)}>
-                      {`Show ${String(Math.min(PAGE, list.people.length - shown))} more`}
-                    </button>
+                {list.people.length > PAGE ? (
+                  <div className="px-4 py-3 md:px-5 flex flex-wrap gap-3" style={{ borderTop: '1px solid var(--line)' }}>
+                    {list.people.length > shown ? (
+                      <button type="button" className="c-btn c-btn-s w-full md:w-auto" onClick={() => setShown((was) => was + PAGE)}>
+                        {`Show ${String(Math.min(PAGE, list.people.length - shown))} more`}
+                      </button>
+                    ) : null}
+                    {shown > PAGE ? (
+                      <button type="button" className="c-btn c-btn-s w-full md:w-auto" onClick={(e) => heldPress(e.currentTarget, () => setShown(PAGE))}>
+                        View fewer
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
                 {more !== null && list.people.length <= shown ? (

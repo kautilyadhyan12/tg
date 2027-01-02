@@ -4,6 +4,7 @@ import { canOpenPlace, placeTo } from './consolePlaces';
 import { newMenu } from './consoleNew';
 import { consoleIsReadOnly } from './billingView';
 import { memberContactTitle } from './memberContactView';
+import { say } from '../../utils/ownWords';
 
 // SEARCH, IN THE BAR ACROSS THE TOP (spec Part 3 §17.11, V1-e-i): every page, tab, action and
 // Settings section, each with the words people type for it. A page comes from the menu itself
@@ -26,7 +27,8 @@ const PAGE_WORDS = {
   attendance: { note: () => 'Check-ins and visits', words: ['check in', 'checkin', 'check-ins', 'checkins', 'visits', 'front desk', 'door', 'scan', 'attendance'] },
   classes: { note: () => 'Timetable and bookings', words: ['schedule', 'timetable', 'bookings', 'booking', 'class', 'calendar', 'waitlist'] },
   training: { note: (w) => `${w.coachesCap}' sessions and hours`, words: ['pt', 'personal trainer', 'sessions', 'appointments', 'coach', 'hours'] },
-  members: { note: (w) => `Your list and the ${w.people} in the app`, words: ['members', 'clients', 'customers', 'people', 'contacts', 'list', 'past members', 'in the app', 'roster'] },
+  members: { note: (w) => `Your list and the ${w.people} in the app`, words: ['members', 'clients', 'customers', 'people', 'contacts', 'list', 'past members', 'past clients', 'in the app', 'roster'] },
+  page: { note: () => 'Your public page, where visitors enquire', words: ['web page', 'homepage', 'site', 'domain', 'landing page'] },
   leads: { note: () => 'Enquiries and trials', words: ['prospects', 'enquiries', 'inquiries', 'trial', 'sign ups', 'crm', 'pipeline'] },
   'at-risk': { note: (w) => `${w.peopleCap} who have stopped coming`, words: ['churn', 'retention', 'inactive', 'absent', 'lapsed'] },
   payments: { note: () => 'Revenue, outstanding payments and payment settings', words: ['payments overview', 'money overview', 'finance', 'finances', 'square', 'outstanding', 'set up', ...MONEY] },
@@ -40,8 +42,11 @@ const PAGE_WORDS = {
   leaderboard: { note: () => 'Who leads this month', words: ['ranking', 'rankings', 'top', 'scores'] },
   reports: { note: () => 'Revenue and attendance figures', words: ['analytics', 'figures', 'statistics', 'stats', 'export', 'insights', ...MONEY] },
   hours: { note: () => 'Hours staff worked', words: ['staff hours', 'timesheet', 'timesheets', 'time clock', 'clock in', 'clock out', 'payroll', 'wages', 'pay', 'shifts'] },
-  settings: { note: () => 'What is set once', words: ['preferences', 'setup', 'configuration', 'options'] },
+  settings: { note: () => 'Opening hours, payments, messages and more', words: ['preferences', 'setup', 'configuration', 'options'] },
 };
+
+/** What a menu page is for, in a few words: said beside its name in the menu and in search. Null for a page with none. */
+export const pageNote = (key, orgType) => PAGE_WORDS[key]?.note(orgWords(orgType)) ?? null;
 
 /** Tabs and pages inside a menu page, each opened as its own place. */
 const TABS = [
@@ -63,7 +68,7 @@ const NEW_WORDS = {
 /** Actions that are not on New. */
 const MORE_ACTIONS = [
   { key: 'importMembers', place: 'importMembers', title: (w) => `Import ${w.people}`, where: (w, members) => members, words: ['upload', 'file', 'csv', 'spreadsheet', 'excel', 'move from'] },
-  { key: 'recordPayment', place: 'paymentDue', title: () => 'Record a payment', where: () => 'Payment due · select a member', words: ['take payment', 'cash', 'bank transfer', 'paid', 'record', ...MONEY] },
+  { key: 'recordPayment', place: 'paymentDue', title: () => 'Record a payment', where: () => say('Payment due · select a member'), words: ['take payment', 'cash', 'bank transfer', 'paid', 'record', ...MONEY] },
   { key: 'inviteStaff', place: 'inviteStaff', title: () => 'Invite staff', where: () => 'Staff', words: ['add staff', 'team', 'employee', 'coach', 'trainer', 'front desk'] },
 ];
 
@@ -81,7 +86,7 @@ const SETTINGS = [
   { place: 'postalAddress', title: () => 'Postal address', where: (w) => `Settings · ${w.itCap} details`, words: ['address', 'location', 'street'] },
   { place: 'taxNumbers', title: () => 'Tax numbers', where: () => 'Sell · Tax', words: ['money', 'licence', 'license', 'licence number', 'tax id', 'ein', 'gst number', 'gstin', 'hst', 'qst', 'vat number', 'nif', 'abn', 'registered name', 'receipt', 'receipts', 'invoice'] },
   { place: 'payments', title: () => 'Payments', where: () => 'Settings', words: ['square', 'connect', 'card reader', 'terminal', 'payouts', 'stripe', 'razorpay', ...MONEY] },
-  { place: 'openingHours', title: () => "When we're open", where: () => 'Settings', words: ['hours', 'opening hours', 'opening times', 'closed', 'holidays'] },
+  { place: 'openingHours', title: () => "Opening hours", where: () => 'Settings', words: ['hours', 'opening hours', 'opening times', 'closed', 'holidays'] },
   { place: 'memberContact', title: (w, orgType) => memberContactTitle(orgType), where: () => 'Settings', words: ['contact', 'phone', 'email', 'whatsapp', 'reach'] },
   { place: 'messages', title: () => 'Automatic messages', where: () => 'Settings', words: ['emails', 'reminders', 'notifications', 'birthday', 'welcome'] },
   { place: 'referrals', title: () => 'Refer a friend', where: () => 'Settings', words: ['referral', 'referrals', 'reward', 'invite a friend'] },
@@ -137,7 +142,7 @@ export function searchCatalogue(orgSlug, privileges, org, waiting = []) {
   for (const page of menu.pages) {
     const about = PAGE_WORDS[page.key];
     const group = groupLabel(page.group);
-    const note = about ? about.note(w) : null;
+    const note = pageNote(page.key, orgType);
     lines.push({
       key: `page:${page.key}`,
       kind: 'page',

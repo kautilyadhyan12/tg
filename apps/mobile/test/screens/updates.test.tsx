@@ -288,8 +288,8 @@ describe("the posts, as the browser shows them", () => {
     expect(within(page().getByTestId(`post-${P1}`)).queryByTestId(`place-circle-${IRON.id}`)).toBeNull();
     expect(within(page().getByTestId(`post-${P2}`)).getByText(/Iron House/)).toBeTruthy();
     expect(page().getByText(/hidden/i)).toBeTruthy();
-    // On Iron House's 12-hour clock, in this phone's own zone (each zone's words are tested in test/updates.test.ts).
-    expect(within(page().getByTestId(`post-${P1}`)).getByText(/^· Staff · 28 Oct, [0-9]{1,2}:[0-9]{2} [ap]m$/)).toBeTruthy();
+    // On Iron House's 12-hour clock, in this phone's own zone (each zone's words, and the year a past year's post carries, are tested in test/updates.test.ts).
+    expect(within(page().getByTestId(`post-${P1}`)).getByText(/^· Staff · 28 Oct(?: 2026)?, [0-9]{1,2}:[0-9]{2} [ap]m$/)).toBeTruthy();
     expect(page().getByText("help@example.org")).toBeTruthy();
   });
 
@@ -1306,7 +1306,7 @@ describe("posting", () => {
     await pressPost();
     expect(await screen.findByText("This photo can't be shown here. It looks like it shows nudity.")).toBeTruthy();
     expect(screen.getByText("The staff at Iron House will see your post. Other members won't until the staff allow it.")).toBeTruthy();
-    expect(screen.queryByText(/sees it straight away/)).toBeNull();
+    expect(screen.queryByText(/sees it right away/)).toBeNull();
     expect(screen.getByDisplayValue("Leg day")).toBeTruthy();
     expect(sendsTo(server, IRON).map((a) => (a.body as { askStaff?: boolean }).askStaff)).toEqual([undefined]);
 
@@ -1414,20 +1414,21 @@ describe("posting", () => {
     expect(screen.queryByTestId("post-camera")).toBeNull();
   });
 
-  it("never asked: the camera says why, and Android asks only when Allow camera is pressed (18b-i)", async () => {
+  it("never asked: the phone asks as the camera opens (41n); after a no the camera says why, and asks again when Allow camera is pressed", async () => {
     const asks = jest.requireMock<{ camera: { asked: number } }>("expo-camera").camera;
     asks.asked = 0;
     const server = serverOf({ [postsOf(IRON)]: on(IRON) });
     await openUpdates(server.ask, IRON);
     await fireEvent.press(await page().findByRole("button", { name: "Write a post" }));
     camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
-    camera.afterAsk = GRANTED;
+    camera.afterAsk = { granted: false, canAskAgain: true, status: "denied", expires: "never" };
     await fireEvent.press(await screen.findByRole("button", { name: "Take a photo" }));
     expect(await screen.findByText("Allow camera access")).toBeTruthy();
     expect(screen.getByText("Take a photo to share in your gym’s Updates.")).toBeTruthy();
-    expect(asks.asked).toBe(0);
-    await fireEvent.press(screen.getByRole("button", { name: "Allow camera" }));
     expect(asks.asked).toBe(1);
+    camera.afterAsk = GRANTED;
+    await fireEvent.press(screen.getByRole("button", { name: "Allow camera" }));
+    expect(asks.asked).toBe(2);
     expect(await screen.findByTestId("camera-view")).toBeTruthy();
   });
 

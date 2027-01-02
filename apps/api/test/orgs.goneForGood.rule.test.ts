@@ -109,6 +109,7 @@ describe("a gym gone for good: the email", () => {
     deletesAt: at("2026-07-09T20:00:00Z"), // 10 Jul in Kolkata
     membersLink: "https://app.example/console/iron-house/members",
     payments: false,
+    closed: false,
   };
 
   it("names the day in the gym's own zone, what goes, what stays, how to keep it, and where to download", () => {

@@ -99,7 +99,7 @@ export function HideMe({ hide, busy, said, onChange, onAgain }: HideMeProps) {
       <View style={styles.between}>
         <View style={styles.grow}>
           <Txt kind="h3">Hide me</Txt>
-          <Txt kind="small">{now.under18 && now.hidden ? "You’re under 18, so you’re hidden until you switch this off." : "Only staff will see you on the boards."}</Txt>
+          <Txt kind="small">{now.under18 && now.hidden ? "You’re under 18, so you’re hidden until you switch this off." : "Other members won’t see you on the boards, or your training on your profile. Staff still see you."}</Txt>
         </View>
         <Switch
           accessibilityLabel="Hide me on leaderboards"

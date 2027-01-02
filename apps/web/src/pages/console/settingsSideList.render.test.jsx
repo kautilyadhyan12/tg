@@ -4,6 +4,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { pickDay } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -95,6 +96,7 @@ const { orgService } = await import('../../api/orgsApi');
 // focus — so it survives `cleanup()` and must be emptied between tests.
 const { resetConsoleOrgs } = await import('./consoleOrgs');
 const Settings = (await import('./Settings')).default;
+const ConsoleLayout = (await import('../../components/console/ConsoleLayout')).default;
 const { leaveOr } = await import('../../components/console/leaveGuard');
 
 const ORG = {
@@ -155,7 +157,7 @@ describe('a change typed in one section is kept while staff look at another', ()
     fireEvent.change(name, { target: { value: 'Iron House North' } });
     expect(within(item('Gym details')).getByText('Not saved')).toBeTruthy();
 
-    fireEvent.click(item("When we're open"));
+    fireEvent.click(item("Opening hours"));
     // Out of sight while another section shows, and still on the page.
     expect(screen.queryByRole('textbox', { name: 'Gym name' })).toBeNull();
     expect(await screen.findByRole('radio', { name: 'Open 24 hours' })).toBeTruthy();
@@ -200,35 +202,69 @@ describe('a change typed in one section is kept while staff look at another', ()
   });
 
   // Round one, L4: a closed date picked and not marked closed yet is a change too.
-  it('a closed date typed and not marked closed is marked Not saved', async () => {
+  it('a closed date picked and not marked closed is marked Not saved', async () => {
     drawAt('/console/iron-house/settings#opening-hours');
-    fireEvent.change(await screen.findByLabelText('Date to close'), { target: { value: '2026-12-25' } });
-    await waitFor(() => expect(within(item("When we're open")).getByText('Not saved')).toBeTruthy());
+    await screen.findByLabelText('Date to close');
+    pickDay('Date to close', '2027-01-25');
+    await waitFor(() => expect(within(item("Opening hours")).getByText('Not saved')).toBeTruthy());
   });
 
-  it('opening times chosen, another section opened, and back: still chosen, and Save opening times sends them', async () => {
+  it('opening times chosen, another section opened, and back: still chosen, and Save opening hours sends them', async () => {
     orgService.setHours.mockResolvedValue({ data: { hours: { mode: 'open_24h', timezone: 'America/Chicago', week: [], closures: [] } } });
     drawAt('/console/iron-house/settings#opening-hours');
     fireEvent.click(await screen.findByRole('radio', { name: 'Open 24 hours' }));
-    expect(within(item("When we're open")).getByText('Not saved')).toBeTruthy();
+    expect(within(item("Opening hours")).getByText('Not saved')).toBeTruthy();
 
-    fireEvent.click(item('How members reach you'));
+    fireEvent.click(item('Contact details'));
     expect(screen.queryByRole('radio', { name: 'Open 24 hours' })).toBeNull();
-    fireEvent.click(item("When we're open"));
+    fireEvent.click(item("Opening hours"));
     expect(screen.getByRole('radio', { name: 'Open 24 hours' }).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Save opening times' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save opening hours' }));
     await waitFor(() => expect(orgService.setHours).toHaveBeenCalledWith(ORG.id, { mode: 'open_24h' }));
-    await waitFor(() => expect(within(item("When we're open")).queryByText('Not saved')).toBeNull());
-    expect(within(item("When we're open")).getByText('Open 24 hours')).toBeTruthy();
+    await waitFor(() => expect(within(item("Opening hours")).queryByText('Not saved')).toBeNull());
+    expect(within(item("Opening hours")).getByText('Open 24 hours')).toBeTruthy();
   });
 
   it('a phone number typed, another section opened, and back: still there', async () => {
     drawAt('/console/iron-house/settings#member-contact');
     fireEvent.change(await screen.findByRole('textbox', { name: 'Phone number' }), { target: { value: '(512) 555-0142' } });
     fireEvent.click(item('Gym details'));
-    fireEvent.click(item('How members reach you'));
+    fireEvent.click(item('Contact details'));
     expect(screen.getByRole('textbox', { name: 'Phone number' }).value).toBe('(512) 555-0142');
-    expect(within(item('How members reach you')).getByText('Not saved')).toBeTruthy();
+    expect(within(item('Contact details')).getByText('Not saved')).toBeTruthy();
+  });
+});
+
+describe("Settings in the business's own word (33f-ii)", () => {
+  /** Settings inside the console's own shell, which knows the business. Every section is on the page, shown or not. */
+  const wholePage = async (orgType) => {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, orgType }] } });
+    render(
+      <MemoryRouter initialEntries={['/console/iron-house/settings']}>
+        <Routes>
+          <Route path="/console/:orgSlug/settings" element={<ConsoleLayout><Settings /></ConsoleLayout>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('navigation', { name: 'Settings sections' });
+    await waitFor(() => expect(screen.queryAllByText(/^Loading/)).toHaveLength(0));
+    const named = [...document.body.querySelectorAll('[aria-label], [placeholder], [title]')].flatMap((el) => ['aria-label', 'placeholder', 'title'].map((a) => el.getAttribute(a) ?? ''));
+    return [document.body.textContent, ...named].join('\n');
+  };
+  const PEOPLE = /(?<!staff |team )\b(member|client)s?\b(?! of staff)/gi;
+  const said = (text) => [...new Set([...text.matchAll(PEOPLE)].map((m) => m[0].toLowerCase().replace(/s$/, '')))];
+
+  it.each([['studio', 'client'], ['pilates_studio', 'client'], ['personal_trainer', 'client'], ['clinic', 'client'], ['gym', 'member'], ['yoga_studio', 'member']])('%s: only "%s", in every section', async (orgType, word) => {
+    const text = await wholePage(orgType);
+    expect(text.match(PEOPLE).length).toBeGreaterThan(10);
+    expect(said(text)).toEqual([word]);
+  });
+
+  it('a gym opened after a studio reads members again', async () => {
+    await wholePage('studio');
+    cleanup();
+    resetConsoleOrgs();
+    expect(said(await wholePage('gym'))).toEqual(['member']);
   });
 });
 
@@ -241,20 +277,36 @@ describe('one section at a time, beside the side list', () => {
     expect(screen.queryByRole('textbox', { name: 'Phone number' })).toBeNull();
   });
 
+  it('the side list is as tall as the window below it, and is measured again when the window changes', async () => {
+    const was = window.innerHeight;
+    drawAt();
+    const list = await screen.findByRole('navigation', { name: 'Settings sections' });
+    try {
+      window.innerHeight = 700;
+      fireEvent(window, new Event('resize'));
+      expect(list.style.getPropertyValue('--fit')).toBe('676px');
+      window.innerHeight = 500;
+      fireEvent(window, new Event('resize'));
+      expect(list.style.getPropertyValue('--fit')).toBe('476px');
+    } finally {
+      window.innerHeight = was;
+    }
+  });
+
   it('pressing a section shows it, lights it, and names it in the address', async () => {
     drawAt();
-    fireEvent.click(await screen.findByRole('button', { name: /^How members reach you/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Contact details/ }));
     expect(screen.getByRole('textbox', { name: 'Phone number' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Gym name' })).toBeNull();
-    expect(lit().map((b) => b.textContent)).toEqual([expect.stringMatching(/^How members reach you/)]);
+    expect(lit().map((b) => b.textContent)).toEqual([expect.stringMatching(/^Contact details/)]);
   });
 
   it('every section has its line in the side list', async () => {
     drawAt();
     await screen.findByRole('textbox', { name: 'Gym name' });
-    await waitFor(() => expect(within(item("When we're open")).getByText('Not set yet')).toBeTruthy());
-    expect(within(item('Gym details')).getByText('Austin · America/Chicago')).toBeTruthy();
-    expect(within(item('How members reach you')).getByText(/^Not added yet. Your members have no phone number/)).toBeTruthy();
+    await waitFor(() => expect(within(item("Opening hours")).getByText('Not set yet')).toBeTruthy());
+    expect(within(item('Gym details')).getByText(/^Austin · Chicago, United States · GMT-[56]$/)).toBeTruthy();
+    expect(within(item('Contact details')).getByText(/^Not added yet. Your members have no phone number/)).toBeTruthy();
     // The groups, in their order.
     expect(screen.getAllByRole('list').map((l) => l.getAttribute('aria-labelledby'))).toEqual(
       expect.arrayContaining(['set-grp-gym', 'set-grp-members', 'set-grp-desk', 'set-grp-leads']),
@@ -265,8 +317,8 @@ describe('one section at a time, beside the side list', () => {
     orgService.getHours.mockRejectedValue(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
     drawAt();
     await screen.findByRole('textbox', { name: 'Gym name' });
-    await waitFor(() => expect(within(item("When we're open")).getByText("Couldn't load")).toBeTruthy());
-    fireEvent.click(item("When we're open"));
+    await waitFor(() => expect(within(item("Opening hours")).getByText("Couldn't load")).toBeTruthy());
+    fireEvent.click(item("Opening hours"));
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });
@@ -278,8 +330,8 @@ describe('a link to a section opens that section', () => {
     ['#gym-details', /^Gym details/],
     ['#postal-address', /^Gym details/],
     ['#country', /^Gym details/],
-    ['#opening-hours', /^When we're open/],
-    ['#member-contact', /^How members reach you/],
+    ['#opening-hours', /^Opening hours/],
+    ['#member-contact', /^Contact details/],
     ['#payments', /^Payments/],
     ['#automatic-messages', /^Automatic messages/],
     ['#refer-a-friend', /^Refer a friend/],
@@ -423,7 +475,7 @@ describe('Back to Settings', () => {
         </Routes>
       </MemoryRouter>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /^When we're open/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Opening hours/ }));
     await waitFor(() => expect(container.querySelector('.c-set').classList.contains('c-set-open')).toBe(true));
     fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
     await waitFor(() => expect(container.querySelector('.c-set').classList.contains('c-set-open')).toBe(false));

@@ -77,7 +77,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
     const entry = liveOf(item.id);
     const plan = planOf(item, entry);
     // The camera counts it on this phone (64b-ii): the workout asks, as it starts, how it is counted; on the free plan,
-    // choosing the camera for one that is not a starter says it comes with KWAZO Pro (21e-iv-b, Kd's click-through).
+    // choosing the camera for one that is not among the 20 free says it comes with KWAZO Pro (21e-iv-b, Kd's click-through).
     return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(onThisPhone(reach), { id, starter: entry.starter }, measuredIn) !== null)];
   });
   const setCount = toDo.reduce((n, e) => n + e.sets.length, 0);

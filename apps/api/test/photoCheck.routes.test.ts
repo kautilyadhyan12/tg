@@ -21,6 +21,7 @@ import {
   allowPostPhotosPath,
   askedPhotosPath,
   askedPhotosResponseSchema,
+  cleanPhoto,
   myPictureResponseSchema,
   personPicturePath,
   personPicturesPath,
@@ -38,6 +39,7 @@ import { photosNotAsked } from "../src/modules/orgs/photoCheck/repo.js";
 import { removePhotosUnder18 } from "../src/modules/orgs/pictures/service.js";
 import { purgeDueUsers } from "../src/modules/privacy/purge.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { allowAiPhotosByEmail } from "./allowAiPhotos.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -100,14 +102,18 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
   let answers: (() => Response | Promise<Response>)[] = [FINE];
   let calls: { url: string; headers: string[]; body: string; signal: AbortSignal | null }[] = [];
   let told: string[] = [];
+  /** Answers by which photo it is, where a test needs to say: four go at once, and arrive in any order. */
+  let byPhoto: ((body: string) => Response) | null = null;
   const openAi: typeof fetch = async (input, init) => {
     calls.push({ url: input instanceof Request ? input.url : String(input), headers: Object.keys(init?.headers ?? {}).sort(), body: typeof init?.body === "string" ? init.body : "", signal: init?.signal ?? null });
+    if (byPhoto !== null) return byPhoto(typeof init?.body === "string" ? init.body : "");
     const next = answers.length > 1 ? answers.shift() : answers[0];
     if (next === undefined) throw new Error("no answer set");
     return await next();
   };
   beforeEach(() => {
     answers = [FINE];
+    byPhoto = null;
     calls = [];
     told = [];
   });
@@ -132,6 +138,7 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
     expect(reg.statusCode).toBe(201);
     const { userId } = JSON.parse(reg.body) as { userId: string };
     await proveAddress(sql, email);
+    await allowAiPhotosByEmail(sql, email);
     const login = await inject("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
     await sql`UPDATE users SET date_of_birth = '1990-05-05' WHERE id = ${userId}`;
     return { userId, email, name, cookies: cookieMap(login) };
@@ -354,12 +361,22 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       const gym = await makeGym("One Of Four");
       const tom = await member(gym, "Tom Baker");
       const sam = await member(gym, "Sam Walker");
-      answers = [FINE, FINE, NUDE, FINE];
-      const one = await send(gym, tom, [PHONE_PHOTO, PHONE_PHOTO, PHONE_PHOTO, PHONE_PHOTO]);
+      const four = ["pixel7-meta.jpg", "iphone16-exif.webp", "samsung-a56-meta.jpg", "progressive-exif-between-scans.jpg"].map(fixture);
+      /** The check finds nudity in these alone, each known by its own bytes as they are sent. */
+      const nudeIn = (...at: number[]) => {
+        const bytes = at.map((i) => {
+          const read = cleanPhoto(new Uint8Array(Buffer.from(four[i] ?? "", "base64")), { still: true, solid: true });
+          if (!read.ok) throw new Error(`photo ${String(i + 1)}: ${read.problem}`);
+          return Buffer.from(read.bytes).toString("base64");
+        });
+        byPhoto = (body) => (bytes.some((one) => body.includes(one)) ? NUDE() : FINE());
+      };
+      nudeIn(2);
+      const one = await send(gym, tom, four);
       expect(one.statusCode).toBe(400);
       expect(saidBy(one).message).toBe("Photo 3 can't be shown here. It looks like it shows nudity.");
-      answers = [NUDE, FINE, NUDE, FINE];
-      expect(saidBy(await send(gym, tom, [PHONE_PHOTO, PHONE_PHOTO, PHONE_PHOTO, PHONE_PHOTO])).message).toBe("Photos 1 and 3 can't be shown here. They look like they show nudity.");
+      nudeIn(0, 2);
+      expect(saidBy(await send(gym, tom, four)).message).toBe("Photos 1 and 3 can't be shown here. They look like they show nudity.");
       expect(await feed(gym, sam)).toEqual([]);
       expect(await filesUnder("gym-post", gym.id)).toEqual([]);
     });

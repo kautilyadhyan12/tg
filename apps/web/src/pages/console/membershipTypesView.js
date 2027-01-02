@@ -28,6 +28,7 @@ import {
 } from '@app/shared';
 import { reminderDayOptions, reminderLines } from './renewalReminderView';
 import { RAISE_DRAFT, raiseBody, raiseProblem } from './priceRaiseView';
+import { say } from '../../utils/ownWords';
 
 /** Whether this person may change the price list. The tick, never the job title: an
  *  owner can give it to anyone on staff. */
@@ -310,10 +311,10 @@ export function sellInAppHint(state, canConnect, choice = null) {
   if (state === 'country') return { text: "Selling in the app isn't available in your country yet.", button: null };
   if (state === 'off') return { text: "Selling in the app isn't available yet.", button: null };
   // A repeating one is paid with the card the member saves in the app, and renews on it (18k-iv).
-  if (state === 'ready' && choice === 'recurring') return { text: 'Members can buy it in the app with a card they save there. It renews on that card.', button: null };
-  if (state === 'ready') return { text: 'Members can buy it in the app and pay through Square.', button: null };
+  if (state === 'ready' && choice === 'recurring') return { text: say('Members can buy it in the app with a card they save there. It renews on that card.'), button: null };
+  if (state === 'ready') return { text: say('Members can buy it in the app and pay through Square.'), button: null };
   // Square's state not known yet (still loading, or its read failed): what the tick does, and no more.
-  return { text: 'Lets members buy it in the app.', button: null };
+  return { text: say('Lets members buy it in the app.'), button: null };
 }
 
 /** The row's word for a line sold in the app: the tag while members can buy it, a sentence while Square still has to
@@ -321,29 +322,29 @@ export function sellInAppHint(state, canConnect, choice = null) {
  *  or one that cannot be sold in the app. Not known yet, it says only that it is on. */
 export function soldInAppWords(type, state, it = 'gym') {
   if (type?.soldInApp !== true || !canSellInApp(type)) return null;
-  if (state === 'no_plan') return { tag: null, line: `Members can't buy it in the app until this ${it} has a plan.` };
+  if (state === 'no_plan') return { tag: null, line: say`Members can't buy it in the app until this ${it} has a plan.` };
   if (state === 'ready') return { tag: 'Sold in the app', line: null };
-  if (state === 'connect') return { tag: null, line: "Members can't buy it in the app until Square is connected." };
-  if (state === 'location') return { tag: null, line: "Members can't buy it in the app until your Square location is chosen." };
-  if (state === 'country') return { tag: null, line: "Members can't buy it in the app: selling in the app isn't available in your country yet." };
-  if (state === 'off') return { tag: null, line: "Members can't buy it in the app yet." };
+  if (state === 'connect') return { tag: null, line: say("Members can't buy it in the app until Square is connected.") };
+  if (state === 'location') return { tag: null, line: say("Members can't buy it in the app until your Square location is chosen.") };
+  if (state === 'country') return { tag: null, line: say("Members can't buy it in the app: selling in the app isn't available in your country yet.") };
+  if (state === 'off') return { tag: null, line: say("Members can't buy it in the app yet.") };
   return { tag: 'Sell in the app: on', line: null };
 }
 
 /** Under the cooling-off box: what the days typed mean, where they read. */
 export function coolingOffHint(draft) {
-  if (String(draft.coolingOffDays ?? '').trim() === '') return 'Days after they sign in which members can cancel with a full refund. Weekends count. Leave empty for none.';
+  if (String(draft.coolingOffDays ?? '').trim() === '') return say('Days after they sign in which members can cancel with a full refund. Weekends count. Leave empty for none.');
   const days = wholeNumber(draft.coolingOffDays, 1, MEMBERSHIP_COOLING_OFF_DAYS_MAX);
   if (days === null) return null;
-  return `For ${days === 1 ? '1 day' : `${String(days)} days`} after they sign, members can cancel with a full refund. Weekends count.`;
+  return say`For ${days === 1 ? '1 day' : `${String(days)} days`} after they sign, members can cancel with a full refund. Weekends count.`;
 }
 
 /** Under the notice box: what the days typed mean, where they read. */
 export function noticeHint(draft) {
   const days = wholeNumber(draft.noticeDays, 1, MEMBERSHIP_NOTICE_DAYS_MAX);
-  if (String(draft.noticeDays ?? '').trim() === '') return 'Leave empty for no notice: members can stop at the end of what they have paid.';
+  if (String(draft.noticeDays ?? '').trim() === '') return say('Leave empty for no notice: members can stop at the end of what they have paid.');
   if (days === null) return null;
-  return `Members who cancel give ${String(days)} day${days === 1 ? "'s" : "s'"} notice: they stay, and pay, to the end of the payment period it ends in.`;
+  return say`Members who cancel give ${String(days)} day${days === 1 ? "'s" : "s'"} notice: they stay, and pay, to the end of the payment period it ends in.`;
 }
 
 /** Under the contract boxes: how long so many payments run, where the number reads. */
@@ -560,7 +561,7 @@ export function draftProblems(draft, currency, rates = []) {
     } else if (priceMinor === 0) {
       problems.noticeDays = 'A free membership has no notice to cancel. Leave it empty.';
     } else if (draftHasContract(draft) && draft.contractThen === 'ends') {
-      problems.noticeDays = 'A minimum term that ends by itself has no notice to cancel. Leave it empty.';
+      problems.noticeDays = 'A minimum term that ends automatically has no notice to cancel. Leave it empty.';
     }
   }
   if (draftHasCoolingOff(draft)) {

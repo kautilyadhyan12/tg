@@ -6,8 +6,10 @@
 // next payment date; nothing is sent before its own button.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { linesOf, pickLine, pickWay, pickedLine, pickedWay, wayValues } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
-import { changeFrom, giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
+import { changeFrom, giveHeldMembership, heldMembershipView } from '@app/shared';
+import { heldAnswer } from './billingFixture';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -84,7 +86,7 @@ function basic(paid) {
   };
 }
 const answer = (memberships) => ({
-  data: heldMembershipsResponseSchema.parse({
+  data: heldAnswer({
     today: TODAY,
     past: false,
     memberships,
@@ -124,20 +126,20 @@ describe('the worst thing: the box sends what it shows', () => {
     const form = await openBox();
     expect(form.getByText("Change Ada Lovelace's Basic Monthly to another membership")).toBeTruthy();
     // Its own type and a class pack are not offered.
-    expect(form.getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose one', 'Gold Monthly · £80.00 every month', 'Off Peak · £20.00 every month']);
+    expect(linesOf('New membership', form)).toEqual(['Gold Monthly · £80.00 every month', 'Off Peak · £20.00 every month']);
     expect(form.getByRole('button', { name: 'Change membership' }).disabled).toBe(true);
 
-    fireEvent.change(form.getByLabelText('New membership'), { target: { value: GOLD.id } });
-    expect(form.getByLabelText(/^Today, 16 October/).checked).toBe(true);
+    pickLine('New membership', /^Gold Monthly/, form);
+    expect(form.getByLabelText(/^Today, 16 Oct/).checked).toBe(true);
     expect(form.getByText('Basic Monthly ends today. The 16 days left of what Ada Lovelace paid for, £25.80, come off the first payment.')).toBeTruthy();
-    expect(form.getByText('Basic Monthly runs to 31 October 2026, then Gold Monthly starts. Nothing is charged for Gold Monthly before then.')).toBeTruthy();
+    expect(form.getByText('Basic Monthly runs to 31 Oct 2026, then Gold Monthly starts. Nothing is charged for Gold Monthly before then.')).toBeTruthy();
     expect(lines(form)).toEqual(['Price £80.00', 'Unused days of Basic Monthly -£25.80', 'Total £54.20']);
     expect(form.getByText('This is the first payment. Every payment after it is £80.00.')).toBeTruthy();
 
     // Ticked as paid, a way of paying is chosen before anything is sent.
     fireEvent.click(form.getByText('They have paid the £54.20'));
     expect(form.getByRole('button', { name: 'Change membership' }).disabled).toBe(true);
-    fireEvent.change(form.getByLabelText('Payment method'), { target: { value: 'cash' } });
+    pickWay(form.getByLabelText('Payment method'), 'cash');
     fireEvent.click(form.getByRole('button', { name: 'Change membership' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, m.id, 'change', {
@@ -157,16 +159,33 @@ describe('the worst thing: the box sends what it shows', () => {
     expect(await screen.findByText('Basic Monthly is changed to Gold Monthly.')).toBeTruthy();
   });
 
+  // 33c-ii: every way there is, in a business in India, which has the most.
+  it.each(['cash', 'upi', 'card_at_desk', 'bank_transfer'])('ticked as paid, the way marked is the way sent: %s', async (way) => {
+    orgService.getHeldMemberships.mockResolvedValue(answer([basic(true)]));
+    orgService.changeHeldMembership.mockResolvedValue(answer([basic(true)]));
+    render(draw({ id: GYM, name: 'Iron House', country: 'IN' }));
+    const form = await openBox();
+    pickLine('New membership', /^Gold Monthly/, form);
+    fireEvent.click(form.getByText('They have paid the £54.20'));
+    const how = form.getByLabelText('Payment method');
+    expect(wayValues(how)).toEqual(['cash', 'upi', 'card_at_desk', 'bank_transfer']);
+    pickWay(how, way);
+    expect(pickedWay(how)).toBe(way);
+    fireEvent.click(form.getByRole('button', { name: 'Change membership' }));
+    await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
+    expect(orgService.changeHeldMembership.mock.calls[0][4]).toMatchObject({ paid: true, method: way });
+  });
+
   it('to a cheaper membership: today is not offered, as money would be left over; the next payment date is, at the full price', async () => {
     const m = basic(true);
     orgService.getHeldMemberships.mockResolvedValue(answer([m]));
     orgService.changeHeldMembership.mockResolvedValue(answer([m]));
     render(draw());
     const form = await openBox();
-    fireEvent.change(form.getByLabelText('New membership'), { target: { value: OFF_PEAK.id } });
-    expect(form.getByLabelText(/^Today, 16 October/).disabled).toBe(true);
+    pickLine('New membership', /^Off Peak/, form);
+    expect(form.getByLabelText(/^Today, 16 Oct/).disabled).toBe(true);
     expect(form.getByText('What they have paid for the rest of this period is more than the new price. Change it on the next payment date instead.')).toBeTruthy();
-    expect(form.getByLabelText(/^On the next payment date, 1 November/).checked).toBe(true);
+    expect(form.getByLabelText(/^On the next payment date, 1 Nov/).checked).toBe(true);
     expect(lines(form)).toEqual(['Price £20.00', 'Total £20.00']);
     // Paid on its own day, not now.
     expect(form.queryByText(/They have paid/)).toBeNull();
@@ -185,7 +204,7 @@ describe('the worst thing: the box sends what it shows', () => {
       totalMinor: 2000,
       paid: false,
     });
-    expect(await screen.findByText('Off Peak starts 1 November 2026, when Basic Monthly ends.')).toBeTruthy();
+    expect(await screen.findByText('Off Peak starts 1 Nov 2026, when Basic Monthly ends.')).toBeTruthy();
   });
 
   it('bookings the new membership does not cover: named first, nothing ended until its own button, which sends the same change with the mark', async () => {
@@ -201,7 +220,7 @@ describe('the worst thing: the box sends what it shows', () => {
     orgService.changeHeldMembership.mockRejectedValueOnce(refusal(409, { error: 'membership_has_bookings', ending })).mockResolvedValueOnce(answer([m]));
     render(draw());
     const form = await openBox();
-    fireEvent.change(form.getByLabelText('New membership'), { target: { value: GOLD.id } });
+    pickLine('New membership', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Change membership' }));
     const asked = within(await screen.findByTestId('held-change-ending'));
     expect(asked.getByText("Ada Lovelace has 1 booking that Gold Monthly doesn't cover")).toBeTruthy();
@@ -228,8 +247,8 @@ describe('the worst thing: the box sends what it shows', () => {
 
 describe('what a changed membership says', () => {
   it('the old one and the new one name each other; a bill says what came off; the receipt prints it as a line', () => {
-    expect(changeLine({ changedTo: { typeName: 'Gold Monthly', startsOn: '2026-10-16' }, changedFrom: null }, TODAY)).toBe('Changed to Gold Monthly on 16 October 2026');
-    expect(changeLine({ changedTo: { typeName: 'Off Peak', startsOn: '2026-11-01' }, changedFrom: null }, TODAY)).toBe('Changes to Off Peak on 1 November 2026');
+    expect(changeLine({ changedTo: { typeName: 'Gold Monthly', startsOn: '2026-10-16' }, changedFrom: null }, TODAY)).toBe('Changed to Gold Monthly on 16 Oct 2026');
+    expect(changeLine({ changedTo: { typeName: 'Off Peak', startsOn: '2026-11-01' }, changedFrom: null }, TODAY)).toBe('Changes to Off Peak on 1 Nov 2026');
     expect(changeLine({ changedTo: null, changedFrom: { typeName: 'Basic Monthly' } }, TODAY)).toBe('Changed from Basic Monthly');
     expect(changeLine({ changedTo: null, changedFrom: null }, TODAY)).toBeNull();
     expect(changeCreditLine({ changeCreditMinor: 2580 }, { currency: 'GBP', changedFrom: { typeName: 'Basic Monthly' } })).toBe('£25.80 off for the unused days of Basic Monthly');
@@ -298,7 +317,7 @@ describe('Connect Square on the payment forms', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([basic(true)]));
     render(draw(IRON));
     const change = await openBox();
-    fireEvent.change(change.getByLabelText('New membership'), { target: { value: GOLD.id } });
+    pickLine('New membership', /^Gold Monthly/, change);
     fireEvent.click(change.getByText('They have paid the £54.20'));
     expect(change.getByRole('link', { name: 'Connect Square' })).toBeTruthy();
   });
@@ -344,11 +363,11 @@ describe('V2b-i: Change membership opens from the right', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Change membership' }));
     const again = within(screen.getByTestId('held-change'));
-    fireEvent.change(again.getByLabelText('New membership'), { target: { value: GOLD.id } });
+    pickLine('New membership', /^Gold Monthly/, again);
     expect(again.getByText("You have changes that aren't saved.")).toBeTruthy();
     fireEvent.click(again.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(again.getByRole('button', { name: 'Keep editing' }));
-    expect(again.getByLabelText('New membership').value).toBe(GOLD.id);
+    expect(pickedLine('New membership', again)).toMatch(/^Gold Monthly/);
     fireEvent.click(again.getByRole('button', { name: 'Close' }));
     fireEvent.click(again.getByRole('button', { name: 'Close without saving' }));
     expect(screen.queryByTestId('held-change')).toBeNull();
@@ -361,7 +380,7 @@ describe('V2b-i: Change membership opens from the right', () => {
     orgService.changeHeldMembership.mockRejectedValueOnce(Object.assign(new Error('refused'), { response: { status: 500, data: { error: 'internal', message: 'Something went wrong.' } } }));
     render(draw());
     const form = await openBox();
-    fireEvent.change(form.getByLabelText('New membership'), { target: { value: GOLD.id } });
+    pickLine('New membership', /^Gold Monthly/, form);
     fireEvent.click(form.getByRole('button', { name: 'Change membership' }));
     expect(await form.findByRole('alert')).toBeTruthy();
     expect(within(screen.getByTestId('held-memberships')).queryByRole('alert')).toBeNull();

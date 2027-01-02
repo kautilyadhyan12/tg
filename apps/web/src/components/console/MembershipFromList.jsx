@@ -5,6 +5,7 @@ import {
   NAMES_SHOWN,
   againWords,
   archivedLine,
+  archivedNameLine,
   asksPaid,
   boxLabels,
   boxProblem,
@@ -23,8 +24,13 @@ import {
   tieButton,
   undoWords,
 } from '../../pages/console/membershipWordsView';
+import ChoiceCards from './ChoiceCards';
 import { ConfirmInline } from './ConsoleStates';
+import { intoView } from './intoView';
+import PickList from './PickList';
+import TickLine from './TickLine';
 import { AskSheet } from './ConsoleBoxes';
+import { say } from '../../utils/ownWords';
 
 // THE MEMBER LIST'S MEMBERSHIPS, on the Memberships page (spec Part 3 §13.2; ROADMAP
 // 17a-iii). A gym's member list says which membership each person has ("Gold").
@@ -40,12 +46,12 @@ import { AskSheet } from './ConsoleBoxes';
 //
 // Drawn from `console.css` (spec Part 3 §17).
 
-const TICK = { accentColor: 'var(--accent)' };
+
 const BAD = { color: 'var(--bad)' };
 const LINE = { borderTop: '1px solid var(--line)' };
 
 /** One group's people as a list, a row each with the day they will read: the first few,
- *  "and N more · See all", then a page at a time. The list sits in a frame of its own;
+ *  "and N more · View all", then a page at a time. The list sits in a frame of its own;
  *  opened, a long group scrolls inside it, so the box keeps its buttons in reach. */
 function Names({ preview, group }) {
   const [shown, setShown] = useState(NAMES_SHOWN);
@@ -57,7 +63,7 @@ function Names({ preview, group }) {
       <ul
         data-testid={`give-names-${group}`}
         className="flex flex-col rounded-[10px] m-0 p-0 list-none"
-        style={{ border: '1px solid var(--line)', ...(opened ? { maxHeight: '18rem', overflowY: 'auto' } : {}) }}
+        style={{ background: 'var(--inner)', ...(opened ? { maxHeight: '18rem', overflowY: 'auto' } : {}) }}
       >
         {rows.map((row, i) => (
           <li
@@ -79,13 +85,13 @@ function Names({ preview, group }) {
               onClick={() => setShown((n) => (n <= NAMES_SHOWN ? NAMES_PAGE : n + NAMES_PAGE))}
               className="c-btn c-btn-link"
             >
-              {opened ? 'Show more' : 'See all'}
+              {opened ? 'Show more' : 'View all'}
             </button>
           ) : null}
-          {more > 0 && waiting === 0 ? <span>To see everyone, filter Members by this membership.</span> : null}
+          {more > 0 && waiting === 0 ? <span>{say('To see everyone, filter Members by this membership.')}</span> : null}
           {opened ? (
             <button type="button" onClick={() => setShown(NAMES_SHOWN)} className="c-btn c-btn-link">
-              Show fewer
+              View fewer
             </button>
           ) : null}
         </p>
@@ -112,7 +118,7 @@ export function GiveBox({ preview, counted, busy, error, taxLine = null, onGive,
   const renew = renewNote(preview);
   const lead = renewLead(preview);
   const labels = boxLabels(preview);
-  const id = (name) => `membership-give-${name}-${preview.type.id}`;
+
   const footer = (
     <>
       {words.button !== null ? (
@@ -149,41 +155,27 @@ export function GiveBox({ preview, counted, busy, error, taxLine = null, onGive,
           <p className="c-th m-0">{labels.gets}</p>
           {groups.map((g) => (
             <div key={g.key} className="flex flex-col gap-1">
-              <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
-                <input
-                  type="checkbox"
-                  className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                  style={TICK}
-                  checked={ticks[g.key]}
-                  onChange={() => setTicks((t) => ({ ...t, [g.key]: !t[g.key] }))}
-                />
-                <span className="flex flex-col">
-                  <span className="c-w6">{g.title}</span>
-                  {g.detail !== null ? <span className="c-s14 c-t2">{g.detail}</span> : null}
-                </span>
-              </label>
+              <TickLine checked={ticks[g.key]} onChange={(on) => setTicks((t) => ({ ...t, [g.key]: on }))} note={g.detail}>
+                <span className="c-w6">{g.title}</span>
+              </TickLine>
               <div className="pl-[30px]">
                 <Names preview={preview} group={g.key} />
               </div>
               {g.key === 'ask' && asksPaid(preview, ticks) ? (
-                <div role="radiogroup" aria-label={question.question} className="pl-[30px] flex flex-col gap-1">
-                  <span className="c-label">{question.question}</span>
-                  {[
-                    { value: true, label: question.yes },
-                    { value: false, label: question.no },
-                  ].map((choice) => (
-                    <label key={String(choice.value)} className="flex items-center gap-3 min-h-11 c-s15 c-t1">
-                      <input
-                        type="radio"
-                        name={id('paid')}
-                        className="w-[18px] h-[18px] flex-shrink-0"
-                        style={TICK}
-                        checked={paid === choice.value}
-                        onChange={() => setPaid(choice.value)}
-                      />
-                      {choice.label}
-                    </label>
-                  ))}
+                <div className="pl-[30px] flex flex-col gap-2">
+                  <span className="c-label" aria-hidden="true">
+                    {question.question}
+                  </span>
+                  <ChoiceCards
+                    label={question.question}
+                    choices={[
+                      { value: true, title: question.yes },
+                      { value: false, title: question.no },
+                    ]}
+                    value={paid}
+                    onChange={setPaid}
+                    invalid={pressed && problem !== null}
+                  />
                   {pressed && problem !== null ? (
                     <p className="c-s14 m-0" style={BAD} role="alert">
                       {problem}
@@ -290,42 +282,31 @@ function SetUpChooser({ word, types, canCreate, busy, onExisting, onNew, onCance
   const [choice, setChoice] = useState(null);
   const [typeId, setTypeId] = useState('');
   const text = chooserWords(word);
-  const radio = `set-up-${word.word}`;
+
   const ready = choice === 'new' || (choice === 'existing' && typeId !== '');
 
   return (
     <div
+      ref={intoView}
       role="group"
       aria-label={text.question}
       className="rounded-[14px] p-4 md:p-5 flex flex-col gap-2"
       style={{ background: 'var(--raise)' }}
     >
       <p className="c-s15 c-w6 c-t1 m-0">{text.question}</p>
-      <label className="flex items-center gap-3 min-h-11 c-s15 c-t1">
-        <input type="radio" name={radio} className="w-[18px] h-[18px] flex-shrink-0" style={TICK} checked={choice === 'existing'} onChange={() => setChoice('existing')} />
-        {text.existing}
-      </label>
+      <ChoiceCards
+        stack
+        label={text.question}
+        choices={[
+          { value: 'existing', title: text.existing },
+          { value: 'new', title: text.fresh, disabled: !canCreate },
+        ]}
+        value={choice}
+        onChange={setChoice}
+      />
       {choice === 'existing' ? (
-        <div className="pl-[30px]" style={{ maxWidth: '24rem' }}>
-          <select
-            aria-label={`Which membership ${word.word} is`}
-            value={typeId}
-            onChange={(event) => setTypeId(event.target.value)}
-            className="c-input"
-          >
-            <option value="">{text.pick}</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <PickList label={`Which membership ${word.word} is`} placeholder={text.pick} options={types.map((t) => ({ value: t.id, label: t.name }))} value={typeId} onChange={setTypeId} width={384} />
       ) : null}
-      <label className="flex items-center gap-3 min-h-11 c-s15 c-t1" style={{ opacity: canCreate ? 1 : 0.5 }}>
-        <input type="radio" name={radio} className="w-[18px] h-[18px] flex-shrink-0" style={TICK} checked={choice === 'new'} disabled={!canCreate} onChange={() => setChoice('new')} />
-        {text.fresh}
-      </label>
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           type="button"
@@ -349,17 +330,17 @@ export function NotSetUp({ rows, types, canCreate, off, busy, choosing, onChoose
   const [asking, setAsking] = useState(null);
   if (rows.length === 0) return null;
   return (
-    <section aria-label="On your member list, not set up yet" className="c-card overflow-hidden">
+    <section aria-label={say('On your member list, not set up yet')} className="c-card overflow-hidden">
       <div className="flex flex-col gap-1 px-5 pt-5 pb-4 md:px-6">
-        <h2 className="c-h2">On your member list, not set up yet</h2>
+        <h2 className="c-h2">{say('On your member list, not set up yet')}</h2>
         <p className="c-s14 c-t2 m-0" style={{ maxWidth: 640 }}>
-          Your member list says people have these memberships, but they have no price here yet. Set each one up once,
-          and the people who have it get it, with the renewal or end date from your list.
+          {say('Your member list says people have these memberships, but they are not on your price list. Set each one up once, and the people who have it get it, with the renewal or end date from your list.')}
         </p>
       </div>
-      <ul className="c-items px-4 pb-4 md:px-6 md:pb-6">
+      <ul className="c-items c-items-in">
         {rows.map((word) => {
           const archived = archivedLine(word);
+          const retired = archivedNameLine(word);
           const again = againWords(word);
           return (
             <li key={word.word} className="c-item" data-word-row={word.word}>
@@ -378,7 +359,7 @@ export function NotSetUp({ rows, types, canCreate, off, busy, choosing, onChoose
                   </button>
                 )}
               </div>
-              {archived !== null ? <p className="c-s14 c-t2 m-0">{archived}</p> : null}
+              {(archived ?? retired) !== null ? <p className="c-s14 c-t2 m-0">{archived ?? retired}</p> : null}
               {asking === word.word ? (
                 <ConfirmInline
                   question={again.question}

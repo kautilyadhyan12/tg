@@ -2,6 +2,7 @@
 // sentence is tested without a browser. Written for someone who opened a gym last week.
 import { VISIT_ADD_DAYS_BACK } from '@app/shared';
 import { BOARD_TABS, PERIODS, dayLabel, removedText, timeText } from '../../components/gym/leaderboardView';
+import { say } from '../../utils/ownWords';
 
 export function canSeeLeaderboard(privileges) {
   return Array.isArray(privileges) && privileges.includes('leaderboard.manage');
@@ -84,7 +85,9 @@ export function emptyLine(board) {
       ? 'Nobody has a streak yet. A streak is weeks in a row with at least one check-in.'
       : 'Nobody has a streak: no one has been checked in at the front desk in the last 30 days.';
   }
-  return board.board === 'gym_days' ? 'Nobody was checked in during this period.' : 'Nobody finished a workout in the app during this period.';
+  return board.board === 'gym_days'
+    ? 'Nobody was checked in during this period. Everybody checked in at the front desk is counted here.'
+    : 'Nobody finished a workout in the app during this period. A workout is counted once it is finished in the app.';
 }
 
 /** People on the list who cannot be on a board. */
@@ -115,7 +118,7 @@ export function rowTag(row, board) {
 /** One board's line on a person's panel: "1st · 3 visits", or why there is no place. */
 export function panelPlace(board, hidden) {
   if (board.place !== null) return null;
-  if (hidden === null && board.value > 0 && board.memberStatus !== 'shown') return "No place — members don't see this board now";
+  if (hidden === null && board.value > 0 && board.memberStatus !== 'shown') return say("No place — members don't see this board now");
   return 'No place';
 }
 
@@ -218,11 +221,11 @@ const KEPT = "Nobody else's visits change.";
 
 /** The box before a visit is removed. `day` is the counted day it is on and `counted` the
  *  person's visits for the period on screen. */
-export function removeVisitBox(name, visit, day, counted) {
+export function removeVisitBox(name, visit, day, counted, clockFormat) {
   const what =
     typeof visit.addedOn === 'string'
       ? `the visit added for ${dayLabel(day.day)}`
-      : `the ${timeText(visit.at, counted.timezone)} visit on ${dayLabel(day.day)}`;
+      : `the ${timeText(visit.at, counted.timezone, clockFormat)} visit on ${dayLabel(day.day)}`;
   const period = periodWords(counted.period);
   const number =
     day.visits.length === 1

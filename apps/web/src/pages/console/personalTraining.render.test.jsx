@@ -3,6 +3,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { linesOf, pickLine, pickTime, pickedLine } from '../../test-pickers';
 
 const api = {
   getPtTrainers: vi.fn(),
@@ -141,7 +142,7 @@ describe('the page for whoever runs the timetable', () => {
   it('lists the trainers who are set up, says what the page is for, and shows the first one’s week: never the reader as a trainer', async () => {
     open();
     expect(await screen.findByText('One-to-one sessions with a trainer. Set when each trainer is available, then book members into their available times.')).toBeTruthy();
-    expect(screen.getByText('These hours repeat every week. A class a trainer coaches is taken off their available times by itself.')).toBeTruthy();
+    expect(screen.getByText('These hours repeat every week. A class a trainer coaches is taken off their available times automatically.')).toBeTruthy();
     const rows = screen.getAllByTestId('pt-trainer');
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain('Sam Reed · 60-minute sessions');
@@ -161,7 +162,7 @@ describe('the page for whoever runs the timetable', () => {
     expect(day.getByTestId('pt-session').textContent).toContain('10:00 – 11:00 · Maya Lopez');
     expect(day.getByTestId('pt-session').textContent).toContain('PT 10 · 1 session used');
     // The week before today is not offered; the next one is one press away, and the page says how far it goes.
-    expect(screen.getByText('Sessions can be booked up to Tue 1 Dec.')).toBeTruthy();
+    expect(screen.getByText('Staff can book sessions up to Tue 1 Dec.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Previous week/ }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
     await waitFor(() => expect(api.getPtWeek).toHaveBeenLastCalledWith('g1', SAM, '2026-10-14'));
@@ -194,8 +195,9 @@ describe('the page for whoever runs the timetable', () => {
     expect(hrefOf('Open Memberships')).toBe('/console/iron-house/memberships');
     expect(hrefOf('Open Members')).toBe('/console/iron-house/members');
     expect(setupBox().getAllByRole('link')).toHaveLength(3);
-    // The step to do next has the orange button, and only that one.
-    expect(setupBox().getByRole('link', { name: 'Invite staff' }).className).toContain('c-btn-p');
+    // The step to do next has the orange button, and only that one: the step's own, with Invite staff beside it (33f-ii).
+    expect(setupBox().getByRole('button', { name: 'Add a trainer' }).className).toContain('c-btn-p');
+    expect(setupBox().getByRole('link', { name: 'Invite staff' }).className).not.toContain('c-btn-p');
     expect(setupBox().getByRole('link', { name: 'Open Memberships' }).className).not.toContain('c-btn-p');
 
     expect(screen.getByTestId('pt-no-trainers').textContent).toBe('No trainers yet.');
@@ -204,13 +206,46 @@ describe('the page for whoever runs the timetable', () => {
     expect(api.getPtWeek).not.toHaveBeenCalled();
   });
 
+  it("step 1's button does step 1: the picker, with the only person on the staff already picked, ready for their hours (33f-ii)", async () => {
+    api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [owner] }) });
+    open();
+    await screen.findByTestId('pt-setup');
+    expect(screen.getByRole('button', { name: 'Set their hours' }).disabled).toBe(true);
+    fireEvent.click(setupBox().getByRole('button', { name: 'Add a trainer' }));
+    const hours = screen.getByRole('button', { name: 'Set their hours' });
+    expect(hours.disabled).toBe(false);
+    expect(document.activeElement).toBe(hours);
+    expect(screen.getByRole('combobox', { name: 'Add a trainer' }).textContent).toContain(owner.name);
+    fireEvent.click(hours);
+    // Their hours are open: the step's button waits until they are saved or put away.
+    expect(setupBox().getByRole('button', { name: 'Add a trainer' }).disabled).toBe(true);
+    expect(api.savePtTrainer).not.toHaveBeenCalled();
+  });
+
+  it('several on the staff: nobody is picked for them, and the keyboard is on the list', async () => {
+    api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [ana, owner] }) });
+    open();
+    await screen.findByTestId('pt-setup');
+    fireEvent.click(setupBox().getByRole('button', { name: 'Add a trainer' }));
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Add a trainer' }));
+    expect(screen.getByRole('button', { name: 'Set their hours' }).disabled).toBe(true);
+  });
+
+  it('nobody on the staff to add: Invite staff is the step to do next, as it was', async () => {
+    api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [] }) });
+    open();
+    await screen.findByTestId('pt-setup');
+    expect(setupBox().queryByRole('button', { name: 'Add a trainer' })).toBeNull();
+    expect(setupBox().getByRole('link', { name: 'Invite staff' }).className).toContain('c-btn-p');
+  });
+
   it('a gym that sells no memberships has three steps, and is not told to tick one', async () => {
     api.getPtTrainers.mockResolvedValue({ data: trainers({ gymHasTypes: false, setup: NOT_DONE, trainers: [ana, owner] }) });
     open();
     await screen.findByTestId('pt-setup');
     expect(screen.getByTestId('pt-setup-count').textContent).toBe('0 of 3 done');
     expect(stepRows().map(([key]) => key)).toEqual(['trainer', 'people', 'book']);
-    expect(stepText('people')).toContain('2. Put your members on your list · Not done yet');
+    expect(stepText('people')).toContain('2. Add your members to your list · Not done yet');
     expect(screen.getByTestId('pt-setup').textContent).not.toContain('Includes personal training');
     expect(setupBox().queryByRole('link', { name: 'Open Memberships' })).toBeNull();
   });
@@ -327,6 +362,7 @@ describe('the page for whoever runs the timetable', () => {
     api.getPtTrainers.mockResolvedValue({ data: trainers({ setup: NOT_DONE, trainers: [ana, owner] }) });
     open();
     await screen.findByTestId('pt-setup');
+    expect(setupBox().getByRole('button', { name: 'Add a trainer' }).disabled).toBe(true);
     expect(setupBox().getByRole('button', { name: 'Invite staff' }).disabled).toBe(true);
     expect(setupBox().queryByRole('link', { name: 'Invite staff' })).toBeNull();
     expect(hrefOf('Open Memberships')).toBe('/console/iron-house/memberships');
@@ -383,9 +419,9 @@ describe('the page for whoever runs the timetable', () => {
     api.savePtTrainer.mockResolvedValue({ data: trainers({ trainers: [anaSet, owner, sam] }) });
     open();
     await screen.findAllByTestId('pt-trainer');
-    const add = screen.getByLabelText('Add a trainer');
-    expect([...add.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member of staff', 'Ana Diaz', 'Harbour Owner (you)']);
-    fireEvent.change(add, { target: { value: ANA } });
+    expect(linesOf('Add a trainer')).toEqual(['Ana Diaz', 'Harbour Owner (you)']);
+    expect(pickedLine('Add a trainer')).toBe('Choose a member of staff');
+    pickLine('Add a trainer', 'Ana Diaz');
     fireEvent.click(screen.getByRole('button', { name: 'Set their hours' }));
     const form = within(screen.getByTestId('pt-hours-panel'));
     expect(form.getByRole('heading', { name: 'Hours for Ana Diaz' })).toBeTruthy();
@@ -404,16 +440,21 @@ describe('the page for whoever runs the timetable', () => {
     await friday();
     expect(screen.getByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
     // Picked in the list, before any button.
-    fireEvent.change(screen.getByLabelText('Add a trainer'), { target: { value: OWNER } });
+    pickLine('Add a trainer', 'Harbour Owner (you)');
     expect(screen.queryByRole('heading', { name: /^Sam Reed · / })).toBeNull();
     expect(screen.queryByTestId('pt-day')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Hide .*week$/ })).toBeNull();
+    // Nobody puts the pick back, and the first trainer's week with it.
+    pickLine('Add a trainer', 'Nobody');
+    expect(pickedLine('Add a trainer')).toBe('Choose a member of staff');
+    expect(screen.getByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
+    pickLine('Add a trainer', 'Harbour Owner (you)');
     // And while their hours form is open.
     fireEvent.click(screen.getByRole('button', { name: 'Set their hours' }));
     expect(screen.getByRole('heading', { name: 'Hours for Harbour Owner (you)' })).toBeTruthy();
     expect(screen.queryByTestId('pt-day')).toBeNull();
     // Closing the form without saving, the list still names the person picked, so the week stays away.
-    fireEvent.click(within(screen.getByTestId('pt-hours-panel')).getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(within(screen.getByTestId('pt-hours-panel')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('pt-day')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: "View Sam Reed's week" }));
     expect((await screen.findAllByTestId('pt-day-tab')).length).toBe(7);
@@ -577,7 +618,7 @@ describe('a trainer on the usual permissions', () => {
     open();
     expect(await screen.findByRole('heading', { name: 'Your hours' })).toBeTruthy();
     expect(screen.getByText('One-to-one sessions. Set when you are available; the sessions booked with you appear below.')).toBeTruthy();
-    expect(screen.getByText('These hours repeat every week. A class you coach is taken off your available times by itself.')).toBeTruthy();
+    expect(screen.getByText('These hours repeat every week. A class you coach is taken off your available times automatically.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Trainers' })).toBeNull();
     expect(screen.queryByLabelText('Add a trainer')).toBeNull();
     const day = await friday();
@@ -721,6 +762,21 @@ describe('cancelling', () => {
 });
 
 describe('hours', () => {
+  it('hours just added come into sight, and only those', async () => {
+    const had = Element.prototype.scrollIntoView;
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Add hours on Tuesday' }));
+      expect(into.mock.instances).toHaveLength(1);
+      expect(within(into.mock.instances[0]).getByRole('button', { name: 'Tuesday from' })).toBeTruthy();
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
   it('Edit hours opens the form as saved; a typed length that is not one is said, and Save waits', async () => {
     api.savePtTrainer.mockResolvedValue({ data: trainers({ trainers: [ana, owner, { ...sam, sessionMinutes: 20 }] }) });
     open();
@@ -743,7 +799,20 @@ describe('hours', () => {
     expect(screen.getByTestId('pt-trainer').textContent).toContain('20-minute sessions');
   });
 
-  it('hours that cannot be saved say why, and Close puts nothing through', async () => {
+  it("a session's length: plus and minus stop at the longest and the shortest, and never make a big number a small one", async () => {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const form = within(screen.getByTestId('pt-hours-panel'));
+    const length = form.getByLabelText('How long is one session? (minutes)');
+    const press = (way) => fireEvent.click(form.getByRole('button', { name: `How long is one session? (minutes): ${way}` }));
+    for (const [typed, way, then] of [['995', 'one more', '995'], ['235', 'one more', '240'], ['240', 'one more', '240'], ['15', 'one less', '10'], ['10', 'one less', '10']]) {
+      fireEvent.change(length, { target: { value: typed } });
+      press(way);
+      expect(length.value, `${typed}, ${way}`).toBe(then);
+    }
+  });
+
+  it('hours that cannot be saved say why, and Cancel puts nothing through', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
     const form = within(screen.getByTestId('pt-hours-panel'));
@@ -752,7 +821,7 @@ describe('hours', () => {
     expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(true);
     fireEvent.click(form.getByLabelText('Takes personal training sessions'));
     expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(false);
-    fireEvent.click(form.getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
     expect(api.savePtTrainer).not.toHaveBeenCalled();
     expect(screen.getByTestId('pt-trainer').textContent).toContain('Fri · 09:00 – 12:00');
   });
@@ -849,12 +918,8 @@ describe("a trainer's time off", () => {
     fireEvent.click(panel().getByRole('button', { name: 'Part of one day' }));
     pickDays('Fri 9 Oct 2026', undefined, 'Day');
     expect(panel().getByText('Pick a start and an end time.')).toBeTruthy();
-    const pick = (label, hour, minute) => {
-      fireEvent.change(panel().getByLabelText(`${label} hour`), { target: { value: hour } });
-      fireEvent.change(panel().getByLabelText(`${label} minute`), { target: { value: minute } });
-    };
-    pick('Time off from', '9', '0');
-    pick('Time off to', '12', '0');
+    pickTime('Time off from', { hour: '09', minute: '00' }, panel());
+    pickTime('Time off to', { hour: '12', minute: '00' }, panel());
     fireEvent.click(panel().getByRole('button', { name: 'Add time off' }));
     await waitFor(() => expect(api.addPtTimeOff).toHaveBeenCalledTimes(1));
     expect(api.addPtTimeOff.mock.calls[0][2]).toMatchObject({ fromDate: '2026-10-09', toDate: '2026-10-09', fromMinute: 540, toMinute: 720 });
@@ -1115,11 +1180,12 @@ describe('came or no-show', () => {
     api.getPtWeek.mockImplementation((gymId, trainer, from) => Promise.resolve({ data: from === '2026-09-30' ? past : week([mayaSession()], { firstDay: '2026-09-09' }) }));
     open();
     await friday();
-    expect(screen.queryByText('Days that have passed are shown so you can mark who came.')).toBeNull();
+    expect(screen.queryByText(/Days that have passed are shown/)).toBeNull();
     const previous = screen.getByRole('button', { name: /Previous week/ });
     expect(previous.disabled).toBe(false);
     fireEvent.click(previous);
-    expect(await screen.findByText('Days that have passed are shown so you can mark who came.')).toBeTruthy();
+    // How far ahead sessions can be booked stays said beside it (33d-ii).
+    expect(await screen.findByText(/^Staff can book sessions up to .+\. Days that have passed are shown so you can mark who came\.$/)).toBeTruthy();
     expect(within(screen.getByTestId('pt-mark')).getByRole('button', { name: 'Mark that Maya Lopez came' })).toBeTruthy();
   });
 });
@@ -1194,7 +1260,7 @@ describe('Go to a date', () => {
     expect(api.getPtWeek.mock.calls.length).toBe(reads);
   });
 
-  it('a day outside it reads the week that starts on that day and opens it; days the page cannot show cannot be picked', async () => {
+  it('a day outside it reads the week that day is in and opens it; days the page cannot show cannot be picked', async () => {
     api.getPtWeek.mockImplementation((gymId, trainer, from) =>
       Promise.resolve({ data: from === '2026-10-20' ? laterWeek() : week([mayaSession()], { firstDay: '2026-09-09' }) }),
     );
@@ -1275,5 +1341,10 @@ describe('a busy day of personal training (V8)', () => {
     fireEvent.click(day.getByRole('button', { name: 'View all 20 available times' }));
     expect(later('[data-testid="pt-session"]')).toHaveLength(0);
     expect(later('[data-testid="pt-times"] > *')).toHaveLength(0);
+    // Each closes again by itself (33f-ii).
+    fireEvent.click(day.getAllByRole('button', { name: 'View fewer' })[1]);
+    expect([later('[data-testid="pt-session"]').length, later('[data-testid="pt-times"] > *').length]).toEqual([0, 12]);
+    fireEvent.click(day.getByRole('button', { name: 'View fewer' }));
+    expect(later('[data-testid="pt-session"]')).toHaveLength(7);
   });
 });

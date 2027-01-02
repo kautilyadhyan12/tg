@@ -9,10 +9,12 @@ describe("naming a workout's exercises", () => {
 
   it("names an exercise the Library holds by its own name and kind", () => {
     // The plank has no clip, so no picture for the camera's question either (53m-i).
-    expect(named("plank")).toEqual({ name: "Plank", kind: "strength", picture: null, clip: null, tracked: null });
+    expect(named("plank")).toEqual({ name: "Plank", kind: "strength", picture: null, clip: null, tracked: null, oneHand: false });
+    // One hand does the whole set: the report points at the arm that holds the weight (54t-iii).
+    expect([named("dumbbell_squat_snatch").oneHand, named("barbell_squat_snatch").oneHand]).toEqual([true, false]);
     const curl = realLibrary().find((e) => e.id === "barbell_curl");
     expect(curl?.clip).toBeTruthy();
-    expect(named("barbell_curl")).toEqual({ name: "Barbell Curl", kind: "strength", picture: curl?.picture, clip: curl?.clip, tracked: curl?.tracked });
+    expect(named("barbell_curl")).toEqual({ name: "Barbell Curl", kind: "strength", picture: curl?.picture, clip: curl?.clip, tracked: curl?.tracked, oneHand: false });
   });
 
   it.each([

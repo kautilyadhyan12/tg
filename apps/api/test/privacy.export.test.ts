@@ -122,6 +122,7 @@ d("DPDP data export (real Postgres)", () => {
     // A day's food targets (34f-i).
     await sql`INSERT INTO food_day_targets (user_id, day, kcal, protein_g, carbs_g, fat_g) VALUES (${userId}, '2026-10-01', 1800, 120, 200, 60)`;
     await sql`INSERT INTO weekly_challenges (user_id, week_start, time_zone, codes) VALUES (${userId}, '2026-09-28', 'UTC', ARRAY['train_days_3'])`;
+    await sql`INSERT INTO training_weeks (user_id, week_start, planned_days) VALUES (${userId}, '2026-09-28', 3)`;
     // A reaction to a gym's post (19b-i): the person's own tap.
     await sql`INSERT INTO gym_post_reactions (gym_id, post_id, user_id, reaction) VALUES (${postGymId}, ${postId}, ${userId}, 'like')`;
     // A report of a post and a gym's stop on their posting (19b-ii-a): about the person.
@@ -165,6 +166,8 @@ d("DPDP data export (real Postgres)", () => {
       WITH c AS (
         INSERT INTO gym_challenges (gym_id, challenge_key, name, subject, counted_by, unit, starts_on, ends_on, who)
         VALUES (${postGymId}, gen_random_uuid(), 'fixture own challenge', 'own', 'staff', 'push-ups', current_date, current_date + 7, 'everyone') RETURNING id
+      ), f AS (
+        INSERT INTO gym_challenge_finishes (gym_id, challenge_id, user_id) SELECT ${postGymId}, c.id, ${userId} FROM c
       )
       INSERT INTO gym_challenge_scores (gym_id, challenge_id, user_id, value) SELECT ${postGymId}, c.id, ${userId}, 40 FROM c`;
     // A team of a challenge that they are in (19d-ii-a).
@@ -214,6 +217,8 @@ d("DPDP data export (real Postgres)", () => {
     await sql`INSERT INTO meal_log_corrections (meal_log_id, field, original, corrected)
               VALUES (${meal[0]?.id ?? ""}, ${`grams-${label}`}, ${sql.json({ g: 100 })}, ${sql.json({ g: 120 })})`;
     await sql`INSERT INTO meal_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
+    // Blocked once and let back in (14e): the note is Kd's own.
+    await sql`INSERT INTO person_blocks (user_id, reason, note, blocked_at, ended_at) VALUES (${userId}, 'spam', 'a note of Kd''s', now() - interval '2 days', now())`;
     await sql`INSERT INTO email_changes (id, user_id, old_email, new_email, token_hash, expires_at) VALUES (gen_random_uuid(), ${userId}, ${`old-export-${userId}@example.com`}, ${`new-export-${userId}@example.com`}, md5(random()::text), now() + interval '14 days')`;
     await sql`INSERT INTO body_measurement_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
     await sql`INSERT INTO run_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
@@ -268,6 +273,9 @@ d("DPDP data export (real Postgres)", () => {
       expect({ t, n: out.data[t]?.length ?? -1 }).toEqual({ t, n: 1 });
     }
     expect(out.user["display_name"]).toBe(u.name);
+    // Each time they were blocked, with the reason they were told; Kd's own note about it is his (14e).
+    expect(out.data["person_blocks"]).toEqual([expect.objectContaining({ reason: "spam" })]);
+    expect(JSON.stringify(out.data["person_blocks"])).not.toContain("note");
     // The date of birth given on Before you start (14e-i) is the person's own, and comes with the rest.
     expect(out.user["date_of_birth"]).toBe("1994-04-21");
     // The notification switches they set in Settings (19d).

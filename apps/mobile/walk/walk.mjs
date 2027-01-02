@@ -29,6 +29,7 @@ const ASKED_ONLY = new Set([
   "02-email-return-key-did-nothing",
   "15-setup-your-gym",
   "19-notifications-ask",
+  "33-apple-health-first-ask",
   "33-workout-asks-training",
   "33-workout-asks-training-answered",
   "34-workout-asks-equipment",

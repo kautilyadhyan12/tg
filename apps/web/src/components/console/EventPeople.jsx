@@ -6,6 +6,7 @@ import SaidHere from '../../pages/console/SaidHere';
 import { saidPlace } from '../../pages/console/saidPlace';
 import { ConsoleLoading } from './ConsoleStates';
 import { intoView } from './intoView';
+import ViewAll from './ViewAll';
 
 // WHO IS COMING TO AN EVENT, for staff (ROADMAP 19c-ii; spec Part 3 §15.4): the people
 // with a place and the waitlist, first in line first, and Remove on each. Drawn inside
@@ -26,7 +27,7 @@ function PersonRow({ person, place, waiting, eventName, later, canRemove, busy, 
         <span className="min-w-0">{name}</span>
       </span>
       {canRemove && !asking ? (
-        <button type="button" onClick={() => onAsk({ person, waiting, index: place - 1 })} disabled={busy} className="c-btn c-btn-quiet c-btn-sm flex-shrink-0" aria-label={`Remove ${name} from ${eventName}`}>
+        <button type="button" onClick={() => onAsk({ person, waiting, index: place - 1 })} disabled={busy} className="c-btn c-btn-d c-btn-sm flex-shrink-0" aria-label={`Remove ${name} from ${eventName}`}>
           Remove
         </button>
       ) : null}
@@ -192,11 +193,14 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
                 </li>
               ) : null}
             </ul>
-            {list.rows.length > PEOPLE_FIRST && !open ? (
-              <button type="button" onClick={() => setAll((was) => ({ ...was, [list.key]: true }))} className="c-btn c-btn-link c-ev-all c-touch self-start">
-                {`View all ${list.rows.length.toLocaleString('en-GB')}`}
-              </button>
-            ) : null}
+            <ViewAll
+              all={open}
+              onChange={(next) => setAll((was) => ({ ...was, [list.key]: next }))}
+              count={list.rows.length}
+              first={PEOPLE_FIRST}
+              label={`View all ${list.rows.length.toLocaleString('en-GB')}`}
+              className="c-btn c-btn-link c-ev-all c-touch self-start"
+            />
           </section>
         );
       })}

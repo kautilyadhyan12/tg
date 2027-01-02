@@ -35,6 +35,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 64291,
+    "page": "https://strengthlevel.com/strength-standards/seated-dumbbell-curl",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Seated Dumbbell Curl",

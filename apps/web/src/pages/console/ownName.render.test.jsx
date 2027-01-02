@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { pickZone } from '../../test-pickers';
 
 const calls = [];
 const updateProfile = vi.fn();
@@ -61,12 +62,13 @@ const open = (path) =>
 const nameBox = (within_ = screen) => within_.getByRole('textbox', { name: /^Your name/ });
 const type = (box, value) => fireEvent.change(box, { target: { value } });
 
-describe('an owner types their name in Create your organisation', () => {
+describe('an owner types their name in Create your business', () => {
   const fillTheRest = async () => {
     type(screen.getByLabelText('Gym name'), 'Core Gym');
     type(screen.getByLabelText('City'), 'Toronto');
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByRole('option', { name: 'Canada' }));
+    pickZone('Time zone', 'Toronto, Canada');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('checkbox'));
   };

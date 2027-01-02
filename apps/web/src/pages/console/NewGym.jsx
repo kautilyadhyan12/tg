@@ -7,6 +7,8 @@ import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
 import { AgreeTick } from '../../components/console/BusinessTerms';
 import OwnNameField from '../../components/console/OwnNameField';
+import ZonePick from '../../components/console/ZonePick';
+import { zoneForCountry } from '../../components/console/timeZoneWords';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgs } from './consoleOrgs';
 import { useConsoleSignOut } from './consoleSignOut';
@@ -25,7 +27,7 @@ import {
 // Part 3 §4.0's onboarding wizard, reduced to the steps that have a server
 // behind them — and the reduction is stated rather than quietly performed.
 //
-// "Create your organisation": the type is one of the five kinds of business
+// "Create your business": the type is one of the five kinds of business
 // (Kd, 2026-10-16), and the words on the screen follow it (`orgWords`). The
 // file keeps its name; the route is still `/console/new`.
 //
@@ -82,6 +84,17 @@ export default function NewGym() {
   // whatever it detected is in the list, so the prefill cannot be silently
   // replaced by the first alphabetical zone.
   const [timezone, setTimezone] = useState(detected ?? '');
+  const heldZones = useMemo(() => [detected], [detected]);
+  // The country picked fills in the time zone, until the person picks one themselves (33c).
+  const [zonePicked, setZonePicked] = useState(false);
+  const pickZone = (zone) => {
+    setTimezone(zone);
+    setZonePicked(true);
+  };
+  const pickCountry = (next) => {
+    setCountry(next);
+    if (!zonePicked) setTimezone(zoneForCountry(next, detected, zones));
+  };
   // "Do you train here too?" (spec Part 3 §10.4): null until answered, never guessed.
   // Yes gives the owner the member app on one of the places; no, the console only.
   const [trainsHere, setTrainsHere] = useState(null);
@@ -98,7 +111,7 @@ export default function NewGym() {
   const [error, setError] = useState(null);
   // A throwaway address cannot open a gym (2b): the way on is another address.
   const [throwaway, setThrowaway] = useState(false);
-  // Ten gyms with no paid plan (2g): the way on is a plan for one of them, from Your organisations.
+  // Ten gyms with no paid plan (2g): the way on is a plan for one of them, from Your businesses.
   const [atUnpaidLimit, setAtUnpaidLimit] = useState(false);
   // DOES THIS PERSON RUN ANYTHING YET? A new owner from the "Manage" door is
   // sent here by `ConsoleHome` because they run nothing (Kd 2026-09-07), and a
@@ -180,7 +193,7 @@ export default function NewGym() {
 
   // ── The page: numbered parts, Create always in sight (V5-d, board `CreateGym`) ──
   const typePart = (
-    <div className="c-choices" role="group" aria-label="What is it?">
+    <div className="c-choices" role="group" aria-label="Type of business">
       {/* THE TYPE COMES FIRST because every label below it follows the answer — a
           trainer is not asked for a "gym name". */}
       {ORG_TYPE_CHOICES.map((choice) => {
@@ -226,7 +239,7 @@ export default function NewGym() {
       </Field>
 
       <Field label="Country">
-        <Select newLook value={country} onChange={setCountry} options={countries} ariaLabel="Country" placeholder="Choose a country" />
+        <Select newLook value={country} onChange={pickCountry} options={countries} ariaLabel="Country" placeholder="Choose a country" />
       </Field>
 
       {inIndia ? (
@@ -249,32 +262,18 @@ export default function NewGym() {
         </Field>
       ) : null}
 
-      <Field label="Timezone">
+      <Field label="Time zone">
         {zones.length > 0 ? (
-          // A native select for ~400 options: the OS picker scrolls and type-ahead
-          // searches, which the app's own dropdown does not, and on a phone it is the
-          // right control. `Select.jsx` is used for the 24-item country list.
-          <select value={timezone} onChange={(e) => setTimezone(e.target.value)} aria-label="Timezone" className="c-sel">
-            {/* A browser that gives no zone: the list says so, never its first zone as if it were picked. */}
-            {timezone === '' ? (
-              <option value="" disabled>
-                Choose a timezone
-              </option>
-            ) : null}
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z}
-              </option>
-            ))}
-          </select>
+          // Where nothing says which zone it is, the box asks: never the first zone as if it were picked.
+          <ZonePick label="Time zone" value={timezone} onChange={pickZone} zones={zones} held={heldZones} country={country} />
         ) : (
           // This browser cannot enumerate zones. Typing one is better than being handed
           // a default — the server proves it names a real zone and refuses it otherwise.
           <input
             type="text"
             value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            aria-label="Timezone"
+            onChange={(e) => pickZone(e.target.value)}
+            aria-label="Time zone"
             className="c-input"
           />
         )}
@@ -317,7 +316,7 @@ export default function NewGym() {
           ) : null}
           {atUnpaidLimit ? (
             <Link to="/console" className="c-btn c-btn-lg c-btn-soft">
-              Your organisations
+              Your businesses
             </Link>
           ) : null}
           {termsChanged ? (
@@ -381,16 +380,16 @@ export default function NewGym() {
   return (
     <div className="c-page">
       <div className="c-stack-xs">
-        <h1 className="c-h1">Create your organisation</h1>
-        <p className="c-sub">Then you can bring your {words.people} in: import your list, or add people one at a time.</p>
+        <h1 className="c-h1">Create your business</h1>
+        <p className="c-sub">Then you can add your {words.people}: import your list, or add people one at a time.</p>
       </div>
 
       <form onSubmit={submit} noValidate>
         <StepsPage
           parts={[
             ...(own.asked ? [{ key: 'you', title: 'About you', children: <OwnNameField own={own} disabled={submitting} /> }] : []),
-            { key: 'kind', title: 'What is it?', children: typePart },
-            { key: 'about', title: 'About it', children: aboutPart },
+            { key: 'kind', title: 'Type of business', children: typePart },
+            { key: 'about', title: 'Business details', children: aboutPart },
             { key: 'train', title: trainChoices.question, children: trainPart },
           ]}
           foot={foot}

@@ -435,6 +435,7 @@ export async function planForPaddleItem(sql: SqlOrTx, item: PaddleItem): Promise
 export interface PaddleRow {
   id: string;
   gymId: string;
+  planId: string;
   status: LocalStatus;
   cancelReason: string | null;
   /** When the plan stopped being the gym's; null while live. */
@@ -458,6 +459,7 @@ export async function findProviderSubscription(sql: SqlOrTx, provider: PayProvid
     {
       id: string;
       owner_id: string;
+      plan_id: string;
       status: LocalStatus;
       cancel_reason: string | null;
       ended_at: Date | null;
@@ -467,7 +469,7 @@ export async function findProviderSubscription(sql: SqlOrTx, provider: PayProvid
       handed_over_at: Date | null;
     }[]
   >`
-    SELECT id, owner_id, status, cancel_reason, ended_at, cancel_at_period_end, current_period_end, cancel_sent_at, handed_over_at FROM subscriptions
+    SELECT id, owner_id, plan_id, status, cancel_reason, ended_at, cancel_at_period_end, current_period_end, cancel_sent_at, handed_over_at FROM subscriptions
     WHERE provider = ${provider} AND provider_ref = ${subscriptionId} AND owner_type = 'gym'`;
   const row = rows[0];
   return row === undefined
@@ -475,6 +477,7 @@ export async function findProviderSubscription(sql: SqlOrTx, provider: PayProvid
     : {
         id: row.id,
         gymId: row.owner_id,
+        planId: row.plan_id,
         status: row.status,
         cancelReason: row.cancel_reason,
         endedAt: row.ended_at,
@@ -541,6 +544,8 @@ export async function applySnapshot(
     snapshot: Snapshot;
     checkoutId: string | null;
     now: Date;
+    /** Paid while Paddle or Razorpay is in its test mode (14d): it gives the plan and takes no money. */
+    sandbox: boolean;
     /** A bigger (1d-iii-a) or smaller (1d-iii-b) size's checkout: the gym's plan it takes the place
      *  of, and the end of that plan's paid month as it was when the window was opened. A smaller
      *  size (`afterRenewal`) also takes the place of that plan once it has renewed past that end
@@ -770,11 +775,11 @@ export async function applySnapshot(
         INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap,
                                    current_period_end, cancel_at_period_end, provider, provider_ref,
                                    provider_customer_ref, provider_updated_at, ended_at, cancel_reason,
-                                   past_due_since, follows_subscription_id)
+                                   past_due_since, follows_subscription_id, sandbox)
         VALUES ('gym', ${input.gymId}, ${s.planId}, ${status}, ${trialEndsAt}, ${trialSeatCap},
                 ${s.currentPeriodEnd}, ${s.cancelAtPeriodEnd}, ${input.provider}, ${input.subscriptionId}, ${input.customerId},
                 ${s.updatedAt}, ${ended}, ${decision.kind !== "duplicate" ? null : foreignCard ? FOREIGN_CARD : overSize !== null ? TOO_MANY_MEMBERS : "duplicate"},
-                ${pastDueSince}, ${followed !== null && status !== "expired" ? followed.id : null})
+                ${pastDueSince}, ${followed !== null && status !== "expired" ? followed.id : null}, ${input.sandbox})
         RETURNING id`;
       rowId = inserted[0]?.id ?? null;
       if (rowId === null) throw new Error("subscription insert returned no row");
@@ -822,6 +827,8 @@ export async function applySnapshot(
             trial_seat_cap = CASE WHEN ${decision.status} = 'active' THEN NULL ELSE trial_seat_cap END,
             cancel_at_period_end = ${s.cancelAtPeriodEnd}, provider_updated_at = ${s.updatedAt},
             provider_customer_ref = COALESCE(${input.customerId}, provider_customer_ref),
+            -- In test mode or not, as the company's own message says: a row from before this was kept learns it here.
+            sandbox = ${input.sandbox},
             ended_at = CASE WHEN ${decision.status} = 'expired' THEN COALESCE(ended_at, ${input.now}) ELSE NULL END,
             -- The grace counts from the first failed payment, not from each retry's.
             past_due_since = CASE WHEN ${decision.status} = 'past_due' THEN COALESCE(past_due_since, ${input.now}) ELSE NULL END,
@@ -1824,13 +1831,7 @@ export async function requestCancel(sql: Sql, input: { gymId: string; userId: st
     if (row.provider !== "razorpay" || row.provider_ref === null) return { kind: "no_paid_plan" };
     if (row.cancel_at_period_end) return { kind: "already" };
     if (row.status === "past_due") return { kind: "overdue", rowId: row.id, subscriptionRef: row.provider_ref };
-    // A smaller size waiting goes with it: there is no next month to start it in. Its approved
-    // subscription is ended at Razorpay by the worker (`strandedSmallerSizes`).
-    await tx`
-      UPDATE subscriptions
-      SET cancel_at_period_end = true, pending_plan_id = NULL, pending_from = NULL, pending_requested_plan_id = NULL,
-          pending_held_at = NULL, pending_warned_at = NULL, pending_subscription_ref = NULL
-      WHERE id = ${row.id} AND owner_id = ${input.gymId}`;
+    await setRazorpayPlanToEnd(tx, { gymId: input.gymId, rowId: row.id });
     await insertAudit(tx, {
       actorUserId: input.userId,
       gymId: input.gymId,
@@ -1844,10 +1845,21 @@ export async function requestCancel(sql: Sql, input: { gymId: string; userId: st
   });
 }
 
+/** A plan through Razorpay set to end with the month paid for, under the gym's lock; the worker sends the cancel in the hours
+ *  before. A smaller size waiting goes with it: there is no next month to start it in. Its approved subscription is ended at
+ *  Razorpay by the worker (`strandedSmallerSizes`). For a business Kd closes it waits on instead (`setToEndWhileClosed`). */
+export async function setRazorpayPlanToEnd(tx: TransactionSql, input: { gymId: string; rowId: string }): Promise<void> {
+  await tx`
+    UPDATE subscriptions
+    SET cancel_at_period_end = true, pending_plan_id = NULL, pending_from = NULL, pending_requested_plan_id = NULL,
+        pending_held_at = NULL, pending_warned_at = NULL, pending_subscription_ref = NULL
+    WHERE id = ${input.rowId} AND owner_type = 'gym' AND owner_id = ${input.gymId}`;
+}
+
 /** An overdue plan cancelled at Razorpay: marked as ended by the gym, so a payment Razorpay
  *  takes after `now` — the moment Cancel was pressed — is refunded. Its end is written from
  *  Razorpay's record by the one rule. */
-export async function markCancelSent(sql: Sql, input: { gymId: string; userId: string; rowId: string; now: Date }): Promise<void> {
+export async function markCancelSent(sql: Sql, input: { gymId: string; userId: string | null; rowId: string; now: Date }): Promise<void> {
   await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId); // subscription-writer lock
     const moved = await tx<{ id: string }[]>`
@@ -1882,7 +1894,7 @@ export type KeepPlanOutcome =
 /** "Keep my plan": a plan set to end goes on, while the cancel is still ours alone — not yet
  *  sent, and not within `leadMs` of the end, when the worker sends it. Under the gym's lock and
  *  the row's, so it cannot cross the worker claiming the same row. */
-export async function keepPlan(sql: Sql, input: { gymId: string; userId: string; now: Date; leadMs: number }): Promise<KeepPlanOutcome> {
+export async function keepPlan(sql: Sql, input: { gymId: string; userId: string | null; now: Date; leadMs: number }): Promise<KeepPlanOutcome> {
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId); // subscription-writer lock
     const gyms = await tx<{ status: string }[]>`SELECT status FROM gyms WHERE id = ${input.gymId}`;
@@ -1960,7 +1972,7 @@ export type PaddleKeepSettled =
  *  handed over meanwhile is marked for the worker to set to end again (`handedOverPlansToEnd`),
  *  so the old owner is never charged for a gym they gave away. Otherwise, when Paddle took it,
  *  the plan renews; written once however often it is pressed. */
-export async function settlePaddleKeep(sql: Sql, input: { gymId: string; rowId: string; userId: string; kept: boolean }): Promise<PaddleKeepSettled> {
+export async function settlePaddleKeep(sql: Sql, input: { gymId: string; rowId: string; userId: string | null; kept: boolean }): Promise<PaddleKeepSettled> {
   return await sql.begin(async (tx) => {
     await lockOrgRow(tx, input.gymId); // subscription-writer lock
     const rows = await tx<{ handed_over_at: Date | null; handed_over_from: string | null }[]>`
@@ -2007,13 +2019,16 @@ const CANCEL_ANSWER_LOST_MS = 10 * 60 * 1000;
  *  each is marked sent in the same statement, so two runs never both claim one and Keep my plan
  *  sees it gone. A plan handed over with its gym (4b-iii-b; Kd, 2026-10-20) is claimed whatever
  *  its end: nobody can keep it, and held back, its payer's bank would warn of a charge that never
- *  comes. `gymId` narrows it to one gym (Cancel pressed close to the end, or Accept). */
+ *  comes. A smaller size still waiting (a business Kd has closed) goes now: it has no next month to start.
+ *  `gymId` narrows it to one gym (Cancel pressed close to the end, or Accept). */
 export async function claimCancelsToSend(sql: SqlOrTx, input: { now: Date; leadMs: number; limit: number; gymId?: string }): Promise<CancelToSend[]> {
   const until = new Date(input.now.getTime() + input.leadMs);
   const stale = new Date(input.now.getTime() - CANCEL_ANSWER_LOST_MS);
   const gymId = input.gymId ?? null;
   const rows = await sql<{ id: string; owner_id: string; provider_ref: string; status: LocalStatus }[]>`
-    UPDATE subscriptions SET cancel_sent_at = ${input.now}
+    UPDATE subscriptions
+    SET cancel_sent_at = ${input.now}, pending_plan_id = NULL, pending_from = NULL, pending_requested_plan_id = NULL,
+        pending_held_at = NULL, pending_warned_at = NULL, pending_subscription_ref = NULL
     WHERE id IN (
       SELECT id FROM subscriptions
       WHERE owner_type = 'gym' AND provider = 'razorpay' AND provider_ref IS NOT NULL
@@ -2582,6 +2597,10 @@ export async function claimPlanEndReminders(
       SELECT id FROM subscriptions
       WHERE owner_type = 'gym' AND provider IN ('paddle','razorpay')
         AND cancel_at_period_end AND status IN ('trialing','active')
+        -- A business Kd has closed (14b) cannot keep its plan or choose another, which is all the reminder offers.
+        AND EXISTS (SELECT 1 FROM gyms g WHERE g.id = subscriptions.owner_id AND g.status = 'active')
+        -- Nor is one told that its plan ends while the plan is being started again, Kd having opened it.
+        AND NOT EXISTS (SELECT 1 FROM admin_closures c WHERE c.stopped_subscription_id = subscriptions.id AND c.opened_at IS NOT NULL)
         AND current_period_end > ${input.now} AND current_period_end <= ${weekFrom}
         AND CASE WHEN current_period_end <= ${dayFrom} THEN end_day_reminded_for IS DISTINCT FROM current_period_end
                  ELSE end_week_reminded_for IS DISTINCT FROM current_period_end END

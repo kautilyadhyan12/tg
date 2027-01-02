@@ -22,15 +22,14 @@
 // the real payment window and a fake Razorpay and Paddle: paying in the trial charges that day
 // (RULINGS 2026-09-30), and Razorpay keeps a plan that starts at once "created", which our server
 // writes nothing for, until its first payment is taken (Razorpay, "Subscription States").
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { emailHmac } from "../src/modules/orgs/invites/address.js";
 import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
-import { makeSecondTrialCode, saveSecondTrialCode } from "../src/modules/orgs/secondTrialCode.js";
-import { sha256Hex } from "../src/modules/auth/tokens.js";
+import { makeSecondTrialCode, saveSecondTrialCode, trialCodeHasher } from "../src/modules/orgs/secondTrialCode.js";
 import { FakePaddle, paddleId } from "./fakePaddle.js";
 import { FakeRazorpay } from "./fakeRazorpay.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
@@ -860,8 +859,9 @@ d("the trial belongs to the gym (real Postgres)", () => {
 
       // Kd has looked, and sends the owner a code.
       const code = makeSecondTrialCode();
-      codesMade.push(sha256Hex(code));
-      await saveSecondTrialCode(sql, { email: owner.email, codeHash: sha256Hex(code) });
+      const keptAs = trialCodeHasher(baseEnv.JWT_SECRET)(code);
+      codesMade.push(keptAs);
+      await saveSecondTrialCode(sql, { email: owner.email, codeHash: keptAs, codeLocked: "v1.test", note: "", pressId: randomUUID() });
       const res = await send("POST", `/v1/orgs/${gym}/trial`, { code }, owner.cookies);
       expect(res.statusCode, res.body).toBe(200);
       expect((JSON.parse(res.body) as { outcome: string }).outcome).toBe("started");

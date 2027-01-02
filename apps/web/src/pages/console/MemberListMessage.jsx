@@ -18,6 +18,7 @@ import { Refusal } from './MemberListTags';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import MessageReadyMade, { KindChoice, KindTag } from './MessageReadyMade';
 import { MESSAGE_KIND_LINES, MESSAGE_KIND_QUESTION, messageBoxWords, messageCount, messageDoneLine, selectedWords } from './memberListPeople';
+import { say } from '../../utils/ownWords';
 
 // A MESSAGE TO THE PEOPLE SELECTED (spec Part 3 §16.8; ROADMAP 20f-i). One box, in the
 // middle on a computer and from the bottom on a phone: it names who will get the message
@@ -136,7 +137,7 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
         if (!live) return;
         const fresh = selectionChanged(err);
         if (fresh !== null) {
-          setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+          setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
           onSelectionChanged(fresh);
           return;
         }
@@ -227,7 +228,7 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
       const fresh = selectionChanged(err);
       const box = groupMessagePeopleChanged(err);
       if (fresh !== null) {
-        setError(MEMBER_LIST_SELECTION_CHANGED_WORDS);
+        setError(say(MEMBER_LIST_SELECTION_CHANGED_WORDS));
         onSelectionChanged(fresh);
       } else if (box !== null) {
         // Nothing was sent: the people as they now stand, and the words kept as typed.
@@ -398,7 +399,7 @@ export default function MemberListMessage({ gymId, selection, picked, onSelectio
             </div>
             {from !== null ? (
               <p className="c-s14 c-t2" data-testid="message-kind">
-                <KindTag kind={from.kind} /> {MESSAGE_KIND_LINES[from.kind]}
+                <KindTag kind={from.kind} /> {say(MESSAGE_KIND_LINES[from.kind])}
               </p>
             ) : tidied !== '' ? (
               <KindChoice

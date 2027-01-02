@@ -31,10 +31,13 @@ function library200(): LibraryInput {
     if (base === undefined) throw new Error("the real folder is empty");
     const id = `measure_${String(i).padStart(3, "0")}`;
     const text = { en: { ...base.text.en, name: `Measure ${String(i)} ${base.text.en.name}`, otherNames: base.text.en.otherNames.map((n) => `Measure ${String(i)} ${n}`) } };
-    // A picture, clip or voice belongs to one exercise, so each measured one names files of its own.
-    const picture = base.picture === null ? null : { ...base.picture, file: `${sha256(`${id} picture`)}.webp` };
+    // A picture, clip, voice or count of lifts belongs to one exercise, so each measured one names files and a page of its own.
+    const small = base.picture?.small === undefined ? {} : { small: { ...base.picture.small, file: `${sha256(`${id} small`)}.webp` } };
+    const picture = base.picture === null ? null : { ...base.picture, file: `${sha256(`${id} picture`)}.webp`, ...small };
+    const tracked = base.tracked === undefined ? {} : { tracked: { ...base.tracked, file: `${sha256(`${id} tracked`)}.webp` } };
+    const lifts = base.lifts === null ? null : { ...base.lifts, page: `https://strengthlevel.com/strength-standards/measure-${String(i)}` };
     const clip = base.clip === null ? null : { ...base.clip, file: `${sha256(`${id} clip`)}.mp4` };
-    return { name: `${id}.json`, text: JSON.stringify({ ...base, id, text, picture, clip }, null, 2) };
+    return { name: `${id}.json`, text: JSON.stringify({ ...base, id, text, picture, clip, lifts, ...tracked }, null, 2) };
   });
   return { exerciseFiles, compendium: real.compendium };
 }

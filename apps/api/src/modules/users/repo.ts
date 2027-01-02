@@ -11,7 +11,7 @@ import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
 import { CURRENT_PARENT_VERSION, SIGN_UP_NOTES_KEPT } from "./schemas.js";
-import { underAgeOn } from "@app/shared";
+import { underAgeOn, type AiPhotoUse, type AiPhotosResponse } from "@app/shared";
 import { ageFacts, listUnder18Sql, listUnderSql, personToday, signerUnder18 } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
 
@@ -154,11 +154,12 @@ export async function findAccountByEmail(sql: Sql, email: string): Promise<{ id:
  *  of the history (`recordTypedWeight`). NO KEY UPDATE for the reason
  *  `patchOnboarding` records: plain FOR UPDATE would make every foreign-key
  *  check on this person (a meal, a workout, a weigh-in) wait behind the save. */
-/** What a gym shows of a person, as it was before a save: read under the save's own lock, so two
+/** What a gym shows of a person, and their time zone, as they were before a save: read under the save's own lock, so two
  *  saves at once each compare with what the other left. */
 export interface ShownBefore {
   displayName: string;
   leaderboardOptOut: boolean;
+  timezone: string | null;
 }
 
 export async function updateProfile(
@@ -168,12 +169,12 @@ export async function updateProfile(
   onBefore?: (before: ShownBefore) => void,
 ): Promise<ProfileRow | null> {
   return await sql.begin(async (tx) => {
-    const prevRows = await tx<{ id: string; display_name: string; leaderboard_opt_out: boolean; push_badges: boolean }[]>`
-      SELECT id, display_name, leaderboard_opt_out, push_badges FROM users
+    const prevRows = await tx<{ id: string; display_name: string; leaderboard_opt_out: boolean; push_badges: boolean; timezone: string | null }[]>`
+      SELECT id, display_name, leaderboard_opt_out, push_badges, timezone FROM users
       WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
     const prev = prevRows[0];
     if (prev === undefined) return null;
-    onBefore?.({ displayName: prev.display_name, leaderboardOptOut: prev.leaderboard_opt_out });
+    onBefore?.({ displayName: prev.display_name, leaderboardOptOut: prev.leaderboard_opt_out, timezone: prev.timezone });
 
     // Fixed field→column map; only keys PRESENT in the parsed patch are set.
     const cols: Record<string, string | number | boolean | null> = {};
@@ -836,6 +837,38 @@ export async function insertConsent(
   return rows[0] === undefined ? null : toConsent(rows[0]);
 }
 
+/** Which uses of their photos by OpenAI the person agrees to now (41n): none for an account that is not active. Every photo is
+ *  asked this before it is sent. */
+export async function aiPhotosAllowed(sql: SqlOrTx, userId: string): Promise<AiPhotosResponse> {
+  const [row] = await sql<{ food: boolean; community: boolean }[]>`
+    SELECT ai_food_photos_allowed AS food, ai_community_photos_allowed AS community FROM users WHERE id = ${userId} AND status = 'active'`;
+  return { food: row?.food === true, community: row?.community === true };
+}
+
+/** One use agreed to or turned off, and the row that says so, in one step with the users row held, so the same press sent
+ *  twice, or two at once, change and record it once. Both answers as they then are; null = not active. */
+export async function setAiPhotos(
+  sql: Sql,
+  userId: string,
+  use: AiPhotoUse,
+  allowed: boolean,
+  record: { wordingVersion: string; wording: string; appVersion: string },
+): Promise<AiPhotosResponse | null> {
+  return await sql.begin(async (tx) => {
+    const [held] = await tx`SELECT 1 FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+    if (held === undefined) return null;
+    const was = await aiPhotosAllowed(tx, userId);
+    if (was[use] === allowed) return was;
+    const now = { ...was, [use]: allowed };
+    await tx`UPDATE users SET ai_food_photos_allowed = ${now.food}, ai_community_photos_allowed = ${now.community} WHERE id = ${userId}`;
+    // The moment it was changed, not when a step that waited its turn began: the record reads in order.
+    await tx`
+      INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version, recorded_at)
+      VALUES (${userId}, ${`ai_${use}${allowed ? "" : "_off"}`}, ${record.wordingVersion}, ${record.wording}, ${record.appVersion}, clock_timestamp())`;
+    return now;
+  });
+}
+
 /** The person's own consents, newest first, bounded (a tap is rare; the cap
  *  only keeps a runaway client from making this read unbounded) — with the
  *  count of ALL their rows, so the caller can say when the list is short. */
@@ -1062,6 +1095,34 @@ export async function restoreUser(sql: Sql, userId: string): Promise<boolean> {
       AND deleted_at > now() - (${DPDP_RETENTION_DAYS} * interval '1 day')
     RETURNING id`;
   return rows.length > 0;
+}
+
+/** A reviewers' account that its reviewer deleted, put back as it was, for the next one (`tools/reviewers-again.ts`; only ever
+ *  handed an address the server's settings name). Unlike a person's own undo it gives back the membership the deletion ended,
+ *  told by its instant, the deletion's own; the invitation the deletion set waiting reads accepted again. */
+export async function bringReviewerBack(sql: Sql, email: string, inviteHmac: string | null): Promise<"back" | "active" | "gone" | "none"> {
+  return await sql.begin(async (tx) => {
+    const row = (
+      await tx<{ id: string; status: string; in_time: boolean }[]>`
+        SELECT id, status, coalesce(deleted_at > now() - (${DPDP_RETENTION_DAYS} * interval '1 day'), false) AS in_time
+        FROM users WHERE email = ${email} FOR UPDATE`
+    )[0];
+    if (row === undefined) return "none";
+    if (row.status === "active") return "active";
+    if (!row.in_time) return "gone";
+    const back = await tx<{ gym_id: string }[]>`
+      UPDATE gym_members m SET removed_at = NULL
+      FROM users u
+      WHERE u.id = ${row.id} AND m.user_id = u.id AND m.removed_at = u.deleted_at
+      RETURNING m.gym_id`;
+    if (inviteHmac !== null && back.length > 0) {
+      await tx`
+        UPDATE gym_invites SET state = 'accepted', answered_at = now(), waiting_since = NULL
+        WHERE email_hmac = ${inviteHmac} AND state = 'pending' AND gym_id = ANY(${back.map((one) => one.gym_id)}::uuid[])`;
+    }
+    await tx`UPDATE users SET status = 'active', deleted_at = NULL WHERE id = ${row.id}`;
+    return "back";
+  });
 }
 
 // ── The note to an old address after Change email, with its Undo link (item 19's two extra passes) ──

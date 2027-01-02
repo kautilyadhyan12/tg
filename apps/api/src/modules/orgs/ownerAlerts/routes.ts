@@ -25,6 +25,7 @@ async function pageOf(sql: Sql, link: repo.LinkRow, justNow: boolean): Promise<O
   // Used or not: past its days, or held by somebody no longer an owner, a link shows nothing of the change. The press
   // that has just signed somebody out was made while it was neither (repo.stop checks both under its lock).
   if (!justNow && !link.live) return { state: "closed", reason: "expired" };
+  if (!justNow && link.shut) return { state: "closed", reason: "no_access" };
   if (!justNow && !link.stillOwner) return { state: "closed", reason: "not_owner" };
   // What the email said: one change, or its summary's run.
   const about = await alertAbout(sql, org, link.alert);

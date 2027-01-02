@@ -3,6 +3,8 @@ import { STAFF_ROLE_NAME_MAX } from '@app/shared';
 import { Check, Loader2, Plus, X } from 'lucide-react';
 import { ConfirmInline, ConsoleFailed } from '../../components/console/ConsoleStates';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
+import { intoView } from '../../components/console/intoView';
+import TickLine from '../../components/console/TickLine';
 import { readOnlyNote } from './billingView';
 import { formatJoinedAt, orgWords, staffRoleText } from './consoleView';
 import {
@@ -23,19 +25,19 @@ import {
   staffRoleChoices,
 } from './staffView';
 import { Tick } from './MemberListPanel';
+import { say } from '../../utils/ownWords';
 
 // The two panels of Members → Staff (ROADMAP 23c-ii): Invite staff, and one person who
 // runs the gym. Both open from the right (`SidePanel`; the whole screen on a phone), their
 // buttons at the foot, which is always on screen.
 
-const TICK = { accentColor: 'var(--accent)' };
 const LINE = { borderColor: 'var(--line)' };
 
-/** Bring a question into view when it opens: it is drawn under the button that asked. */
+/** Bring a question into view when it opens, its answers clear of the panel's foot: it is drawn under the button that asked. */
 function useInView(open) {
   const ref = useRef(null);
   useEffect(() => {
-    if (open) ref.current?.scrollIntoView?.({ block: 'nearest' });
+    if (open) intoView(ref.current);
   }, [open]);
   return ref;
 }
@@ -57,27 +59,13 @@ function TickList({ choices, orgType, ticked, disabled, onToggle, testId }) {
   return (
     <div className="flex flex-col gap-4" data-testid={testId}>
       {groupedChoices(choices, orgType).map((group) => (
-        <div key={group.key} className="flex flex-col" role="group" aria-label={group.title}>
-          <span className="c-eyebrow pb-1">{group.title}</span>
-          {group.choices.map((choice) => {
-            const on = ticked.includes(choice.value);
-            return (
-              <label key={choice.value} className="flex items-start gap-3 min-h-11 py-1.5 c-s15 c-t1">
-                <input
-                  type="checkbox"
-                  className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                  style={TICK}
-                  checked={on}
-                  disabled={disabled}
-                  onChange={() => onToggle(choice.value)}
-                />
-                <span className="flex flex-col gap-0.5 min-w-0">
-                  <span>{choice.label}</span>
-                  <span className="c-s14 c-t2">{choice.hint}</span>
-                </span>
-              </label>
-            );
-          })}
+        <div key={group.key} className="flex flex-col gap-2" role="group" aria-label={group.title}>
+          <span className="c-eyebrow">{group.title}</span>
+          {group.choices.map((choice) => (
+            <TickLine key={choice.value} checked={ticked.includes(choice.value)} disabled={disabled} onChange={() => onToggle(choice.value)} note={choice.hint}>
+              {choice.label}
+            </TickLine>
+          ))}
         </div>
       ))}
     </div>
@@ -250,7 +238,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
                 aria-checked={selected}
                 disabled={off}
                 onClick={() => chooseRole(choice.value)}
-                className={`${selected ? 'c-chip c-chip-on' : 'c-chip'} disabled:opacity-50`}
+                className={`${selected ? 'c-chip c-chip-on' : 'c-chip'}`}
               >
                 {choice.label}
               </button>
@@ -260,7 +248,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
             const selected = newRole === null && role === r.id;
             return (
               <span key={r.id} className={selected ? 'c-chip c-chip-on' : 'c-chip'} style={{ paddingRight: 0 }}>
-                <button type="button" role="radio" aria-checked={selected} disabled={off} onClick={() => chooseRole(r.id)} className="self-stretch -my-px flex items-center disabled:opacity-50">
+                <button type="button" role="radio" aria-checked={selected} disabled={off} onClick={() => chooseRole(r.id)} className="c-mayoff self-stretch -my-px flex items-center">
                   {r.name}
                 </button>
                 <button
@@ -268,7 +256,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
                   aria-label={`Delete the role ${r.name}`}
                   disabled={off}
                   onClick={() => setDeleting(r.id)}
-                  className="self-stretch -my-px flex items-center justify-center w-11 md:w-8 disabled:opacity-50"
+                  className="c-mayoff self-stretch -my-px flex items-center justify-center w-11 md:w-8"
                 >
                   <X aria-hidden="true" className="w-3.5 h-3.5" />
                 </button>
@@ -283,7 +271,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
               setDeleting(null);
               setNewRole({ name: '', error: null });
             }}
-            className={`${newRole !== null ? 'c-chip c-chip-on' : 'c-chip'} disabled:opacity-50`}
+            className={`${newRole !== null ? 'c-chip c-chip-on' : 'c-chip'}`}
           >
             <Plus aria-hidden="true" className="w-3.5 h-3.5" />
             New role
@@ -349,16 +337,13 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
         <p className="c-s14 c-t2 m-0">
           We&apos;ll email them an invitation. They sign in with this address and press Accept, and they can open your{' '}
           {words.it}&apos;s console. If they&apos;re already a {words.person} of your {words.it}, they get these permissions
-          straight away. You can change what they can do at any time. Managing staff stays with you.
+          right away. You can change what they can do at any time. Managing staff stays with you.
         </p>
       ) : null}
     </SidePanel>
   );
 }
 
-/** A person's role, and a button for each other role they can be given: manager, trainer
- *  and the gym's own roles (`roleTargets`). A change asks first, because it replaces their
- *  ticks with the new role's: the question is the target's own. */
 /** Records hours (32a-i): on, they clock in and out at the top of the console and their hours are on Hours and pay.
  *  Switched by its button at once, never with Save permissions. */
 function HoursSection({ person, off, error, onSwitch, onSeeHours }) {
@@ -390,6 +375,9 @@ function HoursSection({ person, off, error, onSwitch, onSeeHours }) {
   );
 }
 
+/** A person's role, and a button for each other role they can be given: manager, trainer
+ *  and the gym's own roles (`roleTargets`). A change asks first, because it replaces their
+ *  ticks with the new role's: the question is the target's own. */
 function RoleSection({ person, roles, orgType, words, viewerIsOwner, off, error, onRetry, onChange }) {
   const [asking, setAsking] = useState(null);
   const targets = roleTargets(person, roles, orgType, viewerIsOwner);
@@ -565,7 +553,7 @@ function RemoveSection({ person, words, viewerIsOwner, off, error, onRemove }) {
       ) : person.role === 'owner' && !viewerIsOwner && person.isYou !== true ? (
         <p className="c-s14 c-t2 m-0">Only the owner can change or remove a co-owner.</p>
       ) : !asking ? (
-        <button type="button" onClick={() => setAsking(true)} disabled={off} className="c-btn c-btn-s self-start">
+        <button type="button" onClick={() => setAsking(true)} disabled={off} className="c-btn c-btn-d self-start">
           {leaving ? 'Leave the staff' : 'Remove from staff'}
         </button>
       ) : (
@@ -617,7 +605,7 @@ function RemoveSection({ person, words, viewerIsOwner, off, error, onRemove }) {
 /** Make co-owner (ROADMAP 4b-i): the owner asks this person, who answers on their own
  *  Overview. Asks first, naming who changes and what stays; once sent, says it is waiting
  *  and when it ends, with Cancel request. What happened is said here, in one sentence. */
-function CoOwnerSection({ person, gymName, view, off, note, error, onAsk, onCancel }) {
+function CoOwnerSection({ person, gymName, timeZone, view, off, note, error, onAsk, onCancel }) {
   const [asking, setAsking] = useState(false);
   const question = useInView(asking);
   const name = person.displayName;
@@ -627,7 +615,7 @@ function CoOwnerSection({ person, gymName, view, off, note, error, onAsk, onCanc
       {view.kind === 'waiting' ? (
         <div className="flex flex-col gap-3">
           <p className="c-s14 c-t1 m-0">
-            You asked {name} to be a co-owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until)}.
+            You asked {name} to be a co-owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until, timeZone)}.
           </p>
           <button type="button" onClick={onCancel} disabled={off} className="c-btn c-btn-s c-btn-sm self-start">
             Cancel request
@@ -679,7 +667,7 @@ function CoOwnerSection({ person, gymName, view, off, note, error, onAsk, onCanc
  *  answer on their own Overview. Asks first, naming who changes and how; once sent, says it
  *  is waiting and when it ends, with Cancel request. A plan paid through Paddle (4b-iii-a): the
  *  box says it stops renewing (`planStops`), and that the new owner then chooses one. */
-function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planStops = null, squareConnected = false, off, note, error, onAsk, onCancel, onOpen }) {
+function OwnerSection({ person, gymName, timeZone, words, view, paidPlanNote = null, planStops = null, squareConnected = false, off, note, error, onAsk, onCancel, onOpen }) {
   const [asking, setAsking] = useState(false);
   const question = useInView(asking);
   const name = person.displayName;
@@ -689,7 +677,7 @@ function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planS
       {view.kind === 'waiting' ? (
         <div className="flex flex-col gap-3">
           <p className="c-s14 c-t1 m-0">
-            You asked {name} to be the owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until)}.
+            You asked {name} to be the owner. Waiting for them to accept. The request ends on {formatJoinedAt(view.until, timeZone)}.
           </p>
           <button type="button" onClick={onCancel} disabled={off} className="c-btn c-btn-s c-btn-sm self-start">
             Cancel request
@@ -759,12 +747,12 @@ function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planS
   );
 }
 
-export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null, onRecordsHours = () => undefined, onSeeHours = null }) {
+export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', timeZone = undefined, viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null, onRecordsHours = () => undefined, onSeeHours = null }) {
   const coOwner = coOwnerView(person, viewerIsOwner);
   const owner = ownerView(person, viewerIsOwner, staff, paidPlan);
   const off = busy || readOnly;
   const perms = usePermissions(person, orgType, onSavePrivileges);
-  // A way out of the panel other than its X (See activity, Open another person) asks first too.
+  // A way out of the panel other than its X (View activity, Open another person) asks first too.
   const closeRef = useRef(null);
   const leave = (then) => (closeRef.current === null ? then() : closeRef.current.leave(then));
   return (
@@ -786,14 +774,14 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         </span>
         <p className="c-s14 c-t2 m-0" data-testid="staff-place-line">
           {person.isMember
-            ? `Uses the member app here, which takes one of your places, like any ${words.person}.`
-            : 'Uses the console only, which is free. Not in the member app here.'}
+            ? say`Also uses the member app here, so they count towards your plan's ${words.person} limit.`
+            : say('Uses the console only, which is free. Not in the member app here.')}
         </p>
-        <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since)}</p>
+        <p className="c-s14 c-t2 m-0">On the staff since {formatJoinedAt(person.since, timeZone)}</p>
         {/* What they did, on Staff activity, already showing them alone (4d). */}
         {onSeeActivity !== null ? (
           <button type="button" onClick={() => leave(onSeeActivity)} className="c-btn c-btn-s c-btn-sm self-start">
-            See activity
+            View activity
           </button>
         ) : null}
         {/* The gym was handed over a moment before the owner's Cancel: said here, where the
@@ -811,6 +799,7 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         <CoOwnerSection
           person={person}
           gymName={gymName}
+          timeZone={timeZone}
           view={coOwner}
           off={off}
           note={coOwnerNote}
@@ -823,6 +812,7 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
         <OwnerSection
           person={person}
           gymName={gymName}
+          timeZone={timeZone}
           words={words}
           view={owner}
           paidPlanNote={paidPlanNote}

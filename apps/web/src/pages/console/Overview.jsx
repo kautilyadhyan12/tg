@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Clock3, Users, Wallet } from 'lucide-react';
-import { memberCurrencyForCountry } from '@app/shared';
+import { currencyWords, memberCurrencyForCountry } from '@app/shared';
 import JoinCodeCard from '../../components/console/JoinCodeCard';
 import JoinCodesPanel from '../../components/console/JoinCodesPanel';
 import BringMembersInCard from '../../components/console/BringMembersInCard';
@@ -24,6 +24,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useSectionLink } from './useSectionLink';
 import { useAttention } from './useAttention';
+import ZoneNow from '../../components/console/ZoneNow';
 import { useCameBack } from './useCameBack';
 import { PLAN_SECTION, canOpenPlace, placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
@@ -394,7 +395,7 @@ export default function Overview() {
   if (orgLoading) {
     return (
       <div className="c-page">
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </div>
     );
   }
@@ -411,9 +412,9 @@ export default function Overview() {
     return (
       <div className="c-page">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </div>
@@ -472,8 +473,8 @@ export default function Overview() {
       {/* The owner asked this person to be a co-owner (4b-i), or to take the business over
           (4b-ii): their answer, first. Accepting changes what they may do, so the console's
           own read of the business is taken again. */}
-      <CoOwnerRequest gymId={org.id} gymName={org.name} onAccepted={refreshConsoleOrgsAfterChange} />
-      <CoOwnerRequest kind="owner" gymId={org.id} gymName={org.name} onAccepted={refreshConsoleOrgsAfterChange} />
+      <CoOwnerRequest gymId={org.id} gymName={org.name} timeZone={org.timezone} onAccepted={refreshConsoleOrgsAfterChange} />
+      <CoOwnerRequest kind="owner" gymId={org.id} gymName={org.name} timeZone={org.timezone} onAccepted={refreshConsoleOrgsAfterChange} />
 
       {list.show === 'list' ? (
         <StartHereCard
@@ -572,7 +573,7 @@ export default function Overview() {
                 {/* People waiting outrank the empty-list nudge: a business with people waiting
                     has somebody to talk about. */}
                 {typeof waiting === 'number' && waiting > 0 ? (
-                  <span className="c-s14 c-w6 c-lk">{waitingCountLabel(waiting)} — confirm them here</span>
+                  <span className="c-s14 c-w6 c-lk">{waitingCountLabel(waiting)}. Confirm them here.</span>
                 ) : joined === 0 ? (
                   <span className="c-s14 c-t2">
                     {codes.retired ? `Nobody has joined yet — invite your ${words.people}.` : 'Nobody has joined yet — share your code.'}
@@ -585,8 +586,8 @@ export default function Overview() {
           <section className="c-card px-5 pt-4 pb-3" aria-label="Details">
             <h2 className="c-h2 pb-1">Details</h2>
             {/* What its own prices are in; what KWAZO is paid in is beside its plans. */}
-            {currency !== null ? <Fact label="Currency" value={currency} /> : null}
-            <Fact label="Time zone" value={org.timezone} />
+            {currency !== null ? <Fact label="Currency" value={currencyWords(currency)} /> : null}
+            <Fact label="Time zone" value={<ZoneNow zone={org.timezone} />} />
             <Fact label="Your role" value={roleLabel(org.staffRole, org.orgType, org.coOwner)} />
           </section>
         </div>

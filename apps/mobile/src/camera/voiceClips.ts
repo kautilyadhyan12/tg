@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 27) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 32) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -78,6 +78,8 @@ import clip_phone_back_whole_1 from "../../assets/voice/phone_back_whole_1.m4a";
 import clip_phone_back_whole_2 from "../../assets/voice/phone_back_whole_2.m4a";
 import clip_phone_back_upper_1 from "../../assets/voice/phone_back_upper_1.m4a";
 import clip_phone_back_upper_2 from "../../assets/voice/phone_back_upper_2.m4a";
+import clip_phone_back_or_turn_1 from "../../assets/voice/phone_back_or_turn_1.m4a";
+import clip_phone_back_or_turn_2 from "../../assets/voice/phone_back_or_turn_2.m4a";
 import clip_start_position_1 from "../../assets/voice/start_position_1.m4a";
 import clip_start_position_2 from "../../assets/voice/start_position_2.m4a";
 import clip_start_position_alone_1 from "../../assets/voice/start_position_alone_1.m4a";
@@ -176,9 +178,26 @@ import clip_catch_on_shoulders_1 from "../../assets/voice/catch_on_shoulders_1.m
 import clip_catch_on_shoulders_2 from "../../assets/voice/catch_on_shoulders_2.m4a";
 import clip_pull_to_chest_1 from "../../assets/voice/pull_to_chest_1.m4a";
 import clip_pull_to_chest_2 from "../../assets/voice/pull_to_chest_2.m4a";
+import clip_handles_together_1 from "../../assets/voice/handles_together_1.m4a";
+import clip_handles_together_2 from "../../assets/voice/handles_together_2.m4a";
+import clip_push_further_1 from "../../assets/voice/push_further_1.m4a";
+import clip_push_further_2 from "../../assets/voice/push_further_2.m4a";
+import clip_place_phone_near_hand_dumbbell_1 from "../../assets/voice/place_phone_near_hand_dumbbell_1.m4a";
+import clip_place_phone_near_hand_dumbbell_2 from "../../assets/voice/place_phone_near_hand_dumbbell_2.m4a";
+import clip_catch_in_full_squat_1 from "../../assets/voice/catch_in_full_squat_1.m4a";
+import clip_catch_in_full_squat_2 from "../../assets/voice/catch_in_full_squat_2.m4a";
+import clip_take_overhead_1 from "../../assets/voice/take_overhead_1.m4a";
+import clip_take_overhead_2 from "../../assets/voice/take_overhead_2.m4a";
+import clip_chest_to_floor_1 from "../../assets/voice/chest_to_floor_1.m4a";
+import clip_chest_to_floor_2 from "../../assets/voice/chest_to_floor_2.m4a";
+import clip_jump_over_bar_1 from "../../assets/voice/jump_over_bar_1.m4a";
+import clip_jump_over_bar_2 from "../../assets/voice/jump_over_bar_2.m4a";
+import clip_pull_further_back_1 from "../../assets/voice/pull_further_back_1.m4a";
+import clip_pull_further_back_2 from "../../assets/voice/pull_further_back_2.m4a";
+import clip_torso_still_1 from "../../assets/voice/torso_still_1.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 27;
+export const VOICE_CLIPS_VERSION = 32;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -211,6 +230,7 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   step_back_upper: [clip_step_back_upper_1, clip_step_back_upper_2],
   phone_back_whole: [clip_phone_back_whole_1, clip_phone_back_whole_2],
   phone_back_upper: [clip_phone_back_upper_1, clip_phone_back_upper_2],
+  phone_back_or_turn: [clip_phone_back_or_turn_1, clip_phone_back_or_turn_2],
   start_position: [clip_start_position_1, clip_start_position_2],
   start_position_alone: [clip_start_position_alone_1],
   no_reps: [clip_no_reps_1, clip_no_reps_2],
@@ -234,4 +254,13 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17],
   catch_on_shoulders: [clip_catch_on_shoulders_1, clip_catch_on_shoulders_2],
   pull_to_chest: [clip_pull_to_chest_1, clip_pull_to_chest_2],
+  handles_together: [clip_handles_together_1, clip_handles_together_2],
+  push_further: [clip_push_further_1, clip_push_further_2],
+  place_phone_near_hand_dumbbell: [clip_place_phone_near_hand_dumbbell_1, clip_place_phone_near_hand_dumbbell_2],
+  catch_in_full_squat: [clip_catch_in_full_squat_1, clip_catch_in_full_squat_2],
+  take_overhead: [clip_take_overhead_1, clip_take_overhead_2],
+  chest_to_floor: [clip_chest_to_floor_1, clip_chest_to_floor_2],
+  jump_over_bar: [clip_jump_over_bar_1, clip_jump_over_bar_2],
+  pull_further_back: [clip_pull_further_back_1, clip_pull_further_back_2],
+  torso_still: [clip_torso_still_1],
 };

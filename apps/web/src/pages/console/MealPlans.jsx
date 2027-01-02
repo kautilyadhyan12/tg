@@ -16,6 +16,8 @@ import {
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
+import EmptyPage from '../../components/console/EmptyPage';
+import { intoView } from '../../components/console/intoView';
 
 // PLANS: the meal plans a gym gives its members (ROADMAP Stage 2 24a-i; spec Part 6 §16.6), the Meal
 // plans tab of Fitness plans (Run plans beside it, 24c: `RunPlans.jsx`). The
@@ -78,7 +80,7 @@ function NewPlanBox({ gymId, onMade, onClose }) {
     }
   };
   return (
-    <section className="c-card p-5 flex flex-col gap-3" data-testid="new-plan">
+    <section className="c-card p-5 flex flex-col gap-3" data-testid="new-plan" ref={intoView}>
       <h2 className="c-s16 c-w6 c-t1">New meal plan</h2>
       <Field label="Name">
         <input
@@ -98,7 +100,7 @@ function NewPlanBox({ gymId, onMade, onClose }) {
         <button type="button" onClick={create} disabled={saving} className="c-btn c-btn-p">
           {saving ? 'Creating…' : 'Create plan'}
         </button>
-        <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-quiet">
+        <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-s">
           Cancel
         </button>
       </div>
@@ -160,7 +162,13 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
           {!state.loading && plans === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
           {plans !== null && plans.length === 0 && !adding ? (
             <section className="c-card p-5 md:p-6">
-              <p className="c-s15 c-t2">{readOnly ? 'No meal plans yet.' : PLAN_WORDS.none}</p>
+              <EmptyPage page="plans" words={PLAN_WORDS.none}>
+                {readOnly ? null : (
+                  <button type="button" onClick={() => setAdding(true)} className="c-btn c-btn-p">
+                    Write your first meal plan
+                  </button>
+                )}
+              </EmptyPage>
             </section>
           ) : null}
           {plans !== null && plans.length > 0 ? (
@@ -204,7 +212,7 @@ function MealCard({ meal, at, dayName, readOnly, busy, onChange, onRemove, askin
             <button type="button" onClick={() => onChange(at)} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Change ${name}`}>
               Change
             </button>
-            <button type="button" onClick={() => onAsk(at)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm" aria-label={`Remove ${name}`}>
+            <button type="button" onClick={() => onAsk(at)} disabled={busy} className="c-btn c-btn-d c-btn-sm" aria-label={`Remove ${name}`}>
               Remove
             </button>
           </div>
@@ -219,13 +227,13 @@ function MealCard({ meal, at, dayName, readOnly, busy, onChange, onRemove, askin
         ))}
       </ul>
       {asking ? (
-        <div className="c-callout flex flex-col gap-3" role="dialog" aria-label={`Remove ${name}?`}>
+        <div className="c-callout flex flex-col gap-3" role="dialog" aria-label={`Remove ${name}?`} ref={intoView}>
           <p className="c-s15 c-w6 c-t1">{`Remove ${name} from ${dayName}?`}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => onRemove(at)} disabled={busy} className="c-btn c-btn-danger c-btn-sm">
               Remove meal
             </button>
-            <button type="button" onClick={() => onAsk(null)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+            <button type="button" onClick={() => onAsk(null)} disabled={busy} className="c-btn c-btn-s c-btn-sm">
               Keep it
             </button>
           </div>
@@ -483,7 +491,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
 
   return (
     <Page>
-      <Link to={listTo} className="c-s14 c-w6 c-lk inline-flex items-center gap-1 self-start">
+      <Link to={listTo} className="c-btn c-btn-s c-btn-sm self-start">
         <ChevronLeft aria-hidden="true" className="w-4 h-4" />
         All meal plans
       </Link>
@@ -512,7 +520,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                 say(null);
                 setOpen({ kind: 'delete' });
               })}
-              className="c-btn c-btn-quiet c-btn-sm"
+              className="c-btn c-btn-d c-btn-sm"
             >
               <Trash2 aria-hidden="true" className="w-4 h-4" />
               Delete
@@ -522,7 +530,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
       </header>
 
       {open?.kind === 'rename' ? (
-        <section className="c-card p-5 flex flex-col gap-3">
+        <section className="c-card p-5 flex flex-col gap-3" ref={intoView}>
           <Field label="Name">
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={GYM_MEAL_PLAN_NAME_MAX} disabled={busy} className="c-input" />
           </Field>
@@ -531,14 +539,14 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
             <button type="button" onClick={rename} disabled={busy || name.trim() === ''} className="c-btn c-btn-p">
               Save name
             </button>
-            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-quiet">
+            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-s">
               Cancel
             </button>
           </div>
         </section>
       ) : null}
       {open?.kind === 'delete' ? (
-        <section className="c-card p-5 flex flex-col gap-3" role="dialog" aria-label={PLAN_WORDS.deleteAsk(plan.name)}>
+        <section className="c-card p-5 flex flex-col gap-3" role="dialog" aria-label={PLAN_WORDS.deleteAsk(plan.name)} ref={intoView}>
           <h2 className="c-s16 c-w6 c-t1">{PLAN_WORDS.deleteAsk(plan.name)}</h2>
           <p className="c-s14 c-t2">{GIVE_WORDS.deleteWhy(given?.gets ?? 0, words)}</p>
           <Notice notice={null} error={error} />
@@ -546,7 +554,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
             <button type="button" onClick={remove} disabled={busy} className="c-btn c-btn-danger">
               Delete plan
             </button>
-            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-quiet">
+            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-s">
               Keep it
             </button>
           </div>
@@ -602,7 +610,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
 
         {!readOnly && open?.kind === 'meal' && open.at === null ? box(open) : null}
         {!readOnly && open?.kind === 'pick' ? (
-          <div className="c-card p-5 flex flex-col gap-3" data-testid="pick-meal">
+          <div className="c-card p-5 flex flex-col gap-3" data-testid="pick-meal" ref={intoView}>
             <h3 className="c-s16 c-w6 c-t1">{`Add a meal to ${dayName}`}</h3>
             <div className="flex flex-wrap gap-2">
               {MEAL_TYPES.map((m) => (
@@ -611,7 +619,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                 </button>
               ))}
             </div>
-            <button type="button" onClick={() => setOpen(null)} className="c-btn c-btn-quiet self-start">
+            <button type="button" onClick={() => setOpen(null)} className="c-btn c-btn-s self-start">
               Cancel
             </button>
           </div>
@@ -647,7 +655,7 @@ export default function MealPlans() {
   if (loading) {
     return (
       <Page>
-        <ConsoleLoading label="Loading your organisation…" newLook />
+        <ConsoleLoading label="Loading your business…" newLook />
       </Page>
     );
   }
@@ -662,9 +670,9 @@ export default function MealPlans() {
     return (
       <Page>
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
-          <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
+          <p className="c-s15 c-t2">We couldn&apos;t find a business you own or work for at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
-            Your organisations
+            Your businesses
           </Link>
         </section>
       </Page>

@@ -166,6 +166,7 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
   it.each([
     ['expired', { state: 'closed', reason: 'expired' }, W.expiredTitle, W.expired],
     ['no longer an owner', { state: 'closed', reason: 'not_owner' }, W.notOwnerTitle, W.notOwner],
+    ['shut, the business closed or its owner blocked', { state: 'closed', reason: 'no_access' }, W.notOwnerTitle, W.noAccess],
   ])('a link that is %s signs nobody out and offers Sign in', async (_case, page, title, text) => {
     ownerAlertService.read.mockResolvedValue(page);
     open();

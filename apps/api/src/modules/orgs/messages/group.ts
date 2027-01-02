@@ -154,7 +154,7 @@ function previewOf(gymId: string, plans: { notice: GroupPlan; news: ReturnType<t
   };
 }
 
-const gymNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+const gymNotFound = (): OrgsError => new OrgsError(404, "org_not_found", "Business not found.");
 
 /** The box before the message is written. Null when the rate limit has answered. */
 export async function previewGroupMessage(

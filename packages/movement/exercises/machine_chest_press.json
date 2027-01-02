@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "machine_chest_press",
+  "version": 2,
+  "movement": "machine-press",
+  "research": "Kd's research file, \"Multi-Gym Chest Press Guide\" (his folder, Multi-Gym/Multi-Gym Chest Press), its twelve common mistakes; its clip is made from Multi-Gym Chest Press3.mp4, filmed from in front and a little to one side (54n-iii).",
+  "cue": {
+    "words": "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
+    "source": "Research file, \"Multi-Gym Chest Press Guide\", procedure: adjust the seat so the handles line up with your mid-chest; sit with your whole back against the pad; extend your arms until they are almost straight; let the handles come back slowly, taking 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "seat_height",
+      "name": "Setting the seat at the wrong height",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Seat set too high or too low: The handles then work the shoulders more than the chest.\"",
+      "camera": "cannot see",
+      "why": "The seat and the handles are not body points, and no video in Kd's folders shows the seat set wrong to set a line from."
+    },
+    {
+      "id": "shoulders_roll",
+      "name": "Rolling the shoulders forward",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Shoulders rolling forward: This takes the work off the chest and strains the shoulder joint.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they roll forward or shrug against a pad."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Elbows flared out to 90 degrees: This puts the shoulder joint in a vulnerable position.\"",
+      "camera": "not checked",
+      "why": "From in front and to one side the near arm points at the phone at the chest and its reading comes and goes there, and no video in Kd's folders shows elbows flared on a machine to set a line from."
+    },
+    {
+      "id": "locks_out_hard_top",
+      "name": "Locking out hard at the top",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Locking the elbows hard at the top: This jars the joint and takes tension off the chest.\"",
+      "camera": "not checked",
+      "why": "Kd's proper machine presses read the elbows up to 171 degrees pressed out, as straight as locked ones would read: no line parts them."
+    },
+    {
+      "id": "arms_too_far_back",
+      "name": "Letting the arms go too far back",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Letting the handles go too far back: Over-stretching the front of the shoulder risks injury.\"",
+      "camera": "not checked",
+      "why": "At the chest the near arm points at the phone and its reading comes and goes, and no video in Kd's folders shows the handles let too far back to set a line from."
+    },
+    {
+      "id": "back_or_hips_off_pad",
+      "name": "Lifting the back or hips off the pad",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Lifting your back or hips off the pad: This is usually a sign the weight is too heavy.\"",
+      "camera": "not checked",
+      "why": "A body that swings 20 degrees or more is another movement and is not counted, with no word. Less is not checked: the pad is not a body point, and no video shows it to set a line from."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Bending the wrists",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Bending the wrists backward: This strains the wrists.\"",
+      "camera": "cannot see",
+      "why": "How the wrist bends is not read for form: the hand's points are too small and too often behind the handle."
+    },
+    {
+      "id": "jerks_handles",
+      "name": "Bouncing or jerking the handles",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Bouncing or jerking the handles: This uses momentum instead of muscle control.\"",
+      "camera": "not checked",
+      "why": "How fast the handles start is not timed for form: no video in Kd's folders shows them jerked to set a line from."
+    },
+    {
+      "id": "weights_drop",
+      "name": "Dropping the weights quickly",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Dropping the weight quickly on the return: You lose half of the benefit. Lower for 2 to 3 seconds.\"",
+      "camera": "not checked",
+      "why": "How fast the handles come back is not timed for form: no video in Kd's folders shows the weight dropped to set a line from."
+    },
+    {
+      "id": "head_off_pad",
+      "name": "Lifting the head off the pad",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Lifting your head or craning your neck forward: This strains the neck.\"",
+      "camera": "cannot see",
+      "why": "The camera reads no measure of the head, and the pad is not a body point."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Loading too heavy: Form breaks down and the shoulders take over.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight stack. What a weight too heavy does to the rep (a short one, the back leaving the pad) is judged as its own mistake."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Multi-Gym Chest Press Guide\": \"Holding your breath: Exhale on the push and inhale on the return.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not something the body's points show."
+    }
+  ]
+}

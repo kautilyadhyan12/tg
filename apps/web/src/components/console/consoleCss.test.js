@@ -51,6 +51,56 @@ describe('what each width shows', () => {
     expect(declarations('.c-tabbar', COMPUTER).display).toBe('none');
     expect(declarations('.c-main', COMPUTER)['margin-left']).toBe(declarations('.c-rail', COMPUTER).width);
   });
+
+  it('the collapsed menu: the page starts where it ends, and everything in it is centred on one line', () => {
+    const slim = declarations('.c-slim .c-rail', COMPUTER);
+    expect(slim.width).toBe('var(--rail-w)');
+    expect(declarations('.c-slim .c-main', COMPUTER)['margin-left']).toBe('var(--rail-w)');
+    expect(parseInt(declarations('.c-slim', COMPUTER)['--rail-w'], 10)).toBeLessThanOrEqual(80);
+    expect(parseInt(declarations('.c-slim-named', COMPUTER)['--rail-w'], 10)).toBeLessThanOrEqual(120);
+    // The menu, its list and its foot each centre what they hold, with the same room on both sides.
+    for (const box of ['.c-slim .c-rail', '.c-slim .c-rail-nav', '.c-slim .c-rail-group', '.c-slim .c-rail-list', '.c-slim .c-rail-foot']) {
+      expect(declarations(box, COMPUTER)['align-items'], box).toBe('center');
+    }
+    expect(slim.padding).toMatch(/^\d+px 0 \d+px$/);
+    expect(declarations('.c-slim .c-rail-nav', COMPUTER)).toMatchObject({ margin: '0', padding: '0', 'scrollbar-width': 'none' });
+    for (const tile of ['.c-slim .c-rail .c-nav', '.c-slim .c-rail-more', '.c-slim .c-rail .c-rail-me']) {
+      expect(declarations(tile, COMPUTER), tile).toMatchObject({ width: 'var(--rail-tile)', 'justify-content': 'center' });
+    }
+  });
+
+  it('collapsed, a page’s name is under its picture by touch and still read out where only the picture shows', () => {
+    expect(declarations('.c-slim-named .c-rail .c-nav', COMPUTER)).toMatchObject({ 'flex-direction': 'column', height: 'auto' });
+    expect(parseInt(declarations('.c-slim-named .c-rail .c-nav', COMPUTER)['min-height'], 10)).toBeGreaterThanOrEqual(44);
+    expect(declarations('.c-slim-named .c-rail .c-nav > .c-ell', COMPUTER)).toMatchObject({ 'white-space': 'normal' });
+    root.walkRules(/\.c-slim.*(\.c-nav > \.c-ell|c-switcher-arrows|c-rail-you$)/, (rule) => rule.walkDecls('display', (d) => expect(d.value, rule.selector).not.toBe('none')));
+  });
+
+  it('a page’s title has its one line beside it, on a block that holds the two and nothing after', () => {
+    const block = '.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a))';
+    expect(declarations(block)).toMatchObject({ display: 'flex', 'flex-flow': 'row wrap', 'align-items': 'baseline' });
+    // The small label keeps a line of its own, and a long line under the title may take the next.
+    expect(declarations(`${block} > .c-eyebrow`)).toMatchObject({ flex: '0 0 100%' });
+    expect(declarations(`${block} > .c-sub`)).toMatchObject({ flex: '0 1 auto', 'min-width': '0' });
+  });
+
+  it('in the open menu a line is as wide as Settings under the list, its scroll bar in the menu’s own edge', () => {
+    const rail = declarations('.c-rail', COMPUTER);
+    const [, right, , left] = rail.padding.split(' ');
+    expect(declarations('.c-rail-nav')).toMatchObject({ margin: `0 -${right} 0 -6px`, 'scrollbar-gutter': 'stable' });
+    // A touch screen's scroll bar is thinner: the lines keep their width all the same.
+    const line = `${String(parseInt(rail.width, 10) - 1 - parseInt(left, 10) - parseInt(right, 10))}px`;
+    expect(declarations('.c-rail > *')['max-width']).toBe(line);
+    expect(declarations('.c-rail-nav > *')['max-width']).toBe(line);
+  });
+
+  it('the menu’s foot, with Settings, stays in sight: beside the list, and over it in a window under 600 px tall', () => {
+    expect(declarations('.c-rail-foot')['flex-shrink']).toBe('0');
+    expect(declarations('.c-rail-nav').overflow).toBe('hidden auto');
+    expect(declarations('.c-rail-foot', '(min-width: 768px) and (max-height: 599px)')).toMatchObject({ position: 'sticky', bottom: '0', background: 'var(--rail-bg)' });
+    // The keyboard's line stops above the foot that lies over the list there.
+    expect(parseInt(declarations('.c-rail', '(min-width: 768px) and (max-height: 599px)')['scroll-padding-bottom'], 10)).toBeGreaterThanOrEqual(140);
+  });
 });
 
 describe('the banner above every page reads in both looks', () => {
@@ -101,12 +151,13 @@ describe('every text colour is readable on every surface, in both looks', () => 
     return (hi + 0.05) / (lo + 0.05);
   };
   const TEXT = ['--t1', '--t2', '--t3', '--link', '--good', '--warn', '--bad', '--info'];
-  const SURFACE = ['--page', '--card', '--raise', '--sheet'];
+  const SURFACE = ['--page', '--card', '--raise', '--sheet', '--inner'];
   const PAIRS = [
     ['--good', '--good-bg'],
     ['--warn', '--warn-bg'],
     ['--bad', '--bad-bg'],
     ['--soft-t', '--soft'],
+    ['--soft-t', '--card'],
     // Your card's box (Q4): its words on the soft orange.
     ['--t1', '--soft'],
     ['--t2', '--soft'],
@@ -115,6 +166,19 @@ describe('every text colour is readable on every surface, in both looks', () => 
     ['--info', '--info-bg'],
     ['--on-bad', '--bad'],
     ['--dis-t', '--dis-bg'],
+    // A line switched off inside a card, a panel or an open form.
+    ['--dis-t', '--card'],
+    ['--dis-t', '--sheet'],
+    ['--dis-t', '--inner'],
+    ['--dis-t', '--raise'],
+    // 33b. A person's initials, a page's picture, and the words on a coloured callout.
+    ['--violet', '--violet-bg'],
+    ['--pink', '--pink-bg'],
+    ...['--good-bg', '--warn-bg', '--bad-bg', '--info-bg'].flatMap((bg) => [['--t1', bg], ['--t2', bg]]),
+    // The everyday grey button, a row of tabs, and the orange button under the mouse.
+    ...['--btn', '--btn-on', '--btn-in', '--btn-in-on', '--seg'].flatMap((bg) => [['--t1', bg], ['--t2', bg]]),
+    ['--t1', '--seg-on'],
+    ['--on-accent', '--accent-on'],
   ];
 
   it.each(['.t-dark', '.t-light'])('%s', (look) => {
@@ -143,10 +207,24 @@ describe('every text colour is readable on every surface, in both looks', () => 
     expect(ratio(own['--rail-on-t'], own['--rail-on'])).toBeGreaterThanOrEqual(BAR);
     // The group names on More, on a phone, sit on the page.
     expect(ratio(own['--grp'], own['--page'])).toBeGreaterThanOrEqual(BAR);
+    // A membership's name sits in its box (33e-ii).
+    expect(ratio(own['--grp'], own['--card'])).toBeGreaterThanOrEqual(BAR);
     expect(ratio(own['--rail-on-gym'], own['--rail-gym'])).toBeGreaterThanOrEqual(BAR);
     // A field's edge is a thing to see, not words: 3 to 1 on the page and in a box.
     expect(ratio(own['--input-line'], own['--page'])).toBeGreaterThanOrEqual(3);
     expect(ratio(own['--input-line'], own['--card'])).toBeGreaterThanOrEqual(3);
+    // So is a tick box's edge in a box, the scroll bar on the page, and the edge of the one chosen.
+    expect(ratio(own['--input-line'], own['--inner'])).toBeGreaterThanOrEqual(3);
+    expect(ratio(own['--scroll'], own['--page'])).toBeGreaterThanOrEqual(3);
+    expect(ratio(own['--scroll'], own['--card'])).toBeGreaterThanOrEqual(3);
+    expect(ratio(own['--choice-on'], own['--card'])).toBeGreaterThanOrEqual(3);
+    // Each part of the menu's own colour, in words over its lines, on its lit line and in its picture (33b).
+    for (const part of ['home', 'today', 'people', 'money', 'community', 'manage']) {
+      const names = declarations(`.c-part-${part}`);
+      const [words, fill] = [names['--part'], names['--part-bg']].map((v) => own[/^var\((--[\w-]+)\)$/.exec(v)?.[1]]);
+      expect(ratio(words, fill), `${part} on its own fill`).toBeGreaterThanOrEqual(BAR);
+      for (const under of ['--rail-bg', '--page', '--card']) expect(ratio(words, own[under]), `${part} on ${under}`).toBeGreaterThanOrEqual(BAR);
+    }
   });
 
   it('the light look has a light menu, the dark look a dark one', () => {
@@ -189,6 +267,150 @@ describe("Payments' lists never stretch the page (V11-b)", () => {
   });
 });
 
+// 33a: a sale was recorded as cash in one press, its payment method out of sight under a button held at the foot of the
+// window. Only a small bar is held there now, which records nothing. Kd, 2026-12-27, of the payment part held there whole:
+// "sale box on right colpases with scroll".
+describe('Sell: the payment method is met before Take payment (33a)', () => {
+  it('with a product in the sale, the methods and the button lie in the sale and are held over nothing', () => {
+    for (const media of [null, '(max-width: 1100px)', PHONE]) expect(declarations('.c-sale-pay-on', media).position).toBeUndefined();
+    expect(declarations('.c-sale-pay-on .c-sale-take').position).toBe('static');
+  });
+
+  // Kd, 2026-12-27: "main page scroling and the side page scroling should be different".
+  it('beside the products the sale is as tall as the window and scrolls by itself; under them it scrolls with the page', () => {
+    expect(declarations('.c-till-sale')).toMatchObject({ position: 'sticky', top: '16px', 'max-height': 'calc(100vh - 32px)', 'overflow-y': 'auto' });
+    expect(declarations('.c-till-sale-own')).toEqual({ 'overscroll-behavior': 'contain' });
+    expect(declarations('.c-till-sale-later')).toEqual({ 'overflow-y': 'hidden' });
+    for (const box of ['.c-till-sale', '.c-till-sale-later']) {
+      expect(declarations(box, '(max-width: 1100px)')).toMatchObject({ position: 'static', 'max-height': 'none', overflow: 'visible' });
+    }
+  });
+
+  it('the button that waits after the bar’s press looks off, as any button not ready does', () => {
+    expect(declarations(".c-btn-take[aria-disabled='true']")).toEqual(declarations('.c-btn:disabled'));
+  });
+
+  it('what has the keys in the sale is brought out from behind the bar, above a phone’s tabs too', () => {
+    const fields = ':where(.c-till-sale) :is(input, select, button, a)';
+    expect(Number.parseInt(declarations(fields)['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(80);
+    expect(Number.parseInt(declarations(fields, PHONE)['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(150);
+  });
+
+  it('in Windows high contrast the chosen payment method is still marked', () => {
+    expect(declarations('.c-way input:checked + .c-way-face', '(forced-colors: active)')).toEqual({ 'forced-color-adjust': 'none', color: 'HighlightText', background: 'Highlight', 'border-color': 'Highlight' });
+  });
+
+  it('a long name and email found for the sale wraps inside the sale box, never past the window', () => {
+    expect(declarations('.c-buyer')).toEqual({ 'min-width': '0' });
+    expect(declarations('.c-btn.c-person-found')).toMatchObject({ 'white-space': 'normal', 'overflow-wrap': 'anywhere', 'justify-content': 'flex-start', height: 'auto' });
+  });
+
+  it('the bar is held at the foot of the window at every size, above a phone’s tabs, and keeps its place while it is hidden', () => {
+    expect(declarations('.c-till-bar')).toMatchObject({ display: 'flex', position: 'sticky', bottom: '0' });
+    expect(Number.parseInt(declarations('.c-till-bar', PHONE).bottom, 10)).toBeGreaterThanOrEqual(64);
+    expect(declarations('.c-till-bar-off')).toEqual({ visibility: 'hidden' });
+    // Beside the products it lies over the sale's foot and takes no room under it, or the page's end pushes the sale off the top.
+    expect(declarations('.c-till-bar')).toMatchObject({ 'min-height': '73px', margin: '-73px 0 0 auto' });
+    expect(declarations('.c-till-bar', '(max-width: 1100px)').margin).toBe('12px 0 0');
+    // The box a member is found in is brought into sight above it, with room for the names it finds.
+    expect(Number.parseInt(declarations('.c-find-buyer')['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(200);
+  });
+
+  it('a payment method is a full-size press', () => {
+    expect(Number.parseInt(declarations('.c-way-face')['min-height'], 10)).toBeGreaterThanOrEqual(44);
+  });
+});
+
+// 33e: every rule written for a selector, in the file's order, with the width it is for.
+describe("a person's page (33e)", () => {
+  const found = (match) => {
+    const list = [];
+    root.walkRules((rule) => {
+      if (!match(rule.selector)) return;
+      const at = rule.parent.type === 'atrule' ? `${rule.parent.name} ${rule.parent.params}` : '';
+      const says = {};
+      rule.walkDecls((d) => {
+        says[d.prop] = d.important ? `${d.value} !important` : d.value;
+      });
+      list.push({ at, says });
+    });
+    return list;
+  };
+  const only = (selector) => found((s) => s === selector);
+
+  it('while a member signs, everything but the paper is hidden, whatever its own style says, and the paper fills the window', () => {
+    expect(only('[data-signing] > :not(.c-handed)')).toEqual([{ at: '', says: { visibility: 'hidden !important' } }]);
+    expect(only('.c-handed')[0].says).toMatchObject({ position: 'fixed', inset: '0', background: 'var(--page)', 'overflow-y': 'auto' });
+    // Sign and Cancel stay in sight under a long paper.
+    expect(only('.c-handed-f')[0].says).toMatchObject({ position: 'sticky', bottom: '0', background: 'var(--page)' });
+    expect(only('.c-handed .c-chip')[0].says).toMatchObject({ 'max-width': '100%', 'white-space': 'normal', height: 'auto', 'min-height': '44px' });
+    // Done is at the other end from Sign, so a double press on Sign never opens the console to the member.
+    expect(only('.c-handed-done')).toEqual([{ at: '', says: { 'margin-left': 'auto' } }]);
+    // Read like paper: one page that scrolls, never a small box that scrolls inside it.
+    for (const { says } of only('.c-handed-paper')) {
+      expect(says).not.toHaveProperty('max-height');
+      expect(says).not.toHaveProperty('overflow-y');
+    }
+  });
+
+  it('stands in two columns at the most, and what they have is the wide one', () => {
+    const cols = only('.c-person-cols').filter((r) => r.says['grid-template-columns'] !== undefined);
+    expect(cols.map((r) => [r.at, r.says['grid-template-columns']])).toEqual([
+      ['', 'minmax(0, 1fr)'],
+      ['container (min-width: 700px)', 'minmax(0, 2fr) minmax(0, 3fr)'],
+      ['container (min-width: 960px)', '360px minmax(0, 1fr)'],
+    ]);
+  });
+
+  it('every button is 44 px or more, but the small More and icon ones', () => {
+    expect(only('.c-person .c-btn')[0].says['min-height']).toBe('44px');
+    expect(only('.c-person .c-btn-sm')).toEqual([]);
+  });
+
+  it("Record payment's own buttons stay in sight, over a phone's tabs, and the strip's waits while its form is open", () => {
+    const foot = only('.c-paying .c-inbox-a');
+    expect(foot[0].says).toMatchObject({ position: 'sticky', bottom: '0', background: 'var(--raise)' });
+    expect(foot[1]).toEqual({ at: 'media (max-width: 767px)', says: { bottom: 'calc(64px + env(safe-area-inset-bottom, 0px))' } });
+    expect(only('.c-strip:has(+ .c-strip-box > [data-open]) > .c-btn')[0].says).toEqual({ display: 'none' });
+    expect(only('.c-strip-box:empty')[0].says).toEqual({ display: 'none' });
+  });
+
+  it('a year of bills is six months across, four on a phone and fewer where that is too narrow; each month and arrow is a full-size press', () => {
+    expect(only('.c-bills-months').map((r) => [r.at, r.says['grid-template-columns']])).toEqual([
+      ['', 'repeat(4, minmax(0, 1fr))'],
+      ['container (max-width: 321px)', 'repeat(3, minmax(0, 1fr))'],
+      ['container (max-width: 245px)', 'repeat(2, minmax(0, 1fr))'],
+      ['container (min-width: 520px)', 'repeat(6, minmax(0, 1fr))'],
+    ]);
+    // It grows with its words, in the phone's largest text too.
+    expect(only('.c-bills-m')[0].says).toMatchObject({ 'min-height': '60px' });
+    expect(only('.c-bills-m')[0].says).not.toHaveProperty('height');
+    expect(only('.c-icon-btn.c-bills-step')[0].says).toMatchObject({ width: '44px', height: '44px' });
+    // Each month's words are in the colour made to be read on its fill, and the one on view has an edge as well as a fill.
+    for (const [tone, words, fill] of [['green', '--good', '--good-bg'], ['orange', '--warn', '--warn-bg'], ['red', '--bad', '--bad-bg'], ['soft', '--soft-t', '--soft']]) {
+      expect(only(`.c-bills-m-${tone}`)).toEqual([{ at: '', says: { background: `var(${fill})`, color: `var(${words})` } }]);
+    }
+    expect(only(".c-bills-m[aria-pressed='true']")[0].says).toEqual({ 'border-color': 'var(--t1)' });
+    // A membership's name is the largest thing in its box, and nothing is drawn behind it (Kd, 2026-12-30).
+    expect(only('.c-held-name')[0].says).toMatchObject({ 'font-size': '22px', 'font-weight': '700', color: 'var(--grp)' });
+    expect(only('.c-held-top')[0].says).not.toHaveProperty('background');
+  });
+
+  it('a phone number is never broken over two lines, on the page or when it is copied', () => {
+    expect(only('.c-phone')[0].says['white-space']).toBe('nowrap');
+    // Plain words on a line: a flex or a grid makes each group a line of its own to the clipboard.
+    expect(only('.c-phone')[0].says).not.toHaveProperty('display');
+    expect(only('.c-phone > span + span')).toEqual([{ at: '', says: { 'margin-left': '0.3em' } }]);
+  });
+
+  it('"Still there?" on a shared computer is over everything, the page to sign included', () => {
+    const signing = Number(only('.c-handed')[0].says['z-index']);
+    const over = found((s) => s.includes('.c-lock .c-scrim') && s.includes('.c-lock .c-ask'));
+    expect(over).toHaveLength(1);
+    expect(Number(over[0].says['z-index'])).toBeGreaterThan(signing);
+  });
+});
+
 describe('the Review needed dot (5b-v-d-iv)', () => {
   it("is drawn in the looks' named amber, the menu's own on the menu, and keeps still", () => {
     expect(declarations('.c-glow-dot').color).toBe('var(--warn)');
@@ -201,12 +423,10 @@ describe('the Review needed dot (5b-v-d-iv)', () => {
 
 describe("the second look's building blocks (V1-b)", () => {
   // The worst thing: a red button that takes something away looking like an everyday one.
-  it('a red button is red and outlined, unlike the outlined everyday one; solid red only in the question', () => {
-    const everyday = declarations('.c-btn-s');
-    const red = declarations('.c-btn-d');
-    expect(red.color).toBe('var(--bad)');
-    expect(red['border-color']).toBe('var(--bad-line)');
-    expect(red['border-color']).not.toBe(everyday['border-color']);
+  it('a red button is red words on a red fill, the everyday one a grey fill (33b); solid red only in the question', () => {
+    expect(declarations('.c-btn-s')).toEqual({ background: 'var(--btn)' });
+    for (const red of ['.c-btn-d', '.c-btn-danger']) expect(declarations(red), red).toMatchObject({ color: 'var(--bad)', background: 'var(--bad-bg)' });
+    expect(declarations('.c-btn-away').color).toBe('var(--bad)');
     expect(declarations('.c-btn-ds')).toMatchObject({ background: 'var(--bad)', color: 'var(--on-bad)' });
   });
 
@@ -222,7 +442,7 @@ describe("the second look's building blocks (V1-b)", () => {
     expect(declarations('.c-big')['font-size']).toBe('32px');
     expect(declarations('.c-big', COMPUTER)['font-size']).toBeUndefined();
     expect(declarations('.c-h2')['font-size']).toBe('17px');
-    expect(declarations('.c-eyebrow')).toMatchObject({ 'font-size': '12px', 'text-transform': 'uppercase', color: 'var(--link)' });
+    expect(declarations('.c-eyebrow')).toMatchObject({ 'font-size': '12px', 'text-transform': 'uppercase', color: 'var(--part, var(--link))' });
     expect(declarations('.c-field').gap).toBe('8px');
   });
 
@@ -304,13 +524,14 @@ describe('the third look', () => {
     expect(declarations('.c-icon-btn')['border-radius']).toBe('999px');
   });
 
-  it('a menu line is 36 px with a mouse and 44 on touch or when the screen cannot tell', () => {
+  it('a menu line is 32 px with a mouse and 44 on touch or when the screen cannot tell', () => {
     expect(declarations('.c-nav').height).toBe('44px');
-    expect(declarations('.c-nav', MOUSE).height).toBe('36px');
+    expect(declarations('.c-nav', MOUSE).height).toBe('32px');
     expect(declarations('.c-rail-grp-btn')['min-height']).toBe('44px');
-    expect(declarations('.c-rail-grp-btn', MOUSE)['min-height']).toBe('32px');
+    expect(declarations('.c-rail-grp-btn', MOUSE)['min-height']).toBe('26px');
+    expect(declarations('.c-rail-more')['min-height']).toBe('44px');
     expect(declarations('.c-utab').height).toBe('44px');
-    expect(declarations('.c-utab', MOUSE).height).toBe('34px');
+    expect(declarations('.c-utab', MOUSE).height).toBe('36px');
     expect(declarations('.c-menu-row')['min-height']).toBe('44px');
     expect(declarations('.c-rail-me')['min-height']).toBe('52px');
   });
@@ -323,6 +544,136 @@ describe('the third look', () => {
   it('the bar across the top shows from 768 px only: a phone has its own top bar', () => {
     expect(declarations('.c-pagebar').display).toBe('none');
     expect(declarations('.c-pagebar', COMPUTER).display).toBe('flex');
+  });
+});
+
+// The new look (33b; Kd, 2026-12-27, docs/design/console-sweep/approved-look.html).
+describe('the new look', () => {
+  const MOUSE = '(hover: hover) and (pointer: fine)';
+  const size = (d) => Number.parseInt(d.height ?? d['min-height'], 10);
+
+  it('a button is 44 px, the main one 48, and none is under 36', () => {
+    expect(size(declarations('.c-btn'))).toBe(44);
+    expect(size(declarations('.c-btn-p'))).toBe(48);
+    expect(size(declarations('.c-btn-lg'))).toBe(48);
+    const small = [];
+    root.walkRules((rule) => {
+      if (rule.parent.type === 'atrule' && /keyframes/.test(rule.parent.name)) return;
+      if (!rule.selectors.some((s) => /\.c-btn(-[a-z]+)?$/.test(s))) return;
+      rule.walkDecls(/^(min-)?height$/, (d) => {
+        const px = /^(\d+)px$/.exec(d.value);
+        if (px !== null && Number(px[1]) < 36) small.push(`${rule.selector}: ${d.value}`);
+      });
+    });
+    expect(small).toEqual([]);
+  });
+
+  it('a button dips when pressed, and a press at its very edge is still a press on it', () => {
+    let dip = null;
+    let edge = null;
+    root.walkRules((rule) => {
+      const pressed = rule.selectors.length === 1 && rule.selectors[0].includes('.c-btn:not(.c-btn-link, .c-btn-quiet)');
+      if (pressed && rule.selectors[0].endsWith(':active')) dip = declarations(rule.selectors[0]);
+      if (pressed && rule.selectors[0].endsWith(':active::after')) edge = declarations(rule.selectors[0]);
+    });
+    const kept = Number(/^scale\((0\.\d+)\)$/.exec(dip?.transform)?.[1]);
+    expect(kept).toBeGreaterThan(0.9);
+    expect(edge).toMatchObject({ content: "''", position: 'absolute', inset: '-8px' });
+    // 8 px a side covers what the dip takes from a button up to this wide, the widest a phone or a side box has.
+    expect((8 * 2) / (1 - kept)).toBeGreaterThanOrEqual(500);
+    expect(declarations('.c-btn', '(prefers-reduced-motion: reduce)').transition).toBe('none');
+  });
+
+  // 33b's round one: a role the business made is a chip that holds two buttons, and the dip covered both, so the mouse
+  // could press neither. Only a thing that is itself pressed may dip or grow.
+  it('only what is itself pressed dips: a box holding buttons never covers them', () => {
+    const loose = [];
+    root.walkRules((rule) => {
+      const grows = rule.selectors.some((s) => /:active::after$/.test(s));
+      let dips = false;
+      rule.walkDecls('transform', (d) => (dips ||= d.value.startsWith('scale')));
+      if (!grows && !dips) return;
+      for (const s of rule.selectors) if (s.includes(':active') && !s.startsWith(':is(button, a, label, summary)')) loose.push(s);
+    });
+    expect(loose).toEqual([]);
+    const nested = [];
+    for (const rel of ['./', '../../pages/console/', '../../pages/checkin/', '../../pages/admin/']) {
+      const dir = new URL(rel, import.meta.url);
+      for (const name of readdirSync(dir).filter((n) => n.endsWith('.jsx') && !n.includes('.test.'))) {
+        for (const m of readFileSync(new URL(name, dir), 'utf8').matchAll(/<label\b(?:[^>]|=>)*c-(?:btn|chip|icon-btn)\b[\s\S]*?<\/label>/g)) if (m[0].includes('<button')) nested.push(name);
+      }
+    }
+    expect(nested).toEqual([]);
+  });
+
+  it('Windows high contrast takes every colour away, so what is chosen has the system’s own edge', () => {
+    for (const chosen of ['.c-chip-on', '.c-pickcard-on', '.c-tile-on', '.c-plan-row-on', '.c-choice-on', '.c-wb-idea-on', '.c-card-thumb-on', ".c-seg2 button[aria-checked='true']", ".c-pt-day-tab[aria-pressed='true']", ".c-bills-m[aria-pressed='true']"]) {
+      expect(declarations(chosen, '(forced-colors: active)').outline, chosen).toBe('3px solid Highlight');
+    }
+  });
+
+  it('boxes are told apart by a fill: a card and what sits in it have no outline of their own in the dark look', () => {
+    const own = {};
+    root.walkRules((rule) => {
+      if (rule.parent.type === 'root' && rule.selectors.length === 1 && rule.selectors[0] === '.t-dark') rule.walkDecls((d) => (own[d.prop] = d.value));
+    });
+    expect(own['--card-line']).toBe(own['--card']);
+    expect(own['--inner-line']).toBe(own['--inner']);
+    expect(declarations('.c-card')['border-radius']).toBe('22px');
+  });
+
+  it('every box that scrolls, and the page, has the slim bar: no arrows, wider under the mouse, and none drawn another way', () => {
+    const bar = (part) => {
+      const found = {};
+      root.walkRules((rule) => {
+        if (rule.parent.type === 'root' && rule.selectors.includes(`:is(.c-console, .c-lock) ::-webkit-scrollbar${part}`)) {
+          // Chrome draws the page's own bar from <body>, where the app's old thin orange one is set too.
+          for (const page of ['html[data-console-look]', 'html[data-console-look] body']) expect(rule.selectors, part).toContain(`${page}::-webkit-scrollbar${part}`);
+          rule.walkDecls((d) => (found[d.prop] = d.value));
+        }
+      });
+      return found;
+    };
+    expect(bar('')).toEqual({ width: '14px', height: '10px' });
+    expect(bar('-button')).toMatchObject({ display: 'none' });
+    expect(bar('-track').background).toBe('transparent');
+    const edgeOf = (d) => Number.parseInt(d['border-width'] ?? d.border, 10);
+    expect(bar('-thumb')['border-radius']).toBe('999px');
+    expect(edgeOf(bar('-thumb'))).toBeGreaterThan(edgeOf(bar('-thumb:hover')));
+    // One box setting `scrollbar-width` or `scrollbar-color` would switch the bar above off for itself. Your website's
+    // three panes do on purpose: theirs is the wide one (Kd's Q13).
+    const others = [];
+    root.walkDecls(/^scrollbar-(width|color)$/, (d) => {
+      if (d.parent.parent.type === 'atrule' && d.parent.parent.name === 'supports') return;
+      if (d.value !== 'none') others.push(d.parent.selector);
+    });
+    expect([...new Set(others)]).toEqual(['.c-wb-body, .c-wb-scroll, .c-wb-view']);
+  });
+
+  it('a grey button keeps its own edge on every box: its fill is never the box’s', () => {
+    for (const look of ['.t-dark', '.t-light']) {
+      const own = {};
+      root.walkRules((rule) => {
+        if (rule.parent.type === 'root' && rule.selectors.length === 1 && rule.selectors[0] === look) rule.walkDecls((d) => (own[d.prop] = d.value));
+      });
+      const apart = (a, b) => [1, 3, 5].reduce((sum, i) => sum + Math.abs(parseInt(own[a].slice(i, i + 2), 16) - parseInt(own[b].slice(i, i + 2), 16)), 0);
+      for (const box of ['--page', '--card', '--sheet', '--inner']) expect(apart('--btn', box), `${look}: on ${box}`).toBeGreaterThanOrEqual(24);
+      for (const box of ['--raise', '--warn-bg', '--bad-bg', '--good-bg', '--info-bg']) expect(apart('--btn-in', box), `${look}: on ${box}`).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  it('a line that opens something is lit under a mouse only: a finger leaves no line lit behind it', () => {
+    expect(declarations('.c-lit:hover::before')).toEqual({});
+    expect(declarations('.c-lit:hover::before', MOUSE).background).toBe('var(--raise)');
+  });
+
+  it('the new controls are full size: a list line 44, its field 48, a tick line 48, a minus and a plus 44', () => {
+    expect(size(declarations('.c-pickline'))).toBe(44);
+    expect(size(declarations('.c-sel'))).toBe(48);
+    expect(size(declarations('.c-tickline'))).toBe(48);
+    expect(size(declarations('.c-pickcard'))).toBe(48);
+    expect(declarations('.c-count-btn')).toMatchObject({ width: '44px', height: '44px' });
+    expect(declarations('.c-seg2 button').height).toBe('44px');
   });
 });
 
@@ -339,12 +690,8 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '.c-snav-t': 12,
     '.c-count': 12,
     '.c-bell-pip': 12,
-    '.c-part-n': 12,
-    '.c-tag': 12,
     '.c-setup-tag': 12,
     '.c-rail-av': 12,
-    '.c-find-av': 12,
-    '.c-avatar-sm': 12, // initials beside a name on the Members list
     '.c-tab': 11, // five tab names on a folding phone's 280 px cover
     '.c-findbar-keys': 12,
     '.c-s12': 12,
@@ -369,6 +716,14 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   // The pages already in the third look use no size under 14 for words. Each redesign job adds its
   // own files here.
   const REDESIGNED = [
+    './ChoiceCards.jsx',
+    './CountInput.jsx',
+    './EmptyPage.jsx',
+    './LookChoice.jsx',
+    './PickList.jsx',
+    './StatusPill.jsx',
+    './TickLine.jsx',
+    '../../dev/ConsoleKit.jsx',
     '../../pages/console/PaymentsOverview.jsx',
     // 32a-i: the clock under the bar, and Hours and pay.
     './StaffClock.jsx',
@@ -394,7 +749,10 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/PlanTabs.jsx',
     // V2a-ii: Memberships and bills, and the boxes drawn inside them.
     '../../pages/console/MemberMemberships.jsx',
+    '../../pages/console/BillsYear.jsx',
     '../../pages/console/MembershipAgreement.jsx',
+    '../../pages/console/SignParts.jsx',
+    '../../pages/console/ContactText.jsx',
     '../../pages/console/MembershipChoice.jsx',
     '../../pages/console/MembershipDiscount.jsx',
     '../../pages/console/AppBuying.jsx',
@@ -520,7 +878,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/ReportCharts.jsx',
     '../../pages/console/ReportAttendanceCharts.jsx',
     '../../pages/console/PaymentsDownload.jsx',
-    // V11-a: Settings, its side list, Gym details, When we're open and How members reach you.
+    // V11-a: Settings, its side list, Gym details, Opening hours and How members reach you.
     '../../pages/console/Settings.jsx',
     './SettingsSection.jsx',
     './settingsSectionState.js',
@@ -671,13 +1029,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   });
 
   // V11-d: up to 20 devices and up to 500 names scroll inside their own box, never taller than the window; Save stays at
-  // the window's foot; a disabled choice keeps its words' colours (only its round button is greyed).
-  it('the devices and the names scroll in their own box, Save stays pinned, a disabled choice keeps its words', () => {
+  // the window's foot.
+  it('the devices and the names scroll in their own box, and Save stays pinned', () => {
     expect(declarations('.c-setdev-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-setnames-all')).toMatchObject({ 'max-height': 'min(420px, 60vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-box-foot')).toMatchObject({ position: 'sticky', bottom: '64px' });
-    expect(declarations('.c-setbk-choice:has(input:disabled)').opacity).toBeUndefined();
-    expect(declarations('.c-setbk-choice input:disabled').opacity).toBe('0.5');
   });
 
   // Q9-a: a tick on Your website that cannot be pressed yet keeps words a person can read, in the switched-off colour
@@ -724,9 +1080,13 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   it('an opened join code form clears the phone tabs, and Share fits a short window', () => {
     expect(declarations('.c-jcodes-edit', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
     expect(declarations('.c-share-words')['max-height']).toBe('max(66px, calc(100dvh - 320px))');
-    expect(declarations('.c-dp-day', '(pointer: coarse)').height).toBe('44px');
-    expect(declarations('.c-dp-nav', '(pointer: coarse)')).toMatchObject({ width: '44px', height: '44px' });
-    expect(declarations('.c-dp-cal', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
+    // A day is as big for a mouse as for a thumb (33c), and seven of them fit the calendar: 7 of 44, 6 gaps of 4, its edges.
+    expect(declarations('.c-dp-day').height).toBe('44px');
+    expect(declarations('.c-dp-nav')).toMatchObject({ width: '44px', height: '44px' });
+    expect(Number.parseInt(declarations('.c-dp-cal').width, 10)).toBeGreaterThanOrEqual(7 * 44 + 6 * 4 + 2 * 12 + 2);
+    // A year is one word in its list, and on a 280 px cover it goes under the month, so both arrows stay in the calendar.
+    expect(declarations('.c-dp-year .c-pickline')['white-space']).toBe('nowrap');
+    expect(declarations('.c-dp-title', '(max-width: 319px)')['flex-direction']).toBe('column');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
@@ -734,15 +1094,72 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);
   });
 
-  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared pieces that keep an
-  // old-look branch for a caller outside the console (the admin page's DatePick) may.
+  // 33c: the browser's own list, dots, ticks, number arrows, date box and clock are drawn by nobody but the shared pieces.
+  it("no console screen draws the browser's own controls", () => {
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const shared = ['./ChoiceCards.jsx', './PayWays.jsx', './PickList.jsx', './TickBox.jsx', './TickLine.jsx', './TimePick.jsx'];
+    const found = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ]
+      .filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !shared.includes(n))
+      .filter((n) => /<select\b|\btype=["'{]+(radio|checkbox|number|date|time|datetime-local|month|week)["'}]/.test(readFileSync(dir(n), 'utf8')));
+    expect(found).toEqual([]);
+  });
+
+  // 33c: a question that opens in the page (no `aria-modal`: it is not over the page) brings its answer buttons into sight.
+  it('a question that opens in the page comes into sight', () => {
+    // The whole tag, also where an arrow function or a comparison in it has a ">" of its own.
+    const tagAt = (text, start) => {
+      let depth = 0;
+      let quote = '';
+      for (let i = start; i < text.length; i += 1) {
+        const c = text[i];
+        if (quote !== '') quote = c === quote ? '' : quote;
+        else if (c === '"' || c === '`' || (c === "'" && depth > 0)) quote = c;
+        else if (c === '{') depth += 1;
+        else if (c === '}') depth -= 1;
+        else if (c === '>' && depth === 0) return text.slice(start, i + 1);
+      }
+      return text.slice(start);
+    };
+    const unseen = (text) =>
+      [...text.matchAll(/<(?:div|section|form)\b/g)]
+        .map((at) => tagAt(text, at.index))
+        .filter((tag) => /role="(?:dialog|alertdialog)"|aria-label=\{(?:box|stop)\.title\}/.test(tag))
+        .filter((tag) => !/aria-modal|ref=\{intoView\}/.test(tag));
+    // The check itself: an arrow function before the role hides nothing, and another ref is not enough.
+    expect(unseen('<div onClick={() => close()} role="dialog">')).toHaveLength(1);
+    expect(unseen('<div ref={box} role="alertdialog">')).toHaveLength(1);
+    expect(unseen('<div onClick={() => close()} ref={intoView} role="dialog">')).toEqual([]);
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const files = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !['./DatePick.jsx', './ConsoleBoxes.jsx'].includes(n));
+    const hidden = files.flatMap((n) => unseen(readFileSync(dir(n), 'utf8')).map((tag) => `${n}: ${tag}`));
+    expect(hidden).toEqual([]);
+  });
+
+  // 33c-ii: Square's ways can come while a payment's form is open. Places as wide as the box allows, however many ways there
+  // are (`auto-fill`), leave Cash where it was; `auto-fit`, or a column for each way, would move it under the finger.
+  it("a payment form's ways keep their width and place when another comes, and are two to a line at the least", () => {
+    const columns = [];
+    root.walkRules('.c-ways-kept', (rule) => rule.walkDecls('grid-template-columns', (d) => columns.push(d.value)));
+    expect(columns).toHaveLength(1);
+    expect(columns[0]).toMatch(/^repeat\(auto-fill, minmax\(min\(calc\(50% - 4px\), \d+px\), 1fr\)\)$/);
+    expect(columns[0]).not.toContain('--ways');
+  });
+
+  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared loading and failed lines, which
+  // keep the old look for a caller outside the console, may.
   it("no console screen writes the old look's fixed white or orange", () => {
     const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
     const files = [
       ...readdirSync(dir('./')).map((n) => `./${n}`),
       ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
     ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n));
-    const kept = ['./ConsoleStates.jsx', './DatePick.jsx', './TimePick.jsx'];
+    const kept = ['./ConsoleStates.jsx'];
     const found = files
       .filter((n) => !kept.includes(n))
       .filter((n) => /rgba\(255, ?255, ?255|#FF8A1F|#121110|#0A0908/i.test(readFileSync(dir(n), 'utf8')));

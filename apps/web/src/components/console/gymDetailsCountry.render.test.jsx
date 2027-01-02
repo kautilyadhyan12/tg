@@ -43,7 +43,7 @@ describe('a gym in a country that left the list', () => {
   it('says so by name, and asks for the country it is in', () => {
     show(org('FI'));
     expect(screen.getByText("We no longer take businesses in Finland. If your gym is in another country, choose it here.")).toBeTruthy();
-    expect(screen.queryByText(/We don't have your country on record/)).toBeNull();
+    expect(screen.queryByText(/has no country yet/)).toBeNull();
   });
 
   it("uses the business's own word", () => {
@@ -59,7 +59,7 @@ describe('a gym in a country that left the list', () => {
     }
     show(org(null));
     expect(screen.queryByText(/We no longer take businesses in/)).toBeNull();
-    expect(screen.getByText(/We don't have your country on record/)).toBeTruthy();
+    expect(screen.getByText('Your gym has no country yet. Choose it here, then save.')).toBeTruthy();
   });
 });
 

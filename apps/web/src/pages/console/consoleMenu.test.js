@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ORG_PRIVILEGES, ROLE_PRIVILEGES } from '@app/shared';
-import { MENU_GROUPS, consoleLook, consoleMenu, menuGroups, moreIsCurrent, membersPageName } from './consoleMenu';
+import { MENU_GROUPS, consoleMenu, menuGroups, moreIsCurrent, membersPageName, partClass } from './consoleMenu';
 
 const keys = (list) => list.map((p) => p.key);
 
@@ -246,13 +246,14 @@ describe('the More tab is lit', () => {
   });
 });
 
-describe('the light look before the switch', () => {
-  it.each([
-    ['?look=light', true, 'light'],
-    ['?look=dark', true, 'dark'],
-    ['', true, 'dark'],
-    ['?look=light', false, 'dark'],
-  ])('%s in development %s is %s', (search, isDev, look) => {
-    expect(consoleLook(search, isDev)).toBe(look);
+describe('each part of the menu has its own colour (33b)', () => {
+  it('a page has its group\'s, the same in the menu, on More and on the page', () => {
+    const owner = consoleMenu('iron-house', ROLE_PRIVILEGES.owner, 'gym').pages;
+    const parts = new Set(owner.map((p) => partClass(p.group)));
+    expect(parts).toEqual(new Set(['c-part-home', ...MENU_GROUPS.map((g) => `c-part-${g.key}`)]));
+  });
+
+  it.each([null, undefined, 'account', 'toString'])('a page in no group (%s) has the console\'s own orange', (group) => {
+    expect(partClass(group)).toBe('c-part-home');
   });
 });

@@ -230,6 +230,12 @@ export async function addRecipients(sql: Sql, alertId: string, owners: readonly 
     ON CONFLICT (alert_id, owner_user_id) DO NOTHING`;
 }
 
+/** Of these people, those KWAZO has blocked. */
+export async function blockedAmong(sql: Sql, userIds: readonly string[]): Promise<Set<string>> {
+  const rows = await sql<{ id: string }[]>`SELECT id FROM users WHERE id = ANY(${[...userIds]}::uuid[]) AND blocked_at IS NOT NULL`;
+  return new Set(rows.map((r) => r.id));
+}
+
 /** The owners this alert's email has reached already. */
 export async function reachedOwners(sql: Sql, alertId: string): Promise<Set<string>> {
   const rows = await sql<{ owner_user_id: string }[]>`
@@ -246,23 +252,27 @@ export interface LinkRow {
   alert: AlertRow;
   ownerUserId: string;
   stillOwner: boolean;
+  /** KWAZO has closed the business (14b), or blocked that person (14e): the link shows and does nothing while it lasts. */
+  shut: boolean;
   live: boolean;
 }
 
 async function linkRow(sql: SqlOrTx, tokenHash: string, lock: boolean): Promise<LinkRow | null> {
-  const found = await sql<{ alert_id: string; owner_user_id: string; still_owner: boolean; live: boolean }[]>`
+  const found = await sql<{ alert_id: string; owner_user_id: string; still_owner: boolean; shut: boolean; live: boolean }[]>`
     SELECT e.alert_id, e.owner_user_id, a.link_until > now() AS live,
            EXISTS (
              SELECT 1 FROM gym_staff s JOIN users u ON u.id = s.user_id
              WHERE s.gym_id = a.gym_id AND s.user_id = e.owner_user_id AND s.role = 'owner' AND u.status = 'active'
-           ) AS still_owner
+           ) AS still_owner,
+           NOT EXISTS (SELECT 1 FROM gyms g WHERE g.id = a.gym_id AND g.status = 'active')
+             OR EXISTS (SELECT 1 FROM users b WHERE b.id = e.owner_user_id AND b.blocked_at IS NOT NULL) AS shut
     FROM owner_alert_emails e JOIN owner_alerts a ON a.id = e.alert_id
     WHERE e.token_hash = ${tokenHash}
     ${lock ? sql`FOR UPDATE OF a` : sql``}`;
   const row = found[0];
   if (row === undefined) return null;
   const alert = await readAlert(sql, row.alert_id);
-  return alert === null ? null : { alert, ownerUserId: row.owner_user_id, stillOwner: row.still_owner, live: row.live };
+  return alert === null ? null : { alert, ownerUserId: row.owner_user_id, stillOwner: row.still_owner, shut: row.shut, live: row.live };
 }
 
 export async function readLink(sql: Sql, tokenHash: string): Promise<LinkRow | null> {
@@ -287,7 +297,7 @@ export async function stop(
     const link = await linkRow(tx, tokenHash, true);
     if (link === null) return { kind: "unknown" as const };
     if (link.alert.stoppedAt !== null) return { kind: "done" as const, link, justNow: false };
-    if (!link.live || !link.stillOwner) return { kind: "closed" as const, link };
+    if (!link.live || link.shut || !link.stillOwner) return { kind: "closed" as const, link };
     await tx`UPDATE owner_alerts SET stopped_at = now(), stopped_by = ${link.ownerUserId} WHERE id = ${link.alert.id}`;
     await tx`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${link.alert.actorUserId} AND revoked_at IS NULL`;
     await tx`DELETE FROM push_tokens WHERE user_id = ${link.alert.actorUserId}`;

@@ -32,6 +32,7 @@ const base: AppWordInput = {
   today: "2026-09-27",
   timeZone: "Europe/London",
   inviteAge: 18,
+  person: "member",
 };
 
 const invitation = (over: Partial<MemberListInvitation> = {}): MemberListInvitation => ({
@@ -158,16 +159,22 @@ describe("someone who tried to join when the plan was full", () => {
   const cases: [string, string, Partial<AppWordInput>, string][] = [
     ["still full", "2026-09-27T09:00:00.000Z", {}, "Noah tried to join on 27 Sep, when your plan was full. It's still full: upgrade your plan or remove a member who has left, then ask Noah to try again."],
     ["over the cap after a smaller size", "2026-09-27T09:00:00.000Z", { places: { live: true, cap: 200, used: 214 } }, "Noah tried to join on 27 Sep, when your plan was full. It's still full: upgrade your plan or remove a member who has left, then ask Noah to try again."],
-    ["places free now", "2026-09-27T09:00:00.000Z", { places: { live: true, cap: 500, used: 4 } }, "Noah tried to join on 27 Sep, when your plan was full. 496 places are free now, so ask Noah to try again."],
-    ["one place free", "2026-09-27T09:00:00.000Z", { places: { live: true, cap: 500, used: 499 } }, "Noah tried to join on 27 Sep, when your plan was full. 1 place is free now, so ask Noah to try again."],
-    ["a plan with no cap now", "2026-09-27T09:00:00.000Z", { places: { live: true, cap: null, used: 900 } }, "Noah tried to join on 27 Sep, when your plan was full. Your plan has free places now, so ask Noah to try again."],
+    ["places free now", "2026-09-27T09:00:00.000Z", { places: { live: true, cap: 500, used: 4 } }, "Noah tried to join on 27 Sep, when your plan was full. Your plan has room for 496 more now, so ask Noah to try again."],
+    ["one place free", "2026-09-27T09:00:00.000Z", { places: { live: true, cap: 500, used: 499 } }, "Noah tried to join on 27 Sep, when your plan was full. Your plan has room for 1 more now, so ask Noah to try again."],
+    ["a plan with no cap now", "2026-09-27T09:00:00.000Z", { places: { live: true, cap: null, used: 900 } }, "Noah tried to join on 27 Sep, when your plan was full. Your plan has room now, so ask Noah to try again."],
     ["no active plan now", "2026-09-27T09:00:00.000Z", { places: { live: false, cap: null, used: 4 } }, "Noah tried to join on 27 Sep, when your plan was full. You have no active plan now, so nobody can join until you choose one."],
     ["last year", "2025-12-31T12:00:00.000Z", {}, "Noah tried to join on 31 Dec 2025, when your plan was full. It's still full: upgrade your plan or remove a member who has left, then ask Noah to try again."],
     // 23:30 in UTC is already the next morning at a gym in India.
-    ["the gym's own day, not UTC's", "2026-09-26T23:30:00.000Z", { timeZone: "Asia/Kolkata", places: { live: true, cap: 500, used: 4 } }, "Noah tried to join on 27 Sep, when your plan was full. 496 places are free now, so ask Noah to try again."],
+    ["the gym's own day, not UTC's", "2026-09-26T23:30:00.000Z", { timeZone: "Asia/Kolkata", places: { live: true, cap: 500, used: 4 } }, "Noah tried to join on 27 Sep, when your plan was full. Your plan has room for 496 more now, so ask Noah to try again."],
   ];
   it.each(cases)("%s", (_name, since, over, line) => {
     expect(tried(since, over)).toBe(line);
+    // A studio reads its own word, and nothing else changes.
+    expect(tried(since, { ...over, person: "client" })).toBe(line.replace("remove a member who", "remove a client who"));
+  });
+
+  it("a past client still in the app, in the studio's own word", () => {
+    expect(reason({ fullName: "Grace Hall", former: true, inApp: [{ name: "Grace Hall" }], person: "client" }).line).toBe("Grace is a past client but still uses the app. Remove them if they've left.");
   });
 
   it("never says the plan is full while places are free", () => {
@@ -176,7 +183,7 @@ describe("someone who tried to join when the plan was full", () => {
         for (const live of [true, false]) {
           const line = tried("2026-09-27T09:00:00.000Z", { places: { live, cap, used } }) ?? "";
           const free = live && (cap === null || used < cap);
-          expect(line.endsWith("free now, so ask Noah to try again.") || line.endsWith("free places now, so ask Noah to try again."), `${String(live)} ${String(cap)} ${String(used)}`).toBe(free);
+          expect(/Your plan has room (for \d+ more )?now, so ask Noah to try again\.$/.test(line), `${String(live)} ${String(cap)} ${String(used)}`).toBe(free);
           expect(line.includes("still full"), `${String(live)} ${String(cap)} ${String(used)}`).toBe(live && cap !== null && used >= cap);
           expect(line).not.toMatch(/places on your plan are in use/);
         }

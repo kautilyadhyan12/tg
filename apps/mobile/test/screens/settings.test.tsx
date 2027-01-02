@@ -3,11 +3,11 @@ import { AppState, Linking, Platform } from "react-native";
 import { MY_PICTURE_PATH, LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
-import { memberSinceText } from "../../src/screens/Settings";
+import { memberSinceText, signInWays } from "../../src/screens/Settings";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask } from "../../src/session/calls";
 import { appleHealthNative } from "../../src/watch/appleHealthNative";
-import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply, type Route } from "../kit";
+import { RAVI, fakeServer, kept, lost, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -165,7 +165,7 @@ describe("Hide me in Settings is the leaderboards' own (the worst thing: Setting
     await waitFor(() => {
       expect(screen.getByLabelText("Hide me on leaderboards").props.value).toBe(true);
     });
-    expect(await screen.findByDisplayValue("Ravi Kumar")).toBeTruthy();
+    expect((await within(screen.getByTestId("settings-page")).findAllByText("Ravi Kumar")).length).toBeGreaterThan(0);
     await waitFor(() => {
       expect(screen.getByLabelText("Pounds, feet and inches").props.accessibilityState).toMatchObject({ selected: true });
     });
@@ -198,42 +198,18 @@ describe("Hide me in Settings is the leaderboards' own (the worst thing: Setting
   });
 });
 
-describe("Your name", () => {
-  it("saves a new name, and Me calls the person by it", async () => {
-    const acct = account();
-    const server = fakeServer(routes({ [ME]: acct.me }));
-    const store = await openSettings(server.ask);
-    const box = await screen.findByDisplayValue("Ravi");
-    expect(screen.queryByLabelText("Save name")).toBeNull();
-    await fireEvent.changeText(box, "  Ravi Kumar ");
-    await fireEvent.press(screen.getByLabelText("Save name"));
-    expect(await screen.findByText("Your name is saved.")).toBeTruthy();
-    expect(server.asked.filter((a) => a.path === ME && a.method === "PATCH").map((a) => a.body)).toEqual([{ displayName: "Ravi Kumar" }]);
-    expect((JSON.parse(store.value ?? "{}") as { user: { displayName: string } }).user.displayName).toBe("Ravi Kumar");
-    await fireEvent.press(screen.getByLabelText("Close"));
-    expect(await screen.findByText("Ravi Kumar")).toBeTruthy();
-  });
-
+describe("A name changed elsewhere", () => {
   it("a name and units changed on another device show when Settings opens", async () => {
     const acct = account();
     acct.held.displayName = "Ravi Kumar";
     acct.held.units = "imperial";
     const server = fakeServer(routes({ [ME]: acct.me }));
     const store = await openSettings(server.ask);
-    expect(await screen.findByDisplayValue("Ravi Kumar")).toBeTruthy();
+    expect((await within(screen.getByTestId("settings-page")).findAllByText("Ravi Kumar")).length).toBeGreaterThan(0);
     await waitFor(() => {
       expect(screen.getByLabelText("Pounds, feet and inches").props.accessibilityState).toMatchObject({ selected: true });
     });
     expect((JSON.parse(store.value ?? "{}") as { user: { displayName: string; units: string } }).user).toMatchObject({ displayName: "Ravi Kumar", units: "imperial" });
-  });
-
-  it("a blank name is never sent", async () => {
-    const server = fakeServer(routes());
-    await openSettings(server.ask);
-    await fireEvent.changeText(await screen.findByDisplayValue("Ravi"), "   ");
-    expect(screen.getByText("Enter your name.")).toBeTruthy();
-    expect(screen.queryByLabelText("Save name")).toBeNull();
-    expect(server.asked.some((a) => a.path === ME && a.method === "PATCH")).toBe(false);
   });
 });
 
@@ -312,8 +288,53 @@ describe("What each place can see", () => {
     await openSettings(fakeServer(routes({ "/v1/orgs/mine": ok({ orgs: [], formerOrgs: [] }), [HIDE_ME]: account().hide })).ask);
     await screen.findByText("Account");
     expect(screen.queryByText("Your privacy")).toBeNull();
-    await screen.findByLabelText("Hide me on leaderboards");
-    expect(screen.queryByText("The same at every place you belong to.")).toBeNull();
+  });
+});
+
+// ROADMAP Stage 5 21o (Kd, 2026-12-29: "some of the things that should only be shown to a user who is using kwazo through a
+// business is also being shown to a indivisual user like hide me in leaderboard").
+describe("Hide me is for whoever is on a board (the worst thing: a member loses it and is seen on a leaderboard)", () => {
+  const noPlaces = ok({ orgs: [], formerOrgs: [] });
+  const down: Route = () => ({ status: 503, body: { error: "unavailable", message: "Down" } });
+  const keptAs = (belongs: boolean) => memoryStore(JSON.stringify({ ...(JSON.parse(kept(1)) as Record<string, unknown>), belongs }));
+
+  it("WORST THING: a member keeps Hide me, and still has it when their places could not be read", async () => {
+    await openSettings(fakeServer(routes({ [HIDE_ME]: account().hide })).ask);
+    expect(await screen.findByLabelText("Hide me on leaderboards")).toBeTruthy();
+    expect(await screen.findByText("The same at every place you belong to.")).toBeTruthy();
+    await screen.unmount();
+    // A member whose phone knows it, and somebody whose places this phone never read: a failed read takes nothing away.
+    for (const store of [keptAs(true), memoryStore(kept(1))]) {
+      await openSettings(fakeServer(routes({ "/v1/orgs/mine": down, [HIDE_ME]: account().hide })).ask, store);
+      expect(await screen.findByLabelText("Hide me on leaderboards")).toBeTruthy();
+      await screen.unmount();
+    }
+  });
+
+  it("while their places are still being read nobody meets the part: it would come and go at each opening for somebody with none (21o's review, T4)", async () => {
+    const server = fakeServer(routes({ "/v1/orgs/mine": never, [HIDE_ME]: account().hide }));
+    await openSettings(server.ask);
+    await waitFor(() => {
+      expect(server.asked.some((a) => a.path === HIDE_ME)).toBe(true);
+    });
+    await act(() => new Promise<void>((done) => setTimeout(done, 30)));
+    expect(screen.queryByText("Leaderboards")).toBeNull();
+  });
+
+  it("somebody with no business has no Leaderboards part, with their places read or, known on this phone, not", async () => {
+    for (const [mine, store] of [[noPlaces, memoryStore(kept(1))], [down, keptAs(false)]] as const) {
+      const server = fakeServer(routes({ "/v1/orgs/mine": mine, [HIDE_ME]: account().hide }));
+      await openSettings(server.ask, store);
+      await screen.findByText("Account");
+      await waitFor(() => {
+        expect(server.asked.some((a) => a.path === HIDE_ME)).toBe(true);
+      });
+      await act(() => new Promise<void>((done) => setTimeout(done, 30)));
+      expect(screen.queryByText("Leaderboards")).toBeNull();
+      expect(screen.queryByLabelText("Hide me on leaderboards")).toBeNull();
+      expect(screen.queryByText("Couldn’t load your places.")).toBeNull();
+      await screen.unmount();
+    }
   });
 });
 
@@ -323,7 +344,25 @@ describe("Account", () => {
     const page = within(await screen.findByTestId("settings-page"));
     expect(await page.findByText("Member since October 2026")).toBeTruthy();
     expect(page.getByText(RAVI.email)).toBeTruthy();
-    expect(page.getByText("Email code or Google")).toBeTruthy();
+  });
+
+  // An iPhone offers Sign in with Apple too (41k-i): its Settings named an email code and Google alone (41k-ii's walk).
+  // The page is drawn as each phone and read by its words written out, never by the function that wrote them.
+  it.each([
+    ["an iPhone", "ios", "Email code, Apple or Google", "Email code or Google"],
+    ["an Android phone", "android", "Email code or Google", "Email code, Apple or Google"],
+  ] as const)("names every way to sign in that %s offers, and no other", async (_, os, says, never) => {
+    const was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: os, configurable: true });
+    try {
+      await openSettings(fakeServer(routes()).ask);
+      const page = within(await screen.findByTestId("settings-page"));
+      expect(await page.findByText(says)).toBeTruthy();
+      expect(page.queryByText(never)).toBeNull();
+      expect(signInWays()).toBe(says);
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+    }
   });
 
   it("shows the date of birth given on Before you start; Change opens its wheels on it, and Save waits for another date (14e-i-c)", async () => {
@@ -366,9 +405,16 @@ describe("Account", () => {
     saveIs("off");
     await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
     saveIs("on");
+    const pictureReads = () => server.asked.filter((a) => a.method === "GET" && a.path === MY_PICTURE_PATH).length;
+    const before = pictureReads();
     await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
     expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
     expect(dob.asked[0]).toMatchObject({ dateOfBirth: `${String(THIS_YEAR - 17)}-04-21`, parent: "v1" });
+    // Under 18 they may have no photo (44d): what the phone holds of their own is asked for again at once, so Edit profile
+    // and every circle of theirs follow without the app being opened again.
+    await waitFor(() => {
+      expect(pictureReads()).toBe(before + 1);
+    });
   });
 
   it("saved under 18, the Leaderboards switch on the same page reads the server again and shows them hidden (round one H1)", async () => {
@@ -398,47 +444,6 @@ describe("Account", () => {
       expect(screen.getByLabelText("Hide me on leaderboards").props.value).toBe(true);
     });
     expect(screen.getByText("You’re under 18, so you’re hidden until you switch this off.")).toBeTruthy();
-  });
-
-  // At "some", the members of another place see it already: "other members see your initials" would be false.
-  it.each([
-    ["all", "The staff are checking your photo. Other members see your initials until they allow it."],
-    ["some", "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it."],
-    [null, null],
-  ])("Your photo says whose staff are still checking it: %s (44e)", async (waiting, words) => {
-    const server = fakeServer(routes({ [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: IRON.id, mayAdd: true, waiting } }) }));
-    await openSettings(server.ask);
-    const page = within(await screen.findByTestId("settings-page"));
-    expect(await page.findByLabelText("Change photo")).toBeTruthy();
-    expect(page.queryAllByText(/checking your photo/).map((line) => line.props.children as string)).toEqual(words === null ? [] : [words]);
-  });
-
-  it("saved under 18, Your photo and its button go from the same page: they may have none (44d)", async () => {
-    const dob = bornOn("1994-04-21");
-    const teen = { now: false };
-    const change = dob.change();
-    const server = fakeServer(
-      routes({
-        [ME]: dob.me,
-        [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: teen.now ? null : IRON.id, mayAdd: !teen.now } }),
-        [DOB]: (body) => {
-          teen.now = true;
-          return change(body);
-        },
-      }),
-    );
-    await openSettings(server.ask);
-    const page = within(await screen.findByTestId("settings-page"));
-    expect(await page.findByLabelText("Change photo")).toBeTruthy();
-    await fireEvent.press(page.getByRole("button", { name: START_WORDS.changeDate }));
-    await spin(START_WORDS.year, 1994 - (THIS_YEAR - 17));
-    await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
-    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
-    expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
-    await waitFor(() => {
-      expect(page.queryByText("Your photo")).toBeNull();
-    });
-    expect(page.queryByLabelText(/Change photo|Add a photo/)).toBeNull();
   });
 
   it("under 18 by the date they gave, an adult's date says to write to us, Save stays off and nothing is sent", async () => {
@@ -585,7 +590,7 @@ describe("Google Health Connect", () => {
   it("Set up here asks Android once for runs and steps, and the line says Connected; Disconnect asks first and stops both", async () => {
     await openSettings(fakeServer(routes()).ask);
     // The Me page's Settings line names it, where it sits on the Settings page.
-    expect(screen.getByText("Subscription, name, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
+    expect(screen.getByText("Subscription, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText(HC)).toBeTruthy();
     expect(screen.getByText("Runs, workouts, steps and weight")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();
@@ -719,7 +724,7 @@ describe("Settings on an iPhone", () => {
       openHealth: () => true,
     });
     await openSettings(fakeServer(routes()).ask);
-    expect(screen.getByText("Subscription, name, units, heart rate monitor, Apple Health, notifications, privacy and account")).toBeTruthy();
+    expect(screen.getByText("Subscription, units, heart rate monitor, Apple Health, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText("Apple Health")).toBeTruthy();
     expect(await screen.findByText("Runs, workouts, steps and weight")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();

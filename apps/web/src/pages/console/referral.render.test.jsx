@@ -2,6 +2,7 @@
 // sentence about a gift is made by the server's own functions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { pickLine, pickedLine } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import { REFERRAL_WORDS } from '@app/shared';
 
@@ -32,11 +33,13 @@ const bar = () => within(screen.getByTestId('referral-save-bar'));
 const box = (title) => within(screen.getByRole('group', { name: title }));
 const MEMBER = 'Gift for the member who invites';
 const FRIEND = 'Gift for the friend';
+const GIVES = { none: 'No gift', percent: 'A percentage off', amount: /^An amount off/, days: 'Free days on their membership' };
+const OFFS = { first: /^off the first payment/, every: /^off every payment/, products: /^off products/, membership: /^off their next membership/ };
 const choose = (title, what, value, on) => {
-  fireEvent.change(box(title).getByLabelText(`${title}: what they get`), { target: { value: what } });
+  pickLine(`${title}: what they get`, GIVES[what], box(title));
   if (what === 'none') return;
   fireEvent.change(box(title).getByLabelText(`${title}: ${what === 'percent' ? 'percentage' : 'amount'}`), { target: { value } });
-  if (on !== undefined) fireEvent.change(box(title).getByLabelText(`${title}: off`), { target: { value: on } });
+  if (on !== undefined) pickLine(`${title}: off`, OFFS[on], box(title));
 };
 
 beforeEach(() => {
@@ -56,9 +59,9 @@ describe('Refer a friend', () => {
     const theSwitch = screen.getByRole('switch', { name: 'Turn on Refer a friend' });
     expect(theSwitch.getAttribute('aria-checked')).toBe('true');
     expect(theSwitch.className.split(' ').includes('c-switch-on')).toBe(true);
-    expect(box(MEMBER).getByLabelText(`${MEMBER}: what they get`).value).toBe('percent');
+    expect(pickedLine(`${MEMBER}: what they get`, box(MEMBER))).toBe('A percentage off');
     expect(box(MEMBER).getByLabelText(`${MEMBER}: percentage`).value).toBe('10');
-    expect(box(FRIEND).getByLabelText(`${FRIEND}: what they get`).value).toBe('amount');
+    expect(pickedLine(`${FRIEND}: what they get`, box(FRIEND))).toBe('An amount off (₹)');
     expect(box(FRIEND).getByLabelText(`${FRIEND}: amount`).value).toBe('500.00');
     expect(save().disabled).toBe(true);
     fireEvent.click(theSwitch);
@@ -115,12 +118,28 @@ describe('Refer a friend', () => {
     expect(box(FRIEND).getByRole('link', { name: 'View it in Discounts' }).getAttribute('href')).toBe('/console/iron-house/memberships#discounts');
   });
 
+  it.each(['1.5', '-5', '0', '1e1', ''])('free days typed as %j are refused and cannot be saved (33c-ii)', async (typed) => {
+    getReferralSettings.mockResolvedValue({ data: { settings: OFF } });
+    draw();
+    await screen.findByRole('group', { name: MEMBER });
+    fireEvent.click(screen.getByLabelText('Turn on Refer a friend'));
+    pickLine(`${MEMBER}: what they get`, GIVES.days, box(MEMBER));
+    pickLine(`${MEMBER}: with no membership, what they get`, GIVES.amount, box(MEMBER));
+    fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: with no membership, amount`), { target: { value: '500' } });
+    fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: days`), { target: { value: '14' } });
+    fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: days`), { target: { value: typed } });
+    expect(box(MEMBER).getByLabelText(`${MEMBER}: days`).value).toBe(typed);
+    expect(box(MEMBER).getByText('Type a number of days from 1 to 90, like 14.')).toBeTruthy();
+    expect(save().disabled).toBe(true);
+    expect(saveReferralSettings).not.toHaveBeenCalled();
+  });
+
   it('free days on their membership, with money off for a member who has none, read and saved as typed', async () => {
     getReferralSettings.mockResolvedValue({ data: { settings: OFF } });
     draw();
     await screen.findByRole('group', { name: MEMBER });
     fireEvent.click(screen.getByLabelText('Turn on Refer a friend'));
-    fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: what they get`), { target: { value: 'days' } });
+    pickLine(`${MEMBER}: what they get`, GIVES.days, box(MEMBER));
     expect(box(MEMBER).getByText('Their next renewal, or the last day of their membership, moves later by these days. What they owe now stays the same.')).toBeTruthy();
     fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: days`), { target: { value: '91' } });
     expect(box(MEMBER).getByText('Type a number of days from 1 to 90, like 14.')).toBeTruthy();
@@ -129,7 +148,7 @@ describe('Refer a friend', () => {
     // Free days alone are not enough: a member with no membership then has nothing to add them to.
     expect(box(MEMBER).getByText('Choose what a member with no membership gets instead.')).toBeTruthy();
     expect(save().disabled).toBe(true);
-    fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: with no membership, what they get`), { target: { value: 'amount' } });
+    pickLine(`${MEMBER}: with no membership, what they get`, GIVES.amount, box(MEMBER));
     fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: with no membership, amount`), { target: { value: '500' } });
     expect(
       screen.getByText("You get 14 free days on your membership when your friend joins and makes their first payment. Added automatically. We'll let you know."),

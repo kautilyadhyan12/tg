@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership } from '@app/shared';
-import { asPast, billingFor } from './billingFixture';
+import { giveHeldMembership, heldMembershipView, moveHeldMembership } from '@app/shared';
+import { asPast, billingFor, heldAnswer } from './billingFixture';
 import { personNextStep } from './personNextStepView';
 
 // Every answer here is parsed by the server's own schema and built by its own rules
@@ -71,7 +71,7 @@ function withFee(m, dueOn, state = 'due') {
 
 const answer = (entryId, memberships, more = {}) => ({
   entryId,
-  ...heldMembershipsResponseSchema.parse({
+  ...heldAnswer({
     today: TODAY,
     past: false,
     memberships: more.past === true ? memberships.map((m) => ({ ...m, billing: asPast(m.billing) })) : memberships,
@@ -176,7 +176,7 @@ describe('a payment due', () => {
     const h = answer(ADA, [FEE_ON_PAID()]);
     const s = step(h);
     expect(s.title).toBe('£5.00 due');
-    expect(s.detail).toBe('Due 13 Oct 2026 · Late cancel fee · Yoga on 12 October 2026');
+    expect(s.detail).toBe('Due 13 Oct 2026 · Late cancel fee · Yoga on 12 Oct 2026');
     expect(s.button.ask).toEqual({ what: 'pay', membershipId: h.memberships[0].id, feeBillId: '77777777-7777-4777-8777-000000000001' });
   });
 
@@ -193,6 +193,18 @@ describe('a payment due', () => {
     expect(s.detail).toMatch(/^Since \d+ \w{3} 2026 · Gold Monthly$/);
     expect(s.note).toContain("You can't record payments.");
     expect(s.button).toBeNull();
+  });
+
+  // Seen in Chrome, 33c-ii: a membership changed from the next payment date read "Since 28 Jan 2027" on 28 December 2026.
+  it.each([
+    ['2026-10-21', 'Due 21 Oct 2026 · Gold Monthly'],
+    ['2026-11-01', 'Due 1 Nov 2026 · Gold Monthly'],
+    ['2026-10-20', 'Since 20 Oct 2026 · Gold Monthly'],
+    ['2026-10-19', 'Since 19 Oct 2026 · Gold Monthly'],
+  ])('one that starts on %s, not paid, read on 20 Oct, says %s', (startsOn, detail) => {
+    const s = step(withoutBills(ADA, [held(6, GOLD, startsOn, false)]), person(), { canBill: false });
+    expect(s.title).toBe('Payment due');
+    expect(s.detail).toBe(detail);
   });
 
   it('no Record payment while the member is paying it in the app, as the membership itself has none', () => {
@@ -241,6 +253,28 @@ describe('the first step that applies, in order', () => {
     expect(step(answer(ADA, [signed])).kind).toBe('none');
     // Not asked for this membership's line: nothing to sign.
     expect(step(answer(ADA, [PAID()])).kind).toBe('none');
+  });
+
+  it('beside Sign, where else they can sign: in the app, once they join it, or nothing where only the desk will do (33e)', () => {
+    const member = (sharedEmail) => ({ waiverSigned: null, sharedEmail });
+    const waiver = (members, opts = {}) => step(answer(ADA, [PAID()]), person({ waiverInUse: true, members }), opts);
+    for (const [members, detail] of [
+      [[], 'They can sign it here, or in the app when they join.'],
+      [[member(false)], 'They can sign it here, or in the app.'],
+      [[member(true), member(false)], 'They can sign it here, or in the app.'],
+      [[member(true)], null],
+    ]) {
+      expect(waiver(members)).toMatchObject({ kind: 'waiver', detail });
+      // A business that can only read signs nothing here.
+      expect(waiver(members, { readOnly: true })).toMatchObject({ kind: 'waiver', detail: null, button: null });
+    }
+    const m = { ...PAID(), agreementAsked: true };
+    const agreement = (more) => step(answer(ADA, [m], more), person());
+    expect(agreement({ agreementInApp: 'now' }).note).toBe('They can sign it here, or in the app.');
+    expect(agreement({ agreementInApp: 'after_joining', unsignedStopsBookings: true }).note).toBe("They can sign it here, or in the app when they join. Can't book until signed.");
+    // Under 18, or somebody else pays: the server says no, and the page never says they can.
+    expect(agreement({ agreementInApp: 'no' }).note).toBeNull();
+    expect(agreement({}).note).toBeNull();
   });
 
   it('a waiver not signed: Sign waiver, unless signed at the desk or by them in the app', () => {

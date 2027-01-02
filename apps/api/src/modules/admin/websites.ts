@@ -75,8 +75,8 @@ export async function openReports(deps: Pick<WebsitesDeps, "sql" | "address">): 
 }
 
 /** A report marked done; one done already is left as it is. */
-export async function reportDone(deps: Pick<WebsitesDeps, "sql" | "log">, reportId: string): Promise<{ done: true }> {
-  if (await repo.markReportDone(deps.sql, reportId)) deps.log.info({ event: "admin.website_report_done", reportId }, "a website report was marked done");
+export async function reportDone(deps: Pick<WebsitesDeps, "sql" | "log">, adminId: string, reportId: string): Promise<{ done: true }> {
+  if (await repo.markReportDone(deps.sql, reportId, adminId)) deps.log.info({ event: "admin.website_report_done", reportId }, "a website report was marked done");
   return { done: true };
 }
 
@@ -143,11 +143,12 @@ export function createResendTakeDownEmailSender(transport: { send(message: Email
   };
 }
 
-export function createDevTakeDownEmailSender(log: FastifyBaseLogger, production: boolean): TakeDownEmailSender {
+/** `what`: the letter, as the log names it; one sender serves every letter KWAZO writes from the admin page. */
+export function createDevTakeDownEmailSender(log: FastifyBaseLogger, production: boolean, what = "website_taken_down"): TakeDownEmailSender {
   if (production) throw new Error("the dev email sender must never be constructed in production");
   return {
     send: (message) => {
-      log.info({ event: "email.website_taken_down.dev", subject: message.subject }, "DEV ONLY — website taken down email (no RESEND_API_KEY set)");
+      log.info({ event: `email.${what}.dev`, subject: message.subject }, "DEV ONLY — an email KWAZO would send (no RESEND_API_KEY set)");
       return Promise.resolve();
     },
   };

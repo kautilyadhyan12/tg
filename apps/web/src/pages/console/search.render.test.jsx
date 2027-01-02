@@ -192,7 +192,7 @@ describe('opening and using it', () => {
     expect(JSON.parse(window.localStorage.getItem(RECENT_KEY))).toEqual({ 'iron-house': ['setting:openingHours'] });
     startSearch();
     expect(screen.getByText('Recent')).toBeTruthy();
-    expect(lineTitles()[0]).toBe("When we're open");
+    expect(lineTitles()[0]).toBe("Opening hours");
   });
 
   it('Esc closes it, and Back closes it', async () => {
@@ -431,5 +431,18 @@ describe('people (V1-e-ii)', () => {
   it("a studio's box says clients", async () => {
     await open(ROLE_PRIVILEGES.owner, 'owner', 'studio');
     expect(barInput().getAttribute('placeholder')).toBe('Search clients, pages or actions');
+  });
+});
+
+// 33f-i: the day a lead was added is the business's own, never the computer's: here the computer is in India, where it is already the 20th.
+describe('for a business in another time zone', () => {
+  it("says the day a lead was added on the business's own calendar", async () => {
+    await open();
+    orgService.searchPeople.mockResolvedValue({
+      data: { ...NOBODY, leads: { people: [{ id: '33333333-3333-4333-8333-333333333333', fullName: 'Samir Khan', email: 'samir@example.com', phone: null, status: 'new', createdAt: '2026-11-19T03:49:00.000Z' }], more: false } },
+    });
+    startSearch();
+    typeIn('samir');
+    expect((await findPeople()).textContent).toMatch(/Lead · added 18 Nov/);
   });
 });

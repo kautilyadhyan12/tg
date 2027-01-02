@@ -56,32 +56,32 @@ describe('Payments to review', () => {
     expect(appPaymentChecksHeadline(0)).toBeNull();
     expect(appPaymentChecksHeadline(1)).toBe('1 payment to review');
     expect(appPaymentChecksHeadline(3)).toBe('3 payments to review');
-    expect(appPaymentCheckLines(row())).toEqual({ what: 'Gold Monthly · Membership payment', status: 'Charged $54.99 on 12 November 2026, but not applied to the bill.' });
+    expect(appPaymentCheckLines(row())).toEqual({ what: 'Gold Monthly · Membership payment', status: 'Charged $54.99 on 12 Nov 2026, but not applied to the bill.' });
     expect(appPaymentCheckLines(row({ kind: 'fee', fee: 'late_cancel', why: 'unknown', amountMinor: null, payerName: null }))).toEqual({
       what: 'Gold Monthly · Late cancel fee',
-      status: 'Not confirmed by Square on 12 November 2026. The member may have been charged.',
+      status: 'Not confirmed by Square on 12 Nov 2026. The member may have been charged.',
     });
     expect(appPaymentCheckLines(row({ kind: 'fee', fee: 'freeze', amountMinor: 1700, currency: 'CAD' }))).toEqual({
       what: 'Gold Monthly · Freeze fee',
-      status: 'Charged CA$17.00 on 12 November 2026, but not applied to the fee.',
+      status: 'Charged CA$17.00 on 12 Nov 2026, but not applied to the fee.',
     });
     expect(appPaymentCheckLines(row({ kind: 'purchase', typeName: '10-class pack', amountMinor: 9000, payerName: 'Priya Sharma' }))).toEqual({
       what: '10-class pack · App purchase',
-      status: "Charged $90.00 on 12 November 2026, but 10-class pack wasn't added. Paid by Priya Sharma.",
+      status: "Charged $90.00 on 12 Nov 2026, but 10-class pack wasn't added. Paid by Priya Sharma.",
     });
-    expect(appPaymentCheckLines(row({ amountMinor: null })).status).toBe('Charged on 12 November 2026, but not applied to the bill.');
+    expect(appPaymentCheckLines(row({ amountMinor: null })).status).toBe('Charged on 12 Nov 2026, but not applied to the bill.');
     // From the card on file, and on the Terminal (M5): how it was taken, never an amount Square may not have taken.
     expect(appPaymentCheckLines(row({ via: 'card', card: { brand: 'VISA', last4: '1111' }, amountMinor: null, payerName: null }))).toEqual({
       what: 'Gold Monthly · Membership payment',
-      status: 'Charged to Visa ending 1111 on 12 November 2026, but not applied to the bill.',
+      status: 'Charged to Visa ending 1111 on 12 Nov 2026, but not applied to the bill.',
     });
-    expect(appPaymentCheckLines(row({ via: 'terminal', kind: 'fee', fee: 'no_show', amountMinor: null, payerName: null })).status).toBe('Taken on the Terminal on 12 November 2026, but not applied to the fee.');
+    expect(appPaymentCheckLines(row({ via: 'terminal', kind: 'fee', fee: 'no_show', amountMinor: null, payerName: null })).status).toBe('Taken on the Terminal on 12 Nov 2026, but not applied to the fee.');
     // A month paid ahead with no bill yet: the payment due, never "the bill", which would be another month's.
     expect(appPaymentCheckLines(row({ via: 'terminal', amountMinor: null, payerName: null, dueOn: '2027-01-02' })).status).toBe(
-      'Taken on the Terminal on 12 November 2026, but not applied to the payment due 2 January 2027.',
+      'Taken on the Terminal on 12 Nov 2026, but not applied to the payment due 2 Jan 2027.',
     );
     expect(appPaymentCheckLines(row({ via: 'card', card: { brand: 'VISA', last4: '1111' }, why: 'unknown', amountMinor: null, payerName: null })).status).toBe(
-      'Not confirmed by Square on 12 November 2026. The member may have been charged.',
+      'Not confirmed by Square on 12 Nov 2026. The member may have been charged.',
     );
   });
 

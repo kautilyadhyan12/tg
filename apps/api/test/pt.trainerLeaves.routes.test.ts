@@ -767,14 +767,14 @@ d("a trainer leaves the staff, and came or no-show (real Postgres, two api insta
       expect([notYet.statusCode, (JSON.parse(notYet.body) as { error: string }).error]).toEqual([409, "not_started"]);
       clock = new Date("2026-10-07T08:00:00Z").getTime() - 1;
       expect((await markRaw(gym, nine, "no_show")).statusCode).toBe(409);
-      expect((await weekOf(gym, sam, null)).days[0]?.appointments.map((a) => [a.id, a.canMark])).toEqual([
+      expect((await weekOf(gym, sam, null)).days.find((d) => d.localDate === TODAY)?.appointments.map((a) => [a.id, a.canMark])).toEqual([
         [nine, false],
         [ten, false],
         [late, false],
       ]);
       // AT THE VERY INSTANT it starts, it has started.
       clock = new Date("2026-10-07T08:00:00Z").getTime();
-      expect((await weekOf(gym, sam, null)).days[0]?.appointments.map((a) => [a.id, a.canMark, a.cancel])).toEqual([
+      expect((await weekOf(gym, sam, null)).days.find((d) => d.localDate === TODAY)?.appointments.map((a) => [a.id, a.canMark, a.cancel])).toEqual([
         [nine, true, null],
         [ten, false, "late"],
         [late, false, "free"], // 12:00 is three hours off, and the gym's free time is two
@@ -896,8 +896,8 @@ d("a trainer leaves the staff, and came or no-show (real Postgres, two api insta
       clock = HALF_NINE.getTime(); // Wednesday 09:30
 
       const back = await weekOf(gym, sam, TUESDAY, sam);
-      expect([back.from, back.today, back.firstDay]).toEqual([TUESDAY, TODAY, "2026-09-09"]);
-      const [tuesday, wednesday] = back.days;
+      expect([back.from, back.today, back.firstDay]).toEqual(["2026-10-05", TODAY, "2026-09-09"]);
+      const [, tuesday, wednesday] = back.days;
       expect([tuesday?.localDate, tuesday?.free, tuesday?.appointments.map((a) => [a.id, a.status, a.canMark, a.cancel])]).toEqual([
         TUESDAY,
         [],
@@ -906,10 +906,10 @@ d("a trainer leaves the staff, and came or no-show (real Postgres, two api insta
       // Today, at 09:30: 09:00 has gone, the rest of the morning is free.
       expect(wednesday?.free).toEqual([600, 660, 720]);
       expect((await marked(gym, tuesdays, "no_show", sam)).status).toBe("no_show");
-      expect((await weekOf(gym, sam, TUESDAY, sam)).days[0]?.appointments.map((a) => a.status)).toEqual(["no_show"]);
+      expect((await weekOf(gym, sam, TUESDAY, sam)).days.find((d) => d.localDate === TUESDAY)?.appointments.map((a) => a.status)).toEqual(["no_show"]);
       // Further back than four weeks is the first day it can show; with no day, today.
-      expect((await weekOf(gym, sam, "2026-01-01")).from).toBe("2026-09-09");
-      expect((await weekOf(gym, sam, null)).from).toBe(TODAY);
+      expect((await weekOf(gym, sam, "2026-01-01")).from).toBe("2026-09-07");
+      expect((await weekOf(gym, sam, null)).from).toBe("2026-10-05");
       // Another trainer still cannot read this trainer's days, back or forward.
       expect((await inject("GET", `/v1/orgs/${gym.id}/pt/week?trainer=${sam.userId}&from=${TUESDAY}`, tara.cookies)).statusCode).toBe(403);
     },

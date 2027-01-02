@@ -2,10 +2,13 @@
 // one_time_tokens for this module (v1 §6.2, R4.6). Every query is keyed by
 // the owning identity or an unguessable token hash — no fetch-by-id-alone of
 // tenant data leaves this file unscoped (R3.2).
-import type { Sql, TransactionSql } from "postgres";
-import { SHARED_COMPUTER_RULES, type SessionClient } from "@app/shared";
+import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
+import { BLOCKED_SIGN_IN_KEEP_DAYS, SHARED_COMPUTER_RULES, blockReasonSchema, type BlockReason, type SessionClient } from "@app/shared";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { noteSignIn, type SignInSeen } from "../signInAlerts/repo.js";
+import { blockedEmailHash, blockedLinkHash, keepSignInsBlocked } from "./blockedKeys.js";
+
+type SqlOrTx = Sql | TransactionSql;
 
 /** The password-hash algorithms users.hash_algo may hold (identity.ts §3.1
  *  CHECK). Owned here because it types the DB row; the service imports it. */
@@ -18,6 +21,8 @@ export interface UserAuthRow {
   hashAlgo: HashAlgo | null;
   displayName: string;
   status: string;
+  /** Why Kd has them blocked (14e); null while they are not. */
+  blocked: BlockReason | null;
   locale: string;
   units: string;
 }
@@ -29,13 +34,17 @@ export interface RefreshTokenRow {
   expiresAt: Date;
   revokedAt: Date | null;
   client: SessionClient;
-  /** Set only where a newer phone sign-in ended this one (spec Part 3 §10.5). */
-  revokedReason: "signed_in_elsewhere" | null;
+  /** Set only where a newer phone sign-in ended this one (spec Part 3 §10.5), or Kd's block did (14e). */
+  revokedReason: EndedFor | null;
   /** Made with "Shared computer" ticked (Kd, 2026-12-04). */
   sharedComputer: boolean;
   /** A shared computer's sign-in nobody has used for SHARED_COMPUTER_RULES.idleMinutes, by the database's clock. */
   unusedTooLong: boolean;
 }
+
+/** Why a sign-in ended, where whoever holds it is told. */
+export type EndedFor = "signed_in_elsewhere" | "blocked";
+const endedFor = (raw: string | null): EndedFor | null => (raw === "signed_in_elsewhere" || raw === "blocked" ? raw : null);
 
 /** THE SHARED COMPUTER'S 30 MINUTES (Kd, 2026-12-04). A sign-in made with "Shared computer" ticked is live only
  *  while somebody used it in the last SHARED_COMPUTER_RULES.idleMinutes: every check that a sign-in is live reads
@@ -53,6 +62,7 @@ interface UserAuthDbRow {
   hash_algo: string | null;
   display_name: string;
   status: string;
+  block_reason: string | null;
   locale: string;
   units: string;
 }
@@ -70,20 +80,30 @@ const userAuthColumns = (row: UserAuthDbRow): UserAuthRow => ({
   hashAlgo: toHashAlgo(row.hash_algo),
   displayName: row.display_name,
   status: row.status,
+  blocked: row.block_reason === null ? null : blockReasonSchema.parse(row.block_reason),
   locale: row.locale,
   units: row.units,
 });
 
+/** Whether anybody has proved this account's address: a code, Google, Apple or the verification link (`isEmailVerified`). */
+const addressProved = (sql: SqlOrTx, userId: PendingQuery<Row[]>) => sql`
+  EXISTS (SELECT 1 FROM one_time_tokens t WHERE t.user_id = ${userId} AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL)`;
+
+/** Why this row of `users` is blocked, or null. The account's own `blocked_at` decides it; the block says why. */
+const blockReason = (sql: SqlOrTx) => sql`
+  CASE WHEN users.blocked_at IS NOT NULL
+    THEN COALESCE((SELECT b.reason FROM person_blocks b WHERE b.user_id = users.id AND b.ended_at IS NULL), 'terms') END`;
+
 export async function findUserByEmail(sql: Sql, email: string): Promise<UserAuthRow | null> {
   const rows = await sql<UserAuthDbRow[]>`
-    SELECT id, email, password_hash, hash_algo, display_name, status, locale, units
+    SELECT id, email, password_hash, hash_algo, display_name, status, ${blockReason(sql)} AS block_reason, locale, units
     FROM users WHERE email = ${email}`; // citext: case-insensitive match
   return rows[0] === undefined ? null : userAuthColumns(rows[0]);
 }
 
 export async function findUserById(sql: Sql, userId: string): Promise<UserAuthRow | null> {
   const rows = await sql<UserAuthDbRow[]>`
-    SELECT id, email, password_hash, hash_algo, display_name, status, locale, units
+    SELECT id, email, password_hash, hash_algo, display_name, status, ${blockReason(sql)} AS block_reason, locale, units
     FROM users WHERE id = ${userId}`;
   return rows[0] === undefined ? null : userAuthColumns(rows[0]);
 }
@@ -123,10 +143,31 @@ export async function usedCodeSince(
   return rows.length > 0;
 }
 
-/** Whether any account, a deleted one in its undo days too, holds this address. */
+/** Whether any account, a deleted one in its undo days too, holds this address, or it is a blocked person's. */
 export async function emailTaken(sql: Sql, email: string): Promise<boolean> {
   const rows = await sql<{ one: number }[]>`SELECT 1 AS one FROM users WHERE email = ${email} LIMIT 1`;
-  return rows.length > 0;
+  return rows.length > 0 || (await blockedSignIn(sql, { email, link: null })) !== null;
+}
+
+/** Why no new account may start with this address or this Google or Apple link, or null: a blocked person's own, spelled another
+ *  way, while they have their account (`users_blocked_idx`; an address nobody proved is not known to be theirs), or one their
+ *  account no longer has (`blocked_sign_ins`), written in the step that let it go, so it is never free between the two. */
+export async function blockedSignIn(
+  sql: SqlOrTx,
+  input: { email: string; link: { provider: string; subject: string } | null },
+): Promise<BlockReason | null> {
+  const { email, link } = input;
+  const rows = await sql<{ reason: string }[]>`
+    SELECT ${blockReason(sql)} AS reason FROM users
+    WHERE users.trial_person_key = trial_person_key(${email}) AND users.blocked_at IS NOT NULL AND ${addressProved(sql, sql`users.id`)}
+    UNION ALL
+    SELECT s.reason FROM blocked_sign_ins s
+    WHERE s.expires_at > now()
+      AND ((s.kind = 'email' AND s.key_hash = ${blockedEmailHash(sql, sql`${email}::text`)})
+        ${link === null ? sql`` : sql`OR (s.kind = ${link.provider} AND s.key_hash = ${blockedLinkHash(sql, sql`${link.provider}::text`, sql`${link.subject}::text`)})`})
+    LIMIT 1`;
+  const row = rows[0];
+  return row === undefined ? null : blockReasonSchema.parse(row.reason);
 }
 
 export type MovedEmail =
@@ -138,7 +179,7 @@ export type MovedEmail =
 
 /** Change email (19c), in ONE transaction: the account moves to the new address, a name that was
  *  only the old address's first part becomes the new one's, and the Google sign-in tied to the old
- *  address ends, as does an Apple sign-in linked while an earlier change could still be undone (41k-i). Only an active account still on `from` moves ("stale" otherwise: deleted, or changed
+ *  address ends, as does an Apple sign-in linked while an earlier change could still be undone (41k-i). Only an active account still on `from` moves ("stale" otherwise: deleted, blocked, or changed
  *  meanwhile by another request); an address another account took meanwhile is "taken". */
 export async function moveEmail(
   sql: Sql,
@@ -156,7 +197,7 @@ export async function moveEmail(
     return await sql.begin(async (tx): Promise<MovedEmail> => {
       const before = await tx<{ display_name: string }[]>`
         SELECT display_name FROM users
-        WHERE id = ${input.userId} AND status = 'active' AND email IS NOT DISTINCT FROM ${input.from}::citext
+        WHERE id = ${input.userId} AND status = 'active' AND blocked_at IS NULL AND email IS NOT DISTINCT FROM ${input.from}::citext
         FOR UPDATE`;
       const was = before[0];
       if (was === undefined) return { kind: "stale" };
@@ -166,7 +207,7 @@ export async function moveEmail(
         WHERE old_email = ${input.to} AND user_id <> ${input.userId}
           AND undone_at IS NULL AND ended_at IS NULL AND expires_at > now()
         LIMIT 1`;
-      if (held.length > 0) return { kind: "taken" };
+      if (held.length > 0 || (await blockedSignIn(tx, { email: input.to, link: null })) !== null) return { kind: "taken" };
       const name = input.nameFrom !== null && was.display_name === input.nameFrom ? input.nameTo : was.display_name;
       await tx`UPDATE users SET email = ${input.to}, display_name = ${name} WHERE id = ${input.userId}`;
       await tx`DELETE FROM auth_identities WHERE user_id = ${input.userId} AND provider = 'google'`;
@@ -289,6 +330,18 @@ export async function undoEmailChange(sql: Sql, tokenHash: string): Promise<Undo
         await tx`UPDATE users SET email = NULL, password_hash = NULL, hash_algo = NULL WHERE id = ${holder.id}`;
         await tx`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${holder.id} AND revoked_at IS NULL`;
       }
+      // A blocked person stays blocked where they go back to, and so does what they leave (14e): the address, and the links
+      // dropped below. Read before any of it goes.
+      await keepSignInsBlocked(
+        tx,
+        change.user_id,
+        tx`
+          SELECT 'email' AS kind, ${blockedEmailHash(tx, tx`u.email::text`)} AS key_hash FROM users u WHERE u.id = ${change.user_id} AND u.email IS NOT NULL
+          UNION ALL
+          SELECT i.provider, ${blockedLinkHash(tx, tx`i.provider`, tx`i.subject`)} FROM auth_identities i
+          WHERE i.user_id = ${change.user_id} AND (i.provider = 'google' OR (i.provider = 'apple' AND i.created_at >= ${change.created_at}::text::timestamptz))`,
+        tx`now() + make_interval(days => ${BLOCKED_SIGN_IN_KEEP_DAYS})`,
+      );
       // Back on the old address, restored if deleted, with no password: sign-in is by code, and a password
       // set through Forgot password while the stranger held the account would let them in again (item
       // 19's second security re-check, H1-c). A name that is the stranger's address's first part goes back
@@ -330,13 +383,24 @@ export async function undoEmailChange(sql: Sql, tokenHash: string): Promise<Undo
   }
 }
 
-/** The account an access token names, while it is active and the sign-in session the token was issued
+/** An address somebody has just proved, held by a blocked account that never proved it (a password set at sign-up by whoever typed
+ *  it): that account gives it up, as `undoEmailChange` takes one from such a holder, and stays blocked. False, with nothing
+ *  changed, where the address is the account's own. */
+export async function releaseUnproved(sql: Sql, userId: string, email: string): Promise<boolean> {
+  const rows = await sql<{ id: string }[]>`
+    UPDATE users SET email = NULL, password_hash = NULL, hash_algo = NULL
+    WHERE id = ${userId} AND email = ${email} AND status = 'active' AND blocked_at IS NOT NULL AND NOT ${addressProved(sql, sql`users.id`)}
+    RETURNING id`;
+  return rows.length > 0;
+}
+
+/** The account an access token names, while it is active, not blocked, and the sign-in session the token was issued
  *  under is still live; null otherwise. One statement on every signed-in request (the users key and
  *  `refresh_tokens_user_family_idx`). */
 export async function activeUserInSession(sql: Sql, userId: string, familyId: string): Promise<string | null> {
   const rows = await sql<{ id: string }[]>`
     SELECT u.id FROM users u
-    WHERE u.id = ${userId} AND u.status = 'active'
+    WHERE u.id = ${userId} AND u.status = 'active' AND u.blocked_at IS NULL
       AND EXISTS (
         SELECT 1 FROM refresh_tokens r
         WHERE r.user_id = u.id AND r.family_id = ${familyId} AND r.revoked_at IS NULL AND r.expires_at > now()
@@ -528,7 +592,7 @@ export async function recordVerifiedEmail(
   userId: string,
   /** The address just proved. False, with nothing written, when the account no longer holds it
    *  (a Change email committed after the sign-in found the account by it: item 19's
-   *  data-integrity pass, H1 and L2) or is no longer active, or when `link` is another account's (the
+   *  data-integrity pass, H1 and L2), is no longer active or was blocked meanwhile, or when `link` is another account's (the
    *  two passes over the iPhone's sign-in, L6); the caller looks the address up again. */
   email: string,
   markerHash: string,
@@ -539,7 +603,7 @@ export async function recordVerifiedEmail(
 ): Promise<boolean> {
   return await sql.begin(async (tx) => {
     const holds = await tx<{ one: number }[]>`
-      SELECT 1 AS one FROM users WHERE id = ${userId} AND email = ${email} AND status = 'active' FOR UPDATE`;
+      SELECT 1 AS one FROM users WHERE id = ${userId} AND email = ${email} AND status = 'active' AND blocked_at IS NULL FOR UPDATE`;
     if (holds.length === 0) return false;
     if (link !== undefined) {
       await tx`
@@ -623,7 +687,7 @@ export async function sessionBegunAfterProof(sql: Sql, userId: string, familyId:
 
 async function holdsPassword(tx: TransactionSql, userId: string, checked: readonly string[]): Promise<boolean> {
   const rows = await tx<{ password_hash: string | null }[]>`
-    SELECT password_hash FROM users WHERE id = ${userId} AND status = 'active' FOR UPDATE`;
+    SELECT password_hash FROM users WHERE id = ${userId} AND status = 'active' AND blocked_at IS NULL FOR UPDATE`;
   const current = rows[0]?.password_hash ?? null;
   return current !== null && checked.includes(current);
 }
@@ -709,14 +773,14 @@ export async function changePasswordIfUnchanged(
 
 // ── refresh tokens (rotation + reuse detection, v1 §6.1 / Part 4 §3.1) ──────
 
-/** Whether the account is active and still holds the address the sign-in found it by (null for an
- *  account with none), under its row lock: an Undo this change takes the same lock, so a sign-in that
+/** Whether the account is active, not blocked (14e), and still holds the address the sign-in found it by (null for an
+ *  account with none), under its row lock, which a block takes too: an Undo this change takes the same lock, so a sign-in that
  *  found the account at the address the undo moves it off begins no session on it (item 19's
  *  data-integrity re-check, N1). */
 async function holdsAddress(tx: TransactionSql, userId: string, address: string | null): Promise<boolean> {
   const rows = await tx<{ one: number }[]>`
     SELECT 1 AS one FROM users
-    WHERE id = ${userId} AND status = 'active' AND email IS NOT DISTINCT FROM ${address}::citext
+    WHERE id = ${userId} AND status = 'active' AND blocked_at IS NULL AND email IS NOT DISTINCT FROM ${address}::citext
     FOR UPDATE`;
   return rows.length > 0;
 }
@@ -842,7 +906,7 @@ export async function findRefreshTokenByHash(
     expiresAt: r.expires_at,
     revokedAt: r.revoked_at,
     client: r.client === "phone" ? "phone" : "web",
-    revokedReason: r.revoked_reason === "signed_in_elsewhere" ? "signed_in_elsewhere" : null,
+    revokedReason: endedFor(r.revoked_reason),
     sharedComputer: r.shared_computer,
     unusedTooLong: r.unused_too_long,
   };
@@ -972,18 +1036,26 @@ export async function reissueAfterLostReply(
  *  it is opened (a refresh and three tries after it), so two openings with no reply, and room. */
 export const LOST_REPLY_ANSWERS = 10;
 
-/** True where the token that replaced this one was ended by a newer phone sign-in: the
+/** Why the token that replaced this one was ended, by a newer phone sign-in or a block: the
  *  phone holding this one never received that token, and is told why all the same. */
-export async function successorSignedInElsewhere(
+export async function successorEndedFor(
   sql: Sql,
   input: { tokenId: string; userId: string },
-): Promise<boolean> {
-  const rows = await sql<{ id: string }[]>`
-    SELECT successor.id FROM refresh_tokens AS old
+): Promise<EndedFor | null> {
+  const rows = await sql<{ reason: string | null }[]>`
+    SELECT successor.revoked_reason AS reason FROM refresh_tokens AS old
     JOIN refresh_tokens AS successor ON successor.id = old.replaced_by AND successor.user_id = old.user_id
-    WHERE old.id = ${input.tokenId} AND old.user_id = ${input.userId}
-      AND successor.revoked_reason = 'signed_in_elsewhere'`;
-  return rows.length > 0;
+    WHERE old.id = ${input.tokenId} AND old.user_id = ${input.userId}`;
+  return endedFor(rows[0]?.reason ?? null);
+}
+
+/** A block (14e): every sign-in of the person ends, each told why, and no notification is sent to their phone again. Under the
+ *  account's row, held by the caller, as `revokeAllRefreshTokens` holds it. */
+export async function endSignInsForBlock(tx: TransactionSql, userId: string): Promise<void> {
+  await tx`
+    UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'blocked'
+    WHERE user_id = ${userId} AND revoked_at IS NULL`;
+  await tx`DELETE FROM push_tokens WHERE user_id = ${userId}`;
 }
 
 /** Reuse detection (Part 4 §3.1: "reuse of a revoked member kills the family"). */

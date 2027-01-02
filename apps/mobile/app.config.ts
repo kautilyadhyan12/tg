@@ -147,7 +147,7 @@ export const IPHONE_ASKS_ABOUT = ["instagram-stories"] as const;
  *  meanwhile are taken in then (Kd, 2026-12-11, rulings/2026-12-11-41d.md). */
 export const IPHONE_BACKGROUND = ["audio", "bluetooth-central", "location"] as const;
 
-/** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
+/** The KWAZO sun (ROADMAP Stage 5 item 21m): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
 export const BRAND = {
   icon: "./assets/brand/icon.png",
@@ -290,11 +290,10 @@ export function storeConfig(env: Readonly<Record<string, string | undefined>>, f
  *  are 41j's, and Expo numbers each iPhone build itself. Expo's project is KWAZO's, under Kd's Expo account. */
 export const EXPO_PROJECT = { owner: "dhyanathepro", projectId: "043ceeed-a9aa-485e-9044-0088a196b9ac" } as const;
 
-/** RevenueCat's public key for KWAZO's App Store app (41l): made to be built into the app, and it sells only through the
- *  App Store. Written here at the release that sells on the iPhone, once Kd has made RevenueCat's iPhone app
- *  (`RUNBOOK/app-store.md`, "Paying through the App Store"); until then the iPhone's store app sells nothing, and its KWAZO
- *  Pro page says so. Never a secret key, never Google Play's. */
-export const IPHONE_PURCHASES_KEY: string | null = null;
+/** RevenueCat's public key for KWAZO's App Store app (41l; Kd made that app on 2026-12-31, `RUNBOOK/app-store.md`, "Paying
+ *  through the App Store"): made to be built into the app, and it sells only through the App Store. With null the iPhone's
+ *  store app sells nothing, and its KWAZO Pro page says so. Never a secret key, never Google Play's. */
+export const IPHONE_PURCHASES_KEY: string | null = "appl_vqmcOMDoKJpknqaFagHiHBegHxl"; // gitleaks:allow a public key, inside every copy of the app
 
 /** The store's iPhone app. Refused, never guessed: an Android build (its settings are storeConfig's), a folder's
  *  server address beside it, and a key to sell through that is not the App Store's. */
@@ -396,7 +395,7 @@ function appConfig(build: Build): ExpoConfig {
           isIosBackgroundLocationEnabled: true,
         },
       ],
-      // The opening screen (21g): the wizard and his ring on the night colour, centred at every size. Android 12 and
+      // The opening screen (21m): the KWAZO sun and its planets on the night colour, centred at every size. Android 12 and
       // later always show it inside a circle, so the picture keeps everything within one.
       ["expo-splash-screen", { image: BRAND.splash, backgroundColor: BRAND.night, imageWidth: 240, resizeMode: "contain" }],
       "./plugins/shortNativeBuild.js",
@@ -429,6 +428,8 @@ function appConfig(build: Build): ExpoConfig {
       // Android's upright lock taken out (21h-iii-a): a phone is held upright by modules/screen-turn, and a tablet or an
       // opened folding phone turns, as Google Play asks. `orientation` above still keeps the iPhone upright.
       "./plugins/screenTurn.js",
+      // The crop screen a profile photo passes through on Android ends in "Done", not "Crop" (38b).
+      "./plugins/cropWord.js",
     ],
     extra,
   };

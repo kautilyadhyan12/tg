@@ -37,13 +37,14 @@ interface Activity {
   "intent-filter"?: { action?: { $: Record<string, string> }[]; category?: { $: Record<string, string> }[] }[];
 }
 interface Manifest {
-  manifest: { application?: { activity?: Activity[] }[] };
+  manifest: { $: Record<string, string>; application?: { activity?: Activity[] }[] };
 }
 
 /** A manifest as Expo writes it: the app's main screen, locked upright by `orientation: "portrait"`, and another screen. */
 function written(): Manifest {
   return {
     manifest: {
+      $: { "xmlns:android": "http://schemas.android.com/apk/res/android" },
       application: [
         {
           activity: [
@@ -64,7 +65,9 @@ describe("the manifest takes the main screen's way up from the screen's size, ne
     const out = plugin.withoutLock(written());
     const [main, other] = out.manifest.application?.[0]?.activity ?? [];
     expect(plugin.LOCK).toBe("android:screenOrientation");
-    expect(main?.$).toEqual({ "android:name": ".MainActivity", "android:screenOrientation": "@integer/kwazo_screen_way", "android:configChanges": "orientation|screenSize|smallestScreenSize" });
+    expect(main?.$).toEqual({ "android:name": ".MainActivity", "android:screenOrientation": "@integer/kwazo_screen_way", "android:configChanges": "orientation|screenSize|smallestScreenSize", "tools:ignore": "ManifestResource" });
+    // The store build's own check (lintVitalRelease) refuses a way up read from a resource; without this line no store version builds.
+    expect(out.manifest.$["xmlns:tools"]).toBe("http://schemas.android.com/tools");
     // A screen that is not the app's (a library's own) is not this plugin's to change.
     expect(other?.$["android:screenOrientation"]).toBe("portrait");
   });
@@ -124,7 +127,7 @@ describe("upright asked at the first line of the app's start (round one's L3)", 
   });
 
   it("the call it writes is the package's own, public and callable from the main screen", () => {
-    expect(pkg).toMatch(/^object ScreenTurn \{\n {2}@JvmStatic\n {2}fun hold\(activity: Activity\) = holdWay\(activity\)\n\}/m);
+    expect(pkg).toMatch(/^object ScreenTurn \{\n[^]*? {2}@JvmStatic\n {2}fun hold\(activity: Activity\) = holdWay\(activity\)\n/m);
   });
 });
 
@@ -144,8 +147,20 @@ describe("a phone stays upright, asked on every way the app comes to the screen"
     expect(pkg).toContain("activity.unregisterComponentCallbacks(it.second)");
   });
 
-  it("asks upright where the rule says a phone, and any way the person holds it otherwise", () => {
-    expect(pkg).toMatch(/private fun holdWay\(activity: Activity\) \{\n[^]*?if \(keepsUpright\(width, height, activity\.resources\.displayMetrics\.density\)\) \{\n {4}ActivityInfo\.SCREEN_ORIENTATION_PORTRAIT\n {2}\} else \{\n {4}ActivityInfo\.SCREEN_ORIENTATION_FULL_USER\n {2}\}/);
+  it("asks upright where the rule says a phone, and any way the person holds it otherwise; on its side only while the camera screen asks (53q-i)", () => {
+    expect(pkg).toContain(
+      [
+        "  val way = when (holdFor(width, height, activity.resources.displayMetrics.density, ScreenTurn.asked)) {",
+        "    Hold.UPRIGHT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT",
+        "    Hold.LEFT -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE",
+        "    Hold.RIGHT -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE",
+        "    Hold.FREE -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER",
+        "  }",
+      ].join("\n"),
+    );
+    // Nothing asked, a phone is upright (the laptop's check runs this rule on real screens: ScreenWayCheck.kt).
+    expect(way).toContain('  !keepsUpright(widthPx, heightPx, density) -> Hold.FREE\n  asked == "left" -> Hold.LEFT\n  asked == "right" -> Hold.RIGHT\n  else -> Hold.UPRIGHT\n');
+    expect(pkg).toContain("internal var asked: String? = null");
     // The whole screen, never the app's share of it: split screen on a tablet does not lock it upright.
     expect(pkg).toContain("activity.windowManager.maximumWindowMetrics.bounds");
   });
@@ -156,7 +171,63 @@ describe("a phone stays upright, asked on every way the app comes to the screen"
   });
 });
 
-describe("the camera follows a big screen turned while it is on", () => {
+// The camera screen turned with the phone (53q-i): the phone's own code, which GitHub reads here and never runs. The rule for what
+// is a turn is phoneWay.test.ts's, the screen's part cameraTurn.test.tsx's.
+describe("the camera screen asks for the phone on its side, and the app is upright again without it", () => {
+  const module = text(join(turnCode, "ScreenTurnModule.kt"));
+  const swift = text(join(mobile, "modules", "screen-turn", "ios", "ScreenTurnModule.swift"));
+  const app = text(join(mobile, "src", "camera", "screenTurnNative.ts"));
+
+  it("both phones answer to the names the app calls, and Expo builds both in", () => {
+    const config = JSON.parse(text(join(mobile, "modules", "screen-turn", "expo-module.config.json"))) as Record<string, unknown>;
+    expect(config).toEqual({
+      platforms: ["android", "apple"],
+      android: { modules: ["expo.modules.screenturn.ScreenTurnModule"] },
+      apple: { modules: ["ScreenTurnModule"], appDelegateSubscribers: ["ScreenTurnDelegate"] },
+    });
+    expect(app).toContain('requireOptionalNativeModule<ScreenTurnNative>("ScreenTurn")');
+    expect(app).toContain('addListener: (event: "onTilt"');
+    for (const code of [module, swift]) {
+      expect(code).toContain('Name("ScreenTurn")');
+      expect(code).toContain('Events("onTilt")');
+      expect(code).toMatch(/AsyncFunction\("turnTo"\)/);
+      expect(code).toMatch(/sendEvent\("onTilt", (mapOf\(|\[)"gravity"/);
+    }
+    const podspec = text(join(mobile, "modules", "screen-turn", "ios", "ScreenTurn.podspec"));
+    expect(podspec).toContain("s.source_files   = '*.swift'");
+  });
+
+  it("Android: the phone is read only while the camera screen listens and the app is in front; upright once its screen or its code is gone", () => {
+    expect(module).toContain('OnStopObserving("onTilt") {\n      listening = false\n      stop()\n    }');
+    expect(module).toContain("OnActivityEntersBackground { stop() }");
+    expect(module).toContain('activity?.runOnUiThread { ScreenTurn.ask(activity, "upright") }');
+    expect(pkg).toMatch(/override fun onDestroy\(activity: Activity\) \{\n[^\n]*unregisterComponentCallbacks[^\n]*\n {4}watching = null\n[^\n]*\n {4}ScreenTurn\.forget\(\)\n {2}\}/);
+  });
+
+  it("the iPhone: upright as its settings say but while asked, one way alone then, and a page over the app may turn with it", () => {
+    // What Expo writes for `orientation: "portrait"`, which the app's own answer now stands in place of.
+    const { IOSConfig } = require("expo/config-plugins") as { IOSConfig: { Orientation: { setOrientation: (c: { orientation: string }, plist: object) => Record<string, unknown> } } };
+    expect(IOSConfig.Orientation.setOrientation({ orientation: "portrait" }, {}).UISupportedInterfaceOrientations).toEqual(["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"]);
+    expect(swift).toContain("static let upright: UIInterfaceOrientationMask = [.portrait, .portraitUpsideDown]\n\n  private(set) static var allowed = upright");
+    // The iPhone's top to the left is Apple's "landscape right" (its interface), as the camera's own code has it.
+    expect(swift).toContain('case "left": return .landscapeRight\n    case "right": return .landscapeLeft\n    default: return upright');
+    expect(text(join(mobile, "modules", "pose-camera", "ios", "PoseCameraView.swift"))).toContain("case .landscapeRight: return .topLeft");
+    expect(swift).toContain("supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {\n    ScreenTurn.allowed\n  }");
+    // A page over the app that allowed upright alone would close the app while it is on its side.
+    expect(text(join(mobile, "src", "look", "Modal.tsx"))).toMatch(/<PhoneModal \{\.\.\.props\} visible=\{visible\} onDismiss=\{gone\} supportedOrientations=\{BOTH_WAYS\}>/);
+    expect(text(join(mobile, "src", "look", "Modal.tsx"))).toContain('= ["portrait", "landscape"];');
+    // Two readers of the motion: this one asks as often as the camera does, or the camera's own could come too seldom (round one, L1).
+    const every = /private let motionEvery = ([\d.]+)/.exec(text(join(mobile, "modules", "pose-camera", "ios", "PoseOpening.swift")))?.[1];
+    expect(every).toBeDefined();
+    expect(swift).toContain(`private static let everySeconds = ${every ?? ""}\n`);
+    expect(swift).toContain("abs(reading.timestamp - self.sentAt) >= ScreenTurnModule.leastSeconds");
+    // The simulator's stand-in is in no app for a real iPhone.
+    expect(swift.match(/SimulatedTilt/g)).toHaveLength(2);
+    expect(swift.match(/#if targetEnvironment\(simulator\)/g)).toHaveLength(4);
+  });
+});
+
+describe("the camera follows a big screen turned while it is on, and a phone laid on its side", () => {
   it("hears the screen change while it is on the screen, and stops hearing when it leaves, after letting the camera go", () => {
     expect(camera).toContain("displays?.registerDisplayListener(turns, main)");
     expect(camera).toContain("    stop()\n    keepOutOfRecents(false)\n    super.onDetachedFromWindow()\n    displays?.unregisterDisplayListener(turns)\n");

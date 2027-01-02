@@ -21,20 +21,22 @@ export function payOnlineProblem(form, agreement) {
 /** Why Pay cannot be pressed yet, or null. */
 export const codeProblem = (code) => (/^\d{6}$/.test(code.trim()) ? null : 'Enter the 6-digit code from the email.');
 
-/** What they pay today: "$135.00 today, with a $45.00 joining fee", or "$30.00 today for 18 to 31 January". */
-export function dueToday(line) {
+/** What they pay today: "$135.00 today, with a $45.00 joining fee", or "$30.00 today for 18 to 31 January". `country`: the
+ *  business's, whose way its days are written. */
+export function dueToday(line, country = null) {
+  const day = (one) => dayWords(one, undefined, { country });
   const fp = line.firstPayment;
   const parts = [];
-  if (fp.part && fp.covers !== null) parts.push(`For ${dayWords(fp.covers.from)} to ${dayWords(fp.covers.to)}.`);
+  if (fp.part && fp.covers !== null) parts.push(`For ${day(fp.covers.from)} to ${day(fp.covers.to)}.`);
   if (fp.joiningFeeMinor > 0) parts.push(`Includes a ${formatMinor(fp.joiningFeeMinor, line.currency)} joining fee.`);
   return { amount: formatMinor(fp.amountMinor, line.currency), detail: parts.length > 0 ? parts.join(' ') : null };
 }
 
 /** A renewing membership's later payments, and where they are paid; null for one paid once. */
-export function thenWords(line, gym) {
+export function thenWords(line, gym, country = null) {
   if (line.renews === null || line.renews === undefined) return null;
   const r = line.renews;
-  return `Then ${formatMinor(r.amountMinor, line.currency)} every ${everyWords(r.every.count, r.every.unit)} from ${dayWords(r.from)}, paid in the KWAZO app or at ${gym}.`;
+  return `Then ${formatMinor(r.amountMinor, line.currency)} every ${everyWords(r.every.count, r.every.unit)} from ${dayWords(r.from, undefined, { country })}, paid in the KWAZO app or at ${gym}.`;
 }
 
 /** What Pay sends: the line as the box showed it, who they are, and the code from the email. */

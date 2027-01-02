@@ -3,6 +3,7 @@ import { Check, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { LEAD_FILE_CHANGED_ERROR, LEAD_FILE_PERMISSION_WORDS, LEAD_FILE_WORDS, MEMBER_FILE_MAX_BYTES, leadFileRefusalWords } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
+import PickList from '../../components/console/PickList';
 import SentencePlace from '../../components/console/SentencePlace';
 import { bytesToBase64 } from './memberListView';
 import {
@@ -23,6 +24,7 @@ import {
   warningLines,
   withRole,
 } from './leadFileView';
+import { say } from '../../utils/ownWords';
 
 // Import leads (ROADMAP 20c-iii; spec Part 3 §16.3): a CSV or Excel file of people who
 // asked about joining, read by the server and shown back before anything is saved —
@@ -62,7 +64,7 @@ function ShortList({ items, render, testId }) {
  *  holds, and what it is saved as. */
 function Columns({ preview, mapping, onChange, disabled }) {
   return (
-    <div className="c-card overflow-hidden" style={{ background: 'var(--sheet)' }} data-testid="lead-file-columns">
+    <div className="c-card" style={{ background: 'var(--sheet)' }} data-testid="lead-file-columns">
       <p className="c-s14 c-t2 px-4 pt-3 md:px-5">Choose what each column in your file is. Nothing is saved until you add the leads.</p>
       <div className="c-th hidden md:grid grid-cols-[1fr_1fr_200px] gap-4 px-5 pt-3 pb-2">
         <span>Column in your file</span>
@@ -80,20 +82,13 @@ function Columns({ preview, mapping, onChange, disabled }) {
           >
             <span className="c-s14 c-w6 c-t1 c-ell">{columnName(column)}</span>
             <span className="c-s14 c-t2 c-ell">{exampleLine(column)}</span>
-            <select
-              aria-label={`What ${columnName(column)} holds`}
+            <PickList
+              label={`What ${columnName(column)} holds`}
+              options={['', ...COLUMN_ROLES].map((role) => ({ value: role, label: roleWord(role) }))}
               value={roleOf(mapping, column.index)}
-              onChange={(e) => onChange(column.index, e.target.value)}
+              onChange={(role) => onChange(column.index, role)}
               disabled={disabled}
-              className="c-input"
-            >
-              <option value="">{roleWord('')}</option>
-              {COLUMN_ROLES.map((role) => (
-                <option key={role} value={role}>
-                  {roleWord(role)}
-                </option>
-              ))}
-            </select>
+            />
           </li>
         ))}
       </ul>
@@ -232,7 +227,7 @@ export default function LeadFileImport({ gymId, gym, readOnly, onClose, onAdded 
       {done !== null ? (
         <p className="c-strip c-strip-good c-s15 c-w6" role="status" data-testid="lead-file-done">
           <Check aria-hidden="true" className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--good)' }} />
-          {LEAD_FILE_WORDS.added(done)}
+          {say(LEAD_FILE_WORDS.added(done))}
         </p>
       ) : null}
 
@@ -351,7 +346,7 @@ export default function LeadFileImport({ gymId, gym, readOnly, onClose, onAdded 
               aria-checked={ticked}
               onClick={() => setTicked((v) => !v)}
               disabled={readOnly || off}
-              className="self-start flex items-start gap-3 min-h-11 text-left disabled:opacity-50"
+              className="c-mayoff self-start flex items-start gap-3 min-h-11 text-left"
             >
               <span className={ticked ? 'c-check c-check-on mt-px' : 'c-check mt-px'}>
                 {ticked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : null}

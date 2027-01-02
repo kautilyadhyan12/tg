@@ -2,7 +2,10 @@
 // read here, and only what running the app needs: no health answer, weight, meal or run. What a
 // person saved is counted (14a-iii), never read: what a meal was, what they weighed, where they ran.
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
-import type { AdminLimitFeature } from "@app/shared";
+import type { AdminPeopleShow, BlockReason } from "@app/shared";
+import type { OwnPlanRow } from "../subscription/repo.js";
+
+type SqlOrTx = Sql | TransactionSql;
 
 export interface PersonRow {
   id: string;
@@ -12,97 +15,205 @@ export interface PersonRow {
   /** The sign-up instant in whole microseconds, for the next page's cursor. */
   created_us: string;
   last_active_at: Date | null;
-  own_interval: "month" | "year" | null;
+  own: (OwnPlanRow & { sandbox: boolean }) | null;
   gyms: string[];
-  meal_scans_a_day: number | null;
-  route_plans_a_day: number | null;
+  blocked_at: Date | null;
+  block_reason: BlockReason | null;
+  block_note: string | null;
+  block_told: boolean | null;
+  /** They work at an open business, as its owner or its staff. */
+  staff: boolean;
+  /** Other accounts at the same mailbox, spelled another way, that are not blocked. */
+  same_mailbox: string[];
+  /** The open businesses they are an owner of; `alone`: nobody else who can sign in is one. */
+  owns: { name: string; alone: boolean }[];
+  /** Their address was proved: a sign-in code, Google, Apple or the verification link (`auth/repo.ts` `isEmailVerified`). */
+  email_proved: boolean;
 }
 
 /** `%`, `_` and the escape itself, taken literally in a search. */
 export const likeLiteral = (text: string): string => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** One page of the people using the app, newest sign-up first. A deleted account is not one. The
- *  plan columns read the same live rows the plan check does (`entitlements/repo.ts`). */
+/** The one rule for how somebody has the app (14c; a store's test purchase is never "paying"), and for who is blocked (14e), for the list's filter and the counts above it: `u` is the person. The
+ *  list's rows say the same from the same rows (`own`, `gyms`); `admin.plans.test.ts` holds the three to one answer. */
+const isKind = (sql: SqlOrTx, kind: AdminPeopleShow): PendingQuery<Row[]> => {
+  switch (kind) {
+    case "blocked":
+      return sql`u.blocked_at IS NOT NULL`;
+    case "paying":
+    case "test":
+      return sql`
+        EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due')
+                  AND s.sandbox = ${kind === "test"})`;
+    case "business":
+      return sql`
+        EXISTS (SELECT 1 FROM gym_members m JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
+                JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
+                WHERE m.user_id = u.id AND m.removed_at IS NULL)`;
+    case "free":
+      return sql`NOT (${isKind(sql, "paying")} OR ${isKind(sql, "test")} OR ${isKind(sql, "business")})`;
+  }
+};
+
+/** One page of the people using the app, newest sign-up first, all of them or one kind (14c). `mailbox`: the search, where it is a
+ *  whole address, which finds that mailbox's accounts however they are spelled (14e). A deleted account is not one.
+ *  The page's people are picked first and only theirs is read of the plans, the same live rows the plan check reads
+ *  (`entitlements/repo.ts`) and the phone's Settings (`subscription/repo.ts`). */
 export async function listPeople(
   sql: Sql,
-  opts: { search: string | null; after: { us: string; id: string } | null; limit: number },
+  opts: { search: string | null; mailbox: string | null; show: AdminPeopleShow | null; only: string | null; after: { us: string; id: string } | null; limit: number },
 ): Promise<PersonRow[]> {
   const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
-  return await sql<PersonRow[]>`
-    SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at,
+  const rows = await sql<(Omit<PersonRow, "own"> & { own: (Omit<NonNullable<PersonRow["own"]>, "periodEnd"> & { periodEnd: string | null }) | null })[]>`
+    WITH page AS (
+      SELECT u.id, u.display_name, u.email, u.created_at, u.last_active_at, u.blocked_at, u.trial_person_key FROM users u
+      WHERE u.status = 'active'
+        AND (${opts.only}::uuid IS NULL OR u.id = ${opts.only}::uuid)
+        AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\'
+             OR u.trial_person_key = trial_person_key(${opts.mailbox}::text))
+        AND (${opts.after?.us ?? null}::bigint IS NULL
+             OR (u.created_at, u.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
+        ${opts.show === null ? sql`` : sql`AND ${isKind(sql, opts.show)}`}
+      ORDER BY u.created_at DESC, u.id DESC
+      LIMIT ${opts.limit}
+    )
+    SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at, u.blocked_at, b.reason AS block_reason, b.note AS block_note, b.told_at IS NOT NULL AS block_told,
+           EXISTS (SELECT 1 FROM gym_staff st JOIN gyms g ON g.id = st.gym_id AND g.status = 'active' WHERE st.user_id = u.id) AS staff,
+           COALESCE((SELECT json_agg(o.email::text ORDER BY o.created_at, o.id) FROM users o
+             WHERE o.trial_person_key = u.trial_person_key AND o.id <> u.id AND o.status = 'active' AND o.blocked_at IS NULL), '[]') AS same_mailbox,
            ((extract(epoch FROM u.created_at) * 1000000)::bigint)::text AS created_us,
-           (SELECT p.interval FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+           (SELECT json_build_object('provider', s.provider, 'interval', p.interval, 'status', s.status, 'periodEnd', s.current_period_end,
+                                     'cancelAtPeriodEnd', s.cancel_at_period_end, 'store', s.store, 'sandbox', s.sandbox)
+             FROM subscriptions s JOIN plans p ON p.id = s.plan_id
              WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due')
-             ORDER BY p.rank DESC, p.interval LIMIT 1) AS own_interval,
+             ORDER BY s.created_at DESC, s.id LIMIT 1) AS own,
            COALESCE((SELECT array_agg(DISTINCT g.name ORDER BY g.name)
-             FROM gym_members m JOIN gyms g ON g.id = m.gym_id
+             FROM gym_members m JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
              WHERE m.user_id = u.id AND m.removed_at IS NULL
                AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = m.gym_id
                              AND s.status IN ('trialing','active','past_due'))), '{}') AS gyms,
-           l.meal_scans_a_day, l.route_plans_a_day
-    FROM users u
-    LEFT JOIN usage_limits l ON l.user_id = u.id
-    WHERE u.status = 'active'
-      AND (${pattern}::text IS NULL OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
-      AND (${opts.after?.us ?? null}::bigint IS NULL
-           OR (u.created_at, u.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
-    ORDER BY u.created_at DESC, u.id DESC
-    LIMIT ${opts.limit}`;
+           COALESCE((SELECT json_agg(json_build_object('name', g.name, 'alone', NOT EXISTS (
+                                      SELECT 1 FROM gym_staff o JOIN users ou ON ou.id = o.user_id AND ou.status = 'active' AND ou.blocked_at IS NULL
+                                      WHERE o.gym_id = g.id AND o.role = 'owner' AND o.user_id <> u.id)) ORDER BY g.name, g.id)
+             FROM gym_staff st JOIN gyms g ON g.id = st.gym_id AND g.status = 'active'
+             WHERE st.user_id = u.id AND st.role = 'owner'), '[]') AS owns,
+           u.email IS NOT NULL AND EXISTS (SELECT 1 FROM one_time_tokens t
+             WHERE t.user_id = u.id AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL) AS email_proved
+    FROM page u
+    LEFT JOIN person_blocks b ON b.user_id = u.id AND b.ended_at IS NULL AND u.blocked_at IS NOT NULL
+    ORDER BY u.created_at DESC, u.id DESC`;
+  return rows.map((r) => ({ ...r, own: r.own === null ? null : { ...r.own, periodEnd: r.own.periodEnd === null ? null : new Date(r.own.periodEnd) } }));
 }
 
-export interface SetLimitsResult {
-  changed: string[];
-  unchanged: number;
-  notFound: number;
+export interface PeopleSummary {
+  everyone: number;
+  paying: number;
+  test: number;
+  business: number;
+  free: number;
+  blocked: number;
 }
 
-/** Sets one feature's number a day for these people, or with null takes it back, and writes down
- *  each change with who made it. A person already so is left alone and nothing is written for
- *  them, so the same press twice changes nothing the second time. */
-export async function setLimits(
-  sql: Sql,
-  actorUserId: string,
-  input: { userIds: readonly string[]; feature: AdminLimitFeature; perDay: number | null },
-): Promise<SetLimitsResult> {
-  return await sql.begin(async (tx) => {
-    const ids = [...input.userIds];
-    // Their rows locked, in one order: two presses at once for the same people run one after the other,
-    // so each change is read and written down once.
-    const found = await tx<{ id: string }[]>`SELECT id FROM users WHERE id = ANY(${ids}::uuid[]) AND status = 'active' ORDER BY id FOR UPDATE`;
-    const people = found.map((r) => r.id);
-    const held = await tx<{ user_id: string; meal_scans_a_day: number | null; route_plans_a_day: number | null }[]>`
-      SELECT user_id, meal_scans_a_day, route_plans_a_day FROM usage_limits
-      WHERE user_id = ANY(${people}::uuid[]) FOR UPDATE`;
-    const before = new Map(held.map((r) => [r.user_id, input.feature === "meal_scan" ? r.meal_scans_a_day : r.route_plans_a_day]));
-    const changes = people.map((id) => ({ id, from: before.get(id) ?? null })).filter((c) => c.from !== input.perDay);
-    const changed = changes.map((c) => c.id);
-    if (changed.length > 0) {
-      if (input.perDay !== null && input.feature === "meal_scan") {
-        await tx`
-          INSERT INTO usage_limits (user_id, meal_scans_a_day) SELECT id, ${input.perDay} FROM unnest(${changed}::uuid[]) AS id
-          ON CONFLICT (user_id) DO UPDATE SET meal_scans_a_day = EXCLUDED.meal_scans_a_day, updated_at = now()`;
-      } else if (input.perDay !== null) {
-        await tx`
-          INSERT INTO usage_limits (user_id, route_plans_a_day) SELECT id, ${input.perDay} FROM unnest(${changed}::uuid[]) AS id
-          ON CONFLICT (user_id) DO UPDATE SET route_plans_a_day = EXCLUDED.route_plans_a_day, updated_at = now()`;
-      } else if (input.feature === "meal_scan") {
-        // A row is never left with neither number: one holding only this one goes.
-        await tx`DELETE FROM usage_limits WHERE user_id = ANY(${changed}::uuid[]) AND route_plans_a_day IS NULL`;
-        await tx`UPDATE usage_limits SET meal_scans_a_day = NULL, updated_at = now() WHERE user_id = ANY(${changed}::uuid[])`;
-      } else {
-        await tx`DELETE FROM usage_limits WHERE user_id = ANY(${changed}::uuid[]) AND meal_scans_a_day IS NULL`;
-        await tx`UPDATE usage_limits SET route_plans_a_day = NULL, updated_at = now() WHERE user_id = ANY(${changed}::uuid[])`;
-      }
-      // Stamped when the change is made, after the locks (now() would be when this press began): two
-      // presses that waited for each other are written down in the order they changed the number.
-      await tx`
-        INSERT INTO audit_log (at, actor_user_id, action, target_type, target_id, meta)
-        SELECT clock_timestamp(), ${actorUserId}, 'admin.usage_limit_set', 'user', x.id::text,
-               jsonb_build_object('feature', ${input.feature}::text, 'from', x.from_n, 'to', ${input.perDay}::int)
-        FROM jsonb_to_recordset(${tx.json(changes.map((c) => ({ id: c.id, from_n: c.from })))}::jsonb) AS x(id uuid, from_n int)`;
-    }
-    return { changed, unchanged: people.length - changed.length, notFound: ids.length - people.length };
-  });
+/** How many people using the app are of each kind; somebody whom a business covers too is counted under both. */
+export async function countPeople(sql: SqlOrTx): Promise<PeopleSummary> {
+  // Each person's three answers are worked out once (MATERIALIZED), then counted.
+  const rows = await sql<PeopleSummary[]>`
+    WITH k AS MATERIALIZED (
+      SELECT ${isKind(sql, "paying")} AS paying, ${isKind(sql, "test")} AS test, ${isKind(sql, "business")} AS business, ${isKind(sql, "blocked")} AS blocked
+      FROM users u WHERE u.status = 'active'
+    )
+    SELECT count(*)::int AS everyone, count(*) FILTER (WHERE k.paying)::int AS paying,
+           count(*) FILTER (WHERE k.test)::int AS test, count(*) FILTER (WHERE k.business)::int AS business,
+           count(*) FILTER (WHERE NOT (k.paying OR k.test OR k.business))::int AS free,
+           count(*) FILTER (WHERE k.blocked)::int AS blocked
+    FROM k`;
+  const row = rows[0];
+  if (row === undefined) throw new Error("the count of people returned no row");
+  return row;
+}
+
+/** What AI has cost since the month began in `zone`, in micro-dollars: the ledger's rows priced by tokens (a route plan is
+ *  not AI). */
+export async function aiCostThisMonth(sql: SqlOrTx, zone: string): Promise<string> {
+  const rows = await sql<{ micro: string }[]>`
+    SELECT COALESCE(sum(cost_micro), 0)::bigint::text AS micro FROM api_cost_events
+    WHERE at >= (date_trunc('month', now() AT TIME ZONE ${zone}) AT TIME ZONE ${zone}) AND unit_type = 'tokens'`;
+  return rows[0]?.micro ?? "0";
+}
+
+/** What "What you did" lists (14c), and the page's word for each. A door opened or a wrong password is not a change. A
+ *  person's own numbers could be set until 14c, and those presses are still listed. */
+export const CHANGE_KINDS = {
+  "admin.usage_limit_set": "limit",
+  "org.page_taken_down": "website_taken_down",
+  "org.page_put_back": "website_put_back",
+  "admin.website_report_done": "report_done",
+  "admin.trial_day_set": "trial_day",
+  "admin.trial_started_again": "trial_again",
+  "admin.trial_codes_made": "codes_made",
+  "admin.trial_code_cancelled": "code_cancelled",
+  "admin.person_blocked": "person_blocked",
+  "admin.person_unblocked": "person_unblocked",
+  "admin.sign_in_unblocked": "sign_in_unblocked",
+  "admin.business_closed": "business_closed",
+  "admin.business_opened": "business_opened",
+  "admin.look_cleared": "look_cleared",
+} as const;
+export type ChangeAction = keyof typeof CHANGE_KINDS;
+
+export interface ChangeRow {
+  id: string;
+  at: Date;
+  action: ChangeAction;
+  /** The person changed, and null when their account was deleted. */
+  person: { name: string; email: string | null } | null;
+  business: string | null;
+  feature: "meal_scan" | "route_gen" | null;
+  per_day: number | null;
+  /** A free trial's last day before and after (14d). */
+  day_from: string | null;
+  day_to: string | null;
+  /** The free trial codes made by one press, or the one cancelled (14d). */
+  code_count: number | null;
+  code_days: number | null;
+  code_letters: string | null;
+  code_note: string | null;
+  /** The reason a person was blocked for, and Kd's note, which go with their account (14e). */
+  block_reason: string | null;
+  block_note: string | null;
+  /** The reason a business was closed for, and Kd's note (14b). */
+  close_reason: string | null;
+  close_note: string | null;
+}
+
+/** The changes this admin made on the admin page, newest first, before the row `before`. */
+export async function listChanges(sql: Sql, opts: { actorUserId: string; before: string | null; limit: number }): Promise<ChangeRow[]> {
+  return await sql<ChangeRow[]>`
+    WITH page AS (
+      SELECT a.id, a.at, a.action, a.target_type, a.target_id, a.meta FROM audit_log a
+      WHERE a.actor_user_id = ${opts.actorUserId}
+        AND (a.action LIKE 'admin.%' OR a.action IN ('org.page_taken_down', 'org.page_put_back'))
+        AND a.action = ANY(${Object.keys(CHANGE_KINDS)}::text[])
+        AND (${opts.before}::bigint IS NULL OR a.id < ${opts.before}::bigint)
+      ORDER BY a.id DESC
+      LIMIT ${opts.limit}
+    )
+    SELECT a.id::text AS id, a.at, a.action,
+           CASE WHEN u.id IS NOT NULL THEN json_build_object('name', u.display_name, 'email', u.email::text) END AS person,
+           g.name AS business, a.meta->>'feature' AS feature,
+           CASE WHEN a.action = 'admin.usage_limit_set' THEN (a.meta->>'to')::int END AS per_day,
+           CASE WHEN a.target_type = 'gym' THEN a.meta->>'from' END AS day_from, CASE WHEN a.target_type = 'gym' THEN a.meta->>'to' END AS day_to,
+           (a.meta->>'count')::int AS code_count, c.trial_days AS code_days, c.first_letters AS code_letters, c.note AS code_note,
+           b.reason AS block_reason, b.note AS block_note, k.reason AS close_reason, k.note AS close_note
+    FROM page a
+    LEFT JOIN users u ON u.id = CASE WHEN a.target_type = 'user' THEN a.target_id::uuid END AND u.status = 'active'
+    LEFT JOIN gyms g ON g.id = CASE WHEN a.target_type = 'gym' THEN a.target_id::uuid END
+    LEFT JOIN person_blocks b ON b.id = CASE WHEN a.action = 'admin.person_blocked' THEN (a.meta->>'block')::uuid END
+    LEFT JOIN admin_closures k ON k.id = CASE WHEN a.action = 'admin.business_closed' THEN (a.meta->>'closure')::uuid END
+    -- A press's codes are alike but for their letters, so its first says what they are; a cancelled code is named itself.
+    LEFT JOIN second_trial_codes c ON c.id = CASE WHEN a.target_type = 'trial_code' THEN a.target_id::uuid END
+      OR (c.batch_id = CASE WHEN a.target_type = 'trial_codes' THEN a.target_id::uuid END AND c.batch_number = 1)
+    ORDER BY a.id DESC`;
 }
 
 /** The admin door's password hash, or null before one is made. */
@@ -150,8 +261,6 @@ export interface SavedCounts {
   workout: number;
   body: number;
 }
-
-type SqlOrTx = Sql | TransactionSql;
 
 /** Each thing saved whose server time lies from `lo` to before `hi`, one row a thing with its owner,
  *  kind and when, only `owner`'s when one is named (14a-iii): the one list that a person's days and

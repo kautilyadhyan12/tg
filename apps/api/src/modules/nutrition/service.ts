@@ -12,6 +12,8 @@ import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
 import {
+  AI_PHOTOS_NOT_AGREED,
+  AI_PHOTOS_WORDS,
   DIET_LABEL_CAUTION,
   FOOD_ALLERGY_CAUTION,
   MAX_ITEM_GRAMS,
@@ -53,10 +55,11 @@ import { onMealLogged } from "../gamification/service.js";
 import { proFeaturesOf } from "../entitlements/service.js";
 import { refundUse, type CountedUse } from "../quotas/service.js";
 import { dayInTz, hourInTz, safeTimeZone } from "../gamification/streak.js";
+import { aiPhotosAllowed } from "../users/repo.js";
 import { getUserFoodAnswers, getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { AFTER_WORKOUT_MS, LEAST_MEAL_KCAL, regionOf, suggestAfterWorkout, suggestMeals, type AfterWorkoutIdea, type DayNumbers } from "./suggest.js";
 import { ownTargetsHeld, targetsFromPlan } from "./targets.js";
-import { foodWeek, spanDays } from "./foodWeek.js";
+import { daysOnProtein, foodWeek, spanDays } from "./foodWeek.js";
 import { CURATED_FOODS, curatedPieceFdcId, curatedUsdaFdcId, findCurated, findCuratedVersions, holdsEveryWord, searchCurated, slug } from "./foods.js";
 import { GRAM, dishwareGrams, foodMeasures, gramsPerMl, measureGrams, scanStart, startingMeasure, type UsdaPortion } from "./measures.js";
 import type { FoodReference, FoodSearchProvider } from "./openfoodfacts.adapter.js";
@@ -114,8 +117,8 @@ export class ScanFailedError extends NutritionError {
   constructor(
     readonly retakeToken: string | null,
     message: string,
-    statusCode: 422 | 503 = 422,
-    code: "retake_required" | "label_no_weight" | "scanner_unavailable" | "nutrition_unavailable" = "retake_required",
+    statusCode: 403 | 422 | 503 = 422,
+    code: "retake_required" | "label_no_weight" | "scanner_unavailable" | "nutrition_unavailable" | typeof AI_PHOTOS_NOT_AGREED = "retake_required",
   ) {
     super(statusCode, code, message);
     this.name = "ScanFailedError";
@@ -251,6 +254,13 @@ async function giveBack(deps: NutritionDeps, userId: string, paidWith: ScanPaidW
     deps.log.warn({ event: "nutrition.scan_refund_failed", userId }, "a failed scan could not be given back");
   }
   return null;
+}
+
+/** Asked again as a photo is about to go to OpenAI (41n, round one H1): its person may have turned it off since the request
+ *  came in. Nothing is sent, and what the scan took is given back. */
+async function requireAgreed(deps: NutritionDeps, userId: string, paidWith: ScanPaidWith): Promise<void> {
+  if ((await aiPhotosAllowed(deps.sql, userId)).food) return;
+  throw new ScanFailedError(await giveBack(deps, userId, paidWith), AI_PHOTOS_WORDS.updateApp, 403, AI_PHOTOS_NOT_AGREED);
 }
 
 /** Atomic single-use consume (Lua GET+DEL). Redis down → fail closed. */
@@ -1008,6 +1018,15 @@ export async function getFoodWeek(
   });
 }
 
+/** The days the person ever reached their protein target, for the Protein Target badge (45a). */
+export async function proteinDaysHit(deps: Pick<NutritionDeps, "sql">, userId: string, now: Date): Promise<number> {
+  const [{ targets }, ctx] = await Promise.all([getTargets(deps, userId), getUserSyncContext(deps.sql, userId)]);
+  const timeZone = safeTimeZone(ctx.timezone);
+  const today = dayInTz(now, timeZone);
+  const [logged, kept] = await Promise.all([repo.proteinByDay(deps.sql, userId, timeZone), repo.keptDayTargets(deps.sql, userId, "2000-01-01", today)]);
+  return daysOnProtein(logged, kept, dayTargetsOf(targets), today);
+}
+
 /** A calorie figure as the screen beside it prints one ("1,200"), so a refusal
  *  and the hold line near it never write the same number two ways. */
 const kcalFigure = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -1036,9 +1055,15 @@ function ownRefusal(held: OwnTargetsHeld): { code: string; message: string } {
 }
 
 /** Shared badge hook: failure degrades with a warn — a meal save must never
- *  break on gamification (event name + id only, R3.10). */
-async function awardMealBadges(deps: NutritionDeps, userId: string): Promise<void> {
-  await getUserSyncContext(deps.sql, userId).then((ctx) => onMealLogged({ sql: deps.sql }, userId, ctx.timezone)).catch((err: unknown) => {
+ *  break on gamification (event name + id only, R3.10).
+ *  `removed`: the meal was deleted, or stood at another time before, which takes something back only on another day. */
+async function awardMealBadges(deps: NutritionDeps, userId: string, removed: boolean | { from: Date; to: Date } = false): Promise<void> {
+  const award = async (): Promise<void> => {
+    const { timezone } = await getUserSyncContext(deps.sql, userId);
+    const zone = safeTimeZone(timezone);
+    await onMealLogged({ sql: deps.sql }, userId, timezone, { removed: typeof removed === "boolean" ? removed : dayInTz(removed.from, zone) !== dayInTz(removed.to, zone) });
+  };
+  await award().catch((err: unknown) => {
     deps.log.warn(
       { event: "gamification.meal_award_failed", userId, errName: err instanceof Error ? err.name : typeof err },
       "meal badge evaluation failed",
@@ -1138,6 +1163,7 @@ export async function analyzePhoto(
     throw new NutritionError(503, "nutrition_unavailable", SCAN_UNAVAILABLE);
   }
   try {
+    await requireAgreed(deps, userId, paidWith);
     const draft = await readMealPhoto(deps, deps.vision, userId, imageBase64, mimeType, "retake" in paidWith, requestId);
     await scannerAnswered(deps, userId);
     return draft;
@@ -1231,6 +1257,7 @@ export async function readLabel(deps: NutritionDeps, userId: string, imageBase64
   const askAgain = async (): Promise<ScanFailedError> =>
     new ScanFailedError(usedRetake ? null : await issueRetake(deps, userId), "Please retake the photo with the whole nutrition table in frame.");
   try {
+    await requireAgreed(deps, userId, paidWith);
     let result: LabelResult;
     try {
       result = await deps.labels.read(imageBase64, mimeType);
@@ -2086,7 +2113,8 @@ export async function patchMeal(
     await keepTodaysTargets(deps, userId, row.takenAt);
     // A meal moved to another day can finish or undo a week's food challenge (35b); one whose foods
     // changed can reach the day's protein target (Macro Master, 35c-iii).
-    if (input.takenAt !== undefined || items !== undefined) await awardMealBadges(deps, userId);
+    // Moved to another day, it may have left a day with no food: only then can anything be taken back.
+    if (input.takenAt !== undefined || items !== undefined) await awardMealBadges(deps, userId, { from: before.takenAt, to: row.takenAt });
     return asMeal(row);
   } catch (err) {
     const changed = err instanceof repo.MealChangedError || (err instanceof NutritionError && err.code === "meal_changed");
@@ -2110,7 +2138,7 @@ type ReadDeps = Pick<NutritionDeps, "sql">;
 export async function deleteMeal(deps: NutritionDeps, userId: string, id: string): Promise<boolean> {
   const deleted = await repo.deleteMeal(deps.sql, userId, id);
   // A removed meal can undo a week's food challenge, so its XP is worked out again (35b).
-  if (deleted) await awardMealBadges(deps, userId);
+  if (deleted) await awardMealBadges(deps, userId, true);
   return deleted;
 }
 export async function listDishware(

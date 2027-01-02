@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Directory, File, Paths } from "expo-file-system";
-import { AppState, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { AppState, Dimensions, Platform, StyleSheet, type AppStateStatus, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
@@ -1024,17 +1024,24 @@ describe("Start on an exercise's page (63e)", () => {
 });
 
 describe("back from the camera's question (Kd's click-through of 63e)", () => {
+  const was = Platform.OS;
+  const on = (os: typeof Platform.OS) => Object.defineProperty(Platform, "OS", { value: os, configurable: true });
+  afterEach(() => {
+    on(was);
+  });
   const runFile = () => new File(Paths.document, `workout-now-${RAVI.id}.json`);
   const nothingKept = async () => !runFile().exists || (await runFile().text()) === "";
 
-  it("from an exercise's Start: back before picking leaves no workout in progress, and the page offers Start again", async () => {
+  // An iPhone's page has left before the question comes (41p), so back is to the Library; Android's page is still there.
+  it.each([["android", "Start Kettlebell Goblet Squat now"], ["ios", /^Kettlebell Goblet Squat,/]] as const)("from an exercise's Start on %s: back before picking leaves no workout in progress, and it can be started again", async (os, again) => {
+    on(os);
     await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
     await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Kettlebell Goblet Squat,/ }));
     await fireEvent.press(await screen.findByRole("button", { name: "Start Kettlebell Goblet Squat now" }));
     expect(await screen.findByTestId("camera-ask")).toBeTruthy();
     await back();
-    expect(await screen.findByRole("button", { name: "Start Kettlebell Goblet Squat now" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: again })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open the workout in progress" })).toBeNull();
     expect(screen.queryByText("Workout in progress")).toBeNull();
     expect(cameraOn()).toBe(false);
@@ -1239,7 +1246,7 @@ describe("the camera's corner picture (65a)", () => {
 });
 
 describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should as before when tap camera option shows see kwazo pro\")", () => {
-  it("Kettlebell Goblet Squat, not a starter, is still asked; Start with camera says Auto rep count & form check come with KWAZO Pro, the camera never comes on, and Count manually counts it", async () => {
+  it("Kettlebell Goblet Squat, not one of the 20 free, is still asked; Start with camera says Auto rep count & form check come with KWAZO Pro, the camera never comes on, and Count manually counts it", async () => {
     keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
     const box = within(await screen.findByTestId("camera-ask"));
@@ -1266,7 +1273,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(cameraOn()).toBe(false);
   });
 
-  it("the camera chosen at Squat, a starter: Kettlebell Goblet Squat after it is by hand, unasked, and says why with nothing pressed (53j)", async () => {
+  it("the camera chosen at Squat, one of the 20 free: Kettlebell Goblet Squat after it is by hand, unasked, and says why with nothing pressed (53j)", async () => {
     keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
     await settle(50);
@@ -1279,6 +1286,33 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     // Said once, on its first set.
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     expect(screen.queryByTestId("camera-pro-said")).toBeNull();
+  });
+
+  // 63h took the free camera off 24 exercises. The Library read anew in the middle of a workout never takes the camera from it.
+  it("63h: a workout begun when its exercise was free keeps the camera though the list, read anew, no longer has it free", async () => {
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
+    const whenFree = download((e) => ({ ...e, starter: true }));
+    const { unmount } = await render(<App extra={extra} store={memoryStore(kept(1))} ask={server(whenFree, true).ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^My Workout/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+    await screen.findByTestId("camera-ask");
+    await settle(50);
+    // The app closed and opened again: the new list comes down, and the workout goes on from the phone.
+    await unmount();
+    forgetStores();
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server({ ...download(), fingerprint: "d".repeat(64) }, true).ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    // The Library as it is now: this exercise's camera is KWAZO Pro's.
+    await fireEvent.press(await screen.findByRole("button", { name: /^Kettlebell Goblet Squat,/ }));
+    expect(await screen.findByTestId("camera-pro-line")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Open workout" }));
+    const box = within(await screen.findByTestId("camera-ask"));
+    await settle(50);
+    await fireEvent.press(box.getByRole("button", { name: "Start with camera" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(screen.queryByText("Auto rep count & form check come with KWAZO Pro.")).toBeNull();
   });
 
   // Round one, H1: the camera turned back on from Follow along lost the free plan's lock for every exercise after it.
@@ -1296,8 +1330,8 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(cameraOn()).toBe(false);
   });
 
-  // Round one, H4: the camera came on for a starter though the phone had never been asked.
-  it("the phone never asked for its camera: the starter after an exercise that is not one asks the workout's question, then the phone's, before any camera", async () => {
+  // Round one, H4: the camera came on for a free exercise though the phone had never been asked.
+  it("the phone never asked for its camera: a free exercise after one that is not asks the workout's question, then the phone's, before any camera", async () => {
     camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
     keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
@@ -1392,7 +1426,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     expect(await screen.findByText(ASK_ONCE)).toBeTruthy();
   });
 
-  it("Squat, a starter, starts the camera on the free plan", async () => {
+  it("Squat, one of the 20 free, starts the camera on the free plan", async () => {
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
     await settle(50);
@@ -1410,5 +1444,143 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     await settle(50);
     expect(screen.queryByText("Auto rep count & form check come with KWAZO Pro.")).toBeNull();
     expect(cameraOn()).toBe(true);
+  });
+});
+
+// The phone on its side through a whole workout (53q-ii; Kd, 2026-12-30: whichever way they keep the phone, KWAZO works). The task in the
+// person's words: "I lay my phone on its side on the floor, and my sets, my rests and the clip I follow all stay readable from there."
+describe("the phone on its side, from the first set to the last", () => {
+  const screenTurn = jest.requireMock<{ screenTurn: { missing: boolean; asked: string[]; tilt: (gravity: unknown) => void; reset: () => void } }>("../../src/camera/screenTurnNative").screenTurn;
+  const was = { window: Dimensions.get("window"), screen: Dimensions.get("screen") };
+  const shown = async (size: { width: number; height: number }) => {
+    await act(() => {
+      Dimensions.set({ window: { ...was.window, ...size, fontScale: 1 }, screen: { ...was.screen, ...size, fontScale: 1 } });
+    });
+  };
+  /** Kd's phone in its own points. */
+  const UPRIGHT = { width: 432, height: 960 };
+  const SIDE = { width: 960, height: 432 };
+  /** The phone laid on its side, its screen turned with it as its own code turns it, where it is asked to. */
+  const onSide = async () => {
+    await act(() => {
+      screenTurn.tilt([9.7, 0, 1.5]);
+    });
+    if (screenTurn.asked.at(-1) === "left") await shown(SIDE);
+  };
+  const whole = () => screen.getByTestId("follow-picture-squat", { includeHiddenElements: true }).props.resizeMode as string;
+
+  beforeEach(async () => {
+    screenTurn.reset();
+    screenTurn.missing = false;
+    await shown(UPRIGHT);
+  });
+  afterEach(async () => {
+    await act(() => {
+      Dimensions.set(was);
+    });
+    screenTurn.reset();
+  });
+
+  it("two camera sets: the reps count, the rest between is the wide one with the clip whole, and nothing is turned upright until the workout is over", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    const s = server();
+    await start(s.ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await onSide();
+    await play(SQUATS);
+    expect(await screen.findByTestId("camera-rest-side")).toBeTruthy();
+    expect(screen.getByLabelText("Reps 3")).toBeTruthy();
+    expect(screen.getByLabelText(/^Form score \d{1,3}$/)).toBeTruthy();
+    expect(screen.getByText(RESUMES_WORDS)).toBeTruthy();
+    expect(whole()).toBe("contain");
+    await settle(20);
+    // As on a phone: whether the camera is allowed is known only a moment after the next set has begun (round one, H2).
+    camera.late = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+    await play(SQUATS);
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await settle(50);
+    expect(screenTurn.asked).toEqual(["left", "upright"]);
+    expect(s.saves[0]?.sets.map((set) => [set.counted, set.done])).toEqual([["camera", 3], ["camera", 3]]);
+  });
+
+  it("two sets followed with the clip: the clip whole, the rest between is the wide one too, and stood upright it is the workout's own page, as before", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    await onSide();
+    expect(await screen.findByTestId("follow-panel")).toBeTruthy();
+    expect(whole()).toBe("contain");
+    await fireEvent.press(screen.getByRole("button", { name: "Time, weight, pause" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Done · \d+ reps?$/ }));
+    expect(await screen.findByTestId("camera-rest-side")).toBeTruthy();
+    expect(screen.queryByText(/form score/i)).toBeNull();
+    // The next set opens with the clip again, never the camera (below): the rest says so.
+    expect(screen.getByText("Follow along starts again when the rest ends.")).toBeTruthy();
+    expect(screen.queryByText(RESUMES_WORDS)).toBeNull();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+    // Everything the upright rest does, which here is the workout's own page, the wide one does too, on itself or in its box (round one, T3).
+    const labels = () => screen.getAllByRole("button").map((b) => String(b.props.accessibilityLabel));
+    const onWide = labels();
+    await fireEvent.press(screen.getByRole("button", { name: "Rest, reps, pause" }));
+    const wideAll = new Set([...onWide, ...labels()]);
+    await fireEvent.press(screen.getByTestId("rest-box-close"));
+    // Picked up and stood upright in the rest: the page it always was, with the rest's own buttons; laid down again, the wide one.
+    await shown(UPRIGHT);
+    const SAME: Record<string, string> = { "Pause workout": "Pause", "End workout": "End" };
+    expect(labels().length).toBeGreaterThan(6);
+    expect(labels().filter((l) => !wideAll.has(SAME[l] ?? l))).toEqual([]);
+    expect(screen.queryByTestId("camera-rest")).toBeNull();
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeTruthy();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+    await shown(SIDE);
+    await fireEvent.press(within(await screen.findByTestId("camera-rest-side")).getByRole("button", { name: "Skip rest" }));
+    expect(await screen.findByTestId("follow-panel")).toBeTruthy();
+    await settle(20);
+    expect(screenTurn.asked).toEqual(["left"]);
+  });
+
+  it("the rest plays the exercise that comes next: the same one while sets of it are left, the next one once they are done, both ways", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }, { id: "squat_jump", sets: 1, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await play(SQUATS);
+    const clip = () => within(screen.getByTestId("camera-rest-clip", { includeHiddenElements: true }));
+    const plays = (key: string) => clip().queryByTestId(`follow-picture-${key}`, { includeHiddenElements: true }) !== null;
+    await screen.findByTestId("camera-rest");
+    expect(screen.getByText("Set 2 of 2 · 3 reps")).toBeTruthy();
+    expect([plays("squat"), plays("squat-jump")]).toEqual([true, false]);
+    await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
+    await screen.findByTestId("pose-camera");
+    await play(SQUATS);
+    await screen.findByTestId("camera-rest");
+    expect(screen.getByText("Squat Jump · Set 1 of 1 · 3 reps")).toBeTruthy();
+    expect([plays("squat"), plays("squat-jump")]).toEqual([false, true]);
+    await shown(SIDE);
+    expect([plays("squat"), plays("squat-jump")]).toEqual([false, true]);
+    // The set just done is still the squat's.
+    expect(screen.getByText("Set 2 complete")).toBeTruthy();
+  });
+
+  it("a set counted by hand, and its rest before another by hand, never turn the screen", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    await onSide();
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    await onSide();
+    expect(screen.queryByTestId("camera-rest")).toBeNull();
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeTruthy();
+    expect(screenTurn.asked).toEqual([]);
   });
 });

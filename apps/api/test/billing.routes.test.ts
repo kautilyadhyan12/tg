@@ -79,11 +79,11 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
    *  At least a second: an event's `not_before` is Postgres's microsecond clock and this
    *  one counts milliseconds, so a run in the same millisecond as the webhook (CI is that
    *  fast) reads the event as not yet due. The real worker runs a minute apart. */
-  const runWorker = (aheadMs = 1000) =>
+  const runWorker = (aheadMs = 1000, environment: "sandbox" | "production" = "sandbox") =>
     processPaddleEvents({
       sql,
       redis: createMemoryRedis(),
-      paddle: { api: paddle, environment: "sandbox", clientToken: CLIENT_TOKEN },
+      paddle: { api: paddle, environment, clientToken: CLIENT_TOKEN },
       log: silent,
       now: () => new Date(Date.now() + aheadMs),
       mail: {
@@ -237,6 +237,20 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
       );
       expect(gym?.subscription).toMatchObject({ status: "active", priceLabel: "$20", currentPeriodEnd: "2027-11-01T00:00:00.000Z", cancelAtPeriodEnd: false, seatCap: 5000 });
       expect(gym?.consoleReadOnly).toBe(false);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a plan paid for while Paddle is in its test mode is kept as one, and a real one is not (14d)",
+    async () => {
+      for (const environment of ["sandbox", "production"] as const) {
+        const a = await owner();
+        const subId = paddle.pay(opened(await checkout(a.gymId, a.cookies, BIG)).transactionId);
+        await signedWebhook(subscriptionEvent(subId, "subscription.created"));
+        await runWorker(1000, environment);
+        expect(await sql`SELECT status, sandbox FROM subscriptions WHERE provider_ref = ${subId}`).toEqual([{ status: "active", sandbox: environment === "sandbox" }]);
+      }
     },
     TEST_TIMEOUT_MS,
   );
@@ -2096,6 +2110,32 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
       const told = mailTo(await emailOf(a.userId)).at(-1)?.text ?? "";
       expect(told).toContain("had 51 members when its smaller size was due, more than the 50 it allows");
       expect(told).toContain(", and $20 a month from its first payment. Nobody was removed.");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a business Kd has closed (14b): the worker's minute stops its plan at Paddle, and carries it on once it is open again",
+    async () => {
+      const a = await owner();
+      const txn = opened(await checkout(a.gymId, a.cookies, BIG));
+      const subId = paddle.pay(txn.transactionId);
+      // The fake's clock is a day ahead, and a month begun after the closing would be ended and refunded: this one began before it.
+      const day = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString();
+      paddle.update(subId, { current_billing_period: { starts_at: day(-10), ends_at: day(20) }, next_billed_at: day(20) });
+      await signedWebhook(subscriptionEvent(subId));
+      await runWorker();
+      await sql`UPDATE gyms SET status = 'archived', archived_at = now() WHERE id = ${a.gymId}`;
+      await sql`
+        INSERT INTO admin_closures (gym_id, reason, closed_at, stopped_subscription_id)
+        SELECT ${a.gymId}, 'fraud', now(), id FROM subscriptions WHERE provider_ref = ${subId}`;
+      expect((await runWorker()).closedPlans).toBeGreaterThanOrEqual(1);
+      expect(paddle.renews(subId)).toBe(false);
+      await sql`UPDATE gyms SET status = 'active' WHERE id = ${a.gymId}`;
+      await sql`UPDATE admin_closures SET opened_at = now() WHERE gym_id = ${a.gymId}`;
+      expect((await runWorker()).closedPlans).toBeGreaterThanOrEqual(1);
+      expect(paddle.renews(subId)).toBe(true);
+      expect(await sql`SELECT stopped_subscription_id FROM admin_closures WHERE gym_id = ${a.gymId}`).toEqual([{ stopped_subscription_id: null }]);
     },
     TEST_TIMEOUT_MS,
   );

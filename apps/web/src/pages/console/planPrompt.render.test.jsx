@@ -31,9 +31,10 @@
 //      different sentences: one is "we could not ask", the other is "there is
 //      nothing to buy", and this console has shipped that confusion before.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent, within, configure } from '@testing-library/react';
+import { act, render, screen, waitFor, cleanup, fireEvent, within, configure } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { attendanceDay, overview } from './__fixtures__/overview';
+import { pickZone } from '../../test-pickers';
 
 /** Create (15c): its one tick for KWAZO's Business Terms and Data Processing Agreement, then Create. */
 const pressCreate = () => {
@@ -232,7 +233,7 @@ describe('the forced trial prompt', () => {
     expect(plans.getByText(/More than 2,000 members\? Write to us at/)).toBeTruthy();
     expect(plans.getByRole('link', { name: 'support@getkwazo.com' }).getAttribute('href')).toBe('mailto:support@getkwazo.com');
     // Paying online is off on this server: nothing says "you pay today" (re-check, L3).
-    expect(plans.queryByText('You pay today, and your plan starts at once.')).toBeNull();
+    expect(plans.queryByText('You pay today, and your plan starts right away.')).toBeNull();
     expect(plans.getByText(/Paying online isn't available here yet\./)).toBeTruthy();
   });
 
@@ -243,10 +244,44 @@ describe('the forced trial prompt', () => {
     const plans = within(await screen.findByTestId('trial-plans'));
     await plans.findByText('$35 a month');
     expect(plans.getAllByRole('button', { name: 'Subscribe' })).toHaveLength(PLANS.length);
-    expect(plans.getByText('You pay today, and your plan starts at once.')).toBeTruthy();
+    expect(plans.getByText('You pay today, and your plan starts right away.')).toBeTruthy();
     expect(plans.getByText('Prices are a month. Tax is added at checkout where it applies.')).toBeTruthy();
     // The trial is still the first thing, above the plans.
     expect(screen.getByRole('button', { name: /start your 15-day free trial/i })).toBeTruthy();
+  });
+
+  it('says More plans below while a plan is under the box’s foot, and not once the last is in sight', async () => {
+    const runs = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(run) {
+          runs.push(run);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    // jsdom lays nothing out: the foot starts at 500, and the last plan ends at `last`.
+    let last = 900;
+    const sizes = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      const [top, bottom] = this.classList.contains('c-plan-row') ? [last - 80, last] : [500, 560];
+      return { top, bottom, left: 0, right: 0, width: 0, height: bottom - top };
+    });
+    try {
+      orgService.getMine.mockResolvedValue(mineIs(ORG));
+      renderConsole(Overview);
+      const box = await screen.findByTestId('plan-modal');
+      await within(box).findByText('$129 a month');
+      act(() => runs.forEach((run) => run([])));
+      expect(within(box).getByTestId('plans-below').textContent).toBe('More plans below');
+      last = 480;
+      act(() => runs.forEach((run) => run([])));
+      expect(within(box).queryByTestId('plans-below')).toBeNull();
+    } finally {
+      sizes.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('CANNOT BE CLOSED — no X, no Escape, no click-outside', async () => {
@@ -312,7 +347,7 @@ describe('the forced trial prompt', () => {
     // The shell's own controls are in the document — this is the escape route
     // being closed, not an absence of anywhere to escape to.
     const rail = screen.getByTestId('console-rail');
-    expect(within(rail).getAllByRole('link', { name: /Switch to another organisation/ }).length).toBeGreaterThan(0);
+    expect(within(rail).getByTestId('menu-top')).not.toBeNull();
     expect(rail.querySelector('button.c-rail-me')).not.toBeNull();
 
     // Tab off the LAST control wraps to the FIRST instead of leaving for the rail.
@@ -344,11 +379,11 @@ describe('the forced trial prompt', () => {
     renderConsole(Overview);
 
     // Scoped INSIDE the prompt on purpose: the shell's rail and its phone tab
-    // bar both carry a "Your organisations" link and a Sign out of their own, and they
+    // bar both carry a "Your businesses" link and a Sign out of their own, and they
     // are BEHIND this overlay — unreachable while it is up. An unscoped query
     // would pass on those and say nothing about the exits that can be pressed.
     const modal = await screen.findByTestId('plan-modal');
-    const out = within(modal).getByRole('link', { name: 'Your organisations' });
+    const out = within(modal).getByRole('link', { name: 'Your businesses' });
     expect(out.getAttribute('href')).toBe('/console');
     expect(within(modal).getByRole('button', { name: /sign out/i })).toBeTruthy();
   });
@@ -461,7 +496,7 @@ describe('the forced trial prompt', () => {
     orgService.getMine.mockResolvedValueOnce(mineIs(ORG));
     orgService.getMine.mockResolvedValue(mineIs({ ...ORG, paymentOverdue: true, paymentOverdueThrough: 'razorpay' }));
     orgService.startTrial.mockRejectedValue({
-      response: { status: 409, data: { error: 'payment_overdue', message: 'A payment is overdue. Press Pay now on your plan to pay it and carry on.' } },
+      response: { status: 409, data: { error: 'payment_overdue', message: 'A payment is overdue. Press Pay now on your plan to pay it and continue.' } },
     });
     renderConsole(Overview);
     expect(screen.queryByRole('button', { name: 'Pay now' })).toBeNull();
@@ -569,6 +604,7 @@ describe('a gym the moment it is created', () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByRole('option', { name: 'United States' }));
+    pickZone('Time zone', 'New York, United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
   };
@@ -613,7 +649,7 @@ describe('a gym the moment it is created', () => {
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
   });
 
-  it('an owner with ten gyms on no plan is told why, and the button opens Your organisations', async () => {
+  it('an owner with ten gyms on no plan is told why, and the button opens Your businesses', async () => {
     orgService.createOrg.mockRejectedValue({
       response: {
         status: 403,
@@ -628,7 +664,7 @@ describe('a gym the moment it is created', () => {
 
     expect(await screen.findByText(/You already have 10 gyms or studios with no paid plan/)).toBeTruthy();
     expect(screen.queryByTestId('plan-modal')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Your organisations' }).getAttribute('href')).toBe('/console');
+    expect(screen.getByRole('link', { name: 'Your businesses' }).getAttribute('href')).toBe('/console');
     expect(screen.queryByRole('button', { name: 'Sign in with another email' })).toBeNull();
   });
 
@@ -747,6 +783,68 @@ describe('the forced subscribe prompt', () => {
     await screen.findByTestId('plan-list');
     expect(screen.getByText(/owner has already used their free trial/i)).toBeTruthy();
     expect(screen.queryByText(/on this computer/i)).toBeNull();
+  });
+
+  it('a business that never had a trial types its code beside the free trial button, and the code starts it, not the usual 15 days (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    orgService.startTrial.mockRejectedValueOnce({
+      response: { status: 409, data: { error: 'trial_code_not_valid', message: "That code isn't valid. Check it and try again, or ask us for a new one." } },
+    });
+    orgService.startTrial.mockResolvedValueOnce({
+      data: { outcome: 'started', subscription: { status: 'trialing', trialEndsAt: daysFromNow(60), seatCap: 2000 } },
+    });
+    renderConsole(Overview);
+
+    const start = await screen.findByRole('button', { name: /^Start your 15-day free trial$/ });
+    const field = screen.getByLabelText('Have a free trial code from us?');
+    // Straight after the button that would start the usual trial, and before the plans.
+    expect(start.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(field.compareDocumentPosition(screen.getByTestId('trial-plans')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'abcde-fghjx' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText("That code isn't valid. Check it and try again, or ask us for a new one.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Start your 15-day free trial$/ })).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'abcde-fghjk' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull());
+    expect(orgService.startTrial.mock.calls).toEqual([[GYM_ID, 'abcde-fghjx'], [GYM_ID, 'abcde-fghjk']]);
+  });
+
+  it('a code for a first free trial, typed where the trial was spent meanwhile: the box says a plan is needed, and why the code did not work (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    const line = "That code is for a first free trial, and this gym's owner has already had one. Choose a plan, or write to us.";
+    orgService.startTrial.mockRejectedValue({ response: { status: 409, data: { error: 'trial_code_first_only', message: line } } });
+    renderConsole(Overview);
+    fireEvent.change(await screen.findByLabelText('Have a free trial code from us?'), { target: { value: 'ABCDE-FGHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Start your 15-day free trial$/ })).toBeNull();
+    expect(screen.getByText(/owner has already used their free trial/i)).toBeTruthy();
+  });
+
+  it('a code typed where the free trial had started already: said that it was not used, and Continue opens the page (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    const line = "This gym's free trial has already started, so the code wasn't used. Write to us if it should give you more days.";
+    orgService.startTrial.mockRejectedValue({ response: { status: 409, data: { error: 'trial_already_running', message: line } } });
+    renderConsole(Overview);
+    fireEvent.change(await screen.findByLabelText('Have a free trial code from us?'), { target: { value: 'ABCDE-FGHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    orgService.getMine.mockResolvedValue(mineIs({ ...ORG, ownerTrialUsed: true, subscription: { status: 'trialing', trialEndsAt: daysFromNow(15), seatCap: 2000 } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull());
+  });
+
+  it('a code typed by an owner whose address was never confirmed: the first face says why, with the code sign-in in place of the form (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    const line = 'Confirm your email address to start the free trial. Sign in with a code sent to your email to confirm it.';
+    orgService.startTrial.mockRejectedValue({ response: { status: 409, data: { error: 'email_not_confirmed', message: line } } });
+    renderConsole(Overview);
+    fireEvent.change(await screen.findByLabelText('Have a free trial code from us?'), { target: { value: 'ABCDE-FGHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Sign in with an email code' })).toHaveLength(1);
+    expect(screen.queryByLabelText('Have a free trial code from us?')).toBeNull();
   });
 
   it('says where to write to us, and a free trial code from us starts the trial and closes the prompt (2e-i)', async () => {
@@ -1148,7 +1246,7 @@ describe('V5-c: the prompt in the third look still cannot be closed', () => {
     await within(dialog).findByTestId('plan-list');
     const foot = dialog.querySelector('.c-ask-foot');
     expect(foot).not.toBeNull();
-    expect(within(foot).getByRole('link', { name: 'Your organisations' }).getAttribute('href')).toBe('/console');
+    expect(within(foot).getByRole('link', { name: 'Your businesses' }).getAttribute('href')).toBe('/console');
     expect(within(foot).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     // The foot is the box's last part, so nothing it holds can be scrolled under the list.
     expect(dialog.lastElementChild).toBe(foot);

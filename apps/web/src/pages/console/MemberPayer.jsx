@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, Loader2, Search } from 'lucide-react';
+import { currencySymbol } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { registerService } from '../../api/registerApi';
 import ReceiptBox from '../../components/console/ReceiptBox';
 import { MiddleBox } from '../../components/console/ConsoleBoxes';
+import PayWays from '../../components/console/PayWays';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
@@ -21,6 +23,7 @@ import {
   removePayerWords,
   setPayerWords,
 } from './memberPayerView';
+import { say } from '../../utils/ownWords';
 
 // WHO PAYS, ON A PERSON'S PAGE (spec Part 3 §14.2; ROADMAP 18i): who pays for this person,
 // or whom they pay for, as Mindbody's "Pays for" and PushPress's family accounts do. On a
@@ -114,7 +117,7 @@ function AskBox({ words, busy, refusal, onYes, onBack, danger = false }) {
             {words.button}
           </button>
           <button type="button" className={PLAIN} disabled={busy} onClick={onBack} data-autofocus>
-            Back
+            Cancel
           </button>
         </div>
       </div>
@@ -162,21 +165,11 @@ function PayForm({ gymId, country, item, person, payerName, today, onDone, onBac
       <p className="c-s14 c-t2 m-0">{`${words === null ? '' : `${words.detail} `}The receipt says ${payerName} paid.`}</p>
       {item.kind === 'bill' ? (
         <label className="c-field">
-          <span className="c-label">{`Amount paid (${m.currency})`}</span>
+          <span className="c-label">{`Amount paid (${currencySymbol(m.currency)})`}</span>
           <input className="c-input" type="text" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value.slice(0, 12) }))} />
         </label>
       ) : null}
-      <label className="c-field">
-        <span className="c-label">Payment method</span>
-        <select className="c-sel" value={draft.method} onChange={(e) => setDraft((d) => ({ ...d, method: e.target.value }))}>
-          <option value="">Choose one</option>
-          {paymentMethodsFor(country).map((method) => (
-            <option key={method.value} value={method.value}>
-              {method.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PayWays value={draft.method} onChange={(method) => setDraft((d) => ({ ...d, method }))} choices={paymentMethodsFor(country)} />
       {draft.tried && problem !== null ? (
         <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
           {problem}
@@ -193,7 +186,7 @@ function PayForm({ gymId, country, item, person, payerName, today, onDone, onBac
           Record payment
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onBack}>
-          Back
+          Cancel
         </button>
       </div>
     </form>
@@ -223,11 +216,11 @@ function PaidForRow({ gymId, gym, person, payerName, canBill, canChange, members
     <li className="py-2 flex flex-col gap-2" data-testid="paid-for-row" style={{ borderTop: '1px solid var(--line)' }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 min-w-0">
-          <PersonLink to={membersTo} entryId={person.entryId} name={person.name || 'No name on their record'} />
-          {person.past ? <span className="c-tag c-tag-plain">Past member</span> : null}
+          <PersonLink to={membersTo} entryId={person.entryId} name={person.name || 'No name'} />
+          {person.past ? <span className="c-tag c-tag-plain">{say('Past member')}</span> : null}
         </span>
         {canChange ? (
-          <button type="button" className={SMALL} onClick={onRemove}>
+          <button type="button" className="c-btn c-btn-d c-btn-sm" onClick={onRemove}>
             Remove
           </button>
         ) : null}
@@ -366,7 +359,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
     );
   }
   const canChange = answer.canChange && !readOnly && !consoleIsReadOnly(gym);
-  const payerName = answer.paidBy?.name || 'No name on their record';
+  const payerName = answer.paidBy?.name || 'No name';
 
   return (
     <section className="c-card px-4 py-3 md:px-5 md:py-4 flex flex-col gap-2" aria-label="Payer" data-testid="who-pays">
@@ -375,7 +368,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
         <p className="c-s15 c-t1 m-0">
           <span>Paid by </span>
           <PersonLink to={membersTo} entryId={answer.paidBy.entryId} name={payerName} />
-          {answer.paidBy.past ? <span className="c-tag c-tag-plain ml-2">Past member</span> : null}
+          {answer.paidBy.past ? <span className="c-tag c-tag-plain ml-2">{say('Past member')}</span> : null}
         </p>
       ) : (
         <p className="c-s15 c-t1 m-0">{payerLine(answer, who)}</p>
@@ -450,7 +443,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
           ) : (
             <button
               type="button"
-              className={SMALL}
+              className="c-btn c-btn-d c-btn-sm"
               onClick={() => {
                 setDone(null);
                 setOpen({ kind: 'remove' });
@@ -472,7 +465,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
           ) : null}
           <div className="c-inbox-a">
             <button type="button" className={PLAIN} onClick={close}>
-              Back
+              Cancel
             </button>
           </div>
         </div>

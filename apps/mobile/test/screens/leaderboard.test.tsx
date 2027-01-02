@@ -649,11 +649,13 @@ describe("the person's own row", () => {
 });
 
 describe("Your Rank on the Dashboard", () => {
-  const openDash = async (over: Record<string, Route>) => {
+  const openDash = async (over: Record<string, Route>, signedIn = kept(1)) => {
     const server = fakeServer(routes(over));
-    await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
+    await render(<App extra={extra} ask={server.ask} store={memoryStore(signedIn)} wait={noWait} />);
     return server;
   };
+  /** The sign-in kept on this phone, with whether they belonged to a business when their places were last read. */
+  const keptAs = (belongs: boolean) => JSON.stringify({ ...(JSON.parse(kept(1)) as Record<string, unknown>), belongs });
 
   it("the worst thing: switching the worldwide board off never hides a member's own place", async () => {
     await openDash({ "/v1/orgs/mine": mine(IRON) });
@@ -749,10 +751,66 @@ describe("Your Rank on the Dashboard", () => {
   });
 
   it("a member whose gyms are still being read never reads Coming soon", async () => {
-    await openDash({ "/v1/orgs/mine": never });
+    await openDash({ "/v1/orgs/mine": never }, keptAs(true));
     expect(await screen.findByText("Your Rank")).toBeTruthy();
     await settle();
     expect(screen.queryByText("Coming soon")).toBeNull();
+  });
+
+  // 21o: Your Rank stood on the Dashboard of somebody with no business while their places were read, at every opening, and
+  // stayed where the read failed.
+  it("somebody with no business never meets Your Rank: not while their places are read, not where the read fails, known on this phone or not", async () => {
+    for (const places of [never, lost]) {
+      for (const store of [keptAs(false), kept(1)]) {
+        await openDash({ "/v1/orgs/mine": places }, store);
+        expect(await screen.findByText("Latest Badges")).toBeTruthy();
+        await settle();
+        expect(screen.queryByText("Your Rank")).toBeNull();
+        await screen.unmount();
+      }
+    }
+  });
+
+  it("somebody who joins while the Dashboard's read is still away stays a member on this phone when it answers (21o's review, L3)", async () => {
+    const answers: ((reply: Reply) => void)[] = [];
+    let joined = false;
+    const store = memoryStore(kept(1));
+    const server = fakeServer(
+      routes({
+        // The first read is the Dashboard's, held; every later one says what is so now.
+        "/v1/orgs/mine": () =>
+          answers.length === 0
+            ? new Promise<Reply>((resolve) => {
+                answers.push(resolve);
+              })
+            : { status: 200, body: { orgs: joined ? [org(IRON)] : [], formerOrgs: [] } },
+      }),
+    );
+    await render(<App extra={extra} ask={server.ask} store={store} wait={noWait} />);
+    await screen.findByText("Latest Badges");
+    joined = true;
+    const places = (await screen.findAllByRole("tab"))[3];
+    if (places === undefined) throw new Error("no fourth tab");
+    await fireEvent.press(places);
+    await waitFor(() => {
+      expect(JSON.parse(store.value ?? "{}")).toMatchObject({ belongs: true });
+    });
+    await act(async () => {
+      for (const answer of answers) answer({ status: 200, body: { orgs: [], formerOrgs: [] } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(JSON.parse(store.value ?? "{}")).toMatchObject({ belongs: true });
+  });
+
+  it("the phone keeps what the Dashboard read of their places, so a member's box waits for its place at the next opening", async () => {
+    const store = memoryStore(kept(1));
+    const first = fakeServer(routes({ "/v1/orgs/mine": mine(IRON) }));
+    await render(<App extra={extra} ask={first.ask} store={store} wait={noWait} />);
+    expect(await screen.findByLabelText("Your Rank at Iron House")).toBeTruthy();
+    await settle();
+    await screen.unmount();
+    await render(<App extra={extra} ask={fakeServer(routes({ "/v1/orgs/mine": never })).ask} store={store} wait={noWait} />);
+    expect(await screen.findByText("Your Rank")).toBeTruthy();
   });
 
   it("a member whose gyms could not be read never reads Coming soon, and Try again finds their place", async () => {

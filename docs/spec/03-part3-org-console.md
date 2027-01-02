@@ -247,8 +247,8 @@ locale.
 tiers; `studio`/`clinic` see the **Micro tier, ≤ 25 seats** — price
 proposed at ₹999/mo gym-studio / ₹1,499 clinic, **final numbers ratified
 in Part 5**) → **Start 7-day free trial** (no card required;
-`plans.trial_days`; pilot codes redeemable here extend `trial_ends_at` per
-v1 §9.2).
+`plans.trial_days`; a free trial code from KWAZO, typed here, gives a longer
+one: Part 5 §6.2, as built).
 3. **Branding** — logo upload (PNG/JPG ≤ 2 MB → R2 `gym-assets/`,
 server-resized to 512px; shown live on a member-app preview so the owner
 *sees* the white-labeling immediately).
@@ -315,12 +315,38 @@ tier**" (the cost-ceiling-as-upsell mechanism, v1 §8) |
 
 | Healthy | else | no banner |
 
+Its words today are in `billingView.js`; who sees which is §17.13's.
+
 Entitlement truth (restating v1 §8 so support tickets answer themselves):
 on trial/subscription expiry, member entitlements degrade to `free`
 **immediately**; data is never deleted; the console stays read-only 14
 days, then archived (restorable by reactivating). Member-side, each ex-gym
 member gets the win-back Pro prompt — the B2B→B2C funnel firing exactly
 where v1 designed it.
+
+**A business KWAZO has closed, as built** (ROADMAP Stage 2 item 14b; `rulings/2026-12-30-14b.md`). Nothing
+closes a business by the clock (RULINGS 2026-10-02): only Kd does, on his admin page's Businesses, with a
+reason picked from five, and he opens it again there. `gyms.status` is `archived` while it is closed.
+
+- **Its staff** see one page on every address of its console: when it was closed, why, that nothing is
+  deleted, and support's address. Every owner with an address they proved is emailed the reason once. One gate
+  stands behind the checks of every address that begins `/v1/orgs/:gymId`: staff read 409 `org_archived`,
+  anybody else 404, and `GET /v1/orgs/:gymId/closure` alone still answers its staff.
+- **Its members** no longer have it among their places, get nothing from its plan from that moment, and keep
+  their account, their history and any plan of their own. No message, notification, missed class or
+  scheduled card charge comes from it. Opened again, nobody is called a no-show for a class it was closed for at
+  any moment from the last one to cancel for free until the class's end; who came is marked. Its website, its
+  front desk's devices and joining it stop.
+- **Its plan with KWAZO** takes no more payments. A running one is set to end with the month paid for, at
+  Paddle at once or at Razorpay in the hours before; one whose payment failed ends now; a payment window left
+  open is closed; a payment taken after the closing is refunded, by when the money was taken, and the plan it was for
+  ends at once. Opened again while that month still runs, the plan carries on, with a smaller size it had chosen
+  for its next month, unless the business had asked for the cancel itself or its end is too close to keep it. What
+  a payment company does not answer, the worker asks again every minute; a refusal to carry on, for a day. A
+  business is not closed in the minute its owner's change of size is with the payment company.
+- **What is still sent by a link** follows the same rule: the link in an owner's security alert shows and does
+  nothing while the business is closed, or its owner blocked, and no such alert is sent then.
+- **Opening** is refused once the owner's account is deleted. Nothing of the business is deleted by a closing.
 
 ### 4.3 Members
 
@@ -4109,6 +4135,30 @@ payment, one receipt.
   on a sale of several asks "Which product was it for?" first; each refund line under the sale
   names its product, and the sale's receipt says "given back for Water".
 
+**As built, 33a (2026-12-27; `docs/design/console-sweep/plan.md`, job 1).** **How it was paid is met before Take
+payment.** At Kd's window (1366 × 609) the method was a list under the button and under the window, so one press recorded any
+sale as cash.
+- **Payment method** is a row of buttons, the chosen one marked: Cash first, or Card on Terminal where the business has one, as
+  before. The method, the line that says what to collect and Take payment are the last part of the sale, in that order: the
+  button is never reached before the methods. They are held over nothing: held at the foot of the window as one block, they
+  folded the sale away under them (Kd's click-through: *"sale box on right colpases with scroll"*).
+- **The button names what it records**: "Take payment · ₹20.00 · UPI", and "Take payment on Terminal · $5.00" for the Terminal.
+- **The sale and the page scroll apart** (Kd, `rulings/2026-12-27-33a.md`). Beside the products the sale is up to the height of
+  the window and all of it scrolls by itself, no part of it held over the rest: a wheel over it moves only the sale, and one over
+  the products moves only them. While its foot is still below the window (the top of the page) a wheel over it moves the page,
+  which brings all of it up. At 1100 px and under it is under the products and scrolls with the page. This replaces the sale
+  that followed the page with nothing scrolling inside it (2026-12-25, 30a-i).
+- **A small bar** stays at the foot of the window at every size once a product is in the sale, with the total and how many
+  items: beside the products a sale can be longer than the window, and at 1100 px and under it is under every product. Its Take
+  payment brings the methods and the sale's own button into sight and records nothing; it steps aside while that button is in
+  sight.
+- **A double press on the bar records nothing**: the sale's own button, which the bar's press brings under the same finger, is
+  grey and answers no press until the page has been still for 0.7 seconds.
+- **A member** is found in a box brought into sight above the bar when it opens; a long name and email wraps inside the sale.
+- **What came of a press** (a refusal, the Terminal's box) is brought into sight under the button, and again when the page read
+  after a refusal pushes it down.
+- What each method records, and what is sent, did not change. The next sale starts on the method used last, as before.
+
 **As built, 18q-ii (2026-10-23; `rulings/2026-10-23-18d-iii-i.md`).** **The day split by kind**, as
 Mindbody's Sales by category run for one day: tabs above the day's list, **All · Products ·
 Memberships · Fees**, each with its total. Products are the sales of products; Memberships are
@@ -5177,8 +5227,19 @@ reading before its rate limit. A photo opened anywhere is drawn on the page's bo
 
 **As built in 44d (2026-12-24): the phone's page.** Their photo or letters, then numbers in a row: their posts and what
 each board the business shows counts for them; the name, "Member at …", and one line for their places ("This week on the leaderboard: 1st for visits"), in
-place of a number for each board; then the posts. A person's own page has Add a photo or Change photo, and opens from
+place of a number for each board; then the posts. A person's own page has Edit profile (38b, below), and opens from
 their own row and circle on every board as well as from their posts. Report photo is behind the three dots at its top.
+
+**As built in 38b (2026-12-26): a person's training on their profile** (`rulings/2026-12-26-38b.md`). Under the name, one
+strip of four numbers, all time (workouts saved, reps the camera counted, distance run, the streak in weeks Achievements counts)
+and one row of badges, the newest four and a circle for the rest. The person reads their own (`GET /v1/users/me/training`),
+on **Your profile**, opened from the card at the head of the Me tab, whether or not they belong anywhere. Another member of a
+business they share reads them (`GET …/leaderboard/people/:userId/training`) unless the person is one its leaderboards never
+show (Hide me, under 18, taken off, staff, no name) or either has blocked the other at any business: then the 404 of a
+business that does not exist. A business's own board switches do not close it. A badge earned for food or for calories is
+shown to its owner alone. **Edit profile** holds the photo (44d, 44e) and the name with one Save, and nothing is sent before
+it; Settings holds neither. With no number from a board to show, the name sits beside the photo and the number of posts
+beside the Posts heading. A press on a circle that holds a photo opens it the whole screen.
 
 **Video (Kd, RULINGS 2026-10-05, for 19b-iii):** only the gym's staff post video, at most
 20 a month a gym, one minute each, played on a tap and never by itself; members post words
@@ -7805,8 +7866,8 @@ begins to arrive. When the page's code comes it takes over what is on the screen
   tidied only once the page has finished loading); words typed in Get in touch are kept, and Send waits.
 - *Photos wait for the code*, each in a place of its own shape in the look's line colour: the top's first, the others as the
   visitor nears them.
-- *Days* are written in the language the visitor's browser asks for (`Accept-Language`), for the whole visit; it is read for
-  that and kept nowhere.
+- *Days* follow the business's country, never the visitor's browser (33f-i, 2026-12-30): "December 27" for the United States,
+  Canada and Japan, "27 December" for every other. `Accept-Language` is no longer read.
 - *When it cannot be drawn* (no drawing file, or it fails) the page goes out as in the first half, and the browser draws it.
 - No script is written into the page: its rule (`contentSecurityPolicy.js`) is unchanged.
 - *The worst thing:* a wrong price shown, or a business's typed words running. Risky.
@@ -8323,6 +8384,12 @@ line icons the app already uses (`lucide-react`), never emoji.
 
 ### 17.7 Both looks, and the switch
 
+**As built, 33b (2026-12-28).** **Appearance: Light · Dark · Auto** sits in the menu that opens under your name on a
+computer, and on More on a phone. It is kept on the device (`kwazo.console.look`), not on the account; Auto follows the
+device as it changes; nobody chose is Dark, as before. Every console page, the sign-in page, the invitation and alert
+pages, the check-in desk, `/admin` and the shared computer's lock follow it (`useConsoleLook.js`). Pages outside the
+console (the legal pages, a business's website) keep their own look. What is below is how it was planned.
+
 A page is drawn once; `.t-dark` or `.t-light` on the shell's root picks the colours. The
 switch — **Light · Dark · Auto**, Auto following the device — sits at the bottom of the
 menu on a computer and on More on a phone, as drawn, and is built by whichever of R2–R8
@@ -8461,8 +8528,8 @@ one stands; anything it does not mention stays as §17 says.
 - **The menu.** V1-a's five groups stay. Added: a count beside a page only when something
   waits (new leads, members at risk, failed payments, a reported post; Overview's is the number
   of kinds waiting) · a group folds when its heading is pressed and stays as that person left
-  it on that device; nothing is ever folded for them · a line is 36 px tall with a mouse and
-  44 on touch · the foot is the person's name, which opens Your account, Your organisations,
+  it on that device; nothing is ever folded for them · a line is 32 px tall with a mouse and
+  44 on touch (§17.13) · the foot is the person's name, which opens Your account, Your businesses,
   the Light · Dark · Auto switch once it is on (§17.7), and Sign out · **Payments overview** is
   the first line under Money, with a "Set up" tag until a payment provider is connected. The
   counts come from one route (V1-d), whose plan names its size and measures its cost at 20
@@ -8516,7 +8583,7 @@ one stands; anything it does not mention stays as §17 says.
   | Needs you | Needs attention |
   | Taken today | Revenue today |
   | Who came today | Today's check-ins |
-  | Who's turning up · different people | Attendance · unique members |
+  | Who's turning up · different people | Attendance · unique visitors |
   | On a roll | Streaks |
   | left to pay · was due | due · due date |
   | owed | outstanding |
@@ -8529,6 +8596,26 @@ one stands; anything it does not mention stays as §17 says.
   | Ask members to add their card | Request cards on file |
   | See · Open (a page) | View |
   | Quick picks | Quick filters |
+  | Your organisations · organisation | Your businesses · business, or the kind's own word |
+  | Organisation console (before a business is known) | Business console |
+  | What is it? · About it | Type of business · Business details |
+  | ticked by itself · by itself | ticked automatically · automatically |
+  | When we're open | Opening hours |
+  | How members reach you | Contact details |
+  | What you sell | Price list |
+  | Nothing taken yet today | No sales yet today |
+  | How many (a sale) | Quantity |
+  | Note a refund | Record a refund |
+  | Heard of you from | Source |
+  | Place · Places (an event) | Location · Capacity |
+  | Make it online | Add a video link |
+  | Get started. (sign-in page) | Sign in or create an account |
+  | Timezone | Time zone |
+  | at once (straight away) | right away |
+  | your Members list | your list |
+  | INR, USD (a sentence) | Indian rupees (₹), US dollars ($) |
+  | repeating membership | recurring membership |
+  | seat, place (a plan's limit) | counts towards your plan's member limit |
 
   Kept as they are: Payment due, Overdue, Active, Paid, Frozen, Ended, Your list, In the app,
   Staff, Past members, Card on file, and every page's name in the menu.
@@ -8547,6 +8634,244 @@ one stands; anything it does not mention stays as §17 says.
   and three things are new: search, the counts' route, and Payments overview.
 - **A phone and every screen shape.** Each job draws its pages on a phone too and walks them
   at the shapes of `rulings/2026-11-16-v1-a.md`.
+
+### 17.12 The new look (Kd, 2026-12-27, *"EXCELLENT DESIGN"*; built by 33b, 2026-12-28)
+
+The picture: `docs/design/console-sweep/approved-look.html`. The pieces, working: `/console-kit` on a local copy. Where
+this differs from §17.11, this stands: it replaces "the rest are outlined" and "the normal state is plain words". Layout,
+words, buttons, permissions and Inter are §17.11's; still flat colour, no gradient, no glow.
+
+- **Boxes** are told apart by a soft fill, never an outline: 22 px corners, 14 to 18 inside one. An input, a tick and
+  the one chosen keep an edge of 3 to 1.
+- **Buttons.** 44 px, the page's main one 48, never under 36 on a crowded line. One orange a box, a second one pale
+  orange, the rest a soft grey fill (a shade further off on a grey or coloured box, `--btn-in`). Red (`c-btn-d`, or
+  `c-btn-away` for a small one) only for what ends or removes something kept; taking a line off a form not yet saved, or
+  undoing, is grey. A button dips a little when pressed, and a press at its very edge still counts; only what is itself pressed dips, never
+  a chip that holds buttons.
+- **Each part of the menu has its colour** (`c-part-…`): Overview orange, Today amber, People blue, Money green,
+  Community violet, Manage pink. It colours the group's heading, its lit line, its page's small label, its icons' tiles
+  and its empty pages. Orange stays the main button's.
+- **A person's initials** keep one of six soft colours, worked out from the name (`personTone.js`), so it is the same on
+  every page and device and nothing is stored.
+- **A status is a pill, and always its word** (`StatusPill`): green Active, Paid, Joined; amber Payment due; red Overdue;
+  blue Frozen, New; violet On trial, each with a dot; grey Ended, Cancelled, Contacted, Lost, Not in the app and pale
+  orange Not started, with none. **Only a status the app itself gives has a colour**: the business's own words from its
+  file ("Active" beside "Defaulter") are plain pills, one for each word, since the app cannot know what they mean.
+  `statusWords.render.test.jsx` holds this, that no status is told by colour alone, and that each reads at 7 to 1 in both looks.
+- **An empty page** has a picture in its part's colour and its plain line (`EmptyPage`); its button is the page's own.
+- **What cannot be pressed just now** turns the "off" colour (4.5 to 1), never a whole line faded.
+- **One slim round scroll bar**, wider under the mouse; Your website's two long panes keep their wide one.
+- **The new controls**: `PickList` (chips when four or fewer; `PickField` with its label; a unit beside a number stays a
+  list), `ChoiceCards`, `TickLine`, `TickBox`, `CountInput`, `AmountInput`, `DatePick` and `TimePick`. Each sends the
+  value the browser's own control sent, and works by keys. In Windows high contrast, which drops every fill, the one
+  chosen has the system's own edge. On every page since 33c-ii: no console file may draw a browser's own
+  (`consoleCss.test.js`).
+- **The ways to pay** (`PayWays`, 33c-ii) are buttons all in sight, wherever a payment, a refund or a charge asks. In a box
+  each keeps its place: one that comes while the box is open goes after the others and takes no press for its first
+  second, and one that goes away stays, switched off, and is no longer the one chosen, even if it comes back. The same for a
+  saved card that another has replaced, and for a Terminal picked and since unpaired: staff choose again
+  (`payFormView.js`). On Sell they are one line, Terminal first. Enter on a way, a chip or a card chooses it, the one already
+  marked too, and never sends the form.
+- **What opens is seen whole** (33c-i): a list opens where it has room, a calendar keeps seven days of 44 px and moves left
+  only to stay inside its box, and a box, a question or a row just added comes into sight clear of a pinned bar
+  (`floating.js`, `intoView.js`).
+- **The keys keep their place** (33c-i): an arrow key picks every number it passes, so only a mouse or a thumb closes the time
+  box by completing a time, and the keys end with Done or Escape; a day picked, cleared or left with Escape puts the keys
+  back on the date, and the time box opens with them on the hour that is picked.
+- **A time zone** reads as a place and its hours from GMT, "India · GMT+5:30" (`timeZoneWords.js`, `ZonePick`, `ZoneNow`), and is
+  saved as the same code. A new business gets its country's where the country has one main zone; the United States, Canada
+  and Australia take the computer's own if it is one of theirs, or ask. Never worked out from the city's name.
+
+### 17.13 The frame every page shares (33d-i, 2026-12-29)
+
+Measured at 1366 × 609, a laptop's window with the browser's own bars. Where this differs from §17.5, §17.10 and §17.11, this
+stands.
+
+- **The menu.** A line is 32 px and a heading 26 with a mouse, 44 on touch. **Settings is at the foot**, above the person's
+  name, always in sight; on a phone it stays under Manage in More. While the list is longer than its window a strip under it
+  names the parts further down ("Money, Community, Manage"; past three, "People, Money and more"), and a press goes on; at the end it is gone and its room stays
+  empty, so nothing moves under the finger. It is for the mouse and the thumb: the keys bring each line into sight by
+  themselves. At 1920 × 950 the whole menu shows.
+- **The collapsed menu.** Pressing the business's name at the top of the menu, or its two arrows, collapses the menu, and
+  pressing it again opens it. Collapsed it is one column 72 px wide with everything centred on the same line: each page its
+  picture, its name beside the pointer or the keys (`RailTip`), what waits on the picture's corner, and a thin line where a
+  group's heading was; every page shows, folded or not. On a tablet's width, or where nothing can point (touch), it is 112
+  px and each name is under its picture. A tablet held upright (768 to 1023 wide, 600 tall or more) opens collapsed and
+  anything wider opens whole; this device keeps a change for each of the two by itself (`slimMenu.js`). Your organisations
+  is under the person's name at the foot.
+- **Edges.** In the open menu every line, the strip, Settings and the person's name start and end at the same place, and the
+  scroll bar keeps to the menu's own edge.
+- **A window under 600 tall**: the whole menu scrolls and its foot stays over it.
+- **A notice above the page** is one line on a computer, its button and its close on the same line. Its words are 128 letters
+  or fewer beside a button and 145 without one, which `planNotices.render.test.jsx` holds.
+- **Who sees a plan's notice** (it replaces who §4.2 implies): the days left of a trial and how full the plan is (Members' "35 of 100
+  members" too) show only to whoever manages the plan. A failed or overdue payment, a full plan, and an ended trial or plan show to all staff.
+- **A page's title block**: the small label, then the title with its one line beside it, or under it where there is no room.
+- **On a phone the business's name** still opens Your organisations, with an arrow pointing on; the two arrows of a list are
+  only for what opens a list there.
+- **Settings' list** is as tall as the window below it (`fitWindow.js`).
+- **The plan box** shows its sizes in two columns where there is room, and its foot says "More plans below" while one is under it.
+- **A panel is titled with its button's words, and its second button is "Cancel"**; one that only shows or lists keeps
+  "Close". Taking away a time slot or a session is named whole, "Cancel time slot", so the two are never confused.
+
+### 17.14 Lists as lines, and the weeks (33d-ii, 2026-12-29)
+
+Where this differs from §13.3, §13.5, §17.5 and §18, this stands. Nothing a card had is gone: it is on its line, or inside it.
+
+- **A line that opens** (`OpenLine`, `useOpenLines`): a class, a membership. Pressing anywhere on it opens it in place; its name is the
+  button the keys use, and a button on the line keeps its own press. What needs somebody (a class with no time slots, an online class with
+  no link, a membership's people to give it to, a question just asked) shows while it is closed. A list of one starts open.
+- **A search box** over a list of lines past ten (`LineSearch`, `lineMatches.js`): every word typed is somewhere on the line, in its
+  description or its coach. It asks the server nothing.
+- **Classes.** A class's line has its colour, name, how many time slots it has and its next day; opened, everything its card had. One just
+  added or restored is open and says to add its time slots. With no tab in the address the page opens on **Calendar** once a class has a
+  day it can show, else on Classes, decided once a visit (`openingView`); `?view=list` and `?view=week` are the two tabs. A class whose time
+  slots all start later than the Calendar shows says "Starts 8 Apr 2027" on its line. "Archive this class?" stays in sight while the line
+  is closed; a time slot's own question is inside, and the closed line says it waits.
+- **The Calendar.** Its two steps are "Previous week" and "Next week" in words. A week with nothing on it has "Next class: Mon 4 Jan", which
+  opens that week: the first day after it with a class still to come, inside the weeks the page can show (`nextClassDay`).
+- **Every week starts on Monday**, Personal training's too: the server moves the day asked for back to its Monday. Nothing on a day gone by,
+  or past the last bookable day, is free.
+- **Memberships.** A membership's line has its name, kind, where it is sold, price, Edit and Archive; opened, the rest.
+- **Members.** Each person's line is shorter, their membership's words side by side; the quick filters are one line that slides on a phone;
+  Load more is a full-size button in the middle beside "Showing 100 of 183".
+- **Memberships the list says people have, not on their pages yet** (`toGiveLines`): a line above Members' list for each, with "Give them
+  Monthly", until everybody who can be given it has it; past three, the rest in one line. Names on the list that are not set up have one line, at a business
+  that has set some up; a name that is an archived membership's own (`archivedName`) is left out, and Memberships says "You archived
+  Founders". Names that could not be read are said as that on Memberships, with Try again, never as nothing to set up. The bell counts the same people (`membershipsToGive`). Both count only whom the box would give it to today
+  (`toGive`, by `linkHeldMembership`, the box's own rule), so neither ever names somebody who has it.
+- **A side panel's** "You have changes that aren't saved." wraps beside its buttons, never under them.
+
+### 17.15 A person's page (33e, 2026-12-30)
+
+Where this differs from §17.11 ("A member's page") and §14.2, this stands. Nothing is gone from the page, and what a payment records
+or a signature keeps is unchanged.
+
+- **Two columns, not three**, where the page is 700 px wide or more: contact details, tags, notes, payer, card on file and fitness plans
+  on the left (360 px from 960 px); memberships, bills and purchases on the right. One column on a phone. Every button is 44 px or more,
+  and Cancel membership stands beside the others.
+- **Contact details**: each value under its label. An email address goes on to the next line only at its @ or a dot. A phone number is on
+  one line, a space drawn between its groups, never typed: copied, it is the number as it is kept, so a search finds it
+  (`contactParts.js`).
+- **Record payment opens where it was pressed**: under the strip below their name (whose own button waits while it is open), or inside the
+  bill or fee it is for. Its Record payment and Cancel are held in sight, with what stops it ("Choose a payment method.", a card
+  declined) right over them; a line the form adds (which Terminal, the card that is charged) is brought clear of them. What it did, or why it was refused, is said in that place until
+  something else is done; Cancel gives the keys back to the button pressed.
+- **Two or more memberships, earlier ones counted, are each a box of their own** (Kd, 2026-12-30), 16 px apart like the page's other boxes, under a box
+  with "Memberships" and Add membership; the bills say whose they are ("Bills for Weekly"). One is one box. **The name is the largest thing in it**
+  (Kd, 2026-12-30): 22 px, orange beside an orange badge, with nothing drawn behind it (`.c-held-top`); not orange for one that is over or a past member's.
+- **Bills are a year of months** (33e-ii; Kd's yes to the drawing, `docs/design/console-sweep/bills-calendar.html`): twelve months, each
+  with what its bill says; pressed, its bill opens under them with View receipt, More and Record payment. Arrows change the year; a dot
+  on one is a bill that way still to be paid, and its name says "payment due". It opens on the bill to be paid, else the newest.
+  - A bill stands in the month its days start in. A month's word is the bill's own ("Part refunded", "Chargeback lost"). With several
+    (weekly) it is how many say the one to act on first: Overdue, Due, Refund pending, Chargeback lost, Refunded, Part refunded, Paid,
+    Voided. **A month never says Paid while a bill in it is owed**, and a part-paid bill says Due or Overdue. One rule for the bill and
+    its month (`billReads`, `billMonths` in `packages/shared/src/memberBillRules.ts`), worked out by the server from every bill.
+  - Several in a month are lines, one open at a time. A bill whose box is open stays, whatever month is pressed. When its payment is
+    saved, or refused for good, the bill's own month is on view again with what happened said on the bill.
+  - Billed once a year or longer, or only once: a short list, no months (`billedOnceAYear`).
+  - Record payment is on the page whatever month is on view: in the bill to be paid, or below when that bill is not on view.
+  - A chargeback, or a refund to the card with no answer, on a bill whose month says Paid is said in a line with View bill
+    (`paymentAsks`), and Overview's Chargebacks opens the page on that bill, as Failed payments, Refunds to review and Payments to
+    review do on theirs.
+  - The page is sent every month, the newest 12 bills and any bill that still needs something. An older year is read when it is opened:
+    `GET …/memberships/:membershipId/bills?year=2026`, or `?paymentId=` for the year holding one payment, for staff who may record
+    payments only. While it loads it says "Loading bills…"; a read that fails says so, with Try again. A year read
+    before the page's newest answer is only drawn, while it is read again: what is still to be done is never taken from it.
+- "Show older notes" has "Show fewer notes" beside it. What opens closes again.
+- **Where else they can sign** is said beside Sign waiver and Sign agreement, in the strip, on the membership's own line and on the page that
+  opens after Add membership: "They can sign it here, or in the app.", or "… in the app when they join." for somebody not in it yet.
+  For the agreement it is the server's answer (`agreementInApp`, by `ownRecord`'s rule): under 18, paid for by somebody else, or two
+  accounts on one record sign only at the front desk, and the page then says nothing about the app, nor why. It is read again when
+  their payer or details are saved, on this screen or another, and when they join or leave the app.
+- **The notices over the Members list** ("1 membership can be renewed", "Review them") are one box: the first, and "Show all 5 notices" at its
+  end, which opens the rest inside the box, scrolling past 45 % of the window's height, and closes them again. The one about the list as it
+  is filtered now stays drawn. Every notice keeps its words and its button.
+- **A page handed to the member to sign** (`SignPage`, a waiver or a membership agreement): the whole window, with only the paper, who
+  signs, their name, the tick and the buttons. The console behind it is hidden whole (`data-signing`), not only covered: no menu, notes,
+  bills or names, by eye, by the keys, by the browser's Find or by a screen reader. Escape does nothing. The
+  browser's first Back leaves it open; a second in a row, or a reload, would leave the app, and there the browser asks first (a page
+  cannot hold those itself; a sign-in that has ended leaves without asking). It stays up whatever changes meanwhile: a membership
+  cancelled on another screen while its agreement is being signed. "Still there?" on a shared computer is the one box over it. Signed, it says "Thank you. The waiver is signed. Please hand this screen back.", and **Done**, at the other end from where Sign
+  was, brings the console back. An agreement opened by itself after Add membership says "Membership added." first.
+- **"Member added. Add their membership now."** goes once they have a membership.
+- **Attendance**: the box is "Check someone in"; its day's line runs under both fields, so the people found stand higher, each with a
+  full-size Check in.
+
+### 17.16 The words, and one way to write a day and a time (33f-i, 2026-12-30)
+
+The words are the table in §17.11, which gains this job's lines. `standardWords.test.js` holds the table's old words that have no
+other use and fails when one comes back, or when "organisation" is in anything a person reads. The legal documents keep their own words. No feature, button, field or permission changed.
+
+- **A day** is written "3 Jan 2027" on every console page, and "3 Jan" where the year is this one. **A time** follows the business's own
+  choice in Settings, Opening hours: "18:00" or "6:00 PM", never "6:00 pm"; a start and an end have a space each side of the dash. Both come
+  from `apps/web/src/utils/dayAndTime.js`, never from the browser's language. A page under a business reads its time zone and clock from
+  `businessClock.js`, so an instant is read on the business's clock and not on the computer's. `daysAndTimes.test.js` holds midnight,
+  noon and late evening in both clocks and several time zones, and fails when a page writes a day or a time without naming the time
+  zone. Read on the reader's own clock instead: the plan the business pays KWAZO for (its trial's end, its dates and deadlines, for
+  whoever pays, in the 12 or 24 hours the business chose); a join code's end date, picked on that computer and saved as the end of
+  that day there; and a staff invitation as the invited person reads it, before the business is open to them. Overview's heading
+  keeps its weekday, and a message or an email to a member
+  keeps its long date, as does a Refer a friend gift ("until 31 December 2026"), whose sentence the member and the friend read too.
+- **Money in a sentence** is named by the business's own country: "New prices are in US dollars ($)."
+- **A count says who it counts**: "183 members on your list", "35 of 100 members in the app".
+- **A menu line** shows its page's one-line description when it is pointed at, the words search already shows, and screen readers read it.
+- **Not done there:** Settings' own sections said "members" to a business whose people are "clients" until 33f-ii (§17.17).
+
+### 17.17 The missing next steps (33f-ii, 2026-12-31)
+
+Where this differs from §17.11, §16.10 or the website builder's sections, this stands. No feature, button, field, route or permission is gone.
+
+- **Every sentence of the console is in the business's own word.** It is written once, for members, and goes through `say`
+  (`apps/web/src/utils/ownWords.js`), as a translation library's `t` does; the shell says whose words they are. A gym, a CrossFit box
+  and a yoga studio read "members"; a studio, a Pilates studio, a trainer and a clinic read "clients". What is put into a sentence (a
+  name, a membership called "Member Gold") is never changed; "staff member" stays, and so does "the member app", the app's name.
+  A server's reply is already put together and may hold such a name, so only the phrases the server is known to use are changed in
+  it (`sayReply`), a permission's name among them as Settings shows it; `ownWords.replies.test.js` reads the server's own sentences
+  and fails on one it does not know. `ownWords.guard.test.js` fails on a console sentence, or one kept in the shared package, that says
+  "member" without `say`. A CSV file's column names, the public website's ready-made words, the legal documents and the member app keep theirs.
+- **The website builder's questions can be left and come back to.** Leaving with answers not saved offers Save for later (Save changes
+  where the website is live), Leave without saving, and Stay. Save for later keeps the answers with the website still not online, and never
+  puts one online; the same computer opens it again on the question it was left on. The browser's Back asks the same.
+- **Only Publish and Take offline change whether visitors see the website.** Any other save says what it was when that window read it
+  (`shownWas`), and the server refuses it where somebody has published or taken it offline since, saving nothing and saying which
+  happened. What was typed stays on the page, what that window never changed is read again, and the button becomes the one that fits.
+- **Automatic messages is a list.** Each message is one line: its name, when it is sent, and its switch. A press opens it under the line. A
+  problem in a closed message is said on its line.
+- **What opens closes again.** A list's View all becomes View fewer in the same place, and the button stays where it was pressed
+  (`ViewAll.jsx`, `heldPress`). What was typed in a row that is put away is still there when it is opened again.
+- **Personal training's first step** leads with Add a trainer, with the only staff member already picked; Invite staff is beside it.
+- **A person's page closes from the menu.** A press on the lit menu line under it goes back to the list, and asks first over a change not saved.
+  A note typed and not saved is asked about on every way out: that line, its own way back, the browser's Back, a link, and another
+  person, Add, a tab or a search opened on the Members page itself. View all in Members, pressed in search, closes the person and shows the list.
+- **Failed payments in a country with no card payments** says "Card and UPI payments are coming soon." (India) or the same without UPI, with no
+  button to connect Square; with no country chosen, its button opens the country's own box.
+- **Staff who cannot open the member list** read who their Members page counts: "Members who use the app", "3 members in the app", and that
+  those who haven't joined the app aren't listed there.
+
+### 17.18 Getting in and out (33g, 2027-01-01)
+
+Where this differs from §17.5 or §17.11, this stands. No feature, button, field, route or permission is gone.
+
+- **One business opens by itself.** Somebody who owns or works for exactly one business goes straight to its Overview after signing in, by
+  the emailed code, by Google, or by opening the site's own address while still signed in. Two or more: Your businesses. None: Create your
+  business. A business they are only a member of does not count. The one business they have, closed by KWAZO, opens the page that says why.
+- **What goes first.** A console page they were opening when asked to sign in still opens. A staff invitation they have not answered is shown
+  first, on Your businesses; one they said No thanks to holds nobody there.
+- **Only signing in does this.** Your businesses stays under the person's name, and in More on a phone, for everybody, with Create another on it;
+  pressed there it always shows the list. Once the list has been shown nothing moves by itself, on Back and after a reload too.
+- **Whose business it is** is asked of the server again at each sign-in, never taken from what the page kept of the last visit or the last person.
+  Where their businesses cannot be read, or have not answered in 8 seconds, the page says so with Try again, and nothing opens until it is
+  pressed or the page is opened again; where the invitations cannot be, the list opens.
+- **A sign-out the server has not heard** (no connection, or the page closed meanwhile). The browser may still hold that person's sign-in, so it
+  is kept in the browser that a sign-out is owed: every page loaded after that asks for it again first and opens nobody's account. The
+  sign-in page, the admin page and a check-in desk say "KWAZO couldn't finish signing out on this device. Check the internet connection, then
+  press Try again." The next person can sign in meanwhile, which replaces the old sign-in; Continue with Google finishes the sign-out first.
+  After a shared computer's own 30 minutes it is owed the same way, and the sign-in page says only why they were signed out.
+- **Switch person asks.** At the top of the page, under the person's name, in More and in a phone's top bar it opens a box under itself (from the
+  bottom on a phone): "Sign out so somebody else can sign in on this device?", with Sign out and Stay signed in. Escape or a press
+  beside it closes it. A press in its first half second answers nothing, so a double press only asks. A page holding changes not saved
+  asks about them after Sign out is pressed. Sign out itself does not ask.
 
 ## 18. Members, redesigned (5b-v)
 

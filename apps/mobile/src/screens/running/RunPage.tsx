@@ -21,7 +21,7 @@ import { SharePage } from "../share/SharePage";
 import { SharePill } from "../share/SharePill";
 import { BestEffortsCard } from "./RecordParts";
 import { FeelCard, NoteCard, PaceCard, RouteCard, RunFigures, SplitsCard } from "./RunParts";
-import { distance, runWhen, unitWord } from "./runWords";
+import { distance, runPicture, runWhen, unitWord } from "./runWords";
 
 export const RUNS_PATH = "/v1/geo/runs";
 const NO_CONNECTION = "No connection. Try again.";
@@ -49,13 +49,14 @@ export function changesOf(run: RunDetail, draft: Draft): { name?: string; effort
 }
 
 /** `runId` null: closed. `onChanged`: the run was changed, so lists of runs read again. `onDeleted`: it
- *  was deleted, and the page it was opened from says so; without it, `onChanged`. */
-export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
+ *  was deleted, and the page it was opened from says so; without it, `onChanged`. `onGone`: the page has left the screen. */
+export function RunPage({ runId, units, onClose, onChanged, onDeleted, onGone }: {
   runId: string | null;
   units: Units;
   onClose: () => void;
   onChanged: () => void;
   onDeleted?: (run: { id: string; name: string }) => void;
+  onGone?: () => void;
 }) {
   const { session } = useSession();
   const [read, setRead] = useState<Read>({ kind: "loading" });
@@ -182,7 +183,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
   const shownName = run === null ? "" : draft.name.trim() === "" ? run.name : draft.name;
   const hero = (
     <PictureTop
-      picture="greekrun"
+      picture={run === null ? null : runPicture(new Date(run.startedAt), run.name)}
       tall={0.7}
       {...(run === null ? {} : { eyebrow: when })}
       foot={
@@ -243,6 +244,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
       open={runId !== null}
       title={run?.name ?? "Run"}
       onClose={close}
+      onGone={onGone}
       hero={hero}
       {...(foot === undefined ? {} : { foot })}
       {...(run === null ? {} : { pictureAction: <SharePill say={`Share ${shownName}`} onPress={() => { setSharing(true); }} /> })}

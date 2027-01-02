@@ -3,7 +3,7 @@ import { useCameraPermissions } from "expo-camera";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { CAMERA_EXERCISES, type CameraExercise } from "../../camera/cameraExercises";
+import { CAMERA_EXERCISES, setUpOf, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, targetAfterFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
@@ -26,7 +26,7 @@ import { CameraFirst } from "./CameraFirst";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "./CameraSet";
 import { FollowAlong, FollowBox, FollowDone } from "./FollowAlong";
-import { useReference } from "./Reference";
+import { useReference, useReferenceShape } from "./Reference";
 
 export { FOLLOW_TICK_MS };
 
@@ -44,7 +44,7 @@ const sayHere = (say: Say): void => {
 };
 
 /** A set's own engine, which says where the phone goes (53l) and the exercise's how-to where they are still to be said. */
-const liveOf = (e: CameraExercise, sayPlace: boolean, howTo: boolean): LiveSet => new LiveSet(e.counts, e.camera, 1, howTo, undefined, { needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), sayPlace });
+const liveOf = (e: CameraExercise, sayPlace: boolean, howTo: boolean): LiveSet => new LiveSet(e.counts, e.camera, 1, howTo, undefined, { ...setUpOf(e), sayPlace });
 
 type Step = { kind: "first"; exercise: CameraExercise } | { kind: "set"; exercise: CameraExercise };
 
@@ -229,6 +229,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
   }, [set, live, result, soundOn, stopped]);
 
   const referenceOf = useReference(exercise);
+  const shape = useReferenceShape(exercise);
   const timed = exercise.measuredIn === "time";
   const digits = timed ? holdWords(set.heldMs / 1000).replace(" s", "") : String(shownReps(set)).padStart(2, "0");
   const sound = {
@@ -290,6 +291,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
       now={{ byHand: shownOffset(set), target: set.target }}
       stopped={stopped}
       reference={referenceOf("tile", !set.paused && result === null)}
+      shape={shape}
       onCamera={(reps, heldMs) => { press({ kind: "camera", reps, heldMs }); }}
       onProblem={() => { setStopped("failed"); press({ kind: "stopped" }); }}
       onTap={() => { setBox(true); }}

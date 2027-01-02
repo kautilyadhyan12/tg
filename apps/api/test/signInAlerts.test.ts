@@ -236,6 +236,10 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     for (let i = 0; i < 100 && !(await check()); i += 1) await new Promise((r) => setTimeout(r, 30));
     expect(await check()).toBe(true);
   };
+  /** Until the server has written down that this person's emails went: it does so just after each leaves, and would undo what a test
+   *  writes on the row before that. */
+  const writtenDown = (who: Person) =>
+    waitUntil(async () => (await sql`SELECT 1 FROM sign_in_alerts WHERE user_id = ${who.userId} AND sent_at IS NULL`).length === 0);
   const knownRows = async (who: Person) =>
     (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM known_browsers WHERE user_id = ${who.userId}`)[0]?.n ?? 0;
   const liveSignIns = async (who: Person) =>
@@ -885,6 +889,7 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     for (const log of [api().log, broken]) {
       await signInByCode(browser(FIREFOX_LINUX), priya.email);
       await settle(() => emailsTo(priya).length === 1);
+      await writtenDown(priya);
       sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
       await sql`UPDATE sign_in_alerts SET sent_at = NULL, tries = 9, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
       await sendDueSignInAlerts({ sql, transport: failing, log, config: config() });
@@ -927,6 +932,7 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     await signInByCode(browser(FIREFOX_LINUX), priya.email);
     await settle(() => emailsTo(priya).length === 1);
     sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
+    await writtenDown(priya);
     await sql`UPDATE sign_in_alerts SET sent_at = NULL, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
     await sql`UPDATE users SET status = 'deleted' WHERE id = ${priya.userId}`;
     const run = await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });

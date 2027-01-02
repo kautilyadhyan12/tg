@@ -260,7 +260,7 @@ describe('a failed payment', () => {
     renderOverview();
     expect(
       await screen.findByText(
-        /a payment for your gym didn't go through\. paddle will try your card again by itself, or you can update your payment method under plan on the overview\. your members keep everything for 2 days after a failed payment\./i,
+        /payment failed\. paddle will try your card again, or you can update it\. your members keep everything for 2 days after it failed\./i,
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Update payment method' })).toBeTruthy();
@@ -279,14 +279,14 @@ describe('a failed payment', () => {
       renderOverview();
 
       expect(await screen.findByRole('heading', { name: 'Update payment method' })).toBeTruthy();
-      expect(screen.getByText(/pays what's owed and opens everything again\. paddle also tries your card again by itself/i)).toBeTruthy();
+      expect(screen.getByText(/pays what's owed and opens everything again\. paddle also tries your card again automatically/i)).toBeTruthy();
       // No plans, no Subscribe: a second plan would charge the gym twice.
       expect(orgService.getPlans).not.toHaveBeenCalled();
       expect(screen.queryByRole('button', { name: /subscribe|free trial/i })).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Update payment method' }));
       await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(`${PORTAL}?action=update_subscription_payment_method`));
-      expect(await screen.findByText(/opens again by itself/i)).toBeTruthy();
+      expect(await screen.findByText(/opens again automatically/i)).toBeTruthy();
 
       // Paddle takes the payment; the next read of the gym finds it on a plan again.
       await vi.advanceTimersByTimeAsync(10_000);
@@ -301,7 +301,7 @@ describe('a failed payment', () => {
     renderOverview();
     expect(
       await screen.findByText(
-        /a payment for your gym is overdue\. nothing here can be changed and your members get the free app only until it is paid\. whoever manages billing can update the payment method; paddle also tries the card again by itself\./i,
+        /payment overdue\. nothing here can be changed and your members get the free app only until whoever manages billing pays it\./i,
       ),
     ).toBeTruthy();
     expect(screen.queryByTestId('plan-modal')).toBeNull();
@@ -351,7 +351,7 @@ describe('a plan paid through Razorpay (an Indian gym, 1d-i and 1d-ii)', () => {
   it('a trainer sees no button to pay, change or cancel', async () => {
     orgService.getMine.mockResolvedValue(mineIs({ ...INDIA, ...TRAINER, country: 'IN', subscription: rupees({ status: 'past_due' }) }));
     renderOverview();
-    expect(await screen.findByText(/whoever manages billing can pay it now/)).toBeTruthy();
+    expect(await screen.findByText(/whoever manages billing can pay it\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /pay now|update payment method|cancel plan/i })).toBeNull();
   });
 
@@ -399,7 +399,7 @@ describe('a plan paid through Razorpay (an Indian gym, 1d-i and 1d-ii)', () => {
     renderOverview();
     expect(
       await screen.findByText(
-        "A payment for your gym didn't go through. Razorpay tries again by itself, or you can pay now under Plan on the Overview. Your members keep everything for 2 days after a failed payment.",
+        'Payment failed. Razorpay will try again, or you can pay now. Your members keep everything for 2 days after it failed.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pay now' }));
@@ -460,7 +460,7 @@ describe('a plan paid through Razorpay (an Indian gym, 1d-i and 1d-ii)', () => {
     renderOverview();
     expect(await screen.findByRole('heading', { name: 'A payment is overdue' })).toBeTruthy();
     expect(screen.getByTestId('overdue-razorpay').textContent).toBe(
-      "Pay the bill that's owed and everything opens again by itself. To have your next payments go through, update your payment method too.",
+      "Pay the bill that's owed and everything opens again automatically. To have your next payments go through, update your payment method too.",
     );
     const modal = screen.getByTestId('plan-modal');
     expect(within(modal).getByRole('button', { name: 'Update payment method' })).toBeTruthy();

@@ -11,6 +11,7 @@ import { Sheet } from "../../look/Sheet";
 import { ASK_MOST } from "../../look/sizing";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { AskAiPhotos, mayShareAiPhotos, turnedOffElsewhere } from "../aiPhotos";
 import { fitWithin } from "../food/photo";
 import { newRequestKey } from "./classesView";
 import { drawnToSend } from "./drawnPhoto";
@@ -22,7 +23,8 @@ import { addOwnPath, canPost, charsLine, couldNotRead, missingThing, pressFailed
 
 // A member writes a post on Updates (spec Part 3 §15.2; ROADMAP Stage 5 17b): words and up to four photos, in a box from
 // the bottom of the page. What they wrote is kept on the phone until the server has it, under one key, so a post sent
-// again after a lost reply is one post. It is never sent by itself: a post goes up when its writer presses Post.
+// again after a lost reply is one post. It is never sent by itself: a post goes up when its writer presses Post. Somebody who
+// has not agreed to share photos is asked under the post, before its photos go anywhere (41n).
 
 /** A post of four photos on a slow connection is given this long. */
 const SEND_WAIT_MS = 120_000;
@@ -190,7 +192,8 @@ interface PostBoxProps {
 }
 
 export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted, onRefused }: PostBoxProps) {
-  const { session } = useSession();
+  const { session, state } = useSession();
+  const me = state.kind === "in" ? state.user.id : null;
   const { height } = useWindowDimensions();
   const [adding, setAdding] = useState(false);
   const [sending, setSending] = useState(false);
@@ -205,6 +208,10 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
     setRefused(words);
     setMayAsk(ask);
   };
+  /** The post waits for Agree (41n): the press it goes on with. */
+  const [agreeing, setAgreeing] = useState<{ askStaff: boolean } | null>(null);
+  /** Their yes is being saved: the post is held as it is, as while it is sent. */
+  const [agreeBusy, setAgreeBusy] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const [discarding, setDiscarding] = useState(false);
   const pressed = useRef(false);
@@ -228,6 +235,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
     setTrouble(null);
     refuse(null);
     setDiscarding(false);
+    setAgreeing(null);
   }, [open]);
 
   const draft = kept.draft ?? null;
@@ -273,11 +281,22 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
   };
 
   const send = async (askStaff = false) => {
-    if (pressed.current || draft === null) return;
+    if (pressed.current || draft === null || me === null) return;
     pressed.current = true;
     setSending(true);
     refuse(null);
     setTrouble(null);
+    setAgreeing(null);
+    if (photos.length > 0) {
+      const may = await mayShareAiPhotos(session, me, "community");
+      if (may !== "yes") {
+        pressed.current = false;
+        setSending(false);
+        if (may === "no") setAgreeing({ askStaff });
+        else refuse("No connection. Your post is kept. Try again.");
+        return;
+      }
+    }
     const sentBody = draft.body;
     const changed = draft.changed === true;
     const sentBefore = draft.sent === true;
@@ -318,13 +337,17 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
       return;
     }
     if (!sentBefore) kept.markNotSent();
+    if (turnedOffElsewhere(session, answer.error)) {
+      setAgreeing({ askStaff });
+      return;
+    }
     refuse(missing !== null ? couldNotRead(404, gymName) : sentBefore && answer.status === 403 ? POST_MAY_BE_UP : pressFailed(answer.message), answer.error === PHOTO_REFUSED);
     if (missing !== null || answer.status === 403) onRefused();
   };
 
   // Closing waits for the answer: the post's fate is said here. Its wait has an end, and it is kept meanwhile.
   const close = () => {
-    if (!sending) onClose();
+    if (!sending && !agreeBusy) onClose();
   };
 
   return (
@@ -340,10 +363,11 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
           if (refused !== null) scroll.current?.scrollToEnd({ animated: true });
         }}
       >
-        <View pointerEvents={sending ? "none" : "auto"} style={styles.box}>
+        <View pointerEvents={sending || agreeBusy ? "none" : "auto"} style={styles.box}>
           <Field
             label="Your post"
             bare
+            disabled={sending || agreeBusy}
             value={body}
             onChange={(next) => {
               refuse(null);
@@ -444,6 +468,17 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
             />
           </View>
         </View>
+      ) : agreeing !== null && photos.length > 0 ? (
+        <AskAiPhotos
+          use="community"
+          agree="Agree & Post"
+          disabled={adding}
+          onBusy={setAgreeBusy}
+          onAgreed={() => void send(agreeing.askStaff)}
+          onCancel={() => {
+            setAgreeing(null);
+          }}
+        />
       ) : (
         <View style={styles.buttons}>
           {draft !== null && hasWork(draft) ? (

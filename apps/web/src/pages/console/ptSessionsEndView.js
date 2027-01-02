@@ -6,7 +6,7 @@ import { dayHeading, timeRange } from './classesView';
 // 17e-iv-a). Removing a person, or cancelling a membership, cancels the coming sessions
 // booked for them. Every box that would do it names them first; these are its words.
 
-/** How many sessions a box lists before "See all". */
+/** How many sessions a box lists before "View all". */
 export const PT_ENDING_FIRST = 3;
 
 /** The sessions the server says removing one person would end (409 `pt_sessions_ending`);

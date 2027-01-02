@@ -32,6 +32,9 @@ export const attentionSchema = z
     newLeads: z.object({ count: countSchema }).strict().nullable(),
     /** Leads waiting for staff after asking to join or for a trial on the business's page (Q1): Leads' own chip. */
     wantToJoin: z.object({ count: countSchema }).strict().nullable().default(null),
+    /** People on the member list whose membership there is one the business sells and is not on their page yet:
+     *  the Memberships page's own `toGive`, over every membership (33d-ii). */
+    membershipsToGive: z.object({ count: countSchema }).strict().nullable().default(null),
     /** The At risk page's count; null also where check-in is not in use yet. */
     atRisk: z.object({ count: countSchema }).strict().nullable(),
     /** Updates: posts and comments with a report nobody has answered. */
