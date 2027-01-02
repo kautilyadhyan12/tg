@@ -4393,7 +4393,8 @@ straight-arm pulldowns of 3, 4 face pulls of 2, and 2 more filmed from straight 
 - **What the camera does not check** (each with why in its file): the bar behind the neck, the grip's width and the palms, the shoulder blades, which muscle pulls, the back's shape, the pad, the wrists,
   the head, how fast the bar goes back, the breath and the weight.
 - **Limits, in plain sight:** the face pull rests on one man filmed from the side, two reps. **A barbell or machine press done sitting down, with Lat Pulldown chosen, would count:** lowered
-  from overhead it is the same movement, and no line parts them (Kd's standing presses drawn sat down: 15 of 21 sets count 1 or 2; a dumbbell press's hands mostly open too little to tell). No video shows one. A
+  from overhead it is the same movement, and no line parts them (Kd's standing presses drawn sat down: 15 of 21 sets count 1 or 2; a dumbbell press's hands mostly open too little to tell). No video shows one. Kd accepts it
+  (2027-01-02): it takes picking the wrong exercise. A
   straight-arm pulldown done standing upright (under 10 degrees) never begins, and nothing is said but "No reps counted yet.". A pull that takes over 15 s
   is another movement.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
