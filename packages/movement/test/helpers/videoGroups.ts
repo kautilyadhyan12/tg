@@ -12,7 +12,7 @@ export const VIDEO_GROUPS: Readonly<Record<string, readonly string[]>> = {
   hinges: ["deadlift", "good-morning", "hip-extension"],
   arms: ["curl", "triceps-extension"],
   // Out of "rest" since the rows (54o-i): its file alone took the best part of its machine's 21.9 minutes, of 25.
-  "chest-and-back": ["bench-press", "chest-fly", "machine-fly", "machine-press", "bent-over-row", "seated-row"],
+  "chest-and-back": ["bench-press", "chest-fly", "machine-fly", "machine-press", "bent-over-row", "seated-row", "lat-pulldown", "straight-arm-pulldown", "face-pull"],
 };
 export const GROUPS: readonly string[] = [...Object.keys(VIDEO_GROUPS), "everyday", "rest"];
 

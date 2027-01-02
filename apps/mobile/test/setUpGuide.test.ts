@@ -770,6 +770,9 @@ describe("what is said, and shown", () => {
       ["one-arm-kettlebell-row", "near hand"],
       ["seated-cable-row", "side on"],
       ["plate-loaded-low-row", "side on"],
+      // The pulls from above (54o-ii): the lat pulldowns count from in front and to one side, from behind and from the side, so no place is named.
+      ["straight-arm-lat-pulldown", "side on"],
+      ["cable-face-pull", "side on"],
       ["two-handed-kettlebell-swing", "side on"],
       ["one-handed-kettlebell-swing", "near hand"],
       ["kettlebell-snatch", "near hand"],

@@ -220,6 +220,21 @@ export const HELD_CASES: readonly HeldCase[] = [
     videos: 9,
     untried: ["nearer: row_cable_3", "nearer: row_cable_wide_bar", "nearer: row_cable_close_grip", "nearer: row_cable_two_handles", "nearer: row_plate_3", "nearer: row_plate_4 0-16.2 s"],
   },
+  // The pulls from above (ROADMAP 54o-ii): Kd's two lat pulldown folders on one movement, his straight-arm pulldown's and his cable face
+  // pull's, whose video from straight behind is an open case and the one from behind and to one side a known one, each written on its video.
+  // Seven of them fill the picture already and cannot be drawn nearer (measured 2027-01-02).
+  {
+    name: "lat-pulldown",
+    videos: 6,
+    untried: ["nearer: lat_pulldown_1 0-11.9 s", "nearer: lat_pulldown_2", "nearer: lat_pulldown_3 0.5-5.7 s", "nearer: reverse_pulldown_1 0-11.5 s", "nearer: reverse_pulldown_2 0-4.45 s"],
+  },
+  { name: "straight-arm-pulldown", videos: 3, untried: ["nearer: straight_arm_pulldown_4"] },
+  {
+    name: "face-pull",
+    videos: 2,
+    untried: ["nearer: face_pull_1 0.5-10.6 s"],
+    told: ["8 a second: clean_and_jerk_barbell_5 0-13.85 s", "twice as slow: clean_and_jerk_barbell_1 0-10.15 s"],
+  },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {

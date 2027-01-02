@@ -155,6 +155,12 @@ export function standUpPulling(degrees: Size) {
   return trunkTurned(degrees, "upright", (world) => Math.max(...curlOf(world)), "carried");
 }
 
+/** Leaning further back by `degrees` as the arms pull (54o-ii, a lat pulldown): the trunk goes further from upright as the elbows bend, the
+ *  arms carried with the shoulders. */
+export function leanBackPulling(degrees: Size) {
+  return trunkTurned(degrees, "level", (world) => Math.max(...curlOf(world)), "carried");
+}
+
 /** Each knee carried towards the other by `metres` at the bottom. */
 export function kneesIn(metres: Size) {
   return (frames: Frames): MovementFrame[] =>
@@ -225,6 +231,68 @@ export function elbowsForward(degrees: Size) {
           for (const i of [ELBOW[s], ...HAND[s]]) {
             const w = world[i];
             if (w !== undefined) out[i] = turnedAbout(w, sh, axis, way * radians);
+          }
+        }
+        return out;
+      },
+      (world) => Math.max(...curlOf(world)),
+    );
+}
+
+/** How far half way down each arm is, 0 to 1, from the angle at that shoulder in 3D, hip to shoulder to elbow: all of it with the arm half
+ *  way between up in front and down by the side, none at either end. */
+function halfDown(world: World, s: 0 | 1): number {
+  const [hip, sh, el] = [world[HIP[s]], world[SHOULDER[s]], world[ELBOW[s]]];
+  return hip === undefined || sh === undefined || el === undefined ? 0 : Math.sin(Math.PI * Math.min(1, Math.max(0, (angle(hip, sh, el) - 15) / 120)));
+}
+
+/** Each elbow bent by `degrees` more half way through the pull and straight again at its end (54o-ii, a straight-arm pulldown done as a
+ *  triceps pushdown): the forearm and hand turned up about the elbow, in the plane of the arm and "down". */
+export function elbowsBentPulling(degrees: Size) {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, _bend, down, t) => {
+        const out = world.map((w): V3 => [w[0], w[1], w[2]]);
+        for (const s of [0, 1] as const) {
+          const [sh, el, wr] = [world[SHOULDER[s]], world[ELBOW[s]], world[HAND[s][0]]];
+          if (sh === undefined || el === undefined || wr === undefined) continue;
+          const axis = unit(cross(minus(el, sh), down));
+          if (axis === null) continue;
+          const radians = (degrees(t) * halfDown(world, s) * Math.PI) / 180;
+          const up = (r: number): number => -dot(minus(turnedAbout(wr, el, axis, r), el), down);
+          const way = up(radians) >= up(-radians) ? 1 : -1;
+          for (const i of HAND[s]) {
+            const w = world[i];
+            if (w !== undefined) out[i] = turnedAbout(w, el, axis, way * radians);
+          }
+        }
+        return out;
+      },
+      (world) => Math.max(halfDown(world, 0), halfDown(world, 1)),
+    );
+}
+
+/** Each elbow let drop by `degrees` as the arm pulls (54o-ii, a face pull become a row): the upper arm turned down about its shoulder, the
+ *  forearm and hand carried with the elbow, growing with the elbow's bend (`curlOf`). */
+export function elbowsDropped(degrees: Size) {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, _bend, down, t) => {
+        const out = world.map((w): V3 => [w[0], w[1], w[2]]);
+        const curls = curlOf(world);
+        for (const s of [0, 1] as const) {
+          const [sh, el] = [world[SHOULDER[s]], world[ELBOW[s]]];
+          if (sh === undefined || el === undefined) continue;
+          const axis = unit(cross(minus(el, sh), down));
+          if (axis === null) continue;
+          const radians = (degrees(t) * curls[s] * Math.PI) / 180;
+          const low = (r: number): number => dot(minus(turnedAbout(el, sh, axis, r), sh), down);
+          const by = minus(turnedAbout(el, sh, axis, low(radians) >= low(-radians) ? radians : -radians), el);
+          for (const i of [ELBOW[s], ...HAND[s]]) {
+            const w = world[i];
+            if (w !== undefined) out[i] = plus(w, by);
           }
         }
         return out;

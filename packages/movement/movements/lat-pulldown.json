@@ -2,7 +2,7 @@
   "format": 1,
   "name": "lat-pulldown",
   "counting": "rep",
-  "phone": "On the floor or a low stand, 2 to 3 metres away, in front of you and to one side, your head, arms and thighs in the picture with room above for the bar.",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, in front of you and to one side, from your head to your knees or lower in the picture, with room above for the bar.",
   "startPosition": "left as the rep begins",
   "still": {
     "at": 8,
@@ -66,7 +66,7 @@
         ]
       },
       "atLeast": 45,
-      "from": "Sat down: the thighs at least 45 degrees from hanging, which the camera must see (not fitted): his people's read 51 to 110, somebody standing 10 or less. An overhead press lowered from the top moves the arms as a pulldown does, and its presser stands."
+      "from": "Sat down: the thighs at least 45 degrees from hanging, which the camera must see (not fitted): his people's read 51 to 110, somebody standing 10 or less. An overhead press lowered from the top brings the arms down as a pulldown does, its presser standing: asked only where seen, five of Kd's presses filmed with the legs out of the picture counted 1 to 3."
     }
   ],
   "rules": [
@@ -80,7 +80,7 @@
       "atLeast": 74,
       "seen": "always",
       "short": "Pull the bar down to your upper chest to count.",
-      "unseen": "Keep your upper body in view.",
+      "unseen": "Keep your whole body in view.",
       "from": "Set by movement-check from 4 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 140 reps: a quarter of the way back towards standing from the shallowest rep (99.60; standing 0)."
     },
     {

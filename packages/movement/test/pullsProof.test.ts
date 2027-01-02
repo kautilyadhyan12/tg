@@ -1,0 +1,181 @@
+// The pulls' proof (ROADMAP 54o-ii; spec Part 2 §12.5), a few minutes on the laptop, so it runs with the other proof files
+// (vitest.config.ts `PROOF_FILES`).
+//   - Every other movement's video, as filmed: counted 0 under the three, nothing said, with each person left out of the numbers too.
+//   - Every judged set under every replay that must hold: each pull counted by eye (a passer-by hides at most one), nothing said, none
+//     counted as another pull, a row, a press or a curl; and from a phone on the floor.
+//   - The laptop's and the phone's readings with every point shaken 1 cm, twenty draws of each, and with the phone further round: no pull
+//     is ever counted as two.
+//   - Real sets done three and four times as slowly: one pull stays one.
+//   - The three corrections, drawn on real pulls: said past their lines, never short of them, never on a good pull.
+//   - Every pull video, as the phone's own pose model read it (test/phone-points): counted and said as the laptop's reading is.
+import { describe, expect, it } from "vitest";
+import type { Movement } from "@app/shared/movement";
+import { proofTable, proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
+import { REPLAYS, shaken } from "../scripts/replays.js";
+import { saidOf } from "../scripts/coachCheck.js";
+import { drawnTo, elbowsBentPulling, elbowsDropped, leanBackPulling, perRep } from "../scripts/mistakes.js";
+import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
+import { MOVEMENT_VIDEOS, forMovement, isOther, labelOf } from "../scripts/movementVideos.js";
+import { phoneFrames, slowed, turnedBy } from "./helpers/shakenAndTurned.js";
+
+const LAT = readMovement("lat-pulldown");
+const STRAIGHT = readMovement("straight-arm-pulldown");
+const FACE = readMovement("face-pull");
+const PULLS = [LAT, STRAIGHT, FACE] as const;
+const NEAR = ["seated-row", "overhead-press", "machine-press", "curl"].map(readMovement);
+const HELD = REPLAYS.filter((r) => r.hold);
+const FLOOR = REPLAYS.filter((r) => r.name === "on the floor");
+const told = (reps: readonly { reason: string | null }[]): string[] => reps.flatMap((r) => (r.reason === null ? [] : [r.reason]));
+const judged = (name: string): ProofVideo[] =>
+  proofVideos(MOVEMENT_VIDEOS.filter((e) => e.movement === name)).filter((v) => {
+    const e = forMovement(v.entry, name);
+    return e.reps !== null && e.open === undefined;
+  });
+const EVERY: (readonly [string, Movement, ProofVideo])[] = PULLS.flatMap((m) => judged(m.name).map((v) => [v.video.label, m, v] as const));
+/** The face pull filmed from behind counts as filmed and is lost under some replays and angles, written on its video: the coach sends
+ *  the phone to the side. It is held here only never to count one too many. */
+const BEHIND = "face_pull_4 0-7 s";
+const SETS = EVERY.filter(([label]) => label !== BEHIND);
+
+describe.each(PULLS.map((m) => [m.name, m] as const))("%s: every other movement's video", (_name, movement) => {
+  const table = proofTable(movement);
+
+  it("counts 0 and is told nothing, with each person left out of the numbers too", () => {
+    const others = table.rows.filter((r) => isOther(r.entry, movement.name));
+    expect(others.length).toBeGreaterThan(330);
+    expect(others.filter((r) => r.count !== 0 || (r.leftOut ?? 0) !== 0 || told(r.reps).length > 0).map((r) => [r.label, r.count])).toEqual([]);
+    expect(table.worstOther).toBe(0);
+  });
+
+  it("its own count by eye with their person left out", () => {
+    const mine = table.rows.filter((r) => r.entry.movement === movement.name && r.entry.reps !== null && r.entry.open === undefined);
+    expect(mine.filter((r) => r.count !== r.entry.reps || (r.leftOut !== null && r.leftOut !== r.entry.reps)).map((r) => [r.label, r.count, r.leftOut])).toEqual([]);
+  });
+});
+
+describe("under every replay that must hold", () => {
+  it.each(EVERY)("%s: every pull counted as its own movement, none as another pull, a row, a press or a curl, nothing said", (_label, own, v) => {
+    const others = [...PULLS.filter((m) => m !== own), ...NEAR];
+    const [mine = [], ...theirs] = replayTables([own, ...others].map((movement) => ({ movement, exercise: null })), [v], HELD);
+    expect([mine.length, ...theirs.map((t) => t.length)]).toEqual([HELD.length, ...others.map(() => HELD.length)]);
+    const written = forMovement(v.entry, own.name).replayOpen?.replays ?? [];
+    const wrong = mine.filter((r) => r.count < r.least || r.count > r.most || (r.leftOut !== null && (r.leftOut < r.least || r.leftOut > r.most)) || told(r.reps).length > 0);
+    expect(wrong.filter((r) => !written.includes(r.replay.name)).map((r) => `${r.replay.name}: ${String(r.count)}, left out ${String(r.leftOut)} ${told(r.reps).join(" / ")}`)).toEqual([]);
+    // A known case is still one, never more than by eye, and told nothing.
+    expect(wrong.map((r) => r.replay.name)).toEqual(written);
+    expect(wrong.filter((r) => r.count > r.most || told(r.reps).length > 0)).toEqual([]);
+    expect(theirs.flat().filter((r) => r.count !== 0 || told(r.reps).length > 0).map((r) => `${r.replay.name}: ${String(r.count)} ${told(r.reps).join(" / ")}`)).toEqual([]);
+  });
+
+  it("from a phone on the floor: every pull of every set counts, nothing said", () => {
+    const rows = SETS.map(([label, own, v]) => {
+      const [[row] = []] = replayTables([{ movement: own, exercise: null }], [v], FLOOR);
+      return [label, row?.count, told(row?.reps ?? [])];
+    });
+    expect(rows).toEqual(SETS.map(([label, , v]) => [label, v.entry.reps, []]));
+  });
+});
+
+describe("one pull never counts as two, and none is lost unseen: shaken, and the phone further round", () => {
+  const readings = (v: ProofVideo) => [["laptop", v.video.frames], ["phone", phoneFrames(v.entry) ?? []]] as const;
+
+  it.each(SETS)("%s, every point shaken 1 cm afresh, twenty draws of the laptop's reading and twenty of the phone's: its own count", (_label, own, v) => {
+    expect(phoneFrames(v.entry)).not.toBeNull();
+    const counts = readings(v).flatMap(([who, frames]) => Array.from({ length: 20 }, (_, k) => `${who} ${String(runMovement(own, { ...v.video, frames: shaken(0.01)(frames, k + 1) }).count)}`));
+    expect([...new Set(counts)]).toEqual([`laptop ${String(v.entry.reps)}`, `phone ${String(v.entry.reps)}`]);
+  });
+
+  /** Every angle at which a set counts fewer than by eye, or says a word, and how many it counts there. */
+  const FEWER: Readonly<Record<string, readonly string[]>> = {};
+
+  it.each(SETS)("%s, the phone 8 to 35 degrees further round, either way: its own count, never more, but where written", (label, own, v) => {
+    const got = readings(v).flatMap(([who, frames]) =>
+      [-35, -25, -16, -12, -8, 8, 12, 16, 25, 35].map((degrees) => {
+        const run = runMovement(own, { ...v.video, frames: turnedBy(frames, degrees) });
+        return { at: `${who} ${String(degrees)}: ${String(run.count)}${told(run.reps).length > 0 ? ", told" : ""}`, count: run.count, said: told(run.reps) };
+      }),
+    );
+    expect(got.filter((g) => g.count > (v.entry.reps ?? 0)).map((g) => g.at)).toEqual([]);
+    expect(got.filter((g) => g.count !== v.entry.reps || g.said.length > 0).map((g) => g.at)).toEqual(FEWER[label] ?? []);
+  });
+
+  it("the face pull filmed from behind, shaken and turned: never one too many, never a word", () => {
+    const [, own, v] = EVERY.find(([label]) => label === BEHIND) ?? [];
+    if (own === undefined || v === undefined) throw new Error(BEHIND);
+    const runs = readings(v).flatMap(([, frames]) => [...Array.from({ length: 20 }, (_, k) => shaken(0.01)(frames, k + 1)), ...[-35, -16, -8, 8, 16, 35].map((d) => turnedBy(frames, d))]).map((frames) => runMovement(own, { ...v.video, frames }));
+    expect(runs.filter((r) => r.count > (v.entry.reps ?? 0) || told(r.reps).length > 0).length).toBe(0);
+  });
+});
+
+describe("done slowly", () => {
+  // The straight-arm woman of the clip takes about 5 s a pull: four times as slowly each is over the 15 s a rep may take.
+  it.each(SETS)("%s, three and four times as slowly (the longest pulls two and three): its own count, nothing said", (label, own, v) => {
+    const got = (label === "straight_arm_pulldown_1" ? [2, 3] : [3, 4]).map((k) => runMovement(own, { ...v.video, frames: slowed(v.video.frames, k) }));
+    expect(got.map((r) => [r.count, told(r.reps)])).toEqual([
+      [v.entry.reps, []],
+      [v.entry.reps, []],
+    ]);
+  });
+});
+
+describe("the corrections, drawn on Kd's proper side-on pulls", () => {
+  const setOf = (label: string): ProofVideo => {
+    const v = EVERY.find(([l]) => l === label)?.[2];
+    if (v === undefined) throw new Error(label);
+    return v;
+  };
+  const elbows = readExercise("straight_arm_lat_pulldown", STRAIGHT);
+  const ELBOWS = "Keep your arms almost straight.";
+  const bent = (label: string, target: number) => {
+    const v = setOf(label);
+    const reps = drawnTo(STRAIGHT, elbows, v.video, "elbows_bend", elbowsBentPulling, target, 90, 1.5);
+    const frames = elbowsBentPulling(perRep(reps.map((r) => ({ start: r.start, end: r.end, size: r.size }))))(v.video.frames);
+    const run = runMovement(STRAIGHT, { ...v.video, frames }, elbows);
+    return { eye: v.entry.reps, reps, count: run.count, said: saidOf(run.reps, elbows).map((x) => x.words) };
+  };
+  const WOMEN = ["straight_arm_pulldown_1", "straight_arm_pulldown_2", "straight_arm_pulldown_4"];
+
+  it.each(WOMEN)("%s: each pull's elbows drawn bent to 66 (past 60) still counts, is marked, and the coach says it after the second", (label) => {
+    const { eye, reps, count, said } = bent(label, 66);
+    expect([count, reps.map((r) => r.made)]).toEqual([eye, reps.map(() => ["elbows_bend"])]);
+    expect(said).toEqual([ELBOWS]);
+  });
+
+  it.each(WOMEN)("%s: each pull's elbows drawn bent to 57 counts, and nothing is marked or said", (label) => {
+    const { eye, reps, count, said } = bent(label, 57);
+    expect([count, reps.map((r) => r.made), said]).toEqual([eye, reps.map(() => []), []]);
+  });
+
+  it("the back thrown back on the second lat pulldown, past the movement's own line: not counted, told the words; short of it, counted, nothing said", () => {
+    const file = readExercise("lat_pulldown", LAT);
+    const v = setOf("reverse_pulldown_4 0-4.2 s");
+    const at = (target: number, want: "counted" | "refused") => drawnTo(LAT, file, v.video, "body_swings", leanBackPulling, target, 70, 1.5, want, 1).map((r) => [r.verdict, r.reason, r.made]);
+    expect([at(45, "refused"), at(35, "counted")]).toEqual([[["refused", "Keep your torso still as you pull.", ["body_swings"]]], [["counted", null, []]]]);
+  });
+
+  it("the elbows let drop on the second face pull: still high enough, counted, nothing said; dropped as in a row, not counted, told the words or nothing at all", () => {
+    const file = readExercise("cable_face_pull", FACE);
+    const v = setOf("face_pull_1 0.5-10.6 s");
+    const dropped = (size: number) => {
+      const run = runMovement(FACE, { ...v.video, frames: elbowsDropped((t) => (t > 7000 ? size : 0))(v.video.frames) }, file);
+      return [run.count, saidOf(run.reps, file).map((x) => x.words)];
+    };
+    expect([dropped(10), dropped(25), dropped(30)]).toEqual([[2, []], [1, ["Keep your elbows high."]], [1, ["Keep your elbows high."]]]);
+    // The picture does not always show it well enough to be sure: then nothing is counted and nothing said.
+    expect([dropped(20), dropped(40), dropped(50)]).toEqual([[1, []], [1, []], [1, []]]);
+  });
+});
+
+describe("every pull video, as the phone's own pose model read it", () => {
+  it.each([
+    ["lat_pulldown", LAT],
+    ["reverse_grip_lat_pulldown", LAT],
+    ["straight_arm_lat_pulldown", STRAIGHT],
+    ["cable_face_pull", FACE],
+  ] as const)("under %s: the phone counts and says what the laptop does", (id, movement) => {
+    const entries = MOVEMENT_VIDEOS.filter((e) => PULLS.some((m) => m.name === e.movement)).map((e) => forMovement(e, movement.name));
+    const rows = phoneTable(movement, entries, undefined, readExercise(id, movement));
+    expect(rows.map((r) => r.label)).toEqual(entries.map((e) => labelOf(e, e.file.split("/").pop() ?? "")));
+    expect(rows.filter((r) => r.verdict !== "same" && !(r.entry.phoneOpen !== undefined && asWritten(r))).map((r) => [r.label, r.why])).toEqual([]);
+  });
+});

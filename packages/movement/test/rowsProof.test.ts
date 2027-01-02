@@ -8,14 +8,14 @@
 //   - "Keep your torso still as you pull.", drawn on real rows: said past its line, never short of it.
 //   - Every row video, as the phone's own pose model read it (test/phone-points): counted and said as the laptop's reading is.
 import { describe, expect, it } from "vitest";
-import type { Movement, MovementFrame } from "@app/shared/movement";
+import type { Movement } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { REPLAYS, shaken } from "../scripts/replays.js";
 import { saidOf } from "../scripts/coachCheck.js";
 import { armsRaised, drawnTo, perRep, standUpPulling } from "../scripts/mistakes.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
-import { phoneFrames, turnedBy } from "./helpers/shakenAndTurned.js";
+import { phoneFrames, slowed, turnedBy } from "./helpers/shakenAndTurned.js";
 
 const BENT = readMovement("bent-over-row");
 const SEATED = readMovement("seated-row");
@@ -113,28 +113,6 @@ describe("a machine whose handles start higher or lower than Kd's (round one, H1
 });
 
 describe("done slowly", () => {
-  /** The set at `k` times its own time, a picture every thirtieth of a second, each point on the line between the two it lies between. */
-  const slowed = (frames: readonly MovementFrame[], k: number): MovementFrame[] => {
-    const first = frames[0];
-    const last = frames[frames.length - 1];
-    if (first === undefined || last === undefined) return [];
-    let i = 0;
-    return Array.from({ length: Math.floor(((last.t - first.t) * k) / (1000 / 30)) }, (_, n) => {
-      const at = first.t + (n * (1000 / 30)) / k;
-      while (i < frames.length - 2 && (frames[i + 1]?.t ?? 0) < at) i++;
-      const a = frames[i] ?? first;
-      const b = frames[i + 1] ?? a;
-      const w = b.t > a.t ? Math.min(1, Math.max(0, (at - a.t) / (b.t - a.t))) : 0;
-      const mix = <P extends readonly number[]>(x: readonly P[], y: readonly P[]): P[] => x.map((p, q) => p.map((c, z) => c + ((y[q]?.[z] ?? c) - c) * w) as unknown as P);
-      const t = Math.round((first.t + n * (1000 / 30)) * 10) / 10;
-      const people = a.people.map((p, q) => {
-        const to = b.people[q];
-        return to === undefined ? p : { ...p, points: mix(p.points, to.points), world: p.world === null || to.world === null ? null : mix(p.world, to.world) };
-      });
-      return { ...a, t, people };
-    });
-  };
-
   it.each(SETS)("%s, three and four times as slowly: its own count, nothing said", (_label, own, _other, v) => {
     const got = [3, 4].map((k) => runMovement(own, { ...v.video, frames: slowed(v.video.frames, k) }));
     expect(got.map((r) => [r.count, told(r.reps)])).toEqual([

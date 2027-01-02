@@ -28,6 +28,10 @@ const PINS = [
   ["bent_over_barbell_row", 1, "e7e0d3c3ffe3a2cdd81a7b32de7c7efc3fc63c9533a21ac6f8f502bb736f0590"],
   ["one_arm_kettlebell_row", 1, "5cd2e7fc08b5c36928af689559fefa9053812960a3b267f26e4d13e775e45eba"],
   ["seated_cable_row", 1, "393f386a31822f8bf96dd67a67e2b1f52406b7aed8055edb9ee45f8adab48cbe"],
+  ["lat_pulldown", 1, "2effe8442a4b8e3f28b4501654b8d24746deab05d5176242f3b9bc29ff743a79"],
+  ["reverse_grip_lat_pulldown", 1, "17b063075a49253b65cbbca5c1a01676a5a269de27172301911f900f8669ac70"],
+  ["straight_arm_lat_pulldown", 1, "fac90e3bd8a336c74b2fb33d0f08de07878d656c3e2682678ebba5ed78011fb9"],
+  ["cable_face_pull", 1, "8e15dde38e12d76907e3ec5028765338a42de6a7073f81b1f541b84ca200a556"],
   ["plate_loaded_low_row", 1, "018dc34a6b5dec3c966d6592e7d94bfb4cc64ce61e1650b62f87e689e5fe307c"],
 ] as const;
 

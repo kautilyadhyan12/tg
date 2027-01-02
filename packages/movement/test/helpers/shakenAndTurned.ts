@@ -52,3 +52,25 @@ export function phoneFrames(entry: MovementVideo): readonly MovementFrame[] | nu
   const path = phoneFileOf(entry);
   return existsSync(path) ? framesOf(entry, readKept(new Uint8Array(readFileSync(path))).frames) : null;
 }
+
+/** The set at `k` times its own time, a picture every thirtieth of a second, each point on the line between the two it lies between. */
+export const slowed = (frames: readonly MovementFrame[], k: number): MovementFrame[] => {
+  const first = frames[0];
+  const last = frames[frames.length - 1];
+  if (first === undefined || last === undefined) return [];
+  let i = 0;
+  return Array.from({ length: Math.floor(((last.t - first.t) * k) / (1000 / 30)) }, (_, n) => {
+    const at = first.t + (n * (1000 / 30)) / k;
+    while (i < frames.length - 2 && (frames[i + 1]?.t ?? 0) < at) i++;
+    const a = frames[i] ?? first;
+    const b = frames[i + 1] ?? a;
+    const w = b.t > a.t ? Math.min(1, Math.max(0, (at - a.t) / (b.t - a.t))) : 0;
+    const mix = <P extends readonly number[]>(x: readonly P[], y: readonly P[]): P[] => x.map((p, q) => p.map((c, z) => c + ((y[q]?.[z] ?? c) - c) * w) as unknown as P);
+    const t = Math.round((first.t + n * (1000 / 30)) * 10) / 10;
+    const people = a.people.map((p, q) => {
+      const to = b.people[q];
+      return to === undefined ? p : { ...p, points: mix(p.points, to.points), world: p.world === null || to.world === null ? null : mix(p.world, to.world) };
+    });
+    return { ...a, t, people };
+  });
+};

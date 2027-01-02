@@ -230,6 +230,11 @@ describe("the rule, case by case", () => {
       "one-arm-kettlebell-row": "coaches",
       "seated-cable-row": "counts",
       "plate-loaded-low-row": "counts",
+      // 54o-ii: the lat pulldowns check a back that swings, the straight-arm pulldown bent elbows, the face pull elbows that drop.
+      "lat-pulldown": "coaches",
+      "reverse-grip-lat-pulldown": "coaches",
+      "straight-arm-lat-pulldown": "coaches",
+      "cable-face-pull": "coaches",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",

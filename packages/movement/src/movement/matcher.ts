@@ -1348,7 +1348,9 @@ export class MovementMatcher {
     const out = standing !== null && drive !== null && standing.drive - drive >= L.startShare * this.depth;
     this.outIn3D = this.movement.drive.begins === "either" && out && onPicture === null ? (this.outIn3D ?? t) : null;
     const begun = out && (onPicture !== null || (this.outIn3D !== null && t - this.outIn3D > this.breakNow()));
-    if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(t)) {
+    // Seen going out in 3D alone, it began when it was first read past the line, not once a break later, when it is believed (54o-ii): with
+    // pictures dropped unevenly a side-on face pull was out of its start position too long by then, 17 draws of 60, and lost.
+    if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(onPicture === null ? (this.outIn3D ?? t) : t)) {
       this.outIn3D = null;
       const origin = this.originOf(standing);
       const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };

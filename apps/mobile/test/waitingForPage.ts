@@ -3,4 +3,10 @@
 // file, by the `key` of its line in `CAMERA_EXERCISES`. The page job that makes its page, pictures and clip takes it off.
 // `finishedExercise.test.ts` holds the list to what is on the disk: an exercise with no page is red unless it is named here, and
 // one named here that has a page is red.
-export const WAITING_FOR_PAGE: readonly string[] = [];
+export const WAITING_FOR_PAGE: readonly string[] = [
+  // The pulls from above (54o-ii).
+  "lat_pulldown",
+  "reverse_grip_lat_pulldown",
+  "straight_arm_lat_pulldown",
+  "cable_face_pull",
+];

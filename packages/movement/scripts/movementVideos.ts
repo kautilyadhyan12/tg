@@ -4249,6 +4249,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
     under: {
       "push-press": { open: PUSH_PRESS_COUNTS_A_JERK },
+      "face-pull": {
+        told:
+          "54o-ii: done twice as slowly, his arms between the clean and the jerk read held out at his shoulders' height and his elbows closing a little read as a face pull stopped " +
+          'short: told "Pull the rope to your face to count." once, never counted. As filmed and under every other replay the face pull says nothing.',
+      },
       "squat-jack": {
         told:
           "54t-ii: with fewer or uneven pictures, shaken points or done faster, under the squat jack his split jerk's landing, his feet jumping apart as he " +
@@ -4348,6 +4353,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
     under: {
       "push-press": { open: PUSH_PRESS_COUNTS_A_JERK },
+      "face-pull": {
+        told:
+          "54o-ii: with 8 pictures a second, her arms between the clean and the jerk read held out at her shoulders' height and her elbows closing a little read as a face pull stopped " +
+          'short: told "Pull the rope to your face to count." once, never counted. As filmed and under every other replay the face pull says nothing.',
+      },
       "high-pull": {
         replayOpen: {
           replays: ["slower", "twice as slow"],
@@ -4792,7 +4802,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "face-pull": {
         replayOpen: {
-          replays: ["8 a second", "faster", "twice as slow"],
+          replays: ["8 a second", "twice as slow"],
           why:
             "54o-ii: from behind, his upper arm points at the phone as he pulls and the elbow is guessed, 76 to 139 degrees while he holds the rope still at his face: " +
             "both count as filmed, and one or none under these replays or with the phone further round, never one too many. The face pull's phone stands at the " +
