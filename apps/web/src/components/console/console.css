@@ -5376,6 +5376,8 @@ button.c-hours-row:hover { background: var(--raise); }
 .c-hours-card > .c-hours-strip { border-radius: 0; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .c-hours-tags { display: flex; flex-wrap: wrap; gap: 0 6px; }
 .c-hours-entry .c-hours-tags { gap: 6px; min-width: 0; }
+.c-hours-was { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.c-hours-was + .c-hours-was { margin-top: 6px; }
 .c-hours-entry .c-tag { height: auto; min-height: 28px; padding: 5px 12px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
 .c-hours-notin { margin: 0; color: var(--warn); }
 .c-hours-form { display: flex; flex-direction: column; gap: 14px; margin: 6px 0; }

@@ -21,7 +21,7 @@ import { useCameBack } from './useCameBack';
 import { useOwnPress } from './useStaffClock';
 import { AddHoursButton, ApproveEverybody, ApprovePerson, ExportHours, ShiftForm } from './StaffHoursForms';
 import { useConsoleOrg } from './useConsoleOrg';
-import { PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, correctedWords, dayWords, entryTags, entryWords, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
+import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, entryTags, entryWords, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
 
 // HOURS AND PAY (ROADMAP 32a-i, 32a-ii; spec Part 3 §19): the hours each member of staff worked, by day
 // and by week. The owner, and whoever the owner gives "Manage staff hours", sees everybody, opens a person for
@@ -32,8 +32,11 @@ import { PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, correctedWords
 /** On a phone the list shows this many people first; from 768 px it scrolls inside its box. */
 const PEOPLE_FIRST = 10;
 
+/** Whether the server said this is not there, or not this person's to see: what was on the screen is no longer true. */
+const isGone = (err) => err?.response?.status === 403 || err?.response?.status === 404;
+
 /** One answer from the server for a `key`; another key is still loading. `again` reads the same one once more and
- *  keeps what is on screen until it answers. */
+ *  keeps what is on screen until it answers, and when it cannot be reached. */
 function useAnswer(key, ask) {
   const [state, setState] = useState({ key: null, data: null, error: null });
   const latest = useRef(ask);
@@ -47,7 +50,7 @@ function useAnswer(key, ask) {
     const mine = asked.current;
     latest.current().then(
       (data) => mine === asked.current && setState({ key, data, error: null }),
-      (err) => mine === asked.current && setState((was) => (was.key === key && was.data !== null ? was : { key, data: null, error: errorText(err, "We couldn't load the hours.") })),
+      (err) => mine === asked.current && setState((was) => (was.key === key && was.data !== null && !isGone(err) ? was : { key, data: null, error: errorText(err, "We couldn't load the hours.") })),
     );
   }, [key]);
   useEffect(() => {
@@ -60,10 +63,28 @@ function useAnswer(key, ask) {
   return { data: here.data, error: here.error, loading: key !== null && here.data === null && here.error === null, again };
 }
 
+/** Every correction of a shift, oldest first, so the times that were clocked come first. */
+function Changes({ changes, day, shape }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {changesShown(changes, all).map((change, i) => {
+        const said = changeWords(change, day, shape);
+        return (
+          <span key={`${change.at} ${String(i)}`} className="c-hours-was" data-testid="hours-change">
+            <span className="c-s14 c-t2">{said.what}</span>
+            {said.was !== null ? <span className="c-s14 c-t2">{said.was}</span> : null}
+          </span>
+        );
+      })}
+      <ViewAll all={all} onChange={setAll} count={changes.length} first={CHANGES_FIRST} label={`View all ${String(changes.length)} changes`} />
+    </>
+  );
+}
+
 /** One shift: its times, what is worth knowing about it, who changed it and why, and Change for whoever may. */
 function Shift({ entry, day, person, shape, edit }) {
   const said = entryWords(entry, day.day, person.open, shape);
-  const change = changeWords(entry.change, day.day, shape);
   const editing = edit !== null && edit.form === entry.id;
   return (
     <span className="c-hours-entry" data-testid="hours-entry">
@@ -83,12 +104,7 @@ function Shift({ entry, day, person, shape, edit }) {
           </span>
         ))}
       </span>
-      {change !== null ? (
-        <>
-          <span className="c-s14 c-t2">{change.what}</span>
-          {change.was !== null ? <span className="c-s14 c-t2">{change.was}</span> : null}
-        </>
-      ) : null}
+      <Changes changes={entry.changes} day={day.day} shape={shape} />
       {editing ? <ShiftForm gymId={edit.gymId} person={person} entry={entry} shape={shape} foot={edit.foot} onDirty={edit.onDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, day.day)} /> : null}
     </span>
   );
@@ -127,6 +143,7 @@ function WeeksList({ person, shape, edit = null }) {
                           <span className="c-s14 c-t2 c-num c-hours-gone">{said.times}</span>
                           <span className="c-tag c-tag-plain">Removed</span>
                         </span>
+                        <Changes changes={gone.changes} day={day.day} shape={shape} />
                         <span className="c-s14 c-t2">{said.what}</span>
                       </span>
                     );

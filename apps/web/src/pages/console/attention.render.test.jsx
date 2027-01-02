@@ -154,7 +154,7 @@ describe('the counts and the bell', () => {
   // Kd, 2027-01-02: "people may not see it, may be a small pop from the bell then colapses".
   it('something new slides out of the bell: one thing opens its place, several open the list, and the bell opened takes it back', async () => {
     window.sessionStorage.clear();
-    attentionService.get.mockResolvedValue({ ...NONE, staffHours: { count: 3, noFinish: 0, from: '2026-12-21', to: '2026-12-27' } });
+    attentionService.get.mockResolvedValue({ ...NONE, staffHours: { count: 3, toApprove: 3, noFinish: 0, from: '2026-12-21', to: '2026-12-27' } });
     await open(`${BASE}/members`);
     const bar = within(screen.getByTestId('console-bar'));
     const note = await bar.findByTestId('bell-note', {}, { timeout: 3000 });

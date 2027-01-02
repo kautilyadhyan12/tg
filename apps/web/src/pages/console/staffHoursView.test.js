@@ -6,6 +6,7 @@ import {
   approveLists,
   canSeeAllHours,
   changeWords,
+  changesShown,
   correctedWords,
   dayWords,
   entryTags,
@@ -145,7 +146,7 @@ describe("who is offered everybody's hours (32a-ii)", () => {
 });
 
 describe('who an approval takes (32a-ii)', () => {
-  const row = (name, entries, over = {}) => ({ userId: name, name, minutes: [entries * 60], waiting: { entries, minutes: entries * 60, check: 0 }, ownerApproves: false, open: null, ...over });
+  const row = (name, entries, over = {}) => ({ userId: name, name, minutes: [entries * 60], waiting: { entries, minutes: entries * 60, check: 0 }, own: false, ownerApproves: false, open: null, ...over });
   const open = (workDay, missed = true) => ({ open: { workDay, missed, clockedInAt: `${workDay}T03:30:00.000Z` } });
   const lists = (...people) => approveLists({ from: '2026-12-21', to: '2026-12-27', people });
 
@@ -156,14 +157,16 @@ describe('who an approval takes (32a-ii)', () => {
       row('both', 1, open('2026-12-25')),
       row('only open', 0, open('2026-12-27', false)),
       row('open before these days', 1, open('2026-12-20')),
-      row('the manager', 3, { ownerApproves: true }),
-      row('the manager with nothing', 0, { ownerApproves: true }),
+      row('the manager', 3, { own: true, ownerApproves: true }),
+      row('the manager with nothing', 0, { own: true, ownerApproves: true }),
+      row('another who manages hours', 2, { ownerApproves: true }),
     );
     expect(inIt.map((p) => p.name)).toEqual(['waits', 'both', 'open before these days']);
     expect(notIn.map((p) => [p.name, p.why])).toEqual([
       ['both', 'No clock-out on Fri 25 Dec'],
       ['only open', 'Still clocked in on Sun 27 Dec'],
       ['the manager', 'An owner approves your own hours'],
+      ['another who manages hours', 'An owner approves their hours'],
     ]);
   });
 
@@ -189,7 +192,7 @@ describe('who an approval takes (32a-ii)', () => {
 });
 
 describe('what a shift says of itself (32a-ii)', () => {
-  const shift = { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T11:30:00.000Z', addedLater: false, minutes: 480, approved: false, change: null };
+  const shift = { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T11:30:00.000Z', addedLater: false, minutes: 480, approved: false, changes: [] };
   const tags = (over) => entryTags({ ...shift, ...over }).map((t) => t.text);
   it.each([
     ['an ordinary one', {}, ['Not approved yet']],
@@ -204,12 +207,17 @@ describe('what a shift says of itself (32a-ii)', () => {
 
   it('a correction: by whom, why, and the times before, with their day where it was another', () => {
     const by = { by: 'Arjun Das', at: '2026-12-28T04:00:00.000Z', reason: 'Wrong time' };
-    expect(changeWords(null, '2026-12-22', KOLKATA)).toBeNull();
     expect(changeWords({ ...by, was: null }, '2026-12-22', KOLKATA)).toEqual({ what: 'Added by Arjun Das: “Wrong time”', was: null });
     const was = { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T12:00:00.000Z' };
     expect(changeWords({ ...by, was }, '2026-12-22', KOLKATA).was).toBe('Before: 9:00 AM to 5:30 PM');
     expect(changeWords({ ...by, was }, '2026-12-23', KOLKATA).was).toBe('Before: Tue 22 Dec, 9:00 AM to 5:30 PM');
     expect(removedWords({ ...by, ...was, clockedOutAt: null }, '2026-12-22', KOLKATA)).toEqual({ times: '9:00 AM with no clock-out', what: 'Removed by Arjun Das: “Wrong time”' });
+  });
+
+  it('the corrections shown: all of a few; of more, the first and the last until all are asked for', () => {
+    const list = (n) => Array.from({ length: n }, (_, i) => i);
+    expect([0, 1, 3, 4, 40].map((n) => changesShown(list(n), false))).toEqual([[], [0], [0, 1, 2], [0, 3], [0, 39]]);
+    expect(changesShown(list(40), true)).toHaveLength(40);
   });
 
   it('what is said after a correction is said on the day it is now on, or where it was when that is off the screen', () => {
@@ -262,6 +270,8 @@ describe('the form of one shift (32a-ii)', () => {
     ['nothing changed', draft('09:00', '17:30'), undefined, 'Change the day or a time.'],
     ['no reason', draft('09:00', '18:00', { reason: '' }), undefined, 'Choose a reason.'],
     ['spaces for a reason', draft('09:00', '18:00', { reason: OTHER_REASON, other: '   ' }), undefined, 'Type the reason.'],
+    ['a reason nobody would see', draft('09:00', '18:00', { reason: OTHER_REASON, other: '\u200b\u3164' }), undefined, 'Type the reason.'],
+    ['a reason with hidden characters', draft('09:00', '18:00', { reason: OTHER_REASON, other: 'Left \u202eearly' }), undefined, 'The reason has hidden characters. Type it again instead of copying it.'],
   ])('says what Save waits for: %s', (_, now, begun, says) => {
     expect(saveNeeds(now, draft('09:00', '17:30', { reason: '' }), begun)).toBe(says);
   });

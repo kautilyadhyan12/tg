@@ -304,7 +304,8 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     const opened = await inject("GET", `${base(gym)}/people/${arjun.userId}?from=2026-12-21&to=2026-12-27`, gym.owner.cookies);
     const theirs = staffHoursPersonResponseSchema.parse(JSON.parse(opened.body));
     expect(theirs.toApprove).toMatchObject({ entries: 1, minutes: 507 });
-    expect({ ...theirs, toApprove: null }).toEqual(own);
+    expect([theirs.own, own.own]).toEqual([false, true]);
+    expect({ ...theirs, toApprove: null, own: true }).toEqual(own);
     expect(own.toApprove).toBeNull();
   }, T);
 

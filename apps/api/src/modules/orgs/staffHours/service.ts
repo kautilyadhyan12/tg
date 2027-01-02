@@ -3,7 +3,7 @@
 //
 // Three standings. A clock and "my hours" are the signed-in person's own: no route takes somebody else's id for them.
 // Everybody's hours, one named person's, their approval, correction and file are `hours.manage`'s: the owner and whoever
-// the owner ticks, and an owner alone approves their own hours (`Checker`). Records hours and the week's first day are the
+// the owner ticks; the hours of any of those an owner alone approves (`Checker`). Records hours and the week's first day are the
 // owner's (`staff.manage`). Anybody who is not this gym's staff gets the 404 of a gym that is not there.
 import type { Sql, TransactionSql } from "postgres";
 import {
@@ -20,9 +20,11 @@ import {
   type AddHoursRequest,
   type ApproveHoursRequest,
   type ApproveHoursResponse,
+  type Attention,
   type ChangeHoursRequest,
   type ClockOutRequest,
   type GymClockFormat,
+  type HoursChange,
   type RemoveHoursRequest,
   type StaffClock,
   type StaffHoursPersonResponse,
@@ -74,6 +76,22 @@ export async function requireManager(deps: StaffHoursDeps, userId: string, gymId
   await requireWritablePrivilege(deps, gymId, userId, "staff.manage");
 }
 
+/** Does it once more when Postgres stopped it to end a deadlock: one person's hours written twice at one moment can each wait
+ *  for the other (0311's no-overlap rule). Every write here is safe to do again. */
+async function againIfStopped<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    if (!repo.isDeadlock(err)) throw err;
+    return await work();
+  }
+}
+
+/** Whether only an owner approves this person's hours, and this checker is not one: their own, an owner's, or anybody's who
+ *  looks after the hours too. */
+const ownerApproves = (checker: repo.Checker, person: { userId: string; looksAfterHours: boolean }): boolean =>
+  !checker.owner && (person.userId === checker.userId || person.looksAfterHours);
+
 const sameWall = (a: WallTime, b: WallTime): boolean => a.day === b.day && a.time === b.time;
 
 /** An entry with no clock-out. Somebody no longer on the staff can never clock out, so theirs is missed at once. */
@@ -107,7 +125,8 @@ export async function getClock(deps: StaffHoursDeps, userId: string, gymId: stri
 
 /** Clock in: a second press, or one while an entry is open, answers the clock as it stands and starts nothing. */
 export async function clockIn(deps: StaffHoursDeps, userId: string, gymId: string, key: string): Promise<{ clock: StaffClock; changed: boolean }> {
-  const changed = await repo.clockIn(deps.sql, { gymId, userId, key, now: deps.now() });
+  const now = deps.now();
+  const changed = await againIfStopped(() => repo.clockIn(deps.sql, { gymId, userId, key, now }));
   const clock = await getClock(deps, userId, gymId);
   if (!changed && !clock.recordsHours && clock.open === null) throw refuse(409, "not_recording");
   return { clock, changed };
@@ -131,13 +150,14 @@ export async function clockOut(deps: StaffHoursDeps, userId: string, gymId: stri
       if (at.getTime() > now.getTime()) throw refuse(409, "finish_in_future");
       if (at.getTime() - entry.clockedInAt.getTime() > LONGEST_SHIFT_HOURS * 60 * 60_000) throw refuse(409, "finish_too_late");
     }
-    changed = await repo.clockOut(deps.sql, { gymId, userId, entryId: req.entryId, at, addedLater: typed !== null });
+    changed = await againIfStopped(() => repo.clockOut(deps.sql, { gymId, userId, entryId: req.entryId, at, addedLater: typed !== null }));
   }
-  if (!changed && typed !== null) {
-    // Closed before this press, or by another at the same moment.
-    const finish = entry.finish ?? (await repo.ownEntry(deps.sql, gymId, userId, req.entryId))?.finish ?? null;
-    if (finish !== null && !sameWall(finish, typed.shown)) {
-      throw new OrgsError(409, "already_finished", alreadyFinishedMessage(finish, entry.clockFormat));
+  if (!changed) {
+    // Closed before this press, or closed or removed by another at the same moment.
+    const held = entry.finish === null ? await repo.ownEntry(deps.sql, gymId, userId, req.entryId) : entry;
+    if (held === null) throw refuse(404, "entry_not_found");
+    if (typed !== null && held.finish !== null && !sameWall(held.finish, typed.shown)) {
+      throw new OrgsError(409, "already_finished", alreadyFinishedMessage(held.finish, entry.clockFormat));
     }
   }
   return { clock: await getClock(deps, userId, gymId), changed };
@@ -150,8 +170,7 @@ export async function getHours(deps: StaffHoursDeps, gymId: string, checker: rep
   const { from, to } = periodOf(query, today, weekStart);
   const { people, mark } = await repo.totals(deps.sql, gymId, from, to, checker);
   const days = daysInPeriod(from, to);
-  const ownerApproves = (personId: string): boolean => personId === checker.userId && !checker.owner;
-  const waiting = people.filter((p) => p.waiting.entries > 0 && !ownerApproves(p.userId));
+  const waiting = people.filter((p) => p.waiting.entries > 0 && !ownerApproves(checker, p));
   return {
     from,
     to,
@@ -173,7 +192,8 @@ export async function getHours(deps: StaffHoursDeps, gymId: string, checker: rep
         open: openNow(p.open, now, today, p.onStaff),
         minutes,
         waiting: p.waiting,
-        ownerApproves: ownerApproves(p.userId),
+        own: p.userId === checker.userId,
+        ownerApproves: ownerApproves(checker, p),
       };
     }),
     toApprove:
@@ -207,6 +227,14 @@ export async function getPersonHours(
     repo.entriesOf(deps.sql, gymId, personId, from, to, checker),
     repo.removedOf(deps.sql, gymId, personId, from, to),
   ]);
+  const changes = await repo.changesOf(deps.sql, gymId, personId, [...entries.map((e) => e.id), ...removed.map((r) => r.entryId)]);
+  const changesTo = (entryId: string): HoursChange[] =>
+    (changes.get(entryId) ?? []).map((c) => ({
+      by: c.by,
+      at: c.at.toISOString(),
+      reason: c.reason,
+      was: c.was === null ? null : { clockedInAt: c.was.clockedInAt.toISOString(), clockedOutAt: c.was.clockedOutAt?.toISOString() ?? null },
+    }));
   const byDay = new Map<string, StaffHoursPersonResponse["days"][number]>();
   const dayOf = (day: string): StaffHoursPersonResponse["days"][number] => byDay.get(day) ?? { day, minutes: 0, removed: [], entries: [] };
   for (const r of removed) {
@@ -218,6 +246,7 @@ export async function getPersonHours(
       by: r.by,
       at: r.at.toISOString(),
       reason: r.reason,
+      changes: changesTo(r.entryId),
     });
     byDay.set(r.workDay, day);
   }
@@ -232,15 +261,7 @@ export async function getPersonHours(
       minutes: e.minutes,
       approved: e.approved,
       approvedBy: e.approvedBy,
-      change:
-        e.change === null
-          ? null
-          : {
-              by: e.change.by,
-              at: e.change.at.toISOString(),
-              reason: e.change.reason,
-              was: e.change.was === null ? null : { clockedInAt: e.change.was.clockedInAt.toISOString(), clockedOutAt: e.change.was.clockedOutAt?.toISOString() ?? null },
-            },
+      changes: changesTo(e.id),
     });
     byDay.set(e.workDay, day);
   }
@@ -254,7 +275,8 @@ export async function getPersonHours(
     recordsHours: clock.recordsHours,
     open: openNow(clock.open, now, today, clock.onStaff),
     toApprove: waiting,
-    ownerApproves: checker !== null && !checker.owner && checker.userId === personId,
+    own: checker === null || checker.userId === personId,
+    ownerApproves: checker !== null && ownerApproves(checker, { userId: personId, looksAfterHours: clock.looksAfterHours }),
     days: [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
   };
 }
@@ -264,10 +286,13 @@ export async function approveHours(deps: StaffHoursDeps, gymId: string, checker:
   const personId = req.userId ?? null;
   if (personId !== null) {
     if (personId === checker.userId && !checker.owner) throw refuse(403, "own_hours");
-    if ((await repo.personHere(deps.sql, gymId, personId)) === null) throw refuse(404, "person_not_found");
+    const [name, { looksAfterHours }] = await Promise.all([repo.personHere(deps.sql, gymId, personId), repo.clockOf(deps.sql, gymId, personId)]);
+    if (name === null) throw refuse(404, "person_not_found");
+    if (ownerApproves(checker, { userId: personId, looksAfterHours })) throw refuse(403, "owner_approves");
   }
-  const outcome = await deps.sql.begin(async (tx) => {
-    const approved = await repo.approve(tx, { gymId, key: req.key, mark: req.mark, from: req.from, to: req.to, checker, personId, now: deps.now() });
+  const now = deps.now();
+  const approval = async (tx: TransactionSql) => {
+    const approved = await repo.approve(tx, { gymId, key: req.key, mark: req.mark, from: req.from, to: req.to, checker, personId, now });
     if (approved.kind === "approved") {
       await insertAudit(tx, {
         actorUserId: checker.userId,
@@ -279,18 +304,19 @@ export async function approveHours(deps: StaffHoursDeps, gymId: string, checker:
       });
     }
     return approved;
-  });
+  };
+  const outcome = await againIfStopped(() => deps.sql.begin(approval));
   if (outcome.kind === "nothing") throw refuse(409, "nothing_to_approve");
   if (outcome.kind === "changed") throw refuse(409, "hours_changed");
   return { done: { people: outcome.people, entries: outcome.entries, minutes: outcome.minutes }, changed: outcome.kind === "approved" };
 }
 
 /** Who waits to be approved in the weeks that have ended, for the bell and the menu: null when nobody does. */
-export async function hoursToApprove(deps: StaffHoursDeps, gymId: string, checker: repo.Checker): Promise<{ count: number; noFinish: number; from: string; to: string } | null> {
+export async function hoursToApprove(deps: StaffHoursDeps, gymId: string, checker: repo.Checker): Promise<NonNullable<Attention["staffHours"]> | null> {
   const now = deps.now();
   const { today, weekStart } = await repo.gymClock(deps.sql, gymId, now);
   const waiting = await repo.waitingWeeks(deps.sql, gymId, checker, weekStartOf(today, weekStart), Math.floor(STAFF_HOURS_DAYS_MAX / 7), now);
-  return waiting === null ? null : { count: waiting.people, noFinish: waiting.noFinish, from: waiting.from, to: waiting.to };
+  return waiting === null ? null : { count: waiting.people, toApprove: waiting.toApprove, noFinish: waiting.noFinish, from: waiting.from, to: waiting.to };
 }
 
 interface Corrected {
@@ -324,10 +350,12 @@ async function correct(
 ): Promise<Corrected> {
   const asked: { times: { clockedInAt: Date; clockedOutAt: Date } | null } = { times: null };
   try {
-    return await deps.sql.begin((tx) =>
-      work(tx, (t) => {
-        asked.times = t;
-      }),
+    return await againIfStopped(() =>
+      deps.sql.begin((tx) =>
+        work(tx, (t) => {
+          asked.times = t;
+        }),
+      ),
     );
   } catch (err) {
     if (!repo.isOverlap(err) || asked.times === null) throw err;

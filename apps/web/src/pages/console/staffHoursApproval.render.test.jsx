@@ -38,14 +38,14 @@ const MARK = 'a'.repeat(32);
 const NEXT_MARK = 'b'.repeat(32);
 const UUID = /^[0-9a-f-]{36}$/;
 const wait = (entries, minutes, check = 0) => ({ entries, minutes, check });
-const person = (userId, name, minutes, over = {}) => ({ userId, name, role: 'trainer', roleName: null, coOwner: false, onStaff: true, recordsHours: true, open: null, minutes, waiting: wait(0, 0), ownerApproves: false, ...over });
+const person = (userId, name, minutes, over = {}) => ({ userId, name, role: 'trainer', roleName: null, coOwner: false, onStaff: true, recordsHours: true, open: null, minutes, waiting: wait(0, 0), own: false, ownerApproves: false, ...over });
 const WEEK = { from: '2026-12-21', to: '2026-12-27', today: '2026-12-28', weekStart: 1 };
 const PRIYA_ROW = person('u-priya', 'Priya Sharma', [548, 675, 0, 510, 0, 0, 0], { waiting: wait(2, 1185, 2) });
 const RAVI_ROW = person('u-ravi', 'Ravi Nath', [480, 0, 0, 0, 0, 0, 0], { waiting: wait(1, 480), open: { clockedInAt: '2026-12-25T03:30:00.000Z', workDay: '2026-12-25', missed: true } });
-const ARJUN_ROW = person('u-arjun', 'Arjun Das', [480, 0, 0, 0, 0, 0, 0], { role: 'manager', waiting: wait(1, 480), ownerApproves: true });
+const ARJUN_ROW = person('u-arjun', 'Arjun Das', [480, 0, 0, 0, 0, 0, 0], { role: 'manager', waiting: wait(1, 480), own: true, ownerApproves: true });
 const PAGE = { ...WEEK, toApprove: { mark: MARK, people: 2, entries: 3, minutes: 1665 }, people: [PRIYA_ROW, RAVI_ROW] };
 const MANAGERS_PAGE = { ...PAGE, people: [ARJUN_ROW, PRIYA_ROW, RAVI_ROW] };
-const entry = (id, day, from, to, minutes, over = {}) => ({ id, clockedInAt: `${day}T${from}:00.000Z`, clockedOutAt: to === null ? null : `${day}T${to}:00.000Z`, addedLater: false, minutes, approved: false, change: null, ...over });
+const entry = (id, day, from, to, minutes, over = {}) => ({ id, clockedInAt: `${day}T${from}:00.000Z`, clockedOutAt: to === null ? null : `${day}T${to}:00.000Z`, addedLater: false, minutes, approved: false, changes: [], ...over });
 const day = (d, entries, removed = []) => ({ day: d, minutes: entries.reduce((n, e) => n + e.minutes, 0), entries, removed });
 const PRIYA = {
   ...WEEK,
@@ -54,13 +54,14 @@ const PRIYA = {
   recordsHours: true,
   open: null,
   toApprove: { mark: MARK, entries: 2, minutes: 1185 },
+  own: false,
   ownerApproves: false,
   days: [
     day('2026-12-21', [entry('e1', '2026-12-21', '03:32', '12:40', 548, { approved: true })]),
     day('2026-12-22', [entry('e2', '2026-12-22', '03:30', '14:45', 675)]),
     day('2026-12-24', [
       entry('e3', '2026-12-24', '03:30', '12:00', 510, {
-        change: { by: 'Arjun Das', at: '2026-12-28T04:00:00.000Z', reason: 'Forgot to clock out', was: { clockedInAt: '2026-12-24T03:30:00.000Z', clockedOutAt: null } },
+        changes: [{ by: 'Arjun Das', at: '2026-12-28T04:00:00.000Z', reason: 'Forgot to clock out', was: { clockedInAt: '2026-12-24T03:30:00.000Z', clockedOutAt: null } }],
       }),
     ]),
   ],
@@ -197,9 +198,35 @@ describe("everybody's hours", () => {
     // The week's first day is the owner's alone.
     expect(screen.queryByLabelText('Week starts on')).toBeNull();
     cleanup();
-    const panel = await openPerson({ ...PRIYA, userId: 'u-arjun', name: 'Arjun Das', toApprove: null, ownerApproves: true }, org(MANAGER));
+    const panel = await openPerson({ ...PRIYA, userId: 'u-arjun', name: 'Arjun Das', toApprove: null, own: true, ownerApproves: true }, org(MANAGER));
     expect(panel.getByTestId('hours-approve-person').textContent).toBe('An owner approves your own hours.');
     expect(panel.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  it('the hours of a colleague with the same permission are left for an owner, by name, and have no Approve', async () => {
+    const colleague = person('u-uma', 'Uma Rao', [480, 0, 0, 0, 0, 0, 0], { waiting: wait(1, 480), ownerApproves: true });
+    svc.all.mockResolvedValue({ ...PAGE, people: [PRIYA_ROW, colleague] });
+    openPage(org(MANAGER));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve hours' }));
+    const box = within(screen.getByRole('dialog'));
+    expect(box.getByTestId('hours-approve-in').textContent).not.toContain('Uma');
+    expect(box.getByTestId('hours-approve-out').textContent).toBe('Uma RaoAn owner approves their hours');
+    cleanup();
+    const panel = await openPerson({ ...PRIYA, userId: 'u-uma', name: 'Uma Rao', toApprove: null, ownerApproves: true }, org(MANAGER));
+    expect(panel.getByTestId('hours-approve-person').textContent).toBe("An owner approves Uma Rao's hours.");
+    expect(panel.queryByRole('button', { name: 'Approve' })).toBeNull();
+    cleanup();
+    // Once the rest are approved, the page never says that everything is.
+    for (const [people, says] of [
+      [[colleague], 'The rest are for an owner to approveUma Rao: An owner approves their hours.'],
+      [[ARJUN_ROW], 'Your own hours are not approved yetAn owner approves your own hours.'],
+      [[{ ...PRIYA_ROW, waiting: wait(0, 0) }], 'All finished shifts approved'],
+    ]) {
+      svc.all.mockResolvedValue({ ...PAGE, toApprove: null, people });
+      openPage(org(MANAGER));
+      expect((await screen.findByTestId('hours-approve')).textContent).toBe(says);
+      cleanup();
+    }
   });
 
   it('each row says whether it is approved and what to look at first', async () => {
@@ -247,6 +274,49 @@ describe("one person's hours", () => {
       '9:00 AM to 8:15 PMChangeLong shiftNot approved yet',
       '9:00 AM to 5:30 PMChangeNot approved yetChanged by Arjun Das: “Forgot to clock out”Before: 9:00 AM with no clock-out',
     ]);
+  });
+
+  it('a shift changed more than once shows every change, the times that were clocked first', async () => {
+    const was = (to) => ({ clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: `2026-12-22T${to}:00.000Z` });
+    const change = (reason, to) => ({ by: 'Arjun Das', at: '2026-12-28T04:00:00.000Z', reason, was: was(to) });
+    const both = [change('Left early', '11:30'), change('Wrong time', '06:30')];
+    const five = [...both, change('Third', '06:31'), change('Fourth', '06:32'), change('Fifth', '06:33')];
+    const gone = { id: 'c9', ...was('06:31'), by: 'Arjun Das', at: '2026-12-28T04:02:00.000Z', reason: "Didn't work this shift", changes: both };
+    const panel = await openPerson({ ...PRIYA, days: [day('2026-12-22', [entry('e2', '2026-12-22', '03:30', '06:31', 181, { changes: both })], [gone]), day('2026-12-23', [entry('e7', '2026-12-23', '03:30', '06:31', 181, { changes: five })])] });
+    const lines = (at) => within(at).getAllByTestId('hours-change').map((e) => e.textContent);
+    const TWO = ['Changed by Arjun Das: “Left early”Before: 9:00 AM to 5:00 PM', 'Changed by Arjun Das: “Wrong time”Before: 9:00 AM to 12:00 PM'];
+    expect(lines(panel.getAllByTestId('hours-entry')[0])).toEqual(TWO);
+    expect(lines(panel.getByTestId('hours-removed'))).toEqual(TWO);
+    expect(panel.getByTestId('hours-removed').textContent).toMatch(/Removed by Arjun Das: “Didn't work this shift”$/);
+    const long = panel.getAllByTestId('hours-entry')[1];
+    expect(lines(long).map((l) => /“(.+)”/.exec(l)[1])).toEqual(['Left early', 'Fifth']);
+    fireEvent.click(within(long).getByRole('button', { name: 'View all 5 changes' }));
+    expect(lines(long).map((l) => /“(.+)”/.exec(l)[1])).toEqual(['Left early', 'Wrong time', 'Third', 'Fourth', 'Fifth']);
+    fireEvent.click(within(long).getByRole('button', { name: 'View fewer' }));
+    expect(lines(long)).toHaveLength(2);
+  });
+
+  it('an answer that says these hours are gone, or no longer theirs to see, takes the old ones off the screen; a lost connection does not', async () => {
+    const panel = await openPerson(PRIYA);
+    // A minute apart: two returns within half a second are read once.
+    const again = () =>
+      act(async () => {
+        vi.setSystemTime(Date.now() + 60_000);
+        window.dispatchEvent(new Event('focus'));
+      });
+    svc.person.mockRejectedValue(new Error('network'));
+    const reads = svc.person.mock.calls.length;
+    await again();
+    expect(svc.person.mock.calls.length).toBeGreaterThan(reads);
+    expect(panel.getAllByTestId('hours-day').length).toBe(3);
+    svc.person.mockRejectedValue(refusal(404, 'person_not_found', 'No hours are kept for that person.'));
+    await again();
+    expect(await panel.findByText('No hours are kept for that person.')).toBeTruthy();
+    expect([panel.queryAllByTestId('hours-day').length, panel.queryByRole('button', { name: 'Approve' })]).toEqual([0, null]);
+    svc.all.mockRejectedValue(refusal(403, 'forbidden', "Your role doesn't allow that."));
+    await again();
+    expect(await screen.findByText("Your role doesn't allow that.")).toBeTruthy();
+    expect(screen.queryByTestId('hours-row-u-priya')).toBeNull();
   });
 
   it('approves that person alone, with what was on the screen', async () => {
@@ -388,7 +458,7 @@ describe("one person's hours", () => {
     const ask = within(panel.getByRole('form', { name: 'Remove this shift' }));
     expect(panel.getByRole('button', { name: 'Remove shift' }).disabled).toBe(true);
     pickLine('Reason', 'Clocked in by mistake', ask);
-    const gone = { id: 'c1', clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T14:45:00.000Z', by: 'Kd Owner', at: '2026-12-28T04:00:00.000Z', reason: 'Clocked in by mistake' };
+    const gone = { id: 'c1', clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T14:45:00.000Z', by: 'Kd Owner', at: '2026-12-28T04:00:00.000Z', reason: 'Clocked in by mistake', changes: [] };
     svc.person.mockResolvedValue({ ...PRIYA, days: [PRIYA.days[0], day('2026-12-22', [], [gone]), PRIYA.days[2]] });
     fireEvent.click(panel.getByRole('button', { name: 'Remove shift' }));
     await waitFor(() => onceWith(svc.removeHours, 'g1', 'u-priya', 'e2', { key: expect.stringMatching(UUID), seen: { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T14:45:00.000Z' }, reason: 'Clocked in by mistake' }));

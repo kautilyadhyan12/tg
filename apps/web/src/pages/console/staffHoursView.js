@@ -1,4 +1,4 @@
-import { HOURS_PERIODS, STAFF_HOURS_DAYS_MAX, STAFF_HOURS_FIRST_DAY, daysInPeriod, hoursWords, isLongShift, openClockState, orgWords, weeksOfPeriod } from '@app/shared';
+import { HOURS_PERIODS, STAFF_HOURS_DAYS_MAX, STAFF_HOURS_FIRST_DAY, daysInPeriod, hoursWords, isLongShift, openClockState, orgWords, reasonFault, weeksOfPeriod } from '@app/shared';
 import { visitTimeLabel } from '../../components/gym/attendanceView';
 import { MONTH_SHORT, WEEKDAYS, addDays, gymToday, isoWeekdayOfDay } from './hoursView';
 import { staffRoleText, viewerPrivileges } from './consoleView';
@@ -135,17 +135,24 @@ export function approvalOf(person) {
 }
 
 /** Who an approval of everybody takes, and who it leaves out and why: a shift of theirs on these days with no clock-out,
- *  or a manager's own hours. Somebody can be in both: their finished shifts, and one that is not. */
+ *  or hours only an owner approves. Somebody can be in both: their finished shifts, and one that is not. */
 export function approveLists(page) {
   const inIt = page.people.filter((p) => p.waiting.entries > 0 && !p.ownerApproves);
   const notIn = [];
   for (const p of page.people) {
-    if (p.ownerApproves && p.waiting.entries > 0) notIn.push({ userId: p.userId, name: p.name, own: true, why: 'An owner approves your own hours' });
+    if (p.ownerApproves && p.waiting.entries > 0) notIn.push({ userId: p.userId, name: p.name, own: p.own, why: p.own ? 'An owner approves your own hours' : 'An owner approves their hours' });
     if (p.open !== null && p.open.workDay >= page.from && p.open.workDay <= page.to) {
       notIn.push({ userId: p.userId, name: p.name, why: p.open.missed ? `No clock-out on ${dayWords(p.open.workDay)}` : `Still clocked in on ${dayWords(p.open.workDay)}` });
     }
   }
   return { inIt, notIn };
+}
+
+/** What the page says once nothing waits that this person may approve: whether that is all of it, or an owner has some left. */
+export function leftTitle(page) {
+  const owners = page.people.filter((p) => p.ownerApproves && p.waiting.entries > 0);
+  if (owners.length === 0) return { done: true, text: 'All finished shifts approved' };
+  return { done: false, text: owners.every((p) => p.own) ? 'Your own hours are not approved yet' : 'The rest are for an owner to approve' };
 }
 
 /** Who is left once nothing waits that this person may approve, in one line; null with nobody. */
@@ -179,9 +186,13 @@ function timesOn(times, day, shape) {
   return `${from === day ? '' : `${dayWords(from)}, `}${said}${times.clockedOutAt === null ? ' with no clock-out' : ''}`;
 }
 
-/** Who corrected a shift and why, and what it was before; null for one nobody did. */
+export const CHANGES_FIRST = 3;
+/** A shift's corrections, oldest first. Of more than three, the first, which has the times that were clocked, and the last,
+ *  until all are asked for. */
+export const changesShown = (changes, all) => (all || changes.length <= CHANGES_FIRST ? changes : [changes[0], changes[changes.length - 1]]);
+
+/** Who corrected a shift and why, and what it was before. */
 export function changeWords(change, day, shape) {
-  if (change === null) return null;
   if (change.was === null) return { what: `Added by ${change.by}: “${change.reason}”`, was: null };
   return { what: `Changed by ${change.by}: “${change.reason}”`, was: `Before: ${timesOn(change.was, day, shape)}` };
 }
@@ -237,7 +248,9 @@ export function finishOf(draft) {
 /** What a reason still waits for, in words; null once there is one. */
 export function reasonNeeds(draft) {
   if (draft.reason === '') return 'Choose a reason.';
-  return draft.reason === OTHER_REASON && draft.other.trim() === '' ? 'Type the reason.' : null;
+  const fault = draft.reason === OTHER_REASON ? reasonFault(draft.other) : null;
+  if (fault === null) return null;
+  return fault === 'empty' ? 'Type the reason.' : 'The reason has hidden characters. Type it again instead of copying it.';
 }
 
 const HALF_PICKED = { hour: 'Pick the hour for', minute: 'Pick the minutes for', meridiem: 'Pick AM or PM for' };

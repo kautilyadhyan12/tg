@@ -91,10 +91,11 @@ const ARJUN = {
   recordsHours: true,
   open: null,
   toApprove: null,
+  own: true,
   ownerApproves: false,
   days: [
-    { day: '2026-12-21', minutes: 480, removed: [], entries: [{ id: 'e1', clockedInAt: '2026-12-21T03:30:00.000Z', clockedOutAt: '2026-12-21T11:30:00.000Z', addedLater: false, minutes: 480, approved: true, change: null }] },
-    { day: '2026-12-23', minutes: 507, removed: [], entries: [{ id: 'e2', clockedInAt: '2026-12-23T03:32:00.000Z', clockedOutAt: '2026-12-23T11:59:00.000Z', addedLater: true, minutes: 507, approved: false, change: null }] },
+    { day: '2026-12-21', minutes: 480, removed: [], entries: [{ id: 'e1', clockedInAt: '2026-12-21T03:30:00.000Z', clockedOutAt: '2026-12-21T11:30:00.000Z', addedLater: false, minutes: 480, approved: true, changes: [] }] },
+    { day: '2026-12-23', minutes: 507, removed: [], entries: [{ id: 'e2', clockedInAt: '2026-12-23T03:32:00.000Z', clockedOutAt: '2026-12-23T11:59:00.000Z', addedLater: true, minutes: 507, approved: false, changes: [] }] },
   ],
 };
 const refusal = (status, error, message) => Object.assign(new Error('refused'), { response: { status, data: { error, message } } });
@@ -155,7 +156,7 @@ describe('Hours and pay', () => {
   });
 
   it('two weeks each say their own total, and a day with no finish says no hours', async () => {
-    const missed = { id: 'e8', clockedInAt: '2026-12-15T03:32:00.000Z', clockedOutAt: null, minutes: 0, addedLater: false, approved: false, change: null };
+    const missed = { id: 'e8', clockedInAt: '2026-12-15T03:32:00.000Z', clockedOutAt: null, minutes: 0, addedLater: false, approved: false, changes: [] };
     svc.mine.mockResolvedValue({
       ...ARJUN,
       from: '2026-12-14',

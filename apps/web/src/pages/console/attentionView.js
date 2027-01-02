@@ -143,13 +143,14 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
   }
   // Weeks that have ended with hours nobody has approved (32a-ii): opens Hours and pay on those weeks.
   if ((a.staffHours?.count ?? 0) > 0) {
-    const { count, noFinish, from, to } = a.staffHours;
+    const { count, toApprove, noFinish, from, to } = a.staffHours;
+    const missing = `${plural(noFinish, 'person has', 'people have')} a shift with no clock-out`;
     lines.push({
       key: 'staff-hours',
       count,
       tone: 'warn',
-      title: `${peopleHours(count)} to approve`,
-      note: `${spanWords(from, to)}${noFinish > 0 ? `. ${plural(noFinish, 'person has', 'people have')} a shift with no clock-out` : ''}`,
+      title: toApprove > 0 ? `${peopleHours(toApprove)} to approve` : missing,
+      note: `${spanWords(from, to)}${toApprove > 0 && noFinish > 0 ? `. ${missing}` : ''}`,
       money: null,
       button: 'View',
       to: `${base}/hours?when=dates&from=${from}&to=${to}`,

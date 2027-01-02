@@ -41,9 +41,9 @@ export const attentionSchema = z
     reported: z.object({ posts: countSchema, comments: countSchema, pictures: countSchema }).strict().nullable(),
     /** Updates: photos the check refused whose person has asked the staff (44e). */
     askedPhotos: z.object({ count: countSchema }).strict().nullable().default(null),
-    /** Hours and pay (32a-ii): people whose hours in a week that has ended are not approved yet, and how many of them
-     *  have a shift with no clock-out. `from` and `to`: those weeks, for the page to open on. */
-    staffHours: z.object({ count: countSchema, noFinish: countSchema, from: z.iso.date(), to: z.iso.date() }).strict().nullable().default(null),
+    /** Hours and pay (32a-ii): people whose hours in a week that has ended are not approved yet, how many of them have a
+     *  finished shift to approve, and how many a shift with no clock-out. `from` and `to`: those weeks, for the page to open on. */
+    staffHours: z.object({ count: countSchema, toApprove: countSchema, noFinish: countSchema, from: z.iso.date(), to: z.iso.date() }).strict().nullable().default(null),
   })
   .strict();
 export type Attention = z.infer<typeof attentionSchema>;

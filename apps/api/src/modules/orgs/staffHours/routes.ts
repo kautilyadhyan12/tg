@@ -8,7 +8,7 @@
 //   GET  /v1/orgs/:gymId/staff-hours?PERIOD              everybody's (`hours.manage`)
 //   GET  /v1/orgs/:gymId/staff-hours/people/:userId?PERIOD    one person's (`hours.manage`)
 //        PERIOD: period=this-week (or last-week, this-month, last-month), or from&to
-//   POST /v1/orgs/:gymId/staff-hours/approve {key, mark, from, to, userId?}       (`hours.manage`; an owner alone for their own)
+//   POST /v1/orgs/:gymId/staff-hours/approve {key, mark, from, to, userId?}       (`hours.manage`; an owner alone for anybody who holds it)
 //   POST /v1/orgs/:gymId/staff-hours/people/:userId/entries {key, start, finish, reason}                         (`hours.manage`)
 //   PUT  /v1/orgs/:gymId/staff-hours/people/:userId/entries/:entryId {key, seen, start, finish, reason}          (`hours.manage`)
 //   POST /v1/orgs/:gymId/staff-hours/people/:userId/entries/:entryId/remove {key, seen, reason}                  (`hours.manage`)

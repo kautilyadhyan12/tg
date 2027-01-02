@@ -12,7 +12,7 @@ import { intoView } from '../../components/console/intoView';
 import { addDays, gymToday } from './hoursView';
 import { newRequestKey } from './heldMembershipsView';
 import { saveFile } from './saveFile';
-import { OTHER_REASON, approveLists, approvedWords, dayWords, finishOf, leftWords, namesShown, peopleHours, reasonNeeds, reasonsFor, saveNeeds, shiftsWords, spanWords, timesDraft, toCheckWords } from './staffHoursView';
+import { OTHER_REASON, approveLists, approvedWords, dayWords, finishOf, leftTitle, leftWords, namesShown, peopleHours, reasonNeeds, reasonsFor, saveNeeds, shiftsWords, spanWords, timesDraft, toCheckWords } from './staffHoursView';
 
 // WHAT WHOEVER LOOKS AFTER THE HOURS DOES ON HOURS AND PAY (ROADMAP 32a-ii; spec Part 3 §19): approves what is on the
 // screen, puts a shift right in the place it is shown, and exports the days. The server decides who may.
@@ -109,11 +109,11 @@ export function ApproveEverybody({ gymId, page, readOnly, onChanged }) {
     const left = leftWords(approveLists(page).notIn);
     const finished = page.people.some((p) => p.minutes.some((m) => m > 0));
     if (!finished) return null;
-    const own = page.people.some((p) => p.ownerApproves && p.waiting.entries > 0);
+    const title = leftTitle(page);
     return (
-      <div className={`c-strip c-hours-strip ${own ? 'c-strip-plain' : 'c-strip-good'}`} data-testid="hours-approve">
+      <div className={`c-strip c-hours-strip ${title.done ? 'c-strip-good' : 'c-strip-plain'}`} data-testid="hours-approve">
         <span className="c-strip-words" role="status">
-          <span className="c-s15 c-w6 c-strip-title">{said ?? (own ? 'Your own hours are not approved yet' : 'All finished shifts approved')}</span>
+          <span className="c-s15 c-w6 c-strip-title">{said ?? title.text}</span>
           {left !== null ? <span className="c-s14 c-strip-detail">{left}</span> : null}
         </span>
       </div>
@@ -211,17 +211,17 @@ export function ApprovePerson({ gymId, person, readOnly, onChanged }) {
     }
   };
   const finished = person.days.flatMap((d) => d.entries).filter((e) => e.clockedOutAt !== null);
-  const mine = person.ownerApproves && finished.some((e) => !e.approved);
-  if (waiting === null && said === null && !mine) return null;
+  const owners = person.ownerApproves && finished.some((e) => !e.approved);
+  if (waiting === null && said === null && !owners) return null;
   return (
-    <div className={`c-strip ${waiting !== null ? 'c-strip-warn' : mine ? 'c-strip-plain' : 'c-strip-good'}`} data-testid="hours-approve-person">
+    <div className={`c-strip ${waiting !== null ? 'c-strip-warn' : owners ? 'c-strip-plain' : 'c-strip-good'}`} data-testid="hours-approve-person">
       <span className="c-strip-words">
         {said !== null ? (
           <span className={`c-s15 ${waiting === null ? 'c-w6 c-strip-title' : 'c-strip-detail'}`} role="status">
             {said}
           </span>
         ) : null}
-        {mine ? <span className="c-s15 c-strip-title">An owner approves your own hours.</span> : null}
+        {owners ? <span className="c-s15 c-strip-title">{person.own ? 'An owner approves your own hours.' : `An owner approves ${person.name}'s hours.`}</span> : null}
         {waiting !== null ? (
           <>
             <span className="c-s15 c-w6 c-strip-title">{shiftsWords(waiting.entries)} to approve</span>

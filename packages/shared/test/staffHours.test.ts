@@ -128,7 +128,10 @@ describe("approving and correcting (32a-ii)", () => {
   });
 
   it("no correction without a reason a person can read", () => {
-    const reasons: [string, boolean][] = [["Forgot to clock out", true], ["", false], ["   ", false], ["\n\t", false], ["x".repeat(HOURS_REASON_MAX), true], ["x".repeat(HOURS_REASON_MAX + 1), false]];
+    const reasons: [string, boolean][] = [["Forgot to clock out", true], ["", false], ["   ", false], ["\n\t", false], ["x".repeat(HOURS_REASON_MAX), true], ["x".repeat(HOURS_REASON_MAX + 1), false],
+      // Nothing would show: zero-width spaces, a Hangul filler, a Braille blank. Hidden beside real words: a right-to-left mark, a bell, a zero character.
+      ["\u200b\u200b", false], ["\u3164", false], ["\u2800", false], ["Left \u202eearly", false], ["Left\u0007 early", false], ["Left\u0000", false],
+      ["घड़ी बंद करना भूल गए", true], ["Ill 🤒", true]];
     for (const [reason, ok] of reasons) {
       expect(addHoursRequestSchema.safeParse({ key, start, finish, reason }).success, JSON.stringify(reason)).toBe(ok);
       expect(changeHoursRequestSchema.safeParse({ key, seen, start, finish, reason }).success, JSON.stringify(reason)).toBe(ok);

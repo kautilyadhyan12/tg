@@ -31,16 +31,25 @@ export async function gymClock(sql: SqlOrTx, gymId: string, now: Date): Promise<
   return { today: row.today, weekStart: row.week_start };
 }
 
-/** Whether they are on this gym's staff and record hours here, and their entry with no clock-out. */
-export async function clockOf(sql: SqlOrTx, gymId: string, userId: string): Promise<{ onStaff: boolean; recordsHours: boolean; open: OpenEntry | null }> {
-  const [staff] = await sql<{ records_hours: boolean }[]>`
-    SELECT records_hours FROM gym_staff WHERE gym_id = ${gymId} AND user_id = ${userId}`;
+/** Whoever looks after everybody's hours: the owners, and whoever one gave `hours.manage`. No role but the owner's has it by
+ *  default, so a NULL set is without it. */
+const looksAfterHours = (sql: SqlOrTx) => sql`(s.role = 'owner' OR COALESCE(s.privileges @> ARRAY['hours.manage']::text[], false))`;
+
+/** Whether they are on this gym's staff, record hours here and look after everybody's, and their entry with no clock-out. */
+export async function clockOf(
+  sql: SqlOrTx,
+  gymId: string,
+  userId: string,
+): Promise<{ onStaff: boolean; recordsHours: boolean; looksAfterHours: boolean; open: OpenEntry | null }> {
+  const [staff] = await sql<{ records_hours: boolean; looks_after: boolean }[]>`
+    SELECT s.records_hours, ${looksAfterHours(sql)} AS looks_after FROM gym_staff s WHERE s.gym_id = ${gymId} AND s.user_id = ${userId}`;
   const [open] = await sql<{ id: string; clocked_in_at: Date; work_day: string }[]>`
     SELECT id, clocked_in_at, work_day::text AS work_day FROM gym_staff_hours
     WHERE gym_id = ${gymId} AND user_id = ${userId} AND clocked_out_at IS NULL`;
   return {
     onStaff: staff !== undefined,
     recordsHours: staff?.records_hours === true,
+    looksAfterHours: staff?.looks_after === true,
     open: open === undefined ? null : { id: open.id, clockedInAt: open.clocked_in_at, workDay: open.work_day },
   };
 }
@@ -110,16 +119,23 @@ export async function clockOut(sql: Sql, input: { gymId: string; userId: string;
   return rows.length > 0;
 }
 
-/** Whoever reads or approves, and whether they are an owner here: nobody else approves their own hours. */
+/** Whoever reads or approves, and whether they are an owner here. Nobody else approves their own hours, nor those of an
+ *  owner or of anybody who looks after the hours as they do (`rulings/2027-01-02-32a-ii.md`). */
 export interface Checker {
   userId: string;
   owner: boolean;
 }
 
-/** The shifts still to approve in the period: closed, not approved, and never this checker's own unless they are an owner. */
+/** Leaves out the people whose hours only an owner approves, for a checker who is not one. */
+const notAnOwners = (sql: SqlOrTx, gymId: string, checker: Checker) =>
+  checker.owner
+    ? sql``
+    : sql`AND h.user_id <> ${checker.userId} AND h.user_id <> ALL (ARRAY(SELECT s.user_id FROM gym_staff s WHERE s.gym_id = ${gymId} AND ${looksAfterHours(sql)}))`;
+
+/** The shifts this checker may approve in the period: closed, not approved, and not for an owner alone. */
 const waitingWhere = (sql: SqlOrTx, gymId: string, from: string, to: string, checker: Checker, personId: string | null) => sql`
   h.gym_id = ${gymId} AND h.work_day BETWEEN ${from}::date AND ${to}::date AND h.clocked_out_at IS NOT NULL AND h.approval_id IS NULL
-  ${checker.owner ? sql`` : sql`AND h.user_id <> ${checker.userId}`}
+  ${notAnOwners(sql, gymId, checker)}
   ${personId === null ? sql`` : sql`AND h.user_id = ${personId}`}`;
 
 /** One word for exactly these shifts at exactly these times: what was on the screen, held against what is there when
@@ -139,6 +155,7 @@ export interface PersonTotals {
   coOwner: boolean;
   onStaff: boolean;
   recordsHours: boolean;
+  looksAfterHours: boolean;
   open: OpenEntry | null;
   /** The days worked, counted from the period's first (0), and each one's minutes, side by side. */
   offsets: number[];
@@ -147,9 +164,9 @@ export interface PersonTotals {
   waiting: { entries: number; minutes: number; check: number };
 }
 
-/** Everybody who records hours here, or worked in the period, or has an entry open: one row a person, the adding up
- *  done by the database. Staff first, by name, then people no longer on the staff. `mark`: what this checker may approve
- *  of it, read in the same statement; null when nothing waits. */
+/** Everybody who records hours here, or worked in the period, had hours removed from it, or has an entry open: one
+ *  row a person, the adding up done by the database. Staff first, by name, then people no longer on the staff. `mark`:
+ *  what this checker may approve of it, read in the same statement; null when nothing waits. */
 export async function totals(sql: Sql, gymId: string, from: string, to: string, checker: Checker): Promise<{ people: PersonTotals[]; mark: string | null }> {
   const rows = await sql<
     {
@@ -160,6 +177,7 @@ export async function totals(sql: Sql, gymId: string, from: string, to: string, 
       co_owner: boolean;
       on_staff: boolean;
       records_hours: boolean;
+      looks_after: boolean;
       open_id: string | null;
       open_at: Date | null;
       open_day: string | null;
@@ -188,13 +206,14 @@ export async function totals(sql: Sql, gymId: string, from: string, to: string, 
     ), open AS (
       SELECT id, user_id, clocked_in_at, work_day FROM gym_staff_hours WHERE gym_id = ${gymId} AND clocked_out_at IS NULL
     ), staff AS (
-      SELECT s.user_id, s.role, s.role_name, s.records_hours, (s.role = 'owner' AND g.owner_user_id <> s.user_id) AS co_owner
+      SELECT s.user_id, s.role, s.role_name, s.records_hours, ${looksAfterHours(sql)} AS looks_after, (s.role = 'owner' AND g.owner_user_id <> s.user_id) AS co_owner
       FROM gym_staff s JOIN gyms g ON g.id = s.gym_id WHERE s.gym_id = ${gymId}
     ), listed AS (
       SELECT user_id FROM staff WHERE records_hours UNION SELECT user_id FROM worked UNION SELECT user_id FROM open
+      UNION SELECT user_id FROM gym_staff_hours_changes WHERE gym_id = ${gymId} AND kind = 'removed' AND work_day BETWEEN ${from}::date AND ${to}::date
     )
     SELECT u.id AS user_id, u.display_name, s.role, s.role_name, COALESCE(s.co_owner, false) AS co_owner,
-           s.user_id IS NOT NULL AS on_staff, COALESCE(s.records_hours, false) AS records_hours,
+           s.user_id IS NOT NULL AS on_staff, COALESCE(s.records_hours, false) AS records_hours, COALESCE(s.looks_after, false) AS looks_after,
            o.id AS open_id, o.clocked_in_at AS open_at, o.work_day::text AS open_day, w.offsets, w.minutes,
            a.entries AS waiting_entries, a.minutes AS waiting_minutes, a.check_first AS waiting_check, (SELECT mark FROM marked) AS mark
     FROM listed l
@@ -212,6 +231,7 @@ export async function totals(sql: Sql, gymId: string, from: string, to: string, 
     coOwner: r.co_owner,
     onStaff: r.on_staff,
     recordsHours: r.records_hours,
+    looksAfterHours: r.looks_after,
     open: r.open_id === null || r.open_at === null || r.open_day === null ? null : { id: r.open_id, clockedInAt: r.open_at, workDay: r.open_day },
     offsets: r.offsets ?? [],
     minutes: r.minutes ?? [],
@@ -237,10 +257,9 @@ export interface EntryRow {
   minutes: number;
   approved: boolean;
   approvedBy: string | null;
-  change: EntryChange | null;
 }
 
-/** One person's entries in the period, oldest first, each with its last correction. `waiting`: what this checker may
+/** One person's entries in the period, oldest first. `waiting`: what this checker may
  *  approve of them, read in the same statement; null when nothing waits, or nobody is approving (`checker` null). */
 export async function entriesOf(
   sql: Sql,
@@ -260,11 +279,6 @@ export async function entriesOf(
       minutes: number | null;
       approved: boolean;
       approved_by: string | null;
-      changed_by: string | null;
-      changed_at: Date | null;
-      reason: string | null;
-      was_in: Date | null;
-      was_out: Date | null;
       mark: string | null;
       waiting_entries: number;
       waiting_minutes: number | null;
@@ -275,18 +289,12 @@ export async function entriesOf(
       FROM gym_staff_hours h WHERE ${checker === null ? sql`false` : waitingWhere(sql, gymId, from, to, checker, userId)}
     )
     SELECT h.id, h.work_day::text AS work_day, h.clocked_in_at, h.clocked_out_at, h.added_later, ${minutesOf(sql)} AS minutes,
-           h.approval_id IS NOT NULL AS approved, p.display_name AS approved_by, c.display_name AS changed_by, c.created_at AS changed_at, c.reason, c.was_in, c.was_out,
+           h.approval_id IS NOT NULL AS approved, p.display_name AS approved_by,
            w.mark, w.entries AS waiting_entries, w.minutes AS waiting_minutes
     FROM gym_staff_hours h
     CROSS JOIN waits w
     LEFT JOIN gym_staff_hours_approvals a ON a.id = h.approval_id AND a.gym_id = h.gym_id
     LEFT JOIN users p ON p.id = a.approved_by
-    LEFT JOIN LATERAL (
-      SELECT x.created_at, x.reason, x.was_in, x.was_out, u.display_name
-      FROM gym_staff_hours_changes x JOIN users u ON u.id = x.changed_by
-      WHERE x.entry_id = h.id AND x.gym_id = h.gym_id
-      ORDER BY x.created_at DESC, x.id DESC LIMIT 1
-    ) c ON true
     WHERE h.gym_id = ${gymId} AND h.user_id = ${userId} AND h.work_day BETWEEN ${from}::date AND ${to}::date
     ORDER BY h.clocked_in_at, h.id`;
   const first = rows[0];
@@ -300,17 +308,31 @@ export async function entriesOf(
       minutes: r.minutes ?? 0,
       approved: r.approved,
       approvedBy: r.approved_by,
-      change:
-        r.changed_by === null || r.changed_at === null || r.reason === null
-          ? null
-          : { by: r.changed_by, at: r.changed_at, reason: r.reason, was: r.was_in === null ? null : { clockedInAt: r.was_in, clockedOutAt: r.was_out } },
     })),
     waiting: first?.mark === undefined || first.mark === null ? null : { mark: first.mark, entries: first.waiting_entries, minutes: first.waiting_minutes ?? 0 },
   };
 }
 
+/** Every correction of these shifts of theirs but a removal, by shift, oldest first. */
+export async function changesOf(sql: Sql, gymId: string, userId: string, entryIds: readonly string[]): Promise<Map<string, EntryChange[]>> {
+  const byEntry = new Map<string, EntryChange[]>();
+  if (entryIds.length === 0) return byEntry;
+  const rows = await sql<{ entry_id: string; display_name: string; created_at: Date; reason: string; was_in: Date | null; was_out: Date | null }[]>`
+    SELECT c.entry_id, u.display_name, c.created_at, c.reason, c.was_in, c.was_out
+    FROM gym_staff_hours_changes c JOIN users u ON u.id = c.changed_by
+    WHERE c.gym_id = ${gymId} AND c.user_id = ${userId} AND c.entry_id = ANY(${[...entryIds]}::uuid[]) AND c.kind <> 'removed'
+    ORDER BY c.created_at, c.id`;
+  for (const r of rows) {
+    const change = { by: r.display_name, at: r.created_at, reason: r.reason, was: r.was_in === null ? null : { clockedInAt: r.was_in, clockedOutAt: r.was_out } };
+    byEntry.set(r.entry_id, [...(byEntry.get(r.entry_id) ?? []), change]);
+  }
+  return byEntry;
+}
+
 export interface RemovedRow {
   id: string;
+  /** The shift that was there, by which its earlier corrections are found. */
+  entryId: string;
   workDay: string;
   clockedInAt: Date;
   clockedOutAt: Date | null;
@@ -321,21 +343,22 @@ export interface RemovedRow {
 
 /** The hours removed from one person's days in the period, oldest first. */
 export async function removedOf(sql: Sql, gymId: string, userId: string, from: string, to: string): Promise<RemovedRow[]> {
-  const rows = await sql<{ id: string; work_day: string; was_in: Date; was_out: Date | null; display_name: string; created_at: Date; reason: string }[]>`
-    SELECT c.id, c.work_day::text AS work_day, c.was_in, c.was_out, u.display_name, c.created_at, c.reason
+  const rows = await sql<{ id: string; entry_id: string; work_day: string; was_in: Date; was_out: Date | null; display_name: string; created_at: Date; reason: string }[]>`
+    SELECT c.id, c.entry_id, c.work_day::text AS work_day, c.was_in, c.was_out, u.display_name, c.created_at, c.reason
     FROM gym_staff_hours_changes c JOIN users u ON u.id = c.changed_by
     WHERE c.gym_id = ${gymId} AND c.user_id = ${userId} AND c.kind = 'removed' AND c.work_day BETWEEN ${from}::date AND ${to}::date
     ORDER BY c.was_in, c.created_at, c.id`;
-  return rows.map((r) => ({ id: r.id, workDay: r.work_day, clockedInAt: r.was_in, clockedOutAt: r.was_out, by: r.display_name, at: r.created_at, reason: r.reason }));
+  return rows.map((r) => ({ id: r.id, entryId: r.entry_id, workDay: r.work_day, clockedInAt: r.was_in, clockedOutAt: r.was_out, by: r.display_name, at: r.created_at, reason: r.reason }));
 }
 
-/** Their name, for somebody on this gym's staff now or with hours kept here; null for anybody else. */
+/** Their name, for somebody on this gym's staff now or with hours kept here, removed ones too; null for anybody else. */
 export async function personHere(sql: Sql, gymId: string, userId: string): Promise<string | null> {
   const [row] = await sql<{ display_name: string }[]>`
     SELECT u.display_name FROM users u
     WHERE u.id = ${userId}
       AND (EXISTS (SELECT 1 FROM gym_staff s WHERE s.gym_id = ${gymId} AND s.user_id = u.id)
-        OR EXISTS (SELECT 1 FROM gym_staff_hours h WHERE h.gym_id = ${gymId} AND h.user_id = u.id))`;
+        OR EXISTS (SELECT 1 FROM gym_staff_hours h WHERE h.gym_id = ${gymId} AND h.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM gym_staff_hours_changes c WHERE c.gym_id = ${gymId} AND c.user_id = u.id AND c.kind = 'removed'))`;
   return row?.display_name ?? null;
 }
 
@@ -402,6 +425,8 @@ export async function approve(
 
 export interface WaitingWeeks {
   people: number;
+  /** How many of them have a finished shift to approve. */
+  toApprove: number;
   /** How many of them have a shift with no clock-out. */
   noFinish: number;
   from: string;
@@ -409,15 +434,15 @@ export interface WaitingWeeks {
 }
 
 /** Who still waits in the weeks that have ended, from the first such week: a shift not approved, or one with no clock-out
- *  that its person missed or can no longer finish. Never this checker's own unless they are an owner. Past
+ *  that its person missed or can no longer finish; never the hours only an owner approves, unless they are one. Past
  *  `weeksMax` weeks, the first that many, so the page can open on them. */
 export async function waitingWeeks(sql: Sql, gymId: string, checker: Checker, thisWeek: string, weeksMax: number, now: Date): Promise<WaitingWeeks | null> {
   const missedBefore = new Date(now.getTime() - MISSED_CLOCK_OUT_HOURS * 60 * 60_000);
-  const [row] = await sql<{ people: number; no_finish: number; from_day: string | null; to_day: string | null }[]>`
+  const [row] = await sql<{ people: number; to_approve: number; no_finish: number; from_day: string | null; to_day: string | null }[]>`
     WITH waits AS (
       SELECT h.user_id, h.work_day, h.clocked_out_at IS NULL AS no_finish FROM gym_staff_hours h
       WHERE h.gym_id = ${gymId} AND h.approval_id IS NULL AND h.work_day < ${thisWeek}::date
-        ${checker.owner ? sql`` : sql`AND h.user_id <> ${checker.userId}`}
+        ${notAnOwners(sql, gymId, checker)}
         AND (h.clocked_out_at IS NOT NULL OR h.clocked_in_at < ${missedBefore}
           OR NOT EXISTS (SELECT 1 FROM gym_staff s WHERE s.gym_id = h.gym_id AND s.user_id = h.user_id))
     ), first AS (
@@ -425,11 +450,12 @@ export async function waitingWeeks(sql: Sql, gymId: string, checker: Checker, th
     ), span AS (
       SELECT from_day, LEAST(${thisWeek}::date, from_day + 7 * ${weeksMax}::int) - 1 AS to_day FROM first
     )
-    SELECT count(DISTINCT w.user_id)::int AS people, (count(DISTINCT w.user_id) FILTER (WHERE w.no_finish))::int AS no_finish,
+    SELECT count(DISTINCT w.user_id)::int AS people, (count(DISTINCT w.user_id) FILTER (WHERE NOT w.no_finish))::int AS to_approve,
+           (count(DISTINCT w.user_id) FILTER (WHERE w.no_finish))::int AS no_finish,
            min(s.from_day)::text AS from_day, min(s.to_day)::text AS to_day
     FROM span s LEFT JOIN waits w ON w.work_day BETWEEN s.from_day AND s.to_day`;
   if (row === undefined || row.from_day === null || row.to_day === null || row.people === 0) return null;
-  return { people: row.people, noFinish: row.no_finish, from: row.from_day, to: row.to_day };
+  return { people: row.people, toApprove: row.to_approve, noFinish: row.no_finish, from: row.from_day, to: row.to_day };
 }
 
 // ── Correcting (32a-ii) ─────────────────────────────────────────────────────
@@ -533,6 +559,11 @@ export function isOverlap(err: unknown): boolean {
   return (
     typeof err === "object" && err !== null && "code" in err && err.code === "23P01" && "constraint_name" in err && err.constraint_name === "gym_staff_hours_no_overlap"
   );
+}
+
+/** Two writes each waited for the other's times, and Postgres stopped this one: nothing of it was saved. */
+export function isDeadlock(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === "40P01";
 }
 
 /** The first of this person's other entries that these times overlap, as the business's clock shows it. */

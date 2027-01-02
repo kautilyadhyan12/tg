@@ -100,7 +100,7 @@ export default function StaffClock({ org, readOnly = false }) {
       setSaid(finished === null ? "You're clocked out" : 'Finish time saved');
     } else if (refused.code === 'missed_clock_out') {
       setPress({ entryId, box: 'when', refusal: null });
-    } else if (refused.code === 'already_finished') {
+    } else if (refused.code === 'already_finished' || refused.code === 'entry_not_found') {
       close();
       setNotSaved(refused.message);
     } else {

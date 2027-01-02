@@ -5,6 +5,8 @@ import { z } from "zod";
 import { reminderClock } from "./gymClassReminders.js";
 import { dayInWords } from "./gymMessages.js";
 import { dayWords } from "./paymentsDownload.js";
+import { hasCommentWords } from "./postBasics.js";
+import { isVisibleText } from "./visibleText.js";
 import type { GymClockFormat } from "./orgs.js";
 
 /** An entry open longer than this is a missed clock-out: the person is asked when they finished. */
@@ -120,7 +122,7 @@ export type ClockOutRequest = z.infer<typeof clockOutRequestSchema>;
 
 export const STAFF_HOURS_WORDS = {
   not_recording: "Your hours aren't recorded here. Ask the owner to switch on Records hours for you.",
-  entry_not_found: "That entry isn't one of yours.",
+  entry_not_found: "That shift was removed. Open Your hours to see who removed it and why.",
   missed_clock_out: "You did not clock out. Say when you finished.",
   finish_before_start: "Pick a time after you clocked in.",
   finish_in_future: "Pick a time that has already passed.",
@@ -128,6 +130,7 @@ export const STAFF_HOURS_WORDS = {
   staff_not_found: "That person isn't on your staff.",
   person_not_found: "No hours are kept for that person.",
   own_hours: "An owner approves your own hours.",
+  owner_approves: "An owner approves this person's hours.",
   nothing_to_approve: "There are no hours to approve on these days.",
   hours_changed: "These hours have changed since you opened them, so nothing was approved. Check them and approve again.",
   entry_gone: "Those hours aren't here any more.",
@@ -186,7 +189,16 @@ export const approveHoursResponseSchema = z.object({ people: z.number().int().mi
 export type ApproveHoursResponse = z.infer<typeof approveHoursResponseSchema>;
 
 const wallTimeSchema = z.object({ day: askedDay, time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).strict();
-const reasonSchema = z.string().trim().min(1).max(HOURS_REASON_MAX);
+/** What is wrong with a reason as typed: nothing of it would show, or it holds characters nobody can see. */
+export function reasonFault(text: string): "empty" | "hidden" | null {
+  if (!hasCommentWords(text)) return "empty";
+  return isVisibleText(text.trim()) ? null : "hidden";
+}
+const reasonSchema = z
+  .string()
+  .trim()
+  .max(HOURS_REASON_MAX)
+  .refine((text) => reasonFault(text) === null, { error: "no words anybody can read" });
 /** The times the entry had on the screen it was opened from: one changed since is not written over. */
 const seenSchema = z.object({ clockedInAt: z.iso.datetime(), clockedOutAt: z.iso.datetime().nullable() }).strict();
 
@@ -254,7 +266,10 @@ export const staffHoursPersonRowSchema = z.object({
   /** What waits to be approved: the shifts, their minutes, and how many of them have a time typed in later, a
    *  correction or a long shift, to look at first. */
   waiting: z.object({ entries: count, minutes, check: count }),
-  /** The reader's own row, where only an owner may approve it. */
+  /** The reader's own row. */
+  own: z.boolean(),
+  /** Only an owner approves these, and the reader is not one: their own, an owner's, or anybody's who looks after the
+   *  hours as they do. */
   ownerApproves: z.boolean(),
 });
 export type StaffHoursPersonRow = z.infer<typeof staffHoursPersonRowSchema>;
@@ -270,6 +285,10 @@ export type StaffHoursResponse = z.infer<typeof staffHoursResponseSchema>;
 
 const madeBy = { by: z.string(), at: z.iso.datetime(), reason: z.string() };
 
+/** One correction of a shift, and the times before it: null for hours that were added whole. */
+const changeSchema = z.object({ ...madeBy, was: z.object({ clockedInAt: z.iso.datetime(), clockedOutAt: z.iso.datetime().nullable() }).nullable() });
+export type HoursChange = z.infer<typeof changeSchema>;
+
 /** One person's days and entries: their own page, or whoever looks after the hours opening them. */
 export const staffHoursPersonResponseSchema = z.object({
   ...period,
@@ -279,14 +298,16 @@ export const staffHoursPersonResponseSchema = z.object({
   open: openNowSchema.nullable(),
   /** What waits here that this reader may approve; null on their own page and when there is nothing. */
   toApprove: z.object({ mark: markSchema, entries: count, minutes }).nullable(),
-  /** These are the reader's own hours, and only an owner may approve them. */
+  /** The reader's own hours. */
+  own: z.boolean(),
+  /** As on their row: only an owner approves these, and the reader is not one. */
   ownerApproves: z.boolean(),
   days: z.array(
     z.object({
       day: z.iso.date(),
       minutes,
-      /** Hours removed from this day, which count nothing. */
-      removed: z.array(z.object({ id: z.uuid(), clockedInAt: z.iso.datetime(), clockedOutAt: z.iso.datetime().nullable(), ...madeBy })),
+      /** Hours removed from this day, which count nothing, with the corrections made before that. */
+      removed: z.array(z.object({ id: z.uuid(), clockedInAt: z.iso.datetime(), clockedOutAt: z.iso.datetime().nullable(), ...madeBy, changes: z.array(changeSchema) })),
       entries: z.array(
         z.object({
           id: z.uuid(),
@@ -299,10 +320,8 @@ export const staffHoursPersonResponseSchema = z.object({
           approved: z.boolean(),
           /** Whose press approved it; null while it is not approved. */
           approvedBy: z.string().nullable(),
-          /** The last correction: by whom, why, and the times before it (null for hours that were added whole). */
-          change: z
-            .object({ ...madeBy, was: z.object({ clockedInAt: z.iso.datetime(), clockedOutAt: z.iso.datetime().nullable() }).nullable() })
-            .nullable(),
+          /** Every correction, oldest first, so the times that were clocked are always among them. */
+          changes: z.array(changeSchema),
         }),
       ),
     }),

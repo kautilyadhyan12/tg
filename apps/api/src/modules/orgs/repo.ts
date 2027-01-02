@@ -673,7 +673,8 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            CASE WHEN s.user_id IS NULL THEN NULL
                 WHEN s.records_hours OR EXISTS (SELECT 1 FROM gym_staff_hours h
                        WHERE h.gym_id = g.id AND h.user_id = s.user_id AND h.clocked_out_at IS NULL) THEN 'clocks'
-                WHEN EXISTS (SELECT 1 FROM gym_staff_hours h WHERE h.gym_id = g.id AND h.user_id = s.user_id) THEN 'kept'
+                WHEN EXISTS (SELECT 1 FROM gym_staff_hours h WHERE h.gym_id = g.id AND h.user_id = s.user_id)
+                  OR EXISTS (SELECT 1 FROM gym_staff_hours_changes c WHERE c.gym_id = g.id AND c.user_id = s.user_id AND c.kind = 'removed') THEN 'kept'
            END AS own_hours,
            -- A business Kd has closed (14b) is no place of its members'; its staff still see it, to read why.
            (m.id IS NOT NULL AND g.status = 'active') AS is_member,
