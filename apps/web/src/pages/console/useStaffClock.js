@@ -13,6 +13,16 @@ import { useLiveNews } from './liveNews';
 
 const NONE = { gymId: null, clock: null, error: null };
 
+/** Hours and pay, where it is open beside the clock: read again at the person's own press, live line or not. */
+const pressListeners = new Set();
+export function useOwnPress(onPress, active = true) {
+  useEffect(() => {
+    if (!active) return undefined;
+    pressListeners.add(onPress);
+    return () => pressListeners.delete(onPress);
+  }, [onPress, active]);
+}
+
 export function useStaffClock(gymId, active) {
   const on = active && typeof gymId === 'string' && gymId !== '';
   const [state, setState] = useState(NONE);
@@ -70,6 +80,8 @@ export function useStaffClock(gymId, active) {
       return { clock: null, refused: { code: errorCode(err), message: errorText(err, "We couldn't save that. Please try again.") } };
     } finally {
       setBusy(false);
+      // A refused press too: it may have been refused because the hours are not what the page shows.
+      for (const told of [...pressListeners]) told();
     }
   };
 

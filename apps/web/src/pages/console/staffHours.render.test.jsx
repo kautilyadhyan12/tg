@@ -508,6 +508,30 @@ describe('the clock', () => {
     expect(await screen.findByRole('button', { name: 'Clock in' })).toBeTruthy();
   });
 
+  it("their own press is on Hours and pay at once, taken or refused, with no live line to tell it", async () => {
+    vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
+    const row = org({ ...TRAINER, ownHours: 'clocks' });
+    const missed = { ...ARJUN, open: { clockedInAt: '2026-12-23T03:32:00.000Z', workDay: '2026-12-23', missed: true }, days: [] };
+    svc.clock.mockResolvedValue({ ...running(), today: '2026-12-24' });
+    svc.mine.mockResolvedValue(missed);
+    openPage(row);
+    openClock(row);
+    expect(await screen.findByText('No clock-out on Wed 23 Dec')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add finish time' }));
+    const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
+    pickTime('Time you finished', { hour: '7', minute: '00', meridiem: 'PM' }, box);
+    svc.clockOut.mockRejectedValueOnce(refusal(409, 'already_finished', 'That time was not saved.'));
+    svc.clock.mockResolvedValue({ ...IDLE, today: '2026-12-24' });
+    svc.mine.mockResolvedValue(ARJUN);
+    fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
+    expect(await screen.findByText('That time was not saved.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('No clock-out on Wed 23 Dec')).toBeNull());
+    const before = svc.mine.mock.calls.length;
+    svc.clockIn.mockResolvedValue(running('2026-12-24T03:30:00.000Z', '2026-12-24'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clock in' }));
+    await waitFor(() => expect(svc.mine.mock.calls.length).toBe(before + 1));
+  });
+
   it('a business that can change nothing shows the clock and presses nothing', async () => {
     svc.clock.mockResolvedValue(running());
     openClock(undefined, { readOnly: true });

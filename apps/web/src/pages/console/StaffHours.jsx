@@ -17,6 +17,7 @@ import { viewerPrivileges } from './consoleView';
 import { WEEKDAYS, addDays, gymToday } from './hoursView';
 import { useLiveNews } from './liveNews';
 import { useCameBack } from './useCameBack';
+import { useOwnPress } from './useStaffClock';
 import { useConsoleOrg } from './useConsoleOrg';
 import { PERIOD_CHOICES, canSeeAllHours, dayWords, entryWords, openWords, periodAsked, rowRole, seesHoursPage, spanWords, totalOf, weeksWorked } from './staffHoursView';
 
@@ -317,6 +318,7 @@ function HoursPage({ org }) {
     setTurn((n) => n + 1);
   }, [again]);
   useCameBack(allowed, readAgain);
+  useOwnPress(readAgain, allowed);
   useLiveNews(
     org.id,
     (message) => {
