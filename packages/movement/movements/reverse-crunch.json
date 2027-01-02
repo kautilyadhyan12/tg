@@ -3,6 +3,7 @@
   "name": "reverse-crunch",
   "counting": "rep",
   "phone": "On the floor or a low stand, 2 to 3 metres away, side on to the bench, your whole body in the picture, the legs up too.",
+  "nextRep": "may begin half way back",
   "drive": {
     "measure": "both hips",
     "toward": "lower",
@@ -68,16 +69,16 @@
       "read": {
         "kind": "drop"
       },
-      "atLeast": 30,
+      "atLeast": 26,
       "seen": "always",
       "standard": {
-        "at": 30,
+        "at": 26,
         "room": "none",
-        "source": "Not fitted: a rep begins at half of it, past the 17 degrees or so the hips of somebody lying still are read to wobble (Kd's second decline sit-up). Kd's three people's hips close 48 to 114 degrees."
+        "source": "Not fitted: a good rep seen from 30 degrees further round reads 26 to 30, and the hips of somebody doing small sit-ups on the bench are read to close 17 or 18 (Kd's second decline sit-up), under three quarters of this line, so he is told nothing. Side on, Kd's three people's hips close 48 to 114 degrees."
       },
       "short": "Curl your hips off the bench to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from the form standard, 30 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 48.39."
+      "from": "Set by movement-check from the form standard, 26 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 48.39."
     },
     {
       "name": "hips curl up",

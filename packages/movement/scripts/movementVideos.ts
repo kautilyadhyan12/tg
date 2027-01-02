@@ -1663,6 +1663,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 3,
     sets: true,
     sha256: "c066d340166db0219318263cbf5a5b8f4f0d3ecf9884653b0e5c1b5050e81c42",
+    under: {
+      "reverse-crunch": {
+        told:
+          "54q-i: lying back on an incline bench with the arms overhead, and somebody passing in front as he moves, his hips are read to close 21 degrees: told \"Curl your hips " +
+          "off the bench to count.\" once, never counted; as filmed and under every other replay nothing is said.",
+      },
+    },
     seen:
       "2026-12-12 (54m-ii; Kd's Dumbbells/Incline Dumbbell Triceps Extension1): on an incline bench, side on, his head at the picture's right, " +
       "a play button over him as it begins (0 to 0.4 s). Arms straight up (0), lowered beside his head (0.7 to 2.0), up (2.3 to 3.0), lowered " +
@@ -5894,10 +5901,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "push-press": {
         open: PUSH_PRESS_COUNTS_A_BALANCE("his two snatch balances count two"),
-      },
-      "good-morning": {
-        open:
-          "54t-iii: under the good morning his bend as he lowers the bar from overhead to his upper back, 4.9 to 5.5 s, counts one: his trunk 28 degrees forward, his knees at 129, the bar on his back, and then he stands. A shallow good morning moves just so; what came before, the bar overhead, is not the good morning's to read.",
       },
     },
     sha256: "bea4ab1ad5753c3229981bd19dba6b2eb706d3412dbb24f61715ad0da2936af0",

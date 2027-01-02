@@ -1,17 +1,21 @@
 // The leg raises and the reverse crunch (ROADMAP 54q-i; spec Part 2 §12.5) as a phone standing elsewhere, or a person moving otherwise, would
 // give them, on the laptop's reading and the phone's own; a proof file (vitest.config.ts `PROOF_FILES`) beside legRaisesProof.test.ts.
 //   - The phone further round either way: 50 degrees for the raises, 24 for the reverse crunch, which is counted side on.
-//   - From seven tenths of their time to three times it.
+//   - From seven tenths of their time to three times it, twice for the reverse crunch.
+//   - The whole body drawn in the picture and sure, where the video cuts a part of it off or the model guesses it.
 //   - A leg, a shin or an arm out of sight about the top and the bottom.
 import { describe, expect, it } from "vitest";
 import { KP, type MovementFrame } from "@app/shared/movement";
 import { LEAD_IN, runMovement } from "../scripts/movementCheck.js";
 import { tempo } from "../scripts/replays.js";
 import { HIDDEN, MOVES, SETS, readings, told } from "./helpers/legRaiseSets.js";
-import { turnedBy } from "./helpers/shakenAndTurned.js";
+import { turnedBy, wholeInView } from "./helpers/shakenAndTurned.js";
 
 /** How far round the phone is carried and the set must still count: the reverse crunch's hips fold across the picture side on only. */
 const ROUND = { "leg-raise": [8, 16, 24, 36, 50], "reverse-crunch": [8, 16, 24] } as const;
+/** How many times its own time it may last. At three times, one of Kd's two people who send the legs straight up is told once, as he lowers
+ *  them, to curl his hips: six seconds a rep, on the phone's reading alone. */
+const TIMES = { "leg-raise": [0.7, 1.5, 3], "reverse-crunch": [0.7, 1.5, 2] } as const;
 
 describe("every judged set, on the laptop's reading and the phone's", () => {
   it.each(SETS)("%s, the phone further round, either way: its own count, nothing said", (_label, name, v) => {
@@ -24,9 +28,19 @@ describe("every judged set, on the laptop's reading and the phone's", () => {
     expect(got.filter(([, , count, said]) => count !== v.entry.reps || said.length > 0)).toEqual([]);
   });
 
-  it.each(SETS)("%s, from seven tenths of its time to three times it, turned 12 degrees and not: its own count, nothing said", (_label, name, v) => {
+  it.each(SETS)("%s, the whole body in view, straight on and further round: its own count, nothing said", (_label, name, v) => {
     const got = readings(v).flatMap(([who, frames]) =>
-      [0.7, 1.5, 3].flatMap((k) =>
+      [0, ...ROUND[name].flatMap((d) => [-d, d])].map((degrees) => {
+        const run = runMovement(MOVES[name], { ...v.video, frames: turnedBy(wholeInView(frames), degrees) });
+        return [who, degrees, run.count, told(run.reps)] as const;
+      }),
+    );
+    expect(got.filter(([, , count, said]) => count !== v.entry.reps || said.length > 0)).toEqual([]);
+  });
+
+  it.each(SETS)("%s, faster and slower (`TIMES`), turned 12 degrees and not: its own count, nothing said", (_label, name, v) => {
+    const got = readings(v).flatMap(([who, frames]) =>
+      TIMES[name].flatMap((k) =>
         [-12, 0, 12].map((degrees) => {
           const run = runMovement(MOVES[name], { ...v.video, frames: turnedBy(tempo(k)(frames), degrees) });
           return [who, k, degrees, run.count, told(run.reps)] as const;

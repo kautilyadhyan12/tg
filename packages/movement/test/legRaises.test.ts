@@ -168,7 +168,7 @@ const legsAt = (a: Legs, b: Legs, k: number): Named => {
     "left thigh lean": left,
     "right thigh lean": right,
     "thighs lean": seen.length === 0 ? null : seen.reduce((x, y) => x + y, 0) / seen.length,
-    "hips up the picture": place - 2,
+    "hips over the middle": place - 0.6,
     "shoulders up the picture": place,
     "hands up the picture": a.hands + (b.hands - a.hands) * k,
     "trunk lean": a.trunk + (b.trunk - a.trunk) * k,
@@ -187,6 +187,21 @@ describe("a leg raise drawn", () => {
   it("ten with no pause between, never quite hanging, at 30 and at 12 pictures a second: ten", () => {
     const run: Shape = (t) => legsAt(t < 1500 ? HANG : { ...HANG, left: 27, right: 27 }, TOP, t < 1500 || t > 21_500 ? 0 : (1 - Math.cos((2 * Math.PI * (t - 1500)) / 2000)) / 2);
     expect([STEP, 1000 / 12].map((step) => reps(RAISE, run, 23_000, step).map((r) => r.verdict))).toEqual([Array(10).fill("counted"), Array(10).fill("counted")]);
+  });
+
+  // His own set lowered only so far: at a quarter of the way back a raise is over, and ten that never came so far were one long rep, none
+  // counted (54q-i, found by drawing it: no video of Kd's shows it).
+  it.each([32, 36, 40, 44])("ten never lowered past %d degrees from hanging, the knees to the hips or to the chest, 1.5, 2 and 4 s each: ten, and nothing said", (low) => {
+    for (const top of [90, 110, 150]) for (const each of [1500, 2000, 4000]) {
+      const run: Shape = (t) => legsAt(t < 1500 ? HANG : { ...HANG, left: low, right: low }, { ...TOP, left: top, right: top }, t < 1500 || t > 1500 + 10 * each ? 0 : (1 - Math.cos((2 * Math.PI * (t - 1500)) / each)) / 2);
+      const got = reps(RAISE, run, 4000 + 10 * each);
+      expect([top, each, got.filter((r) => r.verdict === "counted").length, told(got)]).toEqual([top, each, 10, []]);
+    }
+  });
+
+  it("one raise whose legs dip on the way down, or are read half way down for a picture or two at the top: one", () => {
+    const dip = (from: number, until: number, to: number): Shape => (t) => (t >= from && t <= until ? legsAt(HANG, { ...TOP, left: to, right: to }, 1) : raise({}, {}, 4600)(t));
+    for (const shape of [dip(2500, 2570, 30), dip(2450, 2600, 45), dip(3300, 3900, 62)]) expect(reps(RAISE, shape, 7000).filter((r) => r.verdict === "counted").length).toBe(1);
   });
 
   it.each([
@@ -265,6 +280,12 @@ describe("a reverse crunch drawn", () => {
     [0, "short", CURL],
   ] as const)("the hips curled until the trunk tips %d degrees: %s", (tip, verdict, reason) => {
     expect(reps(CRUNCH, curl({ trunk: 67 + tip })).map((r) => [r.verdict, r.reason])).toEqual([[verdict, reason]]);
+  });
+
+  it("ten after a first rest with the legs out long, the hips never opened so far again: ten, and nothing said", () => {
+    const run: Shape = (t) => at(t < 1500 ? { ...DOWN, hips: 150 } : DOWN, UP, t < 1500 || t > 21_500 ? 0 : (1 - Math.cos((2 * Math.PI * (t - 1500)) / 2000)) / 2);
+    const got = reps(CRUNCH, run, 24_000);
+    expect([got.filter((r) => r.verdict === "counted").length, told(got)]).toEqual([10, []]);
   });
 
   it("the head end coming up, as in a sit-up: another movement, and told nothing", () => {

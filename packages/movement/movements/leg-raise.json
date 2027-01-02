@@ -3,6 +3,7 @@
   "name": "leg-raise",
   "counting": "rep",
   "phone": "On the floor or a low stand, 2 to 3 metres away, where the exercise's picture shows it, to your side or in front of you, your whole body in the picture.",
+  "nextRep": "may begin half way back",
   "drive": {
     "measure": "thighs lean",
     "toward": "higher",
@@ -173,7 +174,7 @@
       "read": {
         "kind": "moved",
         "measures": [
-          "hips up the picture",
+          "hips over the middle",
           "shoulders up the picture"
         ]
       },
@@ -182,9 +183,9 @@
       "standard": {
         "at": -0.09,
         "room": "none",
-        "source": "Not fitted: the body stays where it hangs and the legs come up to it; in a squat, or sitting down, it is the body that goes down. Half way between the most a proper raise's hips and shoulders go down the picture, 0.04 of a leg, and the least sitting down on a chair, 0.14."
+        "source": "Not fitted: the body stays where it hangs and the legs come up to it; in a squat, or sitting down, it is the body that goes down. Half way between the most a proper raise's hips and shoulders go down the picture, 0.05 of a leg, and the least sitting down on a chair, 0.14 (0.13 with the phone 20 degrees further round)."
       },
-      "from": "Set by movement-check from its standard, -0.09 (its source beside it), used as it is. The people's furthest rep reads -0.03."
+      "from": "Set by movement-check from its standard, -0.09 (its source beside it), used as it is. The people's furthest rep reads -0.05."
     },
     {
       "name": "shoulders do not rise",

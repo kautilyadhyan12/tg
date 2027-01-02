@@ -40,12 +40,12 @@ const PINS = [
   ["parallel_bar_dip", 1, "272e016e786b0fb4954fca4b62a715cb71aaa1cc18158a6b571cacce5f08ab69"],
   ["band_assisted_parallel_bar_dip", 1, "b452be300d025675d5a6ea6b415cdb6ce81bb85dd72ce422e5d9dbf9cf5654e1"],
   ["weighted_parallel_bar_dip", 1, "ce7e85fe4b670abda8ccda1ff77e1c58c63d8e0e3d14a6eb9793ed71a74f8ca9"],
-  ["captains_chair_knee_raise", 1, "600c0d1c782b771f520a0a1561f06afab2ba74818c59b3081f119f3c0089f9f2"],
-  ["captains_chair_oblique_knee_raise", 1, "cbeeb00b17f1326cc1ce29ce92cfe5d22227148e8e5a553a1e499bc3a85b6f83"],
-  ["captains_chair_straight_leg_raise", 1, "a1220a28ac378f8417c59e3fb9c18a215c1e079b37549e57a2ccda1ec138a500"],
-  ["parallel_bar_knee_raise", 1, "23d499044e330d80e1a84f070f3f1594ceb511d7c105b91477ace605dee3bcff"],
-  ["parallel_bar_leg_raise", 1, "18a4df5e76b82ecdf7a78b64b221a65e744196f5de23f6cc7370bcd5285936dc"],
-  ["decline_bench_reverse_crunch", 1, "ef0f93689ae3811a6d1c9d904f886b83fd97010445328448767ca34a01ad361e"],
+  ["captains_chair_knee_raise", 1, "ca187dce13dc1b203ae412ba663a6457babfec9f9d33c41399e0d8f381f8d2aa"],
+  ["captains_chair_oblique_knee_raise", 1, "0c6db48f37c21533a4d1eea15863374eb5b5baf500fc79daba76b9185153b9a0"],
+  ["captains_chair_straight_leg_raise", 1, "8ad9277c7216624d341cf1a5730ae670f60db187c9ac6d06c937546f02dce3be"],
+  ["parallel_bar_knee_raise", 1, "df74f0ac188b591da9ec82187b3f6385d9542bb75f4b31920e96fc4de607676f"],
+  ["parallel_bar_leg_raise", 1, "bcd387a0aacfb7a482d3a52e39b660ed6d1cfbf1a7722483c0795ffdc26b96b2"],
+  ["decline_bench_reverse_crunch", 1, "034a8afbdd891bfd3ff41a14d57e64214d0d96f2cdf0fee2ff1d7f9953dc1fc7"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

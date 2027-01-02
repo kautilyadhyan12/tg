@@ -45,6 +45,7 @@ export const PROOF_FILES = [
   "test/dipsProof.test.ts",
   "test/legRaisesProof.test.ts",
   "test/legRaisesTurnedProof.test.ts",
+  "test/legRaisesOthersProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -88,7 +89,7 @@ export const PROOF_PARTS: Record<string, string[]> = {
   // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3.
   "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
   // Out of "rest" since 54q-i, as 54q-ii asked: the leg machines' file alone took 9 to 15 minutes of a part that reached 22.3.
-  "references-machines": ["test/legMachinesProof.test.ts", "test/legRaisesProof.test.ts", "test/legRaisesTurnedProof.test.ts"],
+  "references-machines": ["test/legMachinesProof.test.ts", "test/legRaisesProof.test.ts", "test/legRaisesTurnedProof.test.ts", "test/legRaisesOthersProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],

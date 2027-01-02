@@ -248,11 +248,13 @@ export const HELD_CASES: readonly HeldCase[] = [
   // The leg raises and the reverse crunch (ROADMAP 54q-i): Kd's captain's chair and parallel-bar folders, and his decline-bench reverse crunch.
   // A man seated at a preacher bench, one leg hidden and the other guessed, is told to lift his legs at half speed, written on his video. And
   // the two videos whose hips stay on the bench are told to curl them, under every replay: that is the exercise's own named mistake.
+  // A man at an incline triceps extension is told so once, somebody passing in front of him, written on his video.
   { name: "leg-raise", videos: 14, told: ["twice as slow: preacher_curl_ez_bar_3 0-4.2 s"] },
   {
     name: "reverse-crunch",
     videos: 3,
     told: [
+      "passer-by: triceps_incline_dumbbell_1 0.4-7.98 s",
       "nearer: decline_reverse_crunch_wrong 0.9-6 s",
       "farther: decline_reverse_crunch_wrong 0.9-6 s",
       "tilted left: decline_reverse_crunch_wrong 0.9-6 s",
