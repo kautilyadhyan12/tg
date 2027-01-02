@@ -91,7 +91,7 @@ export function TaughtBox({ gymId, c, gone = false, classes = [], teachers, cloc
             Cancel
           </button>
           {needs !== null ? (
-            <span className="c-s14 c-t2 c-panel-note" role="status">
+            <span className="c-s14 c-t2 self-center" role="status">
               {needs}
             </span>
           ) : null}
@@ -123,16 +123,21 @@ export function TaughtBox({ gymId, c, gone = false, classes = [], teachers, cloc
                 </span>
               </button>
               {option.value === 'coach' && on ? (
-                <PickField
-                  label="Staff member"
-                  value={userId}
-                  disabled={fix.busy}
-                  options={[{ value: '', label: options.length === 0 ? 'Nobody else on your staff yet' : 'Choose a staff member' }, ...options]}
-                  onChange={(id) => {
-                    setUserId(id);
-                    fix.clear();
-                  }}
-                />
+                options.length === 0 ? (
+                  <p className="c-s14 c-t2 m-0">There is nobody else on your staff to choose.</p>
+                ) : (
+                  <PickField
+                    label="Staff member"
+                    value={userId}
+                    placeholder="Choose a staff member"
+                    disabled={fix.busy}
+                    options={options}
+                    onChange={(id) => {
+                      setUserId(id);
+                      fix.clear();
+                    }}
+                  />
+                )
               ) : null}
             </div>
           );

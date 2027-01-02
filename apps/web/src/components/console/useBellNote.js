@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // THE BELL'S NOTE (Kd, 2027-01-02, at 32a-ii's click-through): something new that needs attention slides out of the bell,
 // stays a few seconds and folds back in. Each kind of thing is said once a visit, and again only after it was dealt with
@@ -50,6 +50,8 @@ export function useBellNote(lines, gymId, userId, ready) {
   const [away, setAway] = useState(() => document.hidden);
   const at = ready && gymId && userId ? `aihg_bell_${userId}_${gymId}` : null;
   const keys = lines.map((line) => line.key).join('|');
+  /** The one waiting to come out. */
+  const coming = useRef(null);
 
   useEffect(() => {
     if (at === null) return undefined;
@@ -61,11 +63,13 @@ export function useBellNote(lines, gymId, userId, ready) {
       return undefined;
     }
     const timer = setTimeout(() => {
+      coming.current = null;
       keepSaid(at, now);
       setFolding(false);
       setHeld(false);
       setFresh({ at, keys: came });
     }, NOTE_AFTER_MS);
+    coming.current = timer;
     return () => clearTimeout(timer);
   }, [at, keys]);
 
@@ -93,9 +97,12 @@ export function useBellNote(lines, gymId, userId, ready) {
   }, [folding]);
 
   const fold = useCallback(() => setFolding(true), []);
+  // The bell's own list was opened, or the note's button pressed: all of it has been read, and one still to come stays in.
   const drop = useCallback(() => {
+    clearTimeout(coming.current);
+    if (at !== null) keepSaid(at, keys === '' ? [] : keys.split('|'));
     setFresh(NONE);
     setFolding(false);
-  }, []);
+  }, [at, keys]);
   return { note, folding, hold: setHeld, fold, drop };
 }

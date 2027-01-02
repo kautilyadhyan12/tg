@@ -9,7 +9,7 @@ import { Said, SessionMarks } from './StaffWorkLists';
 import { EndsQuestion, TaughtBox } from './TaughtBox';
 import { useAnswer } from './useAnswer';
 import { useCorrection } from './useCorrection';
-import { REVIEW_GROUPS, SETTLED_ELSEWHERE, attendanceDone, classFacts, classWhen, groupCards, groupOfClass, hoursFacts, partWords, sessionWhen, sessionWho } from './staffWorkView';
+import { REVIEW_GROUPS, SETTLED_ELSEWHERE, attendanceAfter, attendanceDone, classFacts, classWhen, groupCards, groupOfClass, hoursFacts, partWords, sessionWhen, sessionWho } from './staffWorkView';
 
 // THE ITEMS TO REVIEW (ROADMAP 32b-i; spec Part 3 §19): everything of these days that is not counted yet, or may be counted
 // wrongly, in one list, each with who, which class, when, what is wrong and the buttons that put it right. One that is dealt
@@ -97,13 +97,13 @@ export function ReviewPanel({ gymId, businessName, query, queryKey, clockFormat,
       <Card key={`${group}:${c.id}`} title={c.name} lines={classFacts(c, clockFormat, businessName)} testId="review-class">
         {open ? (
           <>
-            <ClassBookingsList gymId={gymId} sessionId={c.id} onMarked={(list) => setMarking({ c, text: attendanceDone(list) })} />
+            <ClassBookingsList gymId={gymId} sessionId={c.id} onMarked={(list) => setMarking({ c: attendanceAfter(c, list), text: attendanceDone(list) })} />
             <div className="c-work-acts">
               <button
                 type="button"
                 className="c-btn c-btn-p c-btn-sm"
                 onClick={() => {
-                  if (marking.text !== null) settle('attendance', [[c, marking.text]]);
+                  if (marking.text !== null) settle('attendance', [[marking.c, marking.text]]);
                   setMarking(null);
                   changed();
                 }}
@@ -160,7 +160,7 @@ export function ReviewPanel({ gymId, businessName, query, queryKey, clockFormat,
   const putBack = [...done].filter(([key, was]) => key.startsWith('not_held:') && !notHeld.some((card) => card.c.id === was.c.id)).map(([, was]) => was);
   const last = [...notHeld, ...putBack];
   const nothing = data !== null && groups.length === 0 && sessions.length === 0 && data.people.length === 0;
-  const part = data === null ? [] : [[data.classes.length, data.classesTotal, 'classes'], [data.sessions.length, data.sessionsTotal, 'sessions']].map(([shown, total]) => partWords(shown, total)).filter((w) => w !== null);
+  const part = data === null ? null : partWords(data);
   return (
     <>
       <SidePanel title="Items to review" sub={data === null ? null : spanWords(data.from, data.to)} onClose={onClose} saveLabel={null} cancelLabel="Close" testId="review-panel">
@@ -168,11 +168,7 @@ export function ReviewPanel({ gymId, businessName, query, queryKey, clockFormat,
         {loading ? <ConsoleLoading label="Loading the items to review…" newLook /> : null}
         {nothing ? <p className="c-s15 c-t2 m-0">Nothing to review on these dates.</p> : null}
         {data !== null && !may && groups.length + sessions.length > 0 ? <p className="c-s14 c-t2 m-0">The owner, or staff who manage the timetable, can correct these classes and sessions.</p> : null}
-        {part.map((words) => (
-          <p key={words} className="c-s14 c-t2 m-0">
-            {words}
-          </p>
-        ))}
+        {part !== null ? <p className="c-s14 c-t2 m-0">{part}</p> : null}
         {groups.map(({ group, cards }) => (
           <Group key={group.key} group={group}>
             {cards.map((card) => classCard(group.key, card))}
@@ -206,7 +202,7 @@ export function ReviewPanel({ gymId, businessName, query, queryKey, clockFormat,
         {data !== null && data.people.length > 0 ? (
           <Group group={titled('hours')}>
             {data.people.filter((p) => p.waiting.entries > 0).length > 1 ? (
-              <button type="button" className="c-btn c-btn-s c-btn-sm self-start" onClick={onEverybodysHours}>
+              <button type="button" className="c-btn c-btn-s c-btn-sm c-work-all self-start" onClick={onEverybodysHours}>
                 Approve everybody&apos;s hours together
               </button>
             ) : null}

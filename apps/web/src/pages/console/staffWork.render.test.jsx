@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROLE_PRIVILEGES, personWorkResponseSchema, staffHoursPersonResponseSchema, staffReviewResponseSchema, staffWorkResponseSchema } from '@app/shared';
-import { pickLine } from '../../test-pickers';
+import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 const svc = { clock: vi.fn(), mine: vi.fn(), all: vi.fn(), person: vi.fn(), personWork: vi.fn(), mineWork: vi.fn(), summary: vi.fn(), review: vi.fn(), correctClasses: vi.fn(), exportFile: vi.fn() };
 const orgApi = { getMine: vi.fn(), getClassBookings: vi.fn(), markClassBooking: vi.fn(), markPt: vi.fn(), getEndingBookings: vi.fn() };
@@ -278,6 +278,9 @@ describe('the items to review', () => {
     const box = within(screen.getByTestId('taught-box'));
     expect(box.getByRole('button', { name: 'Save' }).disabled).toBe(true);
     expect(box.getByText('Choose the staff member.')).toBeTruthy();
+    // Nobody is picked for them, and what asks is not drawn as one of the people.
+    expect(linesOf('Staff member')).toEqual(['Meera Shah', 'Arjun Mehta']);
+    expect(pickedLine('Staff member')).toBe('');
     pickLine('Staff member', 'Meera Shah');
     expect(box.getByText('Meera Shah becomes the coach of this class, here and on the calendar.')).toBeTruthy();
     svc.review.mockResolvedValue({ ...REVIEW, classes: REVIEW.classes.slice(1), classesTotal: 3 });
@@ -290,7 +293,7 @@ describe('the items to review', () => {
     expect(svc.correctClasses.mock.calls).toEqual([['g1', [{ id: NONE_BOOKED.id, coachUserId: null, held: true }], { by: 'coach', userId: MEERA.userId }]]);
     expect(screen.queryByTestId('taught-box')).toBeNull();
     const first = panel.getAllByTestId('review-class')[0];
-    expect(first.textContent).toContain('Strength, Tue 22 Dec, 6:00 PM is now counted for Meera Shah.');
+    expect(first.textContent).toBe('StrengthTue 22 Dec, 6:00 PM · Coach: Meera ShahNo bookingsStrength, Tue 22 Dec, 6:00 PM is now counted for Meera Shah.');
     expect(within(first).queryByRole('button')).toBeNull();
   });
 

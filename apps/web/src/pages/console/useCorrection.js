@@ -2,11 +2,11 @@ import { useRef, useState } from 'react';
 import { staffHoursService } from '../../api/staffHoursApi';
 import { errorText } from '../../api/orgsApi';
 import { bookingsAsked, endingMark } from './bookingsEndView';
-import { seenClass, taughtDone } from './staffWorkView';
+import { classAfter, seenClass, taughtDone } from './staffWorkView';
 
 /** Sends what is said about classes that have started (ROADMAP 32b-i), and holds the question of the bookings that one which
  *  did not take place would end (`ends`, answered by `confirm` or `back`). `onDone(text, c, rest, group)` once it is saved:
- *  what was done, `rest` each other class settled with it and its own words, `group` what the press was sent with.
+ *  what was done, `c` the class as it now is, `rest` each other class settled with it and its own words, `group` what the press was sent with.
  *  `onStale()` when the server refused, so that the page reads what is there now. */
 export function useCorrection({ gymId, clockFormat, onDone, onStale }) {
   const [busy, setBusy] = useState(false);
@@ -24,8 +24,8 @@ export function useCorrection({ gymId, clockFormat, onDone, onStale }) {
       setEnds(null);
       onDone(
         taughtDone(c, taught.by, name, clockFormat, others.length),
-        c,
-        others.map((o) => [o, taughtDone(o, taught.by, name, clockFormat)]),
+        classAfter(c, taught, name),
+        others.map((o) => [classAfter(o, taught, name), taughtDone(o, taught.by, name, clockFormat)]),
         group,
       );
     } catch (err) {

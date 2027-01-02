@@ -5420,12 +5420,16 @@ button.c-work-row:hover { background: var(--raise); }
   .c-hours-card:has(.c-work-heads) > .c-hours-list { max-height: max(320px, calc(100vh - 420px)); }
 }
 /* One person's figures, classes and sessions. */
-.c-work-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.c-work-tiles { display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .c-work-tiles > div { display: flex; flex-direction: column; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--raise); overflow-wrap: anywhere; }
 .c-work-tiles dt, .c-work-tiles span { font-size: 14px; line-height: 20px; color: var(--t2); }
 .c-work-tiles dd { margin: 0; font-size: 20px; line-height: 28px; font-weight: 650; color: var(--t1); font-variant-numeric: tabular-nums; }
 @media (max-width: 639px) {
   .c-work-tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+}
+/* Three tabs on the narrowest phone: on a second line, never past the edge. */
+@media (max-width: 359px) {
+  .c-utabs.c-work-tabs { display: flex; flex-wrap: wrap; border-radius: 26px; }
 }
 .c-work-list { margin: 0; padding: 0; list-style: none; }
 .c-work-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 12px 0; }
@@ -5440,10 +5444,11 @@ button.c-work-row:hover { background: var(--raise); }
 .c-work-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 16px; background: var(--raise); }
 .c-work-card .c-btn-s { background: var(--btn-in); }
 .c-work-name { overflow-wrap: anywhere; }
+.c-work-all.c-btn { max-width: 100%; height: auto; min-height: 36px; padding-block: 7px; line-height: 20px; white-space: normal; text-align: left; }
 /* As tall as its buttons once they have given way to what was done, so nothing under it moves. */
 .c-work-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; }
 @media (pointer: coarse), (max-width: 767px) {
-  .c-work-acts { min-height: 44px; }
+  .c-work-acts, .c-work-all.c-btn { min-height: 44px; }
 }
 @media (max-width: 479px) {
   .c-hours-day { grid-template-columns: minmax(0, 1fr) auto; }

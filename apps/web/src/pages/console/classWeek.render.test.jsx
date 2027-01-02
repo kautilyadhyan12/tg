@@ -653,7 +653,7 @@ describe('one class on one date', () => {
     expect(box.queryByRole('radio', { name: /did not take place/ })).toBeNull();
     expect(box.getByText('Spin · Mon 21 Sep, 18:00')).toBeTruthy();
     fireEvent.click(box.getByRole('radio', { name: /Another staff member/ }));
-    expect(linesOf('Staff member')).toEqual(['Choose a staff member', 'Meera Shah']);
+    expect(linesOf('Staff member')).toEqual(['Meera Shah']);
     pickLine('Staff member', 'Meera Shah');
     const before = api.getClassWeek.mock.calls.length;
     fireEvent.click(box.getByRole('button', { name: 'Save' }));

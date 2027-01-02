@@ -4,8 +4,10 @@
 import { describe, expect, it } from 'vitest';
 import { ROLE_PRIVILEGES } from '@app/shared';
 import {
+  attendanceAfter,
   attendanceDone,
   attendedWords,
+  classAfter,
   classFacts,
   classTags,
   endedElsewhere,
@@ -15,6 +17,7 @@ import {
   groupOfClass,
   hoursFacts,
   hoursOf,
+  partWords,
   personTab,
   personTabs,
   reviewWords,
@@ -106,6 +109,7 @@ describe('what waits', () => {
     ['on a closed day', klass({ ...fri, state: 'closed_day' }), 'closed_day', ['Fri 25 Dec, 6:00 PM · Coach: Arjun Mehta', 'No bookings', 'Riverside was closed on this day (Christmas Day).']],
     ['no coach on a closed day is asked who taught it first', klass({ ...fri, coach: null, state: 'no_coach' }), 'no_coach', ['Fri 25 Dec, 6:00 PM · No coach', 'No bookings', 'Riverside was closed on this day (Christmas Day).']],
     ['nobody marked', klass({ notMarked: 9 }), 'attendance', ['Tue 22 Dec, 6:00 PM · Coach: Arjun Mehta', '9 people booked. No one is marked Attended or No-show.']],
+    ['somebody to put it back', klass({ state: 'not_held' }), 'attendance', ['Tue 22 Dec, 6:00 PM · Coach: Arjun Mehta', 'No bookings']],
     ['one left to mark', klass({ attended: 4, noShows: 1, notMarked: 1 }), 'attendance', ['Tue 22 Dec, 6:00 PM · Coach: Arjun Mehta', '6 people booked. 1 is not marked.']],
   ])('a class with %s says so', (_, c, group, lines) => {
     expect(groupOfClass(c)).toBe(group);
@@ -119,6 +123,13 @@ describe('what waits', () => {
     expect(hoursFacts(person({ open: { workDay: '2026-12-22', missed: true } }))).toEqual({ lines: ['No clock-out on Tue 22 Dec'], button: 'Add finish time' });
   });
 
+  it('a list that names only the oldest says of what, in one sentence', () => {
+    const of = (classes, classesTotal, sessions, sessionsTotal) => partWords({ classes: Array(classes), classesTotal, sessions: Array(sessions), sessionsTotal });
+    expect(of(4, 4, 1, 1)).toBeNull();
+    expect(of(100, 183, 2, 2)).toBe('Showing the oldest 100 of 183 classes. The rest appear as you finish these.');
+    expect(of(100, 1183, 100, 122)).toBe('Showing the oldest 100 of 1,183 classes and 100 of 122 personal training sessions. The rest appear as you finish these.');
+  });
+
   it('a card that is dealt with stays in its place, and one the server no longer sends stays too', () => {
     const [a, b, c] = ['2026-12-21', '2026-12-22', '2026-12-23'].map((day, i) => klass({ id: `c${i}`, day, coach: null, state: 'no_coach' }));
     const done = new Map([['no_coach:c1', { c: b, text: 'Done.' }]]);
@@ -127,6 +138,18 @@ describe('what waits', () => {
     // Given a coach, and its attendance still to be marked: it is a card of that group, still to do.
     const now = { ...b, coach: ARJUN, state: 'counted', notMarked: 3 };
     expect(groupCards('attendance', [a, now, c], done).map((x) => [x.c.id, x.text])).toEqual([['c1', null]]);
+  });
+
+  it('a card that is dealt with says how the class is now, never how it was', () => {
+    const c = klass({ coach: null, state: 'no_coach', attended: 4 });
+    const now = (taught, name = null, was = c) => classFacts(classAfter(was, taught, name), '12h', 'Riverside');
+    expect(now({ by: 'coach', userId: 'u-meera' }, 'Meera Shah')).toEqual(['Tue 22 Dec, 6:00 PM · Coach: Meera Shah', '4 attendees']);
+    expect(now({ by: 'nobody' })).toEqual(['Tue 22 Dec, 6:00 PM · No coach', '4 attendees']);
+    const closed = klass({ ...fri, state: 'closed_day', notMarked: 2 });
+    expect(now({ by: 'not_held', confirm: 'x' }, null, closed)).toEqual(['Fri 25 Dec, 6:00 PM · Coach: Arjun Mehta', 'Its bookings are cancelled.', 'Riverside was closed on this day (Christmas Day).']);
+    expect(now({ by: 'unmarked' }, null, klass({ notMarked: 1 }))[1]).toBe('1 person booked. No one is marked Attended or No-show.');
+    const marked = attendanceAfter(klass({ notMarked: 3 }), { booked: [{ status: 'attended' }, { status: 'attended' }, { status: 'no_show' }] });
+    expect(classFacts(marked, '12h', 'Riverside')[1]).toBe('2 attendees');
   });
 
   it('marking is done once nobody is left', () => {

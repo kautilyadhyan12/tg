@@ -128,8 +128,8 @@ export function classTags(c) {
 
 /** The groups of the list, in the order they are dealt with: whether a class counts at all comes before who was there. */
 export const REVIEW_GROUPS = [
-  { key: 'no_coach', title: 'Classes without a coach', why: 'Not counted for anyone until you choose who taught them.' },
-  { key: 'closed_day', title: 'Classes on a day you were closed', why: 'Not counted until you say whether they took place.' },
+  { key: 'no_coach', title: 'Classes without a coach', why: 'Not counted for anyone until their coach is chosen.' },
+  { key: 'closed_day', title: 'Classes on a day you were closed', why: 'Not counted until somebody confirms that they took place.' },
   { key: 'attendance', title: 'Classes with attendance not marked', why: 'The class is counted. People who are not marked are not counted as attendees.' },
   { key: 'sessions', title: 'Personal training sessions not marked', why: 'Not counted until they are marked Attended or No-show.' },
   { key: 'hours', title: 'Hours to check', why: 'Shifts that are not approved, or have no clock-out.' },
@@ -141,8 +141,10 @@ export const groupOfClass = (c) => (c.state === 'no_coach' || c.state === 'close
 export function classFacts(c, clockFormat, businessName) {
   const who = c.coach === null ? 'No coach' : `Coach: ${c.coach.name}`;
   const lines = [`${classWhen(c, clockFormat)} · ${who}`];
-  if (groupOfClass(c) === 'attendance') {
-    const booked = c.attended + c.noShows + c.notMarked;
+  const booked = c.attended + c.noShows + c.notMarked;
+  if (c.state === 'not_held') {
+    lines.push(booked === 0 ? 'No bookings' : 'Its bookings are cancelled.');
+  } else if (groupOfClass(c) === 'attendance' && c.notMarked > 0) {
     lines.push(
       c.attended + c.noShows === 0
         ? `${counted(booked, 'person', 'people')} booked. No one is marked Attended or No-show.`
@@ -176,8 +178,12 @@ export function hoursFacts(person) {
   return { lines: [said, missed].filter((w) => w !== null), button: waiting.length > 0 ? 'Check and approve' : 'Add finish time' };
 }
 
-/** "Showing the oldest 100 of 976." where not all are named; null otherwise. */
-export const partWords = (shown, total) => (total > shown ? `Showing the oldest ${shown.toLocaleString('en')} of ${total.toLocaleString('en')}. The rest appear as you finish these.` : null);
+/** Said over a list that names only the oldest of what there is, in one sentence; null where all of it is there. */
+export function partWords(data) {
+  const of = (shown, total, one, many) => (total > shown ? [`${shown.toLocaleString('en')} of ${counted(total, one, many)}`] : []);
+  const parts = [...of(data.classes.length, data.classesTotal, 'class', 'classes'), ...of(data.sessions.length, data.sessionsTotal, 'personal training session', 'personal training sessions')];
+  return parts.length === 0 ? null : `Showing the oldest ${parts.join(' and ')}. The rest appear as you finish these.`;
+}
 
 // ── Who taught a class ──────────────────────────────────────────────────────
 
@@ -284,6 +290,20 @@ export function hoursOf(hours) {
 /** How many of a person's classes or sessions show before View all. */
 export const WORK_FIRST = 10;
 
+/** A class as it is once a correction of it is saved, so that its card never says what is no longer so. */
+export function classAfter(c, taught, name) {
+  if (taught.by === 'coach') return { ...c, coach: { userId: taught.userId, name }, state: 'counted' };
+  if (taught.by === 'nobody') return { ...c, coach: null, state: 'counted' };
+  if (taught.by === 'not_held') return { ...c, state: 'not_held' };
+  return taught.by === 'held' ? { ...c, state: 'counted' } : c;
+}
+
+/** The class with its people as they are now marked. */
+export function attendanceAfter(c, list) {
+  const many = (status) => (Array.isArray(list?.booked) ? list.booked : []).filter((b) => b.status === status).length;
+  return { ...c, attended: many('attended'), noShows: many('no_show'), notMarked: many('booked') };
+}
+
 /** What marking a class's attendance came to, once nobody is left to mark; null while somebody is. */
 export function attendanceDone(list) {
   const rows = Array.isArray(list?.booked) ? list.booked : [];
@@ -295,7 +315,10 @@ export function attendanceDone(list) {
 /** The classes of one group with the ones dealt with since the list was opened, in the order they were held, so that no card
  *  moves while it is being used. `done`: `Map` of `group:id` to `{ c, text }`. */
 export function groupCards(group, classes, done) {
-  const here = classes.filter((c) => groupOfClass(c) === group).map((c) => ({ c, text: done.get(`${group}:${c.id}`)?.text ?? null }));
+  const here = classes.filter((c) => groupOfClass(c) === group).map((c) => {
+    const was = done.get(`${group}:${c.id}`);
+    return was === undefined ? { c, text: null } : { c: was.c, text: was.text };
+  });
   const ids = new Set(here.map((card) => card.c.id));
   for (const [key, was] of done) if (key.startsWith(`${group}:`) && !ids.has(was.c.id)) here.push({ c: was.c, text: was.text });
   const at = ({ c }) => `${c.day} ${String(c.startMinute).padStart(4, '0')} ${c.id}`;

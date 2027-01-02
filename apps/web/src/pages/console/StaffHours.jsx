@@ -143,7 +143,7 @@ function WeeksList({ person, shape, edit = null }) {
 function WorkTabs({ tabs, on, onPick }) {
   if (tabs.length < 2) return null;
   return (
-    <div className="c-utabs" role="tablist" aria-label="What they did">
+    <div className="c-utabs c-work-tabs" role="tablist" aria-label="Classes, sessions and hours">
       {tabs.map((tab) => (
         <button key={tab.key} type="button" role="tab" aria-selected={on === tab.key} className={on === tab.key ? 'c-utab c-utab-on' : 'c-utab'} onClick={() => onPick(tab.key)}>
           {tab.label}
