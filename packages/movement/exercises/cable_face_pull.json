@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "cable_face_pull",
+  "version": 1,
+  "movement": "face-pull",
+  "research": "Kd's research file, \"Cable Face Pull (Standing and Seated)\" (his folder, Multi-Gym/cable face pull), its twelve common mistakes; its clip is made from cable face pull4.mp4, filmed from behind and to one side; the phone goes at the side (54o-ii).",
+  "cue": {
+    "words": "Hold the rope with your arms straight out. Pull it to your face, elbows high and wide, then return slowly.",
+    "source": "Research file, \"Cable Face Pull (Standing and Seated)\", execution: step back until your arms are fully extended in front of you; pull the rope toward your nose or forehead, spreading the rope ends apart; keep your elbows high, at or slightly above shoulder level, and flared out wide; return slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "too_heavy",
+      "name": "Using too much weight",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Using too much weight. This causes jerking, leaning, and a short range of motion.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the elbows dropping) is judged as its own."
+    },
+    {
+      "id": "leans_back",
+      "name": "Leaning back into a row",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Leaning back excessively and turning it into a row. A slight lean is fine, but a big one means the load is too heavy.\"",
+      "camera": "not checked",
+      "why": "One man filmed from the side sets no line for a lean, and the camera's lean has no direction: 10 degrees back reads as 10 forward. A back that moves past 25 degrees is another movement, silent."
+    },
+    {
+      "id": "elbows_drop",
+      "name": "Letting the elbows drop",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Elbows dropping below shoulder level, which turns it into a lat and biceps row.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atLeast": 58,
+      "refused": {
+        "rule": "elbows stay high",
+        "words": "Keep your elbows high."
+      },
+      "coach": {
+        "words": "Keep your elbows high."
+      },
+      "from": "Not fitted: the face pull's own \"elbows stay high\", 58, half way between a seated row pulled high on a rope (52) and the lowest the proper face pull filmed from the side reads (64). The elbows a little low still count and nothing is said; only a pull that has become a row is called (54o-ii)."
+    },
+    {
+      "id": "pulls_to_chest",
+      "name": "Pulling to the chest or neck",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Pulling to the chest or neck instead of the face.\"",
+      "camera": "counting",
+      "rule": "hands come up"
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Shrugging your shoulders toward your ears, which shifts the work to the upper traps.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "no_rotation",
+      "name": "Skipping the turn of the hands at the end",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Skipping the external rotation at the end, which removes the rotator cuff benefit.\"",
+      "camera": "not checked",
+      "why": "One man filmed from the side sets no line for how far the forearm turns up at the end, and a rope pulled to the forehead raises it with no turn of the hands at all."
+    },
+    {
+      "id": "pulls_with_arm",
+      "name": "Pulling with the arms only",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Arms-only pulling. If your biceps burn first, start the pull with the shoulder blades.\"",
+      "camera": "cannot see",
+      "why": "Which muscle does the work is not something the body's points show: a pull led by the back and one led by the arms bend the arm alike."
+    },
+    {
+      "id": "back_arches",
+      "name": "Arching the lower back",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Hyperextending the lower back by arching at the end of the pull.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat, round or arched."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Bending the wrists or gripping too tightly",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Bending the wrists or gripping the rope too tightly.\"",
+      "camera": "cannot see",
+      "why": "The hand points are not read for form: the fingers close round the rope, and the model guesses them."
+    },
+    {
+      "id": "jerks",
+      "name": "Jerking the rope",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Jerking or using momentum instead of a controlled tempo.\"",
+      "camera": "not checked",
+      "why": "How fast the rope comes in is not timed for form: no video in Kd's folders shows a jerked face pull to set a line from."
+    },
+    {
+      "id": "head_juts",
+      "name": "Craning the neck to meet the rope",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Craning your neck forward to meet the rope. Bring the rope to your face, not your face to the rope.\"",
+      "camera": "cannot see",
+      "why": "The camera reads no measure of the head or the neck."
+    },
+    {
+      "id": "shoulders_roll",
+      "name": "Letting the shoulders roll forward",
+      "source": "Research file, \"Cable Face Pull (Standing and Seated)\": \"Letting the shoulders roll forward on the return, losing tension.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    }
+  ]
+}

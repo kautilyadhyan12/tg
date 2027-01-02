@@ -1,0 +1,224 @@
+{
+  "format": 1,
+  "name": "straight-arm-pulldown",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side on, your head, arms and thighs in the picture.",
+  "startPosition": "left as the rep begins",
+  "still": {
+    "at": 6,
+    "from": "With the arms up Kd's three women's upper arms move 0.3 to 4.2 degrees in their stillest 0.2 s, at each rest of a proper set as filmed; 6 leaves a live phone's shake room (54o-ii)."
+  },
+  "drive": {
+    "measure": "upper arms lean",
+    "toward": "lower",
+    "read": "either",
+    "sides": "each",
+    "hiddenArm": "may be misread"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 80,
+      "from": "The arms held out in front at about shoulder height or higher: the upper arm at least 80 degrees from hanging (not fitted); Kd's women's read 92 or more there in 95 pictures of 100."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 80,
+      "from": "The hands as high as the elbows or higher: the forearm at least 80 degrees from hanging (not fitted); the women's read 102 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 120,
+      "seen": "when-seen",
+      "from": "The arms almost straight: the elbow within 60 degrees of straight (not fitted): the women's read 131 or more, in 3D the least."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 15,
+      "from": "Leaning forward from the hips, the research file's least, 15 degrees: a front raise lowered from the top brings the arms down the same way, and Kd's raisers stand within 5 degrees of upright where the women lean 30 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 70,
+      "from": "Bent forward, never lying down: at most 70 degrees from upright (not fitted); the women's read 50 at the most."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atMost": 50,
+      "seen": "when-seen",
+      "from": "Standing, the knees soft: the thighs at most 50 degrees from hanging where the camera sees them (not fitted): the women's read 39 at the most, his seated people's 51 or more."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 75,
+      "seen": "always",
+      "short": "Bring the bar down to your thighs to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: a quarter of the way back towards standing from the shallowest rep (100.89; standing 0)."
+    },
+    {
+      "name": "arms stay straight",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 121,
+      "seen": "when-seen",
+      "standard": {
+        "at": 121,
+        "room": "none",
+        "source": "Not fitted: half way between the least a straight arm reads with the bar at the thighs, 136 degrees, and the most a lat pulldown's elbow is open with the bar at the chest, 107."
+      },
+      "from": "Set by movement-check from its standard, 121 (its source beside it), used as it is. The people's furthest rep reads 155.93."
+    },
+    {
+      "name": "hands come down",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 50,
+      "seen": "when-seen",
+      "standard": {
+        "at": 50,
+        "room": "none",
+        "source": "Not fitted: about twice the most the women's forearms lean from hanging with the bar at the thighs, 27 degrees: a swing's and a bench press's hands never come so low."
+      },
+      "from": "Set by movement-check from its standard, 50 (its source beside it), used as it is. The people's furthest rep reads 26.93."
+    },
+    {
+      "name": "legs still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 25,
+      "seen": "when-seen",
+      "standard": {
+        "at": 25,
+        "room": "none",
+        "source": "Not fitted: between the most the women's knees move as they pull, 10 degrees, and a quarter squat's 40 or more (the squat's research file)."
+      },
+      "from": "Set by movement-check from its standard, 25 (its source beside it), used as it is. The people's furthest rep reads 10."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 30,
+      "seen": "when-seen",
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Not fitted: twice the most a proper pull moves the back as the arms rise and come down, 14 degrees (the clip members are shown moves it so); a deadlift's or a swing's moves it 40 or more."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 14.01."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 2.50."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.02 of their set's own best (87 reps of 3 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Bar not raised all the way",
+      "next": "Let the bar rise to eye level on every rep.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (58 reps of 3 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "legs still",
+        "room": 0.45,
+        "said": "Legs moved",
+        "next": "Keep your legs still as you pull.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.3 of the rule's line or less (66 reps of 3 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      },
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Torso moved",
+        "next": "Keep your torso still as you pull.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.19 of the rule's line or less (87 reps of 3 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

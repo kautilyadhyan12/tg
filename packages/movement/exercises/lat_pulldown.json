@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "id": "lat_pulldown",
+  "version": 1,
+  "movement": "lat-pulldown",
+  "research": "Kd's research file, \"Multi-Gym Lat Pulldown\" (his folder, Multi-Gym/Multi-Gym Lat Pulldown), its fourteen common mistakes; its clip is made from Multi-Gym Lat Pulldown3.mp4, filmed from in front and to one side (54o-ii).",
+  "cue": {
+    "words": "Thighs under the pad, hands wider than your shoulders. Pull the bar to your upper chest, then let it rise slowly.",
+    "source": "Research file, \"Multi-Gym Lat Pulldown\", procedure: the thigh pad snug over your thighs; an overhand grip about 1.5 times shoulder width; pull the bar to your upper chest or collarbone; let the bar rise slowly, taking 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "behind_neck",
+      "name": "Pulling the bar behind the neck",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Pulling the bar behind the neck: This puts the shoulder joint in a vulnerable position and strains the neck and rotator cuffs. Always pull to the front.\"",
+      "camera": "cannot see",
+      "why": "The bar is not a body point, and the hands come down beside the head whether the bar passes in front of it or behind."
+    },
+    {
+      "id": "body_swings",
+      "name": "Leaning back and swinging",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Leaning too far back and swinging: This turns it into a row and uses momentum instead of the lats. Keep your lean slight and fixed.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atMost": 40,
+      "refused": {
+        "rule": "trunk still",
+        "words": "Keep your torso still as you pull."
+      },
+      "coach": {
+        "words": "Keep your torso still as you pull."
+      },
+      "from": "Not fitted: the lat pulldown's own \"trunk still\", 40, twice what the one man filmed side on moves his back in proper pulls, 20 (the research files allow a lean of 10 to 20). One man sets no nearer line. A lean short of it still counts and nothing is said; only a pull that has become a row is called (54o-ii)."
+    },
+    {
+      "id": "pulls_with_arm",
+      "name": "Using only the arms",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Using only the arms: The biceps take over and the lats get less work. Start the pull with your shoulder blades.\"",
+      "camera": "cannot see",
+      "why": "Which muscle does the work is not something the body's points show: a pull led by the back and one led by the arms bend the arm alike."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Shrugging the shoulders toward your ears: This shifts the work to the upper traps. Keep your shoulders down.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "grip_too_wide",
+      "name": "Gripping the bar too wide",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Grip too wide: This shortens the range of motion and strains the shoulders. Keep your grip near 1.5 times shoulder width.\"",
+      "camera": "not checked",
+      "why": "From in front and to one side the bar points partly at the phone, so how far apart the hands are is read in few pictures, and no video in Kd's folders shows a grip set too wide to set a line from."
+    },
+    {
+      "id": "grip_narrow_elbows_flare",
+      "name": "Gripping too narrow or flaring the elbows",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Grip too narrow or elbows flared out: The movement shifts to the arms and loses the lat stretch. Keep your elbows pointing down.\"",
+      "camera": "not checked",
+      "why": "The reverse-grip pulldown, a proper exercise counted by the same movement, holds the hands at shoulder width, and no video in Kd's folders shows the elbows flared wrong to set a line from."
+    },
+    {
+      "id": "arms_not_extended",
+      "name": "Not letting the arms extend fully at the top",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Not letting the arms extend fully at the top: You lose the stretch and half of the range. Let your arms straighten under control.\"",
+      "camera": "not checked",
+      "why": "Nothing is said during the set: how far the arms come back up is scored for each rep against the set's own first ones, and the report says it (\"Arms not straightened\")."
+    },
+    {
+      "id": "weight_yanks",
+      "name": "Letting the weight yank your shoulders up",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Letting the weight yank your shoulders up: The stack's pull can strain the shoulder. Control the return.\"",
+      "camera": "not checked",
+      "why": "How fast the bar goes back up is not timed for form: no video in Kd's folders shows the stack let go to set a line from."
+    },
+    {
+      "id": "bounces",
+      "name": "Bouncing or jerking the bar",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Bouncing at the bottom or jerking the bar: This uses momentum. Move smoothly.\"",
+      "camera": "not checked",
+      "why": "How fast the bar comes down is not timed for form: no video in Kd's folders shows a jerked pulldown to set a line from."
+    },
+    {
+      "id": "thigh_pad_loose",
+      "name": "Leaving the thigh pad too loose",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Thigh pad too loose: Your hips lift off the seat when you pull. Adjust the pad so your thighs are secure.\"",
+      "camera": "cannot see",
+      "why": "The pad is not a body point, and it hides the thighs and often the hips from the phone."
+    },
+    {
+      "id": "head_juts",
+      "name": "Pushing the head forward to meet the bar",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Jutting your head forward to meet the bar: This strains the neck. Keep your head neutral and bring the bar to your chest.\"",
+      "camera": "cannot see",
+      "why": "The camera reads no measure of the head or the neck."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Bending the wrists backward",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Bending the wrists backward: This strains the wrists. Keep your knuckles in line with your forearms.\"",
+      "camera": "cannot see",
+      "why": "The hand points are not read for form: the fingers close round the bar, and the model guesses them."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Loading too heavy",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Loading too heavy: Form breaks down and the body swings. Choose a weight you can control for the full set.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the torso swinging) is judged as its own."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Holding your breath: Exhale on the pull and inhale on the return.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see or hear breathing."
+    }
+  ]
+}

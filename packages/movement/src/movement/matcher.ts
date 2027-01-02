@@ -588,7 +588,7 @@ function readOnSide(read: MovementRead, side: Side): MovementRead {
 
 /** One side of a movement driven by each side: its drive, every condition and every rule read on that side alone. */
 export function movementOnSide(movement: Movement, side: Side): Movement {
-  const drive = { measure: sideOf(movement.drive.measure, side), toward: movement.drive.toward, ...(movement.drive.read === undefined ? {} : { read: movement.drive.read }) };
+  const drive = { measure: sideOf(movement.drive.measure, side), toward: movement.drive.toward, ...(movement.drive.read === undefined ? {} : { read: movement.drive.read }), ...(movement.drive.begins === undefined ? {} : { begins: movement.drive.begins }) };
   return {
     ...movement,
     drive,
