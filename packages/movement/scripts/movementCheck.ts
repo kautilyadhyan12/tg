@@ -597,15 +597,6 @@ export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], als
     if (values.length === 0 && leftOut && rule.standard?.room === "none") {
       return { rule: rule.name, bound: rule.standard.at, from: Number.NaN, standing: Number.NaN, reps: 0 };
     }
-    // A line used as it is that the people who set the numbers never show (54o-ii: a face puller filmed side on, his legs out of the picture)
-    // is read from the movement's other proper sets, which set nothing: one real rep must still have shown it, and a movement with no rep
-    // of its own at all is refused as ever.
-    if (values.length === 0 && reps.length > 0 && all !== null && rule.standard?.room === "none") {
-      const proper = all.filter((v) => forMovement(v.entry, movement.name).movement === movement.name && (v.entry.reps ?? 0) > 0);
-      const showed = repsOf(movement, proper).flatMap((r) => (typeof r.readings[rule.name] === "number" ? [r] : []));
-      const shown = showed.flatMap((r) => r.readings[rule.name] ?? []);
-      if (shown.length > 0) return { rule: rule.name, bound: rule.standard.at, from: rule.atLeast !== undefined ? Math.min(...shown) : Math.max(...shown), standing: median(showed.flatMap((r) => r.standing[rule.name] ?? [])), reps: shown.length };
-    }
     if (values.length === 0) throw new Error(`No rep of ${movement.name} read "${rule.name}": nothing to set it from.`);
     const atLeast = rule.atLeast !== undefined;
     // The rep furthest the way the rule refuses: for a count rule the shallowest, for a match rule the furthest out.

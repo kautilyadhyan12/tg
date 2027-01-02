@@ -4223,11 +4223,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
     under: {
       "push-press": { open: PUSH_PRESS_COUNTS_A_JERK },
-      "face-pull": {
-        told:
-          "54o-ii: done twice as slowly, his arms between the clean and the jerk read held out at his shoulders' height and his elbows closing a little read as a face pull stopped " +
-          'short: told "Pull the rope to your face to count." once, never counted. As filmed and under every other replay the face pull says nothing.',
-      },
       "squat-jack": {
         told:
           "54t-ii: with fewer or uneven pictures, shaken points or done faster, under the squat jack his split jerk's landing, his feet jumping apart as he " +

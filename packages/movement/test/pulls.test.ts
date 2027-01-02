@@ -96,9 +96,8 @@ interface Pose {
   trunk: number | null;
   thigh: number | null;
   knee: number | null;
-  /** How far apart the hands are, trunks, and how high the shoulders stand over them, legs; not seen unless said. */
+  /** How far apart the hands are, trunks; not seen unless said. */
   apart?: number | null;
-  over?: number | null;
 }
 const STEP = 1000 / 30;
 /** How far into a rep, 0 to 1: at the start until 1.5 s, all the way by 2.5 s, held 0.3 s, back by `backAt`, 3.8 s unless said. */
@@ -109,13 +108,13 @@ const UP: Pose = { upper: 135, forearm: 166, elbow: 150, trunk: 8, thigh: 82, kn
 const DOWN: Pose = { upper: 30, forearm: 135, elbow: 75, trunk: 14, thigh: 82, knee: 95, apart: 1.25 };
 const HIGH: Pose = { upper: 108, forearm: 116, elbow: 162, trunk: 40, thigh: 25, knee: 155 };
 const THIGHS: Pose = { upper: 8, forearm: 16, elbow: 160, trunk: 34, thigh: 25, knee: 152 };
-const OUT: Pose = { upper: 92, forearm: 101, elbow: 168, trunk: 7, thigh: 8, knee: 172, over: -0.05 };
-const IN: Pose = { upper: 76, forearm: 130, elbow: 70, trunk: 8, thigh: 8, knee: 172, over: -0.2 };
+const OUT: Pose = { upper: 92, forearm: 101, elbow: 168, trunk: 7, thigh: 8, knee: 172 };
+const IN: Pose = { upper: 76, forearm: 130, elbow: 70, trunk: 8, thigh: 8, knee: 172 };
 
 type Shape = (t: number) => Pose;
 const mixed = (a: Pose, b: Pose, k: number): Pose => {
   const mix = (x: number | null, y: number | null): number | null => (x === null || y === null ? null : x + (y - x) * k);
-  return { upper: mix(a.upper, b.upper), forearm: mix(a.forearm, b.forearm), elbow: mix(a.elbow, b.elbow), trunk: mix(a.trunk, b.trunk), thigh: mix(a.thigh, b.thigh), knee: mix(a.knee, b.knee), apart: mix(a.apart ?? null, b.apart ?? null), over: mix(a.over ?? null, b.over ?? null) };
+  return { upper: mix(a.upper, b.upper), forearm: mix(a.forearm, b.forearm), elbow: mix(a.elbow, b.elbow), trunk: mix(a.trunk, b.trunk), thigh: mix(a.thigh, b.thigh), knee: mix(a.knee, b.knee), apart: mix(a.apart ?? null, b.apart ?? null) };
 };
 const drawn =
   (start: Pose, end: Pose, over: (k: number, t: number) => Partial<Pose> = () => ({}), backAt?: number): Shape =>
@@ -159,7 +158,6 @@ function reps(movement: Movement, right: Shape, left: Shape = right, until = 600
       ["right knee", reading(r.knee)],
       ["trunk lean", reading(r.trunk)],
       ["hands apart", reading(r.apart ?? null)],
-      ["shoulders over hands", reading(r.over ?? null)],
       ["hips apart", { flat: 0.4, world: 0.4, shown: 0.4, off: 0 }],
     ]);
     const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? reading(null)]));
@@ -217,9 +215,8 @@ describe("each match rule: another movement is not counted, and is told nothing"
     ["straight-arm-pulldown", "hands come down", { forearm: 63 }, { forearm: 72 }],
     ["straight-arm-pulldown", "legs still", { knee: 132 }, { knee: 127 }],
     ["straight-arm-pulldown", "trunk still", { trunk: 12 }, { trunk: 8 }],
-    ["face-pull", "elbows stay high", { upper: 61 }, { upper: 54 }],
+    ["face-pull", "elbows stay high", { upper: 64 }, { upper: 59 }],
     ["face-pull", "hands come up", { forearm: 110 }, { forearm: 103 }],
-    ["face-pull", "hands at the face", { over: -0.12 }, { over: -0.08 }],
     ["face-pull", "trunk still", { trunk: 30 }, { trunk: 35 }],
   ])("%s, %s: counted just inside its line, another movement just outside", (name, rule, inside, outside) => {
     const way = WAYS.find((w) => w[0] === name);

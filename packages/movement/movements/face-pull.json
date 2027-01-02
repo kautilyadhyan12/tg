@@ -107,14 +107,14 @@
           "upper arms lean"
         ]
       },
-      "atLeast": 58,
+      "atLeast": 62,
       "seen": "when-seen",
       "standard": {
-        "at": 58,
+        "at": 62,
         "room": "none",
-        "source": "Not fitted: half way between the most a row leans the upper arm with the elbow back, 52 degrees from hanging (a rope pulled high), and the least the side-on man's does at his face, 64."
+        "source": "Not fitted: between the most a machine chest press's upper arm leans with the hands at the chest, 61 degrees from hanging, seen from 8 to 28 degrees further round (65 at 8 alone, left written), and the least the side-on man's does at his face over 100 readings, 64 (70 as filmed). A seated row's, pulled high on a rope, is 52. At 58 two presses counted 1 to 3 (round one, H2)."
       },
-      "from": "Set by movement-check from its standard, 58 (its source beside it), used as it is. The people's furthest rep reads 69.72."
+      "from": "Set by movement-check from its standard, 62 (its source beside it), used as it is. The people's furthest rep reads 69.72."
     },
     {
       "name": "hands come up",
@@ -131,28 +131,9 @@
       "standard": {
         "at": 107,
         "room": "none",
-        "source": "Not fitted: between a machine press's hands at the chest seen from in front, 102 degrees from hanging, and the least the side-on man's forearm leans at his face, 112."
+        "source": "Not fitted: between a machine press's hands at the chest seen from in front, 102 degrees from hanging, and the least the side-on man's forearm leans at his face over 100 readings, 114 (the phone's, his arms drawn 14 degrees lower; 123 as filmed)."
       },
       "from": "Set by movement-check from its standard, 107 (its source beside it), used as it is. The people's furthest rep reads 123.37."
-    },
-    {
-      "name": "hands at the face",
-      "role": "match",
-      "at": "bottom",
-      "read": {
-        "kind": "value",
-        "measures": [
-          "shoulders over hands"
-        ]
-      },
-      "atMost": -0.1,
-      "seen": "when-seen",
-      "standard": {
-        "at": -0.1,
-        "room": "none",
-        "source": "Not fitted: the hands above the shoulders, half way between a machine chest press's at the chest, the shoulders 0.01 of a leg under the hands to 0.08 over them (two of Kd's presses seen from 8 to 28 degrees further round counted 1 to 3), and the least his puller's hands stand above the shoulders at his face, 0.18 (round one, H2). Side on with the legs out of the picture it is not read, and passes."
-      },
-      "from": "Set by movement-check from its standard, -0.1 (its source beside it), used as it is. The people's furthest rep reads -0.20."
     },
     {
       "name": "trunk still",

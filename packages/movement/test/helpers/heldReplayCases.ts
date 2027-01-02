@@ -241,7 +241,7 @@ export const HELD_CASES: readonly HeldCase[] = [
     name: "face-pull",
     videos: 2,
     untried: ["nearer: face_pull_1 0.5-10.6 s"],
-    told: ["8 a second: clean_and_jerk_barbell_5 0-13.85 s", "twice as slow: clean_and_jerk_barbell_1 0-10.15 s"],
+    told: ["8 a second: clean_and_jerk_barbell_5 0-13.85 s"],
   },
   // The dip (ROADMAP 54q-ii): Kd's parallel-bar, band-assisted and weighted dip folders.
   { name: "dip", videos: 4, untried: [] },
