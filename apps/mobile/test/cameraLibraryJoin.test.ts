@@ -4,7 +4,7 @@ import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLi
 import { checkedOf } from "@app/movement";
 import { NAME, exerciseVoiceOf } from "@app/shared";
 import { tryClipOf } from "../src/camera/tryHowTos";
-import { inNearHand } from "../src/camera/setUpGuide";
+import { onNearSide } from "../src/camera/setUpGuide";
 import { VOICE, fileOf } from "../src/camera/voice";
 import { countedBy } from "../src/library/filters";
 import { COUNTED_WORDS } from "../src/library/words";
@@ -368,7 +368,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   });
 
   it("65g: a lift the camera counts only with the weight in the hand nearer the phone is one hand a set, never half each side within one", () => {
-    const nearHand = CAMERA_EXERCISES.filter((e) => inNearHand(e.side) && e.libraryId !== null);
+    const nearHand = CAMERA_EXERCISES.filter((e) => onNearSide(e.side) && e.libraryId !== null);
     expect(nearHand.map((e) => e.libraryId).sort()).toEqual(["dumbbell_squat_snatch", "kettlebell_snatch", "one_arm_kettlebell_row", "one_handed_kettlebell_swing"]);
     for (const e of nearHand) {
       const set = LIBRARY.find((l) => l.id === e.libraryId)?.set;

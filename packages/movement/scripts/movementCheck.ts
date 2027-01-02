@@ -113,10 +113,16 @@ export const MEASURING_SHOULDERS = 0.8;
  *  press, driven by the straighter elbow, keeps the 15 its numbers were set with. */
 export const MEASURING_ELBOW = 40;
 
+/** The same for a drive on the knees, each leg by itself (54r, the leg machines), degrees: a rep starts at half of it, 20, and is back
+ *  within 20 of where the leg rested. Kd's people at the leg machines open or close the knee 40 to 113 degrees in a rep; measured with
+ *  the trunk's 15, a man talking with his legs out at the leg press, his knees giving 28 degrees, was a rep to set the depth from. */
+export const MEASURING_KNEE = 40;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
   if (movement.drive.measure === "both elbows") return MEASURING_ELBOW;
+  if (movement.drive.measure === "both knees" || movement.drive.measure === "more bent knee") return MEASURING_KNEE;
   if (UPPER_ARM_DRIVES.has(movement.drive.measure) && movement.drive.toward === "lower") return MEASURING_UPPER_ARM;
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
   if (movement.drive.measure === "wrists height") return MEASURING_HANDS;

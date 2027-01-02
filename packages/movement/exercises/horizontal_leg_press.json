@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "horizontal_leg_press",
+  "version": 1,
+  "movement": "leg-press",
+  "research": "Kd's research file, \"Horizontal Leg Press (Seated Machine)\" (his folder, Multi-Gym/horizontal leg press), its twelve common mistakes, the one on weight and half reps split in two (54r).",
+  "cue": {
+    "words": "Back flat on the seat, feet shoulder-width apart. Push until your legs are almost straight, then return slowly.",
+    "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": sit with your back and hips flat against the pad; place your feet flat on the platform, about shoulder-width apart; push the platform away until your legs are almost straight, stopping just short of locking out; lower slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "hips_tuck",
+      "name": "Hips tucking under or lifting at the bottom",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Hips lifting or tucking under (posterior pelvic tilt) at the bottom. This rounds the lower back under load and is the most common injury risk on this machine.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine or the pelvis: the camera reads where the hips are, not how they are tilted, and the seat hides them."
+    },
+    {
+      "id": "knees_lock",
+      "name": "Locking the knees hard at the top",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Locking out the knees at the top. This loads the joint instead of the muscle.\"",
+      "camera": "not checked",
+      "why": "The camera reads how straight the knee is, not how hard it is pressed there, and Kd's proper reps read up to 177 degrees."
+    },
+    {
+      "id": "goes_too_deep",
+      "name": "Going too deep with the back off the pad",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Going too deep with your back leaving the pad. Depth is limited by your pelvis staying flat, not by how far the platform travels.\"",
+      "camera": "not checked",
+      "why": "The camera does not see the pad, and how deep is too deep is each person's own: Kd's proper reps bend the knees to 64 to 85 degrees."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Knees caving inward (valgus). Push them out in line with your toes.\"",
+      "camera": "cannot see",
+      "why": "From the side, where the camera counts it, one knee hides the other."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Lifting your heels so the load goes to the toes and knees. Keep the whole foot planted.\"",
+      "camera": "cannot see",
+      "why": "The plate hides the feet, or stands right behind them, and the model's foot points wander there by more than a heel lifts."
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Bouncing out of the bottom instead of controlling the rep.\"",
+      "camera": "not checked",
+      "why": "No video shows a bounce to set a line from, and a proper rep may turn without a pause: one of Kd's people rests under half a second."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Using too much weight with short, half reps.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the body swinging) is judged as its own."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Using too much weight with short, half reps.\"",
+      "camera": "counting",
+      "rule": "legs almost straight"
+    },
+    {
+      "id": "hands_push_knees",
+      "name": "Pushing on the knees with the hands",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Pushing on your knees with your hands to finish a rep.\"",
+      "camera": "not checked",
+      "why": "The camera sees hands on the thighs but not whether they push, and one of Kd's people rests his there as he talks."
+    },
+    {
+      "id": "feet_too_low",
+      "name": "Feet too low on the plate",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Placing feet too low with heavy load, which can stress the knees.\"",
+      "camera": "cannot see",
+      "why": "The camera reads the body, not the plate: it does not see where on it the feet are."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Holding your breath and straining, which spikes blood pressure.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see breathing."
+    },
+    {
+      "id": "uneven_legs",
+      "name": "One leg doing more than the other",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Uneven pushing with one leg doing more than the other.\"",
+      "camera": "cannot see",
+      "why": "From the side the near leg hides the far one."
+    },
+    {
+      "id": "safety_stops",
+      "name": "Not setting the safety stops",
+      "source": "Research file, \"Horizontal Leg Press (Seated Machine)\": \"Neglecting the safety stops, so you can't rack the weight if you fail.\"",
+      "camera": "cannot see",
+      "why": "The camera reads the body, not the machine."
+    }
+  ]
+}

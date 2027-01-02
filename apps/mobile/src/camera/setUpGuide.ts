@@ -23,11 +23,12 @@ import { wordsFor, type OwnWhen } from "./voice";
 // during a rep, nor over another line: the guide waits until the voice is quiet. The screen shows the same words, sound on or
 // off, for as long as they are true.
 
-/** A one-handed exercise counted side on, the weight in the hand nearer the phone, by what the hand holds. */
-export type NearHand = "near hand" | "near hand, dumbbell";
+/** An exercise of one hand or one leg a set, counted side on, the working side nearer the phone: by what the hand holds, or the leg
+ *  (54r, a standing leg curl, whose standing leg hides the other between two curls). */
+export type NearSide = "near hand" | "near hand, dumbbell" | "near leg";
 
-/** The side of an exercise counted only with the weight in the hand nearer the phone: one hand a set (`changeHandsEachSet`). */
-export const inNearHand = (side: Place["side"]): side is NearHand => side === "near hand" || side === "near hand, dumbbell";
+/** Whether it is one counted only with its working hand or leg nearer the phone. */
+export const onNearSide = (side: Place["side"]): side is NearSide => side === "near hand" || side === "near hand, dumbbell" || side === "near leg";
 
 /** What of the body the camera needs, and whether the person can step back: at a bench, a machine, a rack, a bar that lies
  *  loaded, or lying on the floor ("fixed") they cannot, and the phone is moved. Somebody with a bar on their shoulders must never
@@ -38,9 +39,12 @@ export interface Place {
   /** Where the phone goes, told to an exercise with no picture of its own (54t-i): "side on" for one the camera counts only side
    *  on (a kettlebell swing facing the phone counts nothing); "near hand" for a one-handed one counted side on, the weight in the
    *  hand nearer the phone (in the far hand the body hides the arm that holds it, and the camera sees another movement), said of a
-   *  bell, or, "near hand, dumbbell", of a dumbbell (54t-iii). Left out: a few steps away, where the phone can see the person. "in front" is said with a picture too (54n-ii): the incline
+   *  bell, or, "near hand, dumbbell", of a dumbbell (54t-iii); "near leg" for one leg a set, standing (54r). Left out: a few steps away, where the phone can see the person. "in front" is said with a picture too (54n-ii): the incline
    *  fly's own shows the man from behind the bench, whose back hides him from the camera. */
-  readonly side?: "side on" | NearHand | "in front";
+  readonly side?: "side on" | NearSide | "in front";
+  /** `side` is said with a picture too: the exercise's own shows it from where the camera counts nothing (54r: the leg extension's, from
+   *  half in front, where the roller hides the feet). */
+  readonly overPicture?: true;
   /** The exercise's body is clearly wider than it is tall over a set, worked out from its real videos
    *  (`packages/movement/wide-exercises.json`): somebody cut off at the sides of an upright phone's picture may turn it. */
   readonly wide?: boolean;
@@ -68,7 +72,7 @@ export const ELSEWHERE_MS = 1_000;
 export const REST_MS = 3_000;
 /** How long the screen keeps "No reps counted yet. ...". */
 export const NO_REPS_SHOWN_MS = 8_000;
-/** How to do the exercise takes this long to hear, or to read, the sound off: the longest is 7.44 s (`voiceQueue.ts`). The screen keeps
+/** How to do the exercise takes this long to hear, or to read, the sound off: the longest is 7.55 s (`voiceQueue.ts`). The screen keeps
  *  it this long after three other movements, and movements made meanwhile are nobody's who has been told and does otherwise. */
 export const HOW_TO_MS = 8_000;
 /** What called for a line is over only once it has been so this long: one picture read otherwise neither starts a wait again nor
@@ -288,10 +292,13 @@ export class SetUpGuide {
 
 /** The recorded line that says it: with a picture of the exercise on the screen, or with none, which is told nothing of a picture. */
 export function guideWhen(line: Exclude<GuideLine, "how to" | "how to again">, place: Place, picture: boolean): OwnWhen {
-  if (place.side === "in front" && (line === "place" || line === "no reps")) return "place the phone in front";
+  const { side } = place;
+  // Where the phone goes in the exercise's own words: with no picture to show it, or with one that shows another place.
+  const own = side !== undefined && (!picture || side === "in front" || place.overPicture === true) ? (`place the phone ${side}` as const) : null;
+  if (own !== null && (line === "place" || line === "no reps")) return own;
   switch (line) {
     case "place":
-      return picture ? "place the phone" : inNearHand(place.side) ? `place the phone ${place.side}` : place.side === "side on" ? "place the phone side on" : "place the phone alone";
+      return picture ? "place the phone" : "place the phone alone";
     case "step back":
       return place.spot === "fixed" ? (place.needs === "whole" ? "phone back whole" : "phone back upper") : place.needs === "whole" ? "step back whole" : "step back upper";
     case "back or turn":
@@ -299,9 +306,9 @@ export function guideWhen(line: Exclude<GuideLine, "how to" | "how to again">, p
     case "start position":
       return picture ? "start position" : "start position alone";
     case "no reps":
-      // No rep after a while: an exercise counted side on is told where the phone goes again, the bell in the hand nearer it for a
+      // No rep after a while: an exercise with a place of its own is told it again (`own`), the bell in the hand nearer the phone for a
       // one-handed one (54t-i, the re-check's L7: the member changing hands for the next set holds it in the far one, and counts nothing).
-      return picture ? "no reps" : inNearHand(place.side) ? `place the phone ${place.side}` : place.side === "side on" ? "place the phone side on" : "no reps alone";
+      return picture ? "no reps" : "no reps alone";
   }
 }
 

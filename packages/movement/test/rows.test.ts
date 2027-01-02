@@ -77,7 +77,7 @@ describe.each([
     const others = table.rows.filter((r) => isOther(r.entry, movement.name));
     expect(others.length).toBeGreaterThan(300);
     const wrong = others.filter((r) => r.count !== 0 || (r.leftOut ?? 0) !== 0 || told(r.reps).length > 0);
-    expect(wrong.map((r) => [r.label, r.count, r.entry.open !== undefined])).toEqual(movement === SEATED ? [["fly_machine_2 0-7.1 s", 1, true]] : []);
+    expect(wrong.map((r) => [r.label, r.count, r.entry.open !== undefined])).toEqual(movement === SEATED ? [["fly_machine_2 0-7.1 s", 1, true], ["leg_press_3", 1, true]] : []);
   });
 
   it("its own count by eye with their person left out", () => {

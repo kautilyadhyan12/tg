@@ -635,6 +635,11 @@ const BOTH_SIDES = [
   // floor to the shoulders. Facing the phone the forearm racked at the shoulder is refused on the picture (its 3D points
   // and the picture 30 degrees or more apart on Kd's dumbbell cleans), where the hands' height is given.
   { name: "wrists height", unit: "legs", sides: ["left wrist height", "right wrist height"] },
+  // The leg machines' legs (54r), each leg read by itself: in a standing leg curl one leg curls while the other stands straight, and
+  // side on at a machine the far leg is hidden behind the near one or behind the machine and is read now and then.
+  { name: "both knees", unit: "degrees", sides: ["left knee", "right knee"] },
+  { name: "thighs lean", unit: "degrees", sides: ["left thigh lean", "right thigh lean"] },
+  { name: "shins lean", unit: "degrees", sides: ["left shin lean", "right shin lean"] },
 ] as const satisfies readonly {
   readonly name: string;
   readonly unit: Unit;
@@ -663,6 +668,23 @@ const HIGHER_ARM = [
  */
 const STRAIGHTER_ELBOW = [{ name: "straighter elbow", unit: "degrees" }] as const satisfies readonly { readonly name: string; readonly unit: Unit }[];
 
+/**
+ * The more bent of the two knees, and that leg's own thigh (54r, the leg curls): in a standing leg curl one leg curls and the other
+ * stands straight beside it, and as the curled shin passes behind the knee the model changes the two legs' names for a moment (Kd's man
+ * on the orange machine at 3.7 to 4.3 s: left 82 and right 170, then 116 and 116, then 158 and 86, then 81 and 176), so the curling
+ * leg read by its name was three curls. Whichever leg it is called, the curling one is the more bent. Two legs curling one pad
+ * together bend alike, and either is.
+ */
+const MORE_BENT_KNEE = [
+  { name: "more bent knee", unit: "degrees" },
+  { name: "more bent knee thigh lean", unit: "degrees" },
+] as const satisfies readonly { readonly name: string; readonly unit: Unit }[];
+
+const LEGS: readonly { readonly knee: (typeof DEFS)[number]["name"]; readonly thigh: (typeof DEFS)[number]["name"] }[] = [
+  { knee: "left knee", thigh: "left thigh lean" },
+  { knee: "right knee", thigh: "right thigh lean" },
+];
+
 const ARMS: readonly { readonly lean: (typeof DEFS)[number]["name"]; readonly elbow: (typeof DEFS)[number]["name"] }[] = [
   { lean: "left upper arm lean", elbow: "left elbow" },
   { lean: "right upper arm lean", elbow: "right elbow" },
@@ -674,10 +696,11 @@ export type MeasureName =
   | (typeof PICTURE_DEFS)[number]["name"]
   | (typeof BOTH_SIDES)[number]["name"]
   | (typeof HIGHER_ARM)[number]["name"]
-  | (typeof STRAIGHTER_ELBOW)[number]["name"];
+  | (typeof STRAIGHTER_ELBOW)[number]["name"]
+  | (typeof MORE_BENT_KNEE)[number]["name"];
 
 /** The fixed list, in order, with each measure's unit. */
-export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS, ...BOTH_SIDES, ...HIGHER_ARM, ...STRAIGHTER_ELBOW].map((m) => ({ name: m.name, unit: m.unit }));
+export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS, ...BOTH_SIDES, ...HIGHER_ARM, ...STRAIGHTER_ELBOW, ...MORE_BENT_KNEE].map((m) => ({ name: m.name, unit: m.unit }));
 
 /** The measures of both sides (`BOTH_SIDES`), by name. */
 export const BOTH_SIDES_MEASURES: ReadonlySet<string> = new Set<string>(BOTH_SIDES.map((b) => b.name));
@@ -729,6 +752,20 @@ function straighterElbow(elbows: readonly Reading[]): Reading {
   return pictured.reduce((a, b) => ((b.flat ?? 0) > (a.flat ?? 0) ? b : a));
 }
 
+/** The leg whose knee is the more bent (`MORE_BENT_KNEE`): of the knees the picture gives, or, where it gives neither, of those read in
+ *  3D; that leg's own readings of its knee and its thigh. None where no knee is read. */
+function moreBentLeg(readings: ReadonlyMap<MeasureName, Reading>): { readonly knee: Reading; readonly thigh: Reading } | null {
+  const legs = LEGS.flatMap((l) => {
+    const knee = readings.get(l.knee);
+    const thigh = readings.get(l.thigh);
+    return knee === undefined || thigh === undefined || knee.world === null ? [] : [{ knee, thigh, flat: knee.flat, world: knee.world }];
+  });
+  const pictured = legs.filter((l) => l.flat !== null);
+  const among = pictured.length > 0 ? pictured : legs;
+  const at = (l: (typeof legs)[number]): number => l.flat ?? l.world;
+  return among.length === 0 ? null : among.reduce((a, b) => (at(b) < at(a) ? b : a));
+}
+
 /** The arm raised higher and that arm's elbow (`HIGHER_ARM`), from each arm's own readings: the arm whose lean reads higher,
  *  each on the picture where the picture gives it, else in 3D, and that arm's readings as they are. So where the picture
  *  refuses the raised arm it gives no flat reading of it, never the other arm's (a one-arm push press's bell arm, read in 3D
@@ -759,6 +796,17 @@ const HIGHER_GAP = 10;
 const STRAIGHTER_HOLD = 400;
 /** How much more bent the elbow read instead must be for that hold, degrees: as `HIGHER_GAP`. */
 const STRAIGHTER_GAP = 10;
+
+/** One leg read alone while the other goes unread (`BodyMeasures.bentNow`), degrees and ms. Only where the two legs were read `LEGS_APART` or
+ *  more apart within `APART_FOR` of the last more bent knee given, one leg curling beside a straight one: two legs on one pad bend alike,
+ *  whichever is read. At 30 a lying curl's far leg, misread behind the near for a picture or two, was waited for, and a proper curl lost. */
+const LEGS_APART = 45;
+const APART_FOR = 500;
+/** How much straighter than the last more bent knee the leg read alone must be to be the standing one: as `HIGHER_GAP`. */
+const BENT_GAP = 10;
+/** How long it is then taken for the standing leg, ms: longer than the half second a rep whose drive goes unread is waited for (matcher.ts
+ *  `lost`), so a curl whose top is out of sight that long ends undecided, never at its top, and its way down is never another. */
+const BENT_HOLD = 600;
 
 export interface MeasuredBody {
   readonly t: number;
@@ -960,6 +1008,9 @@ export class BodyMeasures {
   private elbowsLast: ({ readonly t: number; readonly at: number } | null)[] = ARMS.map(() => null);
   /** The straighter elbow as given on the picture over the last `STRAIGHTER_HOLD` (`straighterNow`). */
   private straighterGiven: { readonly t: number; readonly at: number }[] = [];
+  /** The more bent knee as last given on the picture, and when the two knees were last read `LEGS_APART` or more apart on it (`bentNow`). */
+  private bentLast: { readonly t: number; readonly flat: number | null; readonly world: number } | null = null;
+  private legsApartAt: number | null = null;
   private lengths = new Map<number, Memory>();
   private readonly flatFloor = new Floor();
   private readonly worldFloor = new Floor();
@@ -1012,6 +1063,30 @@ export class BodyMeasures {
     return found;
   }
 
+  /** The leg whose knee is the more bent (`moreBentLeg`), no reading while only the standing leg is likely read: one leg alone, straighter than
+   *  the more bent knee last given. Whatever the model calls it: as the curled leg hides at the top of a standing curl the model gives its
+   *  name to the standing one (Kd's man on the orange machine: "left" 96 degrees, then 150 in the next picture, 162 after it), and read so,
+   *  the curl ended at its top and its way down was another (54r, round one, H2). */
+  private bentNow(t: number, readings: ReadonlyMap<MeasureName, Reading>): { readonly knee: Reading; readonly thigh: Reading } | null {
+    const found = moreBentLeg(readings);
+    if (found === null || found.knee.world === null) return found;
+    const { flat, world } = found.knee;
+    const knees = LEGS.flatMap((l) => readings.get(l.knee) ?? []);
+    const pictured = knees.flatMap((r) => r.flat ?? []);
+    if (Math.max(...pictured) - Math.min(...pictured) >= LEGS_APART) this.legsApartAt = t;
+    // One leg read alone: on the picture, or, where that gives neither, in 3D, which would keep the rep going while the leg hides.
+    const alone = (flat === null ? knees.filter((r) => r.world !== null) : pictured).length === 1;
+    const last = this.bentLast;
+    const apart = last !== null && this.legsApartAt !== null && last.t - this.legsApartAt <= APART_FOR;
+    if (apart && alone && t - last.t <= BENT_HOLD) {
+      // The picture's against the picture's, the 3D against the 3D: the two read one knee up to 20 degrees apart.
+      const straighter = flat !== null && last.flat !== null ? flat - last.flat : world - last.world;
+      if (straighter > BENT_GAP) return null;
+    }
+    this.bentLast = { t, flat, world };
+    return found;
+  }
+
   next(body: SteadyBody): MeasuredBody {
     const { t, aspect, size: perMetre, points, fresh } = body;
     const limits = this.limits;
@@ -1019,6 +1094,8 @@ export class BodyMeasures {
       this.higherLast = null;
       this.elbowsLast = ARMS.map(() => null);
       this.straighterGiven = [];
+      this.bentLast = null;
+      this.legsApartAt = null;
       this.lengths = new Map();
       this.flatFloor.reset();
       this.worldFloor.reset();
@@ -1105,6 +1182,9 @@ export class BodyMeasures {
     readings.set("higher upper arm lean", higher?.lean ?? none);
     readings.set("higher arm elbow", higher?.elbow ?? none);
     readings.set("straighter elbow", this.straighterNow(t, readings));
+    const bent = this.bentNow(t, readings);
+    readings.set("more bent knee", bent?.knee ?? none);
+    readings.set("more bent knee thigh lean", bent?.thigh ?? none);
     return { t, leg, trunk, onFloor: flatSpace !== null && this.flatFloor.settled, readings, fresh };
   }
 

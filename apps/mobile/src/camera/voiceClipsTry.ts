@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 32) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 33) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_how_squat_1 from "@app/movement/voice/clips/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "@app/movement/voice/clips/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "@app/movement/voice/clips/how_sumo_squat_1.m4a";
@@ -88,6 +88,10 @@ import clip_how_bent_over_barbell_row_1 from "@app/movement/voice/clips/how_bent
 import clip_how_one_arm_kettlebell_row_1 from "@app/movement/voice/clips/how_one_arm_kettlebell_row_1.m4a";
 import clip_how_seated_cable_row_1 from "@app/movement/voice/clips/how_seated_cable_row_1.m4a";
 import clip_how_plate_loaded_low_row_1 from "@app/movement/voice/clips/how_plate_loaded_low_row_1.m4a";
+import clip_how_leg_extension_1 from "@app/movement/voice/clips/how_leg_extension_1.m4a";
+import clip_how_lying_leg_curl_1 from "@app/movement/voice/clips/how_lying_leg_curl_1.m4a";
+import clip_how_standing_leg_curl_1 from "@app/movement/voice/clips/how_standing_leg_curl_1.m4a";
+import clip_how_horizontal_leg_press_1 from "@app/movement/voice/clips/how_horizontal_leg_press_1.m4a";
 
 /** Every exercise's how-to, by its line's id, for Try the camera in a folder's copy: taken only by tryHowTos.ts. */
 export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -179,4 +183,8 @@ export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_one_arm_kettlebell_row: [clip_how_one_arm_kettlebell_row_1],
   how_seated_cable_row: [clip_how_seated_cable_row_1],
   how_plate_loaded_low_row: [clip_how_plate_loaded_low_row_1],
+  how_leg_extension: [clip_how_leg_extension_1],
+  how_lying_leg_curl: [clip_how_lying_leg_curl_1],
+  how_standing_leg_curl: [clip_how_standing_leg_curl_1],
+  how_horizontal_leg_press: [clip_how_horizontal_leg_press_1],
 };

@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 32) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 33) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -195,9 +195,18 @@ import clip_jump_over_bar_2 from "../../assets/voice/jump_over_bar_2.m4a";
 import clip_pull_further_back_1 from "../../assets/voice/pull_further_back_1.m4a";
 import clip_pull_further_back_2 from "../../assets/voice/pull_further_back_2.m4a";
 import clip_torso_still_1 from "../../assets/voice/torso_still_1.m4a";
+import clip_torso_still_2 from "../../assets/voice/torso_still_2.m4a";
+import clip_straighten_legs_1 from "../../assets/voice/straighten_legs_1.m4a";
+import clip_straighten_legs_2 from "../../assets/voice/straighten_legs_2.m4a";
+import clip_push_legs_1 from "../../assets/voice/push_legs_1.m4a";
+import clip_push_legs_2 from "../../assets/voice/push_legs_2.m4a";
+import clip_hips_on_bench_1 from "../../assets/voice/hips_on_bench_1.m4a";
+import clip_hips_on_bench_2 from "../../assets/voice/hips_on_bench_2.m4a";
+import clip_place_phone_near_leg_1 from "../../assets/voice/place_phone_near_leg_1.m4a";
+import clip_place_phone_near_leg_2 from "../../assets/voice/place_phone_near_leg_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 32;
+export const VOICE_CLIPS_VERSION = 33;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -262,5 +271,9 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   chest_to_floor: [clip_chest_to_floor_1, clip_chest_to_floor_2],
   jump_over_bar: [clip_jump_over_bar_1, clip_jump_over_bar_2],
   pull_further_back: [clip_pull_further_back_1, clip_pull_further_back_2],
-  torso_still: [clip_torso_still_1],
+  torso_still: [clip_torso_still_1, clip_torso_still_2],
+  straighten_legs: [clip_straighten_legs_1, clip_straighten_legs_2],
+  push_legs: [clip_push_legs_1, clip_push_legs_2],
+  hips_on_bench: [clip_hips_on_bench_1, clip_hips_on_bench_2],
+  place_phone_near_leg: [clip_place_phone_near_leg_1, clip_place_phone_near_leg_2],
 };
