@@ -9604,7 +9604,10 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
 - **When a finish is asked for** (32a-i). Open more than 14 hours, an entry is a missed clock-out: only a typed finish
   closes it. From 10 hours, or on a later day than it began, Clock out first asks "Did you finish just now?". A typed
   finish is after the clock-in, not in the future, and within 24 hours of the clock-in. Minutes are the difference
-  between the two times as shown, so a day adds up to what the screen says. A period is 62 days at most.
+  between the two times as shown, so a day adds up to what the screen says. A period is 62 days at most. A typed finish
+  for an entry that already has another is refused, saying which one stands. In the hour the clocks go back, a typed
+  time is the first of the two after the clock-in. An entry left open by somebody taken off the staff is a missed
+  clock-out at once, since they can no longer clock out.
 - **Switched on for a person** by the owner, on that staff member's row: **Records hours**. Only they get the button.
 - **Clock in, Clock out**: one button in the console, on a computer or in a phone's browser (the phone app has no
   console, RULINGS 2026-09-21). It shows "Clocked in since 9:02 am". A break is a clock out and a clock in.
