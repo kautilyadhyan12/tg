@@ -236,6 +236,7 @@ export interface EntryRow {
   addedLater: boolean;
   minutes: number;
   approved: boolean;
+  approvedBy: string | null;
   change: EntryChange | null;
 }
 
@@ -258,6 +259,7 @@ export async function entriesOf(
       added_later: boolean;
       minutes: number | null;
       approved: boolean;
+      approved_by: string | null;
       changed_by: string | null;
       changed_at: Date | null;
       reason: string | null;
@@ -273,10 +275,12 @@ export async function entriesOf(
       FROM gym_staff_hours h WHERE ${checker === null ? sql`false` : waitingWhere(sql, gymId, from, to, checker, userId)}
     )
     SELECT h.id, h.work_day::text AS work_day, h.clocked_in_at, h.clocked_out_at, h.added_later, ${minutesOf(sql)} AS minutes,
-           h.approval_id IS NOT NULL AS approved, c.display_name AS changed_by, c.created_at AS changed_at, c.reason, c.was_in, c.was_out,
+           h.approval_id IS NOT NULL AS approved, p.display_name AS approved_by, c.display_name AS changed_by, c.created_at AS changed_at, c.reason, c.was_in, c.was_out,
            w.mark, w.entries AS waiting_entries, w.minutes AS waiting_minutes
     FROM gym_staff_hours h
     CROSS JOIN waits w
+    LEFT JOIN gym_staff_hours_approvals a ON a.id = h.approval_id AND a.gym_id = h.gym_id
+    LEFT JOIN users p ON p.id = a.approved_by
     LEFT JOIN LATERAL (
       SELECT x.created_at, x.reason, x.was_in, x.was_out, u.display_name
       FROM gym_staff_hours_changes x JOIN users u ON u.id = x.changed_by
@@ -295,6 +299,7 @@ export async function entriesOf(
       addedLater: r.added_later,
       minutes: r.minutes ?? 0,
       approved: r.approved,
+      approvedBy: r.approved_by,
       change:
         r.changed_by === null || r.changed_at === null || r.reason === null
           ? null

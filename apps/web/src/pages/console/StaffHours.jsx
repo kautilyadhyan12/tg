@@ -159,6 +159,12 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
   // The one form open here: a shift's id, or 'add'. One whose shift somebody else has removed since is shut.
   const [form, setForm] = useState(null);
   const [dirty, setDirty] = useState(false);
+  // Whether the open form already says what Save waits for.
+  const [waits, setWaits] = useState(false);
+  const tellDirty = (isDirty, isWaiting) => {
+    setDirty(isDirty);
+    setWaits(isWaiting);
+  };
   const [said, setSaid] = useState(null);
   // The panel's foot, where the open form puts its buttons.
   const [foot, setFoot] = useState(null);
@@ -169,7 +175,7 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
     off: readOnly,
     said,
     foot,
-    onDirty: setDirty,
+    onDirty: tellDirty,
     open: (id) => {
       setSaid(null);
       setForm(id);
@@ -192,6 +198,7 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
       cancelLabel={open === null ? 'Close' : null}
       foot={<span ref={setFoot} className="contents" />}
       unsaved={dirty && open !== null}
+      unsavedNote={dirty && open !== null && !waits}
       testId="hours-person-panel"
     >
       {error !== null ? <ConsoleFailed message={error} onRetry={again} newLook /> : null}
@@ -202,7 +209,7 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
           {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
           <ApprovePerson key={queryKey} gymId={gymId} person={data} readOnly={readOnly} onChanged={onChanged} />
           {open === 'add' ? (
-            <ShiftForm gymId={gymId} person={data} entry={null} shape={shape} foot={foot} onDirty={setDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, null)} />
+            <ShiftForm gymId={gymId} person={data} entry={null} shape={shape} foot={foot} onDirty={tellDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, null)} />
           ) : (
             <AddHoursButton disabled={readOnly || open !== null} onOpen={() => edit.open('add')} />
           )}

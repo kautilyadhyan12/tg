@@ -312,12 +312,18 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     // Everybody's, as he sees it: hers and never his.
     expect(await approveAll(gym, arjun)).toEqual({ people: 1, entries: 1, minutes: 480 });
     expect([await approved(own), await approved(hers)]).toEqual([false, true]);
+    // Each shift says whose press it was (Kd, 2027-01-02: an owner's approval of everybody read as his own), to whoever reads it.
+    for (const reader of [gym.owner, arjun]) expect(entryIn(await personOf(gym, priya, reader), hers)).toMatchObject({ approved: true, approvedBy: "Arjun Das" });
+    expect(entryIn(await mine(gym, priya), hers)).toMatchObject({ approved: true, approvedBy: "Arjun Das" });
+    expect(entryIn(await mine(gym, arjun), own)).toMatchObject({ approved: false, approvedBy: null });
     expect((await everybody(gym, arjun)).toApprove).toBeNull();
     expect(errorOf(await approve(gym, arjun, { mark: ownersPage.toApprove?.mark ?? "" }))).toBe("nothing_to_approve");
 
     // An owner approves his. He may still correct them, and then they wait for an owner again.
     expect(await approveAll(gym, coOwner)).toEqual({ people: 1, entries: 1, minutes: 480 });
     expect(await approved(own)).toBe(true);
+    const byOwner = entryIn(await mine(gym, arjun), own).approvedBy;
+    expect(byOwner).toBe((await sql<{ display_name: string }[]>`SELECT display_name FROM users WHERE id = ${coOwner.userId}`)[0]?.display_name);
     expect((await change(gym, arjun, arjun, own, { day: "2026-12-22", time: "09:00" }, { day: "2026-12-22", time: "20:00" })).statusCode).toBe(200);
     expect(await approved(own)).toBe(false);
     const after = await personOf(gym, arjun);

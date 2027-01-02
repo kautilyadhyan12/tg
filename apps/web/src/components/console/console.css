@@ -2920,6 +2920,46 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   background: var(--bad);
   color: var(--on-bad);
 }
+/* The note that slides out of the bell when something new needs attention, and folds back in (32a-ii). Under the bell on a
+   computer; on a phone under the top bar, as wide as the screen allows. */
+.c-bell-spot { position: relative; flex: none; display: inline-flex; }
+.c-bell-note {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 340px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 8px 14px 16px;
+  border: 1.5px solid var(--ctl-line);
+  border-radius: 18px;
+  background: var(--sheet);
+  color: var(--t1);
+  box-shadow: var(--pop);
+  transform-origin: top right;
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+@starting-style {
+  .c-bell-note { opacity: 0; transform: translateY(-14px) scale(0.6); }
+}
+.c-bell-note-warn { border-color: var(--warn); }
+.c-bell-note-bad { border-color: var(--bad); }
+.c-bell-note .c-attn-dot { margin-top: 7px; }
+.c-bell-note-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; overflow-wrap: anywhere; }
+.c-bell-note-go { align-self: flex-start; min-height: 44px; margin-top: 10px; }
+.c-bell-note-x { flex: none; width: 44px; height: 44px; margin-top: -10px; }
+.c-bell-note-folding { opacity: 0; transform: translateY(-14px) scale(0.6); }
+@media (max-width: 767px) {
+  .c-topbar { position: relative; }
+  .c-topbar .c-bell-spot { position: static; }
+  .c-bell-note { top: calc(100% + 8px); right: 12px; width: min(340px, calc(100% - 24px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-bell-note { transition: none; }
+}
 /* Search (V1-e-i): the box at the left of the bar on a computer is typed in where it is, and the
    results drop down under it, in groups. On a phone the search button turns the top bar into the
    same box, and the results fill the screen under it. The line the arrows are on is lit. */
@@ -5335,12 +5375,14 @@ button.c-hours-row:hover { background: var(--raise); }
 /* Approving and correcting (32a-ii). */
 .c-hours-card > .c-hours-strip { border-radius: 0; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .c-hours-tags { display: flex; flex-wrap: wrap; gap: 0 6px; }
-.c-hours-entry .c-hours-tags { gap: 6px; }
+.c-hours-entry .c-hours-tags { gap: 6px; min-width: 0; }
+.c-hours-entry .c-tag { height: auto; min-height: 28px; padding: 5px 12px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
 .c-hours-notin { margin: 0; color: var(--warn); }
 .c-hours-form { display: flex; flex-direction: column; gap: 14px; margin: 6px 0; }
 .c-hours-times { display: flex; flex-wrap: wrap; gap: 12px; }
 .c-hours-times > * { flex: 1 1 140px; }
 .c-hours-times > :first-child { flex: 1.4 1 190px; }
+.c-hours-needs { flex: 1 0 100%; }
 /* The box's own two buttons stay in sight however many names are over them. */
 .c-hours-foot { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom, 0px)); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 12px 20px calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--sheet); border-top: 1px solid var(--line); }
 .c-hours-foot > [role='alert'] { flex: 1 0 100%; }

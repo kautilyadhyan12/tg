@@ -301,6 +301,27 @@ describe("one person's hours", () => {
     }
   });
 
+  // Kd's click-through, 2027-01-02: "many time wiped out".
+  it('a time half picked is never lost unasked: closing the panel asks first, and the page reading itself again keeps it', async () => {
+    const panel = await openPerson(RAVI);
+    fireEvent.click(shiftOf(panel, 0).getByRole('button', { name: /^Add finish time/ }));
+    const form = within(panel.getByRole('form', { name: 'Add finish time' }));
+    pickTime('Finished', { hour: '5', minute: '30' }, form);
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    expect(form.getByLabelText('Finished').textContent).toBe('5:30 --');
+    fireEvent.click(panel.getAllByRole('button', { name: 'Close' })[0]);
+    expect(panel.getByText(/aren't saved/)).toBeTruthy();
+  });
+
+  it('while Save cannot be pressed, the form says what is still to be picked', async () => {
+    const panel = await openPerson(RAVI);
+    fireEvent.click(shiftOf(panel, 0).getByRole('button', { name: /^Add finish time/ }));
+    const form = within(panel.getByRole('form', { name: 'Add finish time' }));
+    pickTime('Finished', { hour: '5', minute: '30' }, form);
+    expect(panel.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    expect(panel.getByText('Pick AM or PM for the finish time.')).toBeTruthy();
+  });
+
   it('a shift with no clock-out is given its finish, the reason already picked', async () => {
     const panel = await openPerson(RAVI);
     svc.changeHours.mockResolvedValue({ workDay: '2026-12-25' });

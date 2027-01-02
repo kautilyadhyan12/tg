@@ -297,6 +297,8 @@ export const staffHoursPersonResponseSchema = z.object({
           addedLater: z.boolean(),
           minutes,
           approved: z.boolean(),
+          /** Whose press approved it; null while it is not approved. */
+          approvedBy: z.string().nullable(),
           /** The last correction: by whom, why, and the times before it (null for hours that were added whole). */
           change: z
             .object({ ...madeBy, was: z.object({ clockedInAt: z.iso.datetime(), clockedOutAt: z.iso.datetime().nullable() }).nullable() })

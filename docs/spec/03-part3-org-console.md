@@ -8524,7 +8524,9 @@ one stands; anything it does not mention stays as §17 says.
   - **New** lists what this person may add, each opening the place it already has
     (`consolePlaces.js`): Add member, Add lead, New sale, Add class, Check in, a post. It makes
     nothing itself.
-  - **The bell** opens "Needs attention", the same list Overview shows, from any page.
+  - **The bell** opens "Needs attention", the same list Overview shows, from any page. Something new slides out of it as a
+    small note with its button, stays 8 seconds and folds back in, once a visit for each kind of thing (Kd, 2027-01-02,
+    `rulings/2027-01-02-32a-ii.md`).
 - **The menu.** V1-a's five groups stay. Added: a count beside a page only when something
   waits (new leads, members at risk, failed payments, a reported post; Overview's is the number
   of kinds waiting) · a group folds when its heading is pressed and stays as that person left
@@ -9618,7 +9620,7 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
   and pay, for the period shown, an owner, a co-owner or a ticked manager approves everybody's hours together or one person's. Nobody but an owner
   approves their own, and an approval of everybody leaves a ticked manager's own hours out and says so. A time typed in later and a shift of 10 hours or more are marked, so they are looked at first; neither is held back by itself. An
   entry with no clock-out cannot be approved until it has a finish, and an approved entry that is changed needs approving again. The person reads which
-  of theirs are approved; whoever can approve is told when a week has ended with hours waiting, with a button to them; each approval is in Staff
+  of theirs are approved, and by whom; whoever can approve is told when a week has ended with hours waiting, with a button to them; each approval is in Staff
   activity. 32b, the pay, takes approved hours alone. An approval is of what was on the screen: the page sends a mark of the shifts it showed, and hours that
   changed since are refused and shown again, never approved unseen. The bell counts weeks that have ended, the oldest eight at most.
 - **Corrections.** An owner or a ticked manager adds, changes or removes anybody's entry, with a reason that is

@@ -22,8 +22,8 @@ import {
   rowRole,
   seesHoursPage,
   spanWords,
+  saveNeeds,
   timesDraft,
-  timesReady,
   wallOf,
   weeksWorked,
 } from './staffHoursView';
@@ -193,7 +193,8 @@ describe('what a shift says of itself (32a-ii)', () => {
   const tags = (over) => entryTags({ ...shift, ...over }).map((t) => t.text);
   it.each([
     ['an ordinary one', {}, ['Not approved yet']],
-    ['an approved one', { approved: true }, ['Approved']],
+    ['an approved one', { approved: true, approvedBy: 'Nora Fields' }, ['Approved by Nora Fields']],
+    ['an approved one, on an answer from before the name', { approved: true }, ['Approved']],
     ['one minute under ten hours', { minutes: 599 }, ['Not approved yet']],
     ['ten hours', { minutes: 600 }, ['Long shift', 'Not approved yet']],
     ['a finish added later', { addedLater: true }, ['Added later', 'Not approved yet']],
@@ -244,13 +245,24 @@ describe('the form of one shift (32a-ii)', () => {
     expect([fresh('2026-12-24T04:00:00Z'), fresh('2026-12-27T18:29:00Z'), fresh('2026-12-27T18:31:00Z')]).toEqual(['2026-12-24', '2026-12-27', '']);
   });
 
-  it('is ready with both times, a change and a reason; spaces are no reason', () => {
-    const first = draft('09:00', '17:30', { reason: '' });
-    expect(timesReady(draft('09:00', '18:00'), first)).toBe(true);
-    expect(timesReady(draft('09:00', '17:30'), first)).toBe(false);
-    expect(timesReady(draft('09:00', '18:00', { reason: '' }), first)).toBe(false);
-    expect(timesReady(draft('09:00', '18:00', { reason: OTHER_REASON, other: '   ' }), first)).toBe(false);
-    expect(timesReady(draft('09:00', '18:00', { reason: OTHER_REASON, other: 'Left early' }), first)).toBe(true);
-    expect(timesReady(draft('09:00', '17:30', { day: '2026-12-30' }), first)).toBe(true);
+  const SAME = 'The finish time must be different from the start time.';
+  const half = (from, to) => ({ from, to });
+  it.each([
+    ['both times, a change and a reason', draft('09:00', '18:00'), undefined, null],
+    ['another day alone', draft('09:00', '17:30', { day: '2026-12-30' }), undefined, null],
+    ['a typed reason', draft('09:00', '18:00', { reason: OTHER_REASON, other: 'Left early' }), undefined, null],
+    ['no day', draft('09:00', '18:00', { day: '' }), undefined, 'Choose the day.'],
+    ['no start', draft('', '18:00'), undefined, 'Pick the start time.'],
+    ['no finish', draft('09:00', ''), undefined, 'Pick the finish time.'],
+    ['a start with no hour', draft('', '18:00'), half('hour', null), 'Pick the hour for the start time.'],
+    ['a finish with no minutes', draft('09:00', ''), half(null, 'minute'), 'Pick the minutes for the finish time.'],
+    ['a finish with no AM or PM', draft('09:00', ''), half(null, 'meridiem'), 'Pick AM or PM for the finish time.'],
+    ['both begun: the first first', draft('', ''), half('meridiem', 'minute'), 'Pick AM or PM for the start time.'],
+    ['the same two times', draft('09:00', '09:00'), undefined, SAME],
+    ['nothing changed', draft('09:00', '17:30'), undefined, 'Change the day or a time.'],
+    ['no reason', draft('09:00', '18:00', { reason: '' }), undefined, 'Choose a reason.'],
+    ['spaces for a reason', draft('09:00', '18:00', { reason: OTHER_REASON, other: '   ' }), undefined, 'Type the reason.'],
+  ])('says what Save waits for: %s', (_, now, begun, says) => {
+    expect(saveNeeds(now, draft('09:00', '17:30', { reason: '' }), begun)).toBe(says);
   });
 });

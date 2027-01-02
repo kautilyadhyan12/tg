@@ -12,7 +12,7 @@ import { intoView } from '../../components/console/intoView';
 import { addDays, gymToday } from './hoursView';
 import { newRequestKey } from './heldMembershipsView';
 import { saveFile } from './saveFile';
-import { OTHER_REASON, approveLists, approvedWords, dayWords, finishOf, leftWords, namesShown, peopleHours, reasonsFor, shiftsWords, spanWords, timesDraft, timesReady, toCheckWords } from './staffHoursView';
+import { OTHER_REASON, approveLists, approvedWords, dayWords, finishOf, leftWords, namesShown, peopleHours, reasonNeeds, reasonsFor, saveNeeds, shiftsWords, spanWords, timesDraft, toCheckWords } from './staffHoursView';
 
 // WHAT WHOEVER LOOKS AFTER THE HOURS DOES ON HOURS AND PAY (ROADMAP 32a-ii; spec Part 3 §19): approves what is on the
 // screen, puts a shift right in the place it is shown, and exports the days. The server decides who may.
@@ -263,7 +263,9 @@ function ReasonFields({ kind, draft, disabled, onChange }) {
 
 /** A shift's day, times and reason, opened in the place the shift is shown: to add one (`entry` null), to change one, or to
  *  give one with no clock-out its finish. Removing it is asked here too. `foot`: the panel's foot, which holds this form's
- *  buttons while it is open, so that they stay in sight. `onDone(said, day)`: what was saved, and the day it is on. */
+ *  buttons while it is open, so that they stay in sight, and what Save still waits for. `onDirty(dirty, waits)`: whether
+ *  leaving would lose anything, a time half picked too, and whether those words are on the screen. `onDone(said, day)`: what
+ *  was saved, and the day it is on. */
 export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel, onDirty }) {
   const formId = useId();
   const kind = entry === null ? 'add' : entry.clockedOutAt === null ? 'finish' : 'change';
@@ -273,6 +275,8 @@ export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel,
   // The times it had when this opened, for the server to hold against the ones it has.
   const [seen] = useState(() => (entry === null ? null : { clockedInAt: entry.clockedInAt, clockedOutAt: entry.clockedOutAt }));
   const [draft, setDraft] = useState(first);
+  // What each time still lacks while it is half picked.
+  const [half, setHalf] = useState({ from: null, to: null });
   const [removing, setRemoving] = useState(false);
   const [why, setWhy] = useState({ reason: '', other: '' });
   const [busy, setBusy] = useState(false);
@@ -283,20 +287,39 @@ export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel,
     setRefused(null);
     setDraft((was) => ({ ...was, ...part }));
   };
-  const dirty = removing || JSON.stringify(draft) !== JSON.stringify(first);
+  const pickTime = (key) => (time, lacking) => {
+    setHalf((was) => ({ ...was, [key]: lacking }));
+    change({ [key]: time });
+  };
+  const dirty = removing || half.from !== null || half.to !== null || JSON.stringify(draft) !== JSON.stringify(first);
+  const needs = removing ? reasonNeeds(why) : saveNeeds(draft, first, half);
+  const waits = needs !== null;
   const tellDirty = useRef(onDirty);
   useEffect(() => {
     tellDirty.current = onDirty;
   });
   useEffect(() => {
-    tellDirty.current(dirty);
-  }, [dirty]);
-  useEffect(() => () => tellDirty.current(false), []);
+    tellDirty.current(dirty, waits);
+  }, [dirty, waits]);
+  useEffect(() => () => tellDirty.current(false, false), []);
   useEffect(() => {
     intoView(box.current);
   }, [removing]);
 
-  const inFoot = (buttons) => (foot === null ? null : createPortal(buttons, foot));
+  const inFoot = (buttons) =>
+    foot === null
+      ? null
+      : createPortal(
+          <>
+            {needs !== null ? (
+              <p className="c-s14 c-t1 m-0 c-hours-needs" role="status">
+                {needs}
+              </p>
+            ) : null}
+            {buttons}
+          </>,
+          foot,
+        );
   const finish = finishOf(draft);
   const reasonOf = (d) => (d.reason === OTHER_REASON ? d.other.trim() : d.reason);
   const send = async (what, work, said) => {
@@ -313,7 +336,7 @@ export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel,
   };
   const save = (e) => {
     e.preventDefault();
-    if (!timesReady(draft, first)) return;
+    if (waits) return;
     const body = { start: { day: draft.day, time: draft.from }, finish, reason: reasonOf(draft) };
     void send(
       [kind, body],
@@ -323,8 +346,8 @@ export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel,
   };
   const remove = (e) => {
     e.preventDefault();
+    if (waits) return;
     const reason = reasonOf(why);
-    if (reason === '') return;
     void send(['remove', reason], (key) => staffHoursService.removeHours(gymId, person.userId, entry.id, { key, seen, reason }), 'removed');
   };
 
@@ -347,7 +370,7 @@ export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel,
         <Refusal text={refused} />
         {inFoot(
           <>
-            <button type="submit" form={formId} className="c-btn c-btn-d c-btn-lg" disabled={busy || reasonOf(why) === ''}>
+            <button type="submit" form={formId} className="c-btn c-btn-d c-btn-lg" disabled={busy || waits}>
               {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
               Remove shift
             </button>
@@ -369,14 +392,13 @@ export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel,
         </div>
         <div className="c-field">
           <span className="c-label">Started</span>
-          <TimePick label="Started" kind="opens" value={draft.from} clockFormat={shape.clockFormat} disabled={busy} onChange={(from) => change({ from })} />
+          <TimePick label="Started" kind="opens" value={draft.from} clockFormat={shape.clockFormat} disabled={busy} onChange={pickTime('from')} />
         </div>
         <div className="c-field">
           <span className="c-label">Finished</span>
-          <TimePick label="Finished" kind="opens" value={draft.to} clockFormat={shape.clockFormat} disabled={busy} onChange={(to) => change({ to })} />
+          <TimePick label="Finished" kind="opens" value={draft.to} clockFormat={shape.clockFormat} disabled={busy} onChange={pickTime('to')} />
         </div>
       </div>
-      {draft.from !== '' && draft.from === draft.to ? <p className="c-s14 c-t2 m-0">The finish time must be different from the start time.</p> : null}
       {finish !== null && finish.day !== draft.day ? <p className="c-s14 c-t1 m-0">This shift finishes the next day, {dayWords(finish.day)}.</p> : null}
       <ReasonFields kind={kind} draft={draft} disabled={busy} onChange={change} />
       <p className="c-s14 c-t2 m-0">
@@ -386,7 +408,7 @@ export function ShiftForm({ gymId, person, entry, shape, foot, onDone, onCancel,
       <Refusal text={refused} />
       {inFoot(
         <>
-          <button type="submit" form={formId} className="c-btn c-btn-p c-btn-lg" disabled={busy || !timesReady(draft, first)}>
+          <button type="submit" form={formId} className="c-btn c-btn-p c-btn-lg" disabled={busy || waits}>
             {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
             Save
           </button>

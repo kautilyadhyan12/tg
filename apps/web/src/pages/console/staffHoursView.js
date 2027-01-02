@@ -162,13 +162,13 @@ export function namesShown(rows, all) {
   return { shown, more: rows.length - shown.length };
 }
 
-/** A shift's tags: whether it is approved (one with no clock-out cannot be), and what is worth a look first. */
+/** A shift's tags: whether it is approved and by whom (one with no clock-out cannot be), and what is worth a look first. */
 export function entryTags(entry) {
   const finished = entry.clockedOutAt !== null;
   return [
     ...(finished && isLongShift(entry.minutes) ? [{ tone: 'warn', text: 'Long shift' }] : []),
     ...(entry.addedLater ? [{ tone: 'warn', text: 'Added later' }] : []),
-    ...(finished ? [entry.approved ? { tone: 'good', text: 'Approved' } : { tone: 'plain', text: 'Not approved yet' }] : []),
+    ...(finished ? [entry.approved ? { tone: 'good', text: entry.approvedBy ? `Approved by ${entry.approvedBy}` : 'Approved' } : { tone: 'plain', text: 'Not approved yet' }] : []),
   ];
 }
 
@@ -234,9 +234,23 @@ export function finishOf(draft) {
   return { day: draft.to < draft.from ? addDays(draft.day, 1) : draft.day, time: draft.to };
 }
 
-/** Whether Save has everything it needs: both times, something changed, and a reason. */
-export function timesReady(draft, first) {
-  if (finishOf(draft) === null) return false;
-  if (draft.day === first.day && draft.from === first.from && draft.to === first.to) return false;
-  return draft.reason === OTHER_REASON ? draft.other.trim() !== '' : draft.reason !== '';
+/** What a reason still waits for, in words; null once there is one. */
+export function reasonNeeds(draft) {
+  if (draft.reason === '') return 'Choose a reason.';
+  return draft.reason === OTHER_REASON && draft.other.trim() === '' ? 'Type the reason.' : null;
+}
+
+const HALF_PICKED = { hour: 'Pick the hour for', minute: 'Pick the minutes for', meridiem: 'Pick AM or PM for' };
+
+/** What Save still waits for, in words, the first thing first; null once it can be pressed. `half`: for each time begun and
+ *  not finished, the part it still lacks (`TimePick`). */
+export function saveNeeds(draft, first, half = { from: null, to: null }) {
+  if (draft.day === '') return 'Choose the day.';
+  for (const [key, name] of [['from', 'start time'], ['to', 'finish time']]) {
+    if (half[key] !== null) return `${HALF_PICKED[half[key]]} the ${name}.`;
+    if (draft[key] === '') return `Pick the ${name}.`;
+  }
+  if (draft.from === draft.to) return 'The finish time must be different from the start time.';
+  if (draft.day === first.day && draft.from === first.from && draft.to === first.to) return 'Change the day or a time.';
+  return reasonNeeds(draft);
 }

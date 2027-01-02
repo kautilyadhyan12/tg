@@ -231,6 +231,7 @@ export async function getPersonHours(
       addedLater: e.addedLater,
       minutes: e.minutes,
       approved: e.approved,
+      approvedBy: e.approvedBy,
       change:
         e.change === null
           ? null
