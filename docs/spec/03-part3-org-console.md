@@ -9600,7 +9600,7 @@ its own routes: a trainer, a manager without the tick, and a stranger from anoth
 
 **32a. Staff hours.** Built in two halves (Kd, 2026-12-27, `rulings/2026-12-27-32a-i.md`). 32a-i: Records hours, Clock in
 and Clock out, the missed clock-out, and the page, read by the owner and co-owners and by each person for themselves.
-32a-ii: the manager's tick, approving times typed in later, corrections, their lines in Staff activity, and the download.
+32a-ii: the manager's tick, approving hours, corrections, their lines in Staff activity, and the download.
 - **When a finish is asked for** (32a-i). Open more than 14 hours, an entry is a missed clock-out: only a typed finish
   closes it. From 10 hours, or on a later day than it began, Clock out first asks "Did you finish just now?". A typed
   finish is after the clock-in, not in the future, and within 24 hours of the clock-in. Minutes are the difference
@@ -9611,10 +9611,12 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
 - **A missed clock-out is never guessed.** An entry left open counts no hours. The next time that person opens the
   console it asks, before anything else can be clocked: "You did not clock out on 24 Dec. When did you finish?" What
   they type is kept and marked "added later". An owner or a ticked manager can set it instead.
-- **A time typed in later waits for approval** (32a-ii; Kd, 2027-01-02, `rulings/2026-12-27-32a-i.md`). It counts no hours, and so no pay, until an
-  owner, a co-owner or a ticked manager approves it or sets another time. Nobody but an owner approves their own. A shift clocked out after 10 hours or
-  more waits the same way. The person reads that theirs is waiting; whoever can approve is told that some are, with a button to them; each approval is
-  in Staff activity. Until 32a-ii a typed time counts at once: 32b, the pay, is built after it.
+- **Hours are approved before they count towards pay** (32a-ii; Kd, 2027-01-02, `rulings/2026-12-27-32a-i.md`), as Deputy and Homebase have it. On Hours
+  and pay, for the period shown, an owner, a co-owner or a ticked manager approves everybody's hours together or one person's. Nobody but an owner
+  approves their own. A time typed in later and a shift of 10 hours or more are marked, so they are looked at first; neither is held back by itself. An
+  entry with no clock-out cannot be approved until it has a finish, and an approved entry that is changed needs approving again. The person reads which
+  of theirs are approved; whoever can approve is told when a week has ended with hours waiting, with a button to them; each approval is in Staff
+  activity. 32b, the pay, takes approved hours alone.
 - **Corrections.** An owner or a ticked manager adds, changes or removes anybody's entry, with a reason that is
   asked for; the staff member changes nothing once it is closed. Every change is in Staff activity (4d) with who,
   when, the old and new times and the reason.
