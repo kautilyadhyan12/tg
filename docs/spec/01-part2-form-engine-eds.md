@@ -4353,21 +4353,23 @@ straight-arm pulldowns of 3, 4 face pulls of 2, and 2 more filmed from straight 
   overhead press lowered from the top:** the thighs must be seen at least 45 degrees from hanging, so this one exercise of the arms needs the legs in the picture
   (`needs` "whole"); asked only where seen, five of Kd's presses filmed with the legs out of the picture counted 1 to 3. The trunk at most 22 degrees from upright as it
   begins, half way to an incline bench's 27 (its flies and presses lower the arms the same way); the knees open 57 or more, half way to a Sots presser's deep squat.
-  Another movement, silent: the elbow left open (122), the hand below the elbow (67), the trunk moving 40.
-- **The straight-arm pulldown** counts from 75 degrees ("Bring the bar down to your thighs to count."). It begins leaning forward 15 degrees or more, the research file's
-  least: a front raise lowered from the top brings the arms down the same way, and Kd's raisers stand within 5 of upright. Another movement, silent: the elbow bent at the
+  It begins with the upper arm 110 degrees or more from hanging and the forearm 135. Another movement, silent: the elbow left open (122), the hand below the elbow (67),
+  the trunk moving 40, and the hands opening 0.75 of a trunk or more from overhead to the chest: on a bar they stay where they grip it, however wide, and in a fly they open.
+- **The straight-arm pulldown** counts from 75 degrees ("Bring the bar down to your thighs to count."). It begins leaning forward 10 degrees or more, half
+  way between the research file's least, 15, and the 5 Kd's front raisers stand within: a front raise lowered from the top brings the arms down the same way. Another movement, silent: the elbow bent at the
   thighs (121), the forearm not down (67), the knees moving 25, the trunk 30.
 - **The face pull** counts from 65 degrees of the elbow closing ("Pull the rope to your face to count."). Another movement, silent: the upper arm under 58 from hanging at the
-  face, half way between the rope row's 52 and his 64 (a row); the forearm under 107 (the hands at the chest, as a machine press's); the trunk moving 25. One man is filmed
+  face, half way between the rope row's 52 and his 64 (a row); the forearm under 107 (the hands at the chest, as a machine press's); the hands less than 0.1 of a leg above
+  the shoulders, where the legs are seen (a machine press's stand at them or under, his 0.18 over); the trunk moving 25. One man is filmed
   from the side, so its lines are written from stated reasons, never fitted.
-- **What every movement gets, in the engine:** a movement read arm by arm may begin a rep in 3D where its file says so (`drive.begins`, until now never handed to each arm): from the
-  side the picture stops giving an elbow as soon as it closes, and his first face pull was never begun. And a rep seen going out in 3D alone begins when it was first seen, not
+- **In the engine, for the face pull alone today** (no other movement is read arm by arm and may begin so): a movement read arm by arm may begin a rep in 3D where its file says so (`drive.begins`, until now never handed to each arm): from the
+  side the picture stops giving an elbow as soon as it closes, and his first face pull was never begun. And a rep seen going out in 3D alone may begin if he stood ready when it was first seen, not
   a break later, when it is believed: with pictures dropped unevenly he was out of the start position too long by then, and one of his two was lost in 17 draws of 60, none since.
 - **Three corrections, each tried on every proper rep and drawn, no video showing the mistake.** *Bending the elbows* in the straight-arm pulldown: the forearm's lean past the upper
   arm's by more than 60 degrees anywhere in the pull, side on: counted, and "Keep your arms almost straight." after the second. `form-check` sets 52, and 36 with the clip's own woman
   left out, which marked one of her good reps under one replay: a line that near is not sure of somebody new. *Leaning back* in the lat pulldowns, past the movement's own 40
   ("Keep your back still as you pull."), and *the elbows dropping* in the face pull, past its own 58 ("Keep your elbows high."): refused and told once the set has counted one, as
-  the curls' elbows are; one person is filmed side on for each, so no nearer line is set. The lat pulldown has words of its own because the rows' second wording, "Stay bent over",
+  the curls' elbows are; one person is filmed side on for each, so no nearer line is set. Of elbows drawn dropped, 25 and 30 degrees are told and 20, 40 and 50 lose the pull in silence. The lat pulldown has words of its own because the rows' second wording, "Stay bent over",
   is false of somebody sat down.
 - **Where the phone goes.** The lat pulldown counts from in front and to one side, from behind and from the side, so no place is named. The straight-arm pulldown and the face pull:
   "side on to you". **The face pull's clip is drawn from behind**, and there the camera guesses the elbow (76 to 139 degrees while he holds the rope still at his face): both his pulls
@@ -4376,16 +4378,23 @@ straight-arm pulldowns of 3, 4 face pulls of 2, and 2 more filmed from straight 
 - **Measured:** every judged set counts by eye under its own file, as filmed, with its person left out, under every replay that must hold but the three written on the face pull from behind, and from a
   phone on the floor, nothing marked or said. Every other movement's video counts 0 under the three, as filmed and under every held replay (12,642 rows, and 495 on the leg machines'), and two words are
   told (the face pull, at a clean and jerk's rack, one replay each, written on them); no other movement counts or says anything on the 12 (6,300 rows, and 720 under the leg machines).
-- **Shaken, turned, at other speeds and other machines:** on the laptop's reading and the phone's, twenty shakes of 1 cm, the phone 2 to 35 degrees further round either way, and both arms held
-  10 and 14 degrees higher and lower all through lose nothing and add nothing on any set but the face pull from behind, two angles aside: at 22 to 24 degrees one reverse-grip pulldown, counted, is
-  then told "Pull the bar down to your upper chest to count." as the arms settle at the top, and at 24 the other way one straight-arm pull is not seen whole; from seven tenths of its time to four times it, turned 12 degrees and not, and with an arm or
+- **Shaken, turned, at other speeds and other machines:** on the laptop's reading and the phone's, twenty shakes of 1 cm, the phone 1 to 36 degrees further round either way, a degree at a time, and both arms held
+  10 and 14 degrees higher and lower all through lose nothing and add nothing on any set but the face pull from behind, two readings of 1,460 aside: on the phone's, one straight-arm pull is lost at 30
+  degrees and one not seen whole at 24, each at that degree alone, where the reading goes over from the picture to 3D as the pull begins; from seven tenths of its time to four times it, turned 12 degrees and not, and with an arm or
   both hidden for 0.2 to 1 s about the bottom, no pull is ever two.
 - **The phone's own reading,** on Kd's Android, of all 12 (432 s, 2027-01-02): the laptop's count and words on every one, under each of the four files.
 - **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers.
+- **Round one (2027-01-02; 7 High, 7 Low).** With the phone further round than it was filmed from, other exercises counted as pulls: a machine chest press as a lat pulldown (8 to 28 degrees round, 1 to 3 of 4)
+  and as a face pull, an incline fly as a lat pulldown (4 of 4), and a straight-arm pull as a front raise (1 to 2 of 3). Closed by the two start lines and the two lines on the hands above, and by the front raise's
+  lean at its start, 15 in place of 20 (its version 4). Every other movement's video, 10 and 20 degrees further round either way, now counts 0 under the three but two, once each at one angle and left written
+  (a Sots press; an overhead triceps extension filmed from behind): the line that would refuse either lies where a member's own pull could (`pullsTurnedProof.test.ts`). A proper straight-arm pull at a 15 degree lean,
+  the least the research file asks for, was lost in silence; drawn so, all three women now count 3 of 3. And `movement-check` may take the furthest rep of a line used as it is from a proper set that sets no numbers,
+  where the people who set them never show it (his legs are out of the picture), and never for a movement with no rep of its own.
 - **What the camera does not check** (each with why in its file): the bar behind the neck, the grip's width and the palms, the shoulder blades, which muscle pulls, the back's shape, the pad, the wrists,
   the head, how fast the bar goes back, the breath and the weight.
-- **Limits, in plain sight:** the face pull rests on one man filmed from the side, two reps. A dumbbell or machine press done sitting down, lowered from overhead, moves as a pulldown does and would count as
-  one; no video shows one. A straight-arm pulldown done standing upright (under 15 degrees) never begins, and nothing is said but "No reps counted yet.". A pull that takes over 15 s
+- **Limits, in plain sight:** the face pull rests on one man filmed from the side, two reps. **A barbell or machine press done sitting down, with Lat Pulldown chosen, would count:** lowered
+  from overhead it is the same movement, and no line parts them (Kd's standing presses drawn sat down: 15 of 21 sets count 1 or 2; a dumbbell press's hands mostly open too little to tell). No video shows one. A
+  straight-arm pulldown done standing upright (under 10 degrees) never begins, and nothing is said but "No reps counted yet.". A pull that takes over 15 s
   is another movement.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),

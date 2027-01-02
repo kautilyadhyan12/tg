@@ -8,6 +8,7 @@ import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, movementOnSide, type Measu
 import { proofVideos, readExercise, readMovement, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS, forMovement } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
+import { moreUpright } from "../scripts/mistakes.js";
 
 const LAT = readMovement("lat-pulldown");
 const STRAIGHT = readMovement("straight-arm-pulldown");
@@ -64,6 +65,20 @@ describe("the worst thing: a proper pull is never miscounted, nor told anything,
     }
   });
 
+  // Round one, H3: "about 15 to 30 degrees" in the research file, and a start line at 15 itself counted 3, 1 and none of these.
+  it.each([
+    ["straight_arm_pulldown_1", 30],
+    ["straight_arm_pulldown_2", 16],
+    ["straight_arm_pulldown_4", 29],
+  ])("%s, drawn to lean 14 to 20 degrees as each pull begins, the least the research file asks for: every pull counts, nothing said", (label, nearer) => {
+    const v = VIDEOS.find((x) => x.video.label === label);
+    if (v === undefined) throw new Error(label);
+    const probe: Movement = { ...STRAIGHT, rules: [...STRAIGHT.rules, { name: "lean", role: "match", at: "bottom", read: { kind: "value", measures: ["trunk lean"] }, atLeast: -1, seen: "when-seen", from: "To read it: refuses nothing." }] };
+    const run = runMovement(probe, { ...v.video, frames: moreUpright(() => nearer)(v.video.frames) });
+    const leans = run.reps.map((r) => r.standing["lean"] ?? Number.NaN);
+    expect([run.count, told(run.reps), leans.every((x) => x >= 14 && x <= 21), leans.some((x) => x < 16)]).toEqual([v.entry.reps, [], true, true]);
+  });
+
   it("the face pull filmed from straight behind, his back hiding both arms: nothing counted, nothing said", () => {
     const v = VIDEOS.find((x) => x.video.label === "face_pull_3 0-8.3 s");
     if (v === undefined) throw new Error("no face_pull_3");
@@ -81,23 +96,26 @@ interface Pose {
   trunk: number | null;
   thigh: number | null;
   knee: number | null;
+  /** How far apart the hands are, trunks, and how high the shoulders stand over them, legs; not seen unless said. */
+  apart?: number | null;
+  over?: number | null;
 }
 const STEP = 1000 / 30;
 /** How far into a rep, 0 to 1: at the start until 1.5 s, all the way by 2.5 s, held 0.3 s, back by `backAt`, 3.8 s unless said. */
 const inTo = (t: number, backAt = 3800): number => (t < 1500 ? 0 : t < 2500 ? (t - 1500) / 1000 : t < 2800 ? 1 : t < backAt ? 1 - (t - 2800) / (backAt - 2800) : 0);
 
 /** Each pull as Kd's people do it: the arms up or out, and the pull. */
-const UP: Pose = { upper: 135, forearm: 166, elbow: 150, trunk: 8, thigh: 82, knee: 95 };
-const DOWN: Pose = { upper: 30, forearm: 135, elbow: 75, trunk: 14, thigh: 82, knee: 95 };
+const UP: Pose = { upper: 135, forearm: 166, elbow: 150, trunk: 8, thigh: 82, knee: 95, apart: 1.15 };
+const DOWN: Pose = { upper: 30, forearm: 135, elbow: 75, trunk: 14, thigh: 82, knee: 95, apart: 1.25 };
 const HIGH: Pose = { upper: 108, forearm: 116, elbow: 162, trunk: 40, thigh: 25, knee: 155 };
 const THIGHS: Pose = { upper: 8, forearm: 16, elbow: 160, trunk: 34, thigh: 25, knee: 152 };
-const OUT: Pose = { upper: 92, forearm: 101, elbow: 168, trunk: 7, thigh: 8, knee: 172 };
-const IN: Pose = { upper: 76, forearm: 130, elbow: 70, trunk: 8, thigh: 8, knee: 172 };
+const OUT: Pose = { upper: 92, forearm: 101, elbow: 168, trunk: 7, thigh: 8, knee: 172, over: -0.05 };
+const IN: Pose = { upper: 76, forearm: 130, elbow: 70, trunk: 8, thigh: 8, knee: 172, over: -0.2 };
 
 type Shape = (t: number) => Pose;
 const mixed = (a: Pose, b: Pose, k: number): Pose => {
   const mix = (x: number | null, y: number | null): number | null => (x === null || y === null ? null : x + (y - x) * k);
-  return { upper: mix(a.upper, b.upper), forearm: mix(a.forearm, b.forearm), elbow: mix(a.elbow, b.elbow), trunk: mix(a.trunk, b.trunk), thigh: mix(a.thigh, b.thigh), knee: mix(a.knee, b.knee) };
+  return { upper: mix(a.upper, b.upper), forearm: mix(a.forearm, b.forearm), elbow: mix(a.elbow, b.elbow), trunk: mix(a.trunk, b.trunk), thigh: mix(a.thigh, b.thigh), knee: mix(a.knee, b.knee), apart: mix(a.apart ?? null, b.apart ?? null), over: mix(a.over ?? null, b.over ?? null) };
 };
 const drawn =
   (start: Pose, end: Pose, over: (k: number, t: number) => Partial<Pose> = () => ({}), backAt?: number): Shape =>
@@ -140,6 +158,8 @@ function reps(movement: Movement, right: Shape, left: Shape = right, until = 600
       ["left knee", reading(r.knee)],
       ["right knee", reading(r.knee)],
       ["trunk lean", reading(r.trunk)],
+      ["hands apart", reading(r.apart ?? null)],
+      ["shoulders over hands", reading(r.over ?? null)],
       ["hips apart", { flat: 0.4, world: 0.4, shown: 0.4, off: 0 }],
     ]);
     const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? reading(null)]));
@@ -192,12 +212,14 @@ describe("each match rule: another movement is not counted, and is told nothing"
     ["lat-pulldown", "stays sat down", { thigh: 33 }, { thigh: 26 }],
     ["lat-pulldown", "sits on a seat", { knee: 61 }, { knee: 52 }],
     ["lat-pulldown", "trunk still", { trunk: 46 }, { trunk: 51 }],
+    ["lat-pulldown", "hands stay on the bar", { apart: 1.85 }, { apart: 1.95 }],
     ["straight-arm-pulldown", "arms stay straight", { elbow: 125 }, { elbow: 117 }],
     ["straight-arm-pulldown", "hands come down", { forearm: 63 }, { forearm: 72 }],
     ["straight-arm-pulldown", "legs still", { knee: 132 }, { knee: 127 }],
     ["straight-arm-pulldown", "trunk still", { trunk: 12 }, { trunk: 8 }],
     ["face-pull", "elbows stay high", { upper: 61 }, { upper: 54 }],
     ["face-pull", "hands come up", { forearm: 110 }, { forearm: 103 }],
+    ["face-pull", "hands at the face", { over: -0.12 }, { over: -0.08 }],
     ["face-pull", "trunk still", { trunk: 30 }, { trunk: 35 }],
   ])("%s, %s: counted just inside its line, another movement just outside", (name, rule, inside, outside) => {
     const way = WAYS.find((w) => w[0] === name);
@@ -206,9 +228,13 @@ describe("each match rule: another movement is not counted, and is told nothing"
     expect([reps(movement, drawn(start, { ...end, ...inside })), reps(movement, drawn(start, { ...end, ...outside }))]).toEqual([COUNTED, otherBy(rule)]);
   });
 
-  it("a pull thrown down and back in a third of a second: another movement", () => {
+  it("the widest grip: the hands 2 trunks apart on the bar, overhead and at the chest: counted", () => {
+    expect(reps(LAT, drawn({ ...UP, apart: 2 }, { ...DOWN, apart: 2.1 }))).toEqual(COUNTED);
+  });
+
+  it("a pull thrown down and back in a third of a second: another movement, and told nothing", () => {
     const quick: Shape = (t) => mixed(UP, DOWN, t < 1500 || t > 1900 ? 0 : 1 - Math.abs(t - 1700) / 200);
-    expect(reps(LAT, quick).filter((r) => r.verdict === "counted")).toEqual([]);
+    expect(reps(LAT, quick).filter((r) => r.verdict === "counted" || r.reason !== null)).toEqual([]);
   });
 });
 
@@ -218,6 +244,8 @@ describe("who is never ready, so that nothing begins and nothing is said", () =>
     ["lat-pulldown", "somebody whose legs the camera cannot see", { thigh: null }],
     ["lat-pulldown", "a presser lying back on an incline bench", { trunk: 28 }],
     ["lat-pulldown", "the arms held out at the shoulders' height", { upper: 92 }],
+    ["lat-pulldown", "a machine chest press pushed out, seen from 20 degrees further round", { upper: 104, forearm: 140 }],
+    ["lat-pulldown", "the same press seen from 10 degrees further round", { upper: 138, forearm: 130 }],
     ["straight-arm-pulldown", "somebody standing upright, a front raise lowered from the top", { trunk: 5 }],
     ["straight-arm-pulldown", "somebody sat down", { thigh: 80 }],
     ["straight-arm-pulldown", "somebody lying on a bench", { trunk: 85 }],
@@ -257,10 +285,10 @@ describe("each exercise's camera file", () => {
   it("holds every mistake its research file lists, 14, 15, 13 and 12, and says why of each the camera does not check", () => {
     const files = IDS.map(([id, movement]) => readExercise(id, movement));
     expect(files.map((f) => [f.id, f.mistakes.length, f.mistakes.filter((m) => mistakeMark(m) === "Checked by the camera").map((m) => m.id)])).toEqual([
-      ["lat_pulldown", 14, ["body_swings"]],
-      ["reverse_grip_lat_pulldown", 15, ["body_swings"]],
-      ["straight_arm_lat_pulldown", 13, ["elbows_bend"]],
-      ["cable_face_pull", 12, ["elbows_drop", "pulls_to_chest"]],
+      ["lat_pulldown", 14, ["leans_back_swinging"]],
+      ["reverse_grip_lat_pulldown", 15, ["leans_back_swinging"]],
+      ["straight_arm_lat_pulldown", 13, ["elbows_bend_pulling"]],
+      ["cable_face_pull", 12, ["elbows_drop_pulling", "pulls_to_chest"]],
     ]);
     expect(files.flatMap((f) => f.mistakes.flatMap((m) => ((m.camera === "not checked" || m.camera === "cannot see") && m.why.length < 40 ? [`${f.id} ${m.id}`] : [])))).toEqual([]);
   });
@@ -270,12 +298,12 @@ describe("each exercise's camera file", () => {
       const m = readExercise(id, movement).mistakes.find((x) => x.id === mistake);
       return m === undefined ? undefined : { ...m, source: null };
     };
-    expect(of("lat_pulldown", LAT, "body_swings")).toEqual(of("reverse_grip_lat_pulldown", LAT, "body_swings"));
+    expect(of("lat_pulldown", LAT, "leans_back_swinging")).toEqual(of("reverse_grip_lat_pulldown", LAT, "leans_back_swinging"));
     const lineOf = (movement: Movement, name: string): number | undefined => {
       const r = movement.rules.find((x) => x.name === name);
       return r?.atMost ?? r?.atLeast;
     };
-    expect(of("lat_pulldown", LAT, "body_swings")).toMatchObject({ atMost: lineOf(LAT, "trunk still"), refused: { rule: "trunk still", words: "Keep your back still as you pull." } });
-    expect(of("cable_face_pull", FACE, "elbows_drop")).toMatchObject({ atLeast: lineOf(FACE, "elbows stay high"), refused: { rule: "elbows stay high", words: "Keep your elbows high." } });
+    expect(of("lat_pulldown", LAT, "leans_back_swinging")).toMatchObject({ atMost: lineOf(LAT, "trunk still"), refused: { rule: "trunk still", words: "Keep your back still as you pull." } });
+    expect(of("cable_face_pull", FACE, "elbows_drop_pulling")).toMatchObject({ atLeast: lineOf(FACE, "elbows stay high"), refused: { rule: "elbows stay high", words: "Keep your elbows high." } });
   });
 });

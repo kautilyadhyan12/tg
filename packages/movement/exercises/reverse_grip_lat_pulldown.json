@@ -18,13 +18,13 @@
     },
     {
       "id": "grip_too_wide",
-      "name": "Gripping the bar too wide",
+      "name": "Gripping too wide on the bar",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Grip too wide: An underhand grip wider than the shoulders strains the wrists and elbows.\"",
       "camera": "not checked",
       "why": "As a narrow one; and the camera does not see which way the palms face, so a wide overhand grip, a proper lat pulldown, would be told the same."
     },
     {
-      "id": "pulls_with_arm",
+      "id": "pulls_with_arms_only",
       "name": "Pulling with the arms only",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Pulling with the arms only: The biceps take over and the lats lose out. Start every rep by pulling your shoulder blades down.\"",
       "camera": "cannot see",
@@ -38,7 +38,7 @@
       "why": "No video in Kd's folders shows a reverse-grip pulldown with the elbows flared to set a line from, and from the side a flared elbow points at the phone, where its angle cannot be read."
     },
     {
-      "id": "body_swings",
+      "id": "leans_back_swinging",
       "name": "Leaning back and swinging",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Leaning back too far and swinging: This turns it into a row. Keep the lean small and fixed.\"",
       "camera": "checked",
@@ -77,21 +77,21 @@
     },
     {
       "id": "arms_not_extended",
-      "name": "Not letting the arms extend fully",
+      "name": "Not letting the arms extend fully at the top",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Not letting the arms extend fully: You lose the stretch and part of the range. Straighten them under control.\"",
       "camera": "not checked",
       "why": "Nothing is said during the set: how far the arms come back up is scored for each rep against the set's own first ones, and the report says it (\"Arms not straightened\")."
     },
     {
       "id": "elbows_locked",
-      "name": "Locking the elbows hard at the top",
+      "name": "Locking the elbows",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Locking the elbows hard at the top: This puts stress on the elbow joint, and the biceps tendon is especially exposed with this grip.\"",
       "camera": "cannot see",
       "why": "A hard lock reads as a straight arm does: the camera reads the angle, not the force on the joint."
     },
     {
       "id": "wrists_bend",
-      "name": "Bending the wrists backward",
+      "name": "Bending the wrists",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Bending the wrists backward: This strains the wrists. Keep your knuckles in line with your forearms.\"",
       "camera": "cannot see",
       "why": "The hand points are not read for form: the fingers close round the bar, and the model guesses them."
@@ -104,7 +104,7 @@
       "why": "How fast the bar goes back up is not timed for form: no video in Kd's folders shows the stack let go to set a line from."
     },
     {
-      "id": "bounces",
+      "id": "bar_bounced",
       "name": "Bouncing or jerking the bar",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Bouncing at the bottom or jerking the bar: This uses momentum instead of muscle control.\"",
       "camera": "not checked",
@@ -119,7 +119,7 @@
     },
     {
       "id": "too_heavy",
-      "name": "Loading too heavy",
+      "name": "Going too heavy",
       "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Loading too heavy: Form breaks down and the body swings. Choose a weight you can control.\"",
       "camera": "cannot see",
       "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the torso swinging) is judged as its own."

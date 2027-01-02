@@ -17,7 +17,7 @@
       "why": "The bar is not a body point, and the hands come down beside the head whether the bar passes in front of it or behind."
     },
     {
-      "id": "body_swings",
+      "id": "leans_back_swinging",
       "name": "Leaning back and swinging",
       "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Leaning too far back and swinging: This turns it into a row and uses momentum instead of the lats. Keep your lean slight and fixed.\"",
       "camera": "checked",
@@ -41,8 +41,8 @@
       "from": "Not fitted: the lat pulldown's own \"trunk still\", 40, twice what the one man filmed side on moves his back in proper pulls, 20 (the research files allow a lean of 10 to 20). One man sets no nearer line. A lean short of it still counts and nothing is said; only a pull that has become a row is called (54o-ii)."
     },
     {
-      "id": "pulls_with_arm",
-      "name": "Using only the arms",
+      "id": "pulls_with_arms_only",
+      "name": "Pulling with the arms only",
       "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Using only the arms: The biceps take over and the lats get less work. Start the pull with your shoulder blades.\"",
       "camera": "cannot see",
       "why": "Which muscle does the work is not something the body's points show: a pull led by the back and one led by the arms bend the arm alike."
@@ -56,7 +56,7 @@
     },
     {
       "id": "grip_too_wide",
-      "name": "Gripping the bar too wide",
+      "name": "Gripping too wide on the bar",
       "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Grip too wide: This shortens the range of motion and strains the shoulders. Keep your grip near 1.5 times shoulder width.\"",
       "camera": "not checked",
       "why": "From in front and to one side the bar points partly at the phone, so how far apart the hands are is read in few pictures, and no video in Kd's folders shows a grip set too wide to set a line from."
@@ -83,7 +83,7 @@
       "why": "How fast the bar goes back up is not timed for form: no video in Kd's folders shows the stack let go to set a line from."
     },
     {
-      "id": "bounces",
+      "id": "bar_bounced",
       "name": "Bouncing or jerking the bar",
       "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Bouncing at the bottom or jerking the bar: This uses momentum. Move smoothly.\"",
       "camera": "not checked",
@@ -98,21 +98,21 @@
     },
     {
       "id": "head_juts",
-      "name": "Pushing the head forward to meet the bar",
+      "name": "Pushing the head forward",
       "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Jutting your head forward to meet the bar: This strains the neck. Keep your head neutral and bring the bar to your chest.\"",
       "camera": "cannot see",
       "why": "The camera reads no measure of the head or the neck."
     },
     {
       "id": "wrists_bend",
-      "name": "Bending the wrists backward",
+      "name": "Bending the wrists",
       "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Bending the wrists backward: This strains the wrists. Keep your knuckles in line with your forearms.\"",
       "camera": "cannot see",
       "why": "The hand points are not read for form: the fingers close round the bar, and the model guesses them."
     },
     {
       "id": "too_heavy",
-      "name": "Loading too heavy",
+      "name": "Going too heavy",
       "source": "Research file, \"Multi-Gym Lat Pulldown\": \"Loading too heavy: Form breaks down and the body swings. Choose a weight you can control for the full set.\"",
       "camera": "cannot see",
       "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the torso swinging) is judged as its own."

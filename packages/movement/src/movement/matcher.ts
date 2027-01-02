@@ -1353,8 +1353,9 @@ export class MovementMatcher {
     const out = standing !== null && drive !== null && standing.drive - drive >= L.startShare * this.depth;
     this.outIn3D = this.movement.drive.begins === "either" && out && onPicture === null ? (this.outIn3D ?? t) : null;
     const begun = out && (onPicture !== null || (this.outIn3D !== null && t - this.outIn3D > this.breakNow()));
-    // Seen going out in 3D alone, it began when it was first read past the line, not once a break later, when it is believed (54o-ii): with
-    // pictures dropped unevenly a side-on face pull was out of its start position too long by then, 17 draws of 60, and lost.
+    // Seen going out in 3D alone, it may begin if they stood ready when it was first read past the line, not once a break later, when it is
+    // believed (54o-ii; the face pull's alone, the one movement read arm by arm whose reps may begin so): with pictures dropped unevenly a
+    // side-on face pull was out of its start position too long by then, 17 draws of 60, and lost. The rep's own `start` stays the later moment.
     if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(onPicture === null ? (this.outIn3D ?? t) : t)) {
       this.outIn3D = null;
       const origin = this.originOf(standing);

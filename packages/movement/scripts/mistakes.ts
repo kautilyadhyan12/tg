@@ -167,6 +167,12 @@ export function leanBackPulling(degrees: Size) {
   return trunkTurned(degrees, "level", (world) => Math.max(...curlOf(world)), "carried");
 }
 
+/** Standing nearer upright by `degrees` all through, the arms carried with the shoulders (54o-ii, round one, H3). No mistake: a proper
+ *  straight-arm pulldown from the small end of the lean its research file asks for. */
+export function moreUpright(degrees: Size) {
+  return trunkTurned(degrees, "upright", () => 1, "carried");
+}
+
 /** Each knee carried towards the other by `metres` at the bottom. */
 export function kneesIn(metres: Size) {
   return (frames: Frames): MovementFrame[] =>

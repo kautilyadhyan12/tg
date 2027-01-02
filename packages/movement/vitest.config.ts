@@ -41,6 +41,7 @@ export const PROOF_FILES = [
   "test/legMachinesProof.test.ts",
   "test/pullsProof.test.ts",
   "test/pullsOthersProof.test.ts",
+  "test/pullsTurnedProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -80,8 +81,8 @@ export const PROOF_PARTS: Record<string, string[]> = {
   // Off the legs' part since 54t-ii, which took 18.9 minutes with the cleans' (every judged set from the floor since its round one).
   "references-hinges": ["test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts", "test/cleansProof.test.ts"],
   "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts", "test/fliesProof.test.ts", "test/machineChestProof.test.ts"],
-  // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3.
-  "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
+  // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3. And the pulls seen from further round (54o-ii).
+  "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts", "test/pullsTurnedProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],

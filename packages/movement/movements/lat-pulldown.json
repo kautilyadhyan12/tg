@@ -23,8 +23,8 @@
           "upper arms lean"
         ]
       },
-      "atLeast": 100,
-      "from": "The arms held up overhead: the upper arm at least 100 degrees from hanging, above the shoulder (not fitted); Kd's people's read 113 or more there in 95 pictures of 100."
+      "atLeast": 110,
+      "from": "The arms held up overhead: the upper arm at least 110 degrees from hanging, above the shoulder (not fitted); Kd's people's read 113 or more there in 95 pictures of 100, 125 or more as each pull begins with the phone up to 20 degrees further round. A machine chest press seen from 20 to 28 degrees further round begins at 104 at the most, and counted one at 100 (round one, H1)."
     },
     {
       "read": {
@@ -33,8 +33,8 @@
           "forearms lean"
         ]
       },
-      "atLeast": 120,
-      "from": "The hands on the bar above the elbows: the forearm at least 120 degrees from hanging (not fitted); his people's read 142 or more."
+      "atLeast": 135,
+      "from": "The hands on the bar above the elbows: the forearm at least 135 degrees from hanging (not fitted), half way between the most a machine chest press's leans as it begins from 8 to 16 degrees further round, 132, and the least his people's reads as a pull begins, 150, to the forgiving side (142 or more in 95 pictures of 100). At 120 that press counted 3 of its 4 (round one, H1)."
     },
     {
       "read": {
@@ -120,6 +120,25 @@
         "source": "Not fitted: half way between the least a pulldown's forearm leans with the bar at the chest, 107 degrees from hanging, and the most a straight arm's does brought down to the thighs, 27."
       },
       "from": "Set by movement-check from its standard, 67 (its source beside it), used as it is. The people's furthest rep reads 106.52."
+    },
+    {
+      "name": "hands stay on the bar",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 0.75,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.75,
+        "room": "none",
+        "source": "Not fitted: half way between the most a pulldown's hands read further apart at the chest than overhead, 0.61 trunks (the phone 10 degrees further round), and the least an incline dumbbell fly opens them, 0.89; seen from 10 to 16 degrees further round its trunk reads upright enough, and 4 of 4 counted (round one, H1). A bar's hands stay where they grip it, however wide the grip."
+      },
+      "from": "Set by movement-check from its standard, 0.75 (its source beside it), used as it is. The people's furthest rep reads 0.27."
     },
     {
       "name": "stays sat down",

@@ -136,6 +136,25 @@
       "from": "Set by movement-check from its standard, 107 (its source beside it), used as it is. The people's furthest rep reads 123.37."
     },
     {
+      "name": "hands at the face",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "shoulders over hands"
+        ]
+      },
+      "atMost": -0.1,
+      "seen": "when-seen",
+      "standard": {
+        "at": -0.1,
+        "room": "none",
+        "source": "Not fitted: the hands above the shoulders, half way between a machine chest press's at the chest, the shoulders 0.01 of a leg under the hands to 0.08 over them (two of Kd's presses seen from 8 to 28 degrees further round counted 1 to 3), and the least his puller's hands stand above the shoulders at his face, 0.18 (round one, H2). Side on with the legs out of the picture it is not read, and passes."
+      },
+      "from": "Set by movement-check from its standard, -0.1 (its source beside it), used as it is. The people's furthest rep reads -0.20."
+    },
+    {
       "name": "trunk still",
       "role": "match",
       "at": "rep",
@@ -174,7 +193,7 @@
   "quality": {
     "range": {
       "room": 0.17,
-      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.16 of their set's own best (16 reps of 1 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.16 of their set's own best (18 reps of 1 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
     },
     "back": null,
     "tempo": {

@@ -10,7 +10,7 @@
   },
   "mistakes": [
     {
-      "id": "elbows_bend",
+      "id": "elbows_bend_pulling",
       "name": "Bending the elbows as you pull",
       "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Bending the elbows during the pull: This turns it into a triceps pushdown. Keep the elbow angle fixed.\"",
       "camera": "checked",
@@ -34,14 +34,14 @@
     },
     {
       "id": "too_heavy",
-      "name": "Loading too heavy",
+      "name": "Going too heavy",
       "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Loading too heavy: This forces you to bend your elbows and swing. Use a light to moderate weight you can control.\"",
       "camera": "cannot see",
       "why": "The camera does not read the weight. What a weight too heavy does to the rep (bent elbows, a short one) is judged as its own."
     },
     {
       "id": "body_swings",
-      "name": "Swinging the torso",
+      "name": "Swinging the body",
       "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Swinging the torso or using momentum: Your body should stay in the same position throughout. Don't rock back and forth.\"",
       "camera": "not checked",
       "why": "The clip members are shown dips the back about 15 degrees as the arms rise, as the woman it is made from does, so a line near the research file's still body would correct everybody who copies it. A back that moves past 30 degrees is another movement, silent."
@@ -68,7 +68,7 @@
       "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat, round or arched."
     },
     {
-      "id": "back_arches",
+      "id": "lower_back_arches",
       "name": "Arching the lower back",
       "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Arching the lower back or flaring the ribs at the top: This also stresses the spine. Keep your ribs down and your core braced.\"",
       "camera": "cannot see",
@@ -97,13 +97,13 @@
     },
     {
       "id": "elbows_locked",
-      "name": "Locking the elbows completely straight",
+      "name": "Locking the elbows",
       "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Locking the elbows completely straight: This stresses the elbow joint. Keep the slight soft bend.\"",
       "camera": "cannot see",
       "why": "A soft bend of 10 degrees is less than the camera's own error on an elbow, so a locked arm and a soft one read alike."
     },
     {
-      "id": "weight_yanks",
+      "id": "bar_yanks_arms",
       "name": "Letting the bar yank your arms up",
       "source": "Research file, \"Straight-Arm Lat Pulldown\": \"Letting the bar yank your arms up on the return: Control the weight so the stack doesn't pull on the shoulder joint.\"",
       "camera": "not checked",
