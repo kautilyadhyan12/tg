@@ -15,6 +15,8 @@ import { sessionsAsked } from './trainerSessionsView';
 import { RunFields, StartTimePick } from './ClassFields';
 import { OnlineBody } from './ClassOnline';
 import { useOnlineDraft } from './useOnlineDraft';
+import { TaughtBox } from './TaughtBox';
+import { taughtFrom } from './staffWorkView';
 import { onlineButton, onlineLine, onlineNeedsLink } from './classOnlineView';
 import MemberListPerson from './MemberListPerson';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
@@ -102,9 +104,9 @@ function DayFields({ draft, setDraft, staff, clockFormat, saving, scope, setScop
 }
 
 /** One date, opened from the right. Its actions follow what the server says it is: a
- *  started class has none, a cancelled one can be un-cancelled, any other can be edited
+ *  started class has only who taught it to put right (32b-i), a cancelled one can be un-cancelled, any other can be edited
  *  or cancelled. */
-function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peopleVersion, trainingTo, onOpenPerson, onClose, onChange, onCancel, onRestore, onOnline, country = null }) {
+function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peopleVersion, trainingTo, onOpenPerson, onClose, onChange, onCancel, onRestore, onOnline, onTaught, country = null }) {
   const readAffected = () => orgService.getClassDayOnline(gymId, session.id);
   const [mode, setMode] = useState(null);
   const [draft, setDraft] = useState(() => dayDraft(session));
@@ -119,6 +121,8 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
   // Saves so far: a save can move people in from the waitlist, so the list is read again.
   const [saves, setSaves] = useState(0);
   const online = useOnlineDraft(session, readAffected, mode === 'online');
+  // What a change of a started class's coach did, said in the panel.
+  const [taught, setTaught] = useState(null);
   // What a save answered: done, a move to ask about, or people to ask about.
   const settle = (done) => {
     if (done === true) {
@@ -244,12 +248,20 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
       </>
     );
   } else if (session.started) {
-    foot =
-      canSetOnline && session.online === true ? (
-        <button type="button" onClick={() => setMode('online')} className="c-btn c-btn-s c-btn-lg">
-          {onlineButton(session)}
-        </button>
-      ) : null;
+    foot = (
+      <>
+        {!locked && !cancelled && session.openGym !== true ? (
+          <button type="button" onClick={() => setMode('taught')} className="c-btn c-btn-s c-btn-lg">
+            Change coach
+          </button>
+        ) : null}
+        {canSetOnline && session.online === true ? (
+          <button type="button" onClick={() => setMode('online')} className="c-btn c-btn-s c-btn-lg">
+            {onlineButton(session)}
+          </button>
+        ) : null}
+      </>
+    );
   } else if (locked) {
     foot = null;
   } else if (cancelled) {
@@ -371,13 +383,35 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
             <OnlineBody online={online} holder={session} kind="class" busy={busy} country={country} />
           </div>
         ) : null}
-        {session.started ? <p className="c-s14 c-t2 m-0">This class has started, so its time, coach and places can&apos;t be changed.</p> : null}
+        {session.started ? <p className="c-s14 c-t2 m-0">This class has started, so its time and places can&apos;t be changed.</p> : null}
+        {taught !== null ? (
+          <p className="c-s14 m-0" role="status" style={{ color: 'var(--good)' }}>
+            {taught}
+          </p>
+        ) : null}
         {cancelled ? overBox : null}
         {/* A cancelled class holds nobody: its bookings ended with it. */}
         {cancelled ? null : (
           <ClassBookingsList gymId={gymId} sessionId={session.id} version={`${String(saves)}-${String(peopleVersion)}`} onOpen={onOpenPerson} />
         )}
       </SidePanel>
+
+      {mode === 'taught' ? (
+        <TaughtBox
+          gymId={gymId}
+          c={taughtFrom(session)}
+          teachers={(Array.isArray(staff) ? staff : []).map((person) => ({ userId: person.userId, name: person.displayName, onStaff: true }))}
+          clockFormat={clockFormat}
+          mayEnd={false}
+          onClose={() => setMode(null)}
+          onStale={onTaught}
+          onSaved={(text) => {
+            setMode(null);
+            setTaught(text);
+            onTaught();
+          }}
+        />
+      ) : null}
 
       {ending === null ? null : mode === 'change' ? (
         <BookingsEndBox
@@ -677,6 +711,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
           }
           onRestore={(confirm) => act(() => orgService.restoreClassDay(gymId, open.id, confirm))}
           onOnline={(body) => act(() => orgService.setClassDayOnline(gymId, open.id, body))}
+          onTaught={() => void act(() => orgService.getClassWeek(gymId, lists.weekStart))}
         />
       )}
 

@@ -286,7 +286,7 @@ export function classTiles(report) {
   } else if (noShows.state === 'nothing_marked') {
     noShowTile = {
       value: null,
-      line: `No place has been marked Came or No-show yet (${count(noShows.unmarked)} booked). The app marks a class when people check in around it; staff can also mark each person on the Calendar.`,
+      line: `No place has been marked Attended or No-show yet (${count(noShows.unmarked)} booked). The app marks a class when people check in around it; staff can also mark each person on the Calendar.`,
       note: null,
       calendar: true,
     };
@@ -307,7 +307,7 @@ export function classTiles(report) {
       key: 'no-shows',
       label: 'No-shows',
       ...noShowTile,
-      how: `Places marked No-show, out of the places marked Came or No-show, in ${since}. A place nobody marked is left out.`,
+      how: `Places marked No-show, out of the places marked Attended or No-show, in ${since}. A place nobody marked is left out.`,
     },
   ];
 }
@@ -363,7 +363,7 @@ export function hoursCsv(report, clockFormat) {
 export function classesCsv(report) {
   const classes = report.classes;
   return csv([
-    ['Class', 'Classes', 'Places', 'Booked', 'Full %', 'Came', 'No-show', 'No-show %'],
+    ['Class', 'Classes', 'Places', 'Booked', 'Full %', 'Attended', 'No-show', 'No-show %'],
     ...(classes.state === 'ok'
       ? classes.types.map((t) => [words(t.name), t.classes, t.places ?? '', t.booked, t.fillPercent ?? '', t.attended, t.noShows, t.noShowPercent ?? ''])
       : []),

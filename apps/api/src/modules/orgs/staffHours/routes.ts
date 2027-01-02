@@ -1,4 +1,4 @@
-// Staff hours' routes (ROADMAP Stage 2 items 32a-i and 32a-ii): authenticate, the asker's own ceiling, Zod-parse, who may, the
+// Staff hours' routes (ROADMAP Stage 2 items 32a-i, 32a-ii and 32b-i): authenticate, the asker's own ceiling, Zod-parse, who may, the
 // limit that counts an address, then the work. A refused ask uses up nobody's allowance at the front desk.
 //
 //   GET  /v1/orgs/:gymId/staff-hours/clock               the caller's own clock (any staff)
@@ -8,6 +8,12 @@
 //   GET  /v1/orgs/:gymId/staff-hours?PERIOD              everybody's (`hours.manage`)
 //   GET  /v1/orgs/:gymId/staff-hours/people/:userId?PERIOD    one person's (`hours.manage`)
 //        PERIOD: period=this-week (or last-week, this-month, last-month), or from&to
+//   GET  /v1/orgs/:gymId/staff-hours/summary?PERIOD      hours, classes and sessions, a line a person (`hours.manage`)
+//   GET  /v1/orgs/:gymId/staff-hours/review?PERIOD       what needs somebody to look at it (`hours.manage`)
+//   GET  /v1/orgs/:gymId/staff-hours/people/:userId/work?PERIOD   one person's classes and sessions (`hours.manage`)
+//   GET  /v1/orgs/:gymId/staff-hours/mine/work?PERIOD    the caller's own
+//   POST /v1/orgs/:gymId/staff-hours/classes {classes, taught}    who taught a class that has started, or that it did not
+//        take place (`schedule.manage`); 409 `class_has_bookings` names who is booked until they are confirmed
 //   POST /v1/orgs/:gymId/staff-hours/approve {key, mark, from, to, userId?}       (`hours.manage`; an owner alone for anybody who holds it)
 //   POST /v1/orgs/:gymId/staff-hours/people/:userId/entries {key, start, finish, reason}                         (`hours.manage`)
 //   PUT  /v1/orgs/:gymId/staff-hours/people/:userId/entries/:entryId {key, seen, start, finish, reason}          (`hours.manage`)
@@ -20,11 +26,15 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
 import {
+  CLASS_BOOKING_WORDS,
+  CLASS_HAS_BOOKINGS_ERROR,
+  STAFF_WORK_WORDS,
   addHoursRequestSchema,
   approveHoursRequestSchema,
   changeHoursRequestSchema,
   clockInRequestSchema,
   clockOutRequestSchema,
+  correctTaughtRequestSchema,
   hoursWeekStartRequestSchema,
   recordsHoursRequestSchema,
   removeHoursRequestSchema,
@@ -35,8 +45,11 @@ import { createDualRateLimit } from "../../auth/rateLimit.js";
 import type { LiveNewsSender } from "../../live/news.js";
 import { contentDisposition } from "../memberList/exportCsv.js";
 import { orgParamsSchema } from "../schemas.js";
+import { OrgsError } from "../service.js";
+import { correctTaught } from "../classes/taught.js";
 import { hoursFile } from "./file.js";
 import * as service from "./service.js";
+import * as work from "./work.js";
 
 const personParamsSchema = z.object({ gymId: z.uuid(), userId: z.uuid() }).strict();
 const entryParamsSchema = z.object({ gymId: z.uuid(), userId: z.uuid(), entryId: z.uuid() }).strict();
@@ -95,13 +108,13 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
     return reply.sent ? null : { userId, params: params.data, input: input.data, standing };
   }
   const nothing = z.unknown();
-  /** Hours and pay reads again, and the person's own clock on another screen of theirs; nobody else's clock does. */
+  /** Staff hours reads again, and the person's own clock on another screen of theirs; nobody else's clock does. */
   const tellClocked = (gymId: string, userId: string, changed: boolean): void => {
     if (!changed) return;
     deps.news.tell(gymId, { what: "staffHours", change: "clocked" });
     deps.news.tell(gymId, { what: "staffHours", change: "yours" }, userId);
   };
-  /** Every open Hours and pay page, bell and menu count, and the person's own page. */
+  /** Every open Staff hours page, bell and menu count, and the person's own page. */
   const tellChecked = (gymId: string, userId: string | null, changed: boolean): void => {
     if (!changed) return;
     deps.news.tell(gymId, { what: "staffHours", change: "checked" });
@@ -149,6 +162,42 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
     const ok = await admit(req, reply, { params: personParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: service.requireReader, limit: readLimit });
     if (ok === null) return reply;
     return reply.status(200).send(await service.getPersonHours(hoursDeps, ok.params.gymId, ok.params.userId, ok.standing, ok.input));
+  });
+
+  app.get("/v1/orgs/:gymId/staff-hours/summary", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: work.requireWorkReader, limit: readLimit });
+    if (ok === null) return reply;
+    return reply.status(200).send(await work.getSummary(hoursDeps, ok.params.gymId, ok.standing, ok.input));
+  });
+
+  app.get("/v1/orgs/:gymId/staff-hours/review", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: work.requireWorkReader, limit: readLimit });
+    if (ok === null) return reply;
+    return reply.status(200).send(await work.getReview(hoursDeps, ok.params.gymId, ok.standing, ok.input));
+  });
+
+  app.get("/v1/orgs/:gymId/staff-hours/people/:userId/work", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: personParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: work.requireWorkReader, limit: readLimit });
+    if (ok === null) return reply;
+    return reply.status(200).send(await work.getPersonWork(hoursDeps, ok.params.gymId, ok.params.userId, ok.standing, ok.input));
+  });
+
+  app.get("/v1/orgs/:gymId/staff-hours/mine/work", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: work.requireOwnWork, limit: readLimit });
+    if (ok === null) return reply;
+    return reply.status(200).send(await work.getPersonWork(hoursDeps, ok.params.gymId, ok.userId, ok.standing, ok.input));
+  });
+
+  app.post("/v1/orgs/:gymId/staff-hours/classes", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: correctTaughtRequestSchema, from: req.body, standing: service.requireTimetable, limit: checkLimit });
+    if (ok === null) return reply;
+    const done = await correctTaught(deps.sql, { gymId: ok.params.gymId, actorUserId: ok.userId, now: deps.now(), ask: ok.input });
+    if (done.kind === "has_bookings") {
+      return reply.status(409).send({ error: CLASS_HAS_BOOKINGS_ERROR, message: CLASS_BOOKING_WORDS.class_has_bookings, ending: done.ending, requestId: req.id });
+    }
+    if (done.kind === "refuse") throw new OrgsError(done.word === "class_gone" ? 404 : 409, done.word, STAFF_WORK_WORDS[done.word]);
+    if (done.changed > 0) deps.news.tell(ok.params.gymId, { what: "staffHours", change: "work" });
+    return reply.status(200).send({ changed: done.changed });
   });
 
   app.post("/v1/orgs/:gymId/staff-hours/approve", guarded, async (req, reply) => {

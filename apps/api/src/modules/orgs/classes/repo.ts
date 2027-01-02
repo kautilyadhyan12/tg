@@ -1000,7 +1000,7 @@ async function restampClasses(
         starts_at = ((x.local_date + make_interval(mins => ${w.startMinute}::int))
                      AT TIME ZONE g.timezone),
         minutes = ${w.minutes}, places = ${w.places},
-        coach_user_id = ${w.coachUserId}, changed_alone = false
+        coach_user_id = ${w.coachUserId}, covered_for_user_id = NULL, changed_alone = false
     FROM gyms g
     WHERE g.id = x.gym_id
       AND x.gym_id = ${w.gymId}
@@ -2018,7 +2018,9 @@ export async function changeSession(
         UPDATE gym_class_sessions
         SET local_start_minute = ${input.startMinute}, starts_at = ${row.new_starts_at},
             minutes = ${input.minutes}, places = ${input.places},
-            coach_user_id = ${input.coachUserId}, changed_alone = true
+            coach_user_id = ${input.coachUserId}, changed_alone = true,
+            -- Whose class it was, where somebody else takes this one date (32b-i).
+            covered_for_user_id = CASE WHEN ${input.coachUserId}::uuid IS NOT NULL THEN NULLIF(COALESCE(covered_for_user_id, coach_user_id), ${input.coachUserId}::uuid) END
         WHERE id = ${input.sessionId} AND gym_id = ${input.gymId}`;
       const places = (p: number | null) => (p === null ? "none" : String(p));
       // Ids, never a coach's name.

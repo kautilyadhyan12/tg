@@ -20,48 +20,23 @@ import { useLiveNews } from './liveNews';
 import { useCameBack } from './useCameBack';
 import { useOwnPress } from './useStaffClock';
 import { AddHoursButton, ApproveEverybody, ApprovePerson, ExportHours, ShiftForm } from './StaffHoursForms';
+import { ClassesList, SessionsList, WorkPicks } from './StaffWorkLists';
+import { ReviewPanel } from './StaffWorkReview';
+import { Summary } from './StaffWork';
+import { VIEWS, anyOwnWork, hoursOf, pickOn, viewOf, workPicks } from './staffWorkView';
+import { useAnswer, useSettled } from './useAnswer';
 import { useConsoleOrg } from './useConsoleOrg';
-import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, entryTags, entryWords, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
+import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, daysPicked, entryTags, entryWords, hoursPageName, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
 
-// HOURS AND PAY (ROADMAP 32a-i, 32a-ii; spec Part 3 §19): the hours each member of staff worked, by day
-// and by week. The owner, and whoever the owner gives "Manage staff hours", sees everybody, opens a person for
-// their days, approves the hours and puts a shift right where it is shown; anybody else sees their own and nobody
-// else's, and the server refuses the rest. The period is in the address, so a reload stays where it was. It is read
-// again when somebody clocks, approves or corrects, through live updates.
+// STAFF HOURS (ROADMAP 32a-i, 32a-ii, 32b-i; spec Part 3 §19): the hours each member of staff worked, the classes they
+// taught and the sessions they gave. The owner, and whoever the owner gives "Manage staff hours", sees everybody: Summary
+// has one line a person, over what there is to review; Hours has each person's days, where the hours are approved and a
+// shift is put right. Anybody else sees their own and nobody else's, and the server refuses the rest. The period, the tab and
+// whoever is open are in the address, so a reload stays where it was. It is read again when somebody clocks, approves,
+// corrects or marks, through live updates.
 
 /** On a phone the list shows this many people first; from 768 px it scrolls inside its box. */
 const PEOPLE_FIRST = 10;
-
-/** Whether the server said this is not there, or not this person's to see: what was on the screen is no longer true. */
-const isGone = (err) => err?.response?.status === 403 || err?.response?.status === 404;
-
-/** One answer from the server for a `key`; another key is still loading. `again` reads the same one once more and
- *  keeps what is on screen until it answers, and when it cannot be reached. */
-function useAnswer(key, ask) {
-  const [state, setState] = useState({ key: null, data: null, error: null });
-  const latest = useRef(ask);
-  const asked = useRef(0);
-  useEffect(() => {
-    latest.current = ask;
-  });
-  const again = useCallback(() => {
-    if (key === null) return;
-    asked.current += 1;
-    const mine = asked.current;
-    latest.current().then(
-      (data) => mine === asked.current && setState({ key, data, error: null }),
-      (err) => mine === asked.current && setState((was) => (was.key === key && was.data !== null && !isGone(err) ? was : { key, data: null, error: errorText(err, "We couldn't load the hours.") })),
-    );
-  }, [key]);
-  useEffect(() => {
-    again();
-    return () => {
-      asked.current += 1;
-    };
-  }, [again]);
-  const here = state.key === key ? state : { data: null, error: null };
-  return { data: here.data, error: here.error, loading: key !== null && here.data === null && here.error === null, again };
-}
 
 /** Every correction of a shift, oldest first, so the times that were clocked come first. */
 function Changes({ changes, day, shape }) {
@@ -164,15 +139,20 @@ function WeeksList({ person, shape, edit = null }) {
   );
 }
 
-/** One person's days, opened from the right by whoever looks after the hours: read for themselves, and again with the list. */
-function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn, readOnly, onChanged, onClose }) {
+/** What one person did, opened from the right by whoever looks after the hours: their classes, sessions and days, read for
+ *  themselves, and again with the list. `asked`: the tab in the address. */
+function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn, readOnly, asked, onTab, onChanged, onClose }) {
   const { data, error, loading, again } = useAnswer(`${gymId}|${userId}|${queryKey}`, () => staffHoursService.person(gymId, userId, query));
+  const work = useAnswer(`${gymId}|${userId}|work|${queryKey}`, () => staffHoursService.personWork(gymId, userId, query), "We couldn't load the classes and sessions.");
+  const { again: workAgain } = work;
   const seen = useRef(turn);
   useEffect(() => {
     if (seen.current === turn) return;
     seen.current = turn;
     again();
-  }, [turn, again]);
+    workAgain();
+  }, [turn, again, workAgain]);
+  const panel = useRef(null);
   // The one form open here: a shift's id, or 'add'. One whose shift somebody else has removed since is shut.
   const [form, setForm] = useState(null);
   const [dirty, setDirty] = useState(false);
@@ -206,10 +186,18 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
   };
   const shownDay = data !== null && said !== null && data.days.some((d) => d.day === said.day);
   const waiting = data === null ? null : openWords(data.open, data.today, shape);
+  const ready = !loading && !work.loading;
+  const picks = ready ? workPicks(work.data, data, error !== null) : [];
+  // Somebody who only records hours has the one thing to look at.
+  const three = ready && anyOwnWork(work.data);
+  const tab = pickOn(asked, picks);
+  // What is typed in the open form is asked about before another tab takes its place.
+  const pick = (key) => (panel.current === null ? onTab(key) : panel.current.leave(() => onTab(key)));
   return (
     <SidePanel
-      title={data?.name ?? row?.name ?? 'Hours'}
-      sub={row === null ? null : rowRole(row, orgType)}
+      closeRef={panel}
+      title={data?.name ?? work.data?.name ?? row?.name ?? 'Staff member'}
+      sub={[...(row === null ? [] : [rowRole(row, orgType)]), ...(data === null ? [] : [spanWords(data.from, data.to)])].join(' · ') || null}
       onClose={onClose}
       saveLabel={null}
       cancelLabel={open === null ? 'Close' : null}
@@ -219,10 +207,15 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
       testId="hours-person-panel"
     >
       {error !== null ? <ConsoleFailed message={error} onRetry={again} newLook /> : null}
-      {loading ? <ConsoleLoading label="Loading their hours…" newLook /> : null}
-      {data !== null ? (
+      {work.error !== null ? <ConsoleFailed message={work.error} onRetry={workAgain} newLook /> : null}
+      {!ready ? <ConsoleLoading label="Loading what they did…" newLook /> : null}
+      {ready && tab === null && error === null && work.error === null ? <p className="c-s15 c-t2 m-0">No hours, classes or sessions on these dates.</p> : null}
+      {three ? <WorkPicks picks={picks} on={tab} onPick={pick} /> : null}
+      {tab === 'classes' ? <ClassesList key={queryKey} gymId={gymId} data={work.data} clockFormat={shape.clockFormat} readOnly={readOnly} onChanged={onChanged} /> : null}
+      {tab === 'sessions' ? <SessionsList key={queryKey} gymId={gymId} data={work.data} clockFormat={shape.clockFormat} readOnly={readOnly} onChanged={onChanged} /> : null}
+      {tab === 'hours' ? (
         <>
-          <PeriodHead data={data} minutes={totalOf(data.days.map((d) => d.minutes))} label="Total" />
+          {three ? null : <PeriodHead data={data} minutes={totalOf(data.days.map((d) => d.minutes))} label="Total" />}
           {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
           <ApprovePerson key={queryKey} gymId={gymId} person={data} readOnly={readOnly} onChanged={onChanged} />
           {open === 'add' ? (
@@ -388,14 +381,45 @@ function AllHours({ org, data, shape, readOnly, onOpen, onChanged }) {
   );
 }
 
-function OwnHours({ data, shape }) {
-  const waiting = openWords(data.open, data.today, shape);
+/** Somebody's own page: their hours, their classes and their sessions, and nobody else's. `data` is null for somebody whose
+ *  hours are not recorded, `work` for one the app could not read them for. `teaches`: they coach or train here, so the
+ *  page has the same three buttons whatever the week holds. `hoursLost`: their hours could not be read, which the page says
+ *  above. `onLastWeek`: null where the days shown are not this week. */
+function OwnWork({ gymId, data, work, hoursLost, teaches, shape, readOnly, asked, onTab, onChanged, onLastWeek }) {
+  const picks = workPicks(work, data, hoursLost);
+  const three = teaches || anyOwnWork(work);
+  // With nothing in any of them, what is said under them is said once.
+  const nothing = picks.every((p) => p.empty && p.lost !== true);
+  const on = nothing ? null : pickOn(asked, picks);
   return (
-    <section className="c-card p-5 md:p-6 flex flex-col gap-5" aria-label="Your hours" data-testid="own-hours">
-      <PeriodHead data={data} minutes={totalOf(data.days.map((d) => d.minutes))} label="Total" />
-      {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
-      <p className="c-s14 c-t2 m-0">The owner, or a manager they choose, approves your hours. If a time is wrong, tell them.</p>
-      <WeeksList person={data} shape={shape} />
+    <section className="flex flex-col gap-4" aria-label={three ? 'Your hours and classes' : 'Your hours'} data-testid="own-hours">
+      {three ? <WorkPicks picks={nothing ? picks.map((p) => ({ ...p, off: true })) : picks} on={on} onPick={onTab} /> : null}
+      <div className={nothing || on !== null ? 'c-card p-5 md:p-6 flex flex-col gap-4' : 'hidden'}>
+        {nothing ? (
+          <>
+            <p className="c-s15 c-t1 m-0">{onLastWeek !== null ? 'Nothing recorded for you this week yet.' : 'Nothing recorded for you on these dates.'}</p>
+            {three ? <p className="c-s14 c-t2 m-0">A class counts for you once it has ended and you are its coach. A personal training session counts when you are its trainer.</p> : null}
+            {onLastWeek !== null ? (
+              <button type="button" className="c-btn c-btn-p self-start" onClick={onLastWeek}>
+                Show last week
+              </button>
+            ) : null}
+          </>
+        ) : null}
+        {on === 'classes' ? <ClassesList gymId={gymId} data={work} clockFormat={shape.clockFormat} readOnly={readOnly} own onChanged={onChanged} /> : null}
+        {on === 'sessions' ? <SessionsList gymId={gymId} data={work} clockFormat={shape.clockFormat} readOnly={readOnly} own onChanged={onChanged} /> : null}
+        {on === 'hours' ? (
+          <>
+            {three ? null : (
+              <p className="c-s15 c-t2 m-0">
+                Total: <span className="c-w6 c-t1 c-num">{hoursWords(hoursOf(data).minutes ?? 0)}</span>
+              </p>
+            )}
+            <p className="c-s14 c-t2 m-0">The owner, or a manager they choose, approves your hours. If a time is wrong, tell them.</p>
+            <WeeksList person={data} shape={shape} />
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -432,29 +456,47 @@ export default function StaffHours() {
   return <HoursPage org={org} />;
 }
 
+const SUBS = {
+  summary: 'Hours worked, classes taught and personal training sessions given by each staff member',
+  hours: 'The hours your staff worked, by day and by week',
+  own: 'The hours you worked',
+  teaches: 'The hours you worked, the classes you taught and your personal training sessions',
+};
+
 function HoursPage({ org }) {
   const [params, setParams] = useSearchParams();
   const everybody = canSeeAllHours(viewerPrivileges(org));
   const readOnly = consoleIsReadOnly(org);
-  const allowed = seesHoursPage(viewerPrivileges(org), org.ownHours);
+  const allowed = seesHoursPage(viewerPrivileges(org), org.ownHours, org.ownWork);
+  // Whether this person's own hours are recorded here, or were: a coach who never clocks in has none to ask for.
+  const clocks = org.ownHours === 'clocks' || org.ownHours === 'kept';
+  const view = everybody ? viewOf(params) : 'own';
   const asked = periodAsked(params);
   const queryKey = asked.query === null ? null : JSON.stringify(asked.query);
-  const answer = useAnswer(allowed && queryKey !== null ? `${org.id}|${String(everybody)}|${queryKey}` : null, () =>
-    everybody ? staffHoursService.all(org.id, asked.query) : staffHoursService.mine(org.id, asked.query),
-  );
-  // Counted up so that a person open under their row reads again with the list.
+  const key = allowed && queryKey !== null ? `${org.id}|${view}|${queryKey}` : null;
+  const summary = useAnswer(view === 'summary' ? key : null, () => staffHoursService.summary(org.id, asked.query), "We couldn't load the summary.");
+  const answer = useAnswer(view === 'hours' || (view === 'own' && clocks) ? key : null, () => (everybody ? staffHoursService.all(org.id, asked.query) : staffHoursService.mine(org.id, asked.query)));
+  const ownWork = useAnswer(view === 'own' ? key : null, () => staffHoursService.mineWork(org.id, asked.query), "We couldn't load your classes and sessions.");
+  // Counted up so that whatever is open over the list reads again with it.
   const [turn, setTurn] = useState(0);
   const { again } = answer;
+  const { again: summaryAgain } = summary;
+  const { again: ownAgain } = ownWork;
   const readAgain = useCallback(() => {
     again();
+    summaryAgain();
+    ownAgain();
     setTurn((n) => n + 1);
-  }, [again]);
+  }, [again, summaryAgain, ownAgain]);
+  // A class of thirty marked one by one is one read, once the last of them is saved.
+  const readSoon = useSettled(readAgain, 1_500);
   useCameBack(allowed, readAgain);
   useOwnPress(readAgain, allowed);
   useLiveNews(
     org.id,
     (message) => {
-      if (message.what === 'ready' || (message.what === 'staffHours' && message.change !== 'yours')) readAgain();
+      if (message.what === 'staffHours' && message.change === 'work') readSoon();
+      else if (message.what === 'ready' || (message.what === 'staffHours' && message.change !== 'yours')) readAgain();
     },
     allowed,
   );
@@ -475,37 +517,72 @@ function HoursPage({ org }) {
       { replace: true },
     );
 
+  // The list on the screen, whichever tab it is.
+  const page = view === 'summary' ? summary.data : view === 'hours' ? answer.data : null;
+  const openPerson = (id, show) => set({ person: id, show });
+  const ownReady = view === 'own' && key !== null && !answer.loading && !ownWork.loading;
+  const ownPage = ownReady ? (answer.data ?? ownWork.data) : null;
+  // The days on the screen, in the two calendars beside the period: picked there, or the server's for the period.
+  const answered = view === 'own' ? (answer.data ?? ownWork.data) : page;
+  const shown = asked.when === 'dates' ? { from: asked.from, to: asked.to } : { from: answered?.from ?? '', to: answered?.to ?? '' };
+  const firstDay = addDays(today, -1096);
+  const dates = { min: firstDay, max: today, today, yearSelect: true, floating: true, emptyText: 'Choose a day' };
+  const pickDay = (end, day) => set({ when: 'dates', ...daysPicked(end, day, shown, firstDay, today) });
+  // Counted up when "Choose dates" is picked in the list, which opens the first calendar.
+  const [choosing, setChoosing] = useState(0);
+
   return (
     <div className="c-page c-hours">
       <header className="c-page-headrow">
         <div className="flex flex-col gap-1.5 min-w-0">
-          <h1 className="c-h1">Hours and pay</h1>
-          <p className="c-sub">{everybody ? 'The hours your staff worked, by day and by week' : 'The hours you worked, by day and by week'}</p>
+          <h1 className="c-h1">{hoursPageName(viewerPrivileges(org), org.ownWork)}</h1>
+          <p className="c-sub">{SUBS[view === 'own' && org.ownWork === true ? 'teaches' : view]}</p>
         </div>
-        {everybody && answer.data !== null && answer.data.people.length > 0 ? <ExportHours key={`${answer.data.from}|${answer.data.to}`} gymId={org.id} from={answer.data.from} to={answer.data.to} /> : null}
+        {page !== null && page.people.length > 0 ? <ExportHours key={`${page.from}|${page.to}`} gymId={org.id} from={page.from} to={page.to} /> : null}
       </header>
+      {everybody ? (
+        <div className="c-utabs" role="tablist" aria-label="Staff hours">
+          {VIEWS.map((tab) => (
+            <button key={tab.key} type="button" role="tab" aria-selected={view === tab.key} className={view === tab.key ? 'c-utab c-utab-on' : 'c-utab'} onClick={() => set({ view: tab.key === 'hours' ? 'hours' : null })}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {!allowed ? (
         <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2 m-0">Your hours aren&apos;t recorded here. The owner can switch on Records hours for you.</p>
+          <p className="c-s15 c-t2 m-0">You have no hours, classes or sessions here. The owner can switch on Records hours for you.</p>
         </section>
       ) : (
         <>
           <div className="c-hours-picks">
-            <PickField className="c-hours-pick" label="Period" value={asked.when} options={PERIOD_CHOICES} onChange={(when) => set({ when, from: null, to: null })} />
-            {asked.when === 'dates' ? (
-              <>
-                <div className="c-field c-hours-pick">
-                  <span className="c-label">First day</span>
-                  <DatePick label="First day" value={asked.from} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ from: day })} />
-                </div>
-                <div className="c-field c-hours-pick">
-                  <span className="c-label">Last day</span>
-                  <DatePick label="Last day" value={asked.to} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ to: day })} />
-                </div>
-              </>
-            ) : null}
-            {canManageStaff(viewerPrivileges(org)) && answer.data !== null ? <WeekStart gymId={org.id} value={answer.data.weekStart} disabled={readOnly} onSaved={readAgain} /> : null}
+            <PickField
+              className="c-hours-pick"
+              label="Period"
+              value={asked.when}
+              options={PERIOD_CHOICES}
+              onChange={(when) => {
+                if (when !== 'dates') {
+                  set({ when, from: null, to: null });
+                  return;
+                }
+                // Choosing dates starts from the ones on the screen, with the calendar open.
+                set({ when, from: shown.from, to: shown.to > today ? today : shown.to });
+                setChoosing((n) => n + 1);
+              }}
+            />
+            <div className="c-hours-dates">
+              <div className="c-field">
+                <span className="c-label">First day</span>
+                <DatePick key={choosing} startOpen={choosing > 0} label="First day" value={shown.from} {...dates} onChange={(day) => pickDay('from', day)} />
+              </div>
+              <div className="c-field">
+                <span className="c-label">Last day</span>
+                <DatePick label="Last day" value={shown.to} {...dates} onChange={(day) => pickDay('to', day)} />
+              </div>
+            </div>
+            {canManageStaff(viewerPrivileges(org)) && view === 'hours' && answer.data !== null ? <WeekStart gymId={org.id} value={answer.data.weekStart} disabled={readOnly} onSaved={readAgain} /> : null}
           </div>
           {asked.problem !== null ? (
             <p className="c-s14 m-0" role="alert" style={{ color: 'var(--bad)' }}>
@@ -514,26 +591,65 @@ function HoursPage({ org }) {
           ) : null}
           {asked.query === null && asked.problem === null ? <p className="c-s15 c-t2 m-0">Choose the first and the last day.</p> : null}
 
-          {answer.loading ? <ConsoleLoading label="Loading hours…" newLook /> : null}
-          {answer.error !== null ? <ConsoleFailed message={answer.error} onRetry={again} newLook /> : null}
-          {answer.data !== null && everybody ? <AllHours org={org} data={answer.data} shape={shape} readOnly={readOnly} onChanged={readAgain} onOpen={(id) => set({ person: id })} /> : null}
+          {answer.loading || summary.loading || ownWork.loading ? <ConsoleLoading label="Loading hours…" newLook /> : null}
+          {[
+            [summary, summaryAgain],
+            [answer, again],
+            [ownWork, ownAgain],
+          ].map(([read, retry], i) => (read.error !== null ? <ConsoleFailed key={String(i)} message={read.error} onRetry={retry} newLook /> : null))}
+          {summary.data !== null ? (
+            <Summary org={org} data={summary.data} shape={shape} onOpen={(id) => openPerson(id, null)} onReview={() => set({ review: '1' })} onEnded={(days) => set({ when: 'dates', from: days.from, to: days.to })} />
+          ) : null}
+          {view === 'hours' && answer.data !== null ? <AllHours org={org} data={answer.data} shape={shape} readOnly={readOnly} onChanged={readAgain} onOpen={(id) => openPerson(id, 'hours')} /> : null}
+          {everybody && queryKey !== null && params.get('review') === '1' ? (
+            <ReviewPanel
+              key={queryKey}
+              gymId={org.id}
+              businessName={org.name}
+              query={asked.query}
+              queryKey={queryKey}
+              clockFormat={org.clockFormat}
+              turn={turn}
+              readOnly={readOnly}
+              onChanged={readAgain}
+              onPerson={(id) => openPerson(id, 'hours')}
+              onEverybodysHours={() => set({ review: null, view: 'hours' })}
+              onClose={() => set({ review: null })}
+            />
+          ) : null}
           {everybody && queryKey !== null && opened !== null ? (
             <PersonPanel
               key={opened}
               gymId={org.id}
               userId={opened}
-              row={answer.data?.people.find((p) => p.userId === opened) ?? null}
+              row={page?.people.find((p) => p.userId === opened) ?? null}
               orgType={org.orgType}
               query={asked.query}
               queryKey={queryKey}
               shape={shape}
               turn={turn}
               readOnly={readOnly}
+              asked={params.get('show')}
+              onTab={(show) => set({ show })}
               onChanged={readAgain}
-              onClose={() => set({ person: null })}
+              onClose={() => set({ person: null, show: null })}
             />
           ) : null}
-          {answer.data !== null && !everybody ? <OwnHours data={answer.data} shape={shape} /> : null}
+          {ownPage !== null ? (
+            <OwnWork
+              gymId={org.id}
+              data={answer.data}
+              work={ownWork.data}
+              hoursLost={answer.error !== null}
+              teaches={org.ownWork === true}
+              shape={shape}
+              readOnly={readOnly}
+              asked={params.get('show')}
+              onTab={(show) => set({ show })}
+              onChanged={readAgain}
+              onLastWeek={asked.when === 'this-week' ? () => set({ when: 'last-week' }) : null}
+            />
+          ) : null}
         </>
       )}
     </div>

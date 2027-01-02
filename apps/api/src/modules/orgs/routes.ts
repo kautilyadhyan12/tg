@@ -220,10 +220,10 @@ export function registerOrgRoutes(
   registerClassRoutes(app, { sql: deps.sql, redis: deps.redis, ...(overrides.now === undefined ? {} : { now: overrides.now }) });
 
   // Booking a class, and its waitlist (Part 3 §13.4).
-  registerClassBookingRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
+  registerClassBookingRoutes(app, { sql: deps.sql, redis: deps.redis, news: deps.news, now: overrides.now ?? (() => new Date()) });
 
   // Personal training: trainers' hours and the sessions booked with them (Part 3 §13.5).
-  registerPtRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
+  registerPtRoutes(app, { sql: deps.sql, redis: deps.redis, news: deps.news, now: overrides.now ?? (() => new Date()) });
 
   // What the gym sells: its membership types (Part 3 §13.1).
   registerMembershipRoutes(app, { sql: deps.sql, redis: deps.redis, news: deps.news, emailKey: deps.invites?.hmacKey ?? null, ...(overrides.now === undefined ? {} : { now: overrides.now }) });

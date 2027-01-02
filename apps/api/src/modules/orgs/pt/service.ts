@@ -73,6 +73,7 @@ import {
   type PtPeopleQuery,
   type PtPeopleResponse,
   type PtTimeOffOver,
+  type WorkSession,
   type PtTrainersResponse,
   type PtWeekQuery,
   type PtWeekResponse,
@@ -88,6 +89,7 @@ import { fullName } from "../leaderboard/rank.js";
 import { chargePack, givePackClassBack, heldForPtOf } from "../memberships/heldRepo.js";
 import { openPtFees, removePtFees } from "../memberships/feesRepo.js";
 import { fillClassSessions } from "../classes/fill.js";
+import { marksSessions, overSessions, type Span } from "../staffHours/workRepo.js";
 import * as repo from "./repo.js";
 
 export interface PtDeps {
@@ -207,6 +209,32 @@ function shown(row: repo.AppointmentRow, view: ShownView): PtAppointment {
     fees: row.fee === null ? ptFeesOfSession(view.gym, row) : null,
     // Whether somebody owes, paid or was let off a fee is money, as what they pay with is.
     fee: view.opens ? row.fee : null,
+  });
+}
+
+/** Sessions that are over, for Staff hours (32b-i): one trainer's, newest first, or everybody's that nobody has marked, where
+ *  this business marks its sessions, oldest first. Who a session was with is named to whoever manages the timetable and to
+ *  its own trainer, as on this page; anybody else who reads the hours is told only when it was. */
+export async function workSessions(
+  deps: PtDeps,
+  ask: Span & { trainerId: string | null; unmarkedOnly: boolean; limit: number },
+  reader: { userId: string; corrects: boolean; opens: boolean },
+): Promise<WorkSession[]> {
+  const which = deps.sql`a.id IN (
+    SELECT p.id FROM gym_pt_appointments p WHERE ${overSessions(deps.sql, ask)}
+      ${ask.trainerId === null ? deps.sql`` : deps.sql`AND p.trainer_user_id = ${ask.trainerId}`}
+      ${ask.unmarkedOnly ? deps.sql`AND p.status = 'booked' AND ${marksSessions(deps.sql, ask)}` : deps.sql``})`;
+  const order = ask.unmarkedOnly ? deps.sql`a.starts_at, a.id` : deps.sql`a.starts_at DESC, a.id`;
+  const [rows, clock] = await Promise.all([repo.namedAppointments(deps.sql, ask.gymId, which, order, ask.limit), repo.gymClock(deps.sql, ask.gymId)]);
+  if (clock === null) throw notFound();
+  return rows.map((row) => {
+    const named = reader.corrects || row.trainerId === reader.userId;
+    const view = { now: ask.now, freeCancelMinutes: clock.freeCancelMinutes, opens: named && reader.opens, gym: clock };
+    return {
+      ...shown(named ? row : { ...row, personName: null }, view),
+      trainer: row.trainerId === null || row.trainerName === null ? null : { userId: row.trainerId, name: row.trainerName },
+      markedBy: row.markedBy,
+    };
   });
 }
 
@@ -644,7 +672,7 @@ export async function mark(
     });
     if (decision.kind === "already") return null;
     if (decision.kind === "refuse") return new OrgsError(409, decision.reason, PT_WORDS[decision.reason]);
-    await repo.markAttendance(tx, { gymId, id: row.id, status: req.status });
+    await repo.markAttendance(tx, { gymId, id: row.id, status: req.status, by: staffId });
     // A no-show opens its fee; came takes an unpaid one off (18h-ii).
     if (req.status === "no_show") await openPtFees(tx, gymId, [row.id], "no_show", now);
     else await removePtFees(tx, gymId, [row.id], now);

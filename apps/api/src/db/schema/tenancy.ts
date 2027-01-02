@@ -109,7 +109,7 @@ export const gyms = pgTable(
     /** The last receipt number the gym has given (0114; 18g-i): a payment, a refund or a
      *  product sale takes the next one as its row is written. */
     receiptsIssued: integer("receipts_issued").notNull().default(0),
-    /** The day its week starts on the Hours and pay page (0310; 32a-i): 1 Monday to 7 Sunday. */
+    /** The day its week starts on the Staff hours page (0310; 32a-i): 1 Monday to 7 Sunday. */
     hoursWeekStart: smallint("hours_week_start").notNull().default(1),
     /** The registered name and tax numbers its receipts show from now on (0300; 30a-i): its own row of
      *  `gym_tax_details`, by `gyms_tax_details_fk`, which is in the migration alone since that table points here. */

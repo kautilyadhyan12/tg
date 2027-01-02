@@ -19,12 +19,13 @@ export const liveNewsSchema = z.discriminatedUnion("what", [
    *  the list or the app, joined, left, their age, or their account deleted. Pages that show people's
    *  names and words (the check-in log, Who came, the Leaderboard) read again. */
   z.object({ what: z.literal("people") }).strict(),
-  /** "clocked": somebody on the staff clocked in or out (32a-i): Hours and pay reads again.
+  /** "clocked": somebody on the staff clocked in or out (32a-i): Staff hours reads again.
    *  "yours": the same, told to that person's own lines alone: their clock on another screen reads again.
    *  "setup": the owner changed who records hours, or the day the week starts: every console reads again
    *  whether its person has a clock.
-   *  "checked": somebody's hours were approved, added, changed or removed by whoever looks after them (32a-ii). */
-  z.object({ what: z.literal("staffHours"), change: z.enum(["clocked", "yours", "setup", "checked"]) }).strict(),
+   *  "checked": somebody's hours were approved, added, changed or removed by whoever looks after them (32a-ii).
+   *  "work": who attended a class or a session was marked, or who taught a class was put right (32b-i). */
+  z.object({ what: z.literal("staffHours"), change: z.enum(["clocked", "yours", "setup", "checked", "work"]) }).strict(),
 ]);
 export type LiveNews = z.infer<typeof liveNewsSchema>;
 

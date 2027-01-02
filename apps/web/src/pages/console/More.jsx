@@ -55,7 +55,7 @@ export default function More() {
   const { org } = useConsoleOrg(orgSlug);
   const { signingOut, signOut, switchPerson } = useConsoleSignOut();
 
-  const menu = consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType, org?.ownHours);
+  const menu = consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType, org?.ownHours, org?.ownWork);
   // What waits on each page (V1-d), read once by the console's shell.
   const { counts, paymentSetup } = useAttention();
   const name = user?.displayName || user?.email || '';

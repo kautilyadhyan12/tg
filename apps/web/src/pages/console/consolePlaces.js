@@ -100,7 +100,7 @@ const PLACES = {
   staff: { path: '/members?view=staff', may: canManageStaff },
   // Staff activity: what each member of staff did (an owner alert's page opens it for a download).
   staffActivity: { path: '/members?view=activity', may: canManageStaff },
-  // Everybody's hours (32a-i); `?person=` opens one person's.
+  // Everybody's hours, classes and sessions (32a-i, 32b-i); `?person=` opens one person's.
   staffHours: { path: '/hours', may: canSeeAllHours },
   inviteStaff: { path: '/members?view=staff&open=invite', may: canManageStaff },
   classes: { path: '/classes', may: canManageSchedule },

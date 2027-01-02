@@ -117,6 +117,7 @@ export interface MyOrgRow extends OrgRow {
   handOver: { askedName: string | null } | null;
   /** Their own clock here (32a-i): `clocks`, `kept` (past hours only), or null. */
   ownHours: "clocks" | "kept" | null;
+  ownWork: boolean;
   /** THE STORED TICKS ON THE CALLER'S OWN STAFF ROW, raw. `null` means either no
    *  staff row at all (a plain member) or a row written before the column
    *  existed — the service's `privilegesFor` is the one place that tells those
@@ -604,6 +605,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       hand_over_asked: string | null;
       privileges: string[] | null;
       own_hours: "clocks" | "kept" | null;
+      own_work: boolean;
       is_member: boolean;
       joined_at: Date | null;
       sub_status: string | null;
@@ -676,6 +678,8 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
                 WHEN EXISTS (SELECT 1 FROM gym_staff_hours h WHERE h.gym_id = g.id AND h.user_id = s.user_id)
                   OR EXISTS (SELECT 1 FROM gym_staff_hours_changes c WHERE c.gym_id = g.id AND c.user_id = s.user_id AND c.kind = 'removed') THEN 'kept'
            END AS own_hours,
+           (s.user_id IS NOT NULL AND (EXISTS (SELECT 1 FROM gym_class_sessions x WHERE x.gym_id = g.id AND x.coach_user_id = s.user_id)
+             OR EXISTS (SELECT 1 FROM gym_pt_appointments p WHERE p.gym_id = g.id AND p.trainer_user_id = s.user_id))) AS own_work,
            -- A business Kd has closed (14b) is no place of its members'; its staff still see it, to read why.
            (m.id IS NOT NULL AND g.status = 'active') AS is_member,
            m.joined_at,
@@ -911,6 +915,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
     coOwner: r.co_owner,
     handOver: r.owns_open ? { askedName: r.hand_over_asked } : null,
     ownHours: r.own_hours,
+    ownWork: r.own_work,
     privileges: r.privileges,
     subscription:
       r.sub_status === null

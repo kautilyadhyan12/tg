@@ -362,7 +362,7 @@ describe('Settings → Booking rules: the class fees (18h-i)', () => {
     // Each is charged once for each late cancel or no-show, never monthly (Kd, 2026-10-17).
     expect(screen.getByText('once, for each late cancel')).toBeTruthy();
     expect(screen.getByText('once, for each no-show')).toBeTruthy();
-    expect(screen.getByText(/Marking them as Came removes an unpaid fee\./)).toBeTruthy();
+    expect(screen.getByText(/Marking them as Attended removes an unpaid fee\./)).toBeTruthy();
     expect(screen.getByText(/^Added to the member's bill once for each late cancel, and shown before they confirm\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('No-show fee'), { target: { value: '7.50' } });

@@ -344,7 +344,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
   );
 }
 
-/** Records hours (32a-i): on, they clock in and out at the top of the console and their hours are on Hours and pay.
+/** Records hours (32a-i): on, they clock in and out at the top of the console and their hours are on Staff hours.
  *  Switched by its button at once, never with Save permissions. */
 function HoursSection({ person, off, error, onSwitch, onSeeHours }) {
   const on = person.recordsHours;
@@ -357,7 +357,7 @@ function HoursSection({ person, off, error, onSwitch, onSeeHours }) {
       </div>
       <p className="c-s14 c-t2 m-0" role="status">
         {on
-          ? `${you ? 'You' : 'They'} clock in and out at the top of the console, and ${you ? 'your' : 'their'} hours are in Hours and pay.`
+          ? `${you ? 'You' : 'They'} clock in and out at the top of the console, and ${you ? 'your' : 'their'} hours are in ${you ? 'Your hours' : 'Staff hours'}.`
           : `Switch it on so ${you ? 'you' : 'they'} can clock in and out at the top of the console.`}
       </p>
       <div className="flex flex-wrap gap-2">

@@ -1,4 +1,4 @@
-// CLOCK IN, CLOCK OUT, AND HOURS AND PAY, drawn (ROADMAP 32a-i; spec Part 3 §19). Only the network is mocked.
+// CLOCK IN, CLOCK OUT, AND STAFF HOURS, drawn (ROADMAP 32a-i; spec Part 3 §19). Only the network is mocked.
 //
 // The worst thing these screens could do: show one member of staff another's hours, or close a
 // shift nobody finished as of now. So what each person's page ASKS the server is checked, and a
@@ -16,6 +16,10 @@ const svc = {
   mine: vi.fn(),
   all: vi.fn(),
   person: vi.fn(),
+  personWork: vi.fn(),
+  mineWork: vi.fn(),
+  summary: vi.fn(),
+  review: vi.fn(),
   setRecords: vi.fn(),
   setWeekStart: vi.fn(),
   approve: vi.fn(),
@@ -98,6 +102,7 @@ const ARJUN = {
     { day: '2026-12-23', minutes: 507, removed: [], entries: [{ id: 'e2', clockedInAt: '2026-12-23T03:32:00.000Z', clockedOutAt: '2026-12-23T11:59:00.000Z', addedLater: true, minutes: 507, approved: false, changes: [] }] },
   ],
 };
+const NO_WORK = { from: '2026-12-21', to: '2026-12-27', today: '2026-12-23', weekStart: 1, canCorrect: true, teachers: [], currency: 'INR', userId: 'u-arjun', name: 'Arjun Das', onStaff: true, totals: { classes: 0, attendees: null, sessions: 0, noShows: 0, lateCancels: 0, notMarked: 0 }, classes: [], sessions: [] };
 const refusal = (status, error, message) => Object.assign(new Error('refused'), { response: { status, data: { error, message } } });
 
 let where;
@@ -105,7 +110,7 @@ const Where = () => {
   where = useLocation();
   return null;
 };
-const openPage = (row = org(), at = '/console/iron-house/hours') => {
+const openPage = (row = org(), at = '/console/iron-house/hours?view=hours') => {
   orgApi.getMine.mockResolvedValue({ data: { orgs: [row], formerOrgs: [] } });
   render(
     <MemoryRouter initialEntries={[at]}>
@@ -131,6 +136,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-23T06:00:00Z')); // 11:30 am in Kolkata
   for (const f of Object.values(svc)) f.mockReset();
+  svc.personWork.mockResolvedValue(NO_WORK);
+  svc.mineWork.mockResolvedValue(NO_WORK);
   orgApi.getMine.mockReset();
   resetConsoleOrgs();
 });
@@ -139,7 +146,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Hours and pay', () => {
+const dayOn = (label) => screen.getByRole('button', { name: label }).value;
+const pickDate = (label, day) => {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: `${label}: pick a date` })).getByRole('button', { name: day }));
+};
+
+describe('the hours on Staff hours', () => {
   it("a member of staff's page asks for their own hours and never for anybody else's", async () => {
     svc.mine.mockResolvedValue(ARJUN);
     openPage(org({ ...TRAINER, ownHours: 'clocks' }), '/console/iron-house/hours?person=u-maya');
@@ -150,8 +163,9 @@ describe('Hours and pay', () => {
     expect(screen.queryByLabelText('Week starts on')).toBeNull();
     const day = screen.getAllByTestId('hours-day')[1];
     expect(day.textContent).toBe('Wed 23 Dec9:02 AM to 5:29 PMAdded laterNot approved yet8 h 27 min');
-    // One week is named once, above its days, with its total.
-    expect(screen.getAllByText('Mon 21 to Sun 27 Dec').length).toBe(1);
+    // The days shown are in the two calendars, and said nowhere a second time; the total is over the hours.
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-21', '2026-12-27']);
+    expect(screen.queryByText('Mon 21 to Sun 27 Dec')).toBeNull();
     expect(screen.getByTestId('own-hours').textContent).toContain('Total: 16 h 27 min');
   });
 
@@ -171,7 +185,7 @@ describe('Hours and pay', () => {
 
   it('somebody with no hours here is told who can switch them on, and nothing is asked', async () => {
     openPage(org({ ...TRAINER }));
-    expect(await screen.findByText("Your hours aren't recorded here. The owner can switch on Records hours for you.")).toBeTruthy();
+    expect(await screen.findByText('You have no hours, classes or sessions here. The owner can switch on Records hours for you.')).toBeTruthy();
     expect(svc.mine).not.toHaveBeenCalled();
     expect(svc.all).not.toHaveBeenCalled();
   });
@@ -188,7 +202,7 @@ describe('Hours and pay', () => {
     const panel = within(await screen.findByRole('dialog', { name: 'Arjun Das' }));
     expect(svc.person).toHaveBeenCalledWith('g1', 'u-arjun', { period: 'this-week' });
     expect((await panel.findAllByTestId('hours-day')).length).toBe(2);
-    expect(where.search).toBe('?person=u-arjun');
+    expect(where.search).toBe('?view=hours&person=u-arjun&show=hours');
     fireEvent.click(panel.getAllByRole('button', { name: 'Close' })[0]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -207,11 +221,40 @@ describe('Hours and pay', () => {
     expect(linesOf('Period')).toEqual(['This week', 'Last week', 'This month', 'Last month', 'Choose dates']);
     pickLine('Period', 'Last month');
     await waitFor(() => expect(svc.all).toHaveBeenLastCalledWith('g1', { period: 'last-month' }));
-    expect(where.search).toBe('?when=last-month');
-    const before = svc.all.mock.calls.length;
+    expect(where.search).toBe('?view=hours&when=last-month');
+  });
+
+  it('the first and the last day are always there, each on its own calendar, and a day picked is asked for at once', async () => {
+    svc.all.mockResolvedValue(ALL);
+    openPage();
+    await screen.findByTestId('hours-row-u-arjun');
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-21', '2026-12-27']);
+    pickDate('First day', 'Tue 15 Dec 2026');
+    // The week on the screen ends after today, and no day to come can be picked.
+    await waitFor(() => expect(svc.all).toHaveBeenLastCalledWith('g1', { from: '2026-12-15', to: '2026-12-23' }));
+    expect(where.search).toBe('?view=hours&when=dates&from=2026-12-15&to=2026-12-23');
+    expect(pickedLine('Period')).toBe('Choose dates');
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-15', '2026-12-23']);
+  });
+
+  it('"Choose dates" opens the first calendar on the days that were on the screen', async () => {
+    svc.all.mockResolvedValue(ALL);
+    openPage();
+    await screen.findByTestId('hours-row-u-arjun');
+    expect(screen.queryByRole('dialog', { name: 'First day: pick a date' })).toBeNull();
     pickLine('Period', 'Choose dates');
-    expect(await screen.findByText('Choose the first and the last day.')).toBeTruthy();
-    expect(svc.all.mock.calls.length).toBe(before);
+    const calendar = within(await screen.findByRole('dialog', { name: 'First day: pick a date' }));
+    expect(calendar.getByRole('button', { name: 'Mon 21 Dec 2026' }).getAttribute('aria-pressed')).toBe('true');
+    expect(where.search).toBe('?view=hours&when=dates&from=2026-12-21&to=2026-12-23');
+  });
+
+  it("somebody's own page has the same two calendars", async () => {
+    svc.mine.mockResolvedValue(ARJUN);
+    openPage(org({ ...TRAINER, ownHours: 'clocks' }), '/console/iron-house/hours');
+    await screen.findByTestId('own-hours');
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-21', '2026-12-27']);
+    pickDate('Last day', 'Tue 22 Dec 2026');
+    await waitFor(() => expect(svc.mine).toHaveBeenLastCalledWith('g1', { from: '2026-12-21', to: '2026-12-22' }));
   });
 
   it('an answer for the last period arriving late never replaces the one asked for', async () => {
@@ -255,7 +298,7 @@ describe('Hours and pay', () => {
   it('is read again when somebody clocks, the open person with it', async () => {
     svc.all.mockResolvedValue(ALL);
     svc.person.mockResolvedValue(ARJUN);
-    openPage(org(), '/console/iron-house/hours?person=u-arjun');
+    openPage(org(), '/console/iron-house/hours?view=hours&person=u-arjun');
     await screen.findByRole('dialog', { name: 'Arjun Das' });
     const [all, one] = [svc.all.mock.calls.length, svc.person.mock.calls.length];
     tell({ what: 'staffHours', change: 'clocked' });
@@ -302,7 +345,7 @@ describe('the clock', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clock out' }));
     expect(await screen.findByText("You're clocked out")).toBeTruthy();
     expect(svc.clockOut).toHaveBeenCalledWith('g1', 'e9', null);
-    expect(screen.getByRole('link', { name: 'Your hours' }).getAttribute('href')).toBe('/console/iron-house/hours');
+    expect(screen.getByRole('link', { name: 'Your hours' }).getAttribute('href')).toBe('/console/iron-house/hours?show=hours');
   });
 
   it('a long shift is asked about first: now, or the time they finished', async () => {
@@ -377,7 +420,7 @@ describe('the clock', () => {
     // Clocked out on their phone.
     svc.clock.mockResolvedValue(IDLE);
     tell({ what: 'staffHours', change: 'yours' });
-    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(await screen.findByText("You're clocked out. Check your finish time in your hours.")).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     svc.clockIn.mockResolvedValue({ ...running(new Date(now).toISOString(), now.slice(0, 10)), open: { entryId: 'e10', clockedInAt: new Date(now).toISOString(), workDay: now.slice(0, 10), state: 'running' } });
     fireEvent.click(screen.getByRole('button', { name: 'Clock in' }));
@@ -393,7 +436,7 @@ describe('the clock', () => {
     expect(await screen.findByRole('alert')).toBeTruthy(); // the entry is still open: it did fail
     svc.clock.mockResolvedValue(IDLE);
     fireEvent.click(screen.getByRole('button', { name: 'Clock out' }));
-    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(await screen.findByText("You're clocked out. Check your finish time in your hours.")).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     cleanup();
     // The same with a time typed.
@@ -405,7 +448,7 @@ describe('the clock', () => {
     pickTime('Time you finished', { hour: '5', minute: '30', meridiem: 'PM' }, box);
     svc.clock.mockResolvedValue(IDLE);
     fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
-    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(await screen.findByText("You're clocked out. Check your finish time in your hours.")).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -550,7 +593,7 @@ describe('the clock', () => {
     expect(await screen.findByRole('button', { name: 'Clock in' })).toBeTruthy();
   });
 
-  it("their own press is on Hours and pay at once, taken or refused, with no live line to tell it", async () => {
+  it("their own press is on Staff hours at once, taken or refused, with no live line to tell it", async () => {
     vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
     const row = org({ ...TRAINER, ownHours: 'clocks' });
     const missed = { ...ARJUN, open: { clockedInAt: '2026-12-23T03:32:00.000Z', workDay: '2026-12-23', missed: true }, days: [] };
@@ -558,7 +601,7 @@ describe('the clock', () => {
     svc.mine.mockResolvedValue(missed);
     openPage(row);
     openClock(row);
-    expect(await screen.findByText('No clock-out on Wed 23 Dec')).toBeTruthy();
+    expect(await screen.findByText('Nothing recorded for you this week yet.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add finish time' }));
     const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
     pickTime('Time you finished', { hour: '7', minute: '00', meridiem: 'PM' }, box);
@@ -567,7 +610,7 @@ describe('the clock', () => {
     svc.mine.mockResolvedValue(ARJUN);
     fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
     expect(await screen.findByText('That time was not saved.')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('No clock-out on Wed 23 Dec')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Nothing recorded for you this week yet.')).toBeNull());
     const before = svc.mine.mock.calls.length;
     svc.clockIn.mockResolvedValue(running('2026-12-24T03:30:00.000Z', '2026-12-24'));
     fireEvent.click(screen.getByRole('button', { name: 'Clock in' }));
@@ -615,7 +658,7 @@ describe("Records hours on a person's page", () => {
 
   it('on: what it does, See hours, and the way off; a refusal is said there', () => {
     const { part, onRecordsHours, onSeeHours } = draw({ recordsHours: true }, { error: { at: 'hours', message: 'Something went wrong.' } });
-    expect(part.getByText('They clock in and out at the top of the console, and their hours are in Hours and pay.')).toBeTruthy();
+    expect(part.getByText('They clock in and out at the top of the console, and their hours are in Staff hours.')).toBeTruthy();
     expect(part.getByText('Something went wrong.')).toBeTruthy();
     fireEvent.click(part.getByRole('button', { name: 'See hours' }));
     expect(onSeeHours).toHaveBeenCalled();

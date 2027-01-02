@@ -4,22 +4,29 @@ import { MONTH_SHORT, WEEKDAYS, addDays, gymToday, isoWeekdayOfDay } from './hou
 import { staffRoleText, viewerPrivileges } from './consoleView';
 
 // STAFF HOURS (ROADMAP 32a-i, 32a-ii): the words and rules of the clock under the top bar and of the
-// Hours and pay page, away from the screens. Hiding is never the enforcement: every route refuses.
+// hours on the Staff hours page, away from the screens. Hiding is never the enforcement: every route refuses.
 
 /** Everybody's hours, to see, approve, correct and export: the owner's, co-owners' and whoever the owner gives "Manage staff hours". */
 export function canSeeAllHours(privileges) {
   return Array.isArray(privileges) && privileges.includes('hours.manage');
 }
 
-/** Whether Hours and pay is in this person's menu: the owner's, and whoever has hours of their own. */
-export function seesHoursPage(privileges, ownHours) {
-  return canSeeAllHours(privileges) || ownHours === 'clocks' || ownHours === 'kept';
+/** Whether the page is in this person's menu: the owner's, and whoever has hours, classes or sessions of their own. */
+export function seesHoursPage(privileges, ownHours, ownWork = false) {
+  return canSeeAllHours(privileges) || ownHours === 'clocks' || ownHours === 'kept' || ownWork === true;
 }
+
+/** What the page is called: everybody's for whoever looks after the hours, their own for anybody else. `ownWork`: they teach
+ *  here, so the page holds their classes and sessions too. */
+export const hoursPageName = (privileges, ownWork = false) => (canSeeAllHours(privileges) ? 'Staff hours' : ownWork === true ? 'Your hours and classes' : 'Your hours');
+
+/** Whether the page on the screen is already this person's own. */
+export const onOwnHours = (org, pathname) => !canSeeAllHours(viewerPrivileges(org)) && pathname === `/console/${org.slug}/hours`;
 
 /** Where somebody's own hours are: the page itself, opened on them for whoever sees everybody there. */
 export function ownHoursTo(org, userId) {
   const page = `/console/${org.slug}/hours`;
-  return canSeeAllHours(viewerPrivileges(org)) && typeof userId === 'string' ? `${page}?person=${encodeURIComponent(userId)}` : page;
+  return canSeeAllHours(viewerPrivileges(org)) && typeof userId === 'string' ? `${page}?person=${encodeURIComponent(userId)}&show=hours` : `${page}?show=hours`;
 }
 
 /** "Wed 23 Dec". */
@@ -61,6 +68,19 @@ export function periodAsked(params) {
   }
   const period = HOURS_PERIODS.includes(when) ? when : 'this-week';
   return { when: period, from: '', to: '', query: { period }, problem: null };
+}
+
+/** The days on the screen once one end of them is picked on its calendar. The other end stays where it is while the two still
+ *  make a period that can be read; otherwise it moves along with the day picked, so many days as there were, and is never
+ *  past today or before `min`. An end not picked yet stays empty. */
+export function daysPicked(end, day, shown, min, today) {
+  const other = end === 'from' ? shown.to : shown.from;
+  if (other === '') return { from: shown.from, to: shown.to, [end]: day };
+  const within = (d) => (d > today ? today : d < min ? min : d);
+  const held = end === 'from' ? { from: day, to: within(shown.to) } : { from: shown.from, to: day };
+  if (held.from <= held.to && daysInPeriod(held.from, held.to) <= STAFF_HOURS_DAYS_MAX) return held;
+  const long = shown.from === '' || shown.to < shown.from ? 1 : Math.min(daysInPeriod(shown.from, shown.to), STAFF_HOURS_DAYS_MAX);
+  return end === 'from' ? { from: day, to: within(addDays(day, long - 1)) } : { from: within(addDays(day, 1 - long)), to: day };
 }
 
 export const totalOf = (minutes) => minutes.reduce((sum, m) => sum + m, 0);

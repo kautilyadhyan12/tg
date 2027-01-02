@@ -6,7 +6,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
-import { pickLine, pickTime, pickedLine } from '../../test-pickers';
+import { linesOf, pickLine, pickTime, pickedLine } from '../../test-pickers';
 
 const api = {
   getMine: vi.fn(),
@@ -37,6 +37,9 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1', displayName: 'Kd' }, logout: vi.fn(), loading: false }),
 }));
+
+const hours = { correctClasses: vi.fn() };
+vi.mock('../../api/staffHoursApi', () => ({ staffHoursService: hours }));
 
 const Classes = (await import('./Classes')).default;
 const { resetConsoleOrgs } = await import('./consoleOrgs');
@@ -629,12 +632,35 @@ describe('one class on one date', () => {
     expect(screen.queryByRole('button', { name: 'This and future classes' })).toBeNull();
   });
 
-  it('a class that has already started offers nothing to press', async () => {
+  it('a class that has already started offers only who taught it', async () => {
     draw();
     await openDay('Spin on Mon 21 Sep 2026 at 18:00');
-    expect(screen.getByText("This class has started, so its time, coach and places can't be changed.")).toBeTruthy();
+    expect(screen.getByText("This class has started, so its time and places can't be changed.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel class' })).toBeNull();
+  });
+
+  // ROADMAP 32b-i: a cover on the day is put right from the class itself.
+  it('the coach of a class that has started is changed from the class, and the week is read again', async () => {
+    hours.correctClasses.mockResolvedValue({ changed: 1 });
+    api.getStaff.mockResolvedValue({
+      data: { staff: [{ userId: 'u8', displayName: 'Dana Okafor', email: 'd@example.com', role: 'trainer' }, { userId: 'u9', displayName: 'Meera Shah', email: 'm@example.com', role: 'trainer' }] },
+    });
+    draw();
+    await openDay('Spin on Mon 21 Sep 2026 at 18:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Change coach' }));
+    const box = within(screen.getByTestId('taught-box'));
+    expect(box.queryByRole('radio', { name: /did not take place/ })).toBeNull();
+    expect(box.getByText('Spin · Mon 21 Sep, 18:00')).toBeTruthy();
+    fireEvent.click(box.getByRole('radio', { name: /Another staff member/ }));
+    expect(linesOf('Staff member')).toEqual(['Meera Shah']);
+    pickLine('Staff member', 'Meera Shah');
+    const before = api.getClassWeek.mock.calls.length;
+    fireEvent.click(box.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByTestId('taught-box')).toBeNull());
+    expect(hours.correctClasses.mock.calls).toEqual([['g1', [{ id: 'x0', coachUserId: 'u8', held: true }], { by: 'coach', userId: 'u9' }]]);
+    expect(await screen.findByText('Spin, Mon 21 Sep, 18:00 is now counted for Meera Shah.')).toBeTruthy();
+    await waitFor(() => expect(api.getClassWeek.mock.calls.length).toBe(before + 1));
   });
 
   it('a gym with no live plan sees its week and nothing to press', async () => {
@@ -663,7 +689,7 @@ describe('one class on one date', () => {
     expect(await screen.findByText(sentence)).toBeTruthy();
     await waitFor(() => expect(api.getClassWeek).toHaveBeenLastCalledWith('g1', '2026-09-21'));
     expect(
-      await screen.findByText("This class has started, so its time, coach and places can't be changed."),
+      await screen.findByText("This class has started, so its time and places can't be changed."),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cancel class' })).toBeNull();
   });
@@ -783,23 +809,23 @@ describe('a class that has started says who came, and staff can mark or change i
     expect(list.queryByText(/1 hour before the class/)).toBeNull();
   });
 
-  it('each place says its mark; Came sends that person and that mark, and the screen draws what the server answers', async () => {
+  it('each place says its mark; Attended sends that person and that mark, and the screen draws what the server answers', async () => {
     api.getClassBookings.mockResolvedValue(started());
     api.markClassBooking.mockResolvedValue(started({ booked: [person(1, 'Maya Shah', { status: 'attended' }), leo(), person(3, 'Ana Diaz', { status: 'attended' })] }));
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
     const list = within(await screen.findByTestId('class-bookings'));
-    expect(list.getByText(/Anyone who checks in from 1 hour before the class is marked Came/)).toBeTruthy();
+    expect(list.getByText(/Anyone who checks in from 1 hour before the class is marked Attended/)).toBeTruthy();
     expect(markOf(list, 'Maya Shah').getByText('Not marked yet')).toBeTruthy();
     expect(markOf(list, 'Leo Grant').getByText('No-show')).toBeTruthy();
     expect(list.getByText('The class stays used on their pack.')).toBeTruthy();
-    expect(markOf(list, 'Ana Diaz').getByText('Came')).toBeTruthy();
+    expect(markOf(list, 'Ana Diaz').getByText('Attended')).toBeTruthy();
     // Nobody waiting is marked.
     expect(list.queryByRole('group', { name: 'Did Tom Reed come?' })).toBeNull();
 
-    fireEvent.click(list.getByRole('button', { name: 'Mark that Maya Shah came' }));
+    fireEvent.click(list.getByRole('button', { name: 'Mark Maya Shah as attended' }));
     await waitFor(() => expect(api.markClassBooking).toHaveBeenCalledWith('g1', 'x1', MAYA_ID, 'attended'));
-    await waitFor(() => expect(markOf(list, 'Maya Shah').getByText('Came')).toBeTruthy());
+    await waitFor(() => expect(markOf(list, 'Maya Shah').getByText('Attended')).toBeTruthy());
     expect(list.getByRole('button', { name: 'Change Maya Shah to no-show' })).toBeTruthy();
     expect(api.markClassBooking).toHaveBeenCalledTimes(1);
   });
@@ -810,7 +836,7 @@ describe('a class that has started says who came, and staff can mark or change i
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
     const list = within(await screen.findByTestId('class-bookings'));
-    fireEvent.click(list.getByRole('button', { name: 'Change Leo Grant to came' }));
+    fireEvent.click(list.getByRole('button', { name: 'Change Leo Grant to attended' }));
     await waitFor(() => expect(api.markClassBooking).toHaveBeenCalledWith('g1', 'x1', LEO_ID, 'attended'));
     expect(api.markClassBooking).toHaveBeenCalledTimes(1);
   });
@@ -911,7 +937,7 @@ describe('Remove from class asks first', () => {
   it('a removal the server refuses says the server’s sentence, closes the box and reads the list again', async () => {
     api.getClassBookings.mockResolvedValue(full());
     api.removeClassBooking.mockRejectedValue({
-      response: { status: 409, data: { error: 'class_started', message: 'This class has already started. Mark them Came or No-show instead.' } },
+      response: { status: 409, data: { error: 'class_started', message: 'This class has already started. Mark them Attended or No-show instead.' } },
     });
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
@@ -919,7 +945,7 @@ describe('Remove from class asks first', () => {
     fireEvent.click(list.getByRole('button', { name: 'Remove Leo Grant from Spin' }));
     const reads = api.getClassBookings.mock.calls.length;
     fireEvent.click(list.getByRole('button', { name: 'Yes, remove from class' }));
-    expect(await list.findByText('This class has already started. Mark them Came or No-show instead.')).toBeTruthy();
+    expect(await list.findByText('This class has already started. Mark them Attended or No-show instead.')).toBeTruthy();
     await waitFor(() => expect(api.getClassBookings.mock.calls.length).toBe(reads + 1));
     expect(list.queryByTestId('class-remove-ask')).toBeNull();
     expect(list.getByText('Leo Grant')).toBeTruthy();
@@ -1032,7 +1058,7 @@ describe('an online class on the Calendar', () => {
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00, online');
     const list = within(await screen.findByTestId('class-bookings'));
-    expect(list.getByText('This is an online class, so the app marks nobody automatically. Mark each person Came or No-show here.')).toBeTruthy();
+    expect(list.getByText('This is an online class, so the app marks nobody automatically. Mark each person Attended or No-show here.')).toBeTruthy();
     expect(list.queryByText(/Anyone who checks in from 1 hour/)).toBeNull();
   });
 });

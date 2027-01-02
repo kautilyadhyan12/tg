@@ -613,8 +613,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 32a. **Staff hours** (split 2026-12-27 in two, Kd's "go").
      - 32a-i. [x] **Staff clock in and out, and Hours and pay** — merged 2027-01-02 (PR #920).
      - 32a-ii. [x] **Staff hours approved and corrected, the tick "Manage staff hours", and the download** — merged 2027-01-02 (PR #971).
-   - 32b. [ ] **Staff pay: the rates and the sum**: a monthly salary, an hourly rate, a rate a class, a person who came and a personal training session; the Pay page for a period, each line opening what is behind it. After 32a-ii. Risky; Opus xhigh.
-   - 32c. [ ] **Staff pay: adjustments, paid, the statement and the download**: Bonus, Advance and Deduction, Mark as paid locks the period, a pay statement to print, each person reads their own. After 32b. Risky; Opus xhigh.
+   - 32b. **What each person gave, and their pay** (split 2027-01-02 in two, Kd's "go", `rulings/2027-01-02-32b-i.md`).
+     - 32b-i. [ ] **Classes and sessions counted beside hours, the items to review, and who taught a class corrected afterwards.** Risky; Opus xhigh.
+     - 32b-ii. [ ] **Staff pay, off until an owner turns it on**: a monthly salary, an hourly rate, a rate a class, an attendee and a personal training session; the Pay tab for a pay period, each line opening what is behind it; the agreement with businesses. After 32b-i. Risky; Opus xhigh.
+   - 32c. [ ] **Staff pay: adjustments, paid, the statement and the download**: Bonus, Advance and Deduction, Mark as paid locks the period, a pay statement to print, each person reads their own. After 32b-ii. Risky; Opus xhigh.
    - 32d. [ ] **The two extra passes over 32a to 32c**, once, before a business uses it.
 33. **The console, easier for a person** (Kd, 2026-12-27, `rulings/2026-12-27-screen-sweep.md`; each job's plan in `docs/design/console-sweep/plan.md`, the findings and the approved picture beside it). No feature, button, field or permission is removed or made to work differently. The web folder, next, in this order; the second web folder's 32a-i (pull request #920) merges after them (Kd, the same day).
    - 33a. [x] **Sell: the payment method above Take payment, named on the button** — merged 2026-12-28 (PR #926).

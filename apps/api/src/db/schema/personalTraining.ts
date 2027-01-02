@@ -105,6 +105,8 @@ export const gymPtAppointments = pgTable(
     bookedBy: uuid("booked_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** Who marked it Attended or No-show last (0312; 32b-i); null while nobody has, and for a mark made before 0312. */
+    markedBy: uuid("marked_by").references(() => users.id, { onDelete: "set null" }),
   },
   (t) => [
     unique("gym_pt_appointments_request_uq").on(t.gymId, t.requestKey),

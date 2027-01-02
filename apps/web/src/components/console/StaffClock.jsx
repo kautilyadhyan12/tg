@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Clock, Loader2 } from 'lucide-react';
 import PickField from './PickField';
 import TimePick from './TimePick';
 import { OpenUnder } from './ConsoleBoxes';
 import { useAuth } from '../../context/AuthContext';
 import { useStaffClock } from '../../pages/console/useStaffClock';
-import { dayWords, finishDays, openStateNow, ownHoursTo, sinceWords } from '../../pages/console/staffHoursView';
+import { dayWords, finishDays, onOwnHours, openStateNow, ownHoursTo, sinceWords } from '../../pages/console/staffHoursView';
 import { gymToday } from '../../pages/console/hoursView';
 import { visitTimeLabel } from '../gym/attendanceView';
 
@@ -61,6 +61,7 @@ export default function StaffClock({ org, readOnly = false }) {
   const [notSaved, setNotSaved] = useState(null);
   const button = useRef(null);
   const { user } = useAuth();
+  const { pathname } = useLocation();
   if (!on) return null;
 
   const shape = { timezone: org.timezone, clockFormat: org.clockFormat };
@@ -128,7 +129,7 @@ export default function StaffClock({ org, readOnly = false }) {
   const onLine = notSaved ?? (box === null ? refusal : null);
   const words =
     open === null
-      ? (said ?? (closedUnsaid ? "You're clocked out. Check your finish time in Your hours." : "You're not clocked in"))
+      ? (said ?? (closedUnsaid ? "You're clocked out. Check your finish time in your hours." : "You're not clocked in"))
       : missed
         ? `You did not clock out on ${dayWords(open.workDay)}. When did you finish?`
         : `Clocked in since ${sinceWords(open, today, shape)}`;
@@ -146,9 +147,11 @@ export default function StaffClock({ org, readOnly = false }) {
         </span>
       ) : null}
       <span className="c-clock-btns">
-        <Link to={ownHoursTo(org, user?.id)} className="c-btn c-btn-s c-btn-sm">
-          Your hours
-        </Link>
+        {onOwnHours(org, pathname) ? null : (
+          <Link to={ownHoursTo(org, user?.id)} className="c-btn c-btn-s c-btn-sm">
+            Your hours
+          </Link>
+        )}
         {open === null ? (
           <button type="button" className="c-btn c-btn-p c-btn-sm" disabled={busy || readOnly} onClick={() => void pressIn()}>
             Clock in

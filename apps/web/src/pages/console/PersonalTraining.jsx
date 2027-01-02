@@ -1138,7 +1138,7 @@ export default function PersonalTraining() {
       />
     );
 
-  // The week of the trainer shown: under their row for a manager, under Your hours for anybody else.
+  // The week of the trainer shown: under their row for a manager, under their own hours for anybody else.
   const weekSection =
     list !== null && trainer !== null && !settingUpOther && !weekHidden ? (
       <section ref={weekRef} className="flex flex-col gap-4" aria-label="Sessions" style={{ scrollMarginTop: 16 }}>
@@ -1625,10 +1625,10 @@ export default function PersonalTraining() {
       ) : null}
 
       {list !== null && !list.canManage && trainer !== null ? (
-        <section className="c-card p-5 md:p-6 flex flex-col gap-4" aria-label="Your hours">
+        <section className="c-card p-5 md:p-6 flex flex-col gap-4" aria-label={say('Hours members can book you')}>
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div className="flex flex-col gap-1 min-w-0">
-              <h2 className="c-h2">Your hours</h2>
+              <h2 className="c-h2">{say('Hours members can book you')}</h2>
               <p className="c-s14 c-t2 m-0">{trainerSummary(trainer)}</p>
               {trainer.sessionMinutes === null ? null : <p className="c-s14 c-t2 m-0">{HOURS_REPEAT_OWN}</p>}
             </div>
@@ -1658,7 +1658,7 @@ export default function PersonalTraining() {
         </section>
       ) : null}
 
-      {/* Somebody who runs no timetable reads their own week under Your hours; a manager reads each trainer's
+      {/* Somebody who runs no timetable reads their own week under their own hours; a manager reads each trainer's
           under that trainer's row. */}
       {list !== null && (!list.canManage || !groups.setUp.some((t) => t.userId === trainer?.userId)) ? weekSection : null}
 

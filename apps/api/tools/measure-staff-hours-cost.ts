@@ -1,6 +1,7 @@
-// What Hours and pay and the clock cost (ROADMAP 32a-i, 32a-ii; CLAUDE.md §4 "Cost at full size"). One gym of 100 staff
+// What Staff hours and the clock cost (ROADMAP 32a-i, 32a-ii, 32b-i; CLAUDE.md §4 "Cost at full size"). One gym of 100 staff
 // (--staff= for another size; 20 gyms of 200 members have about ten each) with a year of two shifts a day, beside 19
-// gyms of ten staff with the same. The page is read at its longest, 62 days, and at the week it opens on; the same 62 days
+// gyms of ten staff with the same, and a year of classes and personal training: the big gym 30 classes a day of 12 people
+// and 40 sessions, each other gym 8 classes and 5 sessions. The page is read at its longest, 62 days, and at the week it opens on; the same 62 days
 // are approved in one press and exported, and the bell counts a year that nobody approved.
 //
 // Two numbers each: how long it takes, and how long the server's one thread is busy and answers nobody.
@@ -13,8 +14,10 @@ import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import os from "node:os";
 import postgres from "postgres";
+import { orgWords } from "@app/shared";
 import { hoursFile } from "../src/modules/orgs/staffHours/file.js";
 import * as hours from "../src/modules/orgs/staffHours/service.js";
+import { endedToReview, getPersonWork, getReview, getSummary, type WorkReader } from "../src/modules/orgs/staffHours/work.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
 if (!/localhost|127\.0\.0\.1/.test(url)) {
@@ -37,6 +40,10 @@ const now = new Date();
 const dayBack = (back: number): string => new Date(now.getTime() - back * 86_400_000).toISOString().slice(0, 10);
 
 async function cleanup(): Promise<void> {
+  await sql`DELETE FROM gym_class_bookings WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
+  await sql`DELETE FROM gym_class_sessions WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
+  await sql`DELETE FROM gym_pt_appointments WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
+  await sql`DELETE FROM gym_class_types WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
   await sql`DELETE FROM gym_staff_hours WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
   await sql`DELETE FROM audit_log WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
   await sql`DELETE FROM gym_staff WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
@@ -66,6 +73,23 @@ async function makeGym(name: string, staff: number): Promise<Gym> {
     SELECT ${gym.id}, u, d::date, (d::date + s.at) AT TIME ZONE 'Asia/Kolkata', (d::date + s.at + interval '4 hours') AT TIME ZONE 'Asia/Kolkata', gen_random_uuid()
     FROM unnest(${ids}::uuid[]) u, generate_series(${dayBack(DAYS)}::date, ${dayBack(1)}::date, interval '1 day') d,
          (VALUES (time '06:00'), (time '16:00')) s(at)`;
+  // One class in fifteen has no coach, and one booking in twenty is not marked.
+  const big = staff === STAFF && name === "big";
+  const [type] = await sql<{ id: string }[]>`INSERT INTO gym_class_types (gym_id, name, minutes, places, colour, open_gym) VALUES (${gym.id}, 'Spin', 45, 20, 'blue', false) RETURNING id`;
+  await sql`
+    INSERT INTO gym_class_sessions (gym_id, class_type_id, local_date, local_start_minute, starts_at, minutes, places, coach_user_id, status)
+    SELECT ${gym.id}, ${type?.id ?? ""}, d::date, 360 + 25 * n, (d::date + make_interval(mins => 360 + 25 * n)) AT TIME ZONE 'Asia/Kolkata', 45, 20,
+           CASE WHEN n % 15 = 7 THEN NULL ELSE (${ids}::uuid[])[1 + (n * 7 + extract(doy FROM d)::int) % ${ids.length}] END, 'scheduled'
+    FROM generate_series(${dayBack(DAYS)}::date, ${dayBack(1)}::date, interval '1 day') d, generate_series(0, ${big ? 29 : 7}) n`;
+  await sql`
+    INSERT INTO gym_class_bookings (gym_id, session_id, user_id, request_key, status, booked_at)
+    SELECT ${gym.id}, x.id, p.id, gen_random_uuid(), CASE WHEN (p.n + x.local_start_minute) % 20 = 3 THEN 'booked' WHEN p.n % 6 = 0 THEN 'no_show' ELSE 'attended' END, now()
+    FROM gym_class_sessions x, unnest(${members}::uuid[]) WITH ORDINALITY p(id, n) WHERE x.gym_id = ${gym.id} AND p.n <= ${big ? 12 : 8}`;
+  await sql`
+    INSERT INTO gym_pt_appointments (gym_id, trainer_user_id, local_date, local_start_minute, starts_at, ends_at, minutes, status, request_key)
+    SELECT ${gym.id}, (${ids}::uuid[])[1 + n % ${ids.length}], d::date, 360 + 60 * (n / ${ids.length}), (d::date + make_interval(mins => 360 + 60 * (n / ${ids.length}))) AT TIME ZONE 'Asia/Kolkata',
+           (d::date + make_interval(mins => 420 + 60 * (n / ${ids.length}))) AT TIME ZONE 'Asia/Kolkata', 60, CASE WHEN n % 10 = 9 THEN 'booked' WHEN n % 10 = 8 THEN 'no_show' ELSE 'attended' END, gen_random_uuid()
+    FROM generate_series(${dayBack(DAYS)}::date, ${dayBack(1)}::date, interval '1 day') d, generate_series(0, ${big ? 39 : 4}) n`;
   return { id: gym.id, staff: ids };
 }
 
@@ -73,15 +97,16 @@ const median = (list: number[]): number => [...list].sort((a, b) => a - b)[Math.
 const fmt = (ms: number): string => `${ms.toFixed(1)} ms`;
 
 await cleanup();
+const members = (await sql<{ id: string }[]>`INSERT INTO users (email, display_name) SELECT ${PREFIX} || 'm' || n || '@example.com', 'Member ' || n FROM generate_series(1, 12) n RETURNING id`).map((r) => r.id);
 try {
   const big = await makeGym("big", STAFF);
   const others: Gym[] = [];
   for (let i = 0; i < OTHER_GYMS; i++) others.push(await makeGym(`other${String(i)}`, OTHER_STAFF));
-  await sql`ANALYZE gym_staff_hours`;
+  await sql`ANALYZE gym_staff_hours, gym_class_sessions, gym_class_bookings, gym_pt_appointments`;
   const deps: hours.StaffHoursDeps = { sql, now: () => now };
   const longest = { from: dayBack(61), to: dayBack(0) };
   const week = { period: "this-week" } as const;
-  const owner = (gym: Gym): hours.HoursChecker => ({ userId: gym.staff[0] ?? "", owner: true, clock: "12h" });
+  const owner = (gym: Gym): hours.HoursChecker => ({ userId: gym.staff[0] ?? "", owner: true, clock: "12h", words: orgWords("gym") });
   // The answer's text too, as the route makes it.
   const all = async (gym: Gym, query: typeof longest | typeof week): Promise<number> => JSON.stringify(await hours.getHours(deps, gym.id, owner(gym), query)).length;
   const one = async (gym: Gym, person: string): Promise<number> => JSON.stringify(await hours.getPersonHours(deps, gym.id, person, owner(gym), longest)).length;
@@ -140,7 +165,16 @@ try {
   console.log(`  one press approves ${String(done.entries)} shifts of ${String(done.people)} people; the file is ${String(Math.round(bytes / 1024))} KB`);
   await measure("approve everybody's 62 days", () => hours.approveHours(deps, big.id, owner(big), { key: randomUUID(), mark, ...longest }), waitingAgain);
   await measure("the Excel file of 62 days", file);
-  await measure("the bell's count, a year nobody approved", () => hours.hoursToApprove(deps, big.id, owner(big)));
+  await measure("the bell's count, a year nobody approved", () => endedToReview(deps, big.id, { ...owner(big), corrects: true }));
+  const reader = (gym: Gym): WorkReader => ({ userId: gym.staff[0] ?? "", owner: true, corrects: true, opens: true, country: "IN" });
+  const work = async (gym: Gym, query: typeof longest | typeof week): Promise<number> => JSON.stringify(await getSummary(deps, gym.id, reader(gym), query)).length;
+  const found = await getSummary(deps, big.id, reader(big), longest);
+  console.log(`  62 days hold ${String(found.people.reduce((n, p) => n + p.work.classes, 0))} classes, ${String(found.people.reduce((n, p) => n + (p.work.attendees ?? 0), 0))} attendees, ${String(found.people.reduce((n, p) => n + p.work.sessions, 0))} sessions; to review ${JSON.stringify(found.review)}`);
+  await measure("the summary, 62 days", () => work(big, longest));
+  await measure("the summary, this week", () => work(big, week));
+  await measure("the items to review, 62 days", async () => JSON.stringify(await getReview(deps, big.id, reader(big), longest)).length);
+  await measure("one person's classes and sessions, 62 days", async () => JSON.stringify(await getPersonWork(deps, big.id, first, reader(big), longest)).length);
+  await measure("all 20 owners' summaries of 62 days at once", () => Promise.all([big, ...others].map((g) => work(g, longest))));
   await measure("one person's own clock", () => hours.getClock(deps, first, big.id));
   await measure("all 20 owners' 62 days at the same moment", () => Promise.all([big, ...others].map((g) => all(g, longest))));
   await measure(`all ${String(STAFF)} staff's clocks at the same moment`, () => Promise.all(big.staff.map((p) => hours.getClock(deps, p, big.id))));

@@ -365,7 +365,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
 
                 <Row
                   title="No-show fee"
-                  hint={say('Added once when staff mark a member as No-show, or automatically 15 minutes after the class ends if you use check-in and they did not check in. Marking them as Came removes an unpaid fee. Not charged to members on a class pack.')}
+                  hint={say('Added once when staff mark a member as No-show, or automatically 15 minutes after the class ends if you use check-in and they did not check in. Marking them as Attended removes an unpaid fee. Not charged to members on a class pack.')}
                 >
                   <MoneyBox label="No-show fee" sign={sign} value={feeDraft.noShowText} onChange={(noShowText) => editFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
@@ -423,7 +423,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
                   <span>once, for each late cancel</span>
                 </Row>
 
-                <Row title="No-show fee" hint={say('Added once when staff mark a member as No-show. Marking them as Came removes an unpaid fee. Not charged to members on a personal training pack.')}>
+                <Row title="No-show fee" hint={say('Added once when staff mark a member as No-show. Marking them as Attended removes an unpaid fee. Not charged to members on a personal training pack.')}>
                   <MoneyBox label="No-show fee for personal training" sign={sign} value={ptFeeDraft.noShowText} onChange={(noShowText) => editPtFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
                 </Row>

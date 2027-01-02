@@ -548,7 +548,7 @@ describe('a freeze fee on the bills (18z)', () => {
   it('M4: a no-show fee no longer owed while it is being paid says what it waits for, by the way it is being paid', () => {
     const noShow = { ...fee, fee: 'no_show', of: 'class', forName: 'Spin', to: null, stillOwed: false, can: { pay: false, waive: true, voidPaymentId: null } };
     const said = (over) => feeRow({ ...noShow, ...over }, 'USD', '2026-10-22').waived;
-    const why = 'They were marked Came, or the class was cancelled.';
+    const why = 'They were marked Attended, or the class was cancelled.';
     const page = { id: '88888888-8888-4888-8888-888888888888', payerName: 'Ravi Das' };
     for (const [over, words] of [
       [{}, why],

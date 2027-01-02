@@ -122,7 +122,7 @@ export type ClockOutRequest = z.infer<typeof clockOutRequestSchema>;
 
 export const STAFF_HOURS_WORDS = {
   not_recording: "Your hours aren't recorded here. Ask the owner to switch on Records hours for you.",
-  entry_not_found: "That shift was removed. Open Your hours to see who removed it and why.",
+  entry_not_found: "That shift was removed. Open your hours to see who removed it and why.",
   missed_clock_out: "You did not clock out. Say when you finished.",
   finish_before_start: "Pick a time after you clocked in.",
   finish_in_future: "Pick a time that has already passed.",
@@ -340,7 +340,19 @@ export const hoursWeekStartResponseSchema = z.object({ weekStart: weekStartSchem
 export const decimalHours = (minutes: number): number => Math.round((minutes / 60) * 10_000) / 10_000;
 
 export const STAFF_HOURS_FILE_HEADINGS = ["Day", "Staff", "Start", "Finish", "Hours", "Decimal hours", "Approval", "Approved by", "Notes"] as const;
-export const STAFF_HOURS_TOTALS_HEADINGS = ["Staff", "Approved hours", "Not approved yet", "All hours", "No clock-out"] as const;
+export const STAFF_HOURS_TOTALS_HEADINGS = [
+  "Staff",
+  "Approved hours",
+  "Not approved yet",
+  "All hours",
+  "No clock-out",
+  "Classes",
+  "Attendees",
+  "Personal training",
+  "Missed: no-show",
+  "Missed: cancelled late",
+  "Sessions not marked",
+] as const;
 
 /** "Staff hours 21 Dec 2026 – 27 Dec 2026.xlsx". */
 export function staffHoursFileName(from: string, to: string): string {

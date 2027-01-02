@@ -20,6 +20,7 @@ import {
 } from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
+import type { LiveNewsSender } from "../../live/news.js";
 import { orgParamsSchema } from "../schemas.js";
 import { createLine } from "../classes/bookingsService.js";
 import * as memberService from "./memberService.js";
@@ -52,7 +53,7 @@ function requireUserId(req: FastifyRequest): string {
   return userId;
 }
 
-export function registerPtRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; now: () => Date }): void {
+export function registerPtRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; news: LiveNewsSender; now: () => Date }): void {
   const ptDeps: service.PtDeps = { sql: deps.sql, now: deps.now };
   const limiter = (name: string, max: number, ipMax: number) =>
     createDualRateLimit({
@@ -179,6 +180,7 @@ export function registerPtRoutes(app: FastifyInstance, deps: { sql: Sql; redis: 
     if (body === null) return;
     const appointment = await service.mark(ptDeps, requireUserId(req), params.gymId, params.appointmentId, body, gate(writeLimit)(req, reply));
     if (appointment === null) return;
+    deps.news.tell(params.gymId, { what: "staffHours", change: "work" });
     return reply.status(200).send({ appointment });
   });
 

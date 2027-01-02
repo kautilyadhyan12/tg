@@ -57,6 +57,18 @@ describe('when it says it', () => {
     expect([said(hook), hook.result.current.folding]).toEqual([null, false]);
   });
 
+  it('the bell opened before the note came out: its list was read, so the note never comes, here or on the next page', () => {
+    const hook = draw([HOURS]);
+    pass(NOTE_AFTER_MS - 1);
+    act(() => hook.result.current.drop());
+    pass(NOTE_AFTER_MS * 3);
+    expect(said(hook)).toBeNull();
+    hook.unmount();
+    expect(said(opened([HOURS]))).toBeNull();
+    // Something else that comes later is still said.
+    expect(said(opened([HOURS, FAILED]))).toBe(FAILED.title);
+  });
+
   it('says a thing once a visit: not on the next page, not when its number changes; and again after it was dealt with', () => {
     opened([HOURS]).unmount();
     const next = opened([HOURS]);

@@ -587,12 +587,12 @@ describe('a trainer on the usual permissions', () => {
 
   it('is shown no steps, whatever arrives', async () => {
     open();
-    await screen.findByRole('heading', { name: 'Your hours' });
+    await screen.findByRole('heading', { name: 'Hours members can book you' });
     expect(screen.queryByTestId('pt-setup')).toBeNull();
     cleanup();
     api.getPtTrainers.mockResolvedValue({ data: trainers({ canManage: false, canBook: false, setup: NOT_DONE, trainers: [{ ...sam, mine: true }] }) });
     open();
-    await screen.findByRole('heading', { name: 'Your hours' });
+    await screen.findByRole('heading', { name: 'Hours members can book you' });
     expect(screen.queryByTestId('pt-setup')).toBeNull();
   });
 
@@ -616,7 +616,7 @@ describe('a trainer on the usual permissions', () => {
 
   it('sees their own hours and week, the free times as plain times with why, and no Book; their own session can be cancelled', async () => {
     open();
-    expect(await screen.findByRole('heading', { name: 'Your hours' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Hours members can book you' })).toBeTruthy();
     expect(screen.getByText('One-to-one sessions. Set when you are available; the sessions booked with you appear below.')).toBeTruthy();
     expect(screen.getByText('These hours repeat every week. A class you coach is taken off your available times automatically.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Trainers' })).toBeNull();
@@ -1171,10 +1171,10 @@ describe('came or no-show', () => {
     open();
     const day = await friday();
     expect(day.queryByTestId('pt-mark')).toBeNull();
-    expect(day.queryByRole('button', { name: 'Mark that Maya Lopez came' })).toBeNull();
+    expect(day.queryByRole('button', { name: 'Mark Maya Lopez as attended' })).toBeNull();
   });
 
-  it('a started session reads Not marked yet with Came and No-show; Came is sent and the week is read again', async () => {
+  it('a started session reads Not marked yet with Attended and No-show; Attended is sent and the week is read again', async () => {
     api.getPtWeek
       .mockResolvedValueOnce({ data: week([startedSession()]) })
       .mockResolvedValue({ data: week([startedSession({ status: 'attended' })]) });
@@ -1184,11 +1184,11 @@ describe('came or no-show', () => {
     expect(mark.getByText('Not marked yet')).toBeTruthy();
     expect(mark.getByRole('button', { name: 'Mark Maya Lopez as a no-show' }).textContent).toBe('No-show');
     expect(api.markPt).not.toHaveBeenCalled();
-    fireEvent.click(mark.getByRole('button', { name: 'Mark that Maya Lopez came' }));
+    fireEvent.click(mark.getByRole('button', { name: 'Mark Maya Lopez as attended' }));
     await waitFor(() => expect(api.markPt).toHaveBeenCalledWith('g1', SESSION, 'attended'));
-    // The week read again is what takes "Not marked yet" away; the word "Came" is on the button before it.
+    // The week read again is what takes "Not marked yet" away; the word "Attended" is on the button before it.
     await waitFor(() => expect(screen.queryByText('Not marked yet')).toBeNull());
-    expect(within(screen.getByTestId('pt-mark')).getByText('Came')).toBeTruthy();
+    expect(within(screen.getByTestId('pt-mark')).getByText('Attended')).toBeTruthy();
     expect(within(screen.getByTestId('pt-mark')).getByRole('button', { name: 'Change Maya Lopez to no-show' })).toBeTruthy();
   });
 
@@ -1199,7 +1199,7 @@ describe('came or no-show', () => {
     const mark = within(await (await friday()).findByTestId('pt-mark'));
     expect(mark.getByText('No-show')).toBeTruthy();
     expect(mark.getByText('The session stays used on their pack.')).toBeTruthy();
-    fireEvent.click(mark.getByRole('button', { name: 'Change Maya Lopez to came' }));
+    fireEvent.click(mark.getByRole('button', { name: 'Change Maya Lopez to attended' }));
     await waitFor(() => expect(api.markPt).toHaveBeenCalledWith('g1', SESSION, 'attended'));
   });
 
@@ -1235,7 +1235,7 @@ describe('came or no-show', () => {
     fireEvent.click(previous);
     // How far ahead sessions can be booked stays said beside it (33d-ii).
     expect(await screen.findByText(/^Staff can book sessions up to .+\. Days that have passed are shown so you can mark who came\.$/)).toBeTruthy();
-    expect(within(screen.getByTestId('pt-mark')).getByRole('button', { name: 'Mark that Maya Lopez came' })).toBeTruthy();
+    expect(within(screen.getByTestId('pt-mark')).getByRole('button', { name: 'Mark Maya Lopez as attended' })).toBeTruthy();
   });
 });
 
@@ -1263,7 +1263,7 @@ describe('the week is a strip of seven days and one open day', () => {
     expect(screen.getAllByTestId('pt-day-tab')[2].getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('a session waiting for Came or No-show is said on its day of the strip', async () => {
+  it('a session waiting for Attended or No-show is said on its day of the strip', async () => {
     api.getPtWeek.mockResolvedValue({ data: week([mayaSession({ cancel: null, canMark: true })]) });
     open();
     const tabs = await screen.findAllByTestId('pt-day-tab');

@@ -8,23 +8,22 @@
 import type { Sql, TransactionSql } from "postgres";
 import {
   LONGEST_SHIFT_HOURS,
-  STAFF_HOURS_DAYS_MAX,
   STAFF_HOURS_WORDS,
   alreadyFinishedMessage,
   daysInPeriod,
   openClockState,
   orgRoleSchema,
+  orgWords,
   overlapMessage,
   periodOf,
-  weekStartOf,
   type AddHoursRequest,
   type ApproveHoursRequest,
   type ApproveHoursResponse,
-  type Attention,
   type ChangeHoursRequest,
   type ClockOutRequest,
   type GymClockFormat,
   type HoursChange,
+  type OrgWords,
   type RemoveHoursRequest,
   type StaffClock,
   type StaffHoursPersonResponse,
@@ -35,6 +34,7 @@ import {
 import { insertAudit } from "../repo.js";
 import { OrgsError, requirePrivilege, requireStaff, requireWritableGym, requireWritablePrivilege } from "../service.js";
 import * as repo from "./repo.js";
+import { taughtHere } from "./workRepo.js";
 
 export interface StaffHoursDeps {
   sql: Sql;
@@ -54,21 +54,27 @@ export async function requireOwnWrite(deps: StaffHoursDeps, userId: string, gymI
   await requireWritableGym(deps, org);
 }
 
-/** Whoever looks after the hours, and the clock this business reads its times on. */
+/** Whoever looks after the hours, the clock this business reads its times on, and its own word for its people. */
 export interface HoursChecker extends repo.Checker {
   clock: GymClockFormat;
+  words: OrgWords;
 }
 
 /** Whoever reads everybody's hours: the owner, co-owners and whoever the owner ticks. */
 export async function requireReader(deps: StaffHoursDeps, userId: string, gymId: string): Promise<HoursChecker> {
   const { org, role } = await requirePrivilege(deps, gymId, userId, "hours.manage");
-  return { userId, owner: role === "owner", clock: org.clockFormat };
+  return { userId, owner: role === "owner", clock: org.clockFormat, words: orgWords(org.orgType) };
 }
 
 /** Whoever approves and corrects them: the same people, where the gym can be changed. */
 export async function requireChecker(deps: StaffHoursDeps, userId: string, gymId: string): Promise<HoursChecker> {
   const { org, role } = await requireWritablePrivilege(deps, gymId, userId, "hours.manage");
-  return { userId, owner: role === "owner", clock: org.clockFormat };
+  return { userId, owner: role === "owner", clock: org.clockFormat, words: orgWords(org.orgType) };
+}
+
+/** Whoever says who taught a class that has started (32b-i): staff who manage the timetable, where the gym can be changed. */
+export async function requireTimetable(deps: StaffHoursDeps, userId: string, gymId: string): Promise<void> {
+  await requireWritablePrivilege(deps, gymId, userId, "schedule.manage");
 }
 
 /** Whoever switches Records hours or sets the week's first day: the owner and co-owners, where the gym can be changed. */
@@ -100,13 +106,13 @@ const writeTheirs = <T>(deps: StaffHoursDeps, gymId: string, userId: string, wor
 
 /** Whether only an owner approves this person's hours, and this checker is not one: their own, an owner's, or anybody's who
  *  looks after the hours too. */
-const ownerApproves = (checker: repo.Checker, person: { userId: string; looksAfterHours: boolean }): boolean =>
+export const ownerApproves = (checker: repo.Checker, person: { userId: string; looksAfterHours: boolean }): boolean =>
   !checker.owner && (person.userId === checker.userId || person.looksAfterHours);
 
 const sameWall = (a: WallTime, b: WallTime): boolean => a.day === b.day && a.time === b.time;
 
 /** An entry with no clock-out. Somebody no longer on the staff can never clock out, so theirs is missed at once. */
-const openNow = (open: repo.OpenEntry | null, now: Date, today: string, onStaff: boolean) =>
+export const openNow = (open: repo.OpenEntry | null, now: Date, today: string, onStaff: boolean) =>
   open === null
     ? null
     : {
@@ -229,7 +235,8 @@ export async function getPersonHours(
   query: StaffHoursQuery,
 ): Promise<StaffHoursPersonResponse> {
   const now = deps.now();
-  const name = await repo.personHere(deps.sql, gymId, personId);
+  // Somebody who taught here and never recorded hours has a page of none, beside their classes.
+  const name = (await repo.personHere(deps.sql, gymId, personId)) ?? (await taughtHere(deps.sql, gymId, personId));
   if (name === null) throw refuse(404, "person_not_found");
   const { today, weekStart } = await repo.gymClock(deps.sql, gymId, now);
   const { from, to } = periodOf(query, today, weekStart);
@@ -320,14 +327,6 @@ export async function approveHours(deps: StaffHoursDeps, gymId: string, checker:
   if (outcome.kind === "nothing") throw refuse(409, "nothing_to_approve");
   if (outcome.kind === "changed") throw refuse(409, "hours_changed");
   return { done: { people: outcome.people, entries: outcome.entries, minutes: outcome.minutes }, changed: outcome.kind === "approved" };
-}
-
-/** Who waits to be approved in the weeks that have ended, for the bell and the menu: null when nobody does. */
-export async function hoursToApprove(deps: StaffHoursDeps, gymId: string, checker: repo.Checker): Promise<NonNullable<Attention["staffHours"]> | null> {
-  const now = deps.now();
-  const { today, weekStart } = await repo.gymClock(deps.sql, gymId, now);
-  const waiting = await repo.waitingWeeks(deps.sql, gymId, checker, weekStartOf(today, weekStart), Math.floor(STAFF_HOURS_DAYS_MAX / 7), now);
-  return waiting === null ? null : { count: waiting.people, toApprove: waiting.toApprove, noFinish: waiting.noFinish, from: waiting.from, to: waiting.to };
 }
 
 interface Corrected {
@@ -511,7 +510,7 @@ export async function setRecordsHours(deps: StaffHoursDeps, actorId: string, gym
   return outcome === "changed";
 }
 
-/** The day the business's week starts on the Hours and pay page. */
+/** The day the business's week starts on the Staff hours page. */
 export async function setWeekStart(deps: StaffHoursDeps, actorId: string, gymId: string, weekStart: number): Promise<boolean> {
   return await deps.sql.begin(async (tx) => {
     const changed = await repo.setWeekStart(tx, gymId, weekStart);

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useLocation } from 'react-router-dom';
 import { attentionService, onConsoleChange } from '../../api/attentionApi';
 import { useCameBack } from './useCameBack';
+import { useSettled } from './useAnswer';
 import { useLiveNews } from './liveNews';
 
 // WHAT WAITS, read once for the whole console (ROADMAP V1-d). The shell reads it and hands it
@@ -13,6 +14,8 @@ import { useLiveNews } from './liveNews';
 
 /** A press can write twice (a payment and its receipt); one read follows them both. */
 const AFTER_CHANGE_MS = 400;
+/** A class of thirty is marked one person at a time: one read follows the last of them. */
+const AFTER_WORK_MS = 3_000;
 /** How old the last read must be before a move to another page or a return reads again. */
 export const SOON_MS = 30_000;
 
@@ -78,12 +81,15 @@ export function useAttentionRead(gymId, active) {
       stop();
     };
   }, [on, reload, ifOld]);
+  const soon = useSettled(reload, AFTER_WORK_MS);
   useLiveNews(
     gymId,
     (message) => {
       if (message.what === 'memberships' || message.what === 'people' || (message.what === 'staffHours' && message.change === 'checked')) reload();
       // A check-in moves somebody off At risk; a busy desk is held to one read every 30 s.
       else if (message.what === 'visits') ifOld();
+      // A class or a session marked or put right, once the last of a run of them is saved (32b-i).
+      else if (message.what === 'staffHours' && message.change === 'work') soon();
     },
     on,
   );

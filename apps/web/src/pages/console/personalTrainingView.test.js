@@ -777,23 +777,23 @@ describe('came or no-show (17e-iv-b)', () => {
       tag: null,
       note: 'Not marked yet',
       actions: [
-        { status: 'attended', label: 'Came', aria: 'Mark that Maya Lopez came' },
+        { status: 'attended', label: 'Attended', aria: 'Mark Maya Lopez as attended' },
         { status: 'no_show', label: 'No-show', aria: 'Mark Maya Lopez as a no-show' },
       ],
     });
-    expect(markRow(started({ name: null })).actions[0].aria).toBe('Mark that this person came');
+    expect(markRow(started({ name: null })).actions[0].aria).toBe('Mark this person as attended');
   });
 
   it('marked: what it is, and one button to change it', () => {
     expect(markRow(started({ status: 'attended', packCharged: true }))).toEqual({
-      tag: { label: 'Came', tone: 'good' },
+      tag: { label: 'Attended', tone: 'good' },
       note: '',
       actions: [{ status: 'no_show', label: 'Change to no-show', aria: 'Change Maya Lopez to no-show' }],
     });
     expect(markRow(started({ status: 'no_show' }))).toEqual({
       tag: { label: 'No-show', tone: 'warn' },
       note: '',
-      actions: [{ status: 'attended', label: 'Change to came', aria: 'Change Maya Lopez to came' }],
+      actions: [{ status: 'attended', label: 'Change to attended', aria: 'Change Maya Lopez to attended' }],
     });
   });
 
@@ -810,7 +810,7 @@ describe('came or no-show (17e-iv-b)', () => {
     expect(markRow(started({ fees }), null).note).toBe('Not marked yet');
     expect(markRow(started({ fees: null }), 'GBP').note).toBe('Not marked yet');
     expect(markRow(started({ status: 'attended', fees }), 'GBP').note).toBe('Changing to no-show adds a one-time £8.00 fee.');
-    // Marked Came while its fee was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): that fee
+    // Marked Attended while its fee was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): that fee
     // waits for Square, so nothing is added.
     expect(markRow(started({ status: 'attended', fees, fee: { kind: 'no_show', amountMinor: 800, state: 'held' } }), 'GBP').note).toBe(
       'Their £8.00 no-show fee comes off automatically if the payment being taken now does not go through.',
@@ -819,7 +819,7 @@ describe('came or no-show (17e-iv-b)', () => {
       'Their £8.00 no-show fee may have been paid. Check Square, then waive it on their page.',
     );
     const missed = (fee) => markRow(started({ status: 'no_show', fees, fee }), 'GBP').note;
-    expect(missed({ kind: 'no_show', amountMinor: 800, state: 'owed' })).toBe('One-time no-show fee £8.00 · Payment due. Changing to came takes it off.');
+    expect(missed({ kind: 'no_show', amountMinor: 800, state: 'owed' })).toBe('One-time no-show fee £8.00 · Payment due. Changing to attended takes it off.');
     expect(missed({ kind: 'no_show', amountMinor: 800, state: 'paid' })).toBe('One-time no-show fee £8.00 · Paid.');
     expect(missed({ kind: 'no_show', amountMinor: 800, state: 'waived' })).toBe('One-time no-show fee £8.00 · Waived.');
     // Round one, H2: a trainer, who is sent no fee, is told nothing the gym's price would only guess.
