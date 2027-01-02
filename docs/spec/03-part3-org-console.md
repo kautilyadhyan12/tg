@@ -3118,8 +3118,8 @@ check in code. A member picks a free time, is booked at once, and the trainer is
 personal training's own free-cancel time applies (17e-vi); PT packs are a pack type that covers personal
 training. A trainer keeps their own hours.
 *(17e-i, 2026-10-06: **the staff side.** `gym_trainers` (offers, session length),
-`gym_trainer_hours` (ISO weekday, minutes from midnight on the gym's clock, three ranges a
-day at most, none overlapping) and `gym_pt_appointments`, whose EXCLUDE constraint on
+`gym_trainer_hours` (ISO weekday, minutes from midnight on the gym's clock, ten ranges a
+day at most since 2027-01-02, none overlapping) and `gym_pt_appointments`, whose EXCLUDE constraint on
 `(gym_id, trainer_user_id, tstzrange(starts_at, ends_at))` over the statuses that hold
 time is the structural rule (`btree_gist`, migration `0079`). The rule in words is
 `decidePtBook`, `decidePtCancel` and `pickPtCover` in `packages/shared/src/personalTraining.ts`,

@@ -256,6 +256,9 @@ export function hoursDraft(trainer) {
   };
 }
 
+/** Said in place of Add more hours once a day is full. */
+export const MOST_HOURS_A_DAY = `${String(PT_RANGES_PER_DAY)} sets of hours is the most for one day`;
+
 export function canAddRange(draft, weekday) {
   return (draft.days[weekday] ?? []).length < PT_RANGES_PER_DAY;
 }
@@ -281,21 +284,29 @@ function draftRanges(draft) {
   );
 }
 
+function dayProblem(ranges) {
+  if (ranges.some((r) => r.fromMinute === null || r.toMinute === null)) return 'pick a start and an end time for each set of hours, or remove it.';
+  switch (ptHoursProblem(ranges)) {
+    case 'range':
+      return 'each set of hours must end after it starts.';
+    case 'too_many':
+      return `${MOST_HOURS_A_DAY}.`;
+    case 'overlap':
+      return 'two sets of hours overlap. Change one of them, or remove it.';
+    default:
+      return null;
+  }
+}
+
 /** What is wrong with the form in one sentence, or null when it can be saved. */
 export function hoursFormProblem(draft) {
   const length = sessionLength(draft.sessionMinutes);
   if (length === null) return `Type how long a session is, in minutes. ${SESSION_LENGTH_HINT}`;
   const ranges = draftRanges(draft);
-  if (ranges.some((r) => r.fromMinute === null || r.toMinute === null)) return 'Pick a start and an end time for each set of hours, or remove it.';
-  switch (ptHoursProblem(ranges)) {
-    case 'range':
-      return 'Each set of hours must end after it starts.';
-    case 'too_many':
-      return `A day can have up to ${String(PT_RANGES_PER_DAY)} sets of hours.`;
-    case 'overlap':
-      return 'Two sets of hours on the same day overlap.';
-    default:
-      break;
+  // The week is longer than the window, so the words name the day to change.
+  for (const day of WEEKDAYS) {
+    const words = dayProblem(ranges.filter((r) => r.weekday === day.iso));
+    if (words !== null) return `${day.label}: ${words}`;
   }
   const short = ranges.find((r) => r.toMinute - r.fromMinute < length);
   if (short !== undefined) {

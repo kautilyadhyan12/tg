@@ -23,8 +23,8 @@ export const PT_SESSION_MINUTES_USUAL = [30, 45, 60, 90] as const;
 export const ptSessionMinutesSchema = z.number().int().min(PT_SESSION_MINUTES_MIN).max(PT_SESSION_MINUTES_MAX).multipleOf(5);
 export type PtSessionMinutes = z.infer<typeof ptSessionMinutesSchema>;
 
-/** How many separate ranges of hours one weekday holds (a morning, an afternoon, an evening). */
-export const PT_RANGES_PER_DAY = 3;
+/** How many separate ranges of hours one weekday holds: more than a working day is ever split into, and a bound on a save. */
+export const PT_RANGES_PER_DAY = 10;
 /** Hours start and end on a five-minute mark. */
 export const PT_MINUTE_STEP = 5;
 /** How far ahead a session can be booked: the calendar's own eight weeks. */
