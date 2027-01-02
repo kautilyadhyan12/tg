@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 35,
+  "version": 36,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -285,6 +285,21 @@
     { "id": "rope_to_face", "when": "rule", "wordings": ["Pull the rope to your face to count.", "Pull the rope closer to your face to count."] },
     { "id": "arms_almost_straight", "when": "rule", "wordings": ["Keep your arms almost straight.", "Move from your shoulders, not your elbows."] },
     { "id": "elbows_high", "when": "rule", "wordings": ["Keep your elbows high.", "Lift your elbows to shoulder height."] },
-    { "id": "back_still", "when": "rule", "wordings": ["Keep your back still as you pull.", "Don't lean back to pull the bar down."] }
+    { "id": "back_still", "when": "rule", "wordings": ["Keep your back still as you pull.", "Don't lean back to pull the bar down."] },
+    { "id": "name_captains_chair_knee_raise", "when": "name", "wordings": ["Captain's chair knee raise."] },
+    { "id": "name_captains_chair_oblique_knee_raise", "when": "name", "wordings": ["Captain's chair oblique knee raise."] },
+    { "id": "name_captains_chair_straight_leg_raise", "when": "name", "wordings": ["Captain's chair straight-leg raise."] },
+    { "id": "name_parallel_bar_knee_raise", "when": "name", "wordings": ["Parallel-bar knee raise."] },
+    { "id": "name_parallel_bar_leg_raise", "when": "name", "wordings": ["Parallel-bar leg raise."] },
+    { "id": "name_decline_bench_reverse_crunch", "when": "name", "wordings": ["Decline-bench reverse crunch."] },
+    { "id": "how_captains_chair_knee_raise", "when": "rule", "wordings": ["Back against the pad, legs hanging. Lift both knees to hip height or higher, then lower them slowly."] },
+    { "id": "how_captains_chair_oblique_knee_raise", "when": "rule", "wordings": ["Back against the pad, legs hanging. Lift both knees toward one elbow, lower slowly, then switch sides."] },
+    { "id": "how_captains_chair_straight_leg_raise", "when": "rule", "wordings": ["Back against the pad, legs straight. Lift both legs until they are level with the floor, then lower slowly."] },
+    { "id": "how_parallel_bar_knee_raise", "when": "rule", "wordings": ["Arms straight, shoulders down. Lift both knees to hip height or higher, then lower them slowly."] },
+    { "id": "how_parallel_bar_leg_raise", "when": "rule", "wordings": ["Arms straight, shoulders down. Lift both straight legs until they are level with the floor, then lower slowly."] },
+    { "id": "how_decline_bench_reverse_crunch", "when": "rule", "wordings": ["Hold the bench behind your head. Draw your knees in, curl your hips off the bench, then lower slowly."] },
+    { "id": "lift_legs_higher", "when": "rule", "wordings": ["Lift your legs higher to count.", "Raise your legs a little higher to count."] },
+    { "id": "curl_hips_off_bench", "when": "rule", "wordings": ["Curl your hips off the bench to count.", "Lift your hips off the bench to count."] },
+    { "id": "legs_straight", "when": "rule", "wordings": ["Keep your legs straight.", "Straighten your knees as you lift."] }
   ]
 }

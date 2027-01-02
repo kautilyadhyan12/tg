@@ -127,10 +127,11 @@ describe("another movement three times in a row, whichever exercise is chosen", 
   const SMALL = "calf-raise";
   const OTHERS = VIDEOS.filter((v) => (v.entry.reps ?? 0) >= 3 && movementShown(v) !== SMALL);
   /** Never seen, whichever other movement is chosen, so the coach stays silent: by name since 54o-i and 54u came together, as six in 112
-   *  sets lost in a rate hid what the others did (all 3,474 pairs measured 2026-12-29: 344 missed, 186 of them these six's). */
-  const NEVER = ["burpee_bar_facing_1 2.95-15.2 s", "burpee_bar_facing_2 1.9-10.15 s", "floor_press_kettlebell_1", "fly_machine_5", "row_plate_3", "row_plate_4 0-16.2 s"];
+   *  sets lost in a rate hid what the others did (all 3,474 pairs measured 2026-12-29: 344 missed, 186 of them these six's). The straight-leg raiser on the captain's chair
+   *  (54q-i): her hips alone bend (111 degrees), her knees 21 of the 35 that would be a second part, and no one part is ever a movement. */
+  const NEVER = ["burpee_bar_facing_1 2.95-15.2 s", "burpee_bar_facing_2 1.9-10.15 s", "floor_press_kettlebell_1", "fly_machine_5", "row_plate_3", "row_plate_4 0-16.2 s", "straight_leg_raise_chair"];
 
-  it("each kept set of three reps or more, under three other movements, every movement chosen in turn: seen in 90 of 100, but the six written, never seen", () => {
+  it("each kept set of three reps or more, under three other movements, every movement chosen in turn: seen in 90 of 100, but the seven written, never seen", () => {
     let n = 0;
     const chosen = new Set<string>();
     const missed: string[] = [];

@@ -118,9 +118,16 @@ export const MEASURING_ELBOW = 40;
  *  the trunk's 15, a man talking with his legs out at the leg press, his knees giving 28 degrees, was a rep to set the depth from. */
 export const MEASURING_KNEE = 40;
 
+/** The same for a drive on the thighs going up, or on the hips folding over a bench (54q-i, the leg raises and the reverse crunch),
+ *  degrees: a rep starts at half of it, 20, and is back within 20 of where the legs hung or the hips lay. Kd's leg raisers' thighs go up
+ *  76 to 158 degrees and hang 0 to 31 between two raises, and his reverse crunchers' hips close 50 to 114; measured with the trunk's 15,
+ *  legs that drift as they hang (his oblique raiser's, 9 to 18) were a rep to set the lines from. */
+export const MEASURING_HIP = 40;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
+  if (movement.drive.measure === "thighs lean" || (movement.drive.measure === "both hips" && movement.drive.toward === "lower")) return MEASURING_HIP;
   if (movement.drive.measure === "both elbows") return MEASURING_ELBOW;
   if (movement.drive.measure === "both knees" || movement.drive.measure === "more bent knee") return MEASURING_KNEE;
   if (UPPER_ARM_DRIVES.has(movement.drive.measure) && movement.drive.toward === "lower") return MEASURING_UPPER_ARM;

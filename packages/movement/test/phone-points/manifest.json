@@ -116,6 +116,22 @@
    "kept": "726f469969474560c0ff9d0d3a1fd2ae766f976eb2984aab70251cab53149fb2",
    "pictures": "1c1a3bc9543210e7a49d5a7132816d471d2377b5d6e1b29fcb258470fee71b5c"
   },
+  "captains_chair_knee_raise_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "a75681a4d8dd1270d71d9e5c260dd3c3e2fc0a8e64d2d72e8308105edb2c6355",
+   "pictures": "d3db88b324dfee67b0e56c6966770dfaf5d784f9c90c3e140f46de6d0e2ddb1b"
+  },
+  "captains_chair_knee_raise_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "61e8ac7d30af9c21d936a59c67610005a5bc6ea537ef0ff21b6a8202a16ac556",
+   "pictures": "4f58d4778756db48759b8900b5739158bd54aea5b291682604aa451dddf9c361"
+  },
+  "captains_chair_oblique_knee_raise_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "aeebbbe3ad81e1a6bebd7d14910337d66ca6e418b0b8027a09d4335c251cbb20",
+   "pictures": "7be11c6974c16f2f9f5809311f485cfc343bc492eb845986079cebfb5ac1fdee"
+  },
+  "captains_chair_straight_leg_raise_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "be906e0094a3d5186b26b30bc83dc111760ff88f0dff7f82d1241364c721fbb9",
+   "pictures": "6bee623ce76c73406908f9f1882042d2e7bfea97445b92dee9a74672a81f7b09"
+  },
   "chair_squat_reference.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "2e6d5f36279a3a47e66ace040ad85d37619873925dc88dd540b2285399fd1b6a",
    "pictures": "37d04704c04356579ae747523591bcdbc6c4cd3efdb429c32410fec600c2df00"
@@ -243,6 +259,18 @@
   "deadlift_sumo_5.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "dc767b94db72f3fcf58fbbc14b02e24bfcf575993fdcbecd91ebc528b9fad990",
    "pictures": "680f30d8f79ffd97263025d28fb183884ae1fef1eed92ae972b82e54a8c1eab7"
+  },
+  "decline_reverse_crunch_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "f018e47ea9c22007a531477a534845adbeedfea09be08ce22f179db29425d21b",
+   "pictures": "2e657e34d58522446209e4d8b9508a774cfc1198ae5b0a62f07a88341fcad7ea"
+  },
+  "decline_reverse_crunch_variation_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "24ce09dbb8d7ed6d336396b4399be8a994c372d5fb22281c93a4ce5769957ee9",
+   "pictures": "d81d6b805472f7baa8e3e9fe830c87e6f79dc89c10cbe8167b4a9cd4125cc308"
+  },
+  "decline_reverse_crunch_wrong.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "4b3faeb6ae62d505af87b05857947b2bd784ba68ed19073d4bedd98c92492bb5",
+   "pictures": "c521399a827f4ce92c0eb25fea2ea7ac6ff97f027597dd071526063689ba3064"
   },
   "decline_sit_up_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "f5efa03d0ea3ad562170ba8f422d4d8d9135b491f497843611d57ba79fb8d46b",
@@ -775,6 +803,26 @@
   "parallel_bar_dip_2.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "2801c7d6e5536a229cf1d01de80a282e04d46379203581b2dc7e359297ba7b0c",
    "pictures": "f3d229e535adbc0344a9636cdc4d7d1b52a9f9d7f5b320d83071f170023fa5a6"
+  },
+  "parallel_bar_knee_raise_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "449d5e7c0d77854ec4b1ce097d9d4f75f0d3a16216db53848acb1dc5c9e2fa9f",
+   "pictures": "54373198be47e870306fa1490b96aa53a4183b5c74da0b8621a2b2544ed4510c"
+  },
+  "parallel_bar_knee_raise_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "159af9adc0990517592b37be1cd00a79993404ed39feb7204631ea4ac4d60c7b",
+   "pictures": "4ad4aa169f75f6032868f3513fbb376fa2c0054cd51234e798e7725618bc8b53"
+  },
+  "parallel_bar_knee_raise_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "172e4c27457411853c96d353aec420ea9c613050da82ce66b60d28d5d4357d54",
+   "pictures": "2af85cbf415524e68a81430657ed8c937ab5d55c9a37da274643a5ebff04f536"
+  },
+  "parallel_bar_leg_raise_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "ace8ed8939d492be5bb1d0cd96969d0602cd712f300d0dbbc36e1b0be0f5583f",
+   "pictures": "e7f5a1f6fd8370ab05ee229494052ef0f11c36d20ac00bda7c88f622b1271c09"
+  },
+  "parallel_bar_leg_raise_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "b08d5eadeca18c519af62411357bcf7284f01f5e656b3d2420feed868e95136f",
+   "pictures": "88ace2c7e445cd5afd1d4dabf717ea30ada8d3c7c8af9756f913689b8dc7da8b"
   },
   "power_clean_dumbbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "098dba24b869ed5f36b075eb2451e41257630e7e5b799e7369a88ccd4477a133",

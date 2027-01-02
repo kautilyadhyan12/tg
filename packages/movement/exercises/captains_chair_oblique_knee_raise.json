@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "captains_chair_oblique_knee_raise",
+  "version": 1,
+  "movement": "leg-raise",
+  "research": "Kd's research file, \"Captain's Chair Oblique Knee Raise\" (his folder, Parallel-Bar Dip/Captain's Chair Oblique Knee Raise), its thirteen common mistakes (54q-i).",
+  "cue": {
+    "words": "Back against the pad, legs hanging. Lift both knees toward one elbow, lower slowly, then switch sides.",
+    "source": "Research file, \"Captain's Chair Oblique Knee Raise\": back pressed into the pad, legs hanging together; lift the bent knees up and toward one side, aiming for the same-side elbow; lower under control for 2 to 3 seconds; alternate sides, or finish one side and then switch."
+  },
+  "mistakes": [
+    {
+      "id": "legs_swung_up",
+      "name": "Swinging the legs up",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Swinging the legs or using momentum\"",
+      "camera": "not checked",
+      "why": "The camera sees the legs go up and cannot say what sent them: Kd's twelve people's proper raises go up in 0.4 to 1.4 seconds, and no video in his folders shows one swung to set a line from."
+    },
+    {
+      "id": "no_pelvic_curl",
+      "name": "Skipping the pelvic curl",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Lifting with the hip flexors only (no pelvic curl)\"",
+      "camera": "cannot see",
+      "why": "No point lies on the pelvis or the lower back. The camera reads the hips and the shoulders, and a pelvis curled under at the top of a raise hardly moves either."
+    },
+    {
+      "id": "back_off_pad",
+      "name": "Arching the lower back away from the pad",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Arching the lower back off the pad\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them arches."
+    },
+    {
+      "id": "legs_dropped",
+      "name": "Dropping the legs",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Dropping the legs quickly\"",
+      "camera": "not checked",
+      "why": "No video shows the legs dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's twelve people let theirs down in 0.4 to 1.3."
+    },
+    {
+      "id": "knees_straight_up",
+      "name": "Lifting the knees straight up",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Knees going straight up instead of diagonally\"",
+      "camera": "not checked",
+      "why": "Tried and not kept (54q-i): the knees of Kd's one oblique raiser go 0.19 to 0.38 of a trunk to the side of his own hips in 3D, and straight raises by others up to 0.17; on the picture a body turned 30 degrees from the phone moves a straight raise as far to the side. Too near to tell a member they did it wrong."
+    },
+    {
+      "id": "shoulders_twist",
+      "name": "Twisting the shoulders instead of the hips",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Twisting the shoulders instead of the pelvis\"",
+      "camera": "not checked",
+      "why": "No video shows it, and the one proper raiser's hips turn about 30 degrees with each raise: one person sets no line for how far his shoulders may."
+    },
+    {
+      "id": "shoulders_shrug_or_hang",
+      "name": "Shrugging or hanging from the shoulders",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Shrugging into the shoulders or hanging on them\"",
+      "camera": "cannot see",
+      "why": "The camera reads one point at each shoulder: a shoulder shrugged a few centimetres looks the same to it as one pressed down."
+    },
+    {
+      "id": "grips_or_pulls",
+      "name": "Gripping too hard or pulling with the arms",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Gripping too hard or pulling with the arms\"",
+      "camera": "cannot see",
+      "why": "How hard a hand grips or an arm pulls is not a body point: the arms lie still on the pads either way."
+    },
+    {
+      "id": "legs_straight_too_early",
+      "name": "Straightening the legs too early",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Straightening the legs too early (before you can control them)\"",
+      "camera": "not checked",
+      "why": "The file asks for it once a person can control straight legs, and the camera cannot say when that is."
+    },
+    {
+      "id": "legs_not_high_enough",
+      "name": "Not lifting the legs high enough",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Not lifting high enough\"",
+      "camera": "counting",
+      "rule": "thighs level"
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Rushing through the reps\"",
+      "camera": "not checked",
+      "why": "How long a person holds the top is their own: Kd's twelve people's proper raises stay near it for 0 to 0.9 seconds, and a second is the file's tempo, not a line."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Holding your breath for long\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a body point."
+    },
+    {
+      "id": "feet_touch_between",
+      "name": "Feet touching the floor between reps",
+      "source": "Research file, \"Captain's Chair Oblique Knee Raise\": \"Feet touching the floor between reps\"",
+      "camera": "cannot see",
+      "why": "The camera does not see the floor under the feet or the foot rests of the chair, only where the feet are."
+    }
+  ]
+}
