@@ -124,7 +124,8 @@ function heldReadings(hold: HoldMovement, videos: readonly ProofVideo[]): number
   );
 }
 
-/** A hold's numbers: each condition beyond the furthest held picture by half its distance from the middle one. */
+/** A hold's numbers: each condition beyond the furthest held picture by half its distance from the middle one, but one marked
+ *  `fitted: false`, which keeps the line its own reason states (54q-ii, the L-sit's five). */
 export interface HoldFitted {
   readonly condition: number;
   readonly bound: number;
@@ -142,8 +143,9 @@ export function fitHold(hold: HoldMovement, videos: readonly ProofVideo[]): Hold
     const extreme = atLeast ? Math.min(...values) : Math.max(...values);
     const own = people.flatMap((p) => ((p[k] ?? []).length === 0 ? [] : [median(p[k] ?? [])]));
     const raw = extreme + 0.5 * (extreme - median(own));
-    // Towards the pictures, its room already given: what kind of position it is, strict.
-    const bound = atLeast ? Math.ceil(raw - 1e-9) : Math.floor(raw + 1e-9);
+    // Towards the pictures, its room already given: what kind of position it is, strict. A line its own reason states stays (54q-ii).
+    const stated = c.fitted === false ? (c.atLeast ?? c.atMost) : undefined;
+    const bound = stated ?? (atLeast ? Math.ceil(raw - 1e-9) : Math.floor(raw + 1e-9));
     return { condition: k, bound, from: extreme, pictures: values.length };
   });
 }

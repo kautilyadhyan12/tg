@@ -31,9 +31,11 @@ describe("the worst thing: a clip is kept only when it is heard saying exactly i
     ["an apostrophe the reader leaves out", "The camera cant see you.", "The camera can't see you."],
     ["a curly apostrophe", "That’s the set.", "That's the set."],
     ["a number of two words written as a figure", "45 degree hip extension.", "Forty-five degree hip extension."],
+    ["a name whose sounds are other words'", "Else it.", "L-sit."],
     ["on to written as one word", "Hold the dumbbell in the hand, nearer your phone, side onto it.", "Hold the dumbbell in the hand nearer your phone, side on to it."],
     ["onto written as two", "Rise higher on to your toes to count.", "Rise higher onto your toes to count."],
     ["two words written as one", "Hinge forward, back flat, freehand on a bench.", "Hinge forward, back flat, free hand on a bench."],
+    ["one word written as two", "Lat pull down.", "Lat pulldown."],
   ] as const)("the same words written another way are the same: %s", (_, heard, wording) => {
     expect(saysIt(heard, wording)).toBe(true);
     expect(wordsOf(heard)).toEqual(wordsOf(wording));
@@ -149,6 +151,7 @@ describe("the lines file and the movement files agree", () => {
       "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
       "Armpits at the top of the pad. Curl the bar up, and lower it slowly without locking out.",
+      "Arms straight, shoulders down. Lower until your upper arms are level with the floor, then press back up.",
       "Back against the seat, pad just above your ankles. Straighten your legs, then lower slowly.",
       "Back flat on the seat, feet shoulder-width apart. Push until your legs are almost straight, then return slowly.",
       "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
@@ -172,6 +175,7 @@ describe("the lines file and the movement files agree", () => {
       "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
       "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
       "Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "Bring the bar down to your thighs to count.",
       "Bring the handles together to count.",
       "Catch it in a full squat to count.",
       "Catch it on your shoulders to count.",
@@ -192,6 +196,8 @@ describe("the lines file and the movement files agree", () => {
       "Go lower to count.",
       "Hands about shoulder-width apart, elbows tucked. Lower the bar to your lower chest, then press it back up.",
       "Hands behind your head, elbows wide. Push your hips back, chest up.",
+      "Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level.",
+      "Hands on the bars, arms straight, shoulders pushed down. Hold your body still with your feet off the floor.",
       "Hands one and a half shoulder-widths apart. Lower the bar to your mid-chest, then press it back up.",
       "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
       "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
@@ -203,19 +209,27 @@ describe("the lines file and the movement files agree", () => {
       "Hold the bell at your chest. Step forward and lower your hips straight down, chest up.",
       "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
       "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
+      "Hold the rope with your arms straight out. Pull it to your face, elbows high and wide, then return slowly.",
       "Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
       "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
       "Jump over the bar with both feet to count.",
       "Jump your feet out wide into a squat, then jump them back together.",
+      "Keep your arms almost straight.",
+      "Keep your back still as you pull.",
       "Keep your chest up.",
       "Keep your elbows at your sides.",
+      "Keep your elbows high.",
       "Keep your hips down on the bench.",
       "Keep your knees in line with your toes.",
+      "Keep your legs still.",
       "Keep your torso still as you pull.",
       "Keep your upper body in view.",
       "Keep your whole body in view.",
+      "Knees in the band, arms straight. Lower until your upper arms are level with the floor, then press up smoothly.",
       "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
+      "Lean forward a little, arms almost straight. Sweep the bar down to your thighs, then let it rise slowly.",
       "Lean on the pad, roller just above your heel. Curl your heel toward your glutes, then lower it slowly.",
+      "Let the weight hang still, arms straight. Lower slowly until your upper arms are level, then press back up.",
       "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
       "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
       "Lie face down, pad just above your heels. Curl your heels toward your glutes, hips down, then lower slowly.",
@@ -223,13 +237,16 @@ describe("the lines file and the movement files agree", () => {
       "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
       "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
       "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
+      "Palms facing you, hands shoulder-width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly.",
       "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
       "Plant your whole foot on the box. Drive through your heel and stand tall on top.",
       "Plate against your chest. Push your hips back and keep your chest up.",
       "Press all the way up.",
       "Press the plate straight up from your chest until your arms are straight.",
+      "Pull the bar down to your upper chest to count.",
       "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead.",
       "Pull the bar up to your upper chest to count.",
+      "Pull the rope to your face to count.",
       "Pull your elbows further back to count.",
       "Push until your arms are almost straight to count.",
       "Push until your legs are almost straight to count.",
@@ -254,6 +271,7 @@ describe("the lines file and the movement files agree", () => {
       "Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up.",
       "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
       "Take it all the way overhead to count.",
+      "Thighs under the pad, hands wider than your shoulders. Pull the bar to your upper chest, then let it rise slowly.",
       "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
       "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
       "Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack.",
@@ -281,10 +299,13 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 32 }, () => 12), 5]);
+    const every = wordingsOf(VOICE).length;
+    const each = Math.ceil(every / Math.ceil(every / 12));
+    expect(parts.map((p) => p.length)).toEqual(Array.from({ length: Math.ceil(every / 12) }, (_, i) => Math.min(each, every - i * each)));
+    expect(each).toBeLessThanOrEqual(12);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
-    expect(text.split(PAUSE).length).toBe(12);
+    expect(text.split(PAUSE).length).toBe(parts[0]?.length);
     expect(text).not.toMatch(/<break/);
   });
 

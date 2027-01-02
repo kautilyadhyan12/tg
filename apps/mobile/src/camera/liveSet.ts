@@ -259,7 +259,7 @@ export class LiveSet {
    *  person can step back, and whether the coach says where the phone goes (53l). */
   constructor(counts: CameraCounts, exercise: ExerciseCamera | null, set: number, howTo: boolean = set === 1, said?: Map<string, number>, setUp: SetUp = STANDING_FREE) {
     this.camera = new CameraSet(counts);
-    this.coach = new Coach(exercise, COACH_WORDS, COACH_LIMITS, said);
+    this.coach = new Coach(exercise, COACH_WORDS, COACH_LIMITS, said, "hold" in counts ? (counts.hold.howTo?.words ?? null) : null);
     this.guide = new SetUpGuide({ place: setUp.sayPlace, howTo }, "hold" in counts);
     this.setUp = setUp;
     this.stillness = new Stillness("movement" in counts ? worksOf(counts.movement) : "body");

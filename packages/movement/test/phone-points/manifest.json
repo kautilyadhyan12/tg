@@ -12,6 +12,14 @@
    "kept": "21e3a1dcd0f6a69e7ec8ef742f5d5e43c12dc1ccd1904b61b70084529f837ff0",
    "pictures": "c8911ba156e7d723cdc6fcbd38b24ba5a3e96ed7467d05f55c69c1642f1b19e2"
   },
+  "band_assisted_dip_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "9f082d695da0605ea019b0458a20cc654c0569f675f896bc1bf807c0ffb47b1a",
+   "pictures": "acae415776e026f8c72d08aaf218bf2f7e477008c8147645f6c033433bbd3e32"
+  },
+  "band_assisted_dip_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "f6d649a62957a322f5b2b65f122236f685ed004d47e17e3eb9382c68b307178d",
+   "pictures": "32dbe86081d51a0721401ac59d0983e2dffe315c94211db7bc149e50fc08cbeb"
+  },
   "barbell_bench_press_reference.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "2b4bc151d2dd28634b8ecc7964c3947222a3cdadd0f2c0031e86085fbda3d6a6",
    "pictures": "18d5f6e037afc6c52316bc3acb72e95c48a2abf8ae821769e9902ac043d2b770"
@@ -247,6 +255,18 @@
   "dumbbell_bench_press_reference_head_end.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "0c527a7e64f5a2ef6aafeeddf309e5270eaf6a586d05da1bebaed278c4271f89",
    "pictures": "4c781c1bf34e79e7fe35f0534dd0bc82c0b16649f8d534707f59ff3e6f1edc92"
+  },
+  "face_pull_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "63da71d2ebf9db98b3c715dc8c0c6906affbe68e9bf06408978be6a5e2e78e1c",
+   "pictures": "12f5b624b2717654a25472bfe8924d39846558c05e45666dcd1a1edf17d358a0"
+  },
+  "face_pull_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "80c758f39b71a09146e71726459f7f5a7514a5cb23b09a4ed940e04ef6b0f0e9",
+   "pictures": "00cd5ae019ad6426b43948c8f0bfbec9bea537f943fab7bbb9fa7be1d6d7f0de"
+  },
+  "face_pull_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "ea032529708545d6c955484a9800986b226d241bea75bedf6826b070a1ac86aa",
+   "pictures": "21d4be03012e83ff75169b76716135ab8356c56d083eec28c487b6779a0f38a7"
   },
   "floor_phone_test.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "023bdc68c259df01ea372e9cb1be961e3c56be8c7e3ca9fb0b8797511a0920a1",
@@ -608,6 +628,18 @@
    "kept": "516d1a71c33de618423c339973044fd48cd315caf8faef905de930b11c0041fb",
    "pictures": "1c154703fe533872e0f0d937a36d6e111fbd872238592ba0e66f33cb1f8337b7"
   },
+  "lat_pulldown_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "e25eabe25c82ef7b4a263003f2706559c8f52eeb6775909710fa9e8184a99c45",
+   "pictures": "aa026f5c4121219db6a77eb5616efd731c666df17d79f1af4af78868bbf2a577"
+  },
+  "lat_pulldown_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "56277bac736a6653c654c1fc03cd3449f0a7f1aedbfbe0ae1dfc4e127bfcf4c4",
+   "pictures": "13f263a0eb56a9aefcd93d4f998a127b0d21f2782972f931b876a0d3f820b180"
+  },
+  "lat_pulldown_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "3f095844d91d704f0435fd315374af3ab027debdf31ea19b82629f9b0fbd82a6",
+   "pictures": "693506e5459d752f562496f98cd3d46a5f5051f08c133c7a06f70eb5cfdc98bd"
+  },
   "leg_curl_lying_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "6f25689f11109ec825cbf5e78ac93fd6940f0e88dff5e4803f7838f876b09947",
    "pictures": "909473548fd88d1eab19bbe31deffd9b04dfa5ecb115dce9658638811372c872"
@@ -736,6 +768,14 @@
    "kept": "b3e6407e7207d65b2e79d38e204d321a84c705b535f71ef6b53415ba81037e81",
    "pictures": "88311203a7f3f1f2eb62ceac1a313cc3fc816c0815c82a0974e081581423e984"
   },
+  "parallel_bar_dip_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "562df939d067c84476e99ae712ccd838d6835595dc2a1c2ffcfda2809991ae01",
+   "pictures": "afeb05ce7545fff7ce5a610f200eab7d658c8300e75ca9b019e963959dacff24"
+  },
+  "parallel_bar_dip_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "2801c7d6e5536a229cf1d01de80a282e04d46379203581b2dc7e359297ba7b0c",
+   "pictures": "f3d229e535adbc0344a9636cdc4d7d1b52a9f9d7f5b320d83071f170023fa5a6"
+  },
   "power_clean_dumbbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "098dba24b869ed5f36b075eb2451e41257630e7e5b799e7369a88ccd4477a133",
    "pictures": "8929f6c007797608c197c549e66260bfa5d8e5a1908caaf3ed5f1db8f8ea8b34"
@@ -855,6 +895,18 @@
   "reverse_crunch_decline_2.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "9231f62bf3d9b933f653227960c6b1b6816679f0d06631ad47b234efea86374a",
    "pictures": "6ceb43fdb39b00a18317f102d917ffdf59d3cb9b3c5170cc38e60c5eaba46b3d"
+  },
+  "reverse_pulldown_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "26f7ddde47cb8200f9f4cc14f75ccf5dfb4b093be96e35b29adb22ce249b0d83",
+   "pictures": "06837c356bcb19f4a59c239b8df675203b923b5ace266c6782518a462a63b54d"
+  },
+  "reverse_pulldown_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "7c0ceaaf45dc3f0fc0921e2808f1f915938742ba4865ca627bd6466a2541a8c6",
+   "pictures": "05187dcf2c14e90964ba10175dd50bf1f1814b97aa1d9368e63e5f4a0d462c17"
+  },
+  "reverse_pulldown_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "dcdec651f5a063712ff029710e17b018a3168bfdba11fc922baf9e7adab61f43",
+   "pictures": "1693485301ae0d4d698f679ace063449f20ff58e5729f92b7facd4feea8d1a07"
   },
   "romanian_deadlift_barbell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "afbd73483dcf22c611a6aee20671456038f4f89463bd2af83ae0c4dfe885d337",
@@ -1124,6 +1176,18 @@
    "kept": "b647180ec5a625881db51e1c547fb7cc80f98ab9fa32efb25949a512ff242c5e",
    "pictures": "762ee18beecb4a0d96864b0bb25ae577e3e720c3714124ebb00aae6d09b9531d"
   },
+  "straight_arm_pulldown_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "30658d442189d80e7be22a162dc48b13dd76d61961427b1917d4806a2cd3df1e",
+   "pictures": "8d3a14175b2e9db661dd5823523f090e8c9c727f8d9597274c6189c4987b9fc9"
+  },
+  "straight_arm_pulldown_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "9898acbba82e8da850db9198d5ed4ebca81018068f8efedb4b464f77eb9ad230",
+   "pictures": "a08fa1df2fc2960069e9bec12d7c20a268f7f8c78fa49a9ccaa7cd2503f909db"
+  },
+  "straight_arm_pulldown_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "ddbdc257e689ac46e5bcd6d1fcdaf7f85d697261b3ac1ebcfc33e37920435b23",
+   "pictures": "15510963a0f2cf7b013db7b176812942683bdc7b1b2a457c6cf8b57fe52769cb"
+  },
   "straight_leg_raise_chair.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "3898c293eb94722716314a4c3468ae020be62068f4b5f96c88ff6c639296a71a",
    "pictures": "67f74a1794b267c8f31316d538bd7bccbe43380c20cb7a6f2349dc67dd39ddac"
@@ -1351,6 +1415,10 @@
   "usual_v14.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "bba9d5397e481d21449cfcf71df38ee587c01a68cc4f9ba563b9d4ef5741e0a3",
    "pictures": "98961855cc4fbe916388d39c20782479738941e94f23569a130afdf4dabed259"
+  },
+  "weighted_dip_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "227154cf6b446f658801dfe29f77def25cbb175029ec24989954295635ab63a5",
+   "pictures": "0549d00a143aa487d60ea3776fa4cc1ef186a285b3775ec33cc11c517ed44614"
   },
   "zercher_squat_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "f2a4a1c682223f91c851a61f39169cbe4569328fbd5f35a33f1825a47b405306",

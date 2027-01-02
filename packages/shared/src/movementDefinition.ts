@@ -163,6 +163,17 @@ const spokenWords = z
   .max(SPOKEN_MOST)
   .regex(/^[A-Z][^\n]*[.!]$/);
 
+/** An exercise's own id word, as its Library file names it (spec §13.2). */
+const idWord = z
+  .string()
+  .min(1)
+  .max(40)
+  .regex(/^[a-z][a-z0-9_]*$/);
+
+/** How to do the exercise a hold or a timer is (54q-ii): it has no camera file, which carries any other exercise's (`cue`), so its
+ *  movement's file does, with the exercise's id word, by which its voice is found (`exerciseVoiceOf`). */
+const ownHowTo = z.object({ exercise: idWord, words: spokenWords, source: from }).strict().optional();
+
 export const movementRuleSchema = z
   .object({
     /** A short name, the same in the proof table and in a rep's reason: letters, digits and spaces only (a name like
@@ -275,6 +286,9 @@ export const movementReadySchema = z
      *  barbell's plate hides the near hand at the chest, so the elbow's angle is not read; the press's other rules still
      *  ask straight arms overhead). Left out, the camera must read it. */
     seen: z.literal("when-seen").optional(),
+    /** A hold's line that its own reason states (`from`), never moved by the tool that sets the others from its people's pictures
+     *  (hold-check; 54q-ii: fitted beyond two people's L-sits, each man's set timed the other nothing). */
+    fitted: z.literal(false).optional(),
     from,
   })
   .strict()
@@ -457,6 +471,7 @@ export const holdMovementSchema = z
     phone: z.string().min(1).max(400),
     position: z.array(movementReadySchema).min(1).max(8),
     unseen: words,
+    howTo: ownHowTo,
   })
   .strict();
 
@@ -469,6 +484,7 @@ export const timedMovementSchema = z
     counting: z.literal("timed only"),
     phone: z.string().min(1).max(400),
     why: from,
+    howTo: ownHowTo,
   })
   .strict();
 
@@ -506,13 +522,6 @@ export const mistakeReadSchema = z.discriminatedUnion("kind", [
     .strict()
     .refine((g) => g.from.length === g.less.length, { message: "a gap pairs its measures one to one" }),
 ]);
-
-/** An exercise's own id word, as its Library file names it (spec §13.2). */
-const idWord = z
-  .string()
-  .min(1)
-  .max(40)
-  .regex(/^[a-z][a-z0-9_]*$/);
 
 /** A mistake's name, as a coach says it ("Leaning too far forward"). */
 const mistakeName = z

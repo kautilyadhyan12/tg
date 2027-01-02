@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 33) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 35) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_how_squat_1 from "@app/movement/voice/clips/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "@app/movement/voice/clips/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "@app/movement/voice/clips/how_sumo_squat_1.m4a";
@@ -92,6 +92,15 @@ import clip_how_leg_extension_1 from "@app/movement/voice/clips/how_leg_extensio
 import clip_how_lying_leg_curl_1 from "@app/movement/voice/clips/how_lying_leg_curl_1.m4a";
 import clip_how_standing_leg_curl_1 from "@app/movement/voice/clips/how_standing_leg_curl_1.m4a";
 import clip_how_horizontal_leg_press_1 from "@app/movement/voice/clips/how_horizontal_leg_press_1.m4a";
+import clip_how_parallel_bar_dip_1 from "@app/movement/voice/clips/how_parallel_bar_dip_1.m4a";
+import clip_how_band_assisted_parallel_bar_dip_1 from "@app/movement/voice/clips/how_band_assisted_parallel_bar_dip_1.m4a";
+import clip_how_weighted_parallel_bar_dip_1 from "@app/movement/voice/clips/how_weighted_parallel_bar_dip_1.m4a";
+import clip_how_l_sit_1 from "@app/movement/voice/clips/how_l_sit_1.m4a";
+import clip_how_parallel_bar_support_hold_1 from "@app/movement/voice/clips/how_parallel_bar_support_hold_1.m4a";
+import clip_how_lat_pulldown_1 from "@app/movement/voice/clips/how_lat_pulldown_1.m4a";
+import clip_how_reverse_grip_lat_pulldown_1 from "@app/movement/voice/clips/how_reverse_grip_lat_pulldown_1.m4a";
+import clip_how_straight_arm_lat_pulldown_1 from "@app/movement/voice/clips/how_straight_arm_lat_pulldown_1.m4a";
+import clip_how_cable_face_pull_1 from "@app/movement/voice/clips/how_cable_face_pull_1.m4a";
 
 /** Every exercise's how-to, by its line's id, for Try the camera in a folder's copy: taken only by tryHowTos.ts. */
 export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -187,4 +196,13 @@ export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_lying_leg_curl: [clip_how_lying_leg_curl_1],
   how_standing_leg_curl: [clip_how_standing_leg_curl_1],
   how_horizontal_leg_press: [clip_how_horizontal_leg_press_1],
+  how_parallel_bar_dip: [clip_how_parallel_bar_dip_1],
+  how_band_assisted_parallel_bar_dip: [clip_how_band_assisted_parallel_bar_dip_1],
+  how_weighted_parallel_bar_dip: [clip_how_weighted_parallel_bar_dip_1],
+  how_l_sit: [clip_how_l_sit_1],
+  how_parallel_bar_support_hold: [clip_how_parallel_bar_support_hold_1],
+  how_lat_pulldown: [clip_how_lat_pulldown_1],
+  how_reverse_grip_lat_pulldown: [clip_how_reverse_grip_lat_pulldown_1],
+  how_straight_arm_lat_pulldown: [clip_how_straight_arm_lat_pulldown_1],
+  how_cable_face_pull: [clip_how_cable_face_pull_1],
 };

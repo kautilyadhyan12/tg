@@ -45,6 +45,9 @@ export const VIDEOS_OF: Readonly<Record<string, readonly string[]>> = {
   lying_leg_curl: ["leg_curl_lying"],
   standing_leg_curl: ["leg_curl_standing"],
   horizontal_leg_press: ["leg_press"],
+  parallel_bar_dip: ["parallel_bar_dip"],
+  band_assisted_parallel_bar_dip: ["band_assisted_dip"],
+  weighted_parallel_bar_dip: ["weighted_dip"],
   calf_raise: ["calf_raise", "fresh_calf_raise_2"],
   smith_machine_standing_calf_raise: ["calf_raise_smith"],
   standing_dumbbell_calf_raise: ["calf_raise_dumbbell", "fresh_calf_raise_dumbbell"],
@@ -106,6 +109,10 @@ export const VIDEOS_OF: Readonly<Record<string, readonly string[]>> = {
   one_arm_kettlebell_row: ["row_kettlebell", "fresh_row_kettlebell"],
   seated_cable_row: ["row_cable"],
   plate_loaded_low_row: ["row_plate"],
+  lat_pulldown: ["lat_pulldown"],
+  reverse_grip_lat_pulldown: ["reverse_pulldown"],
+  straight_arm_lat_pulldown: ["straight_arm_pulldown"],
+  cable_face_pull: ["face_pull"],
   "l-sit": ["l_sit_bars"],
 };
 

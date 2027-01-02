@@ -24,7 +24,8 @@ export default defineConfig({
   test: {
     pool: "forks",
     include: files(),
-    // Two files at a time everywhere: each holds every kept video and its runs, up to 2.7 GB.
-    poolOptions: { forks: { maxForks: 2, minForks: 1 } },
+    // Two files at a time everywhere: each holds every kept video and its runs. On GitHub each may take 6 of the machine's 16 GB: at 371
+    // videos two files went past the 4 GB Node allows by itself (54o-ii), and every family of exercises adds a dozen more.
+    poolOptions: { forks: { maxForks: 2, minForks: 1, ...(process.env.CI ? { execArgv: ["--max-old-space-size=6144"] } : {}) } },
   },
 });

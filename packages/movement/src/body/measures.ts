@@ -598,6 +598,21 @@ const overHands: Of = (s) => {
   return sides.length === 0 ? null : sides.reduce((a, b) => a + b, 0) / sides.length / s.perMetre / s.leg;
 };
 
+/** How high a hand stands over the middle of the picture, along "down", in trunks (54q-ii, a dip): the hands stay where they hold the
+ *  bars while the body sinks between them and comes up again, and in every pull, row or raise it is the hands that move. Counted from
+ *  the middle as the shoulders' place is (`shouldersUp`). In trunks, never in legs: a person dipping with the knees bent in a band is
+ *  never seen with a leg straight, and the model guesses legs hidden behind the bars. */
+const handUp =
+  (side: Side): Of =>
+  (s) => {
+    const d = s.down();
+    const hand = s.point(side.wrist);
+    return d === null || hand === null || s.middle === null || s.trunk === null ? null : (dot(s.middle, d) - dot(hand, d)) / s.perMetre / s.trunk;
+  };
+/** A place on the picture is the picture's own: the 3D points, laid on it by the hips, say nothing of where the hand is there, and a
+ *  straight arm they read bent put the two 0.1 m apart (Kd's dippers with the arms straight). So nothing is compared. */
+const ownPlace: Of = () => 0;
+
 /**
  * The shoulders' place on the picture itself (54u, the burpee; `shouldersUp`), kept out of the engine's own
  * limits as a foot's own measures are. A height over the floor needs a foot in the picture, and a person who stands filling most of
@@ -610,6 +625,8 @@ const overHands: Of = (s) => {
 const PICTURE_DEFS = [
   { name: "shoulders up the picture", unit: "legs", of: shouldersUp },
   { name: "shoulders over hands", unit: "legs", of: overHands },
+  { name: "left hand up the picture", unit: "trunks", of: handUp(LEFT), check: ownPlace },
+  { name: "right hand up the picture", unit: "trunks", of: handUp(RIGHT), check: ownPlace },
 ] as const satisfies readonly Measure[];
 
 /**
@@ -640,10 +657,12 @@ const BOTH_SIDES = [
   { name: "both knees", unit: "degrees", sides: ["left knee", "right knee"] },
   { name: "thighs lean", unit: "degrees", sides: ["left thigh lean", "right thigh lean"] },
   { name: "shins lean", unit: "degrees", sides: ["left shin lean", "right shin lean"] },
+  // The dip's hands on the bars (54q-ii).
+  { name: "hands up the picture", unit: "trunks", sides: ["left hand up the picture", "right hand up the picture"] },
 ] as const satisfies readonly {
   readonly name: string;
   readonly unit: Unit;
-  readonly sides: readonly ((typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"])[];
+  readonly sides: readonly ((typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"] | (typeof PICTURE_DEFS)[number]["name"])[];
 }[];
 
 /**

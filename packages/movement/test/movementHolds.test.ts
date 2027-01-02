@@ -5,11 +5,11 @@
 // clock stopping as the legs come down.
 import { describe, expect, it } from "vitest";
 import { engineSetSummarySchema, holdMovementSchema, movementFileSchema, timedMovementSchema, type ExerciseCamera, type HoldMovement } from "@app/shared/movement";
-import { HOLD_LIMITS, HoldMatcher, HoldRecord, checkHold, heldOf, parseMovementFile, readPosition, within } from "../src/index.js";
+import { HOLD_LIMITS, HoldMatcher, HoldRecord, MEASURE_LIST, checkHold, heldOf, parseMovementFile, readPosition, within, type MeasureName, type Reading } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { HOLD_ROOM, heldByEye, holdHolds, holdReplayTable, holdTable, phoneHoldTable, readHold, readMovementFile, runHold } from "../scripts/holdCheck.js";
 import { proofVideos } from "../scripts/movementCheck.js";
-import { forMovement, isOther } from "../scripts/movementVideos.js";
+import { isOther } from "../scripts/movementVideos.js";
 import { REPLAYS } from "../scripts/replays.js";
 
 const L_SIT = readHold("l-sit");
@@ -48,17 +48,15 @@ describe("the worst thing: no other movement is timed as an L-sit, and its clock
     for (const r of own) {
       const eye = heldByEye(r.entry);
       expect([r.label, Math.abs(r.heldMs - eye) <= HOLD_ROOM]).toEqual([r.label, true]);
-      // With the person's own videos left out of the numbers: the same, or the case written on the video, never more.
-      const known = forMovement(r.entry, L_SIT.name).leftOutOpen;
-      if (r.leftOutMs !== null) expect([r.label, known?.fewer === true ? r.leftOutMs < eye : Math.abs(r.leftOutMs - eye) <= HOLD_ROOM]).toEqual([r.label, true]);
     }
   });
 
-  it("two people, so each alone sets lines the other misses: both cases written on their videos, each timed less with himself left out, never more", () => {
-    const fewer = TABLE.rows.filter((r) => forMovement(r.entry, L_SIT.name).leftOutOpen?.fewer === true).map((r) => [r.label, Math.round(r.heldMs), r.leftOutMs]);
-    expect(fewer).toEqual([
-      ["l_sit_bars_1", 7867, 0],
-      ["l_sit_bars_2", 3100, 0],
+  it("two people, each timed as held with himself left out too: every line is stated by its reason, none fitted to them (54q-ii)", () => {
+    expect(L_SIT.position.map((c) => c.fitted)).toEqual(L_SIT.position.map(() => false));
+    const own = TABLE.rows.filter((r) => r.entry.movement === L_SIT.name).map((r) => [r.label, Math.round(r.heldMs), Math.round(r.leftOutMs ?? 0)]);
+    expect(own).toEqual([
+      ["l_sit_bars_1", 7867, 7867],
+      ["l_sit_bars_2", 3100, 3100],
     ]);
   });
 
@@ -214,18 +212,14 @@ describe("the phone's own runs of every proof video (test/phone-points): the L-s
     expect(rows.filter((r) => r.phoneMs === null).map((r) => [r.label, r.why])).toEqual([]);
   });
 
-  it("each L-sit is timed from the phone within a quarter of a second of the laptop, but the case written on it, and every other video 0", () => {
+  it("each L-sit is timed from the phone within a quarter of a second of the laptop, and every other video 0", () => {
     const own = rows.filter((r) => r.entry.movement === L_SIT.name);
     expect(own).toHaveLength(2);
-    const apart = own.filter((r) => Math.abs((r.phoneMs ?? -1e9) - r.laptopMs) > HOLD_ROOM);
-    // Since 52e (the knees' line 156): l_sit_bars_1, written on it (`phoneOpen`), exactly as its words say.
-    const words = (r: (typeof own)[number]): string => `the laptop times ${(r.laptopMs / 1000).toFixed(2)} s, the phone ${((r.phoneMs ?? 0) / 1000).toFixed(2)} s`;
-    expect(apart.map((r) => [r.label, words(r)])).toEqual(apart.map((r) => [r.label, forMovement(r.entry, L_SIT.name).phoneOpen?.differences[0]]));
-    expect(apart.map((r) => r.label)).toEqual(["l_sit_bars_1"]);
+    expect(own.filter((r) => Math.abs((r.phoneMs ?? -1e9) - r.laptopMs) > HOLD_ROOM).map((r) => [r.label, r.laptopMs, r.phoneMs])).toEqual([]);
     expect(rows.filter((r) => isOther(r.entry, L_SIT.name) && r.phoneMs !== 0).map((r) => [r.label, r.phoneMs])).toEqual([]);
   });
 });
-describe("written for 54: a long sit on the floor reads as an L-sit, since nothing in its position reads the body as held up", () => {
+describe("a known limit (told Kd, 54q-ii): a long sit on the floor reads as an L-sit, since nothing in its position reads the body as held up", () => {
   it("at the top of a straight-leg sit-up, sat on the floor, the thighs, trunk, knees and elbows are each inside the L-sit's lines; only his arms, the plate held overhead, are not", () => {
     const v = VIDEOS.find((x) => x.video.label === "sit_up_plate_0");
     if (v === undefined) throw new Error("no video");
@@ -244,9 +238,34 @@ describe("written for 54: a long sit on the floor reads as an L-sit, since nothi
   });
 });
 
-/** The L-sit's numbers, as the file says them, are the ones hold-check sets: the tests prove the file the phone runs. */
-describe("the numbers in movements/l-sit.json are the ones hold-check sets from the videos", () => {
+/** The L-sit's numbers, as the file says them, are the ones hold-check gives: each its reason's own, left where it stands (`fitted`). */
+describe("the numbers in movements/l-sit.json are the ones hold-check gives", () => {
   it("each condition's bound", () => {
     expect(TABLE.fitted.map((f) => f.bound)).toEqual(L_SIT.position.map((c) => c.atLeast ?? c.atMost));
+  });
+
+  /** An L-sit held for 3 s, drawn: the thighs a little under level, every other part well inside its line. */
+  const HELD_SO = { thigh: 85, trunk: 5, knee: 168, elbow: 176, shoulder: 10 } as const;
+  const timed = (over: Partial<Record<keyof typeof HELD_SO, number>>): number => {
+    const at = { ...HELD_SO, ...over };
+    const given = new Map<string, number>([
+      ["trunk lean", at.trunk],
+      ...(["left", "right"] as const).flatMap((s): [string, number][] => [[`${s} thigh lean`, at.thigh], [`${s} knee`, at.knee], [`${s} elbow`, at.elbow], [`${s} shoulder`, at.shoulder]]),
+    ]);
+    const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, { flat: given.get(name) ?? null, world: given.get(name) ?? null, shown: 1, off: 0 }]));
+    const matcher = new HoldMatcher(L_SIT);
+    let heldMs = 0;
+    for (let t = 0; t <= 3000; t += 100) heldMs = matcher.next({ t, leg: 0.9, trunk: 0.5, onFloor: false, readings, fresh: false }).heldMs;
+    return heldMs;
+  };
+
+  it.each([
+    ["the legs sagging", { thigh: 67 }, { thigh: 63 }],
+    ["the trunk leaning", { trunk: 18 }, { trunk: 22 }],
+    ["the knees bent", { knee: 152 }, { knee: 148 }],
+    ["the elbows bent", { elbow: 147 }, { elbow: 143 }],
+    ["the arms held away from the body", { shoulder: 33 }, { shoulder: 37 }],
+  ] as const)("%s: timed just inside its line, not at all just outside", (_, inside, outside) => {
+    expect([timed(inside), timed(outside)]).toEqual([3000, 0]);
   });
 });

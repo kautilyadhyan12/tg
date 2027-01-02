@@ -2600,24 +2600,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "side",
     reps: 0,
     held: [[0, 7.87]],
-    under: {
-      "l-sit": {
-        leftOutOpen: {
-          count: 0,
-          fewer: true,
-          why:
-            "54, once more L-sit videos come: two people, so with him left out every line is set from the one man on the dip station, whose " +
-            "legs read 93 to 97 degrees from hanging; his own legs, a little below level all through, read 76 to 88, under the 93 then set. With " +
-            "both men's numbers (74) his whole hold is timed, 7.87 s.",
-        },
-        phoneOpen: {
-          why:
-            "54, once more L-sit videos come: two people set the lines, and since 52e the knees' is 156 (155 before); on the phone's reading his " +
-            "knees read 155.2 to 155.5 for 0.1 s at 4.1 s, so the phone's clock stops there and gives 7.40 s, the laptop's 7.87 s.",
-          differences: ["the laptop times 7.87 s, the phone 7.40 s"],
-        },
-      },
-    },
     sets: true,
     sha256: "00649cf9cd23c245ad4fa7fa421d1c6ef81cd8544fd4ce9ba7ce0ee7a3dd5666",
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one man, side on, in an L-sit on the bars in each, his legs straight out in front, from the first picture to the last (7.87 s); a play and pause button over him in places.",
@@ -2635,18 +2617,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "between",
     reps: 0,
     held: [[0, 3.1]],
-    under: {
-      "l-sit": {
-        leftOutOpen: {
-          count: 0,
-          fewer: true,
-          why:
-            "54, once more L-sit videos come: two people, so with him left out every line is set from the one man on the bars, whose trunk " +
-            "stands within 2 degrees of upright; his own trunk, leaning 6 to 8 degrees forward (his research file allows a slight forward lean), " +
-            "is past the 3 then set. With both men's numbers (10) his whole hold is timed, 3.10 s.",
-        },
-      },
-    },
     sets: true,
     sha256: "516d1a71c33de618423c339973044fd48cd315caf8faef905de930b11c0041fb",
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points and 6 more from 3.07 to 3.23 s: the one man in an L-sit on a dip station, turned half way, from the first picture to 3.10 s; at 3.13 s the video cuts to him in a support with his knees bent and hanging (\"Bent leg sit\"), to its end at 3.83 s.",
@@ -4352,6 +4322,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
     under: {
       "push-press": { open: PUSH_PRESS_COUNTS_A_JERK },
+      "face-pull": {
+        told:
+          "54o-ii: with 8 pictures a second, her arms between the clean and the jerk read held out at her shoulders' height and her elbows closing a little read as a face pull stopped " +
+          'short: told "Pull the rope to your face to count." once, never counted. As filmed and under every other replay the face pull says nothing.',
+      },
       "high-pull": {
         replayOpen: {
           replays: ["slower", "twice as slow"],
@@ -4804,6 +4779,251 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "rails, a play button over him to 1 s. Bent (0 to 5.4 s, moving his hands as he sets up), out (6.3 to 8.4), bent (11.0 to 13.8), out (14.5 " +
       "to 16.1), bent (17.7 to 19.1), out (19.7 to 20.4), bent (21.7 to 22.8), out (23.3 to 23.9), bent (25.3 to 26.5), out (27.0 to 27.6) and " +
       "bent as it ends (28.9): five.",
+  },
+  // ── The pulls from above (54o-ii), three movements of their own: the lat pulldown (Kd's Multi-Gym Lat Pulldown and reverse grip Lat Pulldown
+  //    folders), the straight-arm pulldown (his "atraught arm Lat Pulldown") and the face pull (his cable face pull), each counted by eye from
+  //    pictures at 3 to 5 a second with the time printed on each, the model's points drawn on 8 of them, 2027-01-01. A rep is from the arms
+  //    held up or out, the pull, and the arms back. ──────────
+  {
+    file: "movement-points/lat_pulldown_1",
+    cut: [0, 11.9],
+    movement: "lat-pulldown",
+    person: "man, bare back, pale shorts, home multi-gym",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "e25eabe25c82ef7b4a263003f2706559c8f52eeb6775909710fa9e8184a99c45",
+    seen:
+      "2027-01-01 (54o-ii; Kd's Multi-Gym Lat Pulldown1): from behind him and to his right, his feet below the picture in some of it. The bar on its way up as " +
+      "it begins; arms up (0.75 to 1.25 s), bar at his chest (2.25), up (3.5 to 4.0), chest (4.75 to 5.25), up (6.25 to 6.75), chest (7.75 to 8.0), up (9.0 to " +
+      "9.5), chest (10.5) and up (11.75): four. The video jumps to another take at 11.93 s.",
+  },
+  {
+    file: "movement-points/lat_pulldown_2",
+    movement: "lat-pulldown",
+    person: "man, bare back, pale shorts, home multi-gym",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "56277bac736a6653c654c1fc03cd3449f0a7f1aedbfbe0ae1dfc4e127bfcf4c4",
+    seen:
+      "2027-01-01 (54o-ii; Kd's Multi-Gym Lat Pulldown2): the same man, from behind him and to his left, a play button over his back to 0.5 s. Arms up (0 s), bar " +
+      "at his chest (0.75 to 1.0), up (2.0 to 2.75), chest (3.75 to 4.0), up (5.0 to 6.0), chest (6.75 to 7.0) and up as it ends (8.0 to 8.27): three.",
+    checked: { kinds: ["camera"], why: "The picture zooms in on him from 5.43 s, up to 14% a second. A pulldown is read from the arms' own angles, which a zoom does not change." },
+  },
+  {
+    file: "movement-points/lat_pulldown_3",
+    cut: [0.5, 5.7],
+    movement: "lat-pulldown",
+    person: "man, black top, home multi-gym, machine press",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "3f095844d91d704f0435fd315374af3ab027debdf31ea19b82629f9b0fbd82a6",
+    seen:
+      "2027-01-01 (54o-ii; Kd's Multi-Gym Lat Pulldown3, the source of the lat pulldown clip members are shown): from his front right, his whole body in the " +
+      "picture, the man of his Chest Press1. Half way down as it begins, so it is played from 0.5 s: bar at his chest (0.5 to 0.75), arms up (2.25 to 2.5), " +
+      "chest (3.25 to 3.5) and up (5.0 to 5.5): one. He pulls again from 5.7 s and is not back up as the video ends (7.7).",
+  },
+  {
+    file: "movement-points/reverse_pulldown_1",
+    cut: [0, 11.5],
+    movement: "lat-pulldown",
+    person: "man, black top, home multi-gym, machine press",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "26f7ddde47cb8200f9f4cc14f75ccf5dfb4b093be96e35b29adb22ce249b0d83",
+    seen:
+      "2027-01-01 (54o-ii; Kd's reverse grip Lat Pulldown1, the source of the reverse-grip clip members are shown): the same man from the same place, his palms " +
+      "facing him. Arms up (0 to 0.25 s), bar at his chest (1.0 to 1.75), up (3.25 to 3.75), chest (4.5 to 5.5), up (7.0 to 7.5), chest (8.25 to 9.25) and up " +
+      "(10.75 to 11.25): three. The video jumps to another take at 11.57 s.",
+  },
+  {
+    file: "movement-points/reverse_pulldown_2",
+    cut: [0, 4.45],
+    movement: "lat-pulldown",
+    person: "woman, yellow vest, green leggings, lat pulldown",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "7c0ceaaf45dc3f0fc0921e2808f1f915938742ba4865ca627bd6466a2541a8c6",
+    seen:
+      "2027-01-01 (54o-ii; Kd's reverse grip Lat Pulldown2): from straight behind her, a play button over her back to 0.25 s. Arms up (0 s), bar at her chest " +
+      "(1.25 to 1.75) and up (3.75 to 4.25): one. The video jumps to another take at 4.50 s.",
+  },
+  {
+    file: "movement-points/reverse_pulldown_4",
+    cut: [0, 4.2],
+    movement: "lat-pulldown",
+    person: "man, black T-shirt, beige shorts, lat pulldown",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "dcdec651f5a063712ff029710e17b018a3168bfdba11fc922baf9e7adab61f43",
+    seen:
+      "2027-01-01 (54o-ii; Kd's reverse grip Lat Pulldown4): side on, facing left, a play button over him to 0.5 s and a drawn arrow over his arm in some of it. " +
+      "Arms up (0 to 0.6 s), bar at his chest (1.4), up (2.2 to 2.6), chest (3.2 to 3.4) and up (3.8 to 4.2): two. The video jumps to another take at 4.23 s.",
+  },
+  {
+    file: "movement-points/straight_arm_pulldown_1",
+    movement: "straight-arm-pulldown",
+    person: "woman, black top and leggings, long hair, straight-arm pulldown",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "30658d442189d80e7be22a162dc48b13dd76d61961427b1917d4806a2cd3df1e",
+    seen:
+      "2027-01-01 (54o-ii; Kd's atraught arm Lat Pulldown1, the source of the straight-arm clip members are shown): side on, facing left, her back dipping about " +
+      "15 degrees as her arms rise. Arms up (0 to 0.33 s), bar at her thighs (1.67 to 2.33), up (5.33 to 6.0), thighs (7.33 to 7.67), up (11.0 to 11.33), thighs " +
+      "(12.67 to 13.0) and up (15.0 to 15.6): three.",
+  },
+  {
+    file: "movement-points/straight_arm_pulldown_2",
+    movement: "straight-arm-pulldown",
+    person: "woman, grey top and leggings, ponytail, straight-arm pulldown",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "9898acbba82e8da850db9198d5ed4ebca81018068f8efedb4b464f77eb9ad230",
+    seen:
+      "2027-01-01 (54o-ii; Kd's atraught arm Lat Pulldown2): side on, facing left, a play button over her arms in the first pictures. Bar at her thighs (0.67 to " +
+      "1.0 s), arms up (3.33 to 3.67), thighs (5.0 to 5.33), up (8.0 to 8.33), thighs (9.67 to 10.0), up (12.33 to 12.67), thighs (14.0 to 14.33) and up (16.33 " +
+      "to 16.7): three from up to up.",
+  },
+  {
+    file: "movement-points/straight_arm_pulldown_4",
+    movement: "straight-arm-pulldown",
+    person: "woman, black vest and shorts, rope, straight-arm pulldown",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "ddbdc257e689ac46e5bcd6d1fcdaf7f85d697261b3ac1ebcfc33e37920435b23",
+    seen:
+      "2027-01-01 (54o-ii; Kd's atraught arm Lat Pulldown4): side on, facing left, a rope, her feet below the picture. Rope at her thighs (0.33 to 0.67 s), arms " +
+      "up (2.67), thighs (3.67 to 4.33), up (6.0 to 6.33), thighs (7.33 to 8.0), up (9.67 to 10.0), thighs (11.0 to 11.67) and up as it ends (13.0): three from " +
+      "up to up.",
+  },
+  {
+    file: "movement-points/face_pull_1",
+    cut: [0.5, 10.6],
+    movement: "face-pull",
+    person: "man, green T-shirt, grey shorts, face pull",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "63da71d2ebf9db98b3c715dc8c0c6906affbe68e9bf06408978be6a5e2e78e1c",
+    seen:
+      "2027-01-01 (54o-ii; Kd's cable face pull1): standing, from his left and a little in front, his legs below the picture from the knees. Half way in as it " +
+      "begins, so it is played from 0.5 s: rope at his face (0.5 to 1.67 s), arms out (2.33 to 3.67), face (4.33 to 5.33), out (6.33 to 7.33), face (8.0 to 9.33) and out (10.0 to 10.6): two from out to out.",
+  },
+  {
+    file: "movement-points/face_pull_3",
+    cut: [0, 8.3],
+    movement: "face-pull",
+    under: {
+      "face-pull": { open: "Counted 0 of 2, told nothing: from straight behind him his own back hides both arms while they are held out. The face pull's phone stands at the side." },
+    },
+    person: "man, turquoise vest, seated face pull",
+    view: "front",
+    reps: 2,
+    sets: false,
+    sha256: "80c758f39b71a09146e71726459f7f5a7514a5cb23b09a4ed940e04ef6b0f0e9",
+    seen:
+      "2027-01-01 (54o-ii; Kd's cable face pull3): sat on a bench, from straight behind him. Rope at his face (0 to 0.67 s), arms out (1.67 to 2.0), face (3.0 to " +
+      "4.0), out (4.67 to 5.33), face (5.67 to 7.0) and out (7.67 to 8.0): two from out to out. With the arms out his back hides them. The video jumps to " +
+      "another take at 8.37 s.",
+  },
+  {
+    file: "movement-points/face_pull_4",
+    cut: [0, 7.0],
+    movement: "face-pull",
+    under: {
+      "face-pull": {
+        replayOpen: {
+          replays: ["8 a second", "uneven", "twice as slow"],
+          why:
+            "54o-ii: from behind, his upper arm points at the phone as he pulls and the elbow is guessed, 76 to 139 degrees while he holds the rope still at his face: " +
+            "both count as filmed, and one or none under these replays or with the phone further round, never one too many. The face pull's phone stands at the " +
+            "side, and the coach says so (Kd, 2027-01-01: no more time on the angle from behind).",
+        },
+      },
+    },
+    person: "man, black top, home multi-gym, machine press",
+    view: "between",
+    reps: 2,
+    sets: false,
+    sha256: "ea032529708545d6c955484a9800986b226d241bea75bedf6826b070a1ac86aa",
+    seen:
+      "2027-01-01 (54o-ii; Kd's cable face pull4, the source of the face pull clip members are shown): standing, from behind him and to his left, the man of the " +
+      "Chest Press1. Rope at his face (0 to 0.1 s), arms out (0.75 to 1.25), face (2.0 to 2.75), out (3.5 to 4.25), face (5.0 to 5.75) and out (6.5 to 6.9): two " +
+      "from out to out. The video jumps to another take at 7.07 s.",
+  },
+  // ── The dips (54q-ii): Kd's Parallel-Bar Dip, Band-Assisted Parallel-Bar Dip and Weighted Parallel-Bar Dip folders ──────
+  {
+    file: "movement-points/parallel_bar_dip_1",
+    movement: "dip",
+    person: "woman, black top and leggings, dark gym, parallel bars",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "562df939d067c84476e99ae712ccd838d6835595dc2a1c2ffcfda2809991ae01",
+    seen:
+      "2027-01-02 (54q-ii; Kd's Parallel-Bar Dip1, the source of the clip members are shown): from her front right, about half turned, her far arm behind " +
+      "her trunk but at the bottom. Arms straight (0 to 0.5 s), down (1.5 to 1.8), straight (2.5 to 3.1), down (3.8 to 4.1), straight (5.0 to 5.4), down (6.1 to " +
+      "6.5) and all but straight as it ends (7.2): three.",
+  },
+  {
+    file: "movement-points/parallel_bar_dip_2",
+    movement: "dip",
+    person: "man, long fair hair, blue rack, parallel bars",
+    view: "side",
+    reps: null,
+    sets: false,
+    seen:
+      "2027-01-02 (54q-ii; Kd's Parallel-Bar Dip2): side on, facing right, a play button over his hips to 0.6 s, captions over his thighs from 1.3. " +
+      "Arms straight (0 to 0.5 s), down (1.6 to 1.8) and straight as it ends (2.9): one. The camera zooms with him, up to 12% a second, so it is reported, never judged.",
+  },
+  {
+    file: "movement-points/band_assisted_dip_1",
+    cut: [4.4, 9.4],
+    movement: "dip",
+    person: "man, white T-shirt, black cap worn backwards, green band",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "9f082d695da0605ea019b0458a20cc654c0569f675f896bc1bf807c0ffb47b1a",
+    seen:
+      "2027-01-02 (54q-ii; Kd's Band-Assisted Parallel-Bar Dip1, the source of the clip members are shown): side on, facing left, his knees bent in the band. " +
+      "Played from 4.4 s, once the hand holding the camera is still: arms straight (4.5 to 5.0), down (6.0 to 6.3), straight (7.0 to 7.6), down (8.4 to 8.6) and " +
+      "straight as it ends (9.3): two.",
+  },
+  {
+    file: "movement-points/band_assisted_dip_2",
+    movement: "dip",
+    person: "woman, white cap, blue vest, pink bars",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "f6d649a62957a322f5b2b65f122236f685ed004d47e17e3eb9382c68b307178d",
+    seen:
+      "2027-01-02 (54q-ii; Kd's Band-Assisted Parallel-Bar Dip2): from her front left, nearer side on, her knees bent in a thin band, the bars' posts and the dark " +
+      "floor hiding her legs, which the model guesses. Arms nearly straight (0 to 1.8 s), down (2.7 to 3.1), straight (4.0), down (4.9 to 5.1), straight (6.0), down " +
+      "(7.0 to 7.3), straight (8.2), down (9.3 to 9.6) and nearly straight as it ends (10.2): four.",
+    checked: { kinds: ["camera"], why: "The room and the bars stand still in every picture looked at: it is her size that reads smaller, her legs guessed at." },
+  },
+  {
+    file: "movement-points/weighted_dip_1",
+    movement: "dip",
+    person: "man, green trousers, plates on a belt, yellow bars",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "227154cf6b446f658801dfe29f77def25cbb175029ec24989954295635ab63a5",
+    seen:
+      "2027-01-02 (54q-ii; Kd's Weighted Parallel-Bar Dip, the source of the clip members are shown): side on and a little from his front, facing left, plates " +
+      "hanging from a belt, a play button over his hips to 0.3 s. Arms straight (0 s), down (1.0 to 1.3), straight (2.4 to 3.2), down (3.9 to 4.2), straight (5.6 to " +
+      "6.8), down (7.7 to 8.0), slowly up, and straight (10.2 to the end): three.",
   },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   {

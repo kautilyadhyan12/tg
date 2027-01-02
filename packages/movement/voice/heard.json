@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 35,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -3502,6 +3502,294 @@
       "by": "ggml-base.en",
       "sha256": "09e6265bb5a56690d8eddf41decdeae859620c329ff3d0b342914e96e327e49c",
       "seconds": 2.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_parallel_bar_dip_1.m4a",
+      "words": "Parallel-bar dip.",
+      "heard": "parallel bar dip",
+      "by": "ggml-base.en",
+      "sha256": "bcf29d3db714f092b246aee26dad84e23f1311e150761c5ce68d58f2834fbe1a",
+      "seconds": 1.44,
+      "lufs": -16
+    },
+    {
+      "file": "name_band_assisted_parallel_bar_dip_1.m4a",
+      "words": "Band-assisted parallel-bar dip.",
+      "heard": "Band assisted parallel bar dip.",
+      "by": "ggml-base.en",
+      "sha256": "4cea14e692acdeff632a64c4f489fc30e86265e36716dc63f6f19daf7e1f0ece",
+      "seconds": 2.2,
+      "lufs": -16
+    },
+    {
+      "file": "name_weighted_parallel_bar_dip_1.m4a",
+      "words": "Weighted parallel-bar dip.",
+      "heard": "Weighted parallel bar dip.",
+      "by": "ggml-base.en",
+      "sha256": "4258fb94932e76fe5df334b6dcf5323ec28e842d16d56d4da09c710586b0387a",
+      "seconds": 1.9,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_l_sit_1.m4a",
+      "words": "L-sit.",
+      "heard": "Else it.",
+      "by": "ggml-base.en",
+      "sha256": "4a887c795cefdf1914a903290a624364f12e948bdfa71aa23a081811722e9d16",
+      "seconds": 0.87,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_parallel_bar_support_hold_1.m4a",
+      "words": "Parallel-bar support hold.",
+      "heard": "Parallel bar support hold.",
+      "by": "ggml-base.en",
+      "sha256": "44fe03266fdb3b64fae9a995226c7be21c0e71b815c1af5ade68e183aff9c5f5",
+      "seconds": 1.9,
+      "lufs": -16
+    },
+    {
+      "file": "how_parallel_bar_dip_1.m4a",
+      "words": "Arms straight, shoulders down. Lower until your upper arms are level with the floor, then press back up.",
+      "heard": "Arms straight, shoulders down. Lower until your upper arms are level with the floor. Then press back up.",
+      "by": "ggml-base.en",
+      "sha256": "0a87e6329e6ecf078210cc6b77babcee4318707a572bfea80d4cfc56e6e8739a",
+      "seconds": 6.32,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_band_assisted_parallel_bar_dip_1.m4a",
+      "words": "Knees in the band, arms straight. Lower until your upper arms are level with the floor, then press up smoothly.",
+      "heard": "Knees in the band, arms straight. Lower until your upper arms are level with the floor. Then press up smoothly.",
+      "by": "ggml-base.en",
+      "sha256": "3fffe1ff3ef88a176a2131387fb075a341a809e3afad6aa77bc97df48ab49574",
+      "seconds": 6.71,
+      "lufs": -16
+    },
+    {
+      "file": "how_weighted_parallel_bar_dip_1.m4a",
+      "words": "Let the weight hang still, arms straight. Lower slowly until your upper arms are level, then press back up.",
+      "heard": "Let the weight hang still, arms straight. Lower slowly until your upper arms are level, then press back up.",
+      "by": "ggml-base.en",
+      "sha256": "39d63eea89cac4966a7dae8a43155ec113b9b0cba00c60e05eefcee5133dca03",
+      "seconds": 6.94,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_l_sit_1.m4a",
+      "words": "Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level.",
+      "heard": "Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level.",
+      "by": "ggml-base.en",
+      "sha256": "002a7f0432855b822660fdec9a836c165a802cbcfafa339830654dc57549c2eb",
+      "seconds": 6.84,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_parallel_bar_support_hold_1.m4a",
+      "words": "Hands on the bars, arms straight, shoulders pushed down. Hold your body still with your feet off the floor.",
+      "heard": "Hands on the bars, arms straight, shoulders pushed down. Hold your body still with your feet off the floor.",
+      "by": "ggml-base.en",
+      "sha256": "76f330edee8a44a71142bddf654799c0929cbe07b3d012f73c11532baa1866d3",
+      "seconds": 6.62,
+      "lufs": -16.2
+    },
+    {
+      "file": "legs_still_1.m4a",
+      "words": "Keep your legs still.",
+      "heard": "Keep your legs still.",
+      "by": "ggml-base.en",
+      "sha256": "e4871a3631a81310dfafbb5323c320cf37495e4a7e398e3d44b2ac88f74c509c",
+      "seconds": 1.51,
+      "lufs": -16
+    },
+    {
+      "file": "legs_still_2.m4a",
+      "words": "Don't swing your legs.",
+      "heard": "Don't swing your legs.",
+      "by": "ggml-base.en",
+      "sha256": "db8d85b45c569bb2b5bce1660f4cd455898e66c9f3f9c7261dba6014edb0a712",
+      "seconds": 1.63,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_lat_pulldown_1.m4a",
+      "words": "Lat pulldown.",
+      "heard": "Lat pull down.",
+      "by": "ggml-base.en",
+      "sha256": "695579064287dd63336967eb78063e5ef358c3e35710997b1c6f217a1b69549c",
+      "seconds": 1.21,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_reverse_grip_lat_pulldown_1.m4a",
+      "words": "Reverse-grip lat pulldown.",
+      "heard": "Reverse grip lat pull down.",
+      "by": "ggml-base.en",
+      "sha256": "5ad5f32aad9aca59b1ed29b3676cac507c206b4ed58ef24010eb912daf281829",
+      "seconds": 1.88,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_straight_arm_lat_pulldown_1.m4a",
+      "words": "Straight-arm lat pulldown.",
+      "heard": "Straight-arm lat pull-down.",
+      "by": "ggml-base.en",
+      "sha256": "08dcfd3e8b6f9def83cb0ea8b416ad4c3a632b0055ce58b42f741895beed30c7",
+      "seconds": 1.72,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_cable_face_pull_1.m4a",
+      "words": "Cable face pull.",
+      "heard": "Cable Face Pull",
+      "by": "ggml-base.en",
+      "sha256": "c78c5924d9fcfb60a802e6d07c2d244f79189d57ef49bae40b926deb0537b9cc",
+      "seconds": 1.34,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_lat_pulldown_1.m4a",
+      "words": "Thighs under the pad, hands wider than your shoulders. Pull the bar to your upper chest, then let it rise slowly.",
+      "heard": "Thighs under the pad, hands wider than your shoulders. Pull the bar to your upper chest, then let it rise slowly.",
+      "by": "ggml-base.en",
+      "sha256": "416a8faa1e1034ee6c89778999e82e8ba074c363a38f2622d760c045f2fee531",
+      "seconds": 7.04,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_reverse_grip_lat_pulldown_1.m4a",
+      "words": "Palms facing you, hands shoulder-width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly.",
+      "heard": "Palm's facing you, hands shoulder-width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly.",
+      "by": "ggml-base.en",
+      "sha256": "70c67e2330ed4d6ac73b0a56fc19f1a2bc1a536839162d45a0e5bf7f61b45989",
+      "seconds": 7.64,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_straight_arm_lat_pulldown_1.m4a",
+      "words": "Lean forward a little, arms almost straight. Sweep the bar down to your thighs, then let it rise slowly.",
+      "heard": "Lean forward a little. Arms almost straight. Sweep the bar down to your thighs, then let it rise slowly.",
+      "by": "ggml-base.en",
+      "sha256": "b16f37197d1f2f0ce9d65331f7eaf9a335193d529d2873a85c80b6678376ebfa",
+      "seconds": 6.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_cable_face_pull_1.m4a",
+      "words": "Hold the rope with your arms straight out. Pull it to your face, elbows high and wide, then return slowly.",
+      "heard": "Hold the rope with your arms straight out. Pull it to your face, elbows high and wide, then return slowly.",
+      "by": "ggml-base.en",
+      "sha256": "f373be7da149c55daaf5f4384bc331c0dc386c5307fd8bb03e59780e67b64753",
+      "seconds": 6.9,
+      "lufs": -16.1
+    },
+    {
+      "file": "pull_bar_down_1.m4a",
+      "words": "Pull the bar down to your upper chest to count.",
+      "heard": "Pull the bar down to your upper chest to count.",
+      "by": "ggml-base.en",
+      "sha256": "5e8f6f257bd2bd0f4eb670a7b870a662e2ddb06476a6f195b7acc7b0fc6f6cf6",
+      "seconds": 2.8,
+      "lufs": -16.2
+    },
+    {
+      "file": "pull_bar_down_2.m4a",
+      "words": "Pull the bar lower to count.",
+      "heard": "Pull the bar lower to count.",
+      "by": "ggml-base.en",
+      "sha256": "34749095c1b4be6b7f382b704e2969f6934c686915427f52cd2733209f35ed0a",
+      "seconds": 1.98,
+      "lufs": -16.1
+    },
+    {
+      "file": "bar_to_thighs_1.m4a",
+      "words": "Bring the bar down to your thighs to count.",
+      "heard": "Bring the bar down to your thighs to count.",
+      "by": "ggml-base.en",
+      "sha256": "3926e06e938d9cdd8329f0d3d9cce65267369d179795d04de91b1852a1a98f7d",
+      "seconds": 2.59,
+      "lufs": -16.1
+    },
+    {
+      "file": "bar_to_thighs_2.m4a",
+      "words": "Push the bar all the way down to count.",
+      "heard": "Push the bar all the way down to count.",
+      "by": "ggml-base.en",
+      "sha256": "39859c198ad23f47d6b6dbdc29a488a40401249fe502a5dc5f944ca53f08f0e8",
+      "seconds": 2.61,
+      "lufs": -16
+    },
+    {
+      "file": "rope_to_face_1.m4a",
+      "words": "Pull the rope to your face to count.",
+      "heard": "Pull the rope to your face to count.",
+      "by": "ggml-base.en",
+      "sha256": "d5002c7c25774ae0979acabc3f557482a89e08a753177d891e7f222e16767d43",
+      "seconds": 2.22,
+      "lufs": -16.1
+    },
+    {
+      "file": "rope_to_face_2.m4a",
+      "words": "Pull the rope closer to your face to count.",
+      "heard": "Pull the rope closer to your face to count.",
+      "by": "ggml-base.en",
+      "sha256": "33aa990159b739587ce1790accc9ce90e2219fa178025a358ec861bbe2250758",
+      "seconds": 2.6,
+      "lufs": -16.2
+    },
+    {
+      "file": "arms_almost_straight_1.m4a",
+      "words": "Keep your arms almost straight.",
+      "heard": "Keep your arms almost straight.",
+      "by": "ggml-base.en",
+      "sha256": "d536397764f27ff3acd5bda20db44daca728cb9674ee28eef5c02c12ac263afb",
+      "seconds": 1.99,
+      "lufs": -16
+    },
+    {
+      "file": "arms_almost_straight_2.m4a",
+      "words": "Move from your shoulders, not your elbows.",
+      "heard": "Move from your shoulders, not your elbows.",
+      "by": "ggml-base.en",
+      "sha256": "190e28189ee83f8cfa052ed460ffc745df4455f3ffbe789baa4a013b4e18f56f",
+      "seconds": 2.8,
+      "lufs": -16.1
+    },
+    {
+      "file": "elbows_high_1.m4a",
+      "words": "Keep your elbows high.",
+      "heard": "Keep your elbows high.",
+      "by": "ggml-base.en",
+      "sha256": "c5ba9709791bc616768b08471ae55df7cd519d4cdfa67f029282d01cf16c27aa",
+      "seconds": 1.51,
+      "lufs": -16
+    },
+    {
+      "file": "elbows_high_2.m4a",
+      "words": "Lift your elbows to shoulder height.",
+      "heard": "Lift your elbows to shoulder height.",
+      "by": "ggml-base.en",
+      "sha256": "87eb5738b8e0aee58782daeaae3f76fb8fc2d4152b5be2bafa27db12c1b932dc",
+      "seconds": 2.15,
+      "lufs": -16
+    },
+    {
+      "file": "back_still_1.m4a",
+      "words": "Keep your back still as you pull.",
+      "heard": "Keep your back still as you pull.",
+      "by": "ggml-base.en",
+      "sha256": "ad26bf0d645b3eff66463906f648391c4298e11bf123792a0d6b29a449c34fc9",
+      "seconds": 2.23,
+      "lufs": -16.1
+    },
+    {
+      "file": "back_still_2.m4a",
+      "words": "Don't lean back to pull the bar down.",
+      "heard": "Don't lean back to pull the bar down.",
+      "by": "ggml-base.en",
+      "sha256": "199e0a643b2cea2fc88be8593994fa5e872b4c2591cc533a389d277427fa4c4e",
+      "seconds": 2.39,
       "lufs": -16.1
     }
   ]
