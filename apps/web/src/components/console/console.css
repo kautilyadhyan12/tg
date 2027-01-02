@@ -5330,6 +5330,14 @@ li.c-later { display: none; }
 /* Staff hours: the period, then each person's row, with a column a day for a week on a wide screen. */
 .c-hours-picks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
 .c-hours-pick { flex: 1 1 200px; max-width: 280px; }
+/* The first and the last day: beside each other, each on one line; one under the other only where two do not fit. */
+.c-hours-dates { display: flex; flex-wrap: wrap; flex: 2 1 390px; gap: 16px; min-width: 0; max-width: 576px; }
+.c-hours-dates > .c-field { flex: 1 1 150px; min-width: max-content; }
+.c-hours-dates .c-sel > span { white-space: nowrap; }
+@media (max-width: 767px) {
+  .c-hours-dates { gap: 10px; }
+  .c-hours-dates .c-sel { padding-inline: 12px; gap: 6px; }
+}
 .c-hours-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .c-hours-card { display: flex; flex-direction: column; min-width: 0; }
 .c-hours-card > .c-hours-head { padding: 18px 20px; border-bottom: 1px solid var(--line); }
@@ -5436,11 +5444,6 @@ button.c-work-row:hover { background: var(--raise); }
   .c-work-picks { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .c-work-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
   .c-work-pick-n { grid-column: 2; grid-row: 1 / span 2; font-size: 17px; line-height: 24px; text-align: right; }
-}
-/* The days shown, beside the period they belong to. */
-.c-work-span { align-self: flex-end; min-height: 48px; display: flex; align-items: center; }
-@media (max-width: 767px) {
-  .c-work-span { min-height: 0; }
 }
 .c-work-list { margin: 0; padding: 0; list-style: none; }
 .c-work-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 12px 0; }

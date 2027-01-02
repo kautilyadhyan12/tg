@@ -9,6 +9,7 @@ import {
   changesShown,
   correctedWords,
   dayWords,
+  daysPicked,
   entryTags,
   entryWords,
   finishDays,
@@ -103,6 +104,35 @@ describe('the period in the address', () => {
     expect(asked('when=dates&from=2026-07-01&to=2026-09-01')).toMatchObject({ query: null, problem: 'Choose 62 days or fewer.' });
     expect(asked('when=dates&from=2026-02-31&to=x')).toMatchObject({ query: null, problem: null });
     expect(asked('when=dates&from=0000-01-01&to=0000-01-02')).toMatchObject({ from: '', to: '', query: null, problem: null });
+  });
+});
+
+describe('a day picked on one of the two calendars', () => {
+  const TODAY = '2027-01-02';
+  const MIN = '2024-01-02';
+  const week = { from: '2026-12-21', to: '2026-12-27' };
+  it.each([
+    ['an earlier first day: the last stays', 'from', '2026-12-15', week, ['2026-12-15', '2026-12-27']],
+    ['a later last day: the first stays', 'to', '2026-12-31', week, ['2026-12-21', '2026-12-31']],
+    ['one day alone', 'to', '2026-12-21', week, ['2026-12-21', '2026-12-21']],
+    ['a first day past the last: as many days from there', 'from', '2026-12-28', week, ['2026-12-28', '2027-01-02']],
+    ['a last day before the first: as many days up to there', 'to', '2026-12-10', week, ['2026-12-04', '2026-12-10']],
+    ['a first day months back: as many days from there, never a refusal', 'from', '2026-09-01', week, ['2026-09-01', '2026-09-07']],
+    ['a last day months back', 'to', '2026-09-30', week, ['2026-09-24', '2026-09-30']],
+    ['62 days are kept', 'from', '2026-10-27', week, ['2026-10-27', '2026-12-27']],
+    ['63 days are not', 'from', '2026-10-26', week, ['2026-10-26', '2026-11-01']],
+    ['a week that ends after today ends today once it is picked', 'from', '2026-12-29', { from: '2026-12-28', to: '2027-01-03' }, ['2026-12-29', '2027-01-02']],
+    ['today itself', 'from', TODAY, week, [TODAY, TODAY]],
+    ['never before the first day there is', 'to', '2024-01-04', week, [MIN, '2024-01-04']],
+    ['the other end not picked yet stays empty', 'from', '2026-12-15', { from: '', to: '' }, ['2026-12-15', '']],
+    ['the second end, with the first one in', 'to', '2026-12-20', { from: '2026-12-15', to: '' }, ['2026-12-15', '2026-12-20']],
+    ['the second end, before the first one', 'to', '2026-12-10', { from: '2026-12-15', to: '' }, ['2026-12-10', '2026-12-10']],
+    ['two days that came the wrong way round in an old link', 'from', '2026-12-28', { from: '2026-12-27', to: '2026-12-21' }, ['2026-12-28', '2026-12-28']],
+  ])('%s', (_name, end, day, shown, [from, to]) => {
+    const picked = daysPicked(end, day, shown, MIN, TODAY);
+    expect(picked).toEqual({ from, to });
+    // Whatever is picked can be read at once.
+    if (from !== '' && to !== '') expect(asked(`when=dates&from=${from}&to=${to}`)).toMatchObject({ query: { from, to }, problem: null });
   });
 });
 

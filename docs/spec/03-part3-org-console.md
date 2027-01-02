@@ -9649,7 +9649,9 @@ alone do not say what somebody paid by the class or the session gave. For every 
   of themselves under Your hours and classes, and nobody else's.
 - **One person, as three buttons** (Kd, 2027-01-02): Hours, Classes, Personal training, each with its figure and one line under it ("Not approved yet" · "6 attendees" ·
   "1 missed by the member · 1 not marked"). The one pressed shows what is behind it, right under them; one with nothing in it cannot be pressed, and one that could not be
-  read says so, never "None". Somebody's own page names its days beside the period, and an empty week offers *Show last week*.
+  read says so, never "None". An empty week offers *Show last week*.
+- **The days shown are always in two calendars beside the period**, First day and Last day, for staff and for the owner (Kd, 2027-01-02). A day picked on either is read at once; the
+  other end stays, or moves along where the two no longer make a period of 62 days or fewer. Nothing after today can be picked.
 - **Who did not come is always named as the member**: "Member attended", "Member no-show", "Member cancelled late", in the business's own word, on the page and in the file. A bare
   "No-show" on a trainer's page reads as the trainer's.
 - **What counts**, decided once on the server (`staffHours/workRepo.ts`) and read from there by the page, the panel, the menu's count and the file:

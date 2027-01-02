@@ -26,7 +26,7 @@ import { Summary } from './StaffWork';
 import { VIEWS, anyOwnWork, hoursOf, pickOn, viewOf, workPicks } from './staffWorkView';
 import { useAnswer, useSettled } from './useAnswer';
 import { useConsoleOrg } from './useConsoleOrg';
-import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, entryTags, entryWords, hoursPageName, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
+import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, daysPicked, entryTags, entryWords, hoursPageName, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
 
 // STAFF HOURS (ROADMAP 32a-i, 32a-ii, 32b-i; spec Part 3 §19): the hours each member of staff worked, the classes they
 // taught and the sessions they gave. The owner, and whoever the owner gives "Manage staff hours", sees everybody: Summary
@@ -522,6 +522,14 @@ function HoursPage({ org }) {
   const openPerson = (id, show) => set({ person: id, show });
   const ownReady = view === 'own' && key !== null && !answer.loading && !ownWork.loading;
   const ownPage = ownReady ? (answer.data ?? ownWork.data) : null;
+  // The days on the screen, in the two calendars beside the period: picked there, or the server's for the period.
+  const answered = view === 'own' ? (answer.data ?? ownWork.data) : page;
+  const shown = asked.when === 'dates' ? { from: asked.from, to: asked.to } : { from: answered?.from ?? '', to: answered?.to ?? '' };
+  const firstDay = addDays(today, -1096);
+  const dates = { min: firstDay, max: today, today, yearSelect: true, floating: true, emptyText: 'Choose a day' };
+  const pickDay = (end, day) => set({ when: 'dates', ...daysPicked(end, day, shown, firstDay, today) });
+  // Counted up when "Choose dates" is picked in the list, which opens the first calendar.
+  const [choosing, setChoosing] = useState(0);
 
   return (
     <div className="c-page c-hours">
@@ -549,20 +557,31 @@ function HoursPage({ org }) {
       ) : (
         <>
           <div className="c-hours-picks">
-            <PickField className="c-hours-pick" label="Period" value={asked.when} options={PERIOD_CHOICES} onChange={(when) => set({ when, from: null, to: null })} />
-            {asked.when === 'dates' ? (
-              <>
-                <div className="c-field c-hours-pick">
-                  <span className="c-label">First day</span>
-                  <DatePick label="First day" value={asked.from} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ from: day })} />
-                </div>
-                <div className="c-field c-hours-pick">
-                  <span className="c-label">Last day</span>
-                  <DatePick label="Last day" value={asked.to} min={addDays(today, -1096)} max={today} today={today} yearSelect emptyText="Choose a day" onChange={(day) => set({ to: day })} />
-                </div>
-              </>
-            ) : null}
-            {view === 'own' && asked.when !== 'dates' && ownPage !== null ? <h2 className="c-s15 c-w6 c-t1 m-0 c-work-span">{spanWords(ownPage.from, ownPage.to)}</h2> : null}
+            <PickField
+              className="c-hours-pick"
+              label="Period"
+              value={asked.when}
+              options={PERIOD_CHOICES}
+              onChange={(when) => {
+                if (when !== 'dates') {
+                  set({ when, from: null, to: null });
+                  return;
+                }
+                // Choosing dates starts from the ones on the screen, with the calendar open.
+                set({ when, from: shown.from, to: shown.to > today ? today : shown.to });
+                setChoosing((n) => n + 1);
+              }}
+            />
+            <div className="c-hours-dates">
+              <div className="c-field">
+                <span className="c-label">First day</span>
+                <DatePick key={choosing} startOpen={choosing > 0} label="First day" value={shown.from} {...dates} onChange={(day) => pickDay('from', day)} />
+              </div>
+              <div className="c-field">
+                <span className="c-label">Last day</span>
+                <DatePick label="Last day" value={shown.to} {...dates} onChange={(day) => pickDay('to', day)} />
+              </div>
+            </div>
             {canManageStaff(viewerPrivileges(org)) && view === 'hours' && answer.data !== null ? <WeekStart gymId={org.id} value={answer.data.weekStart} disabled={readOnly} onSaved={readAgain} /> : null}
           </div>
           {asked.problem !== null ? (

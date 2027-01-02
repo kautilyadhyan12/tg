@@ -70,6 +70,19 @@ export function periodAsked(params) {
   return { when: period, from: '', to: '', query: { period }, problem: null };
 }
 
+/** The days on the screen once one end of them is picked on its calendar. The other end stays where it is while the two still
+ *  make a period that can be read; otherwise it moves along with the day picked, so many days as there were, and is never
+ *  past today or before `min`. An end not picked yet stays empty. */
+export function daysPicked(end, day, shown, min, today) {
+  const other = end === 'from' ? shown.to : shown.from;
+  if (other === '') return { from: shown.from, to: shown.to, [end]: day };
+  const within = (d) => (d > today ? today : d < min ? min : d);
+  const held = end === 'from' ? { from: day, to: within(shown.to) } : { from: shown.from, to: day };
+  if (held.from <= held.to && daysInPeriod(held.from, held.to) <= STAFF_HOURS_DAYS_MAX) return held;
+  const long = shown.from === '' || shown.to < shown.from ? 1 : Math.min(daysInPeriod(shown.from, shown.to), STAFF_HOURS_DAYS_MAX);
+  return end === 'from' ? { from: day, to: within(addDays(day, long - 1)) } : { from: within(addDays(day, 1 - long)), to: day };
+}
+
 export const totalOf = (minutes) => minutes.reduce((sum, m) => sum + m, 0);
 
 /** A person's own line of the list: their role, or that they left. */

@@ -146,6 +146,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const dayOn = (label) => screen.getByRole('button', { name: label }).value;
+const pickDate = (label, day) => {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: `${label}: pick a date` })).getByRole('button', { name: day }));
+};
+
 describe('the hours on Staff hours', () => {
   it("a member of staff's page asks for their own hours and never for anybody else's", async () => {
     svc.mine.mockResolvedValue(ARJUN);
@@ -157,8 +163,9 @@ describe('the hours on Staff hours', () => {
     expect(screen.queryByLabelText('Week starts on')).toBeNull();
     const day = screen.getAllByTestId('hours-day')[1];
     expect(day.textContent).toBe('Wed 23 Dec9:02 AM to 5:29 PMAdded laterNot approved yet8 h 27 min');
-    // The days are named once, beside the period; the total is over the hours.
-    expect(screen.getAllByText('Mon 21 to Sun 27 Dec').length).toBe(1);
+    // The days shown are in the two calendars, and said nowhere a second time; the total is over the hours.
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-21', '2026-12-27']);
+    expect(screen.queryByText('Mon 21 to Sun 27 Dec')).toBeNull();
     expect(screen.getByTestId('own-hours').textContent).toContain('Total: 16 h 27 min');
   });
 
@@ -215,10 +222,39 @@ describe('the hours on Staff hours', () => {
     pickLine('Period', 'Last month');
     await waitFor(() => expect(svc.all).toHaveBeenLastCalledWith('g1', { period: 'last-month' }));
     expect(where.search).toBe('?view=hours&when=last-month');
-    const before = svc.all.mock.calls.length;
+  });
+
+  it('the first and the last day are always there, each on its own calendar, and a day picked is asked for at once', async () => {
+    svc.all.mockResolvedValue(ALL);
+    openPage();
+    await screen.findByTestId('hours-row-u-arjun');
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-21', '2026-12-27']);
+    pickDate('First day', 'Tue 15 Dec 2026');
+    // The week on the screen ends after today, and no day to come can be picked.
+    await waitFor(() => expect(svc.all).toHaveBeenLastCalledWith('g1', { from: '2026-12-15', to: '2026-12-23' }));
+    expect(where.search).toBe('?view=hours&when=dates&from=2026-12-15&to=2026-12-23');
+    expect(pickedLine('Period')).toBe('Choose dates');
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-15', '2026-12-23']);
+  });
+
+  it('"Choose dates" opens the first calendar on the days that were on the screen', async () => {
+    svc.all.mockResolvedValue(ALL);
+    openPage();
+    await screen.findByTestId('hours-row-u-arjun');
+    expect(screen.queryByRole('dialog', { name: 'First day: pick a date' })).toBeNull();
     pickLine('Period', 'Choose dates');
-    expect(await screen.findByText('Choose the first and the last day.')).toBeTruthy();
-    expect(svc.all.mock.calls.length).toBe(before);
+    const calendar = within(await screen.findByRole('dialog', { name: 'First day: pick a date' }));
+    expect(calendar.getByRole('button', { name: 'Mon 21 Dec 2026' }).getAttribute('aria-pressed')).toBe('true');
+    expect(where.search).toBe('?view=hours&when=dates&from=2026-12-21&to=2026-12-23');
+  });
+
+  it("somebody's own page has the same two calendars", async () => {
+    svc.mine.mockResolvedValue(ARJUN);
+    openPage(org({ ...TRAINER, ownHours: 'clocks' }), '/console/iron-house/hours');
+    await screen.findByTestId('own-hours');
+    expect([dayOn('First day'), dayOn('Last day')]).toEqual(['2026-12-21', '2026-12-27']);
+    pickDate('Last day', 'Tue 22 Dec 2026');
+    await waitFor(() => expect(svc.mine).toHaveBeenLastCalledWith('g1', { from: '2026-12-21', to: '2026-12-22' }));
   });
 
   it('an answer for the last period arriving late never replaces the one asked for', async () => {
