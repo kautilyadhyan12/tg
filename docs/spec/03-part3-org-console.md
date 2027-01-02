@@ -3415,7 +3415,7 @@ deletes theirs keeps the gym, so theirs stay. The audit row (`org.staff_removed`
 the sessions ended and the pack sessions given back, never a name. A role change, and
 "isn't taking sessions", end nothing: the person is still on the staff. On the screen the
 box over the page says which removal it is ("Remove Sam from staff?", "… from staff and the
-app?") and each line leads with the person booked. **Came or no-show:**
+app?") and each line leads with the person booked. **Attended or no-show:**
 `POST …/pt/appointments/:id/mark` with `attended` or `no_show` (`decidePtMark`): only once
 the session has started (the instant it starts counts), never a cancelled or late-cancelled
 one; whoever runs the timetable marks any trainer's and a trainer marks their own; the same
@@ -3423,7 +3423,7 @@ mark again changes nothing and a mark can be changed to the other. Either way th
 stays used: the pack stays charged and a membership's limit still counts it (17e-v), so no
 mark moves a pack or a limit. No fee (18h), and nothing marks a session by itself (a desk
 scan near a class is 17f). A session reads `canMark`; the Personal training page shows
-"Not marked yet" with **Came** and **No-show**, then the mark with one button to change it,
+"Not marked yet" with **Attended** and **No-show**, then the mark with one button to change it,
 and a no-show says what stays used. **The week turns back:** `from` may be up to 28 days
 before today (`PT_PAST_DAYS`, `firstDay` on the read), so an earlier session can be marked;
 nothing on a day gone by is free. **The page shows one day at a time** (Kd's click-through,
@@ -3527,11 +3527,11 @@ taken back** to `booked` (`putBackToBooked`, under the gym's lock) when staff re
 visit and no visit of theirs is left that day, and when the class is changed so that it
 starts more than the hour away; somebody who leaves the gym, or whose membership staff
 cancel, gives such a place up as a booked one, the pack's class back. On the Calendar a class's Booked list says, once the class has
-started, "Not marked yet" with **Came** and **No-show**, then the mark with one button to
+started, "Not marked yet" with **Attended** and **No-show**, then the mark with one button to
 change it, a no-show on a pack saying the class stays used, and one line saying how the
 marks get there by themselves; before the start a check-in reads "Checked in". Personal
 training is still marked by hand (17e-iv-b). Not done: no fee (18h); nobody is told
-(20a); a mark by staff writes no visit, so somebody marked Came who never checked in has
+(20a); a mark by staff writes no visit, so somebody marked Attended who never checked in has
 no gym day for it; somebody who checked in more than an hour early stays "Not marked
 yet" for staff (never a no-show); a class moved by a few minutes keeps a mark whose
 check-in is now just outside the hour.)*
@@ -3745,7 +3745,7 @@ it, due the day it is opened, one standing fee a booking. **The one rule** is
 pack; a pack holder's class stays used and that is all. **Opened** by the member's late
 cancel, which the server takes only with `feeMinor` equal to the fee it costs now (else 409
 `late_cancel` again, with `feeMinor`); by the run that marks ended classes (a no-show); and
-by staff marking No-show. **Taken off**, unpaid: staff marking Came, and the class not
+by staff marking No-show. **Taken off**, unpaid: staff marking Attended, and the class not
 running; a fee staff waived is never opened again for that booking. **On the person's page**
 under the membership's bills: Record payment (all of it, with a receipt), Waive fee, and
 Void payment; every unpaid fee and the newest 50 settled. Period rules never read a fee
@@ -3768,7 +3768,7 @@ used and that is all; a session booked on no membership costs nothing. **Opened*
 cancel that keeps the session used (the member's, or staff's "Late cancel: add the ₹500.00
 fee"), taken only with `feeMinor` equal to what it costs now (else 409 `late_cancel` with
 `feeMinor`), and by staff marking No-show. **Costs nothing**: a cancel staff make with "Cancel
-with no fee" (the session given back), and Came, which takes an unpaid fee off. Everything else
+with no fee" (the session given back), and Attended, which takes an unpaid fee off. Everything else
 is 18h-i's: the person's page, receipts, Download payments, takings and Reports. A member reads
 the fees for a day's times, under a coming session and in the late cancel box, and a past
 session's own fee; staff read each session's fee and what No-show adds on the trainer's week,
@@ -4358,7 +4358,7 @@ that arrives late never puts older details back (4c).
   activity. Square's test area approves up to $25. *As built, 18d-vi-b-i (a late cancel or no-show
   fee):* the fee's own Record payment → Card on Terminal, all of it, the box under the fee; while
   it waits nothing of that membership is paid by hand, and the fee is not waived; a fee taken off
-  meanwhile (marked Came) leaves Square's money "not recorded", told to Staff activity.
+  meanwhile (marked Attended) leaves Square's money "not recorded", told to Staff activity.
   *As built, 18d-vi-c (the card kept from a Terminal payment; `rulings/2026-11-02-18d-vi-c.md`):* Record payment → Card on Terminal, on a bill of a
   membership that renews, for somebody who pays for themselves, has the tick "Save the card for automatic payments": ticked where no card is
   on file, not ticked where one is, and then it adds ", in place of Visa ending 4242". Ticked, the Terminal first shows "Save your card", the
@@ -6541,7 +6541,7 @@ before, payments due. The same by email is ROADMAP 20d-iii.
 - **The rule** is `atRiskOf` (`packages/shared/src/atRisk.ts`), pure, a person at a time.
   **A day somebody came** is a check-in by ANY means (the desk's scan, staff's Check in,
   a visit staff added later, their own tap) or a day staff marked them as there without
-  one: a class place marked Came, a personal training session marked attended (round one,
+  one: a class place marked Attended, a personal training session marked attended (round one,
   H3; a no-show, a booking and a cancelled place are not). Somebody is at risk when the
   last day they came is the gym's number of days back or more (7 · 10 · 14 · 21 · 30; 14
   to start) and no more than 90; they came in at least the gym's number (1 to 4; 2 to
@@ -6676,7 +6676,7 @@ counted, so every weekday is counted the same number of times. **How full classe
 is places booked (booked, came or no-show; never a cancelled booking or the waitlist) over
 places, in classes that started in the last 56 days; a cancelled class and a class with no
 limit on places are left out. **No-shows** are the places marked No-show over the places
-marked Came or No-show, so a place nobody marked is in neither, and a gym that marks
+marked Attended or No-show, so a place nobody marked is in neither, and a gym that marks
 nobody reads a sentence and a button to the Calendar, never 0%. A gym with no check-in, or
 no classes, reads what feeds each with a button to Attendance or Classes. Each table
 downloads as a CSV of counts. `GET /v1/orgs/:gymId/reports/attendance` (`reports.read`),
@@ -9566,7 +9566,8 @@ renaming or deleting one of the gym's tags.
 ## 19. Staff hours and pay (ROADMAP Stage 2 item 32; `rulings/2026-12-25-web-jobs-plan.md`)
 
 *(ADDED 2026-12-25 as a plan. 32a was split on 2026-12-27: 32a-i, then 32a-ii, 32b, 32c, and 32d the two extra
-passes, in the second web folder, all before item 31. Built: 32a-i and 32a-ii. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
+passes, in the second web folder, all before item 31. 32b was split on 2027-01-02: 32b-i, the classes and sessions, and 32b-ii, the pay, which is off
+until an owner turns it on (`rulings/2027-01-02-32b-i.md`). Built: 32a-i, 32a-ii and 32b-i. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
 
 Kd asked for "Staff and trainer management", "salaries" and "Staff timesheets". Managing staff is built: staff are
 invited by email with a role (10.3), an owner removes them, Staff activity says who did what (4d), a class names its
@@ -9596,7 +9597,7 @@ its own routes: a trainer, a manager without the tick, and a stranger from anoth
 
 **Who sees what** (32a to 32c; the server decides, the screen only hides).
 - The owner and co-owners: everyone's hours and pay, and every setting.
-- Anybody on staff the owner ticked **Manage staff hours** (32a-ii) or **Can see and manage staff pay** (32b) for, a manager or not: two ticks,
+- Anybody on staff the owner ticked **Manage staff hours** (32a-ii) or **Can see and manage staff pay** (32b-ii) for, a manager or not: two ticks,
   off at the start, as Mindbody and Gymdesk keep them apart. Who records hours, and the week's first day, stay the owner's.
 - Every staff member: their own hours and their own pay statements, and nobody else's.
 
@@ -9616,13 +9617,13 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
 - **A missed clock-out is never guessed.** An entry left open counts no hours. The next time that person opens the
   console it asks, before anything else can be clocked: "You did not clock out on 24 Dec. When did you finish?" What
   they type is kept and marked "added later". An owner or a ticked manager can set it instead.
-- **Hours are approved before they count towards pay** (32a-ii; Kd, 2027-01-02, `rulings/2026-12-27-32a-i.md`), as Deputy and Homebase have it. On Hours
-  and pay, for the period shown, an owner, a co-owner or a ticked manager approves everybody's hours together or one person's. Nobody but an owner
+- **Hours are approved before they count towards pay** (32a-ii; Kd, 2027-01-02, `rulings/2026-12-27-32a-i.md`), as Deputy and Homebase have it. On Staff
+  hours, for the period shown, an owner, a co-owner or a ticked manager approves everybody's hours together or one person's. Nobody but an owner
   approves their own hours, an owner's, or those of anybody else who holds the tick, and an approval of everybody leaves them out and says so. A time
   typed in later and a shift of 10 hours or more are marked, so they are looked at first; neither is held back by itself. An
   entry with no clock-out cannot be approved until it has a finish, and an approved entry that is changed needs approving again. The person reads which
   of theirs are approved, and by whom; whoever can approve is told when a week has ended with hours waiting, with a button to them; each approval is in Staff
-  activity. 32b, the pay, takes approved hours alone. An approval is of what was on the screen: the page sends a mark of the shifts it showed, and hours that
+  activity. 32b-ii, the pay, takes approved hours alone. An approval is of what was on the screen: the page sends a mark of the shifts it showed, and hours that
   changed since are refused and shown again, never approved unseen. The bell counts weeks that have ended, the oldest eight at most.
 - **Corrections.** An owner or a ticked manager adds, changes or removes anybody's entry, with a reason that is
   asked for; the staff member changes nothing once it is closed, and reads on their own page every change, oldest first:
@@ -9630,7 +9631,7 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
   Staff activity (4d) with who, when, and the old and new times; the reason, which is free words about a person, is kept with the hours alone. A ticked
   manager corrects their own too, and an owner approves it. Two shifts of one person never overlap: the database refuses it, and the screen says which
   hours the new ones run into. A correction sent with times somebody else has changed since is refused.
-- **The page, Hours and pay**, its own line in the menu (it is used every week): for a chosen period, each person
+- **The page, Staff hours** (Your hours, for somebody who reads only their own; named Hours and pay until 32b-i), its own line in the menu (it is used every week): for a chosen period, each person
   with their days, each day's hours and each week's total; a person's own page for themselves. The week starts on
   the day the business picks, in the business's time zone, and a shift that passes midnight belongs to the day it
   began. A period's list scrolls inside its box (CLAUDE.md §4, a busy day).
@@ -9641,7 +9642,41 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
 - **Not built in 32a, kept for later:** clocking in by scanning a pass at the front desk · leave, late and half-day
   marks. A business that pays a monthly salary takes unpaid days off with a deduction in 32c.
 
-**32b. Staff pay: the rates and the sum.**
+**32b-i. The classes and personal training sessions each person gave, beside their hours** (Kd, 2027-01-02, `rulings/2027-01-02-32b-i.md`). Hours
+alone do not say what somebody paid by the class or the session gave. For every business, with nothing to turn on and no money in it.
+- **The page's two tabs.** *Summary*: a line a person with Hours, Classes, Attendees and Sessions ("+ 1 missed"), and a total; above it, how many items
+  there are to review. A person's line opens their own panel: Classes, Sessions, Hours. *Hours*: 32a's days and weeks. Each member of staff reads the same
+  of themselves under Your hours, and nobody else's.
+- **What counts**, decided once on the server (`staffHours/workRepo.ts`) and read from there by the page, the panel, the menu's count and the file:
+
+  | | Counts | Does not |
+  |---|---|---|
+  | A class | It is over, it was not cancelled, and somebody is named as its coach that day | Open gym · one still running · one cancelled before it started |
+  | A class nobody coached | Once its coach is chosen | Until then, for anybody |
+  | A class on a day the business was closed | Once somebody was marked Attended in it, or staff say it took place | Until then |
+  | A class somebody else took | For whoever taught it: "Covered for Meera Shah" | For whoever was on the timetable |
+  | An attendee | Marked Attended in a class that counts | Booked only, or a no-show |
+  | A session | Marked Attended | No-shows and late cancellations, shown as missed · not marked yet · cancelled in time |
+
+  Where nobody in any of somebody's classes is marked either way, their attendees are a dash, never a nought.
+- **Items to review**, each one card that says which class, when, whose, and what is wrong, with the buttons that settle it there: classes without a coach ·
+  classes on a day the business was closed · classes with people not marked an hour after the end · sessions not marked · people whose hours are not
+  approved or have no clock-out. A business that names no coaches, or marks nobody, is never asked to (looked for in the days shown and the month before).
+  The oldest hundred of a kind are named, and the page says of how many. A card that is dealt with stays, and says how the class is now.
+- **Change coach**, on a class that has started, in the calendar, the review and a person's classes, for whoever manages the timetable: another member of staff, somebody
+  who worked here before, *It took place without a coach*, or *It did not take place*, which names who is booked and ends their bookings as cancelling the
+  class does. Several of the same class at the same time can be settled together. What it was before is in Staff activity. A class somebody
+  else changed meanwhile is refused and shown as it is now.
+- **Who sees what.** Everybody's: whoever has Manage staff hours. Correcting a class or marking anybody's session: whoever manages the timetable. Somebody
+  with the first alone reads what is wrong and who can correct it, never the name of the member a session was with. A session says who marked it, since a
+  trainer may mark their own.
+- **The bell and the menu** count what waits in the weeks that have ended, the last eight at most, and open the page on exactly those days.
+- **The file** has two more sheets, Classes and Sessions, and the totals have the same figures as the Summary. It names no member.
+- The marks are **Attended** and **No-show** on every page; the button read "Came" until now.
+- **Not built:** two coaches of one class, or an assistant coach. A class counts for one person.
+
+**32b-ii. Staff pay: the rates and the sum.** Off until an owner turns it on (Kd, 2027-01-02): until then nothing about pay is shown to anybody but the one card
+that offers it to an owner. It counts what 32b-i counts.
 - **A person's rates**, set by the owner on that staff member's row, any of them together: a **monthly salary** · an
   **hourly rate** (times 32a's hours) · a rate for **each class taught** · a rate for **each person who came** to
   their class, alone or on top of the class rate · a rate for **each personal training session**. Amounts are in the
@@ -9664,7 +9699,7 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
 - Reports' "money by staff" (16.5) stays what each person took in; the two pages each link to the other.
 - **Cost at full size** is measured and said: a period of a business's classes, sessions and hours read for every
   staff member at the biggest size the app allows, and how long the server answers nobody while it does.
-- **Not built in 32b, kept for later:** a trainer's pay as a share of what the member paid for a session (a
+- **Not built in 32b-ii, kept for later:** a trainer's pay as a share of what the member paid for a session (a
   session's price is not always one number) · rates in steps by how many came.
 
 **32c. Staff pay: adjustments, paid, the statement, the download.**
@@ -9682,8 +9717,8 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
 **32d. The two extra passes** (CLAUDE.md §6), once, over 32a to 32c, before a business uses it: money and other
 people's data.
 
-**The privacy policy** (`packages/shared/src/legal.ts`) changes in 32a's and 32b's pull requests: hours worked, pay
-rates and pay are new things kept about a person.
+**The privacy policy** (`packages/shared/src/legal.ts`) changes in 32a's, 32b-i's and 32b-ii's pull requests: hours worked, classes
+and sessions given, pay rates and pay are new things kept about a person. The agreement with businesses changes in 32b-ii's.
 
 **Where the facts came from (read 2026-12-25).** Mindbody "Time Clock report" and "Payroll report"; Gymdesk "Staff
 payroll" (docs.gymdesk.com/help/payroll); PushPress "Payroll report: set up, view and export staff compensation",

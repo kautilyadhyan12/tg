@@ -691,7 +691,17 @@ describe("what the rewrite added is the code's own (15b)", () => {
     // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
     // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
     // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
-    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2027-01-03", hash: "291ba3ab580fa67c" });
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2027-01-03", hash: "2c43c9b6748b6145" });
+  });
+
+  it("no words anybody reads are garbled: an arrow or a dash saved in the wrong encoding is found, in the policy and everywhere else", () => {
+    // What "→", "–", "·" and "é" become when a tool reads a UTF-8 file as Windows-1252 and saves it again.
+    const garbled = /\u00e2[\u20ac\u2020]|\u00c2[\u00a0-\u00bf]|\u00c3[\u0080-\u00bf]/;
+    expect(["\u00e2\u2020\u2019", "\u00e2\u20ac\u201c", "\u00c2\u00b7", "\u00c3\u00a9"].every((w) => garbled.test(w))).toBe(true);
+    expect(["→", "–", "·", "é", "SÃO PAULO", "â la carte"].some((w) => garbled.test(w))).toBe(false);
+    const files = ["packages/shared/src", "apps/api/src", "apps/web/src", "apps/mobile/src"].flatMap((d) => sourceFiles(d, /\.[jt]sx?$/));
+    expect(files.length).toBeGreaterThan(1000);
+    expect(files.filter((f) => garbled.test(readFileSync(f, "utf8")))).toEqual([]);
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
