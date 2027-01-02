@@ -70,7 +70,7 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
   // the room on each side is then looked at again, never assumed.
   const CHAIR_STAND_BENCH = 34.5; // Kd's own sit-and-stand on a chair, the phone on the floor, side on (usual_v10)
   const REFERENCE_BENCH = 57.6; // Kd's Smith machine reference, from the front (hip_thrust_smith_1)
-  const KNEE_RAISE_SHOULDERS = 0.288; // a knee raise on bars (knee_raise_bars)
+  const CHAIR_STAND_SHOULDERS = 0.291; // the same chair stand (usual_v10); until 54q-i played its clip from where she hangs, a knee raise on bars, 0.288
   // 54m-i: a cable preacher curl seen close, its legs out of the picture, moves its shoulders less than the line and is held
   // apart by the bench line alone, by far: 21.1 as filmed (41.0 under every held replay, helpers/floorWorkReplays.ts).
   const CABLE_CURL = "preacher_curl_cable_1 1.1-7 s";
@@ -94,7 +94,7 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
     expect([CHAIR_STAND_BENCH < line, line < REFERENCE_BENCH]).toEqual([true, true]);
   });
 
-  it("\"shoulders stay\" (0.21): such a rep moves its shoulders 0.288 at the least, a counted hip thrust 0.164 at the most, but the cable preacher curl and one knee raise, held by the bench line alone", () => {
+  it("\"shoulders stay\" (0.21): such a rep moves its shoulders 0.291 at the least, a counted hip thrust 0.164 at the most, but the cable preacher curl and one knee raise, held by the bench line alone", () => {
     const line = lineOf("shoulders stay")?.atMost ?? Number.NaN;
     const curl = others.filter((x) => x.label === CABLE_CURL);
     expect(curl.map((x) => [x.shoulders?.toFixed(3), x.bench?.toFixed(1), x.verdict])).toEqual([[CABLE_CURL_SHOULDERS.toFixed(3), CABLE_CURL_BENCH.toFixed(1), "other"]]);
@@ -102,9 +102,9 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
     const raise = others.filter((x) => x.label === STILL_KNEE_RAISE);
     expect(raise.map((x) => x.verdict)).toEqual(["other", "other"]);
     expect(most(raise.map((x) => x.bench))).toBeCloseTo(STILL_KNEE_RAISE_BENCH, 1);
-    expect(least(others.filter((x) => x.label !== CABLE_CURL && x.label !== STILL_KNEE_RAISE).map((x) => x.shoulders))).toBeCloseTo(KNEE_RAISE_SHOULDERS, 3);
+    expect(least(others.filter((x) => x.label !== CABLE_CURL && x.label !== STILL_KNEE_RAISE).map((x) => x.shoulders))).toBeCloseTo(CHAIR_STAND_SHOULDERS, 3);
     expect(most(thrusts.map((x) => x.shoulders))).toBeCloseTo(BARBELL_SHOULDERS, 3);
-    expect([BARBELL_SHOULDERS < line, line < KNEE_RAISE_SHOULDERS]).toEqual([true, true]);
+    expect([BARBELL_SHOULDERS < line, line < CHAIR_STAND_SHOULDERS]).toEqual([true, true]);
   });
 });
 
