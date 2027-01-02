@@ -5,7 +5,7 @@
 // Every action the server writes is in exactly one of the two lists below: a sentence, or
 // "not something staff did" (a member's own press, or the app on its own). The census test
 // reads the source for every action written and fails on one that is in neither.
-import { LEAD_STATUS_WORDS, MEMBER_PAYMENT_METHOD_WORDS, cardName, dayOfMonthWords, formatMinor, type OrgWords } from "@app/shared";
+import { LEAD_STATUS_WORDS, MEMBER_PAYMENT_METHOD_WORDS, cardName, clockWords, dayOfMonthWords, formatMinor, hoursWords, type GymClockFormat, type OrgWords } from "@app/shared";
 
 /** What a sentence is given: the note's own details, and the name of who or what it is
  *  about, looked up at this gym (null when it no longer exists). */
@@ -18,6 +18,8 @@ export interface Said {
   /** Who paid, or who pays, where the note names a payer's record (18i), looked up at this gym as
    *  `about` is: null when that record no longer exists. */
   payer?: string | null;
+  /** The clock the business reads its times on. */
+  clock?: GymClockFormat;
 }
 
 const text = (s: Said, key: string): string | null => {
@@ -80,6 +82,26 @@ const thing = (s: Said, fallback: string): string => s.about ?? fallback;
 /** "Amit Rao's visit", or "the visit of a member no longer on your list". */
 const whose = (s: Said, noun: string): string => (s.about === null ? `the ${noun} of a ${s.words.person} no longer on your list` : `${s.about}'s ${noun}`);
 const lead = (s: Said): string => (s.about === null ? "a lead since deleted" : `the lead ${s.about}`);
+
+/** Whose staff hours a note is about: a worker, never somebody on the list. */
+const worker = (s: Said): string => s.about ?? "a person no longer on your staff";
+/** "24 Dec 2026, 9:00 AM to 5:30 PM", from the times a staff-hours note kept (32a-ii); null when they are not there. */
+const shiftOf = (s: Said, prefix: "was" | "now"): string | null => {
+  const day = text(s, `${prefix}Day`);
+  const from = text(s, `${prefix}From`);
+  if (dayWords(day) === null || from === null) return null;
+  const clock = s.clock ?? "12h";
+  const to = text(s, `${prefix}To`);
+  const toDay = text(s, `${prefix}ToDay`);
+  const end = to === null ? " with no clock-out" : ` to ${clockWords(to, clock)}${toDay === day ? "" : ` on ${dayWords(toDay) ?? "another day"}`}`;
+  return `${dayWords(day) ?? ""}, ${clockWords(from, clock)}${end}`;
+};
+/** " for 21 Dec 2026 to 27 Dec 2026". */
+const forDays = (s: Said): string => {
+  const from = dayWords(text(s, "from"));
+  const to = dayWords(text(s, "to"));
+  return from === null || to === null ? "" : from === to ? ` for ${from}` : ` for ${from} to ${to}`;
+};
 
 /** A name change and a price change, as gym software says them. */
 function renamedOrRepriced(s: Said, noun: string): string {
@@ -163,6 +185,26 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
     const day = WEEKDAY_NAMES[(count(s, "weekStart") ?? 0) - 1];
     return day === undefined ? "Changed the day the week starts for staff hours" : `Changed the day the week starts for staff hours to ${day}`;
   },
+  "org.staff_hours_approved": (s) => {
+    const n = count(s, "people");
+    const minutes = count(s, "minutes");
+    const whom = n === null || s.about !== null ? `${worker(s)}'s hours` : n === 1 ? "1 person's hours" : `${String(n)} people's hours`;
+    return `Approved ${whom}${forDays(s)}${minutes === null ? "" : `: ${hoursWords(minutes)}`}`;
+  },
+  "org.staff_hours_added": (s) => {
+    const now = shiftOf(s, "now");
+    return `Added hours for ${worker(s)}${now === null ? "" : `: ${now}`}`;
+  },
+  "org.staff_hours_changed": (s) => {
+    const was = shiftOf(s, "was");
+    const now = shiftOf(s, "now");
+    return was === null || now === null ? `Changed hours for ${worker(s)}` : `Changed hours for ${worker(s)} from ${was}, to ${now}`;
+  },
+  "org.staff_hours_removed": (s) => {
+    const was = shiftOf(s, "was");
+    return `Removed hours for ${worker(s)}${was === null ? "" : `: ${was}`}`;
+  },
+  "org.staff_hours_exported": (s) => `Exported staff hours${forDays(s)}`,
   // An owner pressed the button in an owner alert's email (owner alerts, 2026-12-05).
   "org.owner_alert_signed_out": (s) => `Signed ${s.about ?? "a person no longer on your staff"} out of KWAZO everywhere from a security email`,
   "org.co_owner_requested": (s) => `Asked ${person(s)} to be a co-owner`,

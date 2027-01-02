@@ -465,6 +465,10 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // gym_staff_hours (32a-i) — the hours a member of staff worked, on gym_attendance's footing: the business's own
   // record, which an employer has to keep (spec Part 3 §19).
   "gym_staff_hours",
+  // gym_staff_hours_approvals and gym_staff_hours_changes (32a-ii) — who approved those hours, and who added, changed or
+  // removed some of them and why: part of the same record.
+  "gym_staff_hours_approvals",
+  "gym_staff_hours_changes",
   "gym_cheers",
   "gym_nudges",
   "gym_closures",

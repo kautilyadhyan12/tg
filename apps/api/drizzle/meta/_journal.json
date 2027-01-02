@@ -2171,6 +2171,13 @@
       "when": 1791072000310,
       "tag": "0310_staff_hours",
       "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1791072000311,
+      "tag": "0311_staff_hours_approval",
+      "breakpoints": true
     }
   ]
 }

@@ -173,7 +173,7 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     await sql`DELETE FROM gym_staff_hours WHERE gym_id IN (${gym.id}, ${other.id})`;
   });
 
-  it("nobody but the owner reads or changes another person's hours, on any route", async () => {
+  it("nobody the owner has not ticked reads or changes another person's hours, on any route", async () => {
     await shift(gym, arjun, "2026-12-22T03:32:00Z", "2026-12-22T11:32:00Z");
     at("2026-12-23T03:32:00Z");
     const open = openId(clockOf(await clockIn(gym, arjun)));
@@ -267,7 +267,8 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
       expect(errorOf(res)).toBe("entry_not_found");
     }
     // The write carries the business itself, whatever was read before it.
-    expect(await hoursRepo.clockOut(sql, { gymId: second.id, userId: both.userId, entryId: open, at: now, addedLater: false })).toBe(false);
+    const reached = await sql.begin((tx) => hoursRepo.clockOut(tx, { gymId: second.id, userId: both.userId, entryId: open, at: now, addedLater: false }));
+    expect(reached).toBe(false);
     expect(await rowsOf(first)).toEqual(before);
 
     // Switched on there too: an entry open at each, and each owner reads their own business's alone.
@@ -300,9 +301,13 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     expect(page.people[0]).toMatchObject({ name: "Arjun Das", role: "trainer", onStaff: true, open: null, minutes: [0, 0, 507, 0, 0, 0, 0] });
     const own = await mine(gym, arjun, "2026-12-21", "2026-12-27");
     expect(own.days).toMatchObject([{ day: "2026-12-23", minutes: 507, entries: [{ minutes: 507, addedLater: false }] }]);
-    // The owner opening them reads the same.
+    // The owner opening them reads the same, and what of it waits to be approved (32a-ii).
     const opened = await inject("GET", `${base(gym)}/people/${arjun.userId}?from=2026-12-21&to=2026-12-27`, gym.owner.cookies);
-    expect(staffHoursPersonResponseSchema.parse(JSON.parse(opened.body))).toEqual(own);
+    const theirs = staffHoursPersonResponseSchema.parse(JSON.parse(opened.body));
+    expect(theirs.toApprove).toMatchObject({ entries: 1, minutes: 507 });
+    expect([theirs.own, own.own]).toEqual([false, true]);
+    expect({ ...theirs, toApprove: null, own: true }).toEqual(own);
+    expect(own.toApprove).toBeNull();
   }, T);
 
   it("a press sent twice, or two at the same instant, is one entry", async () => {

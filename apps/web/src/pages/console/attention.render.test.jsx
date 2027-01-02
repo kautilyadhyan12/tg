@@ -151,6 +151,29 @@ describe('the counts and the bell', () => {
     expect(screen.queryByRole('dialog', { name: 'Needs attention' })).toBeNull();
   });
 
+  // Kd, 2027-01-02: "people may not see it, may be a small pop from the bell then colapses".
+  it('something new slides out of the bell: one thing opens its place, several open the list, and the bell opened takes it back', async () => {
+    window.sessionStorage.clear();
+    attentionService.get.mockResolvedValue({ ...NONE, staffHours: { count: 3, toApprove: 3, noFinish: 0, from: '2026-12-21', to: '2026-12-27' } });
+    await open(`${BASE}/members`);
+    const bar = within(screen.getByTestId('console-bar'));
+    const note = await bar.findByTestId('bell-note', {}, { timeout: 3000 });
+    expect(note.textContent).toContain("3 people's hours to approve");
+    fireEvent.click(within(note).getByRole('link', { name: 'View' }));
+    expect(screen.getByTestId('where').textContent).toBe(`${BASE}/hours?when=dates&from=2026-12-21&to=2026-12-27`);
+    expect(screen.queryByTestId('bell-note')).toBeNull();
+    cleanup();
+
+    window.sessionStorage.clear();
+    attentionService.get.mockResolvedValue(BUSY);
+    await open(`${BASE}/members`);
+    const many = await within(screen.getByTestId('console-bar')).findByTestId('bell-note', {}, { timeout: 3000 });
+    expect(many.textContent).toMatch(/^\d items need attention3 failed card payments, and \d moreView$/);
+    fireEvent.click(within(many).getByRole('button', { name: 'View' }));
+    expect(screen.getByRole('dialog', { name: 'Needs attention' })).toBeTruthy();
+    expect(screen.queryByText(/items need attention/)).toBeNull();
+  });
+
   it('with nothing waiting the bell has no count and says so in green', async () => {
     attentionService.get.mockResolvedValue({ ...BUSY, failedPayments: { count: 0, totals: [] }, paymentDue: null, newLeads: { count: 0 }, atRisk: { count: 0 }, reported: { posts: 0, comments: 0, pictures: 0 } });
     await open(`${BASE}/members`);

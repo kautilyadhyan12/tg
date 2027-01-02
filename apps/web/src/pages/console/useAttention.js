@@ -81,7 +81,7 @@ export function useAttentionRead(gymId, active) {
   useLiveNews(
     gymId,
     (message) => {
-      if (message.what === 'memberships' || message.what === 'people') reload();
+      if (message.what === 'memberships' || message.what === 'people' || (message.what === 'staffHours' && message.change === 'checked')) reload();
       // A check-in moves somebody off At risk; a busy desk is held to one read every 30 s.
       else if (message.what === 'visits') ifOld();
     },

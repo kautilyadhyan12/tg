@@ -68,3 +68,7 @@ bca880529367457339cd708059cd7943763d8953:apps/api/test/nutrition.labels.routes.t
 6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:216
 6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:217
 6fe92382630bb56a81af540d811439a95a5a3d35:apps/mobile/scripts/iphoneVideos.pixels.json:sumologic-access-token:218
+
+# 32a-ii (2027-01-02): the generic-api-key rule on a made-up request id in a test (`const key = "<uuid>"`), not a key to
+# anything. The line holds a plain 00000000-… id since the next commit.
+bb755d1d9e2855e2303f60c9d0c8a80d2c648b94:packages/shared/test/staffHours.test.ts:generic-api-key:115
