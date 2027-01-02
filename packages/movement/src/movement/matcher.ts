@@ -588,7 +588,7 @@ function readOnSide(read: MovementRead, side: Side): MovementRead {
 
 /** One side of a movement driven by each side: its drive, every condition and every rule read on that side alone. */
 export function movementOnSide(movement: Movement, side: Side): Movement {
-  const drive = { measure: sideOf(movement.drive.measure, side), toward: movement.drive.toward, ...(movement.drive.read === undefined ? {} : { read: movement.drive.read }) };
+  const drive = { measure: sideOf(movement.drive.measure, side), toward: movement.drive.toward, ...(movement.drive.read === undefined ? {} : { read: movement.drive.read }), ...(movement.drive.begins === undefined ? {} : { begins: movement.drive.begins }) };
   return {
     ...movement,
     drive,
@@ -1353,7 +1353,10 @@ export class MovementMatcher {
     const out = standing !== null && drive !== null && standing.drive - drive >= L.startShare * this.depth;
     this.outIn3D = this.movement.drive.begins === "either" && out && onPicture === null ? (this.outIn3D ?? t) : null;
     const begun = out && (onPicture !== null || (this.outIn3D !== null && t - this.outIn3D > this.breakNow()));
-    if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(t)) {
+    // Seen going out in 3D alone, it may begin if they stood ready when it was first read past the line, not once a break later, when it is
+    // believed (54o-ii; the face pull's alone, the one movement read arm by arm whose reps may begin so): with pictures dropped unevenly a
+    // side-on face pull was out of its start position too long by then, 17 draws of 60, and lost. The rep's own `start` stays the later moment.
+    if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(onPicture === null ? (this.outIn3D ?? t) : t)) {
       this.outIn3D = null;
       const origin = this.originOf(standing);
       const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, backSince: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };

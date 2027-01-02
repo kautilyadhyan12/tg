@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "name": "face-pull",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side on, your head and arms in the picture. Not behind you: there your back hides your arms.",
+  "startPosition": "left as the rep begins",
+  "still": {
+    "at": 6,
+    "from": "With the arms held out the elbow nearer the phone moves 0.2 to 2.3 degrees in its stillest 0.2 s, at each rest of the side-on man's as filmed; 6 leaves a live phone's shake room (54o-ii)."
+  },
+  "drive": {
+    "measure": "both elbows",
+    "toward": "lower",
+    "read": "either",
+    "begins": "either",
+    "sides": "each",
+    "hiddenArm": "may be misread"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 130,
+      "from": "The arms held out all but straight: the elbow at least 130 degrees (not fitted); Kd's pullers' read 156 or more there in 95 pictures of 100."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 70,
+      "from": "Held out at shoulder height: the upper arm at least 70 degrees from hanging (not fitted): the pullers' read 85 or more, a seated row's 71 at the most."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 115,
+      "from": "Held out in front, never overhead: at most 115 degrees from hanging (not fitted): the pullers' read 101 at the most, a bar held overhead 118 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 80,
+      "from": "The hands as high as the elbows or higher: the forearm at least 80 degrees from hanging (not fitted); the pullers' read 98 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 125,
+      "from": "Reaching out to the pulley, never up: at most 125 degrees from hanging (not fitted): the pullers' read 120 at the most, a bar held overhead 137 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 25,
+      "from": "Standing or sat upright, as the research file asks (not fitted): at most 25 degrees from upright; the pullers' read 10 at the most."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 65,
+      "seen": "always",
+      "standard": {
+        "at": 65,
+        "room": "none",
+        "source": "Not fitted, one man being filmed from the side: two thirds of the way he closes the elbow, 98 degrees at the least, from straight out to the rope at his face."
+      },
+      "short": "Pull the rope to your face to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 65 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 98.37."
+    },
+    {
+      "name": "elbows stay high",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 62,
+      "seen": "when-seen",
+      "standard": {
+        "at": 62,
+        "room": "none",
+        "source": "Not fitted: between the most a machine chest press's upper arm leans with the hands at the chest, 61 degrees from hanging, seen from 8 to 28 degrees further round (65 at 8 alone, left written), and the least the side-on man's does at his face over 100 readings, 64 (70 as filmed). A seated row's, pulled high on a rope, is 52. At 58 two presses counted 1 to 3 (round one, H2)."
+      },
+      "from": "Set by movement-check from its standard, 62 (its source beside it), used as it is. The people's furthest rep reads 69.72."
+    },
+    {
+      "name": "hands come up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 107,
+      "seen": "when-seen",
+      "standard": {
+        "at": 107,
+        "room": "none",
+        "source": "Not fitted: between a machine press's hands at the chest seen from in front, 102 degrees from hanging, and the least the side-on man's forearm leans at his face over 100 readings, 114 (the phone's, his arms drawn 14 degrees lower; 123 as filmed)."
+      },
+      "from": "Set by movement-check from its standard, 107 (its source beside it), used as it is. The people's furthest rep reads 123.37."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 25,
+      "seen": "when-seen",
+      "standard": {
+        "at": 25,
+        "room": "none",
+        "source": "Not fitted: standing ready's own line for the back. The side-on man's moves 3 degrees; leant back past it the pull is a row."
+      },
+      "from": "Set by movement-check from its standard, 25 (its source beside it), used as it is. The people's furthest rep reads 3.08."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.87."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.17,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.16 of their set's own best (18 reps of 1 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": null,
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
+}

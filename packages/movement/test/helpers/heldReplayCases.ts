@@ -228,6 +228,21 @@ export const HELD_CASES: readonly HeldCase[] = [
   { name: "lying-leg-curl", videos: 3, untried: ["nearer: leg_curl_lying_1 0.2-10.3 s", "nearer: leg_curl_lying_2 0.3-7.8 s", "nearer: leg_curl_lying_3 0-6.95 s"] },
   { name: "standing-leg-curl", videos: 2, untried: ["nearer: leg_curl_standing_1", "nearer: leg_curl_standing_2 0-9.4 s"], told: ["slower: usual_v12"] },
   { name: "leg-press", videos: 3, untried: ["nearer: leg_press_2 5.5-15.4 s"] },
+  // The pulls from above (ROADMAP 54o-ii): Kd's two lat pulldown folders on one movement, his straight-arm pulldown's and his cable face
+  // pull's, whose video from straight behind is an open case and the one from behind and to one side a known one, each written on its video.
+  // Seven of them fill the picture already and cannot be drawn nearer (measured 2027-01-02).
+  {
+    name: "lat-pulldown",
+    videos: 6,
+    untried: ["nearer: lat_pulldown_1 0-11.9 s", "nearer: lat_pulldown_2", "nearer: lat_pulldown_3 0.5-5.7 s", "nearer: reverse_pulldown_1 0-11.5 s", "nearer: reverse_pulldown_2 0-4.45 s"],
+  },
+  { name: "straight-arm-pulldown", videos: 3, untried: ["nearer: straight_arm_pulldown_4"] },
+  {
+    name: "face-pull",
+    videos: 2,
+    untried: ["nearer: face_pull_1 0.5-10.6 s"],
+    told: ["8 a second: clean_and_jerk_barbell_5 0-13.85 s"],
+  },
   // The dip (ROADMAP 54q-ii): Kd's parallel-bar, band-assisted and weighted dip folders.
   { name: "dip", videos: 4, untried: [] },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture

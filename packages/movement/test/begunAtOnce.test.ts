@@ -45,7 +45,9 @@ describe("the worst thing: nobody whose reps count is asked to hold still", () =
       const frames = framesOf(v);
       return frames.some((f) => f.early) ? [`${v.video.label}: ${String(frames[frames.length - 1]?.count ?? 0)} of ${String(v.entry.reps)}`] : [];
     });
-    expect(told).toEqual([]);
+    // The face puller filmed from straight behind (54o-ii), whose reps the camera cannot count from there: he is asked, rightly, and the coach
+    // sends the phone to the side.
+    expect(told).toEqual(["face_pull_3 0-8.3 s: 0 of 2"]);
   }, 180_000);
 });
 
@@ -67,8 +69,8 @@ describe("begun at once: said as their second rep begins", () => {
     }
     // They moved as they set up (a dumbbell brought to its place, a weight shifted from foot to foot), so their first counted rep was
     // already their second. The machine presser (54n-iii) rests as his video begins, his far arm hidden and his near elbow's reading, in 3D
-    // alone, falling from 144 degrees to 81 and rising again: a rep to it.
-    expect(early).toEqual(["curl_incline_dumbbell_5", "chest_press_machine_2", "strict_press_barbell_4_side 1.5-7.83 s", "shoulder_press_dumbbell_3 1.65-7.96 s", "calf_raise_smith_2 0-11.5 s", "fresh_calf_raise_2 0-10.8 s"]);
+    // alone, falling from 144 degrees to 81 and rising again: a rep to it. The side-on face puller (54o-ii) lets a pull out as his video begins.
+    expect(early).toEqual(["curl_incline_dumbbell_5", "chest_press_machine_2", "strict_press_barbell_4_side 1.5-7.83 s", "shoulder_press_dumbbell_3 1.65-7.96 s", "face_pull_1 0.5-10.6 s", "calf_raise_smith_2 0-11.5 s", "fresh_calf_raise_2 0-10.8 s"]);
     // His second rep ends outside the start position as the camera sees it: told at his third. A man in his split stance, never seen to stand.
     expect(late).toEqual(["push_press_barbell_2 1.63-9.3 s: 2.5 s after it", "fresh_split_squat_smith_2: never"]);
   }, 180_000);

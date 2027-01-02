@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 34,
+  "version": 35,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -271,6 +271,20 @@
     { "id": "how_weighted_parallel_bar_dip", "when": "rule", "wordings": ["Let the weight hang still, arms straight. Lower slowly until your upper arms are level, then press back up."] },
     { "id": "how_l_sit", "when": "rule", "wordings": ["Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level."] },
     { "id": "how_parallel_bar_support_hold", "when": "rule", "wordings": ["Hands on the bars, arms straight, shoulders pushed down. Hold your body still with your feet off the floor."] },
-    { "id": "legs_still", "when": "rule", "wordings": ["Keep your legs still.", "Don't swing your legs."] }
+    { "id": "legs_still", "when": "rule", "wordings": ["Keep your legs still.", "Don't swing your legs."] },
+    { "id": "name_lat_pulldown", "when": "name", "wordings": ["Lat pulldown."] },
+    { "id": "name_reverse_grip_lat_pulldown", "when": "name", "wordings": ["Reverse-grip lat pulldown."] },
+    { "id": "name_straight_arm_lat_pulldown", "when": "name", "wordings": ["Straight-arm lat pulldown."] },
+    { "id": "name_cable_face_pull", "when": "name", "wordings": ["Cable face pull."] },
+    { "id": "how_lat_pulldown", "when": "rule", "wordings": ["Thighs under the pad, hands wider than your shoulders. Pull the bar to your upper chest, then let it rise slowly."] },
+    { "id": "how_reverse_grip_lat_pulldown", "when": "rule", "wordings": ["Palms facing you, hands shoulder-width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly."] },
+    { "id": "how_straight_arm_lat_pulldown", "when": "rule", "wordings": ["Lean forward a little, arms almost straight. Sweep the bar down to your thighs, then let it rise slowly."] },
+    { "id": "how_cable_face_pull", "when": "rule", "wordings": ["Hold the rope with your arms straight out. Pull it to your face, elbows high and wide, then return slowly."] },
+    { "id": "pull_bar_down", "when": "rule", "wordings": ["Pull the bar down to your upper chest to count.", "Pull the bar lower to count."] },
+    { "id": "bar_to_thighs", "when": "rule", "wordings": ["Bring the bar down to your thighs to count.", "Push the bar all the way down to count."] },
+    { "id": "rope_to_face", "when": "rule", "wordings": ["Pull the rope to your face to count.", "Pull the rope closer to your face to count."] },
+    { "id": "arms_almost_straight", "when": "rule", "wordings": ["Keep your arms almost straight.", "Move from your shoulders, not your elbows."] },
+    { "id": "elbows_high", "when": "rule", "wordings": ["Keep your elbows high.", "Lift your elbows to shoulder height."] },
+    { "id": "back_still", "when": "rule", "wordings": ["Keep your back still as you pull.", "Don't lean back to pull the bar down."] }
   ]
 }

@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "id": "reverse_grip_lat_pulldown",
+  "version": 1,
+  "movement": "lat-pulldown",
+  "research": "Kd's research file, \"Reverse-Grip Lat Pulldown\" (his folder, Multi-Gym/reverse grip Lat Pulldown), its fifteen common mistakes; its clip is made from reverse grip Lat Pulldown1.mp4, filmed from in front and to one side (54o-ii).",
+  "cue": {
+    "words": "Palms facing you, hands shoulder-width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly.",
+    "source": "Research file, \"Reverse-Grip Lat Pulldown\", procedure: hold the bar with your palms facing you, about shoulder-width apart; drive your elbows down, close to your body; pull the bar to your upper chest or collarbone; let the bar rise slowly, taking 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "grip_too_narrow",
+      "name": "Gripping the bar too narrow",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Grip too narrow: This shortens the stretch and puts more load on the biceps and wrists. Stay at about shoulder-width.\"",
+      "camera": "not checked",
+      "why": "From in front and to one side the bar points partly at the phone, so how far apart the hands are is read in few pictures, and no video in Kd's folders shows a grip set too narrow to set a line from."
+    },
+    {
+      "id": "grip_too_wide",
+      "name": "Gripping too wide on the bar",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Grip too wide: An underhand grip wider than the shoulders strains the wrists and elbows.\"",
+      "camera": "not checked",
+      "why": "As a narrow one; and the camera does not see which way the palms face, so a wide overhand grip, a proper lat pulldown, would be told the same."
+    },
+    {
+      "id": "pulls_with_arms_only",
+      "name": "Pulling with the arms only",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Pulling with the arms only: The biceps take over and the lats lose out. Start every rep by pulling your shoulder blades down.\"",
+      "camera": "cannot see",
+      "why": "Which muscle does the work is not something the body's points show: a pull led by the back and one led by the arms bend the arm alike."
+    },
+    {
+      "id": "elbows_flare",
+      "name": "Flaring the elbows out to the sides",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Flaring the elbows out to the sides: This shifts the load back to the shoulders and loses the benefit of the grip. Keep your elbows close to your body.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows a reverse-grip pulldown with the elbows flared to set a line from, and from the side a flared elbow points at the phone, where its angle cannot be read."
+    },
+    {
+      "id": "leans_back_swinging",
+      "name": "Leaning back and swinging",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Leaning back too far and swinging: This turns it into a row. Keep the lean small and fixed.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atMost": 40,
+      "refused": {
+        "rule": "trunk still",
+        "words": "Keep your back still as you pull."
+      },
+      "coach": {
+        "words": "Keep your back still as you pull."
+      },
+      "from": "Not fitted: the lat pulldown's own \"trunk still\", 40, twice what the one man filmed side on moves his back in proper pulls, 20 (the research files allow a lean of 10 to 20). One man sets no nearer line. A lean short of it still counts and nothing is said; only a pull that has become a row is called (54o-ii)."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Shrugging the shoulders toward the ears: This moves the work to the upper traps. Keep your shoulders down.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "bar_too_low",
+      "name": "Pulling the bar too low",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Pulling the bar below the chin or to the stomach: This reduces tension in the lats. Stop at the upper chest.\"",
+      "camera": "not checked",
+      "why": "The research file itself asks for the bar at the upper chest and calls below the chin too low, and the clip members are shown brings it to the chest: no line parts the two."
+    },
+    {
+      "id": "arms_not_extended",
+      "name": "Not letting the arms extend fully at the top",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Not letting the arms extend fully: You lose the stretch and part of the range. Straighten them under control.\"",
+      "camera": "not checked",
+      "why": "Nothing is said during the set: how far the arms come back up is scored for each rep against the set's own first ones, and the report says it (\"Arms not straightened\")."
+    },
+    {
+      "id": "elbows_locked",
+      "name": "Locking the elbows",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Locking the elbows hard at the top: This puts stress on the elbow joint, and the biceps tendon is especially exposed with this grip.\"",
+      "camera": "cannot see",
+      "why": "A hard lock reads as a straight arm does: the camera reads the angle, not the force on the joint."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Bending the wrists",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Bending the wrists backward: This strains the wrists. Keep your knuckles in line with your forearms.\"",
+      "camera": "cannot see",
+      "why": "The hand points are not read for form: the fingers close round the bar, and the model guesses them."
+    },
+    {
+      "id": "weight_yanks",
+      "name": "Letting the weight yank your shoulders up",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Letting the weight yank your shoulders up: Control the return so the stack doesn't pull the shoulder joint.\"",
+      "camera": "not checked",
+      "why": "How fast the bar goes back up is not timed for form: no video in Kd's folders shows the stack let go to set a line from."
+    },
+    {
+      "id": "bar_bounced",
+      "name": "Bouncing or jerking the bar",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Bouncing at the bottom or jerking the bar: This uses momentum instead of muscle control.\"",
+      "camera": "not checked",
+      "why": "How fast the bar comes down is not timed for form: no video in Kd's folders shows a jerked pulldown to set a line from."
+    },
+    {
+      "id": "thigh_pad_loose",
+      "name": "Leaving the thigh pad too loose",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Thigh pad too loose: Your hips lift off the seat when you pull.\"",
+      "camera": "cannot see",
+      "why": "The pad is not a body point, and it hides the thighs and often the hips from the phone."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Loading too heavy: Form breaks down and the body swings. Choose a weight you can control.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the torso swinging) is judged as its own."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Reverse-Grip Lat Pulldown\": \"Holding your breath: Exhale on the pull and inhale on the return.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see or hear breathing."
+    }
+  ]
+}

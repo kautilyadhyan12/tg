@@ -91,14 +91,15 @@ const held = (f: MovementFrame, ms: number): MovementFrame[] => Array.from({ len
 const stopped = (frames: readonly MovementFrame[]): MovementFrame[] => joined(frames, held(frames[frames.length - 1] ?? { t: 0, aspect: 1, down: null, people: [] }, 1_000));
 
 describe("the worst thing: nobody whose reps count is told to hold still", () => {
-  it("every kept proper set, of every movement, standing still first: never, on the screen or aloud, but one", () => {
+  it("every kept proper set, of every movement, standing still first: never, on the screen or aloud, but two", () => {
     expect(PROPER.length).toBeGreaterThan(170);
     const told = PROPER.flatMap(([label, e, v]) => {
       const views = play(e, withLeadIn(v.video).frames);
       return asked(views).length > 0 || views.some(({ w }) => shows(w)) ? [`${label}: ${String(last(views))}`] : [];
     });
-    // A man in his start position for a whole second before he is still enough to be read (54a's own wait, as before this job).
-    expect(told).toEqual(["curl_incline_dumbbell_6: 1"]);
+    // A man in his start position for a whole second before he is still enough to be read (54a's own wait, as before this job); and the face
+    // puller filmed from straight behind (54o-ii), whose reps the camera cannot count from there.
+    expect(told).toEqual(["curl_incline_dumbbell_6: 1", "face_pull_3 0-8.3 s: 0"]);
   }, 180_000);
 
   // Round one, H1: most people pause for a moment after their first rep, and the camera finds them there by itself.
