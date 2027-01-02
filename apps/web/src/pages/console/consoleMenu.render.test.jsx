@@ -66,6 +66,8 @@ function openableToday(privileges) {
     ...(has('leaderboard.manage') ? [`${BASE}/leaderboard`, `${BASE}/challenges`] : []),
     // Reports (21a-i): its own page, for whoever may read the gym's figures.
     ...(has('reports.read') ? [`${BASE}/reports`] : []),
+    // Hours and pay (32a-i): everybody's hours, for whoever manages the staff.
+    ...(has('staff.manage') ? [`${BASE}/hours`] : []),
     // Settings also holds Booking rules since 17c-ii-a, on `schedule.manage`.
     ...(has('org.manage') || has('schedule.manage') ? [`${BASE}/settings`] : []),
   ].sort();
@@ -246,7 +248,7 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
       ['People', ['Members & staff', 'Leads', 'Your website', 'At risk']],
       ['Money', ['Payments overview', 'Sell', 'Memberships', 'Failed payments']],
       ['Community', ['Updates', 'Events', 'Fitness plans', 'Challenges', 'Leaderboard']],
-      ['Manage', ['Reports']],
+      ['Manage', ['Reports', 'Hours and pay']],
     ]);
     expect(moreGroups()).toEqual(['Today', 'People', 'Money', 'Community', 'Manage']);
   });

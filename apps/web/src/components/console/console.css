@@ -5267,6 +5267,66 @@ li.c-later { display: none; }
   .c-card-print img { display: block; width: 100%; height: 100vh; object-fit: contain; }
 }
 
+/* Staff hours (32a-i). The clock: one line under the bar across the top (under the gym's name on a phone), its words
+   first and its buttons at the end; on a narrow phone the buttons go under the words. */
+.c-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--t1); }
+.c-clock-ic { flex: none; color: var(--t2); }
+.c-clock-words { flex: 1 1 190px; min-width: 0; overflow-wrap: anywhere; }
+.c-clock-bad { flex: 1 1 100%; order: 9; color: var(--bad); }
+.c-clock-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.c-clock-warn { background: var(--warn-bg); }
+.c-clock-warn .c-clock-ic { color: var(--warn); }
+@media (min-width: 768px) {
+  .c-clock { padding: 8px 32px; }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .c-clock .c-btn { height: auto; min-height: 44px; }
+}
+/* On a phone the two buttons share a line of their own, under the words. */
+@media (max-width: 767px) {
+  .c-clock-btns { flex: 1 1 100%; }
+  .c-clock-btns .c-btn { flex: 1 1 0; white-space: nowrap; }
+}
+/* Hours and pay: the period, then each person's row, with a column a day for a week on a wide screen. */
+.c-hours-picks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.c-hours-pick { flex: 1 1 200px; max-width: 280px; }
+.c-hours-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.c-hours-card { display: flex; flex-direction: column; min-width: 0; }
+.c-hours-card > .c-hours-head { padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.c-hours-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 12px 20px; box-sizing: border-box; text-align: left; color: var(--t1); background: none; border: 0; }
+.c-hours-list li + li { border-top: 1px solid var(--line); }
+button.c-hours-row:hover { background: var(--raise); }
+.c-hours-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.c-hours-who .c-tag { margin-top: 4px; height: auto; min-height: 24px; padding: 4px 10px; line-height: 16px; white-space: normal; }
+.c-hours-name { max-width: 100%; overflow-wrap: anywhere; }
+.c-hours-cell, .c-hours-heads { display: none; }
+.c-hours-total { text-align: right; }
+.c-hours-chev { width: 18px; }
+.c-hours-all { padding: 14px 20px; border-top: 1px solid var(--line); }
+@media (max-width: 767px) {
+  .c-hours-later { display: none; }
+}
+/* Never taller than the window: the rows scroll inside the box, under their headings. */
+@media (min-width: 768px) {
+  .c-hours-list { max-height: max(360px, calc(100vh - 320px)); overflow-y: auto; overscroll-behavior: contain; }
+  .c-hours-all { display: none; }
+}
+@media (min-width: 1280px) {
+  .c-hours-row-week { grid-template-columns: minmax(184px, 2.2fr) repeat(7, minmax(0, 1fr)) minmax(92px, auto) 18px; gap: 8px; }
+  .c-hours-row-week .c-hours-cell { display: block; text-align: right; }
+  .c-hours-row.c-hours-heads { display: grid; min-height: 44px; position: sticky; top: 0; z-index: 1; background: var(--card); color: var(--t2); border-bottom: 1px solid var(--line); }
+}
+.c-hours-weekhead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 0; padding-bottom: 8px; font-size: 15px; line-height: 22px; font-weight: 650; letter-spacing: normal; color: var(--link); border-bottom: 1px solid var(--line); }
+.c-hours-day { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; }
+.c-hours-day + .c-hours-day { border-top: 1px solid var(--line); }
+.c-hours-entries { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.c-hours-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.c-hours-sum { text-align: right; }
+@media (max-width: 479px) {
+  .c-hours-day { grid-template-columns: minmax(0, 1fr) auto; }
+  .c-hours-entries { grid-column: 1 / -1; grid-row: 2; }
+}
+
 /* Windows high contrast draws its own colours and drops every fill and shadow, so the one chosen has the system's own edge. */
 @media (forced-colors: active) {
   .c-chip-on,

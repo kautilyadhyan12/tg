@@ -58,6 +58,7 @@ import {
   pickDay,
   hoursRepeat,
   hoursRequest,
+  MOST_HOURS_A_DAY,
   noTimesNote,
   peopleHeading,
   personRow,
@@ -141,7 +142,12 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
             <p className="c-s14 c-t2 m-0 w-full">
               {draft.offers ? `These hours make ${sessionsAWeek(draft)}.` : 'No new sessions can be booked.'} Sessions already booked stay as they are.
             </p>
-          ) : null}
+          ) : (
+            // Beside the button it holds back: the foot stays in sight while the week scrolls.
+            <p className="c-s14 c-w5 m-0 w-full" role="status" style={{ color: 'var(--warn)' }}>
+              {problem}
+            </p>
+          )}
         </>
       }
     >
@@ -206,7 +212,9 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                   >
                     <Plus aria-hidden="true" className="w-4 h-4" /> {ranges.length === 0 ? 'Add hours' : 'Add more hours'}
                   </button>
-                ) : null}
+                ) : (
+                  <span className="c-s14 c-t2">{MOST_HOURS_A_DAY}.</span>
+                )}
               </div>
               {ranges.length === 0 ? <span className="c-s14 c-t2">Not training this day</span> : null}
               {ranges.map((range, index) => (
@@ -214,7 +222,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                   <div className="c-field">
                     <span className="c-label">From</span>
                     <TimePick
-                      label={`${day.label} from`}
+                      label={index === 0 ? `${day.label} from` : `${day.label} from, set ${String(index + 1)}`}
                       kind="opens"
                       value={range.from}
                       clockFormat={clockFormat}
@@ -225,7 +233,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                   <div className="c-field">
                     <span className="c-label">To</span>
                     <TimePick
-                      label={`${day.label} to`}
+                      label={index === 0 ? `${day.label} to` : `${day.label} to, set ${String(index + 1)}`}
                       kind="closes"
                       value={range.to}
                       clockFormat={clockFormat}
@@ -249,11 +257,6 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
         })}
       </div>
 
-      {problem === null ? null : (
-        <p className="c-s14 c-w5 m-0" style={{ color: 'var(--warn)' }}>
-          {problem}
-        </p>
-      )}
     </div>
     </SidePanel>
   );

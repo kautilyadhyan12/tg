@@ -274,7 +274,9 @@ describe("a trainer's hours and the times they make", () => {
     ["the same hours on two weekdays", [range(1, 600, 660), range(2, 600, 660)], null],
     ["an end before its start", [range(1, 600, 540)], "range"],
     ["an empty range", [range(1, 600, 600)], "range"],
-    ["four on one day", [range(3, 0, 60), range(3, 120, 180), range(3, 240, 300), range(3, 360, 420)], "too_many"],
+    ["ten on one day", Array.from({ length: 10 }, (_, n) => range(3, n * 120, n * 120 + 60)), null],
+    ["ten on every day", Array.from({ length: 70 }, (_, n) => range((n % 7) + 1, Math.floor(n / 7) * 120, Math.floor(n / 7) * 120 + 60)), null],
+    ["eleven on one day", Array.from({ length: 11 }, (_, n) => range(3, n * 120, n * 120 + 60)), "too_many"],
     ["two that overlap", [range(4, 600, 720), range(4, 660, 780)], "overlap"],
     ["one inside another", [range(4, 600, 900), range(4, 660, 720)], "overlap"],
   ])("hours: %s", (_name, hours, problem) => {

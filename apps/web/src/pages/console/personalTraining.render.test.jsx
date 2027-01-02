@@ -812,6 +812,55 @@ describe('hours', () => {
     }
   });
 
+  it("a day takes a fourth set of hours and saves it (Kd's click-through)", async () => {
+    api.savePtTrainer.mockResolvedValue({ data: trainers({ trainers: [ana, owner, sam] }) });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const form = within(screen.getByTestId('pt-hours-panel'));
+    const add = () => fireEvent.click(form.getByRole('button', { name: 'Add hours on Monday' }));
+    const sets = [['06:00', '08:00'], ['10:00', '12:00'], ['14:00', '16:00'], ['18:00', '20:00']];
+    for (const [n, [from, to]] of sets.entries()) {
+      add();
+      const set = n === 0 ? '' : `, set ${String(n + 1)}`;
+      pickTime(`Monday from${set}`, { hour: from.slice(0, 2), minute: from.slice(3) });
+      pickTime(`Monday to${set}`, { hour: to.slice(0, 2), minute: to.slice(3) });
+    }
+    expect(form.queryByText(/is the most for one day/)).toBeNull();
+    fireEvent.click(form.getByRole('button', { name: 'Save hours' }));
+    await waitFor(() => expect(api.savePtTrainer).toHaveBeenCalledTimes(1));
+    expect(api.savePtTrainer.mock.calls[0][2].hours.filter((h) => h.weekday === 1)).toEqual([
+      { weekday: 1, fromMinute: 360, toMinute: 480 },
+      { weekday: 1, fromMinute: 600, toMinute: 720 },
+      { weekday: 1, fromMinute: 840, toMinute: 960 },
+      { weekday: 1, fromMinute: 1080, toMinute: 1200 },
+    ]);
+  });
+
+  it('at ten sets of hours a day says that is the most, in place of its button', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const form = within(screen.getByTestId('pt-hours-panel'));
+    for (let n = 0; n < 10; n++) fireEvent.click(form.getByRole('button', { name: 'Add hours on Monday' }));
+    expect(form.queryByRole('button', { name: 'Add hours on Monday' })).toBeNull();
+    expect(form.getByText('10 sets of hours is the most for one day.')).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Add hours on Tuesday' })).toBeTruthy();
+  });
+
+  it("why hours can't be saved is said beside Save hours, which never scrolls away, and names the day (Kd's click-through)", async () => {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const panel = screen.getByTestId('pt-hours-panel');
+    const form = within(panel);
+    fireEvent.click(form.getByRole('button', { name: 'Add hours on Monday' }));
+    const foot = form.getByRole('button', { name: 'Save hours' }).closest('.c-panel-f');
+    expect(within(foot).getByText('Monday: pick a start and an end time for each set of hours, or remove it.')).toBeTruthy();
+    expect(form.getAllByText(/Monday: pick a start/)).toHaveLength(1);
+    expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(true);
+    fireEvent.click(form.getByRole('button', { name: 'Remove Monday hours 1' }));
+    expect(within(foot).getByText(/These hours make 3 sessions a week\./)).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(false);
+  });
+
   it('hours that cannot be saved say why, and Cancel puts nothing through', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));

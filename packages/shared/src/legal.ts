@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-31";
+export const LEGAL_UPDATED_ON = "2027-01-02";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -261,6 +261,11 @@ export const KEPT_AFTER_DELETION = [
     id: "business_content",
     what: "Information created or configured by a user while acting as business staff, including posts, events, classes, challenges, meal plans, run plans, and the business's website, with the coaches it shows there",
     howLong: "Retained for as long as the participating business continues to maintain the relevant information.",
+  },
+  {
+    id: "staff_hours",
+    what: "The hours a user recorded as a member of a business's staff: each clock-in and clock-out, and whether a time was added later",
+    howLong: "Retained for as long as the participating business continues to maintain its record of the hours its staff worked. Following account deletion, the individual is displayed as a deleted user.",
   },
   {
     id: "money_records",
@@ -648,6 +653,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("The business is responsible for obtaining the permissions required from the individuals whose information it collects, imports, or keeps, and KWAZO requires the business to confirm that such permission has been obtained when it imports records or invites individuals to the Application."),
           p("A business may not enter the categories of information that the KWAZO Business Terms prohibit, such as payment card numbers, government identification numbers, or medical records, and member-list imports discard columns that appear to contain them."),
           p("KWAZO processes and stores this information only to provide the Services to the business."),
+          p("A business can choose to record the hours its staff work. For each member of staff it does this for, KWAZO records the time of each clock-in and clock-out, and whether a time was added later. While they work for the business, the member of staff can see their own hours; the business's owners can see everybody's. Other staff and members cannot see them. KWAZO does not record where the person is when they clock in or out."),
           h3("8.3. Business Activity Logs"),
           p("Changes made by authorized staff in KWAZO are recorded in the Application's change logs, to support the operation, accountability, and security of the Services."),
           h3("8.4. Inactive Business Data"),

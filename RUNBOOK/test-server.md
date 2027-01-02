@@ -46,6 +46,8 @@ $C logs --tail 100 api
 **The server and the app go out together** (Kd, 2026-12-05, `rulings/2026-12-05-14e-i.md`): new code goes on this machine
 only with a store version built from the same commit, sent to Google Play the same day. A phone still on the older app
 talks to a server that no longer understands it (14e-i: the old app's setup cannot finish and it never asks a date of birth).
+The same goes for a new day on the Privacy Policy or the Terms (`LEGAL_UPDATED_ON`): an app built before that day cannot sign up
+anybody new, it says to update. While a version is at Apple or Google, compare its day with `master`'s before updating the server.
 
 From the repository on the laptop, at the commit to send:
 

@@ -2164,6 +2164,13 @@
       "when": 1791072000309,
       "tag": "0309_ai_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1791072000310,
+      "tag": "0310_staff_hours",
+      "breakpoints": true
     }
   ]
 }

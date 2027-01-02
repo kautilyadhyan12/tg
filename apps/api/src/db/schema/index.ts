@@ -19,6 +19,7 @@ export * from "./invites.js";
 export * from "./billing.js";
 export * from "./leads.js";
 export * from "./staffInvites.js";
+export * from "./staffHours.js";
 export * from "./checkin.js";
 export * from "./posts.js";
 export * from "./pictures.js";

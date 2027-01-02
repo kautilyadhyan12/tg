@@ -1377,6 +1377,9 @@ export const myOrgSchema = orgSummarySchema.extend({
    *  Members in the console's menu (5b-v-d-iv). Counted only for staff who may see the
    *  list's details (`members.confirm`); 0 for everyone else. */
   membersNeedReview: z.number().int().min(0).default(0),
+  /** The caller's own clock here (32a-i): `clocks` while the owner has Records hours on for them, or an
+   *  entry of theirs waits for its clock-out; `kept` where only past hours are; null for neither. */
+  ownHours: z.enum(["clocks", "kept"]).nullable().optional(),
   /** How many messages in the caller's own inbox from this gym are new, for the dot beside
    *  My Gyms in the menu (ROADMAP 20a-ii). The same count as the inbox's `unread`; 0 for
    *  somebody who is not a member, and from an api too old to send it. */
@@ -2223,6 +2226,8 @@ export const orgStaffSchema = z.object({
   /** An owner's row that is not the gym's own owner (ROADMAP 4b-i): shown as "Co-owner".
    *  False on the owner's own row and everybody else's. */
   coOwner: z.boolean().optional(),
+  /** Records hours (32a-i): they clock in and out in the console. */
+  recordsHours: z.boolean().optional(),
   /** The owner has asked them to be a co-owner and they have not answered: when it ends. */
   coOwnerRequest: z.object({ expiresAt: z.iso.datetime() }).nullable().optional(),
   /** The owner has asked this co-owner to be the owner and they have not answered (4b-ii). */
