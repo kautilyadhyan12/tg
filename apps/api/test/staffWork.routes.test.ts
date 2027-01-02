@@ -18,6 +18,7 @@ import {
   personWorkResponseSchema,
   reviewCount,
   staffActivityResponseSchema,
+  staffHoursPersonResponseSchema,
   staffReviewResponseSchema,
   staffWorkResponseSchema,
   type CorrectTaughtRequest,
@@ -679,6 +680,19 @@ d("Staff hours: the classes and sessions each person gave (real Postgres)", () =
     await classOn(gym, { day: "2026-12-30", coach: meera });
     await sessionOn(gym, { day: "2026-12-22", trainer: maya, status: "attended" });
     expect([await ownWork(meera), await ownWork(maya), await ownWork(arjun)]).toEqual([true, true, false]);
+  }, T);
+
+  it("somebody who only coached here and has left still opens, with no hours; a stranger is nobody", async () => {
+    await classOn(gym, { day: "2026-12-22", coach: dev, marks: ["attended"] });
+    const hoursOf = (who: Person) => `${base(gym)}/people/${who.userId}?${days()}`;
+    expect(await read(staffHoursPersonResponseSchema, hoursOf(dev), gym.owner)).toMatchObject({ name: "Dev Nair", recordsHours: false, open: null, toApprove: null, days: [] });
+    expect((await personOf(gym, dev)).totals).toMatchObject({ classes: 1, attendees: 1 });
+    const stranger = await inject("GET", hoursOf(outsider), gym.owner.cookies);
+    expect([stranger.statusCode, errorOf(stranger)]).toEqual([404, "person_not_found"]);
+    expect(stranger.body).not.toContain("Omar");
+    // Another business's owner is told nothing of somebody who only coached there.
+    expect((await inject("GET", `${base(other)}/people/${dev.userId}?${days()}`, other.owner.cookies)).statusCode).toBe(404);
+    expect((await inject("GET", hoursOf(dev), meera.cookies)).statusCode).toBe(403);
   }, T);
 
   it("open pages read again when somebody is marked or a class is put right, here and nowhere else", async () => {
