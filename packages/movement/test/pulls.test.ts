@@ -196,7 +196,7 @@ describe("each pull, drawn as Kd's people do it", () => {
 describe("a pull that stops short is told how to make it count", () => {
   it.each([
     ["lat-pulldown", LAT, UP, DOWN, [0.75, 0.66, 0.58], "Pull the bar down to your upper chest to count."],
-    ["straight-arm-pulldown", STRAIGHT, HIGH, THIGHS, [0.8, 0.7, 0.62], "Bring the bar down to your thighs to count."],
+    ["straight-arm-pulldown", STRAIGHT, HIGH, THIGHS, [0.8, 0.7, 0.62], "Bring your hands down to your thighs to count."],
     ["face-pull", FACE, OUT, IN, [0.72, 0.6, 0.54], "Pull the rope to your face to count."],
   ] as const)("%s: far enough counts; short of it, the words; the same words a little shorter still", (_name, movement, start, end, shares, words) => {
     expect(shares.map((k) => reps(movement, drawn(start, mixed(start, end, k))).map((r) => [r.verdict, r.reason]))).toEqual([[["counted", null]], [["short", words]], [["short", words]]]);

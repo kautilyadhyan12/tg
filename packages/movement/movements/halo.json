@@ -1,0 +1,294 @@
+{
+  "format": 1,
+  "name": "halo",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, in front of you or to one side, your head, arms and hips in the picture, with room above your head.",
+  "still": {
+    "at": 10,
+    "from": "Not fitted: between two circles the weight hardly rests at the chest, and a set of five may have no stiller moment: Kd's six people's higher arm moves 1 to 9 degrees in its stillest 0.2 s there (54p)."
+  },
+  "drive": {
+    "measure": "higher upper arm lean",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 80,
+      "from": "The weight held in front of the chest, both upper arms below level (not fitted): Kd's people's higher arm hangs 3 to 58 degrees there, a bell held at the chin the highest."
+    },
+    {
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atMost": 140,
+      "from": "Both hands on the weight in front: the more bent elbow at most 140 degrees (not fitted), so arms hanging are never ready; 126 with a plate held low at the belly."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 30,
+      "from": "The hands forward of the elbows or above them: the forearms at least 30 degrees from hanging (not fitted); 44 with a plate held low at the belly, 77 or more at the chest."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 25,
+      "from": "Standing, kneeling or sitting tall (not fitted): at most 25 degrees from upright; Kd's people's read 10 at the most."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 80,
+      "seen": "always",
+      "standard": {
+        "at": 80,
+        "room": "none",
+        "source": "Not fitted: from the chest to past the top of the head. Kd's six people raise the higher arm 112 degrees at the least, from a bell held at the chin."
+      },
+      "short": "Circle all the way around your head to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 80 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 106.56."
+    },
+    {
+      "name": "both arms over",
+      "role": "count",
+      "at": "reached",
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left upper arm lean",
+          "right upper arm lean"
+        ]
+      },
+      "atLeast": 115,
+      "seen": "or another movement",
+      "standard": {
+        "at": 115,
+        "room": "none",
+        "source": "Not fitted: behind the head both upper arms are up at once, 127 degrees from hanging or more on Kd's people's every circle; in front of the face, or round one side only, one of them stays below level."
+      },
+      "short": "Circle all the way around your head to count.",
+      "from": "Set by movement-check from the form standard, 115 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 122.28."
+    },
+    {
+      "name": "past one ear",
+      "role": "count",
+      "at": "reached",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left upper arm lean"
+        ],
+        "less": [
+          "right upper arm lean"
+        ]
+      },
+      "atLeast": 28,
+      "seen": "when-seen",
+      "standard": {
+        "at": 28,
+        "room": "none",
+        "source": "Not fitted: as the weight passes one ear the arm across the face is the higher, and as it passes the other ear the other arm is. Kd's people's arms come 52 degrees apart or more each way; any press in his folders whose arms both go overhead passes 28 one way alone, but one whose hand is misread."
+      },
+      "short": "Circle all the way around your head to count.",
+      "from": "Set by movement-check from the form standard, 28 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 85.23."
+    },
+    {
+      "name": "past the other ear",
+      "role": "count",
+      "at": "reached",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left upper arm lean"
+        ],
+        "less": [
+          "right upper arm lean"
+        ]
+      },
+      "atMost": -28,
+      "seen": "when-seen",
+      "standard": {
+        "at": -28,
+        "room": "none",
+        "source": "Not fitted: \"past one ear\", the other way. Taken behind the head and back the same way, or straight over and down behind it, the weight passes one ear or neither, and is no circle."
+      },
+      "short": "Circle all the way around your head to count.",
+      "from": "Set by movement-check from the form standard, -28 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 11.07."
+    },
+    {
+      "name": "an arm goes overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 149,
+      "seen": "when-seen",
+      "standard": {
+        "at": 149,
+        "room": "none",
+        "source": "Not fitted: between the highest arm of any other movement that every other rule lets through, 145 degrees from hanging (a coach reaching over an incline bench), and the least of a halo's, 161 as filmed and 153 with the phone 50 degrees further round."
+      },
+      "from": "Set by movement-check from its standard, 149 (its source beside it), used as it is. The people's furthest rep reads 158.89."
+    },
+    {
+      "name": "forearms lie back",
+      "role": "match",
+      "at": "lower half",
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left forearm lean",
+          "right forearm lean"
+        ]
+      },
+      "atMost": 155,
+      "seen": "when-seen",
+      "standard": {
+        "at": 155,
+        "room": "none",
+        "source": "Not fitted: round the head the forearms lie across or back, 140 degrees from hanging at the most and 154 done in seven tenths of the time; in a press they point straight up all the way, 157 or more. From the side, where one arm alone is seen, this tells a halo from a press."
+      },
+      "only": {
+        "read": {
+          "kind": "least",
+          "measures": [
+            "left elbow",
+            "right elbow"
+          ]
+        },
+        "atLeast": 105,
+        "from": "An elbow folded past 105 degrees all the way round is no press's, whatever one forearm reads: a plate hides the other (Weight-Plate Halo2)."
+      },
+      "from": "Set by movement-check from its standard, 155 (its source beside it), used as it is. The people's furthest rep reads 145.90."
+    },
+    {
+      "name": "hands stay by the head",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands over shoulders"
+        ]
+      },
+      "atMost": 0.82,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.82,
+        "room": "none",
+        "source": "Not fitted: behind the head the hands stand 0.78 of a trunk above the shoulders at the most, with the phone 30 degrees further round too; at the top of most presses, and where a lat pulldown begins, they are an arm's length up, 0.9 or more."
+      },
+      "from": "Set by movement-check from its standard, 0.82 (its source beside it), used as it is. The people's furthest rep reads 0.76."
+    },
+    {
+      "name": "hands stay close",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 1.55,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1.55,
+        "room": "none",
+        "source": "Not fitted: both hands on one plate or bell, 1.35 trunks apart at the most (Weight-Plate Halo1 done faster); a one-arm kettlebell presser holds the free arm out 1.66 to 2.2."
+      },
+      "from": "Set by movement-check from its standard, 1.55 (its source beside it), used as it is. The people's furthest rep reads 1.17."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 25,
+      "seen": "when-seen",
+      "standard": {
+        "at": 25,
+        "room": "none",
+        "source": "Not fitted: standing ready's own line for the torso. Kd's people's moves 12 degrees at the most."
+      },
+      "from": "Set by movement-check from its standard, 25 (its source beside it), used as it is. The people's furthest rep reads 12.49."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second. Kd's quickest circle takes 1.0."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.87."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.04 of their set's own best (120 reps of 5 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Not back at your chest",
+      "next": "Bring the weight all the way back to your chest every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0 of where their set's first ones did, as a share of how far they go (27 reps of 1 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Torso moved",
+        "next": "Keep your torso still as the weight goes round.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.27 of the rule's line or less (40 reps of 1 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

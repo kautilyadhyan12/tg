@@ -240,6 +240,11 @@ describe("the rule, case by case", () => {
       "reverse-grip-lat-pulldown": "coaches",
       "straight-arm-lat-pulldown": "coaches",
       "cable-face-pull": "coaches",
+      // 54p: the halos check a torso that leans, the pass-through and the reverse fly elbows that bend.
+      "weight-plate-halo": "coaches",
+      "kettlebell-halo": "coaches",
+      "pvc-shoulder-pass-through": "coaches",
+      "chest-supported-reverse-fly": "coaches",
       // 54q-ii: the dips check the legs swinging.
       "parallel-bar-dip": "coaches",
       "band-assisted-parallel-bar-dip": "coaches",

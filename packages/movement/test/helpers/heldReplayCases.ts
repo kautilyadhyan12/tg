@@ -70,9 +70,11 @@ export const HELD_CASES: readonly HeldCase[] = [
     name: "calf-raise",
     videos: 6,
     untried: ["nearer: calf_raise_smith_2 0-11.5 s", "nearer: calf_raise", "nearer: fresh_calf_raise_2 0-10.8 s"],
-    told: ["farther: strict_press_barbell_1 0-7.33 s", "chip's gap: strict_press_dumbbell_1 0-3.1 s", "twice as slow: usual_v14", "15 a second: sumo_deadlift_high_pull_7", "8 a second: sumo_deadlift_high_pull_7", "chip's gap: hang_power_clean_barbell_1"],
+    told: ["farther: strict_press_barbell_1 0-7.33 s", "chip's gap: strict_press_dumbbell_1 0-3.1 s", "twice as slow: usual_v14", "15 a second: sumo_deadlift_high_pull_7", "8 a second: sumo_deadlift_high_pull_7", "chip's gap: hang_power_clean_barbell_1",
+      // The phone sliding beside a woman as her band comes back over her head (54p), written on her video.
+      "nearer: pass_through_4 0-12.25 s", "farther: pass_through_4 0-12.25 s", "tilted left: pass_through_4 0-12.25 s", "tilted right: pass_through_4 0-12.25 s", "15 a second: pass_through_4 0-12.25 s", "uneven: pass_through_4 0-12.25 s", "chip's gap: pass_through_4 0-12.25 s", "passer-by: pass_through_4 0-12.25 s", "passer-by at the bottom: pass_through_4 0-12.25 s", "faster: pass_through_4 0-12.25 s"],
     // A sumo deadlift high pull's finish rising onto the toes (54t-ii), with a passer-by in front between her pulls: written on its video.
-    open: ["passer-by: sumo_deadlift_high_pull_7"],
+    open: ["passer-by: sumo_deadlift_high_pull_7", "shaky: pass_through_4 0-12.25 s", "slower: pass_through_4 0-12.25 s"],
   },
   // The front raise (ROADMAP 54d): Kd's three videos. Every replay changes each of them (42 of 42 rows tried): none is left untried.
   { name: "front-raise", videos: 3, untried: [] },
@@ -237,11 +239,15 @@ export const HELD_CASES: readonly HeldCase[] = [
     untried: ["nearer: lat_pulldown_1 0-11.9 s", "nearer: lat_pulldown_2", "nearer: lat_pulldown_3 0.5-5.7 s", "nearer: reverse_pulldown_1 0-11.5 s", "nearer: reverse_pulldown_2 0-4.45 s"],
   },
   { name: "straight-arm-pulldown", videos: 3, untried: ["nearer: straight_arm_pulldown_4"] },
+  // The straight arms (ROADMAP 54p): Kd's two halo folders on one movement, his pass-through's and his chest-supported reverse fly's.
+  { name: "halo", videos: 6, untried: [] },
+  { name: "pass-through", videos: 4, untried: ["nearer: pass_through_2 0-11.65 s"] },
+  { name: "reverse-fly", videos: 3, untried: [] },
   {
     name: "face-pull",
     videos: 2,
     untried: ["nearer: face_pull_1 0.5-10.6 s"],
-    told: ["8 a second: clean_and_jerk_barbell_5 0-13.85 s"],
+    told: ["8 a second: clean_and_jerk_barbell_5 0-13.85 s", "15 a second: halo_kettlebell_2", "8 a second: halo_kettlebell_2", "slower: halo_kettlebell_2", "twice as slow: halo_kettlebell_2", "twice as slow: pass_through_1"],
   },
   // The dip (ROADMAP 54q-ii): Kd's parallel-bar, band-assisted and weighted dip folders.
   { name: "dip", videos: 4, untried: [] },

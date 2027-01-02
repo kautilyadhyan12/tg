@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "id": "kettlebell_halo",
+  "version": 1,
+  "movement": "halo",
+  "research": "Kd's research file, \"Kettlebell Halo\" (his folder, Kettlebells/Kettlebell Halo), its five common mistakes; its clip is made from Kettlebell Halo.mp4, filmed half turned (54p).",
+  "cue": {
+    "words": "Hold the kettlebell at your chest, elbows in. Circle it around your head, close to you, then back to your chest.",
+    "source": "Research file, \"Kettlebell Halo\", setup and technique: hold the bell at chest height, close to your body, elbows tucked in; move it around your head, passing close to one ear, behind the head and past the other ear; keep it close."
+  },
+  "mistakes": [
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file, \"Kettlebell Halo\": \"Arching the lower back when the bell goes behind the head. This is the most common fault, so brace harder or lower the weight.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atMost": 20,
+      "refused": {
+        "rule": "trunk still",
+        "words": "Keep your torso still."
+      },
+      "coach": {
+        "words": "Keep your torso still."
+      },
+      "from": "Not fitted: 20 degrees from where the torso stood; the most it moves in a proper halo seen side on is 5, and 18 with the phone 35 degrees further round (Kd's people). Read side on alone: from in front a lean back points at the phone. Past 25 the halo is not counted, and is told the same."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Kettlebell Halo\": \"Shrugging the shoulders up toward the ears.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "elbows_wide",
+      "name": "Letting the elbows go wide",
+      "source": "Research file, \"Kettlebell Halo\": \"Wide elbows, which lets the bell drift away from the head and loads the shoulders poorly.\"",
+      "camera": "not checked",
+      "why": "Round the head each elbow in turn points at the phone, so how wide it goes is not read, and no video in Kd's folders shows elbows held too wide to set a line from."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Kettlebell Halo\": \"Going too heavy, so the bell swings and drags your posture out of position.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a bell too heavy does to the torso is checked under its own name."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file, \"Kettlebell Halo\": \"Rushing the movement and using momentum.\"",
+      "camera": "not checked",
+      "why": "Kd's proper circles take 1.0 to 2.4 seconds from half way up to back down, and no source gives a pace that is too fast."
+    }
+  ]
+}

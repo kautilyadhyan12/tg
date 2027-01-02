@@ -399,6 +399,9 @@ describe("the words are there for every exercise the camera scores", () => {
     dip: ["elbows", "hands"],
     "leg-raise": ["knees", "hands"],
     "reverse-crunch": ["hips", null],
+    halo: ["elbows", "trunk"],
+    "pass-through": ["hands", "trunk"],
+    "reverse-fly": ["elbows", "trunk"],
     burpee: ["shoulders", null],
     curl: ["hands", "elbows"], "triceps-extension": ["hands", "elbows"], clean: ["hands", null], "high-pull": ["hands", null], "clean-and-jerk": ["hands", null], snatch: ["hands", null], "squat-snatch": ["hands", null], "snatch-balance": ["hips", null], "calf-raise": ["feet", "knees"],
   };

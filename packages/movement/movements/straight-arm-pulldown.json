@@ -90,7 +90,7 @@
       },
       "atLeast": 75,
       "seen": "always",
-      "short": "Bring the bar down to your thighs to count.",
+      "short": "Bring your hands down to your thighs to count.",
       "unseen": "Keep your upper body in view.",
       "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: a quarter of the way back towards standing from the shallowest rep (100.89; standing 0)."
     },
@@ -170,6 +170,25 @@
         "source": "Not fitted: twice the most a proper pull moves the back as the arms rise and come down, 14 degrees (the clip members are shown moves it so); a deadlift's or a swing's moves it 40 or more."
       },
       "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 14.01."
+    },
+    {
+      "name": "hands begin on one bar",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "stood",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 1.75,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1.75,
+        "room": "none",
+        "source": "Not fitted: a chest-supported reverse fly let down from the top brings straight arms down in front of a leaning body as a pulldown does, its hands 2.10 to 2.83 trunks apart as it begins (Kd's three, as filmed, replayed and turned, 54p). One bar or rope holds them nearer: his woman whose hands are both seen, 0.59 to 0.65. Until 54p 4 of the 7 reverse flies counted."
+      },
+      "from": "Set by movement-check from its standard, 1.75 (its source beside it), used as it is. The people's furthest rep reads 0.65."
     },
     {
       "name": "takes its time",

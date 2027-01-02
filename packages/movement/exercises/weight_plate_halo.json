@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "id": "weight_plate_halo",
+  "version": 1,
+  "movement": "halo",
+  "research": "Kd's research file, \"Weight-Plate Halo\" (his folder, Weight plates/Weight-Plate Halo), its eight common mistakes; its clip is made from Weight-Plate Halo.mp4, filmed from in front (54p).",
+  "cue": {
+    "words": "Hold the plate at your chest, elbows bent. Circle it around your head, close to you, then back to your chest.",
+    "source": "Research file, \"Weight-Plate Halo\", setup and execution: hold the plate at chest level, close to your body, with your elbows bent; move it behind your head, then around to the other side, keeping the circle tight; bring it back to your starting position at chest level."
+  },
+  "mistakes": [
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file, \"Weight-Plate Halo\": \"Leaning back or arching the lower back: As the plate passes behind the head, many lifters bend backward. Squeeze your glutes, keep your ribs down, and keep your torso still.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atMost": 20,
+      "refused": {
+        "rule": "trunk still",
+        "words": "Keep your torso still."
+      },
+      "coach": {
+        "words": "Keep your torso still."
+      },
+      "from": "Not fitted: 20 degrees from where the torso stood; the most it moves in a proper halo seen side on is 5, and 18 with the phone 35 degrees further round (Kd's people). Read side on alone: from in front a lean back points at the phone. Past 25 the halo is not counted, and is told the same."
+    },
+    {
+      "id": "head_moves",
+      "name": "Moving the head too much",
+      "source": "Research file, \"Weight-Plate Halo\": \"Moving the head too much: Your head should stay in place, with your chin slightly tucked, and the plate moves around it. Don't crane your neck forward or back.\"",
+      "camera": "cannot see",
+      "why": "The camera reads no measure of the head or the neck."
+    },
+    {
+      "id": "circle_wide",
+      "name": "Making the circle too wide",
+      "source": "Research file, \"Weight-Plate Halo\": \"Making the circle too wide: This puts extra strain on the shoulders. Keep the plate close to your head.\"",
+      "camera": "not checked",
+      "why": "The plate is not a body point, and how far the hands lie from the head as they pass behind it is the camera's weakest reading: on Kd's woman facing the phone it reads anywhere from 0.06 to 0.3 of a trunk. No video shows a circle too wide to set a line from."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Weight-Plate Halo\": \"Going too heavy: The plate drops, your form breaks down, and it can strain your shoulders or elbows. Start light.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a plate too heavy does to the torso is checked under its own name."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file, \"Weight-Plate Halo\": \"Moving too fast: Swinging the plate removes the stability and control demands. Move slowly and smoothly.\"",
+      "camera": "not checked",
+      "why": "Kd's proper circles take 1.0 to 2.4 seconds from half way up to back down, and no source gives a pace that is too fast."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Weight-Plate Halo\": \"Shrugging up toward your ears: This moves the work to your upper traps. Keep your shoulders down and relaxed.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file, \"Weight-Plate Halo\": \"Bent wrists: The plate can pull your wrists back. Keep them in line with your forearms.\"",
+      "camera": "cannot see",
+      "why": "The pose model's hand points are not used for form: no measure reads the wrist's bend against the forearm."
+    },
+    {
+      "id": "plate_near_face",
+      "name": "Dropping the plate near your face",
+      "source": "Research file, \"Weight-Plate Halo\": \"Dropping the plate near your face: Hold it firmly, and don't circle over your head until you're comfortable with the grip.\"",
+      "camera": "cannot see",
+      "why": "The plate is not a body point: the camera does not see how firmly it is held, and a plate that has slipped is past a correction."
+    }
+  ]
+}

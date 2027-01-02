@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "chest_supported_dumbbell_reverse_fly",
+  "version": 1,
+  "movement": "reverse-fly",
+  "research": "Kd's research file, \"Chest-Supported Dumbbell Reverse Fly\" (his folder, 1 Dumbbells (continued)/Chest-Supported Dumbbell Reverse Fly), its five common mistakes; its clip is made from Chest-Supported Dumbbell Reverse Fly1.mp4, filmed from in front of the bench's head end (54p).",
+  "cue": {
+    "words": "Lie chest down on the bench, arms hanging. Raise them out wide to shoulder height, then lower slowly.",
+    "source": "Research file, \"Chest-Supported Dumbbell Reverse Fly\", setup and execution: lie chest-down on the pad; let the dumbbells hang under your shoulders; lift them out to the sides in a wide arc; stop when your upper arms are roughly in line with your torso; return slowly over 2-3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Chest-Supported Dumbbell Reverse Fly\": \"Weights too heavy: This leads to swinging or shrugging. The rear delts are small, so go light.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep, bent elbows or a short one, is judged as its own."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Chest-Supported Dumbbell Reverse Fly\": \"Shrugging the shoulders: This shifts the work to the upper traps. Keep your shoulders down and away from your ears.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "chest_off_pad",
+      "name": "Lifting the chest off the pad",
+      "source": "Research file, \"Chest-Supported Dumbbell Reverse Fly\": \"Lifting the chest off the pad: This is cheating with the spinal extensors.\"",
+      "camera": "not checked",
+      "why": "From in front of the bench the torso points at the phone, so how far it lifts is not seen; and the three quarters view of Kd's man reads his move 13 degrees on proper reps. A torso that moves past 30 degrees is another movement, silent."
+    },
+    {
+      "id": "over_retracts",
+      "name": "Pinching the shoulder blades hard at the top",
+      "source": "Research file, \"Chest-Supported Dumbbell Reverse Fly\": \"Over-retracting at the top: Pinching the shoulder blades hard shifts the work from the rear delts to the rhomboids. Squeeze them only lightly.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera does not see how hard they are squeezed."
+    },
+    {
+      "id": "bends_into_press",
+      "name": "Bending and straightening the elbows",
+      "source": "Research file, \"Chest-Supported Dumbbell Reverse Fly\": \"Bending and straightening the elbows: This changes the exercise's purpose.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "forearms lean"
+        ],
+        "less": [
+          "upper arms lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "front",
+      "against": "nothing",
+      "atLeast": -50,
+      "coach": {
+        "words": "Keep your arms almost straight."
+      },
+      "from": "Not fitted: the forearm hanging 50 degrees under the upper arm at the top, more than the research file's own bend of 15 to 30; a row's hangs 80 or more under it. Proper flies read -36 at the least for one arm, -23 for the two."
+    }
+  ]
+}

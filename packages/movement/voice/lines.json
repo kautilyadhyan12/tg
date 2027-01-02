@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 36,
+  "version": 37,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -281,7 +281,7 @@
     { "id": "how_straight_arm_lat_pulldown", "when": "rule", "wordings": ["Lean forward a little, arms almost straight. Sweep the bar down to your thighs, then let it rise slowly."] },
     { "id": "how_cable_face_pull", "when": "rule", "wordings": ["Hold the rope with your arms straight out. Pull it to your face, elbows high and wide, then return slowly."] },
     { "id": "pull_bar_down", "when": "rule", "wordings": ["Pull the bar down to your upper chest to count.", "Pull the bar lower to count."] },
-    { "id": "bar_to_thighs", "when": "rule", "wordings": ["Bring the bar down to your thighs to count.", "Push the bar all the way down to count."] },
+    { "id": "bar_to_thighs", "when": "rule", "wordings": ["Bring your hands down to your thighs to count.", "Push the bar all the way down to count."] },
     { "id": "rope_to_face", "when": "rule", "wordings": ["Pull the rope to your face to count.", "Pull the rope closer to your face to count."] },
     { "id": "arms_almost_straight", "when": "rule", "wordings": ["Keep your arms almost straight.", "Move from your shoulders, not your elbows."] },
     { "id": "elbows_high", "when": "rule", "wordings": ["Keep your elbows high.", "Lift your elbows to shoulder height."] },
@@ -300,6 +300,20 @@
     { "id": "how_decline_bench_reverse_crunch", "when": "rule", "wordings": ["Hold the bench behind your head. Draw your knees in, curl your hips off the bench, then lower slowly."] },
     { "id": "lift_legs_higher", "when": "rule", "wordings": ["Lift your legs higher to count.", "Raise your legs a little higher to count."] },
     { "id": "curl_hips_off_bench", "when": "rule", "wordings": ["Curl your hips off the bench to count.", "Lift your hips off the bench to count."] },
-    { "id": "legs_straight", "when": "rule", "wordings": ["Keep your legs straight.", "Straighten your knees as you lift."] }
+    { "id": "legs_straight", "when": "rule", "wordings": ["Keep your legs straight.", "Straighten your knees as you lift."] },
+    { "id": "name_weight_plate_halo", "when": "name", "wordings": ["Weight-plate halo."] },
+    { "id": "name_kettlebell_halo", "when": "name", "wordings": ["Kettlebell halo."] },
+    { "id": "name_pvc_shoulder_pass_through", "when": "name", "wordings": ["PVC shoulder pass-through."] },
+    { "id": "name_chest_supported_dumbbell_reverse_fly", "when": "name", "wordings": ["Chest-supported dumbbell reverse fly."] },
+    { "id": "how_weight_plate_halo", "when": "rule", "wordings": ["Hold the plate at your chest, elbows bent. Circle it around your head, close to you, then back to your chest."] },
+    { "id": "how_kettlebell_halo", "when": "rule", "wordings": ["Hold the kettlebell at your chest, elbows in. Circle it around your head, close to you, then back to your chest."] },
+    { "id": "how_pvc_shoulder_pass_through", "when": "rule", "wordings": ["Hold the pipe wide, arms straight. Take it over your head and down behind you, then bring it back to the front."] },
+    { "id": "how_chest_supported_dumbbell_reverse_fly", "when": "rule", "wordings": ["Lie chest down on the bench, arms hanging. Raise them out wide to shoulder height, then lower slowly."] },
+    { "id": "circle_around", "when": "rule", "wordings": ["Circle all the way around your head to count.", "Take it behind your head and back to your chest to count."] },
+    { "id": "pipe_behind", "when": "rule", "wordings": ["Take the pipe all the way behind you to count.", "Bring the pipe over your head and down behind you to count."] },
+    { "id": "arms_to_shoulder_height", "when": "rule", "wordings": ["Raise your arms to shoulder height to count.", "Lift the weights higher to count."] },
+    { "id": "torso_still_standing", "when": "rule", "wordings": ["Keep your torso still.", "Stand tall. Move only your arms."] },
+    { "id": "arms_kept_straight", "when": "rule", "wordings": ["Keep your arms straight.", "Hold the pipe wider so your arms stay straight."] },
+    { "id": "place_phone_head_end", "when": "place the phone head end", "wordings": ["Place your phone in front of the bench, where it can see your face.", "Stand your phone a few steps past the head of the bench, facing you."] }
   ]
 }

@@ -79,6 +79,10 @@ import latPulldownCamera from "@app/movement/exercises/lat_pulldown.json";
 import reverseGripLatPulldownCamera from "@app/movement/exercises/reverse_grip_lat_pulldown.json";
 import straightArmLatPulldownCamera from "@app/movement/exercises/straight_arm_lat_pulldown.json";
 import cableFacePullCamera from "@app/movement/exercises/cable_face_pull.json";
+import weightPlateHaloCamera from "@app/movement/exercises/weight_plate_halo.json";
+import kettlebellHaloCamera from "@app/movement/exercises/kettlebell_halo.json";
+import pvcShoulderPassThroughCamera from "@app/movement/exercises/pvc_shoulder_pass_through.json";
+import chestSupportedReverseFlyCamera from "@app/movement/exercises/chest_supported_dumbbell_reverse_fly.json";
 import parallelBarDipCamera from "@app/movement/exercises/parallel_bar_dip.json";
 import bandAssistedParallelBarDipCamera from "@app/movement/exercises/band_assisted_parallel_bar_dip.json";
 import weightedParallelBarDipCamera from "@app/movement/exercises/weighted_parallel_bar_dip.json";
@@ -116,6 +120,9 @@ import standingLegCurl from "@app/movement/movements/standing-leg-curl.json";
 import latPulldown from "@app/movement/movements/lat-pulldown.json";
 import straightArmPulldown from "@app/movement/movements/straight-arm-pulldown.json";
 import facePull from "@app/movement/movements/face-pull.json";
+import halo from "@app/movement/movements/halo.json";
+import passThrough from "@app/movement/movements/pass-through.json";
+import reverseFly from "@app/movement/movements/reverse-fly.json";
 import dip from "@app/movement/movements/dip.json";
 import legRaise from "@app/movement/movements/leg-raise.json";
 import reverseCrunch from "@app/movement/movements/reverse-crunch.json";
@@ -358,6 +365,12 @@ const latPulldownWithCamera = withCamera(latPulldown, latPulldownCamera);
 const reverseGripLatPulldownWithCamera = withCamera(latPulldown, reverseGripLatPulldownCamera);
 const straightArmLatPulldownWithCamera = withCamera(straightArmPulldown, straightArmLatPulldownCamera);
 const cableFacePullWithCamera = withCamera(facePull, cableFacePullCamera);
+// The straight arms (54p), three movements: a weight circled round the head (the plate's and the kettlebell's halo, one movement), a pipe
+// taken on straight arms over the head to behind the back and returned, and the arms raised out wide lying chest down on a bench.
+const weightPlateHaloWithCamera = withCamera(halo, weightPlateHaloCamera);
+const kettlebellHaloWithCamera = withCamera(halo, kettlebellHaloCamera);
+const pvcShoulderPassThroughWithCamera = withCamera(passThrough, pvcShoulderPassThroughCamera);
+const chestSupportedReverseFlyWithCamera = withCamera(reverseFly, chestSupportedReverseFlyCamera);
 // The dips (54q-ii), one movement: the body sinks between the hands and comes back up.
 const parallelBarDipWithCamera = withCamera(dip, parallelBarDipCamera);
 const bandAssistedParallelBarDipWithCamera = withCamera(dip, bandAssistedParallelBarDipCamera);
@@ -450,6 +463,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "straight-arm-lat-pulldown", name: "Straight-Arm Lat Pulldown", ...straightArmLatPulldownWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
   // Its clip is drawn from behind, where the camera guesses the elbow: the phone goes at the side, said with that picture too (Kd, 2027-01-01).
   { key: "cable-face-pull", name: "Cable Face Pull", ...cableFacePullWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on", overPicture: true },
+  { key: "weight-plate-halo", name: "Weight-Plate Halo", ...weightPlateHaloWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free" },
+  { key: "kettlebell-halo", name: "Kettlebell Halo", ...kettlebellHaloWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free" },
+  { key: "pvc-shoulder-pass-through", name: "PVC Shoulder Pass-Through", ...pvcShoulderPassThroughWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free", side: "side on" },
+  { key: "chest-supported-reverse-fly", name: "Chest-Supported Dumbbell Reverse Fly", ...chestSupportedReverseFlyWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "head end" },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: "barbell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: "kettlebell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: "barbell_push_jerk", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },

@@ -1163,7 +1163,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54o. **Pulling** (exercise folder 2)**:**
         - 54o-i. [x] **Rows** (4) — merged 2026-12-29 (PR #932).
         - 54o-ii. [x] **Pulls from above** (4) — merged 2027-01-02 (PR #970).
-    - 54p. [ ] **Straight arms** (4; exercise folder 2): the weight-plate halo (54e until 2026-12-03) and the kettlebell halo, the PVC pass-through, the chest-supported reverse fly.
+    - 54p. [x] **Straight arms** (4; exercise folder 2) — merged 2027-01-03 (PR #974).
     - 54q. **On the bars and the captain's chair** (exercise folder 2)**:**
         - 54q-i. [x] **Leg raises** (6) — merged 2027-01-02 (PR #972).
         - 54q-ii. [x] **Dips and holds** (5) — merged 2027-01-02 (PR #969).

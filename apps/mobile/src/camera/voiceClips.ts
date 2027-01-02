@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 36) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 37) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -224,9 +224,21 @@ import clip_curl_hips_off_bench_1 from "../../assets/voice/curl_hips_off_bench_1
 import clip_curl_hips_off_bench_2 from "../../assets/voice/curl_hips_off_bench_2.m4a";
 import clip_legs_straight_1 from "../../assets/voice/legs_straight_1.m4a";
 import clip_legs_straight_2 from "../../assets/voice/legs_straight_2.m4a";
+import clip_circle_around_1 from "../../assets/voice/circle_around_1.m4a";
+import clip_circle_around_2 from "../../assets/voice/circle_around_2.m4a";
+import clip_pipe_behind_1 from "../../assets/voice/pipe_behind_1.m4a";
+import clip_pipe_behind_2 from "../../assets/voice/pipe_behind_2.m4a";
+import clip_arms_to_shoulder_height_1 from "../../assets/voice/arms_to_shoulder_height_1.m4a";
+import clip_arms_to_shoulder_height_2 from "../../assets/voice/arms_to_shoulder_height_2.m4a";
+import clip_torso_still_standing_1 from "../../assets/voice/torso_still_standing_1.m4a";
+import clip_torso_still_standing_2 from "../../assets/voice/torso_still_standing_2.m4a";
+import clip_arms_kept_straight_1 from "../../assets/voice/arms_kept_straight_1.m4a";
+import clip_arms_kept_straight_2 from "../../assets/voice/arms_kept_straight_2.m4a";
+import clip_place_phone_head_end_1 from "../../assets/voice/place_phone_head_end_1.m4a";
+import clip_place_phone_head_end_2 from "../../assets/voice/place_phone_head_end_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 36;
+export const VOICE_CLIPS_VERSION = 37;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -306,4 +318,10 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   lift_legs_higher: [clip_lift_legs_higher_1, clip_lift_legs_higher_2],
   curl_hips_off_bench: [clip_curl_hips_off_bench_1, clip_curl_hips_off_bench_2],
   legs_straight: [clip_legs_straight_1, clip_legs_straight_2],
+  circle_around: [clip_circle_around_1, clip_circle_around_2],
+  pipe_behind: [clip_pipe_behind_1, clip_pipe_behind_2],
+  arms_to_shoulder_height: [clip_arms_to_shoulder_height_1, clip_arms_to_shoulder_height_2],
+  torso_still_standing: [clip_torso_still_standing_1, clip_torso_still_standing_2],
+  arms_kept_straight: [clip_arms_kept_straight_1, clip_arms_kept_straight_2],
+  place_phone_head_end: [clip_place_phone_head_end_1, clip_place_phone_head_end_2],
 };

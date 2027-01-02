@@ -40,8 +40,9 @@ export interface Place {
    *  on (a kettlebell swing facing the phone counts nothing); "near hand" for a one-handed one counted side on, the weight in the
    *  hand nearer the phone (in the far hand the body hides the arm that holds it, and the camera sees another movement), said of a
    *  bell, or, "near hand, dumbbell", of a dumbbell (54t-iii); "near leg" for one leg a set, standing (54r). Left out: a few steps away, where the phone can see the person. "in front" is said with a picture too (54n-ii): the incline
-   *  fly's own shows the man from behind the bench, whose back hides him from the camera. */
-  readonly side?: "side on" | NearSide | "in front";
+   *  fly's own shows the man from behind the bench, whose back hides him from the camera. "head end": in front of a bench the person lies
+   *  chest down on, past its head end, where the phone sees their face and both arms held out (54p, the reverse fly). */
+  readonly side?: "side on" | NearSide | "in front" | "head end";
   /** `side` is said with a picture too: the exercise's own shows it from where the camera counts nothing (54r: the leg extension's, from
    *  half in front, where the roller hides the feet). */
   readonly overPicture?: true;

@@ -380,6 +380,82 @@ export function elbowsDropped(degrees: Size) {
     );
 }
 
+/** How far each upper arm is raised from hanging, 0 to 1, in 3D: none within 20 degrees of hanging, all of it at level or higher. */
+function raisedOf(world: World, down: readonly number[]): [number, number] {
+  const of = (s: 0 | 1): number => {
+    const [sh, el] = [world[SHOULDER[s]], world[ELBOW[s]]];
+    return sh === undefined || el === undefined ? 0 : Math.min(1, Math.max(0, (angle(plus(down, sh), sh, el) - 20) / 70));
+  };
+  return [of(0), of(1)];
+}
+/** "Down" of a reference video, in the 3D points' own axes. */
+const DOWN: V3 = [0, 1, 0];
+
+/** Leaning back by `degrees` while the arms are up (54p, a halo): the trunk goes further from upright as the higher arm is raised, the arms
+ *  carried with the shoulders. */
+export function leanBackArmsUp(degrees: Size) {
+  return trunkTurned(degrees, "level", (world) => Math.max(...raisedOf(world, DOWN)), "carried");
+}
+
+/** Each forearm let drop by `degrees` about its elbow as that arm is raised (54p): a reverse fly done as a row, or, `where` "behind", a pipe
+ *  taken behind the head with the elbows bent, only while the hand is behind the shoulder. Towards hanging, and never past it. */
+export function forearmsDropped(degrees: Size, where: "anywhere" | "behind" = "anywhere") {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, _bend, down, t) => {
+        const out = world.map((w): V3 => [w[0], w[1], w[2]]);
+        const raised = raisedOf(world, down);
+        const [ls, rs] = [world[SHOULDER[0]], world[SHOULDER[1]]];
+        const ahead = ls === undefined || rs === undefined ? null : unit(cross(minus(ls, rs), times(down, -1)));
+        for (const s of [0, 1] as const) {
+          const [sh, el, wr] = [world[SHOULDER[s]], world[ELBOW[s]], world[HAND[s][0]]];
+          if (sh === undefined || el === undefined || wr === undefined || ahead === null) continue;
+          if (where === "behind" && dot(minus(wr, sh), ahead) >= 0) continue;
+          const axis = unit(cross(minus(wr, el), down));
+          if (axis === null) continue;
+          const hangs = angle(plus(down, el), el, wr);
+          const radians = (Math.min(hangs, degrees(t) * raised[s]) * Math.PI) / 180;
+          const low = (r: number): number => dot(minus(turnedAbout(wr, el, axis, r), el), down);
+          const way = low(radians) >= low(-radians) ? 1 : -1;
+          for (const i of HAND[s]) {
+            const w = world[i];
+            if (w !== undefined) out[i] = turnedAbout(w, el, axis, way * radians);
+          }
+        }
+        return out;
+      },
+      (world) => Math.max(...raisedOf(world, DOWN)),
+    );
+}
+
+/** Both arms swung round the shoulders by `degrees` from where they are, whole (54p): forward and up where positive, on over the head and down
+ *  behind past 180. No mistake: arm circles, a raise, or a pass-through, drawn on somebody standing with the arms down. */
+export function armsSwung(degrees: Size) {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, _bend, down, t) => {
+        const [ls, rs] = [world[SHOULDER[0]], world[SHOULDER[1]]];
+        const axis = ls === undefined || rs === undefined ? null : unit(minus(ls, rs));
+        const ahead = axis === null ? null : unit(cross(axis, times(down, -1)));
+        if (axis === null || ahead === null) return world;
+        const way = dot(turnedAbout(down, [0, 0, 0], axis, 0.1), ahead) >= 0 ? 1 : -1;
+        const out = world.map((w): V3 => [w[0], w[1], w[2]]);
+        for (const s of [0, 1] as const) {
+          const sh = world[SHOULDER[s]];
+          if (sh === undefined) continue;
+          for (const i of [ELBOW[s], ...HAND[s]]) {
+            const w = world[i];
+            if (w !== undefined) out[i] = turnedAbout(w, sh, axis, (way * degrees(t) * Math.PI) / 180);
+          }
+        }
+        return out;
+      },
+      () => 1,
+    );
+}
+
 /** Both arms held `degrees` higher in front all through (lower where negative), as a machine whose handles start higher or lower asks
  *  (54o-i, round one, H1): each arm turned whole about its shoulder, about the line through both shoulders. No mistake: a proper rep
  *  on another machine than the videos'. */

@@ -2338,8 +2338,8 @@ export class MovementMatcher {
 
   /** The furthest a rep went the way a count rule asks, over the frames in which it was down, past the line a rep starts at (`at`
    *  "reached", 54u): picture by picture the middle of the readings over the last tenth of a second, so one picture's throw reaches
-   *  nothing. For a rule the camera must see, short of its line where the readings broke off there, nothing is decided: a chest the
-   *  passer-by hid was not told to go lower. */
+   *  nothing. Short of its line where the readings broke off there, nothing is decided: a chest the passer-by hid was not told to go
+   *  lower; and a rule read only where seen is then asked nothing (54p: from the side the far arm shows for half of a halo). */
   private reachedOf(rule: MovementRule, rep: Rep): number | null {
     // The rep's own pictures: one begun again at once is past that line within this one's moment after, and what lies between the two
     // was taken for a break in the readings (54q-i: legs swung up and let down with no pause, never told to curl the hips).
@@ -2358,7 +2358,7 @@ export class MovementMatcher {
       return median(read.slice(k, i + 1).map((x) => x.v)) ?? r.v;
     });
     const furthest = rule.atLeast !== undefined ? Math.max(...held) : Math.min(...held);
-    if (!mustSee(rule) || within(furthest, rule)) return furthest;
+    if (within(furthest, rule)) return furthest;
     const longest = this.longestBreak(rep);
     const marks = [first.t, ...read.map((r) => r.t), last.t];
     return marks.some((t, k) => k > 0 && t - (marks[k - 1] ?? t) > longest) ? null : furthest;
@@ -2763,6 +2763,10 @@ export class MovementMatcher {
       });
     const other = failing("match");
     if (other !== undefined) return { verdict: "other", rule: other.name, reason: null };
+    // A count rule that must be seen or the rep is another movement (54p: behind the head both upper arms are up at once; a one-arm presser's
+    // other arm, read low between two breaks, was asked nothing and his press was a halo).
+    const hidden = this.movement.rules.find((r) => r.role === "count" && r.seen === "or another movement" && (readings[r.name] ?? null) === null);
+    if (hidden !== undefined) return { verdict: "other", rule: hidden.name, reason: null };
     // "Short" is a word for the person ("Go lower to count"): only for a rep that plainly tried, every count rule at
     // least `tried` of the way from standing to its number. A shallower dip is another movement, with no word.
     const untried = this.movement.rules.find((r) => {
