@@ -3075,7 +3075,7 @@ export default function MemberMemberships({
         {/* A box whose bill or fee is no longer listed at all says so here, under the membership (M2). */}
         {asking && open.what === 'cancelBill' && billForm !== null && boxBillGone(m) ? renderCancelBill(m) : null}
         {asking && open.what !== 'payFee' && feeGone(m) ? middle(renderChanged(feeChangedLine(), null)) : null}
-        {/* A period with no bill yet; a bill or fee no longer listed (marked Came meanwhile): its box, and what it said. */}
+        {/* A period with no bill yet; a bill or fee no longer listed (marked Attended meanwhile): its box, and what it said. */}
         {payBoxAt(m, 'under')}
         {asking && !IN_MIDDLE.has(open.what) ? (
           PAY_BOXES.has(open.what) ? null : open.what === 'change' && changeDraft !== null ? (

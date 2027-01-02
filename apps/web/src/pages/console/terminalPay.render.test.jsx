@@ -432,7 +432,7 @@ describe('Take payment on Terminal for a fee', () => {
     expect(orgService.startTerminalPayment).not.toHaveBeenCalled();
   });
 
-  // Marked Came while the Terminal waits: the server no longer lists the fee (it was taken off
+  // Marked Attended while the Terminal waits: the server no longer lists the fee (it was taken off
   // with no payment), while the payment still waits for it.
   const feeTakenOff = () => page([held(1, true)]);
 

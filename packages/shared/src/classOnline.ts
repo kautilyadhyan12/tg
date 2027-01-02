@@ -138,7 +138,7 @@ export function decideStaffRemove(i: { status: ClassBookingStatus; cancelled: bo
 }
 
 export const CLASS_REMOVE_WORDS = {
-  class_started: "This class has already started. Mark them Came or No-show instead.",
+  class_started: "This class has already started. Mark them Attended or No-show instead.",
   class_cancelled: "This class has been cancelled, so nobody is booked on it.",
   booking_not_found: "That booking was not found in this class.",
 } as const;

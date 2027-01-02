@@ -57,16 +57,16 @@ describe('came or no-show for one place', () => {
     expect(open?.tag).toBeNull();
     expect(open?.note).toBe('Not marked yet');
     expect(labels(open)).toEqual([
-      ['attended', 'Came', 'Mark that Maya Shah came'],
+      ['attended', 'Attended', 'Mark Maya Shah as attended'],
       ['no_show', 'No-show', 'Mark Maya Shah as a no-show'],
     ]);
     const came = markRow({ name: 'Maya Shah', status: 'attended' }, started);
-    expect(came?.tag).toEqual({ label: 'Came', tone: 'good' });
+    expect(came?.tag).toEqual({ label: 'Attended', tone: 'good' });
     expect(labels(came)).toEqual([['no_show', 'Change to no-show', 'Change Maya Shah to no-show']]);
     const missed = markRow({ name: null, status: 'no_show', packCharged: false }, started);
     expect(missed?.tag).toEqual({ label: 'No-show', tone: 'warn' });
     expect(missed?.note).toBe('');
-    expect(labels(missed)).toEqual([['attended', 'Change to came', 'Change this person to came']]);
+    expect(labels(missed)).toEqual([['attended', 'Change to attended', 'Change this person to attended']]);
   });
 
   it('a no-show on a pack says the class stays used; a coach is not sent what paid, and is told nothing about it', () => {
@@ -100,8 +100,8 @@ describe('a late cancel or no-show fee on the list (18h-i)', () => {
     expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'part_refunded' } }, 'GBP')).toBe('No-show fee £8.00 · part refunded');
     expect(feeLine({ status: 'no_show', fee: null }, 'GBP')).toBeNull();
     // Paid, then changed to came: still paid, and said so.
-    expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'paid' } }, 'GBP')).toBe('No-show fee £8.00 · paid, though they were marked Came');
-    // Marked Came while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): never a word
+    expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'paid' } }, 'GBP')).toBe('No-show fee £8.00 · paid, though they were marked Attended');
+    // Marked Attended while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): never a word
     // that names only one of the three.
     expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'held' } }, 'GBP')).toBe(
       'No-show fee £8.00 · comes off automatically if the payment being taken now does not go through',

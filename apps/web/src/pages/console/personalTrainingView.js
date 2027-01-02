@@ -202,7 +202,7 @@ export function pickDay(week, wanted) {
 }
 
 /** The seven days as the strip over the week shows them: "Fri", "9", and one short note:
- *  sessions waiting for Came or No-show first, then how many are still to come ("booked"),
+ *  sessions waiting for Attended or No-show first, then how many are still to come ("booked"),
  *  then how many took place and are marked, then a whole day off. `tone` colours the note. */
 export function dayTabs(week) {
   return (Array.isArray(week?.days) ? week.days : []).map((day) => {
@@ -350,7 +350,7 @@ export function pastDaysNote(week) {
     : null;
 }
 
-/** Came or no-show, for a session that has started (`canMark`); null for any other. What
+/** Attended or no-show, for a session that has started (`canMark`); null for any other. What
  *  it is marked now (`tag`), what that means for the person (`note`), and the buttons:
  *  each `status` is what the server is sent. */
 /** The one-time no-show fee a session costs, in words ("£8.00"); null where it costs none
@@ -378,10 +378,10 @@ function noShowFeeNote(appointment, currency) {
   if (typeof currency !== 'string' || !appointment.fee) return '';
   const amount = formatMinor(appointment.fee.amountMinor, currency);
   const state = FEE_STATE_WORDS[appointment.fee.state] ?? 'Payment due';
-  return appointment.fee.state === 'owed' ? `One-time no-show fee ${amount} · ${state}. Changing to came takes it off.` : `One-time no-show fee ${amount} · ${state}.`;
+  return appointment.fee.state === 'owed' ? `One-time no-show fee ${amount} · ${state}. Changing to attended takes it off.` : `One-time no-show fee ${amount} · ${state}.`;
 }
 
-/** A no-show fee still open on a session marked Came, because it was being paid in the app, on the Terminal or from the card
+/** A no-show fee still open on a session marked Attended, because it was being paid in the app, on the Terminal or from the card
  *  on file (18k-ii-b, M4); null otherwise. */
 function heldFeeNote(appointment, currency) {
   const state = appointment?.fee?.state;
@@ -401,8 +401,8 @@ export function markRow(appointment, currency = null) {
   const fee = noShowFee(appointment, currency);
   if (appointment.status === 'attended') {
     return {
-      tag: { label: 'Came', tone: 'good' },
-      // Marked Came while they were paying its fee in the app (18k-ii-b): that fee waits for the payment page, and changing
+      tag: { label: 'Attended', tone: 'good' },
+      // Marked Attended while they were paying its fee in the app (18k-ii-b): that fee waits for the payment page, and changing
       // back to no-show owes it again rather than adding one.
       note: heldFeeNote(appointment, currency) ?? (fee === null ? '' : `Changing to no-show adds a one-time ${fee} fee.`),
       actions: [{ status: 'no_show', label: 'Change to no-show', aria: `Change ${name} to no-show` }],
@@ -419,14 +419,14 @@ export function markRow(appointment, currency = null) {
             : '',
         noShowFeeNote(appointment, currency),
       ),
-      actions: [{ status: 'attended', label: 'Change to came', aria: `Change ${name} to came` }],
+      actions: [{ status: 'attended', label: 'Change to attended', aria: `Change ${name} to attended` }],
     };
   }
   return {
     tag: null,
     note: fee === null ? 'Not marked yet' : `Not marked yet · No-show adds a one-time ${fee} fee`,
     actions: [
-      { status: 'attended', label: 'Came', aria: `Mark that ${name} came` },
+      { status: 'attended', label: 'Attended', aria: `Mark ${name} as attended` },
       { status: 'no_show', label: 'No-show', aria: `Mark ${name} as a no-show` },
     ],
   };

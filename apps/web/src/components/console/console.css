@@ -5327,7 +5327,7 @@ li.c-later { display: none; }
   .c-clock-btns { flex: 1 1 100%; }
   .c-clock-btns .c-btn { flex: 1 1 0; white-space: nowrap; }
 }
-/* Hours and pay: the period, then each person's row, with a column a day for a week on a wide screen. */
+/* Staff hours: the period, then each person's row, with a column a day for a week on a wide screen. */
 .c-hours-picks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
 .c-hours-pick { flex: 1 1 200px; max-width: 280px; }
 .c-hours-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
@@ -5395,6 +5395,56 @@ button.c-hours-row:hover { background: var(--raise); }
   .c-hours-exported { text-align: left; }
 }
 .c-hours-sum { text-align: right; }
+/* Staff hours, Summary (32b-i): a line a person and four figures; on a phone the figures sit under the name, each named. */
+.c-work-row { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 10px 12px; width: 100%; min-height: 60px; padding: 13px 20px; box-sizing: border-box; text-align: left; color: var(--t1); background: none; border: 0; }
+button.c-work-row:hover { background: var(--raise); }
+.c-work-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.c-work-of { font-size: 14px; line-height: 20px; color: var(--t2); }
+.c-work-none { color: var(--t3); }
+.c-work-none > .c-w6 { font-weight: 400; }
+.c-work-heads { display: none; }
+.c-work-total { background: var(--raise); border-top: 1px solid var(--line); border-radius: 0 0 21px 21px; }
+.c-work-key { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 767px) {
+  .c-work-row { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); align-items: start; }
+  .c-work-row > :first-child { grid-column: 1 / -1; padding-right: 30px; }
+  button.c-work-row { position: relative; }
+  .c-work-row > .c-work-chev { position: absolute; top: 15px; right: 18px; }
+}
+@media (min-width: 768px) {
+  .c-work-row { grid-template-columns: minmax(160px, 1.8fr) repeat(4, minmax(0, 1fr)) 18px; }
+  .c-work-cell { text-align: right; }
+  .c-work-row:not(.c-work-heads) .c-work-of { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .c-work-heads { display: grid; min-height: 44px; padding-block: 8px; position: sticky; top: 0; z-index: 1; background: var(--card); color: var(--t2); border-bottom: 1px solid var(--line); }
+  /* What waits is said over the table, so the table itself keeps the rest of the window. */
+  .c-hours-card:has(.c-work-heads) > .c-hours-list { max-height: max(320px, calc(100vh - 420px)); }
+}
+/* One person's figures, classes and sessions. */
+.c-work-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.c-work-tiles > div { display: flex; flex-direction: column; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--raise); overflow-wrap: anywhere; }
+.c-work-tiles dt, .c-work-tiles span { font-size: 14px; line-height: 20px; color: var(--t2); }
+.c-work-tiles dd { margin: 0; font-size: 20px; line-height: 28px; font-weight: 650; color: var(--t1); font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) {
+  .c-work-tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+}
+.c-work-list { margin: 0; padding: 0; list-style: none; }
+.c-work-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 12px 0; }
+.c-work-line + .c-work-line { border-top: 1px solid var(--line); }
+.c-work-what { display: flex; flex-direction: column; gap: 3px; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.c-work-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.c-work-tags .c-tag { height: auto; min-height: 26px; padding: 4px 11px; line-height: 18px; white-space: normal; }
+.c-work-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+.c-work-note { flex: 1 0 100%; }
+/* The items to review: each on its own ground, under its group's heading. */
+.c-work-group { color: var(--link); }
+.c-work-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 16px; background: var(--raise); }
+.c-work-card .c-btn-s { background: var(--btn-in); }
+.c-work-name { overflow-wrap: anywhere; }
+/* As tall as its buttons once they have given way to what was done, so nothing under it moves. */
+.c-work-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; }
+@media (pointer: coarse), (max-width: 767px) {
+  .c-work-acts { min-height: 44px; }
+}
 @media (max-width: 479px) {
   .c-hours-day { grid-template-columns: minmax(0, 1fr) auto; }
   .c-hours-entries { grid-column: 1 / -1; grid-row: 2; }

@@ -330,7 +330,7 @@ function privilegeCopy(orgType) {
       // Spec Part 3 §19 (32a-ii): the owner by default.
       value: 'hours.manage',
       label: 'Manage staff hours',
-      hint: "See everybody's hours on Hours and pay, approve them, add, change and remove shifts, and export them. Only an owner approves their own hours, and the hours of anybody else with this permission.",
+      hint: "See everybody's hours, classes and sessions on Staff hours, approve hours, add, change and remove shifts, and export them. Only an owner approves their own hours, and the hours of anybody else with this permission.",
     },
     {
       // Spec Part 3 §14.2 (18a-i): owner and manager by default.

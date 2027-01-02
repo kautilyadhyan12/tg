@@ -13,7 +13,7 @@ import { useLiveNews } from './liveNews';
 
 const NONE = { gymId: null, clock: null, error: null };
 
-/** Hours and pay, where it is open beside the clock: read again at the person's own press, live line or not. */
+/** Staff hours, where it is open beside the clock: read again at the person's own press, live line or not. */
 const pressListeners = new Set();
 export function useOwnPress(onPress, active = true) {
   useEffect(() => {

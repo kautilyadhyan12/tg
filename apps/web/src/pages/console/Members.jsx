@@ -799,7 +799,7 @@ export default function Members() {
           onChanged={reloadRoster}
           onSeeActivity={(userId) => showTab('activity', { worker: userId })}
           onOpenActivity={() => showTab('activity', {})}
-          onSeeHours={(userId) => navigate(`${placeTo(orgSlug, 'staffHours')}?person=${encodeURIComponent(userId)}`)}
+          onSeeHours={(userId) => navigate(`${placeTo(orgSlug, 'staffHours')}?person=${encodeURIComponent(userId)}&show=hours`)}
           handingOver={searchParams.get('handOver') === '1'}
           startOpen={startStaff}
           onStartOpenTaken={() => setStartStaff(null)}

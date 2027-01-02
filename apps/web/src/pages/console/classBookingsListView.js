@@ -33,7 +33,7 @@ const FEE_STATE_WORDS = {
   refund_pending: 'refund pending',
   refunded: 'refunded',
   waived: 'waived',
-  // Marked Came while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4).
+  // Marked Attended while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4).
   held: 'comes off automatically if the payment being taken now does not go through',
   check: 'may have been paid: check Square, then waive it on their page',
 };
@@ -45,7 +45,7 @@ export function feeLine(booking, currency) {
   if (fee === null || typeof currency !== 'string') return null;
   const what = booking.status === 'late_cancelled' ? 'Late cancel fee' : 'No-show fee';
   // Paid, and staff changed the no-show to came, before or while it was paid: still paid, and said so.
-  const state = booking.status === 'attended' && fee.state === 'paid' ? 'paid, though they were marked Came' : (FEE_STATE_WORDS[fee.state] ?? 'on their bills');
+  const state = booking.status === 'attended' && fee.state === 'paid' ? 'paid, though they were marked Attended' : (FEE_STATE_WORDS[fee.state] ?? 'on their bills');
   return `${what} ${formatMinor(fee.amountMinor, currency)} · ${state}`;
 }
 
@@ -60,7 +60,7 @@ export function bookingRow(booking, currency = null) {
 
 export const NOBODY_BOOKED = 'Nobody has booked this class yet.';
 
-/** Came or no-show for one person's place (17f); null where there is nothing to say or
+/** Attended or no-show for one person's place (17f); null where there is nothing to say or
  *  do. What it is marked now (`tag`), what that means for the person (`note`), and the
  *  buttons, each `status` what the server is sent. Before the class starts
  *  (`list.canMark` false) a check-in at the gym shows as "Checked in" and nothing can be
@@ -71,7 +71,7 @@ export function markRow(booking, list) {
   const name = typeof booking?.name === 'string' && booking.name !== '' ? booking.name : 'this person';
   if (status === 'attended') {
     return {
-      tag: { label: canMark ? 'Came' : 'Checked in', tone: 'good' },
+      tag: { label: canMark ? 'Attended' : 'Checked in', tone: 'good' },
       note: '',
       actions: canMark ? [{ status: 'no_show', label: 'Change to no-show', aria: `Change ${name} to no-show` }] : [],
     };
@@ -80,7 +80,7 @@ export function markRow(booking, list) {
     return {
       tag: { label: 'No-show', tone: 'warn' },
       note: booking.packCharged === true ? 'The class stays used on their pack.' : '',
-      actions: canMark ? [{ status: 'attended', label: 'Change to came', aria: `Change ${name} to came` }] : [],
+      actions: canMark ? [{ status: 'attended', label: 'Change to attended', aria: `Change ${name} to attended` }] : [],
     };
   }
   if (status !== 'booked' || !canMark) return null;
@@ -93,7 +93,7 @@ export function markRow(booking, list) {
     tag: null,
     note: fee !== null ? `Not marked yet · No-show adds a one-time ${fee} fee` : may !== null ? `Not marked yet · No-show may add a one-time ${may} fee` : 'Not marked yet',
     actions: [
-      { status: 'attended', label: 'Came', aria: `Mark that ${name} came` },
+      { status: 'attended', label: 'Attended', aria: `Mark ${name} as attended` },
       { status: 'no_show', label: 'No-show', aria: `Mark ${name} as a no-show` },
     ],
   };
@@ -101,10 +101,10 @@ export function markRow(booking, list) {
 
 /** Under "Booked", once the class has started: how the marks get there by themselves. */
 export const MARK_HELP =
-  'Anyone who checks in from 1 hour before the class is marked Came. 15 minutes after it ends, everyone else is marked No-show, if check-in was in use at that time. You can change any of them here.';
+  'Anyone who checks in from 1 hour before the class is marked Attended. 15 minutes after it ends, everyone else is marked No-show, if check-in was in use at that time. You can change any of them here.';
 
 /** The same place, for an online class: nobody checks in at the gym for it. */
-export const MARK_HELP_ONLINE = 'This is an online class, so the app marks nobody automatically. Mark each person Came or No-show here.';
+export const MARK_HELP_ONLINE = 'This is an online class, so the app marks nobody automatically. Mark each person Attended or No-show here.';
 
 /** Staff take one person off a class before it starts (17g); null where they cannot: the
  *  class has started or is cancelled (`list.canRemove` false), or the place is not one

@@ -19,7 +19,7 @@ export const liveNewsSchema = z.discriminatedUnion("what", [
    *  the list or the app, joined, left, their age, or their account deleted. Pages that show people's
    *  names and words (the check-in log, Who came, the Leaderboard) read again. */
   z.object({ what: z.literal("people") }).strict(),
-  /** "clocked": somebody on the staff clocked in or out (32a-i): Hours and pay reads again.
+  /** "clocked": somebody on the staff clocked in or out (32a-i): Staff hours reads again.
    *  "yours": the same, told to that person's own lines alone: their clock on another screen reads again.
    *  "setup": the owner changed who records hours, or the day the week starts: every console reads again
    *  whether its person has a clock.

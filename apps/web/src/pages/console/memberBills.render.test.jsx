@@ -793,13 +793,13 @@ describe('a late cancel or no-show fee, under its membership (18h-i)', () => {
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledWith(GYM, ADA, gold.id, `fees/${FEE_ID}/payments/${PAY_ID}/void`, { reason: 'mistake' }));
   });
 
-  it('a fee paid before they were marked Came says it is no longer owed, and its void says nothing is owed again', async () => {
+  it('a fee paid before they were marked Attended says it is no longer owed, and its void says nothing is owed again', async () => {
     const paidOld = fee({ state: 'paid', stillOwed: false, payments: [{ id: PAY_ID, amountMinor: 500, method: 'cash', paidOn: '2026-10-15', by: 'Sam Owner', refunds: [], voidedRefunds: [], refundableMinor: 0, receiptNumber: 41 }], can: { pay: false, waive: false, voidPaymentId: PAY_ID } });
     const gold = withFees(held(1, GOLD, '2026-10-04', true), [paidOld]);
     orgService.getHeldMemberships.mockResolvedValue(answer([gold]));
     render(draw());
     const item = within(await feesIn()).getByTestId('held-fee');
-    expect(item.textContent).toContain('No longer outstanding: they were marked Came, or the class was cancelled. If you gave the money back, void the payment.');
+    expect(item.textContent).toContain('No longer outstanding: they were marked Attended, or the class was cancelled. If you gave the money back, void the payment.');
     fromMenu(item, /^More for the payment/, 'Void payment');
     const ask = screen.getByTestId('held-fee-void');
     expect(ask.textContent).toContain('Voiding the payment takes the fee off too, so nothing is outstanding.');
@@ -818,7 +818,7 @@ describe('a late cancel or no-show fee, under its membership (18h-i)', () => {
     render(draw());
     const item = within(await feesIn()).getByTestId('held-fee');
     expect(item.textContent).toContain('Taken off');
-    expect(item.textContent).toContain('No longer outstanding: they were marked Came, or the class was cancelled.');
+    expect(item.textContent).toContain('No longer outstanding: they were marked Attended, or the class was cancelled.');
     expect(within(item).getByTestId('held-fee-voided-payment').textContent).toContain('Voided 16 Oct 2026 by Sam Owner');
     expect(within(item).queryByRole('button', { name: /Record payment|Waive fee/ })).toBeNull();
   });
@@ -993,7 +993,7 @@ describe('a member paying a fee in the app (18k-ii-b)', () => {
     orgService.getHeldMemberships.mockResolvedValue(answer([withFee({ stillOwed: false, appPayment: OPEN })]));
     render(draw({ readOnly: true }));
     const item = await screen.findByTestId('held-fee');
-    expect(item.textContent).toContain('They were marked Came, or the class was cancelled. It comes off once their payment page in the app closes, if nothing was paid.');
+    expect(item.textContent).toContain('They were marked Attended, or the class was cancelled. It comes off once their payment page in the app closes, if nothing was paid.');
     expect(item.textContent).not.toContain('No longer outstanding');
     expect(within(item).getByTestId('held-fee-app-payment').textContent).toContain('is paying this fee in the app');
     expect(within(within(item).getByTestId('held-fee-app-payment')).queryByRole('button')).toBeNull();

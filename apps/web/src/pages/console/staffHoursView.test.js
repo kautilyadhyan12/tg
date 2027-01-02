@@ -33,8 +33,16 @@ import { consoleMenu } from './consoleMenu';
 const KOLKATA = { timezone: 'Asia/Kolkata', clockFormat: '12h' };
 const asked = (text) => periodAsked(new URLSearchParams(text));
 
-describe('who has Hours and pay in their menu', () => {
-  const inMenu = (privileges, own) => consoleMenu('iron-house', privileges, 'gym', own).pages.some((p) => p.key === 'hours');
+describe('who has Staff hours in their menu', () => {
+  const page = (privileges, own, work) => consoleMenu('iron-house', privileges, 'gym', own, work).pages.find((p) => p.key === 'hours');
+  const inMenu = (privileges, own) => page(privileges, own) !== undefined;
+
+  it('a coach who never clocks in has a page of their own, and it is called theirs', () => {
+    expect(page(ROLE_PRIVILEGES.trainer, null, true)?.label).toBe('Your hours');
+    expect(page(ROLE_PRIVILEGES.trainer, null, false)).toBeUndefined();
+    expect(page(ROLE_PRIVILEGES.trainer, 'clocks')?.label).toBe('Your hours');
+    expect(page(ROLE_PRIVILEGES.owner, null, true)?.label).toBe('Staff hours');
+  });
 
   it.each([
     ['the owner, with no hours of their own', ROLE_PRIVILEGES.owner, null, true],
@@ -52,8 +60,8 @@ describe('who has Hours and pay in their menu', () => {
 
   it('Your hours opens the page on the owner themselves, and the page alone for anybody else', () => {
     const org = { slug: 'iron-house', staffRole: 'owner', privileges: ROLE_PRIVILEGES.owner };
-    expect(ownHoursTo(org, 'u-1')).toBe('/console/iron-house/hours?person=u-1');
-    expect(ownHoursTo({ ...org, staffRole: 'trainer', privileges: ROLE_PRIVILEGES.trainer }, 'u-1')).toBe('/console/iron-house/hours');
+    expect(ownHoursTo(org, 'u-1')).toBe('/console/iron-house/hours?person=u-1&show=hours');
+    expect(ownHoursTo({ ...org, staffRole: 'trainer', privileges: ROLE_PRIVILEGES.trainer }, 'u-1')).toBe('/console/iron-house/hours?show=hours');
   });
 });
 

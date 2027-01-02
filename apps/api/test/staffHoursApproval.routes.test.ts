@@ -690,7 +690,7 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     expect((await add(gym, arjun, leaver, { day: "2026-12-22", time: "09:00" }, { day: "2026-12-22", time: "17:00" })).statusCode).toBe(200);
     expect((await personOf(gym, leaver, arjun)).days).toMatchObject([{ minutes: 480, entries: [{}], removed: [{}] }]);
 
-    // Still on the staff, with Records hours off: Hours and pay stays in their menu, and on the owner's list.
+    // Still on the staff, with Records hours off: the page stays in their menu, and on the owner's list.
     const kamal = await onStaff(gym, "Kamal Sen", "trainer");
     const only = await worked(gym, kamal, "2026-12-23", "09:00", "17:00");
     await sql`UPDATE gym_staff SET records_hours = false WHERE gym_id = ${gym.id} AND user_id = ${kamal.userId}`;

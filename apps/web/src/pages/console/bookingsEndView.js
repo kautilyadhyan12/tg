@@ -84,6 +84,7 @@ export function endingKeptLine(kind, fromDay) {
       : `Bookings for classes before ${when} don't change.`;
   }
   if (kind === 'cancel') return "Nobody else's bookings change.";
+  if (kind === 'not_held') return "An unpaid no-show fee for this class is removed. Nobody else's bookings change.";
   return "Bookings for other classes and time slots don't change.";
 }
 
@@ -94,6 +95,7 @@ export const ENDING_NOT_TOLD = "The app doesn't tell them yet. Let them know you
 export function endingConfirmLabel(kind, ending) {
   const n = endingTotal(ending);
   const bookings = n === 1 ? '1 booking' : `${n.toLocaleString('en')} bookings`;
+  if (kind === 'not_held') return `Save and end ${bookings}`;
   const verb = kind === 'cancel' ? 'Cancel class' : kind === 'slot' ? 'Cancel time slot' : kind === 'class' ? 'Archive class' : 'Move time slot';
   return `${verb} and end ${bookings}`;
 }

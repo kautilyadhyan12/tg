@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
 import { linesOf, pickLine, pickTime, pickedLine } from '../../test-pickers';
 
-const svc = vi.hoisted(() => ({ mine: vi.fn(), all: vi.fn(), person: vi.fn(), setWeekStart: vi.fn(), approve: vi.fn(), addHours: vi.fn(), changeHours: vi.fn(), removeHours: vi.fn(), exportFile: vi.fn() }));
+const svc = vi.hoisted(() => ({ mine: vi.fn(), all: vi.fn(), person: vi.fn(), personWork: vi.fn(), mineWork: vi.fn(), summary: vi.fn(), review: vi.fn(), setWeekStart: vi.fn(), approve: vi.fn(), addHours: vi.fn(), changeHours: vi.fn(), removeHours: vi.fn(), exportFile: vi.fn() }));
 const orgApi = { getMine: vi.fn() };
 const saved = vi.hoisted(() => ({ saveFile: vi.fn() }));
 vi.mock('./liveNews', async (importOriginal) => ({ ...(await importOriginal()), useLiveNews: () => undefined }));
@@ -67,9 +67,10 @@ const PRIYA = {
   ],
 };
 const RAVI = { ...PRIYA, userId: 'u-ravi', name: 'Ravi Nath', open: { clockedInAt: '2026-12-25T03:30:00.000Z', workDay: '2026-12-25', missed: true }, toApprove: null, days: [day('2026-12-25', [entry('e9', '2026-12-25', '03:30', null, 0)])] };
+const NO_WORK = { from: '2026-12-21', to: '2026-12-27', today: '2026-12-23', weekStart: 1, canCorrect: true, teachers: [], currency: 'INR', userId: 'u-arjun', name: 'Arjun Das', onStaff: true, totals: { classes: 0, attendees: null, sessions: 0, noShows: 0, lateCancels: 0, notMarked: 0 }, classes: [], sessions: [] };
 const refusal = (status, error, message) => Object.assign(new Error('refused'), { response: { status, data: { error, message } } });
 
-const openPage = (row = org(), at = '/console/iron-house/hours?when=last-week') => {
+const openPage = (row = org(), at = '/console/iron-house/hours?view=hours&when=last-week') => {
   orgApi.getMine.mockResolvedValue({ data: { orgs: [row], formerOrgs: [] } });
   render(
     <MemoryRouter initialEntries={[at]}>
@@ -83,7 +84,7 @@ const openPage = (row = org(), at = '/console/iron-house/hours?when=last-week') 
 const openPerson = async (data, row = org()) => {
   svc.all.mockResolvedValue(PAGE);
   svc.person.mockResolvedValue(data);
-  openPage(row, `/console/iron-house/hours?when=last-week&person=${data.userId}`);
+  openPage(row, `/console/iron-house/hours?view=hours&when=last-week&person=${data.userId}`);
   const panel = within(await screen.findByRole('dialog', { name: data.name }));
   await panel.findAllByTestId('hours-day');
   return panel;
@@ -96,6 +97,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-28T04:00:00Z')); // Monday, 9:30 am in Kolkata
   for (const f of Object.values(svc)) f.mockReset();
+  svc.personWork.mockResolvedValue(NO_WORK);
+  svc.mineWork.mockResolvedValue(NO_WORK);
   saved.saveFile.mockReset();
   orgApi.getMine.mockReset();
   resetConsoleOrgs();

@@ -1,16 +1,20 @@
 import {
   approveHoursResponseSchema,
   correctHoursResponseSchema,
+  correctTaughtResponseSchema,
   hoursWeekStartResponseSchema,
+  personWorkResponseSchema,
   recordsHoursResponseSchema,
   staffClockSchema,
   staffHoursPersonResponseSchema,
   staffHoursResponseSchema,
+  staffReviewResponseSchema,
+  staffWorkResponseSchema,
 } from '@app/shared';
 import authApi from './authApi';
 import { downloadName } from './orgsApi';
 
-// STAFF HOURS (ROADMAP 32a-i, 32a-ii): the signed-in person's own clock and hours, and everybody's for
+// STAFF HOURS (ROADMAP 32a-i, 32a-ii, 32b-i): the signed-in person's own clock and hours, and everybody's for
 // whoever looks after them, who approves, corrects and exports them. The server decides who may; each answer is read through its contract, so a body
 // this screen cannot read is an error, never "no hours".
 async function read(schema, what, request) {
@@ -39,6 +43,14 @@ export const staffHoursService = {
   all: (gymId, query) => read(staffHoursResponseSchema, 'staff hours', authApi.get(base(gymId), { params: query })),
   person: (gymId, userId, query) =>
     read(staffHoursPersonResponseSchema, "that person's hours", authApi.get(`${base(gymId)}/people/${encodeURIComponent(userId)}`, { params: query })),
+  /** Everybody's hours, classes and sessions added up, and what there is to review. */
+  summary: (gymId, query) => read(staffWorkResponseSchema, 'the summary', authApi.get(`${base(gymId)}/summary`, { params: query })),
+  review: (gymId, query) => read(staffReviewResponseSchema, 'the items to review', authApi.get(`${base(gymId)}/review`, { params: query })),
+  personWork: (gymId, userId, query) =>
+    read(personWorkResponseSchema, "that person's classes and sessions", authApi.get(`${base(gymId)}/people/${encodeURIComponent(userId)}/work`, { params: query })),
+  mineWork: (gymId, query) => read(personWorkResponseSchema, 'your classes and sessions', authApi.get(`${base(gymId)}/mine/work`, { params: query })),
+  /** Who taught classes that have started, or that they did not take place. `classes`: each as it stood on the screen. */
+  correctClasses: (gymId, classes, taught) => read(correctTaughtResponseSchema, 'that class', authApi.post(`${base(gymId)}/classes`, { classes, taught })),
   setRecords: (gymId, userId, on) =>
     read(recordsHoursResponseSchema, 'Records hours', authApi.put(`${base(gymId)}/people/${encodeURIComponent(userId)}/records`, { on })),
   setWeekStart: (gymId, weekStart) => read(hoursWeekStartResponseSchema, 'the week', authApi.put(`${base(gymId)}/week-start`, { weekStart })),

@@ -725,9 +725,14 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     './TickLine.jsx',
     '../../dev/ConsoleKit.jsx',
     '../../pages/console/PaymentsOverview.jsx',
-    // 32a-i: the clock under the bar, and Hours and pay.
+    // 32a-i: the clock under the bar, and Staff hours.
     './StaffClock.jsx',
     '../../pages/console/StaffHours.jsx',
+    // 32b-i: its Summary, the items to review, one person's classes and sessions, and who taught a class.
+    '../../pages/console/StaffWork.jsx',
+    '../../pages/console/StaffWorkReview.jsx',
+    '../../pages/console/StaffWorkLists.jsx',
+    '../../pages/console/TaughtBox.jsx',
     './ConsoleLayout.jsx',
     './ConsolePageGuard.jsx',
     './ConsoleSearch.jsx',

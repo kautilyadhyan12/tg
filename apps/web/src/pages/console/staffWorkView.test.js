@@ -1,0 +1,234 @@
+// THE WORDS OF THE SUMMARY, THE ITEMS TO REVIEW AND WHO TAUGHT A CLASS (ROADMAP 32b-i).
+//
+// The worst thing these words could do: say a class is somebody's that is not, or show a nought for something nobody counted.
+import { describe, expect, it } from 'vitest';
+import { ROLE_PRIVILEGES } from '@app/shared';
+import {
+  attendanceDone,
+  attendedWords,
+  classFacts,
+  classTags,
+  endedElsewhere,
+  figures,
+  forOthersWords,
+  groupCards,
+  groupOfClass,
+  hoursFacts,
+  hoursOf,
+  personTab,
+  personTabs,
+  reviewWords,
+  rowTags,
+  sameSlot,
+  sameSlotWords,
+  seenClass,
+  sessionNote,
+  taughtChoices,
+  taughtDone,
+  taughtNeeds,
+  taughtWill,
+  teacherOptions,
+  totalRow,
+} from './staffWorkView';
+import { attentionLines } from './attentionView';
+
+const work = (over = {}) => ({ classes: 0, attendees: null, sessions: 0, noShows: 0, lateCancels: 0, notMarked: 0, ...over });
+const ARJUN = { userId: 'u-arjun', name: 'Arjun Mehta' };
+const klass = (over = {}) => ({ id: 'c1', name: 'Strength', day: '2026-12-22', startMinute: 1080, minutes: 60, slot: 's1', coach: ARJUN, coveredFor: null, state: 'counted', closed: null, attended: 0, noShows: 0, notMarked: 0, ...over });
+const SHAPE = { timezone: 'Asia/Kolkata', clockFormat: '12h' };
+const NONE = { chargebacks: null, failedPayments: null, paymentDue: null, refunds: null, appPayments: null, appCancels: null, newLeads: null, wantToJoin: null, membershipsToGive: null, atRisk: null, reported: null };
+
+describe('figures', () => {
+  it.each([
+    ['nothing at all', null, work(), { hours: '–', classes: '–', attendees: '–', sessions: '–', missed: null }],
+    ['recorded hours and none worked', 0, work(), { hours: '0 min', classes: '–', attendees: '–', sessions: '–', missed: null }],
+    ['classes nobody was marked in', null, work({ classes: 3 }), { hours: '–', classes: '3', attendees: '–', sessions: '–', missed: null }],
+    ['classes where nobody came', null, work({ classes: 3, attendees: 0 }), { hours: '–', classes: '3', attendees: '0', sessions: '–', missed: null }],
+    ['only missed sessions', null, work({ noShows: 1, lateCancels: 2 }), { hours: '–', classes: '–', attendees: '–', sessions: '0', missed: '+ 3 missed' }],
+    ['a full month', 5160, work({ classes: 12, attendees: 1143, sessions: 18, noShows: 1, lateCancels: 1 }), { hours: '86 h', classes: '12', attendees: '1,143', sessions: '18', missed: '+ 2 missed' }],
+  ])('%s', (_, minutes, w, said) => {
+    expect(figures(minutes, w)).toEqual(said);
+  });
+
+  it('the total adds what is counted and stays a dash where nobody has any', () => {
+    const people = [
+      { minutes: null, work: work({ classes: 2 }) },
+      { minutes: 90, work: work({ classes: 1, attendees: 4, sessions: 2, noShows: 1, notMarked: 3 }) },
+    ];
+    expect(totalRow(people)).toEqual({ minutes: 90, work: work({ classes: 3, attendees: 4, sessions: 2, noShows: 1, notMarked: 3 }) });
+    expect(totalRow([people[0]])).toMatchObject({ minutes: null, work: { attendees: null } });
+  });
+
+  it("a person's line says what is not in their figures yet", () => {
+    const person = { open: { clockedInAt: '2026-12-22T03:30:00.000Z', workDay: '2026-12-22', missed: true }, waiting: { entries: 1, minutes: 480, check: 0 }, work: work({ notMarked: 1 }) };
+    expect(rowTags(person, '2026-12-28', SHAPE).map((t) => t.text)).toEqual(['No clock-out on Tue 22 Dec', '8 h not approved', '1 session not marked']);
+    expect(rowTags({ open: null, waiting: { entries: 0, minutes: 0, check: 0 }, work: work() }, '2026-12-28', SHAPE)).toEqual([]);
+  });
+});
+
+describe('what waits', () => {
+  it('counts each card once and names each kind', () => {
+    expect(reviewWords({ classes: 3, sessions: 2, people: 3 })).toEqual({ title: '8 items to review', detail: "3 classes · 2 personal training sessions · 3 people's hours" });
+    expect(reviewWords({ classes: 0, sessions: 1, people: 0 })).toEqual({ title: '1 item to review', detail: '1 personal training session' });
+    expect(reviewWords({ classes: 0, sessions: 0, people: 0 })).toBeNull();
+  });
+
+  it('earlier weeks are said only where the days on the screen do not hold them', () => {
+    const ended = { classes: 1, sessions: 0, people: 0, from: '2026-12-14', to: '2026-12-27' };
+    expect(endedElsewhere({ from: '2026-12-28', to: '2027-01-03', ended })).toBe(ended);
+    expect(endedElsewhere({ from: '2026-12-21', to: '2026-12-27', ended })).toBe(ended);
+    expect(endedElsewhere({ from: '2026-12-14', to: '2026-12-27', ended })).toBeNull();
+    expect(endedElsewhere({ from: '2026-12-01', to: '2026-12-31', ended })).toBeNull();
+    expect(endedElsewhere({ from: '2026-12-28', to: '2027-01-03', ended: null })).toBeNull();
+  });
+
+  it('somebody who may not correct them is told who can', () => {
+    expect(forOthersWords({ classes: 2, sessions: 1 })).toBe('2 classes and 1 personal training session are not counted or not marked yet. The owner, or staff who manage the timetable, can correct them.');
+    expect(forOthersWords({ classes: 1, sessions: 0 })).toBe('1 class is not counted or not marked yet. The owner, or staff who manage the timetable, can correct it.');
+    expect(forOthersWords({ classes: 0, sessions: 0 })).toBeNull();
+  });
+
+  it('the bell opens the list when a class or a session waits, and the Hours tab when only hours do', () => {
+    const bell = (staffHours) => attentionLines({ ...NONE, staffHours }, 'iron-house', ROLE_PRIVILEGES.owner, 'gym').find((l) => l.key === 'staff-hours');
+    const days = { from: '2026-12-21', to: '2026-12-27' };
+    expect(bell({ count: 4, classes: 2, sessions: 1, toApprove: 1, noFinish: 1, ...days })).toMatchObject({
+      count: 4,
+      title: '4 staff hours items to review',
+      note: "2 classes · 1 personal training session · 1 person's hours. Mon 21 to Sun 27 Dec",
+      to: '/console/iron-house/hours?when=dates&from=2026-12-21&to=2026-12-27&review=1',
+    });
+    expect(bell({ count: 2, classes: 0, sessions: 0, toApprove: 2, noFinish: 0, ...days })?.to).toBe('/console/iron-house/hours?when=dates&from=2026-12-21&to=2026-12-27&view=hours');
+  });
+
+  const fri = { closed: { note: 'Christmas Day' }, day: '2026-12-25' };
+  it.each([
+    ['no coach, and nobody booked', klass({ coach: null, state: 'no_coach' }), 'no_coach', ['Tue 22 Dec, 6:00 PM · No coach', 'No bookings']],
+    ['on a closed day', klass({ ...fri, state: 'closed_day' }), 'closed_day', ['Fri 25 Dec, 6:00 PM · Coach: Arjun Mehta', 'No bookings', 'Riverside was closed on this day (Christmas Day).']],
+    ['no coach on a closed day is asked who taught it first', klass({ ...fri, coach: null, state: 'no_coach' }), 'no_coach', ['Fri 25 Dec, 6:00 PM · No coach', 'No bookings', 'Riverside was closed on this day (Christmas Day).']],
+    ['nobody marked', klass({ notMarked: 9 }), 'attendance', ['Tue 22 Dec, 6:00 PM · Coach: Arjun Mehta', '9 people booked. No one is marked Attended or No-show.']],
+    ['one left to mark', klass({ attended: 4, noShows: 1, notMarked: 1 }), 'attendance', ['Tue 22 Dec, 6:00 PM · Coach: Arjun Mehta', '6 people booked. 1 is not marked.']],
+  ])('a class with %s says so', (_, c, group, lines) => {
+    expect(groupOfClass(c)).toBe(group);
+    expect(classFacts(c, '12h', 'Riverside')).toEqual(lines);
+  });
+
+  it('hours to check say what waits, and what the button does', () => {
+    const person = (over) => ({ open: null, waiting: { entries: 0, minutes: 0, check: 0 }, ...over });
+    expect(hoursFacts(person({ waiting: { entries: 2, minutes: 990, check: 1 } }))).toEqual({ lines: ['2 shifts · 16 h 30 min not approved · 1 to check first'], button: 'Check and approve' });
+    expect(hoursFacts(person({ waiting: { entries: 1, minutes: 60, check: 0 } })).lines).toEqual(['1 shift · 1 h not approved']);
+    expect(hoursFacts(person({ open: { workDay: '2026-12-22', missed: true } }))).toEqual({ lines: ['No clock-out on Tue 22 Dec'], button: 'Add finish time' });
+  });
+
+  it('a card that is dealt with stays in its place, and one the server no longer sends stays too', () => {
+    const [a, b, c] = ['2026-12-21', '2026-12-22', '2026-12-23'].map((day, i) => klass({ id: `c${i}`, day, coach: null, state: 'no_coach' }));
+    const done = new Map([['no_coach:c1', { c: b, text: 'Done.' }]]);
+    expect(groupCards('no_coach', [a, b, c], done).map((x) => [x.c.id, x.text])).toEqual([['c0', null], ['c1', 'Done.'], ['c2', null]]);
+    expect(groupCards('no_coach', [a, c], done).map((x) => [x.c.id, x.text])).toEqual([['c0', null], ['c1', 'Done.'], ['c2', null]]);
+    // Given a coach, and its attendance still to be marked: it is a card of that group, still to do.
+    const now = { ...b, coach: ARJUN, state: 'counted', notMarked: 3 };
+    expect(groupCards('attendance', [a, now, c], done).map((x) => [x.c.id, x.text])).toEqual([['c1', null]]);
+  });
+
+  it('marking is done once nobody is left', () => {
+    const list = (...s) => ({ booked: s.map((status) => ({ status })) });
+    expect(attendanceDone(list('attended', 'booked'))).toBeNull();
+    expect(attendanceDone(list('attended', 'attended', 'no_show'))).toBe('Attendance saved: 2 attendees, 1 no-show.');
+    expect(attendanceDone(list('no_show'))).toBe('Attendance saved: 0 attendees, 1 no-show.');
+  });
+});
+
+describe('who taught a class', () => {
+  const MEERA = { userId: 'u-meera', name: 'Meera Shah', onStaff: true };
+  const DEV = { userId: 'u-dev', name: 'Dev Nair', onStaff: false };
+
+  it('offers the coach it has, somebody else, nobody, and that it did not take place', () => {
+    expect(taughtChoices(klass(), true).map((o) => [o.value, o.label])).toEqual([['same', 'Arjun Mehta'], ['coach', 'Another staff member'], ['nobody', 'It took place without a coach'], ['not_held', 'It did not take place']]);
+    expect(taughtChoices(klass({ coach: null }), false).map((o) => o.value)).toEqual(['coach', 'nobody']);
+    expect(teacherOptions([MEERA, DEV, { ...ARJUN, onStaff: true }], klass())).toEqual([{ value: 'u-meera', label: 'Meera Shah' }, { value: 'u-dev', label: 'Dev Nair (no longer on staff)' }]);
+  });
+
+  it('Save waits for an answer that changes something, and says what it will do', () => {
+    expect(taughtNeeds('same', '')).toBe('Choose who taught it.');
+    expect(taughtNeeds('coach', '')).toBe('Choose the staff member.');
+    expect([taughtNeeds('coach', 'u-meera'), taughtNeeds('nobody', ''), taughtNeeds('not_held', '')]).toEqual([null, null, null]);
+    expect(taughtWill(klass(), 'coach', 'Meera Shah')).toBe('Saving moves this class from Arjun Mehta to Meera Shah, here and on the calendar.');
+    expect(taughtWill(klass({ coach: null }), 'coach', 'Meera Shah', 2)).toBe('Meera Shah becomes the coach of these 3 classes, here and on the calendar.');
+    expect(taughtWill(klass(), 'nobody', null)).toBe('Saving takes this class off Arjun Mehta, here and on the calendar.');
+  });
+
+  it('sends the class as it stood on the screen', () => {
+    expect(seenClass(klass())).toEqual({ id: 'c1', coachUserId: 'u-arjun', held: true });
+    expect(seenClass(klass({ coach: null, state: 'no_coach' }))).toEqual({ id: 'c1', coachUserId: null, held: true });
+    expect(seenClass(klass({ state: 'not_held' }))).toEqual({ id: 'c1', coachUserId: 'u-arjun', held: false });
+  });
+
+  it('only the same weekly time with no coach is settled with it', () => {
+    const none = (id, over = {}) => klass({ id, coach: null, state: 'no_coach', ...over });
+    const c = none('c1');
+    const list = [c, none('c2', { day: '2026-12-29' }), none('c3', { slot: 's2' }), none('c4', { slot: null }), klass({ id: 'c5' }), none('c6', { state: 'closed_day' })];
+    expect(sameSlot(list, c).map((o) => o.id)).toEqual(['c2']);
+    expect(sameSlot(list, none('c9', { slot: null }))).toEqual([]);
+    expect(sameSlot(list, klass())).toEqual([]);
+    expect(sameSlotWords(c, sameSlot(list, c))).toEqual({ label: 'Also for 1 other Strength class at this time with no coach', days: '29 Dec' });
+    expect(sameSlotWords(c, [1, 2, 3, 4].map((d) => none(`d${d}`, { day: `2026-12-0${d}` }))).days).toBe('1 Dec, 2 Dec, 3 Dec and 1 more');
+  });
+
+  it.each([
+    ['coach', klass(), 'Meera Shah', 'Strength, Tue 22 Dec, 6:00 PM is now counted for Meera Shah.'],
+    ['nobody', klass(), null, 'Strength, Tue 22 Dec, 6:00 PM is saved as taken without a coach.'],
+    ['held', klass(), null, 'Strength, Tue 22 Dec, 6:00 PM is now counted for Arjun Mehta.'],
+    ['held', klass({ coach: null }), null, 'Strength, Tue 22 Dec, 6:00 PM is saved as held.'],
+    ['not_held', klass(), null, 'Strength, Tue 22 Dec, 6:00 PM is saved as not held, and not counted.'],
+    ['unmarked', klass(), null, 'Strength, Tue 22 Dec, 6:00 PM: attendance is left unmarked.'],
+  ])('%s is said where it was pressed', (by, c, name, said) => {
+    expect(taughtDone(c, by, name, '12h')).toBe(said);
+  });
+});
+
+describe("one person's classes and sessions", () => {
+  it.each([
+    [klass(), 'No bookings'],
+    [klass({ attended: 13 }), '13 attendees'],
+    [klass({ attended: 1, noShows: 2 }), '1 attendee'],
+    [klass({ noShows: 2 }), 'No one attended'],
+    [klass({ notMarked: 1 }), '1 person booked, attendance not marked'],
+    [klass({ attended: 4, notMarked: 2 }), '4 attendees, 2 not marked'],
+  ])('who attended is never guessed', (c, said) => {
+    expect(attendedWords(c)).toBe(said);
+  });
+
+  it('a class that is not counted says why, and a cover whose it was', () => {
+    expect(classTags(klass({ state: 'closed_day', closed: { note: 'Christmas Day' } })).map((t) => t.text)).toEqual(['Not counted: closed that day (Christmas Day)']);
+    expect(classTags(klass({ state: 'closed_day', closed: { note: null } })).map((t) => t.text)).toEqual(['Not counted: closed that day']);
+    expect(classTags(klass({ state: 'not_held' })).map((t) => t.text)).toEqual(['Not counted: did not take place']);
+    expect(classTags(klass({ coveredFor: 'Meera Shah' })).map((t) => t.text)).toEqual(['Covered for Meera Shah']);
+    expect(classTags(klass())).toEqual([]);
+  });
+
+  it('a session says who marked it, and when one of the member’s sessions was used', () => {
+    const s = (over) => ({ status: 'attended', markedBy: 'Arjun Mehta', packCharged: false, usesLimit: false, ...over });
+    expect(sessionNote(s())).toBe('Marked by Arjun Mehta');
+    expect(sessionNote(s({ markedBy: null }))).toBe('');
+    expect(sessionNote(s({ status: 'late_cancelled', markedBy: null, packCharged: true }))).toBe("One of the member's sessions was used");
+    expect(sessionNote(s({ status: 'late_cancelled', markedBy: null }))).toBe('');
+  });
+
+  it('the tabs are what the person did, and the one asked for when it is there', () => {
+    const did = { classes: [klass()], sessions: [], totals: work({ classes: 1 }) };
+    const none = { classes: [], sessions: [], totals: work() };
+    const off = { recordsHours: false, days: [] };
+    expect(personTabs(did, { recordsHours: true, days: [] }).map((t) => t.key)).toEqual(['classes', 'hours']);
+    expect(personTabs(did, off).map((t) => t.key)).toEqual(['classes']);
+    expect(personTabs(none, off)).toEqual([]);
+    expect(personTab('hours', personTabs(did, { recordsHours: true, days: [] }))).toBe('hours');
+    expect(personTab('sessions', personTabs(did, off))).toBe('classes');
+    expect(personTab(null, [])).toBeNull();
+  });
+
+  it('their hours are a dash where nobody records them, and what waits is the finished shifts not approved', () => {
+    expect(hoursOf(null)).toEqual({ minutes: null, waiting: 0 });
+    expect(hoursOf({ recordsHours: false, days: [] })).toEqual({ minutes: null, waiting: 0 });
+    const shift = (minutes, approved, clockedOutAt = 'x') => ({ minutes, approved, clockedOutAt });
+    expect(hoursOf({ recordsHours: true, days: [{ minutes: 540, entries: [shift(480, true), shift(60, false), shift(0, false, null)] }] })).toEqual({ minutes: 540, waiting: 60 });
+  });
+});

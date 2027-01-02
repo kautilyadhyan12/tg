@@ -5,6 +5,7 @@ import { placeFor } from './consolePlaces';
 import { totalWords } from './failedPaymentsView';
 import { reviewHeadline } from './refundsToReviewView';
 import { peopleHours, spanWords } from './staffHoursView';
+import { reviewWords } from './staffWorkView';
 import { PAST_PAYMENT_DUE_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 
 // WHAT WAITS (ROADMAP V1-d; spec Part 3 §17.11): the words of the bell's "Needs attention" and
@@ -141,19 +142,23 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       to: `${base}/at-risk`,
     });
   }
-  // Weeks that have ended with hours nobody has approved (32a-ii): opens Hours and pay on those weeks.
+  // Weeks that have ended with classes, sessions or hours to put right (32a-ii, 32b-i): opens the items to review on those
+  // weeks, or the Hours tab, where everybody's are approved together, when only hours wait.
   if ((a.staffHours?.count ?? 0) > 0) {
-    const { count, toApprove, noFinish, from, to } = a.staffHours;
+    const { count, classes, sessions, toApprove, noFinish, from, to } = a.staffHours;
     const missing = `${plural(noFinish, 'person has', 'people have')} a shift with no clock-out`;
+    const hoursOnly = classes + sessions === 0;
     lines.push({
       key: 'staff-hours',
       count,
       tone: 'warn',
-      title: toApprove > 0 ? `${peopleHours(toApprove)} to approve` : missing,
-      note: `${spanWords(from, to)}${toApprove > 0 && noFinish > 0 ? `. ${missing}` : ''}`,
+      title: !hoursOnly ? plural(count, 'staff hours item to review', 'staff hours items to review') : toApprove > 0 ? `${peopleHours(toApprove)} to approve` : missing,
+      note: hoursOnly
+        ? `${spanWords(from, to)}${toApprove > 0 && noFinish > 0 ? `. ${missing}` : ''}`
+        : `${reviewWords({ classes, sessions, people: count - classes - sessions }).detail}. ${spanWords(from, to)}`,
       money: null,
       button: 'View',
-      to: `${base}/hours?when=dates&from=${from}&to=${to}`,
+      to: `${base}/hours?when=dates&from=${from}&to=${to}&${hoursOnly ? 'view=hours' : 'review=1'}`,
     });
   }
   if ((a.askedPhotos?.count ?? 0) > 0) {
@@ -235,7 +240,7 @@ function toneOf(lines) {
 }
 
 /** The counts beside the menu's pages, by the page's key: Overview's is the number of kinds
- *  waiting (the bell's lines); Leads, At risk, Failed payments, Updates and Hours and pay their own. A page
+ *  waiting (the bell's lines); Leads, At risk, Failed payments, Updates and Staff hours their own. A page
  *  with nothing waiting has no count. */
 export function menuCounts(lines) {
   const counts = {};

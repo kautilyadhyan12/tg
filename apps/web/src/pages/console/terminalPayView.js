@@ -82,7 +82,7 @@ export function terminalKeepLine(payment, name) {
   }
 }
 
-/** A fee's payment still on the Terminal after the fee was taken off (marked Came, 18d-vi-b-i). */
+/** A fee's payment still on the Terminal after the fee was taken off (marked Attended, 18d-vi-b-i). */
 export const TERMINAL_FEE_NOT_OWED = 'This fee is no longer owed. Cancel it on the Terminal.';
 
 /** What a payment that ended is said as, in the place it was pressed. */

@@ -21,7 +21,8 @@ import {
 // `version` changes when the class was saved, so the list is read again. A name the
 // server sent a record for opens that person's page (`onOpen`), where staff cancel a
 // booking's membership or see what else they hold. Once the class has started each
-// place says came or no-show, with a button to mark or change it (17f).
+// place says attended or no-show, with a button to mark or change it (17f). `onMarked(list)`:
+// told of each mark saved here, with the list as it now is.
 
 function People({ heading, help = null, rows, numbered = false, onOpen, list = null, currency = null, marks = false, onMark, busy = false, failed = null, asking = null, onAsk, onRemove }) {
   return (
@@ -146,7 +147,7 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
   );
 }
 
-export default function ClassBookingsList({ gymId, sessionId, version = 0, onOpen }) {
+export default function ClassBookingsList({ gymId, sessionId, version = 0, onOpen, onMarked = undefined }) {
   /** The answer, and the class and version it is of: never drawn under another. */
   const [read, setRead] = useState(null);
   /** Raised after a mark the server refused, so the list is read as it now is. */
@@ -178,6 +179,7 @@ export default function ClassBookingsList({ gymId, sessionId, version = 0, onOpe
     try {
       const res = await orgService.markClassBooking(gymId, sessionId, booking.bookingId, status);
       setRead((now) => (now !== null && now.key === key ? { key, list: res.data, failed: null } : now));
+      onMarked?.(res.data);
     } catch (err) {
       // Refused (the class was cancelled meanwhile, say): the server's sentence, and the list as it now is.
       setMarkFailed({ id: booking.bookingId, message: errorText(err, MARK_FAILED) });

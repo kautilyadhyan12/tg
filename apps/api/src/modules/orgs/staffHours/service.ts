@@ -32,6 +32,7 @@ import {
 import { insertAudit } from "../repo.js";
 import { OrgsError, requirePrivilege, requireStaff, requireWritableGym, requireWritablePrivilege } from "../service.js";
 import * as repo from "./repo.js";
+import { taughtHere } from "./workRepo.js";
 
 export interface StaffHoursDeps {
   sql: Sql;
@@ -231,7 +232,8 @@ export async function getPersonHours(
   query: StaffHoursQuery,
 ): Promise<StaffHoursPersonResponse> {
   const now = deps.now();
-  const name = await repo.personHere(deps.sql, gymId, personId);
+  // Somebody who taught here and never recorded hours has a page of none, beside their classes.
+  const name = (await repo.personHere(deps.sql, gymId, personId)) ?? (await taughtHere(deps.sql, gymId, personId));
   if (name === null) throw refuse(404, "person_not_found");
   const { today, weekStart } = await repo.gymClock(deps.sql, gymId, now);
   const { from, to } = periodOf(query, today, weekStart);

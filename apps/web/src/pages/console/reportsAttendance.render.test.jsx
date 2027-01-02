@@ -154,7 +154,7 @@ describe('the attendance figures', () => {
       'Busiest time':
         'Check-ins from 31 Aug 2026 to today, counted by weekday and hour in your gym\'s time zone. 1 visit staff added on a later day has no time and is left out.',
       'No-shows':
-        'Places marked No-show, out of the places marked Came or No-show, in classes that started since 1 Nov 2025 (the last 12 months). A place nobody marked is left out.',
+        'Places marked No-show, out of the places marked Attended or No-show, in classes that started since 1 Nov 2025 (the last 12 months). A place nobody marked is left out.',
     };
     for (const [label, text] of Object.entries(hows)) {
       expect(screen.queryByText(text)).toBeNull();
@@ -326,7 +326,7 @@ describe('what a gym has not done yet is never a zero', () => {
     open();
     await screen.findByTestId('tile-no-shows');
     expect(tile('no-shows').textContent).toBe(
-      'No-showsNo place has been marked Came or No-show yet (8 booked). The app marks a class when people check in around it; staff can also mark each person on the Calendar.Open the calendar',
+      'No-showsNo place has been marked Attended or No-show yet (8 booked). The app marks a class when people check in around it; staff can also mark each person on the Calendar.Open the calendar',
     );
     expect(within(tile('no-shows')).getByRole('link', { name: 'Open the calendar' }).getAttribute('href')).toBe('/console/iron-house/classes?view=week');
     expect(tableRows('Classes in the last 12 months')[1]).toEqual(['Spin', '2', '8 of 20', '40%', '–']);

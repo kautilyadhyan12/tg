@@ -4,22 +4,25 @@ import { MONTH_SHORT, WEEKDAYS, addDays, gymToday, isoWeekdayOfDay } from './hou
 import { staffRoleText, viewerPrivileges } from './consoleView';
 
 // STAFF HOURS (ROADMAP 32a-i, 32a-ii): the words and rules of the clock under the top bar and of the
-// Hours and pay page, away from the screens. Hiding is never the enforcement: every route refuses.
+// hours on the Staff hours page, away from the screens. Hiding is never the enforcement: every route refuses.
 
 /** Everybody's hours, to see, approve, correct and export: the owner's, co-owners' and whoever the owner gives "Manage staff hours". */
 export function canSeeAllHours(privileges) {
   return Array.isArray(privileges) && privileges.includes('hours.manage');
 }
 
-/** Whether Hours and pay is in this person's menu: the owner's, and whoever has hours of their own. */
-export function seesHoursPage(privileges, ownHours) {
-  return canSeeAllHours(privileges) || ownHours === 'clocks' || ownHours === 'kept';
+/** Whether the page is in this person's menu: the owner's, and whoever has hours, classes or sessions of their own. */
+export function seesHoursPage(privileges, ownHours, ownWork = false) {
+  return canSeeAllHours(privileges) || ownHours === 'clocks' || ownHours === 'kept' || ownWork === true;
 }
+
+/** What the page is called: everybody's for whoever looks after the hours, their own for anybody else. */
+export const hoursPageName = (privileges) => (canSeeAllHours(privileges) ? 'Staff hours' : 'Your hours');
 
 /** Where somebody's own hours are: the page itself, opened on them for whoever sees everybody there. */
 export function ownHoursTo(org, userId) {
   const page = `/console/${org.slug}/hours`;
-  return canSeeAllHours(viewerPrivileges(org)) && typeof userId === 'string' ? `${page}?person=${encodeURIComponent(userId)}` : page;
+  return canSeeAllHours(viewerPrivileges(org)) && typeof userId === 'string' ? `${page}?person=${encodeURIComponent(userId)}&show=hours` : `${page}?show=hours`;
 }
 
 /** "Wed 23 Dec". */
