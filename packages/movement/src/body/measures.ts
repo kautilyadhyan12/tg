@@ -571,18 +571,20 @@ const FOOT_DEFS = [
   { name: "hips up the picture", unit: "legs", of: hipsUp },
 ] as const satisfies readonly Measure[];
 
-/** How high the shoulders stand over the middle of the picture, along "down", in legs (54u): as the hips' place on it (`hipsUp`), but
- *  counted from the middle and not from the top. The body's size on the picture is misread now and then, 1.15 times too large in a
- *  fast turn (Kd's man in grey), and a place 4 legs from the top then moves 0.6 of a leg; near the middle it moves 0.1. */
-const shouldersUp: Of = (s) => {
-  const d = s.down();
-  const middle = s.middle;
-  const seen = [KP.left_shoulder, KP.right_shoulder].flatMap((i) => {
-    const p = s.point(i);
-    return p === null || d === null || middle === null ? [] : [dot(middle, d) - dot(p, d)];
-  });
-  return seen.length === 0 || s.leg === null ? null : seen.reduce((a, b) => a + b, 0) / seen.length / s.perMetre / s.leg;
-};
+/** How high these points stand over the middle of the picture, along "down", in legs (54u, the shoulders): as the hips' place on it
+ *  (`hipsUp`), but counted from the middle and not from the top. The body's size on the picture is misread now and then, 1.15 times too
+ *  large in a fast turn (Kd's man in grey), and a place 4 legs from the top then moves 0.6 of a leg; near the middle it moves 0.1. */
+const overMiddle =
+  (points: readonly number[]): Of =>
+  (s) => {
+    const d = s.down();
+    const middle = s.middle;
+    const seen = points.flatMap((i) => {
+      const p = s.point(i);
+      return p === null || d === null || middle === null ? [] : [dot(middle, d) - dot(p, d)];
+    });
+    return seen.length === 0 || s.leg === null ? null : seen.reduce((a, b) => a + b, 0) / seen.length / s.perMetre / s.leg;
+  };
 
 /** How high the shoulders stand over the hands, along "down", in legs: each shoulder over its own hand, the mean of the sides read
  *  (54u). Two parts of one body on one picture, so no floor, no foot and no standing are needed, and the person's place on the
@@ -614,7 +616,7 @@ const handsOver: Of = (s) => {
 
 /** How high a hand stands over the middle of the picture, along "down", in trunks (54q-ii, a dip): the hands stay where they hold the
  *  bars while the body sinks between them and comes up again, and in every pull, row or raise it is the hands that move. Counted from
- *  the middle as the shoulders' place is (`shouldersUp`). In trunks, never in legs: a person dipping with the knees bent in a band is
+ *  the middle as the shoulders' place is (`overMiddle`). In trunks, never in legs: a person dipping with the knees bent in a band is
  *  never seen with a leg straight, and the model guesses legs hidden behind the bars. */
 const handUp =
   (side: Side): Of =>
@@ -628,16 +630,19 @@ const handUp =
 const ownPlace: Of = () => 0;
 
 /**
- * The shoulders' place on the picture itself (54u, the burpee; `shouldersUp`), kept out of the engine's own
+ * The shoulders' place on the picture itself (54u, the burpee; `overMiddle`), kept out of the engine's own
  * limits as a foot's own measures are. A height over the floor needs a foot in the picture, and a person who stands filling most of
  * an upright phone's picture lies down with their feet out of the side of it: in Kd's Bar-Facing Burpee1 and 2 no height is given at
  * the bottom of some of the burpees, where the shoulders themselves are read in every picture. And the shoulders, not the hips, say how
  * low a person went: with the hands on the floor and the hips up they are as low as in a push-up's start. And the shoulders over the
  * hands: 0.05 to 0.26 lying with the chest on the floor on Kd's four people's burpees, 0.6 and more with the arms straight either
- * side of it (measured 2026-12-28).
+ * side of it (measured 2026-12-28). The hips' place counted the same way is a name of its own (54q-i, a leg raise: the body hangs still),
+ * beside "hips up the picture", which five movements' numbers were set from: a man's leg is read 3.5% shorter between two raises (0.78 m,
+ * then 0.755), and counted from the top his hips, hanging still, would go down 0.09 of a leg.
  */
 const PICTURE_DEFS = [
-  { name: "shoulders up the picture", unit: "legs", of: shouldersUp },
+  { name: "shoulders up the picture", unit: "legs", of: overMiddle([KP.left_shoulder, KP.right_shoulder]) },
+  { name: "hips over the middle", unit: "legs", of: overMiddle(HIPS) },
   { name: "shoulders over hands", unit: "legs", of: overHands },
   { name: "hands over shoulders", unit: "trunks", of: handsOver },
   { name: "left hand up the picture", unit: "trunks", of: handUp(LEFT), check: ownPlace },

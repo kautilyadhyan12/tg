@@ -169,7 +169,7 @@ export async function getStaffActivity(deps: StaffActivityDeps, org: OrgRow, que
     const say = STAFF_LINES[note.action];
     const payer = payerOf(note);
     const payerName = payer === null ? null : (names.get(`entry:${payer}`) ?? null);
-    const line = say === undefined ? "Made a change" : say({ meta: note.meta, about, words, currency: memberCurrency, payer: payerName });
+    const line = say === undefined ? "Made a change" : say({ meta: note.meta, about, words, currency: memberCurrency, payer: payerName, clock: org.clockFormat });
     return { id: note.id, day: note.day, minute: note.minute, workerId: note.actorId, worker: note.actorName, line };
   });
 

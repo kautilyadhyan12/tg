@@ -41,9 +41,16 @@ function Numbers({ label, words, options, value, onPick, onKeys, disabled = fals
   );
 }
 
-/** `value` is "06:30", or '' until the whole time is picked; `onChange` is given the same after each press. Nothing is
- *  chosen for the person: a time half picked is '' to the form, which refuses it. `kind` "closes" also offers 24, midnight
- *  at the end of the day, whose minutes are always 00. */
+/** What a time that was begun still lacks: 'hour', 'minute' or 'meridiem'; null for one that is whole or not begun. */
+function lacks(parts, joined) {
+  if (joined !== '' || (parts.hour === null && parts.minute === null && parts.meridiem === null)) return null;
+  if (parts.hour === null) return 'hour';
+  return parts.minute === null ? 'minute' : 'meridiem';
+}
+
+/** `value` is "06:30", or '' until the whole time is picked; `onChange` is given the same after each press, and with it
+ *  what a time half picked still lacks. Nothing is chosen for the person: a time half picked is '' to the form, which
+ *  refuses it. `kind` "closes" also offers 24, midnight at the end of the day, whose minutes are always 00. */
 export default function TimePick({ label, kind, value, clockFormat, onChange, disabled }) {
   const field = useRef(null);
   // Whether the last press was the keyboard's: an arrow key picks every number it passes.
@@ -67,7 +74,7 @@ export default function TimePick({ label, kind, value, clockFormat, onChange, di
     const joined = joinClock(merged, clockFormat);
     // Moved with it, so a time half picked is not wiped by the '' the form still holds.
     setLastValue(joined);
-    onChange(joined);
+    onChange(joined, lacks(merged, joined));
     // The press that completes an empty time closes the box; one that changes a time, or a key, leaves it open.
     if (value === '' && joined !== '' && !byKeys.current) setOpen(false);
   };

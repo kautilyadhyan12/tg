@@ -97,7 +97,6 @@ describe("the worst thing the other way: no snatch is counted by another movemen
     ["high-pull", "snatch_squat_dumbbell_5", 1, []],
     ["kettlebell-snatch", "snatch_squat_dumbbell_4 0-5.9 s", 1, []],
     ["swing", "snatch_squat_dumbbell_5", 1, []],
-    ["good-morning", "snatch_balance_barbell_3 0-14.5 s", 1, []],
     ["push-press", "snatch_balance_barbell_1 0-7.9 s", 1, []],
     ["push-press", "snatch_balance_barbell_2 1.13-12 s", 1, []],
     ["push-press", "snatch_balance_barbell_3 0-14.5 s", 2, []],
@@ -291,13 +290,14 @@ describe("how long the bar rested on the shoulders tells a snatch from a clean a
     expect(verdicts(reps(lift(0, 0.6), SQUAT_SNATCH, "one lift", 5000, { heights: plates }))).toEqual([["counted", null]]);
   });
 
-  it("a held position is read only up to the rep's bottom, says how long before the rep it looks, and each condition has one bound", () => {
+  it("a held position is read up to the rep's bottom or over the whole rep (54q-i), says how long before the rep it looks, and each condition has one bound", () => {
     const rule = SNATCH.rules.find((r) => r.name === "one lift");
     if (rule === undefined || rule.read.kind !== "held") throw new Error("the snatch has no one lift");
     const withRule = (r: object): boolean => movementSchema.safeParse({ ...SNATCH, rules: SNATCH.rules.map((x) => (x.name === "one lift" ? r : x)) }).success;
     const [first] = rule.read.position;
     expect(withRule(rule)).toBe(true);
-    expect(withRule({ ...rule, at: "rep" })).toBe(false);
+    expect(withRule({ ...rule, at: "rep" })).toBe(true);
+    for (const at of ["bottom", "lower half", "after the bottom"]) expect([at, withRule({ ...rule, at })]).toEqual([at, false]);
     expect(withRule({ ...rule, before: undefined })).toBe(false);
     expect(withRule({ ...rule, read: { kind: "held", position: [] } })).toBe(false);
     expect(withRule({ ...rule, read: { kind: "held", position: [{ ...first, atMost: 1 }] } })).toBe(false);

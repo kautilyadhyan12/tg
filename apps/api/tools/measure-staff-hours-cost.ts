@@ -1,6 +1,7 @@
-// What Hours and pay and the clock cost (ROADMAP 32a-i; CLAUDE.md §4 "Cost at full size"). One gym of 100 staff
+// What Hours and pay and the clock cost (ROADMAP 32a-i, 32a-ii; CLAUDE.md §4 "Cost at full size"). One gym of 100 staff
 // (--staff= for another size; 20 gyms of 200 members have about ten each) with a year of two shifts a day, beside 19
-// gyms of ten staff with the same. The page is read at its longest, 62 days, and at the week it opens on.
+// gyms of ten staff with the same. The page is read at its longest, 62 days, and at the week it opens on; the same 62 days
+// are approved in one press and exported, and the bell counts a year that nobody approved.
 //
 // Two numbers each: how long it takes, and how long the server's one thread is busy and answers nobody.
 //
@@ -12,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import os from "node:os";
 import postgres from "postgres";
+import { hoursFile } from "../src/modules/orgs/staffHours/file.js";
 import * as hours from "../src/modules/orgs/staffHours/service.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
@@ -36,6 +38,7 @@ const dayBack = (back: number): string => new Date(now.getTime() - back * 86_400
 
 async function cleanup(): Promise<void> {
   await sql`DELETE FROM gym_staff_hours WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
+  await sql`DELETE FROM audit_log WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
   await sql`DELETE FROM gym_staff WHERE gym_id IN (SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"})`;
   await sql`DELETE FROM gyms WHERE slug LIKE ${PREFIX + "%"}`;
   await sql`DELETE FROM users WHERE email LIKE ${PREFIX + "%@example.com"}`;
@@ -78,18 +81,20 @@ try {
   const deps: hours.StaffHoursDeps = { sql, now: () => now };
   const longest = { from: dayBack(61), to: dayBack(0) };
   const week = { period: "this-week" } as const;
+  const owner = (gym: Gym): hours.HoursChecker => ({ userId: gym.staff[0] ?? "", owner: true, clock: "12h" });
   // The answer's text too, as the route makes it.
-  const all = async (gym: Gym, query: typeof longest | typeof week): Promise<number> => JSON.stringify(await hours.getHours(deps, gym.id, query)).length;
-  const one = async (gym: Gym, person: string): Promise<number> => JSON.stringify(await hours.getPersonHours(deps, gym.id, person, longest)).length;
+  const all = async (gym: Gym, query: typeof longest | typeof week): Promise<number> => JSON.stringify(await hours.getHours(deps, gym.id, owner(gym), query)).length;
+  const one = async (gym: Gym, person: string): Promise<number> => JSON.stringify(await hours.getPersonHours(deps, gym.id, person, owner(gym), longest)).length;
 
   // Kept running from here to the end: switched on for each run, it reports a stall that is its own start.
   const delay = monitorEventLoopDelay({ resolution: 1 });
   delay.enable();
-  async function measure(name: string, run: () => Promise<unknown>): Promise<void> {
+  async function measure(name: string, run: () => Promise<unknown>, ready: () => Promise<unknown> = () => Promise.resolve()): Promise<void> {
     const walls: number[] = [];
     const busy: number[] = [];
     const stalls: number[] = [];
     for (let i = 0; i < RUNS + 1; i++) {
+      await ready();
       await new Promise((r) => setTimeout(r, 20));
       delay.reset();
       const before = performance.eventLoopUtilization();
@@ -117,6 +122,25 @@ try {
   await measure("everybody's hours, 62 days", () => all(big, longest));
   await measure("everybody's hours, this week", () => all(big, week));
   await measure("one person's 62 days", () => one(big, first));
+  const file = async (): Promise<number> => {
+    let bytes = 0;
+    for await (const part of (await hoursFile(deps, big.id, owner(big), longest)).chunks) bytes += part.length;
+    return bytes;
+  };
+  // Everybody's 62 days in one press, with what the page showed; what an earlier run approved waits again first.
+  let mark = "";
+  const waitingAgain = async (): Promise<void> => {
+    await sql`UPDATE gym_staff_hours SET approval_id = NULL WHERE gym_id = ${big.id} AND approval_id IS NOT NULL`;
+    mark = (await hours.getHours(deps, big.id, owner(big), longest)).toApprove?.mark ?? "";
+  };
+  await waitingAgain();
+  const { done } = await hours.approveHours(deps, big.id, owner(big), { key: randomUUID(), mark, ...longest });
+  const bytes = await file();
+  await waitingAgain();
+  console.log(`  one press approves ${String(done.entries)} shifts of ${String(done.people)} people; the file is ${String(Math.round(bytes / 1024))} KB`);
+  await measure("approve everybody's 62 days", () => hours.approveHours(deps, big.id, owner(big), { key: randomUUID(), mark, ...longest }), waitingAgain);
+  await measure("the Excel file of 62 days", file);
+  await measure("the bell's count, a year nobody approved", () => hours.hoursToApprove(deps, big.id, owner(big)));
   await measure("one person's own clock", () => hours.getClock(deps, first, big.id));
   await measure("all 20 owners' 62 days at the same moment", () => Promise.all([big, ...others].map((g) => all(g, longest))));
   await measure(`all ${String(STAFF)} staff's clocks at the same moment`, () => Promise.all(big.staff.map((p) => hours.getClock(deps, p, big.id))));

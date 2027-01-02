@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "id": "captains_chair_straight_leg_raise",
+  "version": 1,
+  "movement": "leg-raise",
+  "research": "Kd's research file, \"Captain's Chair Straight-Leg Raise\" (his folder, Parallel-Bar Dip/Captain's Chair Straight-Leg Raise), its six common mistakes, and bent knees from its technique (54q-i).",
+  "cue": {
+    "words": "Back against the pad, legs straight. Lift both legs until they are level with the floor, then lower slowly.",
+    "source": "Research file, \"Captain's Chair Straight-Leg Raise\": back flat against the pad, legs hanging straight; lift both legs straight up in front, the knees extended but not locked hard, until they are about parallel to the floor; lower slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file, \"Captain's Chair Straight-Leg Raise\": its technique, \"lift both legs straight up in front of you, keeping your knees extended but not locked hard\"; \"a very slight soft bend if your hamstrings are tight\"",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left thigh lean",
+          "right thigh lean"
+        ],
+        "less": [
+          "left shin lean",
+          "right shin lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 52,
+      "standard": {
+        "at": 50,
+        "source": "The research file, \"Parallel-Bar Leg Raise\", allows a knee of 150 to 170 degrees, a bend of 10 to 30; past it the raise becomes a knee raise. Not fitted: about half way between the most Kd's people's straight legs bend at the top, 33, and the least a knee raise's do, 73 (Parallel-Bar Knee Raise4)."
+      },
+      "coach": {
+        "words": "Keep your legs straight."
+      },
+      "from": "Set by form-check: the further out of the form standard, 50 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (30.85; 6 reps as filmed, 2 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (54 reps): 1.04; rounded outward."
+    },
+    {
+      "id": "legs_swung_up",
+      "name": "Swinging the legs up",
+      "source": "Research file, \"Captain's Chair Straight-Leg Raise\": \"Swinging the legs for momentum\"",
+      "camera": "not checked",
+      "why": "The camera sees the legs go up and cannot say what sent them: Kd's twelve people's proper raises go up in 0.4 to 1.4 seconds, and no video in his folders shows one swung to set a line from."
+    },
+    {
+      "id": "back_off_pad",
+      "name": "Arching the lower back away from the pad",
+      "source": "Research file, \"Captain's Chair Straight-Leg Raise\": \"Letting the lower back arch away from the pad\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them arches."
+    },
+    {
+      "id": "legs_dropped",
+      "name": "Dropping the legs",
+      "source": "Research file, \"Captain's Chair Straight-Leg Raise\": \"Dropping the legs quickly instead of lowering with control\"",
+      "camera": "not checked",
+      "why": "No video shows the legs dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's twelve people let theirs down in 0.4 to 1.3."
+    },
+    {
+      "id": "no_pelvic_curl",
+      "name": "Skipping the pelvic curl",
+      "source": "Research file, \"Captain's Chair Straight-Leg Raise\": \"Skipping the pelvic curl, which makes it a pure hip-flexor movement\"",
+      "camera": "cannot see",
+      "why": "No point lies on the pelvis or the lower back. The camera reads the hips and the shoulders, and a pelvis curled under at the top of a raise hardly moves either."
+    },
+    {
+      "id": "knees_forced_locked",
+      "name": "Forcing the knees locked",
+      "source": "Research file, \"Captain's Chair Straight-Leg Raise\": \"Forcing locked-out knees with tight hamstrings\"",
+      "camera": "cannot see",
+      "why": "A knee locked hard and a knee held straight are the same angle to the camera."
+    },
+    {
+      "id": "shoulders_shrug_or_hang",
+      "name": "Shrugging or hanging from the shoulders",
+      "source": "Research file, \"Captain's Chair Straight-Leg Raise\": \"Lifting your shoulders toward your ears\"",
+      "camera": "cannot see",
+      "why": "The camera reads one point at each shoulder: a shoulder shrugged a few centimetres looks the same to it as one pressed down."
+    }
+  ]
+}

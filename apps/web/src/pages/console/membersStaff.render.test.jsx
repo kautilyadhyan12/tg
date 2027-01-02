@@ -479,8 +479,8 @@ describe("the owner's own panel", () => {
   it('shows their permissions, which cannot be changed from this screen', async () => {
     const panel = await drawPerson('u1', 'Kd Owner');
     expect(panel.getByText('What you can do')).toBeTruthy();
-    expect(panel.getByLabelText(/^Manage staff/).checked).toBe(true);
-    expect(panel.getByLabelText(/^Manage staff/).disabled).toBe(true);
+    expect(panel.getByLabelText(/^Manage staff(?! hours)/).checked).toBe(true);
+    expect(panel.getByLabelText(/^Manage staff(?! hours)/).disabled).toBe(true);
     expect(panel.queryByRole('button', { name: 'Save permissions' })).toBeNull();
     expect(panel.getByText(/can't be changed here/i)).toBeTruthy();
   });
@@ -488,7 +488,7 @@ describe("the owner's own panel", () => {
   it('shows what the server actually holds, not "you can do everything"', async () => {
     orgService.getStaff.mockResolvedValue({ data: { staff: [{ ...OWNER, privileges: ['members.read', 'staff.manage'] }, MANAGER_TICKED] } });
     const panel = await drawPerson('u1', 'Kd Owner');
-    expect(panel.getByLabelText(/^Manage staff/).checked).toBe(true);
+    expect(panel.getByLabelText(/^Manage staff(?! hours)/).checked).toBe(true);
     expect(panel.getByLabelText(/^Remove members/).checked).toBe(false);
   });
 
@@ -499,7 +499,7 @@ describe("the owner's own panel", () => {
     expect(panel.getByText('What they can do')).toBeTruthy();
     expect(panel.getByText(/what the owner can do/i)).toBeTruthy();
     expect(panel.queryByText(/This is what you can do/i)).toBeNull();
-    expect(panel.getByLabelText(/^Manage staff/).disabled).toBe(true);
+    expect(panel.getByLabelText(/^Manage staff(?! hours)/).disabled).toBe(true);
     expect(panel.queryByRole('button', { name: 'Save permissions' })).toBeNull();
   });
 });
@@ -1169,7 +1169,10 @@ describe('what one person is allowed to do', () => {
   it('does NOT offer "Manage staff" for a manager', async () => {
     orgService.getStaff.mockResolvedValue({ data: { staff: [OWNER, MANAGER_TICKED] } });
     const panel = await drawPerson();
-    expect(panel.queryByLabelText(/^Manage staff/)).toBeNull();
+    expect(panel.queryByLabelText(/^Manage staff(?! hours)/)).toBeNull();
+    // Their hours are another permission (32a-ii): offered to anybody on staff, and off until it is ticked.
+    expect(panel.getByLabelText(/^Manage staff hours/).checked).toBe(false);
+    expect(panel.getByLabelText(/^Manage staff hours/).disabled).toBe(false);
     expect(panel.getByLabelText(/^View who's in the app/)).toBeTruthy();
   });
 
@@ -1270,7 +1273,7 @@ describe('what one person is allowed to do', () => {
     fireEvent.click(anil.getByRole('button', { name: 'Close' }));
     const owner = await openPerson('u1', 'Kd Owner');
     expect(owner.queryByText(/no box for/)).toBeNull();
-    for (const label of [/^Run classes and personal training/, /^Change gym details/, /^Manage the plan and billing/, /^Manage staff/]) {
+    for (const label of [/^Run classes and personal training/, /^Change gym details/, /^Manage the plan and billing/, /^Manage staff(?! hours)/, /^Manage staff hours/]) {
       expect(owner.getByLabelText(label).checked).toBe(true);
       expect(owner.getByLabelText(label).disabled).toBe(true);
     }

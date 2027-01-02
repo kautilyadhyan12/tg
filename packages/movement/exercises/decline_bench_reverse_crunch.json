@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "decline_bench_reverse_crunch",
+  "version": 1,
+  "movement": "reverse-crunch",
+  "research": "Kd's research file, \"Decline-Bench Reverse Crunch\" (his folder, Parallel-Bar Dip/Decline-Bench Reverse Crunch), its fourteen common mistakes (54q-i).",
+  "cue": {
+    "words": "Hold the bench behind your head. Draw your knees in, curl your hips off the bench, then lower slowly.",
+    "source": "Research file, \"Decline-Bench Reverse Crunch\": lie with the head at the high end and hold the pad or handle behind it; bring the knees up; curl the hips off the bench, the knees toward the chest; lower under control for 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "legs_only_no_curl",
+      "name": "Lifting the legs without curling the hips",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Lifting with the hip flexors only (no pelvic curl)\"",
+      "camera": "counting",
+      "rule": "hips curl up"
+    },
+    {
+      "id": "legs_swung_up",
+      "name": "Swinging the legs up",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Swinging the legs or using momentum\"",
+      "camera": "not checked",
+      "why": "A swing that leaves the hips on the bench is not counted. One that carries them up looks the same to the camera as a curl: no video in Kd's folders shows the two apart."
+    },
+    {
+      "id": "hips_lifted_too_high",
+      "name": "Lifting the hips too high",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Lifting the hips too high or rolling onto the neck\"",
+      "camera": "not checked",
+      "why": "The file asks for 5 to 15 cm, and the two whose legs go straight up, one of them in the clip members are shown, lift the hips higher, the trunk tipped 40 to 44 degrees: the camera cannot say what is too high."
+    },
+    {
+      "id": "legs_dropped",
+      "name": "Dropping the legs",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Dropping the legs quickly\"",
+      "camera": "not checked",
+      "why": "No video shows the legs dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's three people let theirs down in 0.3 to 0.8."
+    },
+    {
+      "id": "bench_too_steep",
+      "name": "Setting the bench too steep",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Bench set too steep (>30° for beginners)\"",
+      "camera": "cannot see",
+      "why": "The camera does not see the bench, and the file's own limit is for beginners: Kd's three people lie at about 23 to 34 degrees."
+    },
+    {
+      "id": "loose_grip_behind_head",
+      "name": "Holding loosely behind the head",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Weak or loose grip behind the head\"",
+      "camera": "cannot see",
+      "why": "How firmly a hand grips is not a body point."
+    },
+    {
+      "id": "pulls_with_arms",
+      "name": "Pulling hard with the arms",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Pulling hard with the arms\"",
+      "camera": "cannot see",
+      "why": "The hands stay on the bench and the elbows stay bent however hard the arms pull."
+    },
+    {
+      "id": "legs_straight_too_early",
+      "name": "Straightening the legs too early",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Straightening the legs too early\"",
+      "camera": "not checked",
+      "why": "Two of Kd's three people let the legs out straight at the bottom and send them straight up at the top, one of them in the clip members are shown: on proper reps the camera cannot call it a mistake."
+    },
+    {
+      "id": "back_arches_at_bottom",
+      "name": "Arching the lower back at the bottom",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Arching the lower back at the bottom\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them arches."
+    },
+    {
+      "id": "knees_too_far_back",
+      "name": "Bringing the knees too far back",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Going too far back with the knees (hips past vertical)\"",
+      "camera": "not checked",
+      "why": "Kd's three people's hips close to 36 to 48 degrees at the top of proper reps, and no video shows them taken too far to set a line from."
+    },
+    {
+      "id": "bounce_off_bench",
+      "name": "Bouncing off the bench",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Bouncing off the bench\"",
+      "camera": "not checked",
+      "why": "Kd's three people turn at the bottom of proper reps with no pause on most, as a bounce does, and no video shows a bounce."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Rushing the reps\"",
+      "camera": "not checked",
+      "why": "How long a rep takes is the person's own: Kd's three people's proper ones take 1.2 to 2.1 seconds, and no source gives a line."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Holding your breath for long\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a body point."
+    },
+    {
+      "id": "lifts_head_or_neck",
+      "name": "Lifting the head or craning the neck",
+      "source": "Research file, \"Decline-Bench Reverse Crunch\": \"Lifting your head or craning the neck\"",
+      "camera": "cannot see",
+      "why": "The arms lie either side of the head in this exercise, and the camera reads no measure of the head."
+    }
+  ]
+}

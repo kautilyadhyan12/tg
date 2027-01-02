@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "parallel_bar_leg_raise",
+  "version": 1,
+  "movement": "leg-raise",
+  "research": "Kd's research file, \"Parallel-Bar Leg Raise\" (his folder, Parallel-Bar Dip/Parallel-Bar Leg Raise), its ten common mistakes (54q-i).",
+  "cue": {
+    "words": "Arms straight, shoulders down. Lift both straight legs until they are level with the floor, then lower slowly.",
+    "source": "Research file, \"Parallel-Bar Leg Raise\": hold yourself up on straight arms, the shoulders pressed down and the legs hanging straight; lift the straight legs until they are at or above parallel to the floor; lower them slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "knees_bend_too_much",
+      "name": "Bending the knees too much",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Bending the knees too much, which turns the move into a knee raise\"",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left thigh lean",
+          "right thigh lean"
+        ],
+        "less": [
+          "left shin lean",
+          "right shin lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 52,
+      "standard": {
+        "at": 50,
+        "source": "The research file, \"Parallel-Bar Leg Raise\", allows a knee of 150 to 170 degrees, a bend of 10 to 30; past it the raise becomes a knee raise. Not fitted: about half way between the most Kd's people's straight legs bend at the top, 33, and the least a knee raise's do, 73 (Parallel-Bar Knee Raise4)."
+      },
+      "coach": {
+        "words": "Keep your legs straight."
+      },
+      "from": "Set by form-check: the further out of the form standard, 50 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (30.85; 6 reps as filmed, 2 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (54 reps): 1.04; rounded outward."
+    },
+    {
+      "id": "body_swings_legs_up",
+      "name": "Swinging the body to bring the legs up",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Swinging the body to bring the legs up, which hides weak abs\"",
+      "camera": "not checked",
+      "why": "The camera sees the legs go up and cannot say what sent them: Kd's twelve people's proper raises go up in 0.4 to 1.4 seconds, and no video in his folders shows one swung to set a line from."
+    },
+    {
+      "id": "support_shrugs",
+      "name": "Shrugging and losing the support",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Shrugging the shoulders toward the ears and losing the support\"",
+      "camera": "cannot see",
+      "why": "The camera reads one point at each shoulder: a shoulder shrugged a few centimetres looks the same to it as one pressed down."
+    },
+    {
+      "id": "back_arches_at_bottom",
+      "name": "Arching the lower back at the bottom",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Arching the lower back at the bottom as the legs drop\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them arches."
+    },
+    {
+      "id": "no_pelvic_curl",
+      "name": "Skipping the pelvic curl",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Using only the hip flexors, with no pelvic curl at the top\"",
+      "camera": "cannot see",
+      "why": "No point lies on the pelvis or the lower back. The camera reads the hips and the shoulders, and a pelvis curled under at the top of a raise hardly moves either."
+    },
+    {
+      "id": "legs_dropped",
+      "name": "Dropping the legs",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Dropping the legs fast and skipping the lowering phase\"",
+      "camera": "not checked",
+      "why": "No video shows the legs dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's twelve people let theirs down in 0.4 to 1.3."
+    },
+    {
+      "id": "leans_back_on_bars",
+      "name": "Leaning back too far",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Leaning back too far, which overloads the shoulders and makes the position unstable\"",
+      "camera": "not checked",
+      "why": "The trunk's lean from upright has no direction to the camera, and Kd's four people on the bars lean 4 to 19 degrees as the legs come up, forward over the hands."
+    },
+    {
+      "id": "elbows_bent",
+      "name": "Bending the elbows",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Bent elbows during the set\"",
+      "camera": "not checked",
+      "why": "No video shows the arms giving: Kd's four people on the bars hold the elbows at 148 to 180 degrees all through, and one line from so few would be a guess."
+    },
+    {
+      "id": "legs_not_high_enough",
+      "name": "Not lifting the legs high enough",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Cutting the range short, with the legs rising only partway\"",
+      "camera": "counting",
+      "rule": "thighs level"
+    },
+    {
+      "id": "breath_or_neck",
+      "name": "Holding the breath or tensing the neck",
+      "source": "Research file, \"Parallel-Bar Leg Raise\": \"Holding the breath or tensing the neck\"",
+      "camera": "cannot see",
+      "why": "Breathing and a tense neck are not body points."
+    }
+  ]
+}

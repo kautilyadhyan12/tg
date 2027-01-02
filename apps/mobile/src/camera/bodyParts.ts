@@ -50,6 +50,7 @@ const PART_OF: Readonly<Record<MeasureName, BodyPart>> = {
   "hips height": "hips",
   "hips apart": "hips",
   "hips up the picture": "hips",
+  "hips over the middle": "hips",
   "left hip over toes": "hips",
   "right hip over toes": "hips",
   "hips over toes": "hips",

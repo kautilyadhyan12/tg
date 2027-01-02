@@ -29,4 +29,11 @@ export const WAITING_FOR_PAGE: readonly string[] = [
   "band_assisted_parallel_bar_dip",
   "weighted_parallel_bar_dip",
   "l-sit",
+  // 54q-i, the leg raises and the reverse crunch (2027-01-02). Each one's clip is in its own `final` folder, right as it is.
+  "captains_chair_knee_raise",
+  "captains_chair_oblique_knee_raise",
+  "captains_chair_straight_leg_raise",
+  "parallel_bar_knee_raise",
+  "parallel_bar_leg_raise",
+  "decline_bench_reverse_crunch",
 ];

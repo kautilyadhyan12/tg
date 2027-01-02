@@ -88,6 +88,25 @@
       "from": "Set by movement-check from its standard, 134 (its source beside it), used as it is. The people's furthest rep reads 144.43."
     },
     {
+      "name": "trunk leans",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Further than standing tall allows (20, above): a good morning is the trunk tipping forward. Kd's people lean 33 to 76 degrees at the bottom of a counted rep, 24 at the least with the phone further round; a straight-leg raise on a captain's chair seen from the front, which this rule alone keeps out, 2 to 13 (measured 2027-01-02, 54q-i), not fitted."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 6.91."
+    },
+    {
       "name": "knees stay straight",
       "role": "match",
       "at": "bottom",

@@ -3,6 +3,7 @@ import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
 import { Bell, Search, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound } from 'lucide-react';
 import AskName from './AskName';
+import BellNote from './BellNote';
 import ConsoleBanner from './ConsoleBanner';
 import { BusinessTermsLine } from './BusinessTerms';
 import ConsolePageGuard from './ConsolePageGuard';
@@ -12,6 +13,7 @@ import { OpenUnder } from './ConsoleBoxes';
 import { PAGE_ICONS } from './consoleIcons';
 import { railScroller, scrollToShow } from './railScroll';
 import { useSlimMenu } from './slimMenu';
+import { useBellNote } from './useBellNote';
 import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from '../../pages/console/useConsoleOrg';
 import ClosedBusiness from './ClosedBusiness';
@@ -266,13 +268,19 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
 
 /** The bell, in the bar across the top and the phone's top bar (spec Part 3 §17.11): its count
  *  is the number of kinds of thing waiting, and it opens "Needs attention" under itself, the
- *  same lines from any page, each opening the place it is dealt with. Opening it reads again. */
-function BellButton({ lines, onOpen }) {
+ *  same lines from any page, each opening the place it is dealt with. Opening it reads again.
+ *  `bell`: the note that slides out of it when something new waits. */
+function BellButton({ lines, onOpen, bell }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef(null);
   const close = () => setOpen(false);
+  const openList = () => {
+    bell.drop();
+    onOpen();
+    setOpen(true);
+  };
   return (
-    <>
+    <span className="c-bell-spot">
       <button
         ref={anchor}
         type="button"
@@ -282,8 +290,8 @@ function BellButton({ lines, onOpen }) {
         aria-expanded={open}
         data-testid="console-bell"
         onClick={() => {
-          if (!open) onOpen();
-          setOpen((was) => !was);
+          if (open) close();
+          else openList();
         }}
       >
         <Bell size={20} aria-hidden="true" />
@@ -326,8 +334,10 @@ function BellButton({ lines, onOpen }) {
             )}
           </div>
         </OpenUnder>
-      ) : null}
-    </>
+      ) : (
+        <BellNote bell={bell} onOpen={openList} />
+      )}
+    </span>
   );
 }
 
@@ -422,6 +432,7 @@ function ConsoleShell({ look, children }) {
   const lines = attentionLines(attention, orgSlug, viewerPrivileges(org), org?.orgType);
   const counts = menuCounts(lines);
   const showBell = menu !== null && seesAnyPart(attention);
+  const bell = useBellNote(lines, org?.id ?? null, user?.id ?? null, showBell);
   // Payments overview says "Set up" until a payment provider is connected (V1-f).
   const paymentSetup = usePaymentSetup(org?.id ?? null, menu !== null && menu.pages.some((p) => p.key === 'payments'));
   // A page drawn over this one (a member's page, V2a): where it draws, the name of the page it
@@ -590,7 +601,7 @@ function ConsoleShell({ look, children }) {
                 <button type="button" className="c-bell" aria-label="Search" onClick={() => setPhoneSearch(true)} data-testid="console-search-phone">
                   <Search size={20} aria-hidden="true" />
                 </button>
-                {showBell ? <BellButton lines={lines} onOpen={reloadAttention} /> : null}
+                {showBell ? <BellButton lines={lines} onOpen={reloadAttention} bell={bell} /> : null}
                 {name ? (
                   <Link to={menu.moreTo} className="c-topbar-me" aria-label={`${name}: your account and Sign out, under More`}>
                     <span className={withTone(name, 'c-rail-av')} aria-hidden="true">
@@ -632,7 +643,7 @@ function ConsoleShell({ look, children }) {
             <>
               <SearchField key={`bar:${visit}`} inputRef={barInput} orgSlug={orgSlug} people={people} catalogue={catalogue} placeholder={placeholder} keys={searchKeysLabel(typeof navigator === 'undefined' ? '' : navigator.platform)} />
               {showNew ? <NewButton offer={offer} /> : null}
-              {showBell ? <BellButton lines={lines} onOpen={reloadAttention} /> : null}
+              {showBell ? <BellButton lines={lines} onOpen={reloadAttention} bell={bell} /> : null}
             </>
           ) : null}
           <SignedInAs name={name} role={role} />

@@ -62,5 +62,11 @@ describe('what the counts hear', () => {
     expect(changeOf('post', '/v1/orgs/g1/attendance/check-in')).toBe('visit');
     expect(changeOf('post', '/v1/orgs/g1/attendance/settings')).toBe('change');
     expect(changeOf(undefined, undefined)).toBeNull();
+    // Staff hours: a clock and a file change no count; an approval or a correction does (32a-ii).
+    for (const own of ['clock-in', 'clock-out', 'export.xlsx']) expect(changeOf('post', `/v1/orgs/g1/staff-hours/${own}`), own).toBeNull();
+    expect(changeOf('post', '/v1/orgs/g1/staff-hours/approve')).toBe('change');
+    expect(changeOf('post', '/v1/orgs/g1/staff-hours/people/u1/entries')).toBe('change');
+    expect(changeOf('put', '/v1/orgs/g1/staff-hours/people/u1/entries/e1')).toBe('change');
+    expect(changeOf('post', '/v1/orgs/g1/staff-hours/people/u1/entries/e1/remove')).toBe('change');
   });
 });

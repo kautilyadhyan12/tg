@@ -30,7 +30,7 @@ describe("the worst thing: no other movement is timed as an L-sit, and its clock
 
   it("every movement Kd's folders hold but this one is tried: standing, sitting on a chair, sitting on the floor, lying, the leg raises on the bars", () => {
     expect(others.length).toBeGreaterThanOrEqual(120);
-    const near = ["leg_raise_bars", "knee_raise_bars", "straight_leg_raise_chair", "support_hold_bars", "usual_v08", "usual_v10", "usual_v12", "usual_v05", "usual_v07", "usual_v13"];
+    const near = ["leg_raise_bars", "knee_raise_bars 1.1-5.4 s", "knee_raise_bars 5-9.3 s", "parallel_bar_leg_raise_2", "straight_leg_raise_chair", "support_hold_bars", "usual_v08", "usual_v10", "usual_v12", "usual_v05", "usual_v07", "usual_v13"];
     expect(near.filter((l) => !others.some((r) => r.label === l))).toEqual([]);
   });
 

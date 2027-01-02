@@ -397,6 +397,8 @@ describe("the words are there for every exercise the camera scores", () => {
     "standing-leg-curl": ["knees", null],
     "leg-press": ["knees", "trunk"],
     dip: ["elbows", "hands"],
+    "leg-raise": ["knees", "hands"],
+    "reverse-crunch": ["hips", null],
     halo: ["elbows", "trunk"],
     "pass-through": ["hands", "trunk"],
     "reverse-fly": ["elbows", "trunk"],

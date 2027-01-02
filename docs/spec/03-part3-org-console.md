@@ -8524,7 +8524,9 @@ one stands; anything it does not mention stays as §17 says.
   - **New** lists what this person may add, each opening the place it already has
     (`consolePlaces.js`): Add member, Add lead, New sale, Add class, Check in, a post. It makes
     nothing itself.
-  - **The bell** opens "Needs attention", the same list Overview shows, from any page.
+  - **The bell** opens "Needs attention", the same list Overview shows, from any page. Something new slides out of it as a
+    small note with its button, stays 8 seconds and folds back in, once a visit for each kind of thing (Kd, 2027-01-02,
+    `rulings/2027-01-02-32a-ii.md`).
 - **The menu.** V1-a's five groups stay. Added: a count beside a page only when something
   waits (new leads, members at risk, failed payments, a reported post; Overview's is the number
   of kinds waiting) · a group folds when its heading is pressed and stays as that person left
@@ -9564,7 +9566,7 @@ renaming or deleting one of the gym's tags.
 ## 19. Staff hours and pay (ROADMAP Stage 2 item 32; `rulings/2026-12-25-web-jobs-plan.md`)
 
 *(ADDED 2026-12-25 as a plan. 32a was split on 2026-12-27: 32a-i, then 32a-ii, 32b, 32c, and 32d the two extra
-passes, in the second web folder, all before item 31. Built: 32a-i. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
+passes, in the second web folder, all before item 31. Built: 32a-i and 32a-ii. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
 
 Kd asked for "Staff and trainer management", "salaries" and "Staff timesheets". Managing staff is built: staff are
 invited by email with a role (10.3), an owner removes them, Staff activity says who did what (4d), a class names its
@@ -9594,8 +9596,8 @@ its own routes: a trainer, a manager without the tick, and a stranger from anoth
 
 **Who sees what** (32a to 32c; the server decides, the screen only hides).
 - The owner and co-owners: everyone's hours and pay, and every setting.
-- A manager: only where the owner ticked **Can manage staff hours** or **Can see and manage staff pay** for them,
-  two ticks, off at the start, as Mindbody and Gymdesk keep them apart.
+- Anybody on staff the owner ticked **Manage staff hours** (32a-ii) or **Can see and manage staff pay** (32b) for, a manager or not: two ticks,
+  off at the start, as Mindbody and Gymdesk keep them apart. Who records hours, and the week's first day, stay the owner's.
 - Every staff member: their own hours and their own pay statements, and nobody else's.
 
 **32a. Staff hours.** Built in two halves (Kd, 2026-12-27, `rulings/2026-12-27-32a-i.md`). 32a-i: Records hours, Clock in
@@ -9616,18 +9618,24 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
   they type is kept and marked "added later". An owner or a ticked manager can set it instead.
 - **Hours are approved before they count towards pay** (32a-ii; Kd, 2027-01-02, `rulings/2026-12-27-32a-i.md`), as Deputy and Homebase have it. On Hours
   and pay, for the period shown, an owner, a co-owner or a ticked manager approves everybody's hours together or one person's. Nobody but an owner
-  approves their own. A time typed in later and a shift of 10 hours or more are marked, so they are looked at first; neither is held back by itself. An
+  approves their own hours, an owner's, or those of anybody else who holds the tick, and an approval of everybody leaves them out and says so. A time
+  typed in later and a shift of 10 hours or more are marked, so they are looked at first; neither is held back by itself. An
   entry with no clock-out cannot be approved until it has a finish, and an approved entry that is changed needs approving again. The person reads which
-  of theirs are approved; whoever can approve is told when a week has ended with hours waiting, with a button to them; each approval is in Staff
-  activity. 32b, the pay, takes approved hours alone.
+  of theirs are approved, and by whom; whoever can approve is told when a week has ended with hours waiting, with a button to them; each approval is in Staff
+  activity. 32b, the pay, takes approved hours alone. An approval is of what was on the screen: the page sends a mark of the shifts it showed, and hours that
+  changed since are refused and shown again, never approved unseen. The bell counts weeks that have ended, the oldest eight at most.
 - **Corrections.** An owner or a ticked manager adds, changes or removes anybody's entry, with a reason that is
-  asked for; the staff member changes nothing once it is closed. Every change is in Staff activity (4d) with who,
-  when, the old and new times and the reason.
+  asked for; the staff member changes nothing once it is closed, and reads on their own page every change, oldest first:
+  who, why and the times before it, for a removed shift too. Every change is in
+  Staff activity (4d) with who, when, and the old and new times; the reason, which is free words about a person, is kept with the hours alone. A ticked
+  manager corrects their own too, and an owner approves it. Two shifts of one person never overlap: the database refuses it, and the screen says which
+  hours the new ones run into. A correction sent with times somebody else has changed since is refused.
 - **The page, Hours and pay**, its own line in the menu (it is used every week): for a chosen period, each person
   with their days, each day's hours and each week's total; a person's own page for themselves. The week starts on
   the day the business picks, in the business's time zone, and a shift that passes midnight belongs to the day it
   began. A period's list scrolls inside its box (CLAUDE.md §4, a busy day).
-- **Download** the period as a file.
+- **Download** the period as an Excel file, Export hours: each shift with its hours, its approval and by whom, and a sheet of each person's totals, in
+  hours and minutes and in decimal hours for a payroll program.
 - **Kept** as the business's payments are kept, and never purged sooner: the United States asks an employer to keep
   time records two years and pay records three.
 - **Not built in 32a, kept for later:** clocking in by scanning a pass at the front desk · leave, late and half-day

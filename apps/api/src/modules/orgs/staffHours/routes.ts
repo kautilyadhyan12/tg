@@ -1,28 +1,47 @@
-// Staff hours' routes (ROADMAP Stage 2 item 32a-i): authenticate, the asker's own ceiling, Zod-parse, who may, the
+// Staff hours' routes (ROADMAP Stage 2 items 32a-i and 32a-ii): authenticate, the asker's own ceiling, Zod-parse, who may, the
 // limit that counts an address, then the work. A refused ask uses up nobody's allowance at the front desk.
 //
 //   GET  /v1/orgs/:gymId/staff-hours/clock               the caller's own clock (any staff)
 //   POST /v1/orgs/:gymId/staff-hours/clock-in   {key}    their own
 //   POST /v1/orgs/:gymId/staff-hours/clock-out  {entryId, finished?}   their own
 //   GET  /v1/orgs/:gymId/staff-hours/mine?PERIOD         their own days and entries
-//   GET  /v1/orgs/:gymId/staff-hours?PERIOD              everybody's (`staff.manage`, the owner)
-//   GET  /v1/orgs/:gymId/staff-hours/people/:userId?PERIOD    one person's (the owner)
+//   GET  /v1/orgs/:gymId/staff-hours?PERIOD              everybody's (`hours.manage`)
+//   GET  /v1/orgs/:gymId/staff-hours/people/:userId?PERIOD    one person's (`hours.manage`)
 //        PERIOD: period=this-week (or last-week, this-month, last-month), or from&to
+//   POST /v1/orgs/:gymId/staff-hours/approve {key, mark, from, to, userId?}       (`hours.manage`; an owner alone for anybody who holds it)
+//   POST /v1/orgs/:gymId/staff-hours/people/:userId/entries {key, start, finish, reason}                         (`hours.manage`)
+//   PUT  /v1/orgs/:gymId/staff-hours/people/:userId/entries/:entryId {key, seen, start, finish, reason}          (`hours.manage`)
+//   POST /v1/orgs/:gymId/staff-hours/people/:userId/entries/:entryId/remove {key, seen, reason}                  (`hours.manage`)
+//   POST /v1/orgs/:gymId/staff-hours/export.xlsx {PERIOD}                         the file (`hours.manage`)
 //   PUT  /v1/orgs/:gymId/staff-hours/people/:userId/records {on}   Records hours (the owner)
 //   PUT  /v1/orgs/:gymId/staff-hours/week-start {weekStart}        (the owner)
+import { Readable } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
-import { clockInRequestSchema, clockOutRequestSchema, hoursWeekStartRequestSchema, recordsHoursRequestSchema, staffHoursQuerySchema } from "@app/shared";
+import {
+  addHoursRequestSchema,
+  approveHoursRequestSchema,
+  changeHoursRequestSchema,
+  clockInRequestSchema,
+  clockOutRequestSchema,
+  hoursWeekStartRequestSchema,
+  recordsHoursRequestSchema,
+  removeHoursRequestSchema,
+  staffHoursQuerySchema,
+} from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
 import type { LiveNewsSender } from "../../live/news.js";
+import { contentDisposition } from "../memberList/exportCsv.js";
 import { orgParamsSchema } from "../schemas.js";
+import { hoursFile } from "./file.js";
 import * as service from "./service.js";
 
 const personParamsSchema = z.object({ gymId: z.uuid(), userId: z.uuid() }).strict();
+const entryParamsSchema = z.object({ gymId: z.uuid(), userId: z.uuid(), entryId: z.uuid() }).strict();
 
-type Standing = (deps: service.StaffHoursDeps, userId: string, gymId: string) => Promise<void>;
+type Standing<S> = (deps: service.StaffHoursDeps, userId: string, gymId: string) => Promise<S>;
 
 export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; news: LiveNewsSender; now: () => Date }): void {
   const hoursDeps: service.StaffHoursDeps = { sql: deps.sql, now: deps.now };
@@ -41,6 +60,9 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
   // A gym's whole staff clock at one address, at the front desk: counted a gym at a time.
   const readLimit = limit("orgs_staff_hours_read", 600, 6000);
   const writeLimit = limit("orgs_staff_hours_write", 120, 1200);
+  /** Approving and correcting: a month of 100 people's shifts put right in one sitting. */
+  const checkLimit = limit("orgs_staff_hours_check", 600, 3000);
+  const fileLimit = limit("orgs_staff_hours_file", 20, 60);
   /** Every ask, refused ones too, against the asker alone. */
   const askerLimit = createDualRateLimit({
     name: "orgs_staff_hours_asks",
@@ -53,11 +75,11 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
   const guarded = { preHandler: [app.authenticate, askerLimit] };
 
   /** Parses everything the route takes, then asks who may, then the limit. Null once it has answered. */
-  async function admit<P extends { gymId: string }, B>(
+  async function admit<P extends { gymId: string }, B, S>(
     req: FastifyRequest,
     reply: FastifyReply,
-    ask: { params: z.ZodType<P>; input: z.ZodType<B>; from: unknown; standing: Standing; write: boolean },
-  ): Promise<{ userId: string; params: P; input: B } | null> {
+    ask: { params: z.ZodType<P>; input: z.ZodType<B>; from: unknown; standing: Standing<S>; limit: typeof readLimit },
+  ): Promise<{ userId: string; params: P; input: B; standing: S } | null> {
     const params = ask.params.safeParse(req.params);
     const input = ask.input.safeParse(ask.from);
     if (!params.success || !input.success) {
@@ -68,9 +90,9 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
     }
     const userId = req.authUser?.id;
     if (userId === undefined) throw new Error("authenticate preHandler did not run");
-    await ask.standing(hoursDeps, userId, params.data.gymId);
-    await (ask.write ? writeLimit : readLimit)(req, reply);
-    return reply.sent ? null : { userId, params: params.data, input: input.data };
+    const standing = await ask.standing(hoursDeps, userId, params.data.gymId);
+    await ask.limit(req, reply);
+    return reply.sent ? null : { userId, params: params.data, input: input.data, standing };
   }
   const nothing = z.unknown();
   /** Hours and pay reads again, and the person's own clock on another screen of theirs; nobody else's clock does. */
@@ -79,18 +101,24 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
     deps.news.tell(gymId, { what: "staffHours", change: "clocked" });
     deps.news.tell(gymId, { what: "staffHours", change: "yours" }, userId);
   };
+  /** Every open Hours and pay page, bell and menu count, and the person's own page. */
+  const tellChecked = (gymId: string, userId: string | null, changed: boolean): void => {
+    if (!changed) return;
+    deps.news.tell(gymId, { what: "staffHours", change: "checked" });
+    if (userId !== null) deps.news.tell(gymId, { what: "staffHours", change: "yours" }, userId);
+  };
   const tellSetup = (gymId: string, changed: boolean): void => {
     if (changed) deps.news.tell(gymId, { what: "staffHours", change: "setup" });
   };
 
   app.get("/v1/orgs/:gymId/staff-hours/clock", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: orgParamsSchema, input: nothing, from: null, standing: service.requireOwn, write: false });
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: nothing, from: null, standing: service.requireOwn, limit: readLimit });
     if (ok === null) return reply;
     return reply.status(200).send(await service.getClock(hoursDeps, ok.userId, ok.params.gymId));
   });
 
   app.post("/v1/orgs/:gymId/staff-hours/clock-in", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: orgParamsSchema, input: clockInRequestSchema, from: req.body, standing: service.requireOwnWrite, write: true });
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: clockInRequestSchema, from: req.body, standing: service.requireOwnWrite, limit: writeLimit });
     if (ok === null) return reply;
     const { clock, changed } = await service.clockIn(hoursDeps, ok.userId, ok.params.gymId, ok.input.key);
     tellClocked(ok.params.gymId, ok.userId, changed);
@@ -98,7 +126,7 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
   });
 
   app.post("/v1/orgs/:gymId/staff-hours/clock-out", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: orgParamsSchema, input: clockOutRequestSchema, from: req.body, standing: service.requireOwnWrite, write: true });
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: clockOutRequestSchema, from: req.body, standing: service.requireOwnWrite, limit: writeLimit });
     if (ok === null) return reply;
     const { clock, changed } = await service.clockOut(hoursDeps, ok.userId, ok.params.gymId, ok.input);
     tellClocked(ok.params.gymId, ok.userId, changed);
@@ -106,32 +134,77 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
   });
 
   app.get("/v1/orgs/:gymId/staff-hours/mine", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: service.requireOwn, write: false });
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: service.requireOwn, limit: readLimit });
     if (ok === null) return reply;
-    return reply.status(200).send(await service.getPersonHours(hoursDeps, ok.params.gymId, ok.userId, ok.input));
+    return reply.status(200).send(await service.getPersonHours(hoursDeps, ok.params.gymId, ok.userId, null, ok.input));
   });
 
   app.get("/v1/orgs/:gymId/staff-hours", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: service.requireReader, write: false });
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: service.requireReader, limit: readLimit });
     if (ok === null) return reply;
-    return reply.status(200).send(await service.getHours(hoursDeps, ok.params.gymId, ok.input));
+    return reply.status(200).send(await service.getHours(hoursDeps, ok.params.gymId, ok.standing, ok.input));
   });
 
   app.get("/v1/orgs/:gymId/staff-hours/people/:userId", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: personParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: service.requireReader, write: false });
+    const ok = await admit(req, reply, { params: personParamsSchema, input: staffHoursQuerySchema, from: req.query, standing: service.requireReader, limit: readLimit });
     if (ok === null) return reply;
-    return reply.status(200).send(await service.getPersonHours(hoursDeps, ok.params.gymId, ok.params.userId, ok.input));
+    return reply.status(200).send(await service.getPersonHours(hoursDeps, ok.params.gymId, ok.params.userId, ok.standing, ok.input));
+  });
+
+  app.post("/v1/orgs/:gymId/staff-hours/approve", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: approveHoursRequestSchema, from: req.body, standing: service.requireChecker, limit: checkLimit });
+    if (ok === null) return reply;
+    const { done, changed } = await service.approveHours(hoursDeps, ok.params.gymId, ok.standing, ok.input);
+    // Everybody's own page reads "checked" too: an approval of everybody is news for each of them.
+    tellChecked(ok.params.gymId, ok.input.userId ?? null, changed);
+    return reply.status(200).send(done);
+  });
+
+  app.post("/v1/orgs/:gymId/staff-hours/people/:userId/entries", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: personParamsSchema, input: addHoursRequestSchema, from: req.body, standing: service.requireChecker, limit: checkLimit });
+    if (ok === null) return reply;
+    const { workDay, changed } = await service.addHours(hoursDeps, ok.params.gymId, ok.standing, ok.params.userId, ok.input);
+    tellChecked(ok.params.gymId, ok.params.userId, changed);
+    return reply.status(200).send({ workDay });
+  });
+
+  app.put("/v1/orgs/:gymId/staff-hours/people/:userId/entries/:entryId", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: entryParamsSchema, input: changeHoursRequestSchema, from: req.body, standing: service.requireChecker, limit: checkLimit });
+    if (ok === null) return reply;
+    const { workDay, changed } = await service.changeHours(hoursDeps, ok.params.gymId, ok.standing, ok.params.userId, ok.params.entryId, ok.input);
+    tellChecked(ok.params.gymId, ok.params.userId, changed);
+    return reply.status(200).send({ workDay });
+  });
+
+  app.post("/v1/orgs/:gymId/staff-hours/people/:userId/entries/:entryId/remove", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: entryParamsSchema, input: removeHoursRequestSchema, from: req.body, standing: service.requireChecker, limit: checkLimit });
+    if (ok === null) return reply;
+    const { workDay, changed } = await service.removeHours(hoursDeps, ok.params.gymId, ok.standing, ok.params.userId, ok.params.entryId, ok.input);
+    tellChecked(ok.params.gymId, ok.params.userId, changed);
+    return reply.status(200).send({ workDay });
+  });
+
+  app.post("/v1/orgs/:gymId/staff-hours/export.xlsx", guarded, async (req, reply) => {
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: staffHoursQuerySchema, from: req.body, standing: service.requireReader, limit: fileLimit });
+    if (ok === null) return reply;
+    const file = await hoursFile(hoursDeps, ok.params.gymId, ok.standing, ok.input);
+    return await reply
+      .status(200)
+      .header("content-type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+      .header("content-disposition", contentDisposition(file.filename))
+      .header("cache-control", "no-store")
+      .send(Readable.from(file.chunks));
   });
 
   app.put("/v1/orgs/:gymId/staff-hours/people/:userId/records", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: personParamsSchema, input: recordsHoursRequestSchema, from: req.body, standing: service.requireManager, write: true });
+    const ok = await admit(req, reply, { params: personParamsSchema, input: recordsHoursRequestSchema, from: req.body, standing: service.requireManager, limit: writeLimit });
     if (ok === null) return reply;
     tellSetup(ok.params.gymId, await service.setRecordsHours(hoursDeps, ok.userId, ok.params.gymId, ok.params.userId, ok.input.on));
     return reply.status(200).send({ userId: ok.params.userId, recordsHours: ok.input.on });
   });
 
   app.put("/v1/orgs/:gymId/staff-hours/week-start", guarded, async (req, reply) => {
-    const ok = await admit(req, reply, { params: orgParamsSchema, input: hoursWeekStartRequestSchema, from: req.body, standing: service.requireManager, write: true });
+    const ok = await admit(req, reply, { params: orgParamsSchema, input: hoursWeekStartRequestSchema, from: req.body, standing: service.requireManager, limit: writeLimit });
     if (ok === null) return reply;
     tellSetup(ok.params.gymId, await service.setWeekStart(hoursDeps, ok.userId, ok.params.gymId, ok.input.weekStart));
     return reply.status(200).send({ weekStart: ok.input.weekStart });

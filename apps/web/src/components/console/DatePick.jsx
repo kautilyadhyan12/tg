@@ -18,10 +18,11 @@ const WEEKDAY_HEADS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 // years back such as a date of birth; with it, an empty calendar opens on today's
 // month rather than on the earliest allowed one. `floating` opens the calendar over the page instead of pushing what is
 // under it down, for a picker in a row of buttons. `button`: the words of a plain button that opens the
-// calendar ("View another day"), in place of the field showing the day picked; it floats.
-export default function DatePick({ label, value, min, max, today, onChange, disabled, emptyText, onClear, yearSelect, floating = false, button = null, testId }) {
+// calendar ("View another day"), in place of the field showing the day picked; it floats. `opensOn`: the day whose month
+// an empty calendar opens on, where that is not today's (the week on the screen).
+export default function DatePick({ label, value, min, max, today, opensOn = today, onChange, disabled, emptyText, onClear, yearSelect, floating = false, button = null, testId }) {
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(() => openingMonth(value, yearSelect ? '' : min, today, max));
+  const [month, setMonth] = useState(() => openingMonth(value, yearSelect ? '' : min, opensOn, max));
   const wrap = useRef(null);
   const field = useRef(null);
   const sheet = useRef(null);
@@ -62,7 +63,7 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
 
   const show = () => {
     if (disabled) return;
-    setMonth(openingMonth(value, yearSelect ? '' : min, today, max));
+    setMonth(openingMonth(value, yearSelect ? '' : min, opensOn, max));
     setOpen(!open);
   };
   const canBack = !min || shiftMonth(month, -1) >= monthOf(min);

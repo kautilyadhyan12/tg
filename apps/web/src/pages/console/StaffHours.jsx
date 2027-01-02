@@ -14,23 +14,29 @@ import ViewAll from '../../components/console/ViewAll';
 import { consoleIsReadOnly } from './billingView';
 import { placeFor } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
+import { canManageStaff } from './staffView';
 import { WEEKDAYS, addDays, gymToday } from './hoursView';
 import { useLiveNews } from './liveNews';
 import { useCameBack } from './useCameBack';
 import { useOwnPress } from './useStaffClock';
+import { AddHoursButton, ApproveEverybody, ApprovePerson, ExportHours, ShiftForm } from './StaffHoursForms';
 import { useConsoleOrg } from './useConsoleOrg';
-import { PERIOD_CHOICES, canSeeAllHours, dayWords, entryWords, openWords, periodAsked, rowRole, seesHoursPage, spanWords, totalOf, weeksWorked } from './staffHoursView';
+import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, entryTags, entryWords, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
 
-// HOURS AND PAY (ROADMAP 32a-i; spec Part 3 §19): the hours each member of staff worked, by day
-// and by week. The owner sees everybody, and opens a person for their days; anybody else sees
-// their own and nobody else's, and the server refuses the rest. The period is in the address, so
-// a reload stays where it was. It is read again when somebody clocks, through live updates.
+// HOURS AND PAY (ROADMAP 32a-i, 32a-ii; spec Part 3 §19): the hours each member of staff worked, by day
+// and by week. The owner, and whoever the owner gives "Manage staff hours", sees everybody, opens a person for
+// their days, approves the hours and puts a shift right where it is shown; anybody else sees their own and nobody
+// else's, and the server refuses the rest. The period is in the address, so a reload stays where it was. It is read
+// again when somebody clocks, approves or corrects, through live updates.
 
 /** On a phone the list shows this many people first; from 768 px it scrolls inside its box. */
 const PEOPLE_FIRST = 10;
 
+/** Whether the server said this is not there, or not this person's to see: what was on the screen is no longer true. */
+const isGone = (err) => err?.response?.status === 403 || err?.response?.status === 404;
+
 /** One answer from the server for a `key`; another key is still loading. `again` reads the same one once more and
- *  keeps what is on screen until it answers. */
+ *  keeps what is on screen until it answers, and when it cannot be reached. */
 function useAnswer(key, ask) {
   const [state, setState] = useState({ key: null, data: null, error: null });
   const latest = useRef(ask);
@@ -44,7 +50,7 @@ function useAnswer(key, ask) {
     const mine = asked.current;
     latest.current().then(
       (data) => mine === asked.current && setState({ key, data, error: null }),
-      (err) => mine === asked.current && setState((was) => (was.key === key && was.data !== null ? was : { key, data: null, error: errorText(err, "We couldn't load the hours.") })),
+      (err) => mine === asked.current && setState((was) => (was.key === key && was.data !== null && !isGone(err) ? was : { key, data: null, error: errorText(err, "We couldn't load the hours.") })),
     );
   }, [key]);
   useEffect(() => {
@@ -57,8 +63,56 @@ function useAnswer(key, ask) {
   return { data: here.data, error: here.error, loading: key !== null && here.data === null && here.error === null, again };
 }
 
-/** A person's weeks, each with its total, their days and every entry. */
-function WeeksList({ person, shape }) {
+/** Every correction of a shift, oldest first, so the times that were clocked come first. */
+function Changes({ changes, day, shape }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {changesShown(changes, all).map((change, i) => {
+        const said = changeWords(change, day, shape);
+        return (
+          <span key={`${change.at} ${String(i)}`} className="c-hours-was" data-testid="hours-change">
+            <span className="c-s14 c-t2">{said.what}</span>
+            {said.was !== null ? <span className="c-s14 c-t2">{said.was}</span> : null}
+          </span>
+        );
+      })}
+      <ViewAll all={all} onChange={setAll} count={changes.length} first={CHANGES_FIRST} label={`View all ${String(changes.length)} changes`} />
+    </>
+  );
+}
+
+/** One shift: its times, what is worth knowing about it, who changed it and why, and Change for whoever may. */
+function Shift({ entry, day, person, shape, edit }) {
+  const said = entryWords(entry, day.day, person.open, shape);
+  const editing = edit !== null && edit.form === entry.id;
+  return (
+    <span className="c-hours-entry" data-testid="hours-entry">
+      <span className="c-hours-entry-top">
+        <span className="c-s14 c-t2 c-num">{said.times}</span>
+        {edit !== null && !editing ? (
+          <button type="button" className="c-btn c-btn-s c-btn-sm c-hours-change" disabled={edit.off || edit.form !== null} onClick={() => edit.open(entry.id)} aria-label={`${said.counts ? 'Change' : 'Add finish time'}: ${dayWords(day.day)}, ${said.times}`}>
+            {said.counts ? 'Change' : 'Add finish time'}
+          </button>
+        ) : null}
+      </span>
+      <span className="c-hours-tags">
+        {!said.counts ? <span className={`c-tag ${person.open?.missed ? 'c-tag-warn' : 'c-tag-good'}`}>{said.hours}</span> : null}
+        {entryTags(entry).map((tag) => (
+          <span key={tag.text} className={`c-tag c-tag-${tag.tone}`}>
+            {tag.text}
+          </span>
+        ))}
+      </span>
+      <Changes changes={entry.changes} day={day.day} shape={shape} />
+      {editing ? <ShiftForm gymId={edit.gymId} person={person} entry={entry} shape={shape} foot={edit.foot} onDirty={edit.onDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, day.day)} /> : null}
+    </span>
+  );
+}
+
+/** A person's weeks, each with its total, their days and every entry. `edit`: for whoever may put a shift right; null
+ *  on somebody's own page. */
+function WeeksList({ person, shape, edit = null }) {
   const weeks = weeksWorked(person);
   if (weeks.length === 0) return <p className="c-s14 c-t2 m-0">No hours in this period.</p>;
   // One whole week is already named, with its total, above the list.
@@ -78,16 +132,27 @@ function WeeksList({ person, shape }) {
               <li key={day.day} className="c-hours-day" data-testid="hours-day">
                 <span className="c-s14 c-w6 c-t1 c-hours-dayname">{dayWords(day.day)}</span>
                 <span className="c-hours-entries">
-                  {day.entries.map((entry) => {
-                    const said = entryWords(entry, day.day, person.open, shape);
+                  {day.entries.map((entry) => (
+                    <Shift key={entry.id} entry={entry} day={day} person={person} shape={shape} edit={edit} />
+                  ))}
+                  {day.removed.map((gone) => {
+                    const said = removedWords(gone, day.day, shape);
                     return (
-                      <span key={entry.id} className="c-hours-entry">
-                        <span className="c-s14 c-t2 c-num">{said.times}</span>
-                        {entry.addedLater ? <span className="c-tag c-tag-plain">Added later</span> : null}
-                        {!said.counts ? <span className={`c-tag ${person.open?.missed ? 'c-tag-warn' : 'c-tag-good'}`}>{said.hours}</span> : null}
+                      <span key={gone.id} className="c-hours-entry" data-testid="hours-removed">
+                        <span className="c-hours-entry-top">
+                          <span className="c-s14 c-t2 c-num c-hours-gone">{said.times}</span>
+                          <span className="c-tag c-tag-plain">Removed</span>
+                        </span>
+                        <Changes changes={gone.changes} day={day.day} shape={shape} />
+                        <span className="c-s14 c-t2">{said.what}</span>
                       </span>
                     );
                   })}
+                  {edit !== null && edit.said !== null && edit.said.day === day.day ? (
+                    <span className="c-s14" role="status" style={{ color: 'var(--good)' }}>
+                      {edit.said.text}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="c-s14 c-w6 c-t1 c-num c-hours-sum">{day.entries.some((entry) => entry.clockedOutAt !== null) ? hoursWords(day.minutes) : '–'}</span>
               </li>
@@ -99,8 +164,8 @@ function WeeksList({ person, shape }) {
   );
 }
 
-/** One person's days, opened from the right by the owner: read for themselves, and again with the list. */
-function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn, onClose }) {
+/** One person's days, opened from the right by whoever looks after the hours: read for themselves, and again with the list. */
+function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn, readOnly, onChanged, onClose }) {
   const { data, error, loading, again } = useAnswer(`${gymId}|${userId}|${queryKey}`, () => staffHoursService.person(gymId, userId, query));
   const seen = useRef(turn);
   useEffect(() => {
@@ -108,6 +173,38 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
     seen.current = turn;
     again();
   }, [turn, again]);
+  // The one form open here: a shift's id, or 'add'. One whose shift somebody else has removed since is shut.
+  const [form, setForm] = useState(null);
+  const [dirty, setDirty] = useState(false);
+  // Whether the open form already says what Save waits for.
+  const [waits, setWaits] = useState(false);
+  const tellDirty = (isDirty, isWaiting) => {
+    setDirty(isDirty);
+    setWaits(isWaiting);
+  };
+  const [said, setSaid] = useState(null);
+  // The panel's foot, where the open form puts its buttons.
+  const [foot, setFoot] = useState(null);
+  const open = form === 'add' || (data !== null && data.days.some((d) => d.entries.some((e) => e.id === form))) ? form : null;
+  const edit = {
+    gymId,
+    form: open,
+    off: readOnly,
+    said,
+    foot,
+    onDirty: tellDirty,
+    open: (id) => {
+      setSaid(null);
+      setForm(id);
+    },
+    close: () => setForm(null),
+    done: (what, workDay, from) => {
+      setForm(null);
+      setSaid(correctedWords(what, workDay, from, data));
+      onChanged();
+    },
+  };
+  const shownDay = data !== null && said !== null && data.days.some((d) => d.day === said.day);
   const waiting = data === null ? null : openWords(data.open, data.today, shape);
   return (
     <SidePanel
@@ -115,7 +212,10 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
       sub={row === null ? null : rowRole(row, orgType)}
       onClose={onClose}
       saveLabel={null}
-      cancelLabel="Close"
+      cancelLabel={open === null ? 'Close' : null}
+      foot={<span ref={setFoot} className="contents" />}
+      unsaved={dirty && open !== null}
+      unsavedNote={dirty && open !== null && !waits}
       testId="hours-person-panel"
     >
       {error !== null ? <ConsoleFailed message={error} onRetry={again} newLook /> : null}
@@ -124,7 +224,18 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
         <>
           <PeriodHead data={data} minutes={totalOf(data.days.map((d) => d.minutes))} label="Total" />
           {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
-          <WeeksList person={data} shape={shape} />
+          <ApprovePerson key={queryKey} gymId={gymId} person={data} readOnly={readOnly} onChanged={onChanged} />
+          {open === 'add' ? (
+            <ShiftForm gymId={gymId} person={data} entry={null} shape={shape} foot={foot} onDirty={tellDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, null)} />
+          ) : (
+            <AddHoursButton disabled={readOnly || open !== null} onOpen={() => edit.open('add')} />
+          )}
+          {said !== null && !shownDay ? (
+            <p className="c-s14 m-0" role="status" style={{ color: 'var(--good)' }}>
+              {said.text}
+            </p>
+          ) : null}
+          <WeeksList person={data} shape={shape} edit={edit} />
         </>
       ) : null}
     </SidePanel>
@@ -147,6 +258,8 @@ const WaitingTag = ({ waiting }) => <span className={`c-tag ${waiting.missed ? '
 
 function PersonRow({ person, orgType, page, shape, onOpen, later }) {
   const waiting = openWords(person.open, page.today, shape);
+  const approval = approvalOf(person);
+  const check = toCheckWords(person.waiting.check);
   const week = page.days.length <= 7;
   return (
     <li className={later ? 'c-hours-later' : undefined} data-testid={`hours-row-${person.userId}`}>
@@ -154,7 +267,13 @@ function PersonRow({ person, orgType, page, shape, onOpen, later }) {
         <span className="c-hours-who">
           <span className="c-s15 c-w6 c-t1 c-hours-name">{person.name}</span>
           <span className="c-s14 c-t2">{rowRole(person, orgType)}</span>
-          {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
+          {waiting !== null || approval !== null ? (
+            <span className="c-hours-tags">
+              {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
+              {approval !== null ? <span className={`c-tag c-tag-${approval.tone}`}>{approval.text}</span> : null}
+              {check !== null ? <span className="c-tag c-tag-warn">{check}</span> : null}
+            </span>
+          ) : null}
         </span>
         {week
           ? page.days.map((day, i) => (
@@ -208,11 +327,21 @@ function WeekStart({ gymId, value, disabled, onSaved }) {
   );
 }
 
-function AllHours({ org, data, shape, onOpen }) {
+function AllHours({ org, data, shape, readOnly, onOpen, onChanged }) {
   const [all, setAll] = useState(false);
   const page = { today: data.today, days: Array.from({ length: daysInPeriod(data.from, data.to) }, (_, i) => addDays(data.from, i)) };
   const week = page.days.length <= 7;
   if (data.people.length === 0) {
+    const staffList = placeFor(org.slug, viewerPrivileges(org), 'staff');
+    if (staffList === null) {
+      return (
+        <section className="c-card p-5 md:p-6">
+          <p className="c-s15 c-t2 m-0" data-testid="hours-none">
+            No hours to show. The owner can switch on Records hours for each person in the staff list; they can then clock in and out at the top of the console.
+          </p>
+        </section>
+      );
+    }
     return (
       <section className="c-card p-5 md:p-6">
         <EmptyPage
@@ -220,7 +349,7 @@ function AllHours({ org, data, shape, onOpen }) {
           testId="hours-none"
           words="No hours to show. Open a person in your staff list and press Switch on Records hours. They can then clock in and out at the top of the console, and their hours show here."
         >
-          <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'staff')} className="c-btn c-btn-p">
+          <PlaceLink to={staffList} className="c-btn c-btn-p">
             Open staff list
           </PlaceLink>
         </EmptyPage>
@@ -230,6 +359,7 @@ function AllHours({ org, data, shape, onOpen }) {
   return (
     <section className="c-card c-hours-card" aria-label="Staff hours">
       <PeriodHead data={data} minutes={data.people.reduce((sum, p) => sum + totalOf(p.minutes), 0)} label="All staff" />
+      <ApproveEverybody key={`${data.from}|${data.to}`} gymId={org.id} page={data} readOnly={readOnly} onChanged={onChanged} />
       <div className="c-hours-list">
         {week ? (
           <div className="c-hours-row c-hours-row-week c-hours-heads c-s14 c-w6" aria-hidden="true">
@@ -264,6 +394,7 @@ function OwnHours({ data, shape }) {
     <section className="c-card p-5 md:p-6 flex flex-col gap-5" aria-label="Your hours" data-testid="own-hours">
       <PeriodHead data={data} minutes={totalOf(data.days.map((d) => d.minutes))} label="Total" />
       {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
+      <p className="c-s14 c-t2 m-0">The owner, or a manager they choose, approves your hours. If a time is wrong, tell them.</p>
       <WeeksList person={data} shape={shape} />
     </section>
   );
@@ -304,6 +435,7 @@ export default function StaffHours() {
 function HoursPage({ org }) {
   const [params, setParams] = useSearchParams();
   const everybody = canSeeAllHours(viewerPrivileges(org));
+  const readOnly = consoleIsReadOnly(org);
   const allowed = seesHoursPage(viewerPrivileges(org), org.ownHours);
   const asked = periodAsked(params);
   const queryKey = asked.query === null ? null : JSON.stringify(asked.query);
@@ -345,9 +477,12 @@ function HoursPage({ org }) {
 
   return (
     <div className="c-page c-hours">
-      <header className="flex flex-col gap-1.5 min-w-0">
-        <h1 className="c-h1">Hours and pay</h1>
-        <p className="c-sub">{everybody ? 'The hours your staff worked, by day and by week' : 'The hours you worked, by day and by week'}</p>
+      <header className="c-page-headrow">
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <h1 className="c-h1">Hours and pay</h1>
+          <p className="c-sub">{everybody ? 'The hours your staff worked, by day and by week' : 'The hours you worked, by day and by week'}</p>
+        </div>
+        {everybody && answer.data !== null && answer.data.people.length > 0 ? <ExportHours key={`${answer.data.from}|${answer.data.to}`} gymId={org.id} from={answer.data.from} to={answer.data.to} /> : null}
       </header>
 
       {!allowed ? (
@@ -370,7 +505,7 @@ function HoursPage({ org }) {
                 </div>
               </>
             ) : null}
-            {everybody && answer.data !== null ? <WeekStart gymId={org.id} value={answer.data.weekStart} disabled={consoleIsReadOnly(org)} onSaved={readAgain} /> : null}
+            {canManageStaff(viewerPrivileges(org)) && answer.data !== null ? <WeekStart gymId={org.id} value={answer.data.weekStart} disabled={readOnly} onSaved={readAgain} /> : null}
           </div>
           {asked.problem !== null ? (
             <p className="c-s14 m-0" role="alert" style={{ color: 'var(--bad)' }}>
@@ -381,7 +516,7 @@ function HoursPage({ org }) {
 
           {answer.loading ? <ConsoleLoading label="Loading hours…" newLook /> : null}
           {answer.error !== null ? <ConsoleFailed message={answer.error} onRetry={again} newLook /> : null}
-          {answer.data !== null && everybody ? <AllHours org={org} data={answer.data} shape={shape} onOpen={(id) => set({ person: id })} /> : null}
+          {answer.data !== null && everybody ? <AllHours org={org} data={answer.data} shape={shape} readOnly={readOnly} onChanged={readAgain} onOpen={(id) => set({ person: id })} /> : null}
           {everybody && queryKey !== null && opened !== null ? (
             <PersonPanel
               key={opened}
@@ -393,6 +528,8 @@ function HoursPage({ org }) {
               queryKey={queryKey}
               shape={shape}
               turn={turn}
+              readOnly={readOnly}
+              onChanged={readAgain}
               onClose={() => set({ person: null })}
             />
           ) : null}

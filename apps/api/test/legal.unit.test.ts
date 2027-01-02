@@ -215,6 +215,8 @@ const KEPT_TABLES: Record<string, KeptAfterDeletionId> = {
   gym_staff_invites: "business_records",
   gym_staff_roles: "business_records",
   gym_staff_hours: "staff_hours",
+  gym_staff_hours_approvals: "staff_hours",
+  gym_staff_hours_changes: "staff_hours",
   gym_co_owner_requests: "business_records",
   gym_owner_requests: "business_records",
   gym_member_notes: "business_records",
@@ -689,7 +691,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
     // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
     // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
-    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2027-01-02", hash: "60da0829ecdc4bca" });
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2027-01-02", hash: "1281c9cbc93260ae" });
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {

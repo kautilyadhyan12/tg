@@ -43,6 +43,9 @@ export const PROOF_FILES = [
   "test/pullsOthersProof.test.ts",
   "test/pullsTurnedProof.test.ts",
   "test/dipsProof.test.ts",
+  "test/legRaisesProof.test.ts",
+  "test/legRaisesTurnedProof.test.ts",
+  "test/legRaisesOthersProof.test.ts",
   "test/straightArmsProof.test.ts",
   "test/straightArmsOthersProof.test.ts",
   "test/straightArmsTurnedProof.test.ts",
@@ -63,7 +66,7 @@ export const PROOF_FILES = [
   "test/qualityDrawnProof.test.ts",
 ];
 
-/** GitHub runs the proof on sixteen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
+/** GitHub runs the proof on seventeen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
  *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
  *  on that reading (test/helpers/replayProofs.ts): eight files, each one group of videos, on three machines. Until then
  *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
@@ -84,14 +87,16 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "references-pulls": ["test/pullsProof.test.ts", "test/pullsOthersProof.test.ts", "test/dipsProof.test.ts"],
   // Every other movement's video from further round, read four times each (54p): off the pulls' part, which took 22.8 of its 25 minutes.
   "references-turned": ["test/pullsTurnedProof.test.ts", "test/straightArmsTurnedProof.test.ts"],
-  // The straight arms (54p), and the leg machines off "rest", which took up to 22.3 minutes with them.
-  "references-shoulders": ["test/straightArmsProof.test.ts", "test/straightArmsOthersProof.test.ts", "test/legMachinesProof.test.ts"],
+  // The straight arms (54p).
+  "references-shoulders": ["test/straightArmsProof.test.ts", "test/straightArmsOthersProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],
   // Off the legs' part since 54t-ii, which took 18.9 minutes with the cleans' (every judged set from the floor since its round one).
   "references-hinges": ["test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts", "test/cleansProof.test.ts"],
   "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts", "test/fliesProof.test.ts", "test/machineChestProof.test.ts"],
   // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3.
   "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
+  // Out of "rest" since 54q-i, as 54q-ii asked: the leg machines' file alone took 9 to 15 minutes of a part that reached 22.3.
+  "references-machines": ["test/legMachinesProof.test.ts", "test/legRaisesProof.test.ts", "test/legRaisesTurnedProof.test.ts", "test/legRaisesOthersProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],

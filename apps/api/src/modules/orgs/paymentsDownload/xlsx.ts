@@ -1,4 +1,4 @@
-// A small Excel (.xlsx) writer for the payments download (ROADMAP 18n): a file that opens
+// A small Excel (.xlsx) writer for the payments download (ROADMAP 18n) and staff hours (32a-ii): a file that opens
 // tidy — bold headings with filter arrows, the top row kept in place, columns wide enough,
 // real dates and money with its currency's own decimals — which a CSV cannot carry.
 //
@@ -14,6 +14,8 @@ import { currencyDecimals, minorToPriceText } from "@app/shared";
 export type Cell =
   | { kind: "text"; value: string; bold?: boolean }
   | { kind: "int"; value: number }
+  /** Shown to two places: 9.1333 as 9.13. */
+  | { kind: "decimal"; value: number; bold?: boolean }
   /** In `currency`'s minor units: yen has none smaller, so 5000 JPY is 5,000 (18s). */
   | { kind: "money"; minor: number; currency: string; bold?: boolean }
   | { kind: "date"; day: string }
@@ -105,6 +107,8 @@ function cellXml(cell: Cell, ref: string): string {
       return `<c r="${ref}" t="inlineStr" s="${String(cell.bold === true ? STYLE.textBold : STYLE.text)}"><is><t xml:space="preserve">${xmlText(cell.value)}</t></is></c>`;
     case "int":
       return `<c r="${ref}" s="${String(STYLE.int)}"><v>${String(cell.value)}</v></c>`;
+    case "decimal":
+      return `<c r="${ref}" s="${String(cell.bold === true ? STYLE.moneyBold : STYLE.money)}"><v>${String(cell.value)}</v></c>`;
     case "money":
       return `<c r="${ref}" s="${String(moneyStyle(cell.currency, cell.bold === true))}"><v>${moneyValue(cell.minor, cell.currency)}</v></c>`;
     case "date":

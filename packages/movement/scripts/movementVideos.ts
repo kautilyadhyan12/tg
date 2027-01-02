@@ -62,6 +62,10 @@ export interface MovementVideo {
    *  extension, filmed to show it): its reps set no line for them and it is never a good-form video for them; the judge
    *  must mark them, and no other, and the coach say their words (formCheck.ts `shownRows`). Its reps still count. */
   readonly shows?: readonly string[];
+  /** As `shows`, where the reps are this exercise's own good form and the mistake only of another exercise of the same movement (54q-i: a
+   *  knee raise, done with a straight-leg raise chosen, is that raise with its knees bent). Its reps set no line for the mistake, the judge
+   *  must mark them where it sees them, and they are proper reps everywhere else, the form score's among them. */
+  readonly showsForAnother?: readonly string[];
   /** A known wrong count, kept in the table in plain sight until the job named here fixes it. */
   readonly open?: string;
   /** Another movement whose dips the squat's own words reach, counted 0: why, in plain sight. Every other movement says
@@ -193,6 +197,10 @@ const SNATCH_LOSES = (what: string): string =>
 const HANDS_AS_HE_SETS_UP = (movement: string): string =>
   `54r: before his first leg press (0 to 5 s) he lifts a hand off the handle to his belt and puts it back, and that one bend of the arm, the other joints still, counts once under ${movement}. ` +
   "The camera cannot see that the hand is empty; his five leg presses count nothing there.";
+/** Under the reverse crunch (54q-i), legs lifted with the hips left on the bench: never counted, and told what to do. */
+const NO_CURL =
+  "54q-i, Kd's go to the plan: the legs go up and the hips stay on the bench, the trunk tipping 4 to 6 degrees where a curl tips it 30 to 43: counted 0 and told " +
+  "\"Curl your hips off the bench to count.\" His own wrong-form video shows it, and the camera cannot tell the other from it.";
 const floorOther = (label: string, phone: "floor" | "raised", view: View, seen: string): MovementVideo => ({ ...other(`movement-points/${label}`, FLOOR_PERSON, view, seen), ...(phone === "floor" ? { floor: true } : {}) });
 
 export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
@@ -1479,6 +1487,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 1,
     sets: true,
     sha256: "8522053adc8da613593de10c55149da117cee29156c700b1eeac3b1a88908f1d",
+    under: {
+      "leg-raise": {
+        told:
+          "54q-i: played twice as slowly, one of his legs hidden by the bench and the other guessed, the thigh is read hanging and then 71 degrees up: " +
+          "told \"Lift your legs higher to count.\" once, never counted; as filmed and under every other replay nothing is said.",
+      },
+    },
     seen: 
       "2026-12-10 (54m-i; Kd's EZ curl bar/EZ-Bar Preacher Curl3, the reference): side on at a red preacher bench, green lines and a white ball drawn beside " +
       "him. The bar low (0 to 1.0 s), curled (2.0 to 2.3), lowered (4.0); the video jumps to another take at 4.3 s, the bar up: played to 4.2 s, one curl.",
@@ -1648,6 +1663,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 3,
     sets: true,
     sha256: "c066d340166db0219318263cbf5a5b8f4f0d3ecf9884653b0e5c1b5050e81c42",
+    under: {
+      "reverse-crunch": {
+        told:
+          "54q-i: lying back on an incline bench with the arms overhead, and somebody passing in front as he moves, his hips are read to close 21 degrees: told \"Curl your hips " +
+          "off the bench to count.\" once, never counted; as filmed and under every other replay nothing is said.",
+      },
+    },
     seen:
       "2026-12-12 (54m-ii; Kd's Dumbbells/Incline Dumbbell Triceps Extension1): on an incline bench, side on, his head at the picture's right, " +
       "a play button over him as it begins (0 to 0.4 s). Arms straight up (0), lowered beside his head (0.7 to 2.0), up (2.3 to 3.0), lowered " +
@@ -5025,6 +5047,268 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "hanging from a belt, a play button over his hips to 0.3 s. Arms straight (0 s), down (1.0 to 1.3), straight (2.4 to 3.2), down (3.9 to 4.2), straight (5.6 to " +
       "6.8), down (7.7 to 8.0), slowly up, and straight (10.2 to the end): three.",
   },
+  // ── The leg raises (54q-i): Kd's three Captain's Chair folders, Parallel-Bar Knee Raise and Parallel-Bar Leg Raise. A rep is from the legs
+  //    hanging, up, and back to hanging; where a video opens with the legs up it is played from where they first hang, as a live set begins. ──
+  {
+    file: "movement-points/captains_chair_knee_raise_1",
+    movement: "leg-raise",
+    person: "man, black T-shirt and trousers, white shoes, grey gym",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "a75681a4d8dd1270d71d9e5c260dd3c3e2fc0a8e64d2d72e8308105edb2c6355",
+    seen:
+      "2027-01-02 (54q-i; Kd's Captain's Chair Knee Raise, the source of the clip members are shown): from his front left, about half turned, a play button " +
+      "over his hips to 1.1 s. Legs hanging (0 to 0.4 s), knees at the chest (1.2), hanging (2.5 to 2.9), up (3.5 to 3.9), hanging (5.0 to 5.3), up (5.9 to " +
+      "6.1) and all but hanging as it ends (7.0): three.",
+  },
+  {
+    file: "movement-points/captains_chair_knee_raise_2",
+    cut: [1, 5.84],
+    movement: "leg-raise",
+    person: "woman, pink top, black leggings, white shoes",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "61e8ac7d30af9c21d936a59c67610005a5bc6ea537ef0ff21b6a8202a16ac556",
+    seen:
+      "2027-01-02 (54q-i; Kd's Captain's Chair Knee Raise2): facing the phone, a little turned. It opens with her knees up: played from 1 s, her legs " +
+      "hanging. Up (2.3 to 2.5), hanging (3.3 to 3.9), up (4.6 to 4.9), hanging as it ends (5.5 to 5.8): two.",
+    checked: { kinds: ["camera"], why: "A hand holds the camera: the chair, the hands and the shoulders move together by less than the rule on them allows, and every other line is an angle of the body's own." },
+  },
+  {
+    file: "movement-points/parallel_bar_knee_raise_3",
+    cut: [0.6, 6.4],
+    movement: "leg-raise",
+    person: "woman, white top, dark red leggings, purple captain's chair",
+    view: "between",
+    reps: 2,
+    sets: false,
+    showsForAnother: ["knees_bend_too_much"],
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Knee Raise3, done on a captain's chair): from her front left, a hand holding the camera and following her, her " +
+      "feet below the picture as her legs hang. Hanging (0.6 to 1.5 s), up (2.2 to 2.4), hanging (3.3 to 4.0), up (4.7 to 4.9), hanging (5.9 to 6.4): two; a " +
+      "third is cut off at its top by another screen.",
+  },
+  {
+    file: "movement-points/parallel_bar_knee_raise_4",
+    cut: [0, 5.05],
+    movement: "leg-raise",
+    person: "woman, pink top, black shorts and hat",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "172e4c27457411853c96d353aec420ea9c613050da82ce66b60d28d5d4357d54",
+    showsForAnother: ["knees_bend_too_much"],
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Knee Raise4, done on a captain's chair): side on, facing left, a play button over her hips to 0.4 s. Legs hanging " +
+      "(0 to 0.6 s), knees up over the hips, the shins out in front (1.5 to 1.9), hanging (3.4 to 5): one. At 5.1 s another screen covers her.",
+  },
+  {
+    file: "movement-points/captains_chair_oblique_knee_raise_1",
+    cut: [1.4, 3.97],
+    movement: "leg-raise",
+    person: "man, black vest and shorts, brown shoes, blue wall",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "aeebbbe3ad81e1a6bebd7d14910337d66ca6e418b0b8027a09d4335c251cbb20",
+    seen:
+      "2027-01-02 (54q-i; Kd's Captain's Chair Oblique Knee Raise, the source of the clip members are shown), its first take: facing the phone. It opens with " +
+      "a raise begun before the video: played from 1.4 s, his legs hanging. Knees up to his left side (2.6 to 2.8), hanging (3.5 to 3.9): one.",
+  },
+  {
+    file: "movement-points/captains_chair_oblique_knee_raise_1",
+    cut: [4.05, 8.3],
+    movement: "leg-raise",
+    person: "man, black vest and shorts, brown shoes, blue wall",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "aeebbbe3ad81e1a6bebd7d14910337d66ca6e418b0b8027a09d4335c251cbb20",
+    under: {
+      "squat-jump": {
+        phoneOpen: {
+          why:
+            "54q-i: under the squat jump, on the phone's own reading alone, his first raise counts one: his knees bend, his feet lift 0.14 of a leg together and come down " +
+            "again, and how far his feet stand apart is not read. No job: nobody chooses a squat jump to hang on a captain's chair.",
+          differences: ["the laptop counts 0, the phone 1", "the phone also says 5.3 s counted"],
+        },
+      },
+    },
+    seen:
+      "2027-01-02 (54q-i; Kd's Captain's Chair Oblique Knee Raise), its second take, the camera nearer: legs hanging, swung a little to his left (4.0 to 4.9 " +
+      "s), knees up to his right side (5.4 to 5.6), hanging (6.2 to 7.0), up (7.5 to 7.7), hanging as it ends (8.2): two.",
+    checked: { kinds: ["camera"], why: "His hips turn to the side with each raise, and the room stands still in every picture looked at." },
+  },
+  {
+    file: "movement-points/straight_leg_raise_chair",
+    movement: "leg-raise",
+    person: "woman, navy leggings, red and white ankle bands, captain's chair",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "3898c293eb94722716314a4c3468ae020be62068f4b5f96c88ff6c639296a71a",
+    seen:
+      "2027-01-02 (54q-i; Kd's Captain's Chair Straight-Leg Raise1, the source of the clip members are shown): side on, facing right. Legs hanging (0 to 0.7 " +
+      "s), straight legs a little above level (1.5 to 1.6), hanging (2.6 to 2.9), up (3.5 to 3.8), hanging (4.7 to 5.0), up (5.6 to 5.9), all but hanging as " +
+      "it ends (6.6): three.",
+  },
+  {
+    file: "movement-points/captains_chair_straight_leg_raise_3",
+    cut: [1.2, 6.85],
+    movement: "leg-raise",
+    person: "man, red T-shirt, white shorts",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "be906e0094a3d5186b26b30bc83dc111760ff88f0dff7f82d1241364c721fbb9",
+    seen:
+      "2027-01-02 (54q-i; Kd's Captain's Chair Straight-Leg Raise3): facing the phone, so the raised legs point at it. It opens with a raise begun before the " +
+      "video: played from 1.2 s, his legs hanging. Up (2.9 to 3.1), hanging (3.8 to 4.9), up (5.3 to 5.6), hanging (6.6 to 6.8): two; a third is cut off on " +
+      "its way up.",
+    checked: { kinds: ["camera"], why: "A hand holds the camera: the chair, the hands and the shoulders move together by less than the rule on them allows, and every other line is an angle of the body's own." },
+  },
+  {
+    file: "movement-points/parallel_bar_leg_raise_3",
+    cut: [3.2, 12.27],
+    movement: "leg-raise",
+    person: "man, grey gilet, jeans, captain's chair",
+    view: "between",
+    reps: 2,
+    sets: false,
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Leg Raise3, done on a captain's chair): nearly side on, facing right, a hand holding the camera, his toes at the " +
+      "picture's edge with the legs up. It opens with the legs on their way up: played from 3.2 s, hanging. Up, level (5.7 to 6.4), hanging (7.8 to 8.7), up " +
+      "(9.9 to 10.9), all but hanging as it ends (12.2): two.",
+  },
+  {
+    file: "movement-points/knee_raise_bars",
+    cut: [1.1, 5.4],
+    movement: "leg-raise",
+    person: "woman, long fair hair, black jumper, green-lit gym",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "80a6b132cabf7e334a6ea96129aad0c97f69fb0f4192612f78ba7d4386b2b40c",
+    showsForAnother: ["knees_bend_too_much"],
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Knee Raise1, the source of the clip members are shown), its first half: side on, facing right, held on " +
+      "straight arms. It opens with her knees up: played from 1.1 s, her legs hanging a little in front of her. Up (2.1 to 2.2), down (3.1 to 3.4), up (4.0), " +
+      "down (5.0 to 5.4): two. From 4.5 s the hand holding the camera lowers it slowly, so the second half is a set of its own.",
+    checked: { kinds: ["camera"], why: "The hand holding the camera drifts 18 cm over the two raises, slowly. Every line of the leg raise is stated, none fitted, so it sets none wrong, and both raises count." },
+  },
+  {
+    file: "movement-points/knee_raise_bars",
+    cut: [5, 9.3],
+    movement: "leg-raise",
+    person: "woman, long fair hair, black jumper, green-lit gym",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "80a6b132cabf7e334a6ea96129aad0c97f69fb0f4192612f78ba7d4386b2b40c",
+    showsForAnother: ["knees_bend_too_much"],
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Knee Raise1), its second half: legs hanging a little in front of her (5.0 to 5.4 s), up (6.0), down (7.1 to 7.4), " +
+      "up (8.0), down as it ends (9.1): two. The camera is lowered slowly all through, 0.1 of her leg over the four seconds.",
+    checked: { kinds: ["camera"], why: "The camera drifts 10 cm over the two raises, as in its first half: both count." },
+  },
+  {
+    file: "movement-points/parallel_bar_knee_raise_2",
+    cut: [4.9, 10.7],
+    movement: "leg-raise",
+    person: "man, camouflage cap, black vest, outdoor bars",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "449d5e7c0d77854ec4b1ce097d9d4f75f0d3a16216db53848acb1dc5c9e2fa9f",
+    showsForAnother: ["knees_bend_too_much"],
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Knee Raise2): side on, facing left, held on straight arms. To 3.5 s he hangs still, his knees hidden behind the bars' " +
+      "post, then raises them once (4.3): played from 4.9 s, where they hang in view. Legs hanging (5.0 to 5.5), up (6.1 to 6.3), hanging (6.9 to 7.4), up (8.0 to " +
+      "8.2), hanging (8.9 to 9.3), up (9.9 to 10.1), hanging as it ends (10.7): three.",
+  },
+  {
+    file: "movement-points/leg_raise_bars",
+    movement: "leg-raise",
+    person: "man, bare chest, black trousers, white room, low parallel bars",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "7b84e6a8f6e8c810e388c0f5ce682f8f9f558b77e2e6d57f69aa5910e81af20a",
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Leg Raise1): half turned to the phone, held on straight arms. Legs hanging (0 to 2.9 s), straight legs up past " +
+      "level, the feet at his face (3.5 to 3.7), hanging (4.4 to 4.9), up (5.7 to 5.9), hanging (6.6 to 7.2), up (7.9 to 8.0), hanging as it ends (8.8): " +
+      "three.",
+  },
+  {
+    file: "movement-points/parallel_bar_leg_raise_2",
+    movement: "leg-raise",
+    person: "man, black T-shirt, grey trousers, red rack",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "ace8ed8939d492be5bb1d0cd96969d0602cd712f300d0dbbc36e1b0be0f5583f",
+    under: {
+      "l-sit": {
+        replayOpen: {
+          replays: ["slower", "twice as slow"],
+          why:
+            "54q-i: played 1.5 or 2 times as slowly, his straight legs are held at level or above for 1.4 to 1.8 s at the top of each raise, in an L-Sit's own shape, and its " +
+            "clock runs for them: 4.2 and 5.5 s over his three raises. None to fix: for that long it is one (the limit told Kd at 54q-ii).",
+        },
+      },
+    },
+    seen:
+      "2027-01-02 (54q-i; Kd's Parallel-Bar Leg Raise2, the source of the clip members are shown): side on, facing left, held on straight arms, a play button " +
+      "over his hips from 1.2 to 1.6 s. Legs hanging a little in front (0 to 1.2 s), straight legs above level (2.2 to 2.4), hanging (3.2 to 3.6), up (4.5 to " +
+      "4.7), hanging (5.5 to 5.8), up (6.7 to 6.9), all but hanging as it ends (7.6): three.",
+  },
+  // ── The reverse crunches (54q-i): Kd's Decline-Bench Reverse Crunch folder. A rep is from the hips down on the bench, curled up off it, and back. ──
+  {
+    file: "movement-points/reverse_crunch_decline_1",
+    cut: [0.6, 12.27],
+    movement: "reverse-crunch",
+    person: "man, white vest, red shorts, decline bench",
+    view: "side",
+    reps: 6,
+    sets: true,
+    sha256: "693b64f5c6663bed03fa8f6c566d06c96fbf1f9911bd2692f88d63301a50c756",
+    seen:
+      "2027-01-02 (54q-i; Kd's Decline-Bench Reverse Crunch1, his right-form video): side on, lying head to the right, the knees bent all through. It opens " +
+      "on his way down: played from 0.6 s, his hips on the bench. Hips curled up (1.4 to 1.6 s), down (2.5), up (3.3 to 3.5), down (4.4), up (5.1 to 5.4), " +
+      "down (6.4), up (7.1 to 7.3), down (8.3 to 8.5), up (9.5 to 9.8), down (10.6), up (11.4 to 11.7) and the hips back on the bench as it ends, the knees still over them: six.",
+    checked: { kinds: ["fade"], why: "No fade: looked at again picture by picture from 10.7 s, his sixth curl is one unbroken curl, his legs crossing the sign behind him, and a screen recorder's small picture comes up in a corner at 12.2 s. At 9.0 s the video goes back 0.2 s in the middle of his way up, his hips still on the bench: that curl takes that much longer." },
+  },
+  {
+    file: "movement-points/reverse_crunch_decline_2",
+    cut: [1.7, 6.6],
+    movement: "reverse-crunch",
+    person: "man, dark red T-shirt, black shorts, blue rack, decline bench",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "9231f62bf3d9b933f653227960c6b1b6816679f0d06631ad47b234efea86374a",
+    seen:
+      "2027-01-02 (54q-i; Kd's Decline-Bench Reverse Crunch variation2): side on, lying head to the right, the legs let out straight at the bottom and sent " +
+      "straight up at the top. It opens near the top: played from 1.7 s, his hips on the bench. Up (3.0 to 3.2 s), down (4.4 to 4.5), up (5.6 to 5.9), his " +
+      "hips back on the bench as it ends, the knees still over them: two.",
+  },
+  {
+    file: "movement-points/decline_reverse_crunch_variation_1",
+    movement: "reverse-crunch",
+    person: "woman, pink top and shorts, blue socks, decline bench",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "24ce09dbb8d7ed6d336396b4399be8a994c372d5fb22281c93a4ce5769957ee9",
+    seen:
+      "2027-01-02 (54q-i; Kd's Decline-Bench Reverse Crunch variation1, the source of the clip members are shown): side on, lying head to the right. Neither " +
+      "of its two takes holds a whole rep: the way up of the second (1.53 to 2.21 s) and the way down of the first (0.50 to 1.47) are joined at the top, " +
+      "where the two pictures are the same, on the laptop (Kd, 2027-01-02: the good parts of a video may be used). Hips on the bench (0 s), curled up, the " +
+      "legs straight up (0.7), down (1.6): one.",
+    checked: { kinds: ["take", "camera"], why: "The join itself, at 0.7 s, both pictures with her legs straight up; the two takes stand 2 to 3 cm apart." },
+  },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   {
     file: "movement-points/split_squat_smith",
@@ -5247,12 +5531,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-11-23 (52c-i; Kd's smith machines/Smith-Machine Split Squat3), counted by eye from pictures at 2 and 4 a second. Side on, his back half to the phone: he sets up until 3.5 s, steps back, then two split squats (the bottoms at 4.3 and 6.8 s). " +
       "An open case under the lunge since 54g, judged under every other movement (0 each): the video check finds the camera moving, sliding up to 10 cm a second until 2.73 s and drifting 8 cm after, the room too plain to read from 6.2 s (a member's phone stands still). Side on, his far leg is hidden in most pictures, and both his dips read as another movement.",
   },
-  // Lying, seated or held on the bars (52c-ii): the movements nearest floor work and holds, never counted or timed.
-  other("movement-points/reverse_crunch_decline_1", "decline reverse crunch, 1", "side", "A decline-bench reverse crunch: lying on a decline bench, the knees drawn up to the chest."),
-  other("movement-points/reverse_crunch_decline_2", "decline reverse crunch, 2", "side", "A decline-bench reverse crunch, a variation: lying on a decline bench, the knees drawn up to the chest."),
-  other("movement-points/leg_raise_bars", "leg raise on the bars", "front", "A leg raise on the parallel bars: held on straight arms, the straight legs raised to level and lowered."),
-  other("movement-points/knee_raise_bars", "knee raise on the bars", "side", "A knee raise on the parallel bars: held on straight arms, the knees raised and lowered."),
-  other("movement-points/straight_leg_raise_chair", "captain's chair straight-leg raise", "between", "A captain's chair straight-leg raise: the forearms on the pads, the straight legs raised and lowered."),
+  // Lying, seated or held on the bars (52c-ii): the movements nearest floor work and holds, never counted or timed. Since 54q-i the leg
+  // raises and the reverse crunches are movements of their own, above; these two lift the legs and leave the hips on the bench.
+  { ...other("movement-points/decline_reverse_crunch_wrong", "man, white vest, red shorts, decline bench", "side", "2027-01-02 (54q-i; Kd's Decline-Bench Reverse Crunch wrong, its own crosses over it): side on, lying head to the right, the legs swung up and let down with the hips on the bench all through. It opens with the legs up: played from 0.9 s, where they are down. Up (1.5 to 1.7 s, 2.9 to 3.1, 4.3 to 4.5, 5.6 to 5.8): four."), cut: [0.9, 6], under: { "reverse-crunch": { told: NO_CURL } } },
+  { ...other("movement-points/decline_reverse_crunch_2", "woman, pink top and shorts, blue socks, decline bench", "side", "2027-01-02 (54q-i; Kd's Decline-Bench Reverse Crunch2): side on, lying head to the right, the knees drawn in over her, her hips hardly leaving the bench (0.5 and 2.5 s): two, in two takes that join with the legs down (1.3 s). Played to 2.97 s, before a third."), cut: [0, 2.97], under: { "reverse-crunch": { told: NO_CURL } } },
   // ── A phone on the floor or raised, the usual positions of other exercises (52a-ii-b-i): no squat in any ───────────
   floorOther("usual_v02", "floor", "front", "The phone on the floor, upright: he stands and turns round slowly."),
   { ...floorOther("usual_v03", "floor", "front", "The phone on the floor, on its long side: he stands and turns round."), under: { curl: { replayOpen: { replays: ["slower", "twice as slow"], why: "He stands and turns round, an arm swinging up 116 degrees with the elbow bent: played 1.5 or 2 times as slowly it lasts a curl's time and counts 1. No job yet (54m-i's handoff, for Kd)." } } } },
@@ -5629,10 +5911,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "push-press": {
         open: PUSH_PRESS_COUNTS_A_BALANCE("his two snatch balances count two"),
-      },
-      "good-morning": {
-        open:
-          "54t-iii: under the good morning his bend as he lowers the bar from overhead to his upper back, 4.9 to 5.5 s, counts one: his trunk 28 degrees forward, his knees at 129, the bar on his back, and then he stands. A shallow good morning moves just so; what came before, the bar overhead, is not the good morning's to read.",
       },
     },
     sha256: "bea4ab1ad5753c3229981bd19dba6b2eb706d3412dbb24f61715ad0da2936af0",

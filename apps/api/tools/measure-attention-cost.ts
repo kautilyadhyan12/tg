@@ -192,7 +192,7 @@ try {
 
   const deps: AttentionDeps = { sql, now: () => now, squareEnvironment: null };
   // The owner: every part.
-  const reader: AttentionReader = { timezone: "Europe/London", privileges: ORG_PRIVILEGES.filter((t) => !WITHOUT.includes(t)) };
+  const reader: AttentionReader = { timezone: "Europe/London", privileges: ORG_PRIVILEGES.filter((t) => !WITHOUT.includes(t)), owner: true };
   const read = async (gym: Made): Promise<string> => {
     const { attention } = await getAttention(deps, gym.gymId, gym.owner, reader);
     if (WITHOUT.length === 0 && attention.atRisk?.count !== gym.atRisk) throw new Error(`expected ${String(gym.atRisk)} at risk, read ${String(attention.atRisk?.count ?? null)}`);

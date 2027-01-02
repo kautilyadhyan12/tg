@@ -251,6 +251,50 @@ export const HELD_CASES: readonly HeldCase[] = [
   },
   // The dip (ROADMAP 54q-ii): Kd's parallel-bar, band-assisted and weighted dip folders.
   { name: "dip", videos: 4, untried: [] },
+  // The leg raises and the reverse crunch (ROADMAP 54q-i): Kd's captain's chair and parallel-bar folders, and his decline-bench reverse crunch.
+  // A man seated at a preacher bench, one leg hidden and the other guessed, is told to lift his legs at half speed, written on his video. And
+  // the two videos whose hips stay on the bench are told to curl them, under every replay: that is the exercise's own named mistake.
+  // A man at an incline triceps extension is told so once, somebody passing in front of him, written on his video.
+  {
+    name: "leg-raise",
+    videos: 14,
+    untried: ["nearer: captains_chair_knee_raise_2 1-5.84 s", "nearer: parallel_bar_knee_raise_3 0.6-6.4 s", "nearer: parallel_bar_leg_raise_3 3.2-12.27 s"],
+    told: ["twice as slow: preacher_curl_ez_bar_3 0-4.2 s"],
+  },
+  {
+    name: "reverse-crunch",
+    videos: 3,
+    untried: ["nearer: reverse_crunch_decline_1 0.6-12.27 s", "nearer: reverse_crunch_decline_2 1.7-6.6 s", "nearer: decline_reverse_crunch_variation_1"],
+    told: [
+      "passer-by: triceps_incline_dumbbell_1 0.4-7.98 s",
+      "farther: decline_reverse_crunch_wrong 0.9-6 s",
+      "farther: decline_reverse_crunch_2 0-2.97 s",
+      "tilted left: decline_reverse_crunch_wrong 0.9-6 s",
+      "tilted left: decline_reverse_crunch_2 0-2.97 s",
+      "tilted right: decline_reverse_crunch_wrong 0.9-6 s",
+      "tilted right: decline_reverse_crunch_2 0-2.97 s",
+      "15 a second: decline_reverse_crunch_wrong 0.9-6 s",
+      "15 a second: decline_reverse_crunch_2 0-2.97 s",
+      "8 a second: decline_reverse_crunch_wrong 0.9-6 s",
+      "8 a second: decline_reverse_crunch_2 0-2.97 s",
+      "uneven: decline_reverse_crunch_wrong 0.9-6 s",
+      "uneven: decline_reverse_crunch_2 0-2.97 s",
+      "shaky: decline_reverse_crunch_wrong 0.9-6 s",
+      "shaky: decline_reverse_crunch_2 0-2.97 s",
+      "chip's gap: decline_reverse_crunch_wrong 0.9-6 s",
+      "chip's gap: decline_reverse_crunch_2 0-2.97 s",
+      "passer-by: decline_reverse_crunch_wrong 0.9-6 s",
+      "passer-by: decline_reverse_crunch_2 0-2.97 s",
+      "passer-by at the bottom: decline_reverse_crunch_wrong 0.9-6 s",
+      "passer-by at the bottom: decline_reverse_crunch_2 0-2.97 s",
+      "faster: decline_reverse_crunch_wrong 0.9-6 s",
+      "faster: decline_reverse_crunch_2 0-2.97 s",
+      "slower: decline_reverse_crunch_wrong 0.9-6 s",
+      "slower: decline_reverse_crunch_2 0-2.97 s",
+      "twice as slow: decline_reverse_crunch_wrong 0.9-6 s",
+      "twice as slow: decline_reverse_crunch_2 0-2.97 s",
+    ],
+  },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {

@@ -1,5 +1,5 @@
 {
-  "version": 36,
+  "version": 37,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -3793,6 +3793,168 @@
       "lufs": -16.1
     },
     {
+      "file": "name_captains_chair_knee_raise_1.m4a",
+      "words": "Captain's chair knee raise.",
+      "heard": "Captain's chair knee raise.",
+      "by": "ggml-base.en",
+      "sha256": "60a0ff569c3312c8890231bd8626c1aba55a8774db89a169be90c7fe576b0895",
+      "seconds": 1.91,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_captains_chair_oblique_knee_raise_1.m4a",
+      "words": "Captain's chair oblique knee raise.",
+      "heard": "Captain's chair oblique knee raise.",
+      "by": "ggml-base.en",
+      "sha256": "dd46e36676d8fba8c5bd325acc8bd48f7feeeb0475e8b765fcaca52c3ff78040",
+      "seconds": 2.57,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_captains_chair_straight_leg_raise_1.m4a",
+      "words": "Captain's chair straight-leg raise.",
+      "heard": "Captain's chair straight leg raise.",
+      "by": "ggml-base.en",
+      "sha256": "8d0bfeedbf61ed3c7a822126f34bc114e190148c471167f7456881049316e646",
+      "seconds": 2.5,
+      "lufs": -16
+    },
+    {
+      "file": "name_parallel_bar_knee_raise_1.m4a",
+      "words": "Parallel-bar knee raise.",
+      "heard": "parallel bar knee raise",
+      "by": "ggml-base.en",
+      "sha256": "c878e7c0ac5e9b3b165330b6bfe4c087520206e6326a7bee54052c3bc16dc8a9",
+      "seconds": 1.84,
+      "lufs": -16
+    },
+    {
+      "file": "name_parallel_bar_leg_raise_1.m4a",
+      "words": "Parallel-bar leg raise.",
+      "heard": "parallel bar leg raise.",
+      "by": "ggml-base.en",
+      "sha256": "e08cd879dd5ef106978a06e2ab3eb4bcb2cba588e2a71604a6b43c5f3a36a3e9",
+      "seconds": 1.78,
+      "lufs": -16
+    },
+    {
+      "file": "name_decline_bench_reverse_crunch_1.m4a",
+      "words": "Decline-bench reverse crunch.",
+      "heard": "Decline bench reverse crunch.",
+      "by": "ggml-base.en",
+      "sha256": "40876cc9907913108478f7144122a492343bc745f7bdbfeb23547c2034b5f7df",
+      "seconds": 2.21,
+      "lufs": -16
+    },
+    {
+      "file": "how_captains_chair_knee_raise_1.m4a",
+      "words": "Back against the pad, legs hanging. Lift both knees to hip height or higher, then lower them slowly.",
+      "heard": "Back against the pad, legs hanging. Lift both knees to hip height or higher, then lower them slowly.",
+      "by": "ggml-base.en",
+      "sha256": "d2ea819e23ca83d5feb3d49c4cad5d1056c30be0e4d9fbc6f01ee65b1e35326b",
+      "seconds": 6.46,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_captains_chair_oblique_knee_raise_1.m4a",
+      "words": "Back against the pad, legs hanging. Lift both knees toward one elbow, lower slowly, then switch sides.",
+      "heard": "Back against the pad, legs hanging. Lift both knees toward one elbow, lower slowly, then switch sides.",
+      "by": "ggml-base.en",
+      "sha256": "457a1a52f37b44c0634cf377a9fa40ed56743763a1c6057ec96734128b1e86fb",
+      "seconds": 7.12,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_captains_chair_straight_leg_raise_1.m4a",
+      "words": "Back against the pad, legs straight. Lift both legs until they are level with the floor, then lower slowly.",
+      "heard": "Back against the pad, legs straight. Lift both legs until they are level with the floor, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "09c597110dcfc8ddc02e752aec43337a5064c561dcc91b0878c857b3c2757612",
+      "seconds": 7.17,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_parallel_bar_knee_raise_1.m4a",
+      "words": "Arms straight, shoulders down. Lift both knees to hip height or higher, then lower them slowly.",
+      "heard": "Arms straight, shoulders down. Lift both knees to hip height or higher, then lower them slowly.",
+      "by": "ggml-small.en",
+      "sha256": "4478a79bba0213216a29ca82c3ddc0fc57e2411ece3d1d46c68c3b40293835a6",
+      "seconds": 6.15,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_parallel_bar_leg_raise_1.m4a",
+      "words": "Arms straight, shoulders down. Lift both straight legs until they are level with the floor, then lower slowly.",
+      "heard": "Arms straight, shoulders down. Lift both straight legs until they are level with the floor, then lower slowly.",
+      "by": "ggml-small.en",
+      "sha256": "e3339242d04b3a9e27acbb4a1c207d4ccca01e9c30499361af644145f0c8e169",
+      "seconds": 6.74,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_decline_bench_reverse_crunch_1.m4a",
+      "words": "Hold the bench behind your head. Draw your knees in, curl your hips off the bench, then lower slowly.",
+      "heard": "Hold the bench behind your head. Draw your knees in, curl your hips off the bench, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "7bb83d1fccf4ff1bdbb94f2addcc671315c8445d118bfb4e85b8b41626c30f1d",
+      "seconds": 6.4,
+      "lufs": -16.1
+    },
+    {
+      "file": "lift_legs_higher_1.m4a",
+      "words": "Lift your legs higher to count.",
+      "heard": "Lift your legs higher to count.",
+      "by": "ggml-base.en",
+      "sha256": "f80d80541aaf138289f08d6d7334a26ca51ebec8847fc396e7553de76f4e7303",
+      "seconds": 1.98,
+      "lufs": -16.2
+    },
+    {
+      "file": "lift_legs_higher_2.m4a",
+      "words": "Raise your legs a little higher to count.",
+      "heard": "Raise your legs a little higher to count.",
+      "by": "ggml-base.en",
+      "sha256": "c4d3fb551d929bec3e489dda3e216e2c44eba19568d6c27e1f70af614278bd6c",
+      "seconds": 2.37,
+      "lufs": -16
+    },
+    {
+      "file": "curl_hips_off_bench_1.m4a",
+      "words": "Curl your hips off the bench to count.",
+      "heard": "Curl your hips off the bench to count.",
+      "by": "ggml-base.en",
+      "sha256": "db56a1a73d64b9947ba9cdc5cb51200dc51833b7a94f593f7bbc1b5af80c81fc",
+      "seconds": 2.34,
+      "lufs": -16
+    },
+    {
+      "file": "curl_hips_off_bench_2.m4a",
+      "words": "Lift your hips off the bench to count.",
+      "heard": "Lift your hips off the bench to count.",
+      "by": "ggml-base.en",
+      "sha256": "ed8f26f06c9646ab022a5ac66912cee2d12a9a325693c2fc407cbd14633738f4",
+      "seconds": 2.47,
+      "lufs": -16.2
+    },
+    {
+      "file": "legs_straight_1.m4a",
+      "words": "Keep your legs straight.",
+      "heard": "Keep your legs straight.",
+      "by": "ggml-base.en",
+      "sha256": "34c04e4b1331d7ead5303c79a2260f91e95613c4e3a8071c34ddece679361170",
+      "seconds": 1.5,
+      "lufs": -16.1
+    },
+    {
+      "file": "legs_straight_2.m4a",
+      "words": "Straighten your knees as you lift.",
+      "heard": "Straighten your knees as you lift.",
+      "by": "ggml-base.en",
+      "sha256": "3ae96b4dd49cdf3fee88519ff45b87b5ebf1a6884db849f0ffec49847f3a2576",
+      "seconds": 2.83,
+      "lufs": -16.2
+    },
+    {
       "file": "name_weight_plate_halo_1.m4a",
       "words": "Weight-plate halo.",
       "heard": "Weight plate halo.",
@@ -3815,8 +3977,8 @@
       "words": "PVC shoulder pass-through.",
       "heard": "PVC shoulder pass through.",
       "by": "ggml-base.en",
-      "sha256": "6f1495189a8e9c3bbbf6fefd30433fa554357cd0d92d786300aff8a95c17a1a4",
-      "seconds": 2.83,
+      "sha256": "ee57297f5e4b05f4bbd6b93e6475b4562e2d45aee82d9183dfa530d94368b7c3",
+      "seconds": 1.91,
       "lufs": -16.2
     },
     {

@@ -1,6 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { ROLE_PRIVILEGES } from '@app/shared';
-import { dayWords, entryWords, finishDays, openStateNow, openWords, ownHoursTo, periodAsked, rowRole, seesHoursPage, spanWords, weeksWorked } from './staffHoursView';
+import {
+  OTHER_REASON,
+  approvalOf,
+  approveLists,
+  canSeeAllHours,
+  changeWords,
+  changesShown,
+  correctedWords,
+  dayWords,
+  entryTags,
+  entryWords,
+  finishDays,
+  finishOf,
+  leftWords,
+  namesShown,
+  openStateNow,
+  openWords,
+  ownHoursTo,
+  periodAsked,
+  removedWords,
+  rowRole,
+  seesHoursPage,
+  spanWords,
+  saveNeeds,
+  timesDraft,
+  wallOf,
+  weeksWorked,
+} from './staffHoursView';
 import { consoleMenu } from './consoleMenu';
 
 const KOLKATA = { timezone: 'Asia/Kolkata', clockFormat: '12h' };
@@ -15,6 +42,8 @@ describe('who has Hours and pay in their menu', () => {
     ['a trainer whose hours are kept from before', ROLE_PRIVILEGES.trainer, 'kept', true],
     ['a trainer who never recorded hours', ROLE_PRIVILEGES.trainer, null, false],
     ['a manager who never recorded hours', ROLE_PRIVILEGES.manager, null, false],
+    ['a manager the owner lets manage staff hours', [...ROLE_PRIVILEGES.manager, 'hours.manage'], null, true],
+    ['a trainer the owner lets manage staff hours', [...ROLE_PRIVILEGES.trainer, 'hours.manage'], null, true],
     ['a manager, on an answer from before the field', ROLE_PRIVILEGES.manager, undefined, false],
   ])('%s', (_, privileges, own, sees) => {
     expect(seesHoursPage(privileges, own)).toBe(sees);
@@ -105,4 +134,145 @@ it('a row says their role, a co-owner, the role the business made, or that they 
   expect(rowRole({ ...who, role: 'owner', coOwner: true }, 'gym')).toBe('Co-owner');
   expect(rowRole({ ...who, roleName: 'Front desk' }, 'gym')).toBe('Front desk');
   expect(rowRole({ ...who, onStaff: false, role: null }, 'gym')).toBe('No longer on staff');
+});
+
+describe("who is offered everybody's hours (32a-ii)", () => {
+  it('THE WORST THING: only the tick opens them, never the role, nor the tick for managing staff alone', () => {
+    for (const role of ['manager', 'trainer']) expect(canSeeAllHours(ROLE_PRIVILEGES[role]), role).toBe(false);
+    expect(canSeeAllHours(ROLE_PRIVILEGES.owner.filter((p) => p !== 'hours.manage'))).toBe(false);
+    for (const nothing of [null, undefined, [], 'hours.manage']) expect(canSeeAllHours(nothing)).toBe(false);
+    expect(canSeeAllHours(['hours.manage'])).toBe(true);
+  });
+});
+
+describe('who an approval takes (32a-ii)', () => {
+  const row = (name, entries, over = {}) => ({ userId: name, name, minutes: [entries * 60], waiting: { entries, minutes: entries * 60, check: 0 }, own: false, ownerApproves: false, open: null, ...over });
+  const open = (workDay, missed = true) => ({ open: { workDay, missed, clockedInAt: `${workDay}T03:30:00.000Z` } });
+  const lists = (...people) => approveLists({ from: '2026-12-21', to: '2026-12-27', people });
+
+  it('everybody with a finished shift that waits, and nobody else; the rest by name with the reason', () => {
+    const { inIt, notIn } = lists(
+      row('waits', 2),
+      row('nothing', 0),
+      row('both', 1, open('2026-12-25')),
+      row('only open', 0, open('2026-12-27', false)),
+      row('open before these days', 1, open('2026-12-20')),
+      row('the manager', 3, { own: true, ownerApproves: true }),
+      row('the manager with nothing', 0, { own: true, ownerApproves: true }),
+      row('another who manages hours', 2, { ownerApproves: true }),
+    );
+    expect(inIt.map((p) => p.name)).toEqual(['waits', 'both', 'open before these days']);
+    expect(notIn.map((p) => [p.name, p.why])).toEqual([
+      ['both', 'No clock-out on Fri 25 Dec'],
+      ['only open', 'Still clocked in on Sun 27 Dec'],
+      ['the manager', 'An owner approves your own hours'],
+      ['another who manages hours', 'An owner approves their hours'],
+    ]);
+  });
+
+  it('who is left, in one line: a name for everybody but the reader, three at most and how many more', () => {
+    const left = (n) => Array.from({ length: n }, (_, i) => ({ userId: String(i), name: `P${i}`, why: 'No clock-out on Fri 25 Dec' }));
+    expect(leftWords([])).toBeNull();
+    expect(leftWords([{ userId: 'a', name: 'Arjun Das', own: true, why: 'An owner approves your own hours' }, ...left(1)])).toBe('An owner approves your own hours. P0: No clock-out on Fri 25 Dec.');
+    expect(leftWords(left(3))).not.toContain('more');
+    expect(leftWords(left(5))).toMatch(/P2: No clock-out on Fri 25 Dec\. And 2 more in the list\.$/);
+  });
+
+  it('a long list of names is cut to a few, one left over is never counted, and all of them on asking', () => {
+    const names = (n) => Array.from({ length: n }, (_, i) => i);
+    expect([0, 4, 5, 6, 100].map((n) => [namesShown(names(n), false).shown.length, namesShown(names(n), false).more])).toEqual([[0, 0], [4, 0], [5, 0], [4, 2], [4, 96]]);
+    expect(namesShown(names(100), true)).toMatchObject({ more: 0, shown: { length: 100 } });
+  });
+
+  it("a person's line: waiting beats approved, and nobody with no finished shift is called approved", () => {
+    expect(approvalOf(row('a', 1)).text).toBe('Not approved yet');
+    expect(approvalOf({ ...row('a', 0), minutes: [60] }).text).toBe('Approved');
+    expect(approvalOf(row('a', 0))).toBeNull();
+  });
+});
+
+describe('what a shift says of itself (32a-ii)', () => {
+  const shift = { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T11:30:00.000Z', addedLater: false, minutes: 480, approved: false, changes: [] };
+  const tags = (over) => entryTags({ ...shift, ...over }).map((t) => t.text);
+  it.each([
+    ['an ordinary one', {}, ['Not approved yet']],
+    ['an approved one', { approved: true, approvedBy: 'Nora Fields' }, ['Approved by Nora Fields']],
+    ['an approved one, on an answer from before the name', { approved: true }, ['Approved']],
+    ['one minute under ten hours', { minutes: 599 }, ['Not approved yet']],
+    ['ten hours', { minutes: 600 }, ['Long shift', 'Not approved yet']],
+    ['a finish added later', { addedLater: true }, ['Added later', 'Not approved yet']],
+    ['long, added later and approved', { minutes: 700, addedLater: true, approved: true }, ['Long shift', 'Added later', 'Approved']],
+    ['no clock-out', { clockedOutAt: null, minutes: 0 }, []],
+  ])('%s', (_, over, want) => expect(tags(over)).toEqual(want));
+
+  it('a correction: by whom, why, and the times before, with their day where it was another', () => {
+    const by = { by: 'Arjun Das', at: '2026-12-28T04:00:00.000Z', reason: 'Wrong time' };
+    expect(changeWords({ ...by, was: null }, '2026-12-22', KOLKATA)).toEqual({ what: 'Added by Arjun Das: “Wrong time”', was: null });
+    const was = { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T12:00:00.000Z' };
+    expect(changeWords({ ...by, was }, '2026-12-22', KOLKATA).was).toBe('Before: 9:00 AM to 5:30 PM');
+    expect(changeWords({ ...by, was }, '2026-12-23', KOLKATA).was).toBe('Before: Tue 22 Dec, 9:00 AM to 5:30 PM');
+    expect(removedWords({ ...by, ...was, clockedOutAt: null }, '2026-12-22', KOLKATA)).toEqual({ times: '9:00 AM with no clock-out', what: 'Removed by Arjun Das: “Wrong time”' });
+  });
+
+  it('the corrections shown: all of a few; of more, the first and the last until all are asked for', () => {
+    const list = (n) => Array.from({ length: n }, (_, i) => i);
+    expect([0, 1, 3, 4, 40].map((n) => changesShown(list(n), false))).toEqual([[], [0], [0, 1, 2], [0, 3], [0, 39]]);
+    expect(changesShown(list(40), true)).toHaveLength(40);
+  });
+
+  it('what is said after a correction is said on the day it is now on, or where it was when that is off the screen', () => {
+    const page = { from: '2026-12-21', to: '2026-12-27' };
+    expect(correctedWords('changed', '2026-12-23', '2026-12-22', page)).toEqual({ day: '2026-12-23', text: 'Saved.' });
+    expect(correctedWords('changed', '2026-12-28', '2026-12-22', page)).toEqual({ day: '2026-12-22', text: 'Saved. It is on Mon 28 Dec, which is not in the days shown.' });
+    expect(correctedWords('added', '2026-12-28', null, page).text).toBe('Hours added. They are on Mon 28 Dec, which is not in the days shown.');
+    expect(correctedWords('removed', '2026-12-22', '2026-12-22', page)).toEqual({ day: '2026-12-22', text: 'Shift removed.' });
+  });
+});
+
+describe('the form of one shift (32a-ii)', () => {
+  const draft = (from, to, over = {}) => ({ day: '2026-12-31', from, to, reason: 'Wrong time', other: '', ...over });
+
+  it("a finish before the start is the next day's, across a year's end; the same time is none", () => {
+    expect(finishOf(draft('09:00', '17:30'))).toEqual({ day: '2026-12-31', time: '17:30' });
+    expect(finishOf(draft('22:00', '02:00'))).toEqual({ day: '2027-01-01', time: '02:00' });
+    expect(finishOf(draft('22:00', '00:00'))).toEqual({ day: '2027-01-01', time: '00:00' });
+    for (const d of [draft('09:00', '09:00'), draft('', '09:00'), draft('09:00', ''), draft('09:00', '17:00', { day: '' })]) expect(finishOf(d)).toBeNull();
+  });
+
+  it('opens with the shift on the business\'s own clock, never the browser\'s', () => {
+    expect(wallOf('2026-12-22T20:30:00.000Z', 'Asia/Kolkata')).toEqual({ day: '2026-12-23', time: '02:00' });
+    expect(wallOf('2026-12-22T05:00:00.000Z', 'America/New_York')).toEqual({ day: '2026-12-22', time: '00:00' });
+    const night = { clockedInAt: '2026-12-22T16:30:00.000Z', clockedOutAt: '2026-12-22T20:30:00.000Z' };
+    const week = { from: '2026-12-21', to: '2026-12-27' };
+    const first = timesDraft(night, 'Asia/Kolkata', 'change', week);
+    expect(first).toEqual({ day: '2026-12-22', from: '22:00', to: '02:00', reason: '', other: '' });
+    // Opened and read back, it is the shift it was.
+    expect(finishOf(first)).toEqual(wallOf(night.clockedOutAt, 'Asia/Kolkata'));
+    // A new shift's day: today while it is on the screen, and asked for on a week gone by.
+    const fresh = (iso) => timesDraft(null, 'Asia/Kolkata', 'add', week, new Date(iso)).day;
+    expect([fresh('2026-12-24T04:00:00Z'), fresh('2026-12-27T18:29:00Z'), fresh('2026-12-27T18:31:00Z')]).toEqual(['2026-12-24', '2026-12-27', '']);
+  });
+
+  const SAME = 'The finish time must be different from the start time.';
+  const half = (from, to) => ({ from, to });
+  it.each([
+    ['both times, a change and a reason', draft('09:00', '18:00'), undefined, null],
+    ['another day alone', draft('09:00', '17:30', { day: '2026-12-30' }), undefined, null],
+    ['a typed reason', draft('09:00', '18:00', { reason: OTHER_REASON, other: 'Left early' }), undefined, null],
+    ['no day', draft('09:00', '18:00', { day: '' }), undefined, 'Choose the day.'],
+    ['no start', draft('', '18:00'), undefined, 'Pick the start time.'],
+    ['no finish', draft('09:00', ''), undefined, 'Pick the finish time.'],
+    ['a start with no hour', draft('', '18:00'), half('hour', null), 'Pick the hour for the start time.'],
+    ['a finish with no minutes', draft('09:00', ''), half(null, 'minute'), 'Pick the minutes for the finish time.'],
+    ['a finish with no AM or PM', draft('09:00', ''), half(null, 'meridiem'), 'Pick AM or PM for the finish time.'],
+    ['both begun: the first first', draft('', ''), half('meridiem', 'minute'), 'Pick AM or PM for the start time.'],
+    ['the same two times', draft('09:00', '09:00'), undefined, SAME],
+    ['nothing changed', draft('09:00', '17:30'), undefined, 'Change the day or a time.'],
+    ['no reason', draft('09:00', '18:00', { reason: '' }), undefined, 'Choose a reason.'],
+    ['spaces for a reason', draft('09:00', '18:00', { reason: OTHER_REASON, other: '   ' }), undefined, 'Type the reason.'],
+    ['a reason nobody would see', draft('09:00', '18:00', { reason: OTHER_REASON, other: '\u200b\u3164' }), undefined, 'Type the reason.'],
+    ['a reason with hidden characters', draft('09:00', '18:00', { reason: OTHER_REASON, other: 'Left \u202eearly' }), undefined, 'The reason has hidden characters. Type it again instead of copying it.'],
+  ])('says what Save waits for: %s', (_, now, begun, says) => {
+    expect(saveNeeds(now, draft('09:00', '17:30', { reason: '' }), begun)).toBe(says);
+  });
 });
