@@ -13,6 +13,7 @@ import { canOpenSell } from './sellView';
 import { canSeeFailedPayments } from './failedPaymentsAccess';
 import { canManagePlans } from './mealPlansView';
 import { canOpenPaymentsOverview } from './consolePlaces';
+import { seesHoursPage } from './staffHoursView';
 
 /** Settings holds sections gated on two permissions (the gym's details: `org.manage`;
  *  Booking rules: `schedule.manage`), so its page is drawn for whoever holds either.
@@ -48,8 +49,9 @@ const TAB_ORDER = ['overview', 'members', 'attendance', 'classes'];
  *
  *  On a computer every page is in the menu on the left, under its group. On a phone the pages
  *  a gym works in every day are tabs and the rest sit under More, each page in exactly one of
- *  the two. Drawing a page is not the permission: every route refuses on its own. */
-export function consoleMenu(orgSlug, privileges, orgType) {
+ *  the two. Drawing a page is not the permission: every route refuses on its own.
+ *  `ownHours`: this person's own hours here ('clocks', 'kept' or none), from their gym's row. */
+export function consoleMenu(orgSlug, privileges, orgType, ownHours = null) {
   const has = (p) => Array.isArray(privileges) && privileges.includes(p);
   const base = `/console/${orgSlug}`;
   const pages = [
@@ -81,8 +83,9 @@ export function consoleMenu(orgSlug, privileges, orgType) {
     canManagePlans(privileges) && { key: 'plans', to: `${base}/plans`, end: false, label: 'Fitness plans', phone: 'more', group: 'community' },
     canManageChallenges(privileges) && { key: 'challenges', to: `${base}/challenges`, end: false, label: 'Challenges', phone: 'more', group: 'community' },
     canSeeLeaderboard(privileges) && { key: 'leaderboard', to: `${base}/leaderboard`, end: false, label: 'Leaderboard', phone: 'more', group: 'community' },
-    // Manage: the gym's figures (21a-i), and what is set once.
+    // Manage: the gym's figures (21a-i), the hours staff worked (32a-i), and what is set once.
     canReadReports(privileges) && { key: 'reports', to: `${base}/reports`, end: false, label: 'Reports', phone: 'more', group: 'manage' },
+    seesHoursPage(privileges, ownHours) && { key: 'hours', to: `${base}/hours`, end: false, label: 'Hours and pay', phone: 'more', group: 'manage' },
     settingsIsReachable(privileges) && { key: 'settings', to: `${base}/settings`, end: false, label: 'Settings', phone: 'more', group: 'manage' },
   ].filter(Boolean);
   const tabs = TAB_ORDER.map((key) => pages.find((p) => p.key === key)).filter((p) => p !== undefined);

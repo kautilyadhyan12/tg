@@ -29,6 +29,8 @@ export function changeOf(method, url) {
   const m = String(method ?? '').toLowerCase();
   const path = String(url ?? '').split('?')[0];
   if (!WRITES.has(m) || !path.startsWith('/v1/orgs/') || /preview$/.test(path)) return null;
+  // Staff hours (32a-i) hold nothing that is counted.
+  if (/^\/v1\/orgs\/[^/]+\/staff-hours\//.test(path)) return null;
   return /\/attendance\/(check-in|visits)(\/|$)/.test(path) ? 'visit' : 'change';
 }
 

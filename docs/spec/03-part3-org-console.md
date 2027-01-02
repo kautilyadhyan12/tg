@@ -3118,8 +3118,8 @@ check in code. A member picks a free time, is booked at once, and the trainer is
 personal training's own free-cancel time applies (17e-vi); PT packs are a pack type that covers personal
 training. A trainer keeps their own hours.
 *(17e-i, 2026-10-06: **the staff side.** `gym_trainers` (offers, session length),
-`gym_trainer_hours` (ISO weekday, minutes from midnight on the gym's clock, three ranges a
-day at most, none overlapping) and `gym_pt_appointments`, whose EXCLUDE constraint on
+`gym_trainer_hours` (ISO weekday, minutes from midnight on the gym's clock, ten ranges a
+day at most since 2027-01-02, none overlapping) and `gym_pt_appointments`, whose EXCLUDE constraint on
 `(gym_id, trainer_user_id, tstzrange(starts_at, ends_at))` over the statuses that hold
 time is the structural rule (`btree_gist`, migration `0079`). The rule in words is
 `decidePtBook`, `decidePtCancel` and `pickPtCover` in `packages/shared/src/personalTraining.ts`,
@@ -9563,8 +9563,8 @@ renaming or deleting one of the gym's tags.
 
 ## 19. Staff hours and pay (ROADMAP Stage 2 item 32; `rulings/2026-12-25-web-jobs-plan.md`)
 
-*(ADDED 2026-12-25 as a plan; nothing is built. 32a, 32b, 32c, then 32d the two extra passes, in the second web
-folder. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
+*(ADDED 2026-12-25 as a plan. 32a was split on 2026-12-27: 32a-i, then 32a-ii, 32b, 32c, and 32d the two extra
+passes, in the second web folder, all before item 31. Built: 32a-i. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
 
 Kd asked for "Staff and trainer management", "salaries" and "Staff timesheets". Managing staff is built: staff are
 invited by email with a role (10.3), an owner removes them, Staff activity says who did what (4d), a class names its
@@ -9598,13 +9598,28 @@ its own routes: a trainer, a manager without the tick, and a stranger from anoth
   two ticks, off at the start, as Mindbody and Gymdesk keep them apart.
 - Every staff member: their own hours and their own pay statements, and nobody else's.
 
-**32a. Staff hours.**
+**32a. Staff hours.** Built in two halves (Kd, 2026-12-27, `rulings/2026-12-27-32a-i.md`). 32a-i: Records hours, Clock in
+and Clock out, the missed clock-out, and the page, read by the owner and co-owners and by each person for themselves.
+32a-ii: the manager's tick, approving hours, corrections, their lines in Staff activity, and the download.
+- **When a finish is asked for** (32a-i). Open more than 14 hours, an entry is a missed clock-out: only a typed finish
+  closes it. From 10 hours, or on a later day than it began, Clock out first asks "Did you finish just now?". A typed
+  finish is after the clock-in, not in the future, and within 24 hours of the clock-in. Minutes are the difference
+  between the two times as shown, so a day adds up to what the screen says. A period is 62 days at most. A typed finish
+  for an entry that already has another is refused, saying which one stands. In the hour the clocks go back, a typed
+  time is the first of the two after the clock-in. An entry left open by somebody taken off the staff is a missed
+  clock-out at once, since they can no longer clock out.
 - **Switched on for a person** by the owner, on that staff member's row: **Records hours**. Only they get the button.
 - **Clock in, Clock out**: one button in the console, on a computer or in a phone's browser (the phone app has no
   console, RULINGS 2026-09-21). It shows "Clocked in since 9:02 am". A break is a clock out and a clock in.
 - **A missed clock-out is never guessed.** An entry left open counts no hours. The next time that person opens the
   console it asks, before anything else can be clocked: "You did not clock out on 24 Dec. When did you finish?" What
   they type is kept and marked "added later". An owner or a ticked manager can set it instead.
+- **Hours are approved before they count towards pay** (32a-ii; Kd, 2027-01-02, `rulings/2026-12-27-32a-i.md`), as Deputy and Homebase have it. On Hours
+  and pay, for the period shown, an owner, a co-owner or a ticked manager approves everybody's hours together or one person's. Nobody but an owner
+  approves their own. A time typed in later and a shift of 10 hours or more are marked, so they are looked at first; neither is held back by itself. An
+  entry with no clock-out cannot be approved until it has a finish, and an approved entry that is changed needs approving again. The person reads which
+  of theirs are approved; whoever can approve is told when a week has ended with hours waiting, with a button to them; each approval is in Staff
+  activity. 32b, the pay, takes approved hours alone.
 - **Corrections.** An owner or a ticked manager adds, changes or removes anybody's entry, with a reason that is
   asked for; the staff member changes nothing once it is closed. Every change is in Staff activity (4d) with who,
   when, the old and new times and the reason.

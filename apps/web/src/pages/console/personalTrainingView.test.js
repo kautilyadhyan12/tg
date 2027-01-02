@@ -185,12 +185,14 @@ describe('the hours form', () => {
     expect(hoursRequest({ ...draft, offers: false })).toEqual({ offers: false, sessionMinutes: 60, hours: [] });
   });
 
-  it('says the one thing wrong, and nothing can be sent until it is right', () => {
+  it('says the one thing wrong and on which day, and nothing can be sent until it is right', () => {
     const empty = hoursDraft(trainer({ hours: [] }));
     const with_ = (weekday, ...ranges) => ranges.reduce((d, r, n) => setRange(addRange(d, weekday), weekday, n, r), empty);
-    expect(hoursFormProblem(with_(2, { from: '09:00', to: '' }))).toBe('Pick a start and an end time for each set of hours, or remove it.');
-    expect(hoursFormProblem(with_(2, { from: '11:00', to: '09:00' }))).toBe('Each set of hours must end after it starts.');
-    expect(hoursFormProblem(with_(2, { from: '09:00', to: '12:00' }, { from: '11:00', to: '13:00' }))).toBe('Two sets of hours on the same day overlap.');
+    expect(hoursFormProblem(with_(2, { from: '09:00', to: '' }))).toBe('Tuesday: pick a start and an end time for each set of hours, or remove it.');
+    expect(hoursFormProblem(with_(2, { from: '11:00', to: '09:00' }))).toBe('Tuesday: each set of hours must end after it starts.');
+    expect(hoursFormProblem(with_(2, { from: '09:00', to: '12:00' }, { from: '11:00', to: '13:00' }))).toBe('Tuesday: two sets of hours overlap. Change one of them, or remove it.');
+    // Monday is right, so the day named is the one to change.
+    expect(hoursFormProblem(setRange(addRange(with_(5, { from: '09:00', to: '12:00' }, { from: '11:00', to: '13:00' }), 1), 1, 0, { from: '09:00', to: '12:00' }))).toContain('Friday: ');
     expect(hoursFormProblem(with_(3, { from: '09:00', to: '09:30' }))).toBe(
       'Wednesday has hours shorter than one 60-minute session. Make them longer, or remove them.',
     );
@@ -202,13 +204,14 @@ describe('the hours form', () => {
     expect(hoursRequest(late).hours).toEqual([{ weekday: 6, fromMinute: 1320, toMinute: 1440 }]);
   });
 
-  it('a day holds three sets of hours, and one can be taken off', () => {
+  it('a day holds ten sets of hours, and one can be taken off', () => {
     let draft = hoursDraft(trainer({ hours: [] }));
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 10; n++) {
       expect(canAddRange(draft, 4)).toBe(true);
       draft = addRange(draft, 4);
     }
     expect(canAddRange(draft, 4)).toBe(false);
+    draft = { ...draft, days: { ...draft.days, 4: draft.days[4].slice(0, 3) } };
     draft = setRange(draft, 4, 1, { from: '10:00', to: '11:00' });
     expect(removeRange(draft, 4, 0).days[4]).toEqual([
       { from: '10:00', to: '11:00' },

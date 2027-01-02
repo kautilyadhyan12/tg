@@ -25,6 +25,7 @@ import MenuCount from './MenuCount';
 import RailMore from './RailMore';
 import RailTip from './RailTip';
 import SetupTag from './SetupTag';
+import StaffClock from './StaffClock';
 import { SwitchPersonAsk, SwitchPersonButton, SwitchPersonPress } from './SwitchPerson';
 import { usePaymentSetup } from '../../pages/console/usePaymentSetup';
 import SearchField from './ConsoleSearch';
@@ -32,6 +33,7 @@ import { opensSearch, pageNote, searchCatalogue, searchKeysLabel } from '../../p
 import { searchFindsPeople, searchPlaceholder } from '../../pages/console/searchPeople';
 import { initialsOf } from '../../pages/console/memberListPeople';
 import { orgTypeLabel, roleLabel, viewerPrivileges } from '../../pages/console/consoleView';
+import { consoleIsReadOnly } from '../../pages/console/billingView';
 import { PageOverContext, pageLabelFor, usePageOverShell } from './pageOver';
 import { speakAs } from '../../utils/ownWords';
 import LookChoice from './LookChoice';
@@ -404,7 +406,7 @@ function ConsoleShell({ look, children }) {
   }, [kind]);
   // Before a business is chosen, or while it is being read, its kind is not known.
   const consoleName = org?.orgType == null ? 'Business console' : `${words.itCap} console`;
-  const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType) : null;
+  const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType, org?.ownHours) : null;
   // Members glows while an import left anybody to review (5b-v-d-iv; Kd: "if gym dont see
   // them they will forget"). The server counts it only for staff who may see the list.
   const toReview = org?.membersNeedReview ?? 0;
@@ -636,6 +638,9 @@ function ConsoleShell({ look, children }) {
           <SignedInAs name={name} role={role} />
           <SwitchPersonButton className="c-btn c-btn-s c-switch-person" onSwitch={switchPerson} busy={signingOut} />
         </div>
+
+        {/* Clock in and Clock out (32a-i), for whoever records hours here. */}
+        {menu ? <StaffClock key={`clock-${org?.id ?? 'no-gym'}`} org={org} readOnly={consoleIsReadOnly(org)} /> : null}
 
         {/* Keyed on the slug so every screen starts fresh on another gym, and never shows
             the last gym's answers under the new gym's name (Kd, 2026-08-28). `screen:` keeps

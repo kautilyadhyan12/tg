@@ -30,7 +30,8 @@ export function liveChannel(databaseUrl: string): string {
 }
 
 export interface LiveNewsSender {
-  tell(gymId: string, news: LiveNews): void;
+  /** To the gym's open lines, or with `userId` to that one person's there. */
+  tell(gymId: string, news: LiveNews, userId?: string): void;
   /** Ends the open lines of somebody signed out everywhere, on every server that holds one. A lost word leaves a line that still ends
    *  by itself within its 15 minutes, and carries only what to read again, which they can no longer read. */
   endLinesOf(userId: string): void;
@@ -46,8 +47,8 @@ export const NO_NEWS: LiveNewsSender = {
 
 export function createLocalNews(hub: LiveHub): LiveNewsSender {
   return {
-    tell(gymId, news) {
-      hub.deliver(gymId, news);
+    tell(gymId, news, userId) {
+      hub.deliver(gymId, news, userId);
     },
     endLinesOf(userId) {
       hub.endLinesOf(userId);
@@ -70,8 +71,8 @@ export function createRedisNews(url: string, channel: string, log: FastifyBaseLo
     });
   };
   return {
-    tell(gymId, news) {
-      send(liveNewsForGymSchema.safeParse({ gymId, news }));
+    tell(gymId, news, userId) {
+      send(liveNewsForGymSchema.safeParse({ gymId, news, ...(userId === undefined ? {} : { userId }) }));
     },
     endLinesOf(userId) {
       send(liveLinesEndSchema.safeParse({ endLinesOf: userId }));
@@ -112,7 +113,7 @@ export function hearRedisNews(url: string, channel: string, hub: LiveHub, log: F
       log.warn("live.news_unreadable");
       return;
     }
-    hub.deliver(message.data.gymId, message.data.news);
+    hub.deliver(message.data.gymId, message.data.news, message.data.userId);
   });
   client.subscribe(channel).catch(() => {
     log.warn("live.news_not_heard");
