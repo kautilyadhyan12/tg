@@ -4836,10 +4836,14 @@ video, of the legs alone and then another machine, went out of Kd's folder that 
 - **The curls, by the more bent knee** (`more bent knee`, and that leg's own thigh, `more bent knee thigh lean`; new measures, every movement's to use): as a standing curl
   reaches its top the curled shin passes behind the knee and the model changes the two legs' names for a moment (82 and 170 degrees, then 158 and 86, then 81 and 176), so the
   curling leg read by its name was three curls. Whichever leg it is called, the curling one is the more bent. **One leg read alone is not taken for it** (`bentNow`) where the two
-  legs had just been read 45 degrees or more apart and it is over 10 degrees straighter than the more bent knee last given: that is the standing leg,
-  whatever the model calls it, as the curled one hides. Nothing is read then for up to 0.6 s, in 3D either, longer than a rep whose drive goes unread is waited for, so a curl whose top is out of sight for half a second and more may count nothing and be told "Keep your whole body in view." (now and then "Curl all the way up to count."), never two; at 1.5 s, a man standing still after his curl was 1.7 s in being found ready (the re-check, N1). At 30 degrees apart a lying curl's far leg, misread behind the near for a picture or two, was waited for, and a proper curl lost. **A curl is over only once the leg has stayed back for 0.05 s** (`Movement.backFor`, a new field any movement may have): on the phone's
-  reading of Kd's first lying curl the knee on its way down went from 109 degrees to 150 in one picture and back to 142, and done 1.7 times as slowly that one picture ended the
-  rep and the rest was another (both round one); at 0.15 s ten quick curls with no pause ran together. Both count from 60 degrees of closing ("Curl all the way up to count.").
+  legs had just been read 45 degrees or more apart and it is over 10 degrees straighter than the more bent knee last given: that is the standing leg, whatever the model calls it,
+  as the curled one hides. Nothing is read then for up to 0.6 s, in 3D either, longer than a rep whose drive goes unread is waited for, so a curl whose top is out of sight for
+  half a second and more may count nothing and be told "Keep your whole body in view." (now and then "Curl all the way up to count."), and seldom two (4 of the re-check's 192
+  plays with the whole curled leg hidden for most of a second about the top, 37 before); at 1.5 s, a man standing still after his curl was 1.7 s in being found ready (the
+  re-check, N1). At 30 degrees apart a lying curl's far leg, misread behind the near for a picture or two, was waited for, and a proper curl lost. **A curl is over only once the
+  leg has stayed back for 0.05 s** (`Movement.backFor`, a new field any movement may have): on the phone's reading of Kd's first lying curl the knee on its way down went from 109
+  degrees to 150 in one picture and back to 142, and done 1.7 times as slowly that one picture ended the rep and the rest was another (both round one); at 0.15 s ten quick curls
+  with no pause ran together. Both count from 60 degrees of closing ("Curl all the way up to count.").
 - **Where the phone goes: the side.** From half in front (leg extension1, its clip's source) the roller lies over both feet with the legs out and the model guesses them: with the
   other rules it counted 2 as filmed, 0 to 3 with the phone 4 degrees further round, and told a man his straight legs were not. The shin's swing keeps the camera silent there,
   and the member is told "Stand your phone a few steps away, side on to you.", with the leg extension's picture on the screen too (`Place.overPicture`), since its clip is drawn
@@ -4851,7 +4855,8 @@ video, of the legs alone and then another machine, went out of Kd's folder that 
   rocking back on the leg extension, since near upright forward and back read alike.
 - **Measured:** every judged set counts by eye under its own file, as filmed, with its person left out, under every replay that must hold, from a phone on the floor, and done
   three and four times as slowly, on the laptop's reading and on the phone's, nothing marked or said but "Keep your whole body in view." of a rep somebody walked in front of.
-  Every other movement's video counts 0 under the four, as filmed and under every held replay, and one word is told (the standing curl, a man standing on one leg who puts the other knee on a chair, played slower, written on his video). (21,075 rows, played again under each file changed after them.)
+  Every other movement's video counts 0 under the four, as filmed and under every held replay, and one word is told (the standing curl, a man standing on one leg who puts the
+  other knee on a chair, played slower, written on his video). (21,075 rows, played again under each file changed after them.)
 - **Shaken and turned:** every point shaken 1 cm, twenty draws of each reading, no set moves (with the lying curl's stillness at 5 degrees, two draws lost a man's both curls, who
   turns without resting; with 7, a man on the floor drawing his knees up slowly was told to curl further: 6). From seven tenths of its time to four times it, on both readings,
   turned 12 degrees and not, never one more. With the phone carried to 32 degrees further round, either way, no rep is ever two; what counts less there is written in
@@ -4866,7 +4871,8 @@ video, of the legs alone and then another machine, went out of Kd's folder that 
   tell:** feet swung idly in the leg extension's seat, the knees between 88 and 118 degrees, from half reps, and tells them "Straighten your legs further to count."; a standing
   thigh stretch, the heel pulled to the seat and let go, from a standing leg curl, and counts it. Curls lowered less far than the first rest (to 135 degrees from a rest at 170)
   count nothing, in silence, as in every movement: back is measured from where the set began. A working leg out of sight each time it bends past about 110 degrees can be told
-  "Curl all the way up to count." or counted wrongly: the member is asked to stand with it nearer the phone.
+  "Curl all the way up to count." or counted wrongly: the member is asked to stand with it nearer the phone. A proper standing curl can be refused where the standing leg alone
+  goes out of sight on its way down (14 of 128 plays, no video as filmed), and is told "Keep your whole body in view."
 
 ### 12.6 The coach's voice (added to §11.8)
 
