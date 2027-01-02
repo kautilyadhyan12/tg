@@ -1,4 +1,4 @@
-import { HOURS_PERIODS, STAFF_HOURS_DAYS_MAX, daysInPeriod, hoursWords, openClockState, orgWords, weeksOfPeriod } from '@app/shared';
+import { HOURS_PERIODS, STAFF_HOURS_DAYS_MAX, STAFF_HOURS_FIRST_DAY, daysInPeriod, hoursWords, openClockState, orgWords, weeksOfPeriod } from '@app/shared';
 import { visitTimeLabel } from '../../components/gym/attendanceView';
 import { MONTH_SHORT, WEEKDAYS, addDays, gymToday, isoWeekdayOfDay } from './hoursView';
 import { staffRoleText, viewerPrivileges } from './consoleView';
@@ -44,7 +44,7 @@ export const PERIOD_CHOICES = [
   { value: 'dates', label: 'Choose dates' },
 ];
 
-const isDay = (text) => typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
+const isDay = (text) => typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text) && text >= STAFF_HOURS_FIRST_DAY && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
 
 /** The period in the page's address, as the server is asked for it. `query` is null while two dates are still being
  *  picked, and `problem` says why two picked dates cannot be read. */

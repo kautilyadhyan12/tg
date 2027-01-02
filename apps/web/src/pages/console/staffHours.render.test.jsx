@@ -331,6 +331,126 @@ describe('the clock', () => {
     expect(screen.getByRole('button', { name: 'Clock in' })).toBeTruthy();
   });
 
+  it('a finish that was not saved, because the entry has another, is said so and never called saved', async () => {
+    const WHY = 'That time was not saved. You already have a finish time: 5:00 PM on 23 December.';
+    for (const after of [{ ...IDLE, today: '2026-12-24' }, { ...running('2026-12-24T03:00:00.000Z', '2026-12-24'), open: { entryId: 'e10', clockedInAt: '2026-12-24T03:00:00.000Z', workDay: '2026-12-24', state: 'running' } }]) {
+      vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
+      svc.clock.mockResolvedValue({ ...running(), today: '2026-12-24' });
+      svc.clockOut.mockRejectedValueOnce(refusal(409, 'already_finished', WHY));
+      openClock();
+      fireEvent.click(await screen.findByRole('button', { name: 'Add finish time' }));
+      const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
+      pickTime('Time you finished', { hour: '7', minute: '00', meridiem: 'PM' }, box);
+      svc.clock.mockResolvedValue(after);
+      fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
+      expect(await screen.findByText(WHY)).toBeTruthy();
+      expect(await screen.findByText(after.open === null ? "You're not clocked in" : 'Clocked in since 8:30 AM')).toBeTruthy();
+      expect(screen.queryByText('Finish time saved')).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // Said until the next press.
+      if (after.open === null) svc.clockIn.mockResolvedValueOnce(running('2026-12-24T03:30:00.000Z', '2026-12-24'));
+      else svc.clockOut.mockResolvedValueOnce(IDLE);
+      fireEvent.click(screen.getByRole('button', { name: /^Clock (in|out)$/ }));
+      await waitFor(() => expect(screen.queryByText(WHY)).toBeNull());
+      cleanup();
+    }
+  });
+
+  it.each([
+    ['Did you finish just now?', '2026-12-23T14:00:00Z', 'Clock out', 'Clock out'],
+    ['When did you finish?', '2026-12-24T03:30:00Z', 'Add finish time', 'When did you finish?'],
+  ])('a box left open (%s) goes with its entry, and never comes back on the next one', async (_, now, button, name) => {
+    vi.setSystemTime(new Date(now));
+    svc.clock.mockResolvedValue(running());
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+    expect(await screen.findByRole('dialog', { name })).toBeTruthy();
+    // Clocked out on their phone.
+    svc.clock.mockResolvedValue(IDLE);
+    tell({ what: 'staffHours', change: 'yours' });
+    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    svc.clockIn.mockResolvedValue({ ...running(new Date(now).toISOString(), now.slice(0, 10)), open: { entryId: 'e10', clockedInAt: new Date(now).toISOString(), workDay: now.slice(0, 10), state: 'running' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clock in' }));
+    expect(await screen.findByText(/^Clocked in since/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a clock-out that was saved but whose answer was lost says they are clocked out, never that it failed', async () => {
+    svc.clock.mockResolvedValue(running());
+    svc.clockOut.mockRejectedValue(new Error('Network Error'));
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
+    expect(await screen.findByRole('alert')).toBeTruthy(); // the entry is still open: it did fail
+    svc.clock.mockResolvedValue(IDLE);
+    fireEvent.click(screen.getByRole('button', { name: 'Clock out' }));
+    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    cleanup();
+    // The same with a time typed.
+    vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
+    svc.clock.mockResolvedValue(running());
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add finish time' }));
+    const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
+    pickTime('Time you finished', { hour: '5', minute: '30', meridiem: 'PM' }, box);
+    svc.clock.mockResolvedValue(IDLE);
+    fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
+    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a clock-in that was saved but whose answer was lost is not called failed', async () => {
+    svc.clock.mockResolvedValueOnce(IDLE);
+    svc.clock.mockResolvedValue(running());
+    svc.clockIn.mockRejectedValueOnce(new Error('Network Error'));
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clock in' }));
+    expect(await screen.findByText('Clocked in since 9:02 AM')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("the answer to their own press counts, even where a read begun after it fails or saw the clock as it was", async () => {
+    const held = () => {
+      let settle;
+      const promise = new Promise((resolve, reject) => {
+        settle = { resolve, reject };
+      });
+      return { promise, ...settle };
+    };
+    for (const late of ['fails', 'is old']) {
+      svc.clock.mockResolvedValue(running());
+      const press = held();
+      const overtook = held();
+      svc.clockOut.mockReturnValueOnce(press.promise);
+      openClock();
+      fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
+      // The live line is told first, and its read is still out when the press is answered.
+      svc.clock.mockReturnValueOnce(overtook.promise);
+      svc.clock.mockRejectedValue(new Error('Network Error'));
+      tell({ what: 'staffHours', change: 'yours' });
+      await act(async () => press.resolve(IDLE));
+      expect(await screen.findByText("You're clocked out")).toBeTruthy();
+      await act(async () => (late === 'fails' ? overtook.reject(new Error('Network Error')) : overtook.resolve(running())));
+      expect(screen.getByText("You're clocked out")).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Clock in' })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('a read their press overtook is asked again, so a change made since is not missed', async () => {
+    svc.clock.mockResolvedValue(running());
+    let answer;
+    svc.clockOut.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
+    svc.clock.mockReturnValueOnce(new Promise(() => {}));
+    svc.clock.mockResolvedValue({ ...running('2026-12-23T05:55:00.000Z'), open: { entryId: 'e10', clockedInAt: '2026-12-23T05:55:00.000Z', workDay: '2026-12-23', state: 'running' } });
+    tell({ what: 'staffHours', change: 'yours' });
+    await act(async () => answer(IDLE));
+    expect(await screen.findByText('Clocked in since 11:25 AM')).toBeTruthy();
+  });
+
   it('a shift that ended after midnight is sent with the day they picked', async () => {
     vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
     svc.clock.mockResolvedValue({ ...running(), today: '2026-12-24' });

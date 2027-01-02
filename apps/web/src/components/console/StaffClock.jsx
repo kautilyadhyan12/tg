@@ -53,11 +53,12 @@ function FinishForm({ open, today, clockFormat, busy, refusal, onSave, onCancel 
 
 export default function StaffClock({ org, readOnly = false }) {
   const { on, clock, error, busy, read, clockIn, clockOut } = useStaffClock(org?.id ?? null, org?.ownHours === 'clocks');
-  // The box under the button: 'ask' (did you finish just now?) or 'when' (the day and time).
-  const [box, setBox] = useState(null);
-  const [refusal, setRefusal] = useState(null);
-  // What the last press did, said on the line until the next one.
+  // The press under way: the entry it is about (null for Clock in), the box open for it under the button, 'ask' (did
+  // you finish just now?) or 'when' (the day and time), and why it was refused.
+  const [press, setPress] = useState(null);
+  // What the last press did, and a finish that was not taken, each said on the line until the next one.
   const [said, setSaid] = useState(null);
+  const [notSaved, setNotSaved] = useState(null);
   const button = useRef(null);
   const { user } = useAuth();
   if (!on) return null;
@@ -79,39 +80,52 @@ export default function StaffClock({ org, readOnly = false }) {
   if (open === null && !clock.recordsHours) return null;
   const today = gymToday(org.timezone);
   const missed = open !== null && openStateNow(open, org.timezone) === 'missed';
-  const close = () => {
-    setBox(null);
-    setRefusal(null);
-  };
+  const entryId = open?.entryId ?? null;
+  // A box and a refusal go with the entry they were about: neither is ever drawn over the next one.
+  const here = press !== null && press.entryId === entryId ? press : null;
+  const box = here?.box ?? null;
+  const refusal = here?.refusal ?? null;
+  // The entry they were finishing was closed without this screen being told how: on their phone, or by a press here
+  // whose answer was lost.
+  const closedUnsaid = press !== null && press.entryId !== null && open === null;
+  const close = () => setPress(null);
   const finish = async (finished) => {
-    setRefusal(null);
-    const refused = await clockOut(open.entryId, finished);
+    setPress(box === null ? null : { entryId, box, refusal: null });
+    const refused = await clockOut(entryId, finished);
     if (refused === null) {
       close();
       setSaid(finished === null ? "You're clocked out" : 'Finish time saved');
     } else if (refused.code === 'missed_clock_out') {
-      setBox('when');
+      setPress({ entryId, box: 'when', refusal: null });
+    } else if (refused.code === 'already_finished') {
+      close();
+      setNotSaved(refused.message);
     } else {
-      setRefusal(refused.message);
+      setPress({ entryId, box, refusal: refused.message });
     }
   };
-  const pressIn = async () => {
+  const begin = () => {
+    close();
     setSaid(null);
-    setRefusal(null);
+    setNotSaved(null);
+  };
+  const pressIn = async () => {
+    begin();
     const refused = await clockIn();
-    if (refused !== null) setRefusal(refused.message);
+    if (refused !== null) setPress({ entryId: null, box: null, refusal: refused.message });
   };
   const pressOut = () => {
-    setSaid(null);
+    begin();
     // The line may have been on screen for hours, so where the entry stands is asked at the press.
     const state = openStateNow(open, org.timezone);
     if (state === 'running') void finish(null);
-    else setBox(state === 'asks' ? 'ask' : 'when');
+    else setPress({ entryId, box: state === 'asks' ? 'ask' : 'when', refusal: null });
   };
 
+  const onLine = notSaved ?? (box === null ? refusal : null);
   const words =
     open === null
-      ? (said ?? "You're not clocked in")
+      ? (said ?? (closedUnsaid ? "You're clocked out. Check your finish time in Your hours." : "You're not clocked in"))
       : missed
         ? `You did not clock out on ${dayWords(open.workDay)}. When did you finish?`
         : `Clocked in since ${sinceWords(open, today, shape)}`;
@@ -123,9 +137,9 @@ export default function StaffClock({ org, readOnly = false }) {
       <span className="c-clock-words c-s14 c-w6" role="status">
         {words}
       </span>
-      {refusal !== null && box === null ? (
+      {onLine !== null ? (
         <span className="c-clock-bad c-s14" role="alert">
-          {refusal}
+          {onLine}
         </span>
       ) : null}
       <span className="c-clock-btns">
@@ -149,7 +163,7 @@ export default function StaffClock({ org, readOnly = false }) {
           </button>
         )}
       </span>
-      {box !== null && open !== null ? (
+      {box !== null ? (
         <OpenUnder anchorRef={button} label={box === 'ask' ? 'Clock out' : 'When did you finish?'} onClose={close}>
           <div className="flex flex-col gap-4" data-testid="staff-clock-box">
             {box === 'ask' ? (
@@ -165,7 +179,7 @@ export default function StaffClock({ org, readOnly = false }) {
                   <button type="button" className="c-btn c-btn-p" disabled={busy} onClick={() => void finish(null)}>
                     Yes, clock out now
                   </button>
-                  <button type="button" className="c-btn c-btn-s" disabled={busy} onClick={() => setBox('when')}>
+                  <button type="button" className="c-btn c-btn-s" disabled={busy} onClick={() => setPress({ entryId, box: 'when', refusal: null })}>
                     No, I finished earlier
                   </button>
                 </div>

@@ -10,6 +10,7 @@ import { STAFF_HOURS_WORDS, myOrgsResponseSchema, orgStaffResponseSchema, staffC
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createLiveHub, type LiveLine } from "../src/modules/live/hub.js";
+import * as hoursRepo from "../src/modules/orgs/staffHours/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
@@ -105,9 +106,12 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${PLAN}), 'trialing', 'pilot')`;
     return { id, owner };
   };
+  const joins = async (gym: Gym, person: Person, role: "owner" | "manager" | "trainer", records: boolean): Promise<void> => {
+    await sql`INSERT INTO gym_staff (gym_id, user_id, role, privileges, records_hours) VALUES (${gym.id}, ${person.userId}, ${role}, ${null}, ${records})`;
+  };
   const onStaff = async (gym: Gym, name: string, role: "owner" | "manager" | "trainer", records = true): Promise<Person> => {
     const person = await signedIn(name);
-    await sql`INSERT INTO gym_staff (gym_id, user_id, role, privileges, records_hours) VALUES (${gym.id}, ${person.userId}, ${role}, ${null}, ${records})`;
+    await joins(gym, person, role, records);
     return person;
   };
 
@@ -232,6 +236,54 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     expect(errorOf(records)).toBe("staff_not_found");
   }, T);
 
+  it("somebody on the staff of two businesses has hours apart: neither business reads or closes the other's", async () => {
+    const first = await makeGym("First Gym");
+    const second = await makeGym("Second Gym");
+    const both = await onStaff(first, "Bela Dutta", "trainer");
+    await joins(second, both, "trainer", false);
+    await shift(first, both, "2026-12-22T03:30:00Z", "2026-12-22T11:30:00Z");
+    at("2026-12-23T03:30:00Z");
+    const open = openId(clockOf(await clockIn(first, both)));
+    at("2026-12-23T05:30:00Z");
+    const before = await rowsOf(first);
+    expect(before).toHaveLength(2);
+    const ownHours = async (gym: Gym): Promise<unknown> =>
+      myOrgsResponseSchema.parse(JSON.parse((await inject("GET", "/v1/orgs/mine", both.cookies)).body)).orgs.find((o) => o.id === gym.id)?.ownHours;
+    const opened = async (gym: Gym) => {
+      const res = await inject("GET", `${base(gym)}/people/${both.userId}?from=2026-12-21&to=2026-12-27`, gym.owner.cookies);
+      expect(res.statusCode, res.body).toBe(200);
+      return staffHoursPersonResponseSchema.parse(JSON.parse(res.body));
+    };
+
+    // Nothing is recorded at the second: its owner and the person find nothing there of the first's.
+    expect((await hoursOf(second, "2026-12-21", "2026-12-27")).people).toEqual([]);
+    expect(await opened(second)).toMatchObject({ recordsHours: false, open: null, days: [] });
+    expect(await mine(second, both, "2026-12-21", "2026-12-27")).toMatchObject({ recordsHours: false, open: null, days: [] });
+    expect(clockOf(await inject("GET", `${base(second)}/clock`, both.cookies))).toMatchObject({ recordsHours: false, open: null });
+    expect([await ownHours(first), await ownHours(second)]).toEqual(["clocks", null]);
+    for (const finished of [undefined, { day: "2026-12-23", time: "10:00" }]) {
+      const res = await clockOut(second, both, open, finished);
+      expect(res.statusCode).toBe(404);
+      expect(errorOf(res)).toBe("entry_not_found");
+    }
+    // The write carries the business itself, whatever was read before it.
+    expect(await hoursRepo.clockOut(sql, { gymId: second.id, userId: both.userId, entryId: open, at: now, addedLater: false })).toBe(false);
+    expect(await rowsOf(first)).toEqual(before);
+
+    // Switched on there too: an entry open at each, and each owner reads their own business's alone.
+    await sql`UPDATE gym_staff SET records_hours = true WHERE gym_id = ${second.id} AND user_id = ${both.userId}`;
+    expect((await hoursOf(second, "2026-12-21", "2026-12-27")).people).toMatchObject([{ name: "Bela Dutta", open: null, minutes: [0, 0, 0, 0, 0, 0, 0] }]);
+    const there = openId(clockOf(await clockIn(second, both)));
+    expect(there).not.toBe(open);
+    at("2026-12-23T06:30:00Z");
+    expect(clockOf(await clockOut(second, both, there)).open).toBeNull();
+    expect((await hoursOf(second, "2026-12-21", "2026-12-27")).people).toMatchObject([{ open: null, minutes: [0, 0, 60, 0, 0, 0, 0] }]);
+    expect((await opened(second)).days).toMatchObject([{ day: "2026-12-23", minutes: 60, entries: [{ id: there }] }]);
+    expect((await hoursOf(first, "2026-12-21", "2026-12-27")).people).toMatchObject([{ open: { workDay: "2026-12-23" }, minutes: [0, 480, 0, 0, 0, 0, 0] }]);
+    expect((await opened(first)).days.map((d) => d.entries.length)).toEqual([1, 1]);
+    expect(await rowsOf(first)).toEqual(before);
+  }, T);
+
   it("clocks in and out, and the owner reads the day's minutes", async () => {
     at("2026-12-23T03:32:40Z"); // 9:02:40 am
     const started = clockOf(await clockIn(gym, arjun));
@@ -304,6 +356,73 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     expect(clockOf(await clockIn(gym, arjun)).open?.workDay).toBe("2026-12-25");
   }, T);
 
+  it("a finish that is not the one an entry has is refused, never said to be saved", async () => {
+    const desk = { day: "2026-12-23", time: "17:00" };
+    const phone = { day: "2026-12-23", time: "19:00" };
+    at("2026-12-23T03:30:00Z");
+    const id = openId(clockOf(await clockIn(gym, arjun)));
+    at("2026-12-24T03:30:00Z");
+    expect(clockOf(await clockOut(gym, arjun, id, desk)).open).toBeNull();
+    const second = await clockOut(gym, arjun, id, phone);
+    expect(second.statusCode, second.body).toBe(409);
+    expect(JSON.parse(second.body)).toMatchObject({ error: "already_finished", message: "That time was not saved. You already have a finish time: 17:00 on 23 December." });
+    // The same time on the next day is another finish.
+    expect(errorOf(await clockOut(gym, arjun, id, { ...desk, day: "2026-12-24" }))).toBe("already_finished");
+    await sql`UPDATE gyms SET clock_format = '12h' WHERE id = ${gym.id}`;
+    expect(JSON.parse((await clockOut(gym, arjun, id, phone)).body)).toMatchObject({ message: "That time was not saved. You already have a finish time: 5:00 PM on 23 December." });
+    await sql`UPDATE gyms SET clock_format = '24h' WHERE id = ${gym.id}`;
+    // The same finish sent again, and Clock out with no time, are a press whose answer was lost.
+    expect(clockOf(await clockOut(gym, arjun, id, desk)).open).toBeNull();
+    expect(clockOf(await clockOut(gym, arjun, id)).open).toBeNull();
+    expect((await mine(gym, arjun, "2026-12-23", "2026-12-23")).days[0]?.minutes).toBe(480);
+
+    // Pressed at 5:29:10 pm: typing 5:29 pm is that finish, 5:28 pm is not.
+    at("2026-12-25T03:30:00Z");
+    const pressed = openId(clockOf(await clockIn(gym, arjun)));
+    at("2026-12-25T11:59:10Z");
+    clockOf(await clockOut(gym, arjun, pressed));
+    clockOf(await clockOut(gym, arjun, pressed, { day: "2026-12-25", time: "17:29" }));
+    expect(errorOf(await clockOut(gym, arjun, pressed, { day: "2026-12-25", time: "17:28" }))).toBe("already_finished");
+
+    // Both at the same instant: one is saved and told so, the other is told it was not.
+    for (let round = 0; round < 6; round += 1) {
+      await sql`DELETE FROM gym_staff_hours WHERE gym_id = ${gym.id}`;
+      at("2026-12-23T03:30:00Z");
+      const open = openId(clockOf(await clockIn(gym, arjun)));
+      at("2026-12-24T03:30:00Z");
+      const answers = await Promise.all([clockOut(gym, arjun, open, desk), clockOut(gym, arjun, open, phone)]);
+      expect(answers.map((a) => a.statusCode).sort()).toEqual([200, 409]);
+      const kept = (await mine(gym, arjun, "2026-12-23", "2026-12-23")).days[0]?.minutes;
+      expect(kept).toBe(answers[0].statusCode === 200 ? 480 : 600);
+    }
+  }, T);
+
+  it("in the hour the clocks go back, a typed finish is the first time it was that time after the clock-in", async () => {
+    const york = await makeGym("York Night Gym", "America/New_York");
+    const howe = await makeGym("Howe Night Gym", "Australia/Lord_Howe");
+    const ann = await onStaff(york, "Ann Lee", "trainer");
+    const hal = await onStaff(howe, "Hal Moore", "trainer");
+    for (const [what, place, who, from, typedAt, finished, minutes] of [
+      ["typed before the change", york, ann, "2026-11-01T01:00:00Z", "2026-11-01T05:40:00Z", { day: "2026-11-01", time: "01:30" }, 270],
+      ["typed the next morning", york, ann, "2026-11-01T01:00:00Z", "2026-11-01T14:00:00Z", { day: "2026-11-01", time: "01:30" }, 270],
+      ["in at the first 1:40, so 1:30 is the second", york, ann, "2026-11-01T05:40:00Z", "2026-11-01T14:00:00Z", { day: "2026-11-01", time: "01:30" }, 50],
+      ["after the repeated hour", york, ann, "2026-11-01T01:00:00Z", "2026-11-01T14:00:00Z", { day: "2026-11-01", time: "02:30" }, 390],
+      ["the clocks go forward, past a time that is not there", york, ann, "2027-03-14T02:00:00Z", "2027-03-14T14:00:00Z", { day: "2027-03-14", time: "02:30" }, 330],
+      ["where they go back half an hour", howe, hal, "2027-04-03T10:00:00Z", "2027-04-03T14:50:00Z", { day: "2027-04-04", time: "01:45" }, 285],
+    ] as const) {
+      await sql`DELETE FROM gym_staff_hours WHERE gym_id = ${place.id}`;
+      at(from);
+      const id = openId(clockOf(await clockIn(place, who)));
+      at(typedAt);
+      const res = await clockOut(place, who, id, finished);
+      expect(res.statusCode, `${what}: ${res.body}`).toBe(200);
+      const day = (await mine(place, who, "2026-10-26", "2026-11-02")).days[0] ?? (await mine(place, who, "2027-03-08", "2027-04-05")).days[0];
+      expect(day?.minutes, what).toBe(minutes);
+      // The same press again is the same finish, whichever of the two it was.
+      expect((await clockOut(place, who, id, finished)).statusCode, what).toBe(200);
+    }
+  }, T);
+
   it("a shift belongs to the day it began where the business is, and hours are real hours across a clock change", async () => {
     // 10:00 pm on Wednesday to 2:00 am on Thursday, in Kolkata.
     await shift(gym, arjun, "2026-12-23T16:30:00Z", "2026-12-23T20:30:00Z");
@@ -357,6 +476,17 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     expect(page.people.at(-1)).toMatchObject({ name: "Leela Nair", onStaff: false, role: null, recordsHours: false, minutes: [0, 240, 0, 0, 0, 0, 0] });
     expect((await clockIn(gym, leaver)).statusCode).toBe(404);
     expect((await inject("GET", `${base(gym)}/mine?from=2026-12-21&to=2026-12-27`, leaver.cookies)).statusCode).toBe(404);
+
+    // Taken off while clocked in: they can never clock out, so the owner reads a missing clock-out at once.
+    const sudden = await onStaff(gym, "Zoya Khan", "trainer");
+    at("2026-12-23T03:30:00Z");
+    clockOf(await clockIn(gym, sudden));
+    at("2026-12-23T04:30:00Z");
+    expect((await hoursOf(gym, "2026-12-21", "2026-12-27")).people.find((p) => p.userId === sudden.userId)?.open).toMatchObject({ missed: false });
+    expect((await inject("DELETE", `/v1/orgs/${gym.id}/staff/${sudden.userId}`, gym.owner.cookies)).statusCode).toBe(200);
+    expect((await hoursOf(gym, "2026-12-21", "2026-12-27")).people.at(-1)).toMatchObject({ name: "Zoya Khan", onStaff: false, open: { missed: true, workDay: "2026-12-23" } });
+    const one = await inject("GET", `${base(gym)}/people/${sudden.userId}?from=2026-12-21&to=2026-12-27`, gym.owner.cookies);
+    expect(staffHoursPersonResponseSchema.parse(JSON.parse(one.body)).open).toMatchObject({ missed: true });
   }, T);
 
   it("a co-owner reads everybody's hours and sets the week's first day", async () => {
@@ -376,12 +506,12 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
   }, T);
 
   it("refuses what it cannot read: a bad day, a period backwards or too long, a bad press", async () => {
-    for (const query of ["", "?from=2026-12-01", "?from=2026-12-02&to=2026-12-01", "?from=2026-10-01&to=2026-12-02", "?from=2026-02-30&to=2026-03-01", "?from=2026-12-01&to=2026-12-02&who=x", "?period=this-year", "?period=this-week&from=2026-12-01&to=2026-12-02"]) {
+    for (const query of ["", "?from=2026-12-01", "?from=2026-12-02&to=2026-12-01", "?from=2026-10-01&to=2026-12-02", "?from=2026-02-30&to=2026-03-01", "?from=2026-12-01&to=2026-12-02&who=x", "?period=this-year", "?from=0000-01-01&to=0000-01-02", "?from=1999-12-31&to=2000-01-01", "?period=this-week&from=2026-12-01&to=2026-12-02"]) {
       for (const path of ["", "/mine"]) expect((await inject("GET", `${base(gym)}${path}${query}`, gym.owner.cookies)).statusCode, `${path}${query}`).toBe(400);
     }
     expect((await inject("GET", `${base(gym)}?from=2026-10-01&to=2026-12-01`, gym.owner.cookies)).statusCode).toBe(200); // 62 days
     for (const body of [{}, { key: "no" }, { key: randomUUID(), userId: arjun.userId }]) expect((await inject("POST", `${base(gym)}/clock-in`, arjun.cookies, body)).statusCode).toBe(400);
-    for (const finished of [{ day: "2026-12-23" }, { day: "2026-12-23", time: "24:00" }, { day: "23/12/2026", time: "10:00" }]) {
+    for (const finished of [{ day: "2026-12-23" }, { day: "2026-12-23", time: "24:00" }, { day: "23/12/2026", time: "10:00" }, { day: "0000-01-01", time: "10:00" }]) {
       expect((await inject("POST", `${base(gym)}/clock-out`, arjun.cookies, { entryId: randomUUID(), finished })).statusCode).toBe(400);
     }
     for (const weekStart of [0, 8, 1.5, "1"]) expect((await inject("PUT", `${base(gym)}/week-start`, gym.owner.cookies, { weekStart })).statusCode).toBe(400);

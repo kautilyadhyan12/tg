@@ -9,6 +9,7 @@ import type { Sql } from "postgres";
 import {
   LONGEST_SHIFT_HOURS,
   STAFF_HOURS_WORDS,
+  alreadyFinishedMessage,
   daysInPeriod,
   openClockState,
   orgRoleSchema,
@@ -51,13 +52,14 @@ export async function requireManager(deps: StaffHoursDeps, userId: string, gymId
   await requireWritablePrivilege(deps, gymId, userId, "staff.manage");
 }
 
-const openNow = (open: repo.OpenEntry | null, now: Date, today: string) =>
+/** An entry with no clock-out. Somebody no longer on the staff can never clock out, so theirs is missed at once. */
+const openNow = (open: repo.OpenEntry | null, now: Date, today: string, onStaff: boolean) =>
   open === null
     ? null
     : {
         clockedInAt: open.clockedInAt.toISOString(),
         workDay: open.workDay,
-        missed: openClockState({ clockedInAt: open.clockedInAt, now, workDay: open.workDay, today }) === "missed",
+        missed: !onStaff || openClockState({ clockedInAt: open.clockedInAt, now, workDay: open.workDay, today }) === "missed",
       };
 
 /** The caller's own clock. */
@@ -87,24 +89,32 @@ export async function clockIn(deps: StaffHoursDeps, userId: string, gymId: strin
   return { clock, changed };
 }
 
-/** Clock out as of now, or as of the finish they typed. One open too long is never closed as of now: it is asked. */
+/** Clock out as of now, or as of the finish they typed. One open too long is never closed as of now: it is asked. A
+ *  typed finish that is not the one the entry already has is refused: the first stands. */
 export async function clockOut(deps: StaffHoursDeps, userId: string, gymId: string, req: ClockOutRequest): Promise<{ clock: StaffClock; changed: boolean }> {
   const now = deps.now();
   const entry = await repo.ownEntry(deps.sql, gymId, userId, req.entryId);
   if (entry === null) throw refuse(404, "entry_not_found");
+  const typed = req.finished === undefined ? null : await repo.finishMoment(deps.sql, gymId, req.finished, entry.clockedInAt);
   let changed = false;
-  if (!entry.closed) {
-    let at = now;
-    if (req.finished === undefined) {
+  if (entry.finish === null) {
+    const at = typed?.at ?? now;
+    if (typed === null) {
       const { today } = await repo.gymClock(deps.sql, gymId, now);
       if (openClockState({ clockedInAt: entry.clockedInAt, now, workDay: entry.workDay, today }) === "missed") throw refuse(409, "missed_clock_out");
     } else {
-      at = await repo.momentOf(deps.sql, gymId, req.finished.day, req.finished.time);
       if (at.getTime() <= entry.clockedInAt.getTime()) throw refuse(409, "finish_before_start");
       if (at.getTime() > now.getTime()) throw refuse(409, "finish_in_future");
       if (at.getTime() - entry.clockedInAt.getTime() > LONGEST_SHIFT_HOURS * 60 * 60_000) throw refuse(409, "finish_too_late");
     }
-    changed = await repo.clockOut(deps.sql, { gymId, userId, entryId: req.entryId, at, addedLater: req.finished !== undefined });
+    changed = await repo.clockOut(deps.sql, { gymId, userId, entryId: req.entryId, at, addedLater: typed !== null });
+  }
+  if (!changed && typed !== null) {
+    // Closed before this press, or by another at the same moment.
+    const finish = entry.finish ?? (await repo.ownEntry(deps.sql, gymId, userId, req.entryId))?.finish ?? null;
+    if (finish !== null && (finish.day !== typed.finish.day || finish.time !== typed.finish.time)) {
+      throw new OrgsError(409, "already_finished", alreadyFinishedMessage(finish, entry.clockFormat));
+    }
   }
   return { clock: await getClock(deps, userId, gymId), changed };
 }
@@ -134,7 +144,7 @@ export async function getHours(deps: StaffHoursDeps, gymId: string, query: Staff
         coOwner: p.coOwner,
         onStaff: p.onStaff,
         recordsHours: p.recordsHours,
-        open: openNow(p.open, now, today),
+        open: openNow(p.open, now, today, p.onStaff),
         minutes,
       };
     }),
@@ -170,7 +180,7 @@ export async function getPersonHours(deps: StaffHoursDeps, gymId: string, person
     userId: personId,
     name,
     recordsHours: clock.recordsHours,
-    open: openNow(clock.open, now, today),
+    open: openNow(clock.open, now, today, clock.onStaff),
     days: [...byDay.values()],
   };
 }

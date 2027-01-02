@@ -4,9 +4,10 @@
 //   GET  /v1/orgs/:gymId/staff-hours/clock               the caller's own clock (any staff)
 //   POST /v1/orgs/:gymId/staff-hours/clock-in   {key}    their own
 //   POST /v1/orgs/:gymId/staff-hours/clock-out  {entryId, finished?}   their own
-//   GET  /v1/orgs/:gymId/staff-hours/mine?from&to        their own days and entries
-//   GET  /v1/orgs/:gymId/staff-hours?from&to             everybody's (`staff.manage`, the owner)
-//   GET  /v1/orgs/:gymId/staff-hours/people/:userId?from&to   one person's (the owner)
+//   GET  /v1/orgs/:gymId/staff-hours/mine?PERIOD         their own days and entries
+//   GET  /v1/orgs/:gymId/staff-hours?PERIOD              everybody's (`staff.manage`, the owner)
+//   GET  /v1/orgs/:gymId/staff-hours/people/:userId?PERIOD    one person's (the owner)
+//        PERIOD: period=this-week (or last-week, this-month, last-month), or from&to
 //   PUT  /v1/orgs/:gymId/staff-hours/people/:userId/records {on}   Records hours (the owner)
 //   PUT  /v1/orgs/:gymId/staff-hours/week-start {weekStart}        (the owner)
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";

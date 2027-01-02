@@ -56,7 +56,12 @@ export function useStaffClock(gymId, active) {
     const mine = asked.current;
     try {
       const clock = await request;
-      if (mine === asked.current) setState({ gymId, clock, error: null });
+      // The answer to their own press always counts. A read begun since (the live line can be told before the press is
+      // answered) may have seen the clock as it was, so it is thrown away and asked again.
+      const overtaken = mine !== asked.current;
+      asked.current += 1;
+      setState({ gymId, clock, error: null });
+      if (overtaken) read();
       // Switched off meanwhile: the shell takes the clock away once nothing is left to finish.
       if (!clock.recordsHours && clock.open === null) refreshConsoleOrgsAfterChange();
       return { clock, refused: null };

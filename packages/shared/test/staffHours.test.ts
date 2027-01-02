@@ -1,6 +1,6 @@
 // The rules of staff hours (32a-i): when an open entry is a missed clock-out, and how a period is cut into weeks.
 import { describe, expect, it } from "vitest";
-import { STAFF_HOURS_DAYS_MAX, daysInPeriod, hoursWords, openClockState, periodOf, staffHoursQuerySchema, weekStartOf, weeksOfPeriod } from "../src/index.js";
+import { STAFF_HOURS_DAYS_MAX, clockOutRequestSchema, daysInPeriod, hoursWords, openClockState, periodOf, staffHoursQuerySchema, weekStartOf, weeksOfPeriod } from "../src/index.js";
 
 describe("an open entry", () => {
   const inAt = "2026-12-23T03:30:00Z"; // 9:00 am in Kolkata
@@ -58,6 +58,14 @@ describe("a period's weeks", () => {
     expect(staffHoursQuerySchema.safeParse({ from: "2026-07-01", to: "2026-08-31" }).success).toBe(true);
     expect(daysInPeriod("2026-07-01", "2026-08-31")).toBe(STAFF_HOURS_DAYS_MAX);
     expect(staffHoursQuerySchema.safeParse({ from: "2026-07-01", to: "2026-09-01" }).success).toBe(false);
+  });
+
+  it("no day before 2000 is asked for or typed: the database has no year 0", () => {
+    const entryId = "0b6f0a52-8f0e-4b3e-9a52-3f1d2c4b5a69";
+    for (const [day, ok] of [["0000-01-01", false], ["0001-01-01", false], ["1999-12-31", false], ["2000-01-01", true], ["2026-12-23", true]] as const) {
+      expect(staffHoursQuerySchema.safeParse({ from: day, to: day }).success, day).toBe(ok);
+      expect(clockOutRequestSchema.safeParse({ entryId, finished: { day, time: "17:00" } }).success, day).toBe(ok);
+    }
   });
 });
 

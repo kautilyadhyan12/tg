@@ -2,6 +2,7 @@
 // `gym_staff_hours`, `gym_staff.records_hours` and `gyms.hours_week_start`. Every statement carries the gym, and
 // every clock-in or clock-out carries the person whose own clock it is.
 import type { Sql, TransactionSql } from "postgres";
+import { gymClockFormatSchema, type GymClockFormat } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -29,14 +30,15 @@ export async function gymClock(sql: SqlOrTx, gymId: string, now: Date): Promise<
   return { today: row.today, weekStart: row.week_start };
 }
 
-/** Whether they record hours here, and their entry with no clock-out. */
-export async function clockOf(sql: SqlOrTx, gymId: string, userId: string): Promise<{ recordsHours: boolean; open: OpenEntry | null }> {
+/** Whether they are on this gym's staff and record hours here, and their entry with no clock-out. */
+export async function clockOf(sql: SqlOrTx, gymId: string, userId: string): Promise<{ onStaff: boolean; recordsHours: boolean; open: OpenEntry | null }> {
   const [staff] = await sql<{ records_hours: boolean }[]>`
     SELECT records_hours FROM gym_staff WHERE gym_id = ${gymId} AND user_id = ${userId}`;
   const [open] = await sql<{ id: string; clocked_in_at: Date; work_day: string }[]>`
     SELECT id, clocked_in_at, work_day::text AS work_day FROM gym_staff_hours
     WHERE gym_id = ${gymId} AND user_id = ${userId} AND clocked_out_at IS NULL`;
   return {
+    onStaff: staff !== undefined,
     recordsHours: staff?.records_hours === true,
     open: open === undefined ? null : { id: open.id, clockedInAt: open.clocked_in_at, workDay: open.work_day },
   };
@@ -55,26 +57,53 @@ export async function clockIn(sql: Sql, input: { gymId: string; userId: string; 
   return rows.length > 0;
 }
 
+/** A finish as the business's own clock shows it: "2026-12-23", "17:00". */
+export interface Finish {
+  day: string;
+  time: string;
+}
+
 export interface OwnEntry {
   clockedInAt: Date;
   workDay: string;
-  closed: boolean;
+  clockFormat: GymClockFormat;
+  /** Null while it has no clock-out. */
+  finish: Finish | null;
 }
 
 /** One of this person's own entries here; null for anybody else's. */
 export async function ownEntry(sql: SqlOrTx, gymId: string, userId: string, entryId: string): Promise<OwnEntry | null> {
-  const [row] = await sql<{ clocked_in_at: Date; work_day: string; closed: boolean }[]>`
-    SELECT clocked_in_at, work_day::text AS work_day, clocked_out_at IS NOT NULL AS closed
-    FROM gym_staff_hours WHERE id = ${entryId} AND gym_id = ${gymId} AND user_id = ${userId}`;
-  return row === undefined ? null : { clockedInAt: row.clocked_in_at, workDay: row.work_day, closed: row.closed };
+  const [row] = await sql<{ clocked_in_at: Date; work_day: string; clock_format: string; out_day: string | null; out_time: string | null }[]>`
+    SELECT h.clocked_in_at, h.work_day::text AS work_day, g.clock_format,
+           to_char(h.clocked_out_at AT TIME ZONE g.timezone, 'YYYY-MM-DD') AS out_day, to_char(h.clocked_out_at AT TIME ZONE g.timezone, 'HH24:MI') AS out_time
+    FROM gym_staff_hours h JOIN gyms g ON g.id = h.gym_id
+    WHERE h.id = ${entryId} AND h.gym_id = ${gymId} AND h.user_id = ${userId}`;
+  if (row === undefined) return null;
+  return {
+    clockedInAt: row.clocked_in_at,
+    workDay: row.work_day,
+    clockFormat: gymClockFormatSchema.parse(row.clock_format),
+    finish: row.out_day === null || row.out_time === null ? null : { day: row.out_day, time: row.out_time },
+  };
 }
 
-/** A day and a time in the business's time zone, as a moment. */
-export async function momentOf(sql: SqlOrTx, gymId: string, day: string, time: string): Promise<Date> {
-  const [row] = await sql<{ at: Date }[]>`
-    SELECT ((${day}::date + ${time}::time) AT TIME ZONE timezone) AS at FROM gyms WHERE id = ${gymId}`;
+/** A typed finish as a moment, and as the business's clock shows that moment (not as typed where the clocks went past
+ *  it). Postgres reads a time the clocks go back over as its second one, so the first after `clockedInAt` is looked
+ *  for: zones go back by half an hour, an hour or two. */
+export async function finishMoment(sql: SqlOrTx, gymId: string, typed: Finish, clockedInAt: Date): Promise<{ at: Date; finish: Finish }> {
+  const [row] = await sql<{ at: Date; day: string; time: string }[]>`
+    SELECT f.at, to_char(f.at AT TIME ZONE f.timezone, 'YYYY-MM-DD') AS day, to_char(f.at AT TIME ZONE f.timezone, 'HH24:MI') AS time
+    FROM (
+      SELECT t.timezone, COALESCE(
+        (SELECT min(t.later - b.back) FROM unnest(ARRAY['0 minutes', '30 minutes', '1 hour', '2 hours']::interval[]) AS b(back)
+         WHERE t.later - b.back > ${clockedInAt} AND (t.later - b.back) AT TIME ZONE t.timezone = t.wall), t.later) AS at
+      FROM (
+        SELECT timezone, ${typed.day}::date + ${typed.time}::time AS wall, (${typed.day}::date + ${typed.time}::time) AT TIME ZONE timezone AS later
+        FROM gyms WHERE id = ${gymId}
+      ) t
+    ) f`;
   if (row === undefined) throw new Error("the gym was read a moment ago and is gone");
-  return row.at;
+  return { at: row.at, finish: { day: row.day, time: row.time } };
 }
 
 /** Closes their own entry once: one already closed keeps the finish it has. */

@@ -56,6 +56,7 @@ describe('the period in the address', () => {
     expect(asked('when=dates&from=2026-07-01&to=2026-08-31').query).not.toBeNull();
     expect(asked('when=dates&from=2026-07-01&to=2026-09-01')).toMatchObject({ query: null, problem: 'Choose 62 days or fewer.' });
     expect(asked('when=dates&from=2026-02-31&to=x')).toMatchObject({ query: null, problem: null });
+    expect(asked('when=dates&from=0000-01-01&to=0000-01-02')).toMatchObject({ from: '', to: '', query: null, problem: null });
   });
 });
 

@@ -2,6 +2,9 @@
 // and the hours each person worked, by day and by week. A shift belongs to the day it began, in the
 // business's time zone, and an entry with no clock-out counts no hours.
 import { z } from "zod";
+import { reminderClock } from "./gymClassReminders.js";
+import { dayInWords } from "./gymMessages.js";
+import type { GymClockFormat } from "./orgs.js";
 
 /** An entry open longer than this is a missed clock-out: the person is asked when they finished. */
 export const MISSED_CLOCK_OUT_HOURS = 14;
@@ -11,6 +14,9 @@ export const CLOCK_OUT_ASKS_AFTER_HOURS = 10;
 export const LONGEST_SHIFT_HOURS = 24;
 /** The longest period the Hours page reads at once: two whole months. */
 export const STAFF_HOURS_DAYS_MAX = 62;
+/** No day before this is asked for or typed. */
+export const STAFF_HOURS_FIRST_DAY = "2000-01-01";
+const askedDay = z.iso.date().refine((day) => day >= STAFF_HOURS_FIRST_DAY, { error: "too early" });
 
 const HOUR_MS = 60 * 60_000;
 
@@ -100,7 +106,7 @@ export const clockOutRequestSchema = z
   .object({
     entryId: z.uuid(),
     finished: z
-      .object({ day: z.iso.date(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })
+      .object({ day: askedDay, time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })
       .strict()
       .optional(),
   })
@@ -118,6 +124,12 @@ export const STAFF_HOURS_WORDS = {
   person_not_found: "No hours are kept for that person.",
 } as const;
 
+/** Why a typed finish was not taken: the entry has another one, which stands. `time` is "17:00". */
+export function alreadyFinishedMessage(finish: { day: string; time: string }, clock: GymClockFormat): string {
+  const minute = Number(finish.time.slice(0, 2)) * 60 + Number(finish.time.slice(3, 5));
+  return `That time was not saved. You already have a finish time: ${reminderClock(minute, clock) ?? finish.time} on ${dayInWords(finish.day) ?? finish.day}.`;
+}
+
 // ── Reading the hours ───────────────────────────────────────────────────────
 
 /** The periods with a name: the server works out their days, from the business's own today and week. */
@@ -127,7 +139,7 @@ export type HoursPeriod = (typeof HOURS_PERIODS)[number];
 export const staffHoursQuerySchema = z.union([
   z.object({ period: z.enum(HOURS_PERIODS) }).strict(),
   z
-    .object({ from: z.iso.date(), to: z.iso.date() })
+    .object({ from: askedDay, to: askedDay })
     .strict()
     .refine((q) => q.from <= q.to, { path: ["to"], error: "before from" })
     .refine((q) => daysInPeriod(q.from, q.to) <= STAFF_HOURS_DAYS_MAX, { path: ["to"], error: "too many days" }),
