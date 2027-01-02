@@ -327,6 +327,12 @@ function privilegeCopy(orgType) {
       hint: `Write posts your ${words.people} read in their app, pin them and remove them.`,
     },
     {
+      // Spec Part 3 §19 (32a-ii): the owner by default.
+      value: 'hours.manage',
+      label: 'Manage staff hours',
+      hint: "See everybody's hours on Hours and pay, approve them, add, change and remove shifts, and export them. Only an owner approves their own hours, and the hours of anybody else with this permission.",
+    },
+    {
       // Spec Part 3 §14.2 (18a-i): owner and manager by default.
       // Spec Part 6 §16.6 (24a-i, 24c): the owner by default.
       value: 'plans.manage',
@@ -432,7 +438,8 @@ const PRIVILEGE_GROUPS = [
   ['money', ['billing.members', 'memberships.manage']],
   ['community', ['leaderboard.manage', 'posts.manage']],
   ['reports', ['reports.read']],
-  ['business', ['org.manage', 'billing.manage', 'staff.manage']],
+  ['staff', ['staff.manage', 'hours.manage']],
+  ['business', ['org.manage', 'billing.manage']],
 ];
 
 /** The heading a permission is placed under by name, or null when it has none. */
@@ -451,6 +458,7 @@ export function groupedChoices(choices, orgType) {
     money: 'Money',
     community: 'Community',
     reports: 'Reports',
+    staff: 'Staff',
     business: `Your ${words.it}`,
   };
   const keyOf = (value) => privilegeGroupOf(value) ?? 'business';

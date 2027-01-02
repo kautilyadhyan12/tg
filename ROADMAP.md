@@ -612,7 +612,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 32. **Staff hours and pay** (Kd, 2026-12-25, `rulings/2026-12-25-web-jobs-plan.md`; spec Part 3 §19): staff clock in and out, the owner sets each person's rates, and the app works out what each is owed for a period. It never sends the money or works out tax. The second web folder, before item 31 (Kd, 2026-12-27, `rulings/2026-12-27-32a-i.md`).
    - 32a. **Staff hours** (split 2026-12-27 in two, Kd's "go").
      - 32a-i. [x] **Staff clock in and out, and Hours and pay** — merged 2027-01-02 (PR #920).
-     - 32a-ii. [ ] **The manager's tick "Can manage staff hours", everybody's hours approved before they count towards pay (Kd, 2027-01-02), corrections with a reason, each change in Staff activity, and the download.** After 32a-i. Risky; Opus xhigh.
+     - 32a-ii. [x] **Staff hours approved and corrected, the tick "Manage staff hours", and the download** — merged 2027-01-02 (PR #971).
    - 32b. [ ] **Staff pay: the rates and the sum**: a monthly salary, an hourly rate, a rate a class, a person who came and a personal training session; the Pay page for a period, each line opening what is behind it. After 32a-ii. Risky; Opus xhigh.
    - 32c. [ ] **Staff pay: adjustments, paid, the statement and the download**: Bonus, Advance and Deduction, Mark as paid locks the period, a pay statement to print, each person reads their own. After 32b. Risky; Opus xhigh.
    - 32d. [ ] **The two extra passes over 32a to 32c**, once, before a business uses it.
