@@ -5,15 +5,16 @@
 //     counted as another pull, a row, a press or a curl; and from a phone on the floor.
 //   - The laptop's and the phone's readings with every point shaken 1 cm, twenty draws of each, and with the phone further round: no pull
 //     is ever counted as two.
-//   - Real sets done three and four times as slowly: one pull stays one.
+//   - From seven tenths of its time to four times it, turned and not, the arms held higher or lower, an arm hidden about the bottom: never
+//     one more.
 //   - The three corrections, drawn on real pulls: said past their lines, never short of them, never on a good pull.
 //   - Every pull video, as the phone's own pose model read it (test/phone-points): counted and said as the laptop's reading is.
 import { describe, expect, it } from "vitest";
 import type { Movement } from "@app/shared/movement";
-import { proofTable, proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
-import { REPLAYS, shaken } from "../scripts/replays.js";
+import { LEAD_IN, proofTable, proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
+import { REPLAYS, shaken, tempo } from "../scripts/replays.js";
 import { saidOf } from "../scripts/coachCheck.js";
-import { drawnTo, elbowsBentPulling, elbowsDropped, leanBackPulling, perRep } from "../scripts/mistakes.js";
+import { armsRaised, drawnTo, elbowsBentPulling, elbowsDropped, leanBackPulling, perRep } from "../scripts/mistakes.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, isOther, labelOf } from "../scripts/movementVideos.js";
 import { phoneFrames, slowed, turnedBy } from "./helpers/shakenAndTurned.js";
@@ -88,9 +89,9 @@ describe("one pull never counts as two, and none is lost unseen: shaken, and the
   /** Every angle at which a set counts fewer than by eye, or says a word, and how many it counts there. */
   const FEWER: Readonly<Record<string, readonly string[]>> = {};
 
-  it.each(SETS)("%s, the phone 8 to 35 degrees further round, either way: its own count, never more, but where written", (label, own, v) => {
+  it.each(SETS)("%s, the phone 2 to 35 degrees further round, either way: its own count, never more, but where written", (label, own, v) => {
     const got = readings(v).flatMap(([who, frames]) =>
-      [-35, -25, -16, -12, -8, 8, 12, 16, 25, 35].map((degrees) => {
+      [-35, -25, -16, -12, -8, -6, -4, -2, 2, 4, 6, 8, 12, 16, 25, 35].map((degrees) => {
         const run = runMovement(own, { ...v.video, frames: turnedBy(frames, degrees) });
         return { at: `${who} ${String(degrees)}: ${String(run.count)}${told(run.reps).length > 0 ? ", told" : ""}`, count: run.count, said: told(run.reps) };
       }),
@@ -115,6 +116,55 @@ describe("done slowly", () => {
       [v.entry.reps, []],
       [v.entry.reps, []],
     ]);
+  });
+});
+
+describe("a proper pull at another speed, on another machine, or with an arm out of sight for a moment: never one more", () => {
+  const bothReadings = (v: ProofVideo) => [["laptop", v.video.frames], ["phone", phoneFrames(v.entry) ?? []]] as const;
+
+  it.each(SETS)("%s, from seven tenths of its time to four times it, on both readings, turned 12 degrees and not", (_label, own, v) => {
+    const more = bothReadings(v).flatMap(([who, frames]) =>
+      [0.7, 0.9, 1.7, 3, 4].flatMap((k) =>
+        [-12, 0, 12].flatMap((degrees) => {
+          const { count } = runMovement(own, { ...v.video, frames: turnedBy(tempo(k)(frames), degrees) });
+          return count > (v.entry.reps ?? 0) ? [`${who}, ${String(k)} times, ${String(degrees)} degrees: ${String(count)}`] : [];
+        }),
+      ),
+    );
+    expect(more).toEqual([]);
+  });
+
+  it.each(SETS)("%s, both arms held 10 and 14 degrees higher and lower all through, on both readings: its own count, nothing said", (_label, own, v) => {
+    const got = bothReadings(v).flatMap(([who, frames]) =>
+      [-14, -10, 10, 14].flatMap((degrees) => {
+        const run = runMovement(own, { ...v.video, frames: armsRaised(degrees)(frames) });
+        return run.count === v.entry.reps && told(run.reps).length === 0 ? [] : [`${who} ${String(degrees)}: ${String(run.count)}`];
+      }),
+    );
+    expect(got).toEqual([]);
+  });
+
+  /** An arm's points from the elbow on, left and right. */
+  const ARMS = [[13, 15, 17, 19, 21], [14, 16, 18, 20, 22]] as const;
+
+  it.each(EVERY)("%s, one arm or both out of sight about the bottom for 0.2 to 1 s, on both readings: never one more, and told nothing but that it was not seen", (_label, own, v) => {
+    const unseen = own.rules.flatMap((r) => r.unseen ?? []);
+    const runs = bothReadings(v).flatMap(([, frames]) => {
+      const first = frames[0]?.t ?? 0;
+      // A rep's own clock runs from the second its first picture is held for (`withLeadIn`).
+      const middles = runMovement(own, { ...v.video, frames }).reps.flatMap((r) => (r.verdict === "counted" ? [(r.start + r.end) / 2 - LEAD_IN + first] : []));
+      return [200, 400, 600, 800, 1000].flatMap((ms) =>
+        [[0], [1], [0, 1]].map((arms) => {
+          const gone = new Set<number>(arms.flatMap((a) => ARMS[a] ?? []));
+          const hidden = frames.map((f) =>
+            middles.some((t) => Math.abs(f.t - t) <= ms / 2) ? { ...f, people: f.people.map((p, n) => (n > 0 ? p : { ...p, points: p.points.map((q, i): typeof q => (gone.has(i) ? [q[0], q[1], q[2], 0.02, 0.02] : q)) })) } : f,
+          );
+          return runMovement(own, { ...v.video, frames: hidden });
+        }),
+      );
+    });
+    expect(runs.filter((r) => r.count > (v.entry.reps ?? 0)).length).toBe(0);
+    expect([...new Set(runs.flatMap((r) => told(r.reps)))].filter((w) => !unseen.includes(w))).toEqual([]);
   });
 });
 
@@ -150,7 +200,7 @@ describe("the corrections, drawn on Kd's proper side-on pulls", () => {
     const file = readExercise("lat_pulldown", LAT);
     const v = setOf("reverse_pulldown_4 0-4.2 s");
     const at = (target: number, want: "counted" | "refused") => drawnTo(LAT, file, v.video, "body_swings", leanBackPulling, target, 70, 1.5, want, 1).map((r) => [r.verdict, r.reason, r.made]);
-    expect([at(45, "refused"), at(35, "counted")]).toEqual([[["refused", "Keep your torso still as you pull.", ["body_swings"]]], [["counted", null, []]]]);
+    expect([at(45, "refused"), at(35, "counted")]).toEqual([[["refused", "Keep your back still as you pull.", ["body_swings"]]], [["counted", null, []]]]);
   });
 
   it("the elbows let drop on the second face pull: still high enough, counted, nothing said; dropped as in a row, not counted, told the words or nothing at all", () => {

@@ -1,0 +1,217 @@
+{
+  "format": 1,
+  "name": "leg-press",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, to the side of the machine, your head, hips and feet in the picture.",
+  "still": {
+    "at": 8,
+    "from": "With the knees bent Kd's people's move 0.1 to 3.2 degrees in their stillest 0.2 s, but one turns without resting: with 5 a passer-by at one of his presses cost him the next too (54r). The overhead press's own 8."
+  },
+  "drive": {
+    "measure": "both knees",
+    "toward": "higher",
+    "read": "either",
+    "sides": "each"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both knees"
+        ]
+      },
+      "atMost": 108,
+      "from": "The knees bent, the feet on the plate: at most 108 degrees (not fitted). Kd's people's read 58 to 103 at the start, his research file about 90. Under where a rep is told it stopped short (108 and more from 58), so that a plate pushed away very slowly is never told so half way."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "thighs lean"
+        ]
+      },
+      "atLeast": 95,
+      "from": "The knees drawn up in front, higher than the hips: the thighs at least 95 degrees from hanging, 90 being level (not fitted). Kd's people's read 134 to 178; a more upright seat would read less."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 60,
+      "from": "Sat or leaning back against the seat: at most 60 degrees from upright (not fitted), where the sit-up's own lying down begins. Kd's people's read 21 to 41."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "shins lean"
+        ]
+      },
+      "atLeast": 35,
+      "from": "The feet out in front on the plate, never hanging under the seat: the shins at least 35 degrees from hanging (not fitted). Kd's people's read 42 to 75; on a leg extension's seat 22 at the most."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 45,
+      "seen": "always",
+      "standard": {
+        "at": 45,
+        "room": "none",
+        "source": "Not fitted: a rep begins at half of it. From the research file's 90 degrees a press that stops short of locking out opens the knee about 70; Kd's people open it 76 to 114. How straight the legs come is the next rule's."
+      },
+      "short": "Push until your legs are almost straight to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 45 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 76.22."
+    },
+    {
+      "name": "legs almost straight",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both knees"
+        ]
+      },
+      "atLeast": 125,
+      "seen": "always",
+      "standard": {
+        "at": 125,
+        "room": "none",
+        "source": "Not fitted: the research file's \"almost straight, stopping just short of locking out\". The leg extension's line, about half way between Kd's people's least, 156, and their knees bent, 58 to 103, nearer the straight."
+      },
+      "short": "Push until your legs are almost straight to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 125 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 156.91."
+    },
+    {
+      "name": "hips open",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "both hips"
+        ]
+      },
+      "atLeast": 15,
+      "seen": "when-seen",
+      "standard": {
+        "at": 15,
+        "room": "none",
+        "source": "Not fitted: pushing the plate away opens the hips with the knees, 41 to 78 degrees on Kd's people's reps and about half that in a half press; a leg extension moves them about 19 at the most."
+      },
+      "from": "Set by movement-check from its standard, 15 (its source beside it), used as it is. The people's furthest rep reads 47.01."
+    },
+    {
+      "name": "thighs stay up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "thighs lean"
+        ]
+      },
+      "atLeast": 60,
+      "seen": "or another movement",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "Not fitted: two thirds of the way from a person who has stood up, 0, to the least Kd's people's thighs read with the legs out, 87 degrees from hanging. Unseen, the rep is another movement: standing up opens the knees and the hips together too."
+      },
+      "from": "Set by movement-check from its standard, 60 (its source beside it), used as it is. The people's furthest rep reads 88.53."
+    },
+    {
+      "name": "feet out in front",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "shins lean"
+        ]
+      },
+      "atLeast": 45,
+      "seen": "when-seen",
+      "standard": {
+        "at": 45,
+        "room": "none",
+        "source": "Not fitted: half way, to 5 degrees, between the least Kd's people's shins read with the legs out, 77 from hanging, and a person who has stood up, 0 to 15."
+      },
+      "from": "Set by movement-check from its standard, 45 (its source beside it), used as it is. The people's furthest rep reads 77.49."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: the whole back stays on the pad (the research file), the machine press's own line; Kd's people's move 9 at the most."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 8.76."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second, from half way out to back; Kd's people's quickest takes 1.07 s, done in three quarters of its time."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.47."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.08 of their set's own best (97 reps of 3 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Knees not bent fully",
+      "next": "Bend your knees fully on every rep.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0 of where their set's first ones did, as a share of how far they go (58 reps of 2 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Back moved",
+        "next": "Keep your back flat against the seat.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.22 of the rule's line or less (77 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

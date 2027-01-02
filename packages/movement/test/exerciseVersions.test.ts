@@ -28,11 +28,15 @@ const PINS = [
   ["bent_over_barbell_row", 1, "e7e0d3c3ffe3a2cdd81a7b32de7c7efc3fc63c9533a21ac6f8f502bb736f0590"],
   ["one_arm_kettlebell_row", 1, "5cd2e7fc08b5c36928af689559fefa9053812960a3b267f26e4d13e775e45eba"],
   ["seated_cable_row", 1, "393f386a31822f8bf96dd67a67e2b1f52406b7aed8055edb9ee45f8adab48cbe"],
-  ["lat_pulldown", 1, "2effe8442a4b8e3f28b4501654b8d24746deab05d5176242f3b9bc29ff743a79"],
-  ["reverse_grip_lat_pulldown", 1, "17b063075a49253b65cbbca5c1a01676a5a269de27172301911f900f8669ac70"],
+  ["lat_pulldown", 1, "627e8f468d90e711e9ba5b4cf0f47954a1cd3ba2fd3323e513d0e88c728c35ee"],
+  ["reverse_grip_lat_pulldown", 1, "622324d518313fc5c1752ff4a67bcebde597b2d5d2187270e2359b00e51d44b5"],
   ["straight_arm_lat_pulldown", 1, "fac90e3bd8a336c74b2fb33d0f08de07878d656c3e2682678ebba5ed78011fb9"],
   ["cable_face_pull", 1, "8e15dde38e12d76907e3ec5028765338a42de6a7073f81b1f541b84ca200a556"],
   ["plate_loaded_low_row", 1, "018dc34a6b5dec3c966d6592e7d94bfb4cc64ce61e1650b62f87e689e5fe307c"],
+  ["leg_extension", 1, "65179f4f3df676567712a78070839cd4510f85fe97e82eb31ca0b80eafe819af"],
+  ["lying_leg_curl", 1, "801c4a322372e8f9d6a0ef0e279c39c898a4a4326f77d7855f12498f8e80d00b"],
+  ["standing_leg_curl", 1, "3fff8a8e57d9f7ae3513349b02e9bdf44296703285b3d2d90b75cbb8fce97cdc"],
+  ["horizontal_leg_press", 1, "15846b5fbeb71bd3d5e0dcd5ac93a6b3fc62b61abcd42983ec509d6657487fc9"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

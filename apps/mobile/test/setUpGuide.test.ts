@@ -11,7 +11,7 @@ import { readFiles } from "../../../packages/movement/scripts/voiceLines";
 import { CAMERA_EXERCISES, setUpOf, type CameraExercise } from "../src/camera/cameraExercises";
 import { LiveSet, STILL_WORDS, type LiveView } from "../src/camera/liveSet";
 import type { PoseEvent } from "../src/camera/poseFrame";
-import { ASKED_MS, ELSEWHERE_MS, HOW_TO_MS, NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
+import { ASKED_MS, ELSEWHERE_MS, HOW_TO_MS, NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, placeWords, type GuideSeen } from "../src/camera/setUpGuide";
 import { VOICE, clipOf, wordsFor } from "../src/camera/voice";
 
 // Where the phone goes, and the person (ROADMAP Stage 5 53l; Kd, rulings/2026-12-17-53l-plan.md), on real people's kept videos
@@ -229,8 +229,10 @@ describe("turning the phone, said to nobody but whom it would help (53q-ii)", ()
     })).map((e) => e.key);
     // The presses and the fly, filmed from the feet, have their arms past the sides here and nothing else, never still: the floor press
     // from its side is a test of its own below.
-    expect(heard(0.15)).toEqual(["weighted-sit-up", "decline-sit-up", "dumbbell-hip-thrust", "hip-extension", "seated-cable-row"]);
-    expect(heard(0.05)).toEqual([]);
+    expect(heard(0.15)).toEqual(["weighted-sit-up", "decline-sit-up", "dumbbell-hip-thrust", "hip-extension", "seated-cable-row", "lying-leg-curl", "horizontal-leg-press"]);
+    // A leg press's feet go out of the picture with every push from here, and one of its three people's reps do not count (54r).
+    expect(heard(0.05)).toEqual(["horizontal-leg-press"]);
+    expect(heard(0)).toEqual([]);
   }, 60_000);
 
   // Round one's H1 and T2: one picture is not the set. Turned, the picture is lower, and the set moves them up and down in it. So the whole set
@@ -320,7 +322,7 @@ describe("turning the phone, said to nobody but whom it would help (53q-ii)", ()
 
   it("the wide exercises are the ones their videos say, and each stands still: its phone is what moves", () => {
     const wide = CAMERA_EXERCISES.filter((e) => setUpOf(e).wide === true);
-    expect(wide.map((e) => e.key).sort()).toEqual(["decline-dumbbell-chest-fly", "decline-sit-up", "dumbbell-hip-thrust", "flat-bench-press-close-grip", "flat-bench-press-medium-grip", "flat-bench-press-wide-grip", "hip-extension", "kettlebell-floor-press", "seated-cable-row", "weighted-sit-up"]);
+    expect(wide.map((e) => e.key).sort()).toEqual(["decline-dumbbell-chest-fly", "decline-sit-up", "dumbbell-hip-thrust", "flat-bench-press-close-grip", "flat-bench-press-medium-grip", "flat-bench-press-wide-grip", "hip-extension", "horizontal-leg-press", "kettlebell-floor-press", "lying-leg-curl", "seated-cable-row", "weighted-sit-up"]);
     expect(wide.filter((e) => e.spot !== "fixed")).toEqual([]);
   });
 });
@@ -721,7 +723,7 @@ describe("what is said, and shown", () => {
     const lines = (["place", "step back", "start position", "no reps"] as const).flatMap((line) =>
       (["whole", "upper"] as const).flatMap((needs) =>
         (["free", "fixed"] as const).flatMap((spot) =>
-          ([undefined, "side on", "near hand", "near hand, dumbbell", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
+          ([undefined, "side on", "near hand", "near hand, dumbbell", "near leg", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
         ),
       ),
     );
@@ -733,9 +735,9 @@ describe("what is said, and shown", () => {
 
   it("no line says a phone matches a picture, or that the angle is wrong (Kd, 2026-12-17)", () => {
     const words = VOICE.lines.filter((l) => /^(place_phone|step_back|phone_back|start_position|no_reps)/.test(l.id)).flatMap((l) => l.wordings);
-    expect(words.length).toBe(32);
+    expect(words.length).toBe(34);
     for (const w of [...words, NO_REPS_WORDS]) expect(w).not.toMatch(/phone matches|match(es)? the picture|wrong/i);
-    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.includes("near hand") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.includes("near hand") || l.when.endsWith("near leg") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
   });
 
   // 54t-i's round one (H1, H2): with no picture of its own, an exercise counted only side on is told so ("facing you" was false: a
@@ -778,7 +780,37 @@ describe("what is said, and shown", () => {
       ["kettlebell-snatch", "near hand"],
       ["dumbbell-squat-snatch", "near hand, dumbbell"],
       ["bar-facing-burpee", "side on"],
+      ["leg-extension", "side on"],
+      ["lying-leg-curl", "side on"],
+      ["standing-leg-curl", "near leg"],
+      ["horizontal-leg-press", "side on"],
     ]);
+  });
+
+  // 54r: in a standing leg curl one leg works and the other stands straight beside it, hiding it between two curls where it is the far one.
+  it("a standing leg curl: told to work the leg nearer the phone, first and when no rep has counted", () => {
+    const e = CAMERA_EXERCISES.find((x) => x.key === "standing-leg-curl");
+    if (e === undefined) throw new Error("no standing leg curl");
+    const place = setUpOf(e);
+    expect([guideWhen("place", place, false), guideWhen("no reps", place, false), guideWhen("place", place, true), guideWhen("no reps", place, true)]).toEqual([
+      "place the phone near leg",
+      "place the phone near leg",
+      "place the phone",
+      "no reps",
+    ]);
+    expect(adviceWords("no reps", place, false)).toBe("Stand side on to your phone, the working leg nearer it.");
+  });
+
+  // 54r: the leg extension's clip is drawn from half in front, where the roller hides both feet and the camera counts nothing: told "like the
+  // picture", a member would put the phone there.
+  it("the leg extension's phone goes to the side, said with its picture on the screen too, first and when no rep has counted; no other side-on exercise's is", () => {
+    const e = CAMERA_EXERCISES.find((x) => x.key === "leg-extension");
+    if (e === undefined) throw new Error("no leg extension");
+    for (const picture of [true, false]) {
+      expect([guideWhen("place", setUpOf(e), picture), guideWhen("no reps", setUpOf(e), picture)]).toEqual(["place the phone side on", "place the phone side on"]);
+      expect(placeWords(setUpOf(e), picture)).toBe("Stand your phone a few steps away, side on to you.");
+    }
+    expect(CAMERA_EXERCISES.filter((x) => x.overPicture === true).map((x) => x.key)).toEqual(["leg-extension"]);
   });
 
   // 54t-iii: the same for one dumbbell, in its own words: two of Kd's five dumbbell squat snatchers hold it in the far hand, and the camera

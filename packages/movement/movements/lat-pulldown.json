@@ -217,8 +217,8 @@
       {
         "rule": "trunk still",
         "room": 0.45,
-        "said": "Torso moved",
-        "next": "Keep your torso still as you pull.",
+        "said": "Back moved",
+        "next": "Keep your back still as you pull.",
         "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.08 of the rule's line or less (90 reps of 3 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
       }
     ]

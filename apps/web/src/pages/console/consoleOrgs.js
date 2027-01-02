@@ -124,7 +124,7 @@ export function subscribeConsoleOrgs(listener, { watch = true } = {}) {
   };
 }
 
-function load({ background }) {
+function load({ background, timeout }) {
   const forUserId = getUserId();
   // Rule 1: the spinner belongs to somebody who is waiting on purpose. Set
   // BEFORE the check below so Try again always visibly does something.
@@ -154,8 +154,7 @@ function load({ background }) {
 
   const gen = ++generation;
   inFlightUserId = forUserId;
-  inFlight = orgService
-    .getMine()
+  inFlight = (timeout === undefined ? orgService.getMine() : orgService.getMine({ timeout }))
     .then((res) => {
       if (gen !== generation) return;
       // Rule 4: the whole answer, so a gym that has left the list leaves the
@@ -218,10 +217,12 @@ export function ensureConsoleOrgs() {
  *
  *  This is what "one request, and the person who pressed the button can see that
  *  it was heard" used to say. It is now one request PER PRESS, which is what a
- *  retry means. */
-export function refreshConsoleOrgs() {
+ *  retry means.
+ *
+ *  `timeout`: for a screen that shows nothing else until it is answered. */
+export function refreshConsoleOrgs({ timeout } = {}) {
   forgetTheReadInTheAir(); // one request PER PRESS, and it must be a fresh one
-  void load({ background: false });
+  void load({ background: false, timeout });
 }
 
 /** THE CONSOLE CHANGED SOMETHING ABOUT A GYM AND THE KEPT ANSWER IS NOW STALE —

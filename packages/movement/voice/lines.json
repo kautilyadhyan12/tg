@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 33,
+  "version": 34,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -248,7 +248,19 @@
     { "id": "how_seated_cable_row", "when": "rule", "wordings": ["Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly."] },
     { "id": "how_plate_loaded_low_row", "when": "rule", "wordings": ["Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly."] },
     { "id": "pull_further_back", "when": "rule", "wordings": ["Pull your elbows further back to count.", "Pull a little further back to count."] },
-    { "id": "torso_still", "when": "rule", "wordings": ["Keep your torso still as you pull."] },
+    { "id": "torso_still", "when": "rule", "wordings": ["Keep your torso still as you pull.", "Stay bent over. Don't stand up as you pull."] },
+    { "id": "name_leg_extension", "when": "name", "wordings": ["Leg extension."] },
+    { "id": "name_lying_leg_curl", "when": "name", "wordings": ["Lying leg curl."] },
+    { "id": "name_standing_leg_curl", "when": "name", "wordings": ["Standing leg curl."] },
+    { "id": "name_horizontal_leg_press", "when": "name", "wordings": ["Horizontal leg press."] },
+    { "id": "how_leg_extension", "when": "rule", "wordings": ["Back against the seat, pad just above your ankles. Straighten your legs, then lower slowly."] },
+    { "id": "how_lying_leg_curl", "when": "rule", "wordings": ["Lie face down, pad just above your heels. Curl your heels toward your glutes, hips down, then lower slowly."] },
+    { "id": "how_standing_leg_curl", "when": "rule", "wordings": ["Lean on the pad, roller just above your heel. Curl your heel toward your glutes, then lower it slowly."] },
+    { "id": "how_horizontal_leg_press", "when": "rule", "wordings": ["Back flat on the seat, feet shoulder-width apart. Push until your legs are almost straight, then return slowly."] },
+    { "id": "straighten_legs", "when": "rule", "wordings": ["Straighten your legs further to count.", "Straighten your legs a little more to count."] },
+    { "id": "push_legs", "when": "rule", "wordings": ["Push until your legs are almost straight to count.", "Push the plate further away to count."] },
+    { "id": "hips_on_bench", "when": "rule", "wordings": ["Keep your hips down on the bench.", "Press your hips into the bench as you curl."] },
+    { "id": "place_phone_near_leg", "when": "place the phone near leg", "wordings": ["Stand side on to your phone, the working leg nearer it.", "Work the leg nearer your phone, side on to it."] },
     { "id": "name_lat_pulldown", "when": "name", "wordings": ["Lat pulldown."] },
     { "id": "name_reverse_grip_lat_pulldown", "when": "name", "wordings": ["Reverse-grip lat pulldown."] },
     { "id": "name_straight_arm_lat_pulldown", "when": "name", "wordings": ["Straight-arm lat pulldown."] },
@@ -261,6 +273,7 @@
     { "id": "bar_to_thighs", "when": "rule", "wordings": ["Bring the bar down to your thighs to count.", "Push the bar all the way down to count."] },
     { "id": "rope_to_face", "when": "rule", "wordings": ["Pull the rope to your face to count.", "Pull the rope closer to your face to count."] },
     { "id": "arms_almost_straight", "when": "rule", "wordings": ["Keep your arms almost straight.", "Move from your shoulders, not your elbows."] },
-    { "id": "elbows_high", "when": "rule", "wordings": ["Keep your elbows high.", "Lift your elbows to shoulder height."] }
+    { "id": "elbows_high", "when": "rule", "wordings": ["Keep your elbows high.", "Lift your elbows to shoulder height."] },
+    { "id": "back_still", "when": "rule", "wordings": ["Keep your back still as you pull.", "Don't lean back to pull the bar down."] }
   ]
 }

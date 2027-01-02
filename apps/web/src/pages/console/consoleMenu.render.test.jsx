@@ -33,6 +33,7 @@ const ConsoleLayout = (await import('../../components/console/ConsoleLayout')).d
 const More = (await import('./More')).default;
 const Overview = (await import('./Overview')).default;
 const { readSharedTick } = await import('../../context/sharedComputer');
+const { holdLeaving } = await import('../../components/console/leaveGuard');
 
 const GATES = ['members.confirm', 'attendance.read', 'schedule.manage', 'staff.manage', 'org.manage', 'leaderboard.manage', 'memberships.manage', 'posts.manage', 'reports.read'];
 const BASE = '/console/iron-house';
@@ -373,14 +374,119 @@ describe('Switch person', () => {
     expect(within(you).getAllByRole('button').map((b) => b.textContent)).toEqual(['Switch person', 'Sign out']);
   });
 
-  it('signs out of this computer and opens the sign-in page, Shared computer ticked', async () => {
-    window.sessionStorage.clear();
-    await openWithSignIn();
+  // It asks first (Kd, 2026-12-27: "yes it should ask"), wherever it is pressed.
+  const question = () => screen.queryByRole('dialog', { name: 'Switch person' });
+  const press = (name) => fireEvent.click(within(question()).getByRole('button', { name }));
+  /** A person reads the question before they answer it. */
+  const answer = (name) => {
+    vi.advanceTimersByTime(700);
+    press(name);
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const pressIn = (box) => fireEvent.click(within(box).getByRole('button', { name: 'Switch person' }));
+  /** Your businesses, where no business is chosen yet and a phone's top bar holds the button. */
+  async function openYourBusinesses() {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [gym('trainer', [...ROLE_PRIVILEGES.trainer])] } });
+    render(
+      <MemoryRouter initialEntries={['/console']}>
+        <Routes>
+          <Route path="/console" element={<ConsoleLayout><p>YOUR BUSINESSES</p></ConsoleLayout>} />
+          <Route path="/login" element={<p>THE SIGN-IN PAGE</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('YOUR BUSINESSES');
+  }
+  const PLACES = [
+    ['at the top of the page', openWithSignIn, () => pressIn(screen.getByTestId('console-bar'))],
+    ['under your name in the menu', openWithSignIn, () => pressIn(openYou())],
+    ['in More, on a phone', openWithSignIn, () => pressIn(screen.getByTestId('console-more-you'))],
+    ['in a phone’s top bar, before a business is chosen', openYourBusinesses, () => pressIn(screen.getByTestId('console-topbar'))],
+  ];
+
+  it.each(PLACES)('%s: one press signs nobody out, it asks; Stay signed in changes nothing', async (_place, draw, pressThere) => {
+    await draw();
+    pressThere();
+    expect(within(question()).getByText('Sign out so somebody else can sign in on this device?')).toBeTruthy();
+    expect(within(question()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign out', 'Stay signed in']);
+    expect(document.activeElement.textContent).toBe('Stay signed in');
+    answer('Stay signed in');
+    expect(question()).toBeNull();
+    expect(screen.queryByText('THE SIGN-IN PAGE')).toBeNull();
+    expect(logout).not.toHaveBeenCalled();
     expect(readSharedTick()).toBe(false);
-    fireEvent.click(within(screen.getByTestId('console-bar')).getByRole('button', { name: 'Switch person' }));
+  });
+
+  it.each(PLACES)('%s: Sign out signs out of this computer and opens the sign-in page, Shared computer ticked', async (_place, draw, pressThere) => {
+    await draw();
+    pressThere();
+    answer('Sign out');
     expect(await screen.findByText('THE SIGN-IN PAGE')).toBeTruthy();
     expect(logout).toHaveBeenCalledTimes(1);
     expect(readSharedTick()).toBe(true);
+  });
+
+  it('Escape closes the question, and the keys go back to the button', async () => {
+    await openWithSignIn();
+    const button = within(screen.getByTestId('console-bar')).getByRole('button', { name: 'Switch person' });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(button);
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  // On a phone the box rises over the button, so a double tap's second tap can land on Sign out.
+  it.each(PLACES)('%s: a double press only asks; its second press, on the box or beside it, answers nothing', async (_place, draw, pressThere) => {
+    await draw();
+    pressThere();
+    vi.advanceTimersByTime(300);
+    press('Sign out');
+    press('Stay signed in');
+    fireEvent.click(screen.getByTestId('box-outside'));
+    expect(question()).not.toBeNull();
+    expect(logout).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(400);
+    fireEvent.click(screen.getByTestId('box-outside'));
+    expect(question()).toBeNull();
+  });
+
+  it('while it signs out the box says so, and is pressed once', async () => {
+    let done;
+    logout.mockImplementationOnce(() => new Promise((resolve) => (done = resolve)));
+    await openWithSignIn();
+    pressIn(screen.getByTestId('console-bar'));
+    answer('Sign out');
+    const busy = within(question()).getByRole('button', { name: 'Signing out…' });
+    expect(busy.disabled).toBe(true);
+    expect(within(question()).getByRole('button', { name: 'Stay signed in' }).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('box-outside'));
+    expect(question()).not.toBeNull();
+    await act(async () => done());
+    expect(await screen.findByText('THE SIGN-IN PAGE')).toBeTruthy();
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('on a page holding changes not saved, that page asks about them next, and nobody is signed out until they leave', async () => {
+    await openWithSignIn();
+    const pageAsks = vi.fn();
+    const letGo = holdLeaving(pageAsks);
+    pressIn(screen.getByTestId('console-bar'));
+    expect(pageAsks).not.toHaveBeenCalled();
+    answer('Sign out');
+    expect(question()).toBeNull();
+    expect(pageAsks).toHaveBeenCalledTimes(1);
+    expect(logout).not.toHaveBeenCalled();
+    await act(async () => pageAsks.mock.calls[0][0]());
+    letGo();
+    expect(await screen.findByText('THE SIGN-IN PAGE')).toBeTruthy();
+    expect(logout).toHaveBeenCalledTimes(1);
   });
 
   it('Sign out leaves the tick as it was', async () => {

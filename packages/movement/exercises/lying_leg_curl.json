@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "id": "lying_leg_curl",
+  "version": 1,
+  "movement": "lying-leg-curl",
+  "research": "Kd's research file, \"Lying Leg Curl (Machine)\" (his folder, Multi-Gym/lying Leg Curl), its twelve common mistakes, the one on weight split in two (54r).",
+  "cue": {
+    "words": "Lie face down, pad just above your heels. Curl your heels toward your glutes, hips down, then lower slowly.",
+    "source": "Research file, \"Lying Leg Curl (Machine)\": lie face down and hook your heels under the roller pad, resting it just above the Achilles tendon; press your hips and chest flat into the bench; curl your heels toward your glutes without your hips rising; lower slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "hips_off_bench",
+      "name": "Lifting the hips off the bench",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Hips lifting off the bench or rising into a pike. This takes load off the hamstrings and strains the lower back.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "standing",
+      "atMost": 13,
+      "standard": {
+        "at": 12,
+        "source": "Hips lifted about 10 cm off the bench tilt a trunk half a metre long 12 degrees head down, a lift anybody beside them would see. Not fitted: no video shows it, and Kd's three people's proper curls tilt it 7.0 at the most."
+      },
+      "coach": {
+        "words": "Keep your hips down on the bench."
+      },
+      "from": "Set by form-check: the further out of the form standard, 12 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (7.02; 5 reps as filmed, 3 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (44 reps): 0.34; rounded outward."
+    },
+    {
+      "id": "back_heaves",
+      "name": "Arching the back to heave the weight up",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Arching the lower back to heave the weight up.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them arches."
+    },
+    {
+      "id": "momentum",
+      "name": "Using momentum",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Jerking or swinging the weight with momentum.\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows a jerked curl to set a line from, and how fast a proper one goes is the person's own."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Going too heavy, which causes short reps and compensation.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the body swinging) is judged as its own."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Going too heavy, which causes short reps and compensation.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "lowers_fast",
+      "name": "Lowering too fast",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Dropping the weight on the way down instead of controlling it.\"",
+      "camera": "not checked",
+      "why": "No video shows the weight dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's proper curls come down in 1 to 2."
+    },
+    {
+      "id": "knees_hyperextend",
+      "name": "Straightening the knees too hard at the bottom",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Hyperextending the knees at the bottom under load.\"",
+      "camera": "cannot see",
+      "why": "The camera reads a knee bent past straight the other way as one nearly straight: an angle has no direction."
+    },
+    {
+      "id": "pad_on_calf",
+      "name": "Pad too high on the calf",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Pad too high on the calf muscle, which shortens the range and can pinch.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see the pad."
+    },
+    {
+      "id": "pad_slips",
+      "name": "Pad too low or slipping off the heels",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Pad too low or slipping off the heels, which is unstable. Keep it just above the Achilles.\"",
+      "camera": "cannot see",
+      "why": "The camera does not see the pad."
+    },
+    {
+      "id": "toes_pointed",
+      "name": "Pointing the toes hard",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Pointing your toes hard, which brings in the calves and can cause cramping.\"",
+      "camera": "not checked",
+      "why": "At the pad the foot points wander and the roller covers the ankle, and the file calls it a variation as well as a mistake."
+    },
+    {
+      "id": "head_chest_lift",
+      "name": "Lifting the head or chest off the bench",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Lifting your head and chest off the bench, which strains the neck and back.\"",
+      "camera": "not checked",
+      "why": "The camera reads no measure of the head, and no video shows the chest lifted to set a line from: Kd's people rest on their forearms, the chest already a little up."
+    },
+    {
+      "id": "uneven_legs",
+      "name": "One leg doing more than the other",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Uneven curling, with one leg doing more work than the other.\"",
+      "camera": "cannot see",
+      "why": "From the side the near leg hides the far one."
+    },
+    {
+      "id": "pivot_off",
+      "name": "Knees not in line with the machine's pivot",
+      "source": "Research file, \"Lying Leg Curl (Machine)\": \"Knee not aligned with the pivot, which makes the path awkward and can stress the knee.\"",
+      "camera": "cannot see",
+      "why": "The camera reads the body, not the machine: it does not see where the pivot is."
+    }
+  ]
+}

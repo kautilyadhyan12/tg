@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "name": "lying-leg-curl",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, to the side of the bench, your head, hips and feet in the picture.",
+  "still": {
+    "at": 6,
+    "from": "With the legs out nearly straight Kd's people's knees move 1.2 to 4.2 degrees in their stillest 0.2 s, and one turns without resting: with 5, two in twenty shakes of 1 cm on the phone's reading lost both his curls; with 7, a man lying on the floor drawing his knees up slowly was told to curl further (54r). The machine press's own 6."
+  },
+  "backFor": {
+    "ms": 50,
+    "from": "On the phone's own reading of Kd's first lying curl the knee went from 109 degrees to 150 in one picture of its way down, and back to 142: past the line, one picture ended the rep and the rest was a second (54r, round one, H1). More than one picture at any rate up to 15 a second; 150 ms ran quick curls with no pause into one (N2)."
+  },
+  "drive": {
+    "measure": "more bent knee",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "more bent knee"
+        ]
+      },
+      "atLeast": 140,
+      "from": "The legs out nearly straight: the knee at least 140 degrees (not fitted). Kd's people's read 152 or more as filmed; his research file keeps a slight bend."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 75,
+      "from": "Lying face down: the trunk at least 75 degrees from upright (not fitted), half way between the least Kd's people's read, 86, on benches raised at the hips, and the most of a man standing bent over a machine's pad, 65, whose leg curl is a movement of its own."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 60,
+      "seen": "always",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "Not fitted: the research file curls from almost straight to about 90 degrees, 70 or more, less the 10 the camera may lose with the phone further round. Kd's people close the knee 75 to 128."
+      },
+      "short": "Curl all the way up to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 60 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 85.11."
+    },
+    {
+      "name": "thighs still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "more bent knee thigh lean"
+        ]
+      },
+      "atMost": 45,
+      "seen": "when-seen",
+      "standard": {
+        "at": 45,
+        "room": "none",
+        "source": "Not fitted: the thighs stay on the bench; the far leg, read for a picture or two behind the near one, moves Kd's people's reading up to 32 degrees, and the line leaves it room for a phone further round."
+      },
+      "from": "Set by movement-check from its standard, 45 (its source beside it), used as it is. The people's furthest rep reads 29.23."
+    },
+    {
+      "name": "hips still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "both hips"
+        ]
+      },
+      "atMost": 50,
+      "seen": "when-seen",
+      "standard": {
+        "at": 50,
+        "room": "none",
+        "source": "Not fitted: as the thighs': Kd's people's proper curls read up to 39 degrees, the far leg's hip among them, and the line leaves room for a phone further round."
+      },
+      "from": "Set by movement-check from its standard, 50 (its source beside it), used as it is. The people's furthest rep reads 34.07."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 30,
+      "seen": "when-seen",
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Not fitted: lying down all through: 30 degrees from Kd's people's 95 is a man standing bent over a machine's pad, 65. Their trunks move 12 at the most; hips heaved 15 cm off the bench tilt half a metre of trunk about 17, which still counts and is told."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 9.43."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second, from half way out to back; Kd's people's quickest takes 1.38 s, done in three quarters of its time."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.87."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.06 of their set's own best (36 reps of 2 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": null,
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
+}

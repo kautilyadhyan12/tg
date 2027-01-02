@@ -625,7 +625,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 33e-ii. [x] **A person's bills as a year of months** — merged 2026-12-30 (PR #954).
    - 33f-i. [x] **The words, and one way to write days and times** — merged 2026-12-31 (PR #959).
    - 33f-ii. [x] **The missing next steps** — merged 2027-01-01 (PR #961).
-   - 33g. [ ] **Getting in and out**: one business opens straight after signing in; Switch person asks first. Risky; Opus xhigh.
+   - 33g. [x] **Getting in and out** — merged 2027-01-01 (PR #968).
    - 33h. [ ] **"Other fitness business" at sign-up**, the sixth kind, with a migration. Ordinary; Opus high.
 
 ## Stage 3 — Money
@@ -1165,7 +1165,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54q. **On the bars and the captain's chair** (exercise folder 2)**:**
         - 54q-i. [ ] **Leg raises** (6): three on the captain's chair, two on the bars, the decline-bench reverse crunch.
         - 54q-ii. [ ] **Dips and holds** (5): the dip, band-assisted and weighted; the support hold and the tuck L-sit.
-    - 54r. [ ] **Leg machines** (4; exercise folder 2): leg extension, lying leg curl, standing leg curl, leg press.
+    - 54r. [x] **Leg machines** (4) — merged 2027-01-02 (PR #967).
     - 54s. **The legs drive, the arms press:**
         - 54s-i. [x] **Push presses and jerks** — merged 2026-12-12 (PR #801).
         - 54s-ii. [x] **The squat into a press** — merged 2026-12-12 (PR #806).

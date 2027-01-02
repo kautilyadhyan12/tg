@@ -145,11 +145,13 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the machine chest fly's and press's, 54n-iii; the snatches' and the snatch balance's, 54t-iii; the rows', 54o-i; the upper body in view, for the arm exercises, 53l)", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the machine chest fly's and press's, 54n-iii; the snatches' and the snatch balance's, 54t-iii; the rows', 54o-i; the leg machines', with the lying curl's correction, 54r; the upper body in view, for the arm exercises, 53l)", () => {
     expect(ruleWords(readFiles())).toEqual([
       "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
       "Armpits at the top of the pad. Curl the bar up, and lower it slowly without locking out.",
+      "Back against the seat, pad just above your ankles. Straighten your legs, then lower slowly.",
+      "Back flat on the seat, feet shoulder-width apart. Push until your legs are almost straight, then return slowly.",
       "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
       "Bar across your upper back, feet shoulder-width. Push your hips back and keep your chest up.",
       "Bar across your upper back, knees soft. Push your hips back with a flat back, then stand tall.",
@@ -212,14 +214,17 @@ describe("the lines file and the movement files agree", () => {
       "Keep your chest up.",
       "Keep your elbows at your sides.",
       "Keep your elbows high.",
+      "Keep your hips down on the bench.",
       "Keep your knees in line with your toes.",
       "Keep your torso still as you pull.",
       "Keep your upper body in view.",
       "Keep your whole body in view.",
       "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
       "Lean forward a little, arms almost straight. Sweep the bar down to your thighs, then let it rise slowly.",
+      "Lean on the pad, roller just above your heel. Curl your heel toward your glutes, then lower it slowly.",
       "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
       "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "Lie face down, pad just above your heels. Curl your heels toward your glutes, hips down, then lower slowly.",
       "Lower your chest to the floor to count.",
       "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
       "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
@@ -236,6 +241,7 @@ describe("the lines file and the movement files agree", () => {
       "Pull the rope to your face to count.",
       "Pull your elbows further back to count.",
       "Push until your arms are almost straight to count.",
+      "Push until your legs are almost straight to count.",
       "Push your hips higher to count.",
       "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
       "Raise the plate to shoulder height.",
@@ -252,6 +258,7 @@ describe("the lines file and the movement files agree", () => {
       "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
       "Stop when your body is in a straight line.",
       "Straighten your arms overhead.",
+      "Straighten your legs further to count.",
       "Take a long step forward. Lower your hips straight down, chest up.",
       "Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up.",
       "Take a wide stance, toes turned out. Keep your chest up as you sit down.",

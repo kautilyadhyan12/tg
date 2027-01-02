@@ -71,6 +71,10 @@ import bentOverBarbellRowCamera from "@app/movement/exercises/bent_over_barbell_
 import oneArmKettlebellRowCamera from "@app/movement/exercises/one_arm_kettlebell_row.json";
 import seatedCableRowCamera from "@app/movement/exercises/seated_cable_row.json";
 import plateLoadedLowRowCamera from "@app/movement/exercises/plate_loaded_low_row.json";
+import legExtensionCamera from "@app/movement/exercises/leg_extension.json";
+import lyingLegCurlCamera from "@app/movement/exercises/lying_leg_curl.json";
+import standingLegCurlCamera from "@app/movement/exercises/standing_leg_curl.json";
+import horizontalLegPressCamera from "@app/movement/exercises/horizontal_leg_press.json";
 import latPulldownCamera from "@app/movement/exercises/lat_pulldown.json";
 import reverseGripLatPulldownCamera from "@app/movement/exercises/reverse_grip_lat_pulldown.json";
 import straightArmLatPulldownCamera from "@app/movement/exercises/straight_arm_lat_pulldown.json";
@@ -96,6 +100,10 @@ import machineFly from "@app/movement/movements/machine-fly.json";
 import machinePress from "@app/movement/movements/machine-press.json";
 import bentOverRow from "@app/movement/movements/bent-over-row.json";
 import seatedRow from "@app/movement/movements/seated-row.json";
+import legExtension from "@app/movement/movements/leg-extension.json";
+import legPress from "@app/movement/movements/leg-press.json";
+import lyingLegCurl from "@app/movement/movements/lying-leg-curl.json";
+import standingLegCurl from "@app/movement/movements/standing-leg-curl.json";
 import latPulldown from "@app/movement/movements/lat-pulldown.json";
 import straightArmPulldown from "@app/movement/movements/straight-arm-pulldown.json";
 import facePull from "@app/movement/movements/face-pull.json";
@@ -159,6 +167,8 @@ export interface CameraExercise {
   /** Where the phone goes, said where the exercise has no picture: side on, or side on with the weight in the hand nearer the
    *  phone (54t-i); or, said with a picture too, in front of the bench (54n-ii; `Place.side`). Left out: a few steps away. */
   readonly side?: Place["side"];
+  /** `side` is said with its picture too, which shows it from where the camera counts nothing (54r; `Place.overPicture`). */
+  readonly overPicture?: Place["overPicture"];
 }
 
 function counted(json: unknown): CameraCounts {
@@ -328,6 +338,10 @@ const bentOverBarbellRowWithCamera = withCamera(bentOverRow, bentOverBarbellRowC
 const oneArmKettlebellRowWithCamera = withCamera(bentOverRow, oneArmKettlebellRowCamera);
 const seatedCableRowWithCamera = withCamera(seatedRow, seatedCableRowCamera);
 const plateLoadedLowRowWithCamera = withCamera(seatedRow, plateLoadedLowRowCamera);
+const legExtensionWithCamera = withCamera(legExtension, legExtensionCamera);
+const lyingLegCurlWithCamera = withCamera(lyingLegCurl, lyingLegCurlCamera);
+const standingLegCurlWithCamera = withCamera(standingLegCurl, standingLegCurlCamera);
+const horizontalLegPressWithCamera = withCamera(legPress, horizontalLegPressCamera);
 const latPulldownWithCamera = withCamera(latPulldown, latPulldownCamera);
 const reverseGripLatPulldownWithCamera = withCamera(latPulldown, reverseGripLatPulldownCamera);
 const straightArmLatPulldownWithCamera = withCamera(straightArmPulldown, straightArmLatPulldownCamera);
@@ -410,8 +424,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "lat-pulldown", name: "Lat Pulldown", ...latPulldownWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "reverse-grip-lat-pulldown", name: "Reverse-Grip Lat Pulldown", ...reverseGripLatPulldownWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "straight-arm-lat-pulldown", name: "Straight-Arm Lat Pulldown", ...straightArmLatPulldownWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
-  // Its clip is drawn from behind, where the camera guesses the elbow: the phone goes at the side (Kd, 2027-01-01).
-  { key: "cable-face-pull", name: "Cable Face Pull", ...cableFacePullWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  // Its clip is drawn from behind, where the camera guesses the elbow: the phone goes at the side, said with that picture too (Kd, 2027-01-01).
+  { key: "cable-face-pull", name: "Cable Face Pull", ...cableFacePullWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on", overPicture: true },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: "barbell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: "kettlebell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: "barbell_push_jerk", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
@@ -431,6 +445,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "dumbbell-squat-snatch", name: "Dumbbell Squat Snatch", ...dumbbellSquatSnatchWithCamera, libraryId: "dumbbell_squat_snatch", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free", side: "near hand, dumbbell" },
   { key: "barbell-snatch-balance", name: "Barbell Snatch Balance", ...barbellSnatchBalanceWithCamera, libraryId: "barbell_snatch_balance", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
   { key: "bar-facing-burpee", name: "Bar-Facing Burpee", ...barFacingBurpeeWithCamera, libraryId: "bar_facing_burpee", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
+  { key: "leg-extension", name: "Leg Extension", ...legExtensionWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on", overPicture: true },
+  { key: "lying-leg-curl", name: "Lying Leg Curl", ...lyingLegCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
+  { key: "standing-leg-curl", name: "Standing Leg Curl", ...standingLegCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "near leg" },
+  { key: "horizontal-leg-press", name: "Horizontal Leg Press", ...horizontalLegPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 
@@ -452,7 +470,7 @@ export function cameraFor(libraryId: string, measuredIn: string): CameraExercise
 const WIDE: ReadonlySet<string> = new Set(wideExercisesSchema.parse(wideJson));
 
 /** What the camera screen's set-up knows of this exercise's place (`Place`), its one reading of it for every host. */
-export const setUpOf = (e: CameraExercise): Place => ({ needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), wide: WIDE.has(e.camera?.id ?? e.key) });
+export const setUpOf = (e: CameraExercise): Place => ({ needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), ...(e.overPicture === undefined ? {} : { overPicture: e.overPicture }), wide: WIDE.has(e.camera?.id ?? e.key) });
 
 /** The camera question's picture of a Library exercise (53m-i), to be asked for ahead: only where the camera counts it, the rule
  *  the workout asks by, as no other exercise ever opens the question (53m-i's review, D3: at 2000 exercises a count-by-hand

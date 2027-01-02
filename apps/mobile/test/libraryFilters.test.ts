@@ -230,6 +230,11 @@ describe("the rule, case by case", () => {
       "one-arm-kettlebell-row": "coaches",
       "seated-cable-row": "counts",
       "plate-loaded-low-row": "counts",
+      // 54r: of the leg machines the lying leg curl alone checks a mistake, the hips lifting off the bench.
+      "leg-extension": "counts",
+      "lying-leg-curl": "coaches",
+      "standing-leg-curl": "counts",
+      "horizontal-leg-press": "counts",
       // 54o-ii: the lat pulldowns check a back that swings, the straight-arm pulldown bent elbows, the face pull elbows that drop.
       "lat-pulldown": "coaches",
       "reverse-grip-lat-pulldown": "coaches",

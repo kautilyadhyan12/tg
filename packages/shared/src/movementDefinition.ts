@@ -368,6 +368,10 @@ export const movementSchema = z
      *  long the person may stand before it: only while each condition of `standing` is read, one bent over with their hands on
      *  their knees being at rest still. */
     after: z.object({ ms: z.number().int().min(400).max(8000), standing: z.array(movementReadySchema).min(1).max(3).optional(), from }).strict().optional(),
+    /** How long the drive must stay back before the rep is over, ms: left out, one picture of it ends a rep. 54r, a lying leg curl: on
+     *  the phone's own reading of a proper curl's way down the knee went from 109 degrees to 150 in one picture, and back to 142, 133
+     *  and 120; over the line, it ended the rep there, and what was left of the way down was another. */
+    backFor: z.object({ ms: z.number().int().min(50).max(400), from }).strict().optional(),
     /** The longest a rep may take before it is another movement, ms: left out, the matcher's own (`MatchLimits.longest`, 15 s).
      *  54t-ii, a clean and jerk: the bar pulled from the floor, held on the shoulders while the lifter stands and sets for the
      *  jerk, driven overhead, held there and lowered back to the floor, 7.7 to 13.2 s on Kd's three, the longest with the bar

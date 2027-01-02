@@ -275,7 +275,7 @@ describe("each exercise's camera file", () => {
       const r = movement.rules.find((x) => x.name === name);
       return r?.atMost ?? r?.atLeast;
     };
-    expect(of("lat_pulldown", LAT, "body_swings")).toMatchObject({ atMost: lineOf(LAT, "trunk still"), refused: { rule: "trunk still", words: "Keep your torso still as you pull." } });
+    expect(of("lat_pulldown", LAT, "body_swings")).toMatchObject({ atMost: lineOf(LAT, "trunk still"), refused: { rule: "trunk still", words: "Keep your back still as you pull." } });
     expect(of("cable_face_pull", FACE, "elbows_drop")).toMatchObject({ atLeast: lineOf(FACE, "elbows stay high"), refused: { rule: "elbows stay high", words: "Keep your elbows high." } });
   });
 });
