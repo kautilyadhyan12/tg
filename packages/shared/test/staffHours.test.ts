@@ -112,7 +112,7 @@ it("says hours as a person does", () => {
 });
 
 describe("approving and correcting (32a-ii)", () => {
-  const key = "0b6f0a52-8f0e-4b3e-9a52-3f1d2c4b5a69";
+  const key = "00000000-0000-4000-8000-000000000032";
   const start = { day: "2026-12-22", time: "09:00" };
   const finish = { day: "2026-12-22", time: "17:30" };
   const seen = { clockedInAt: "2026-12-22T03:30:00.000Z", clockedOutAt: null };

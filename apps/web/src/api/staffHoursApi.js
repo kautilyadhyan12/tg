@@ -51,7 +51,7 @@ export const staffHoursService = {
   removeHours: (gymId, userId, entryId, ask) => read(correctHoursResponseSchema, 'remove hours', authApi.post(`${shifts(gymId, userId)}/${encodeURIComponent(entryId)}/remove`, ask)),
   /** The days as an Excel file, and the name the server gave it. */
   exportFile: async (gymId, days) => {
-    const res = await authApi.post(`${base(gymId)}/export.xlsx`, days, { responseType: 'blob' });
+    const res = await authApi.post(`/v1/orgs/${encodeURIComponent(gymId)}/staff-hours/export.xlsx`, days, { responseType: 'blob' });
     return { blob: res.data, filename: downloadName(res.headers?.['content-disposition']) };
   },
 };
