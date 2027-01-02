@@ -3,7 +3,7 @@
 // (test/helpers/replayProofs.ts). A file of its own, minutes long: each video is read four times.
 import { describe, expect, it } from "vitest";
 import { proofVideos, runMovement } from "../scripts/movementCheck.js";
-import { MOVEMENT_VIDEOS, isOther } from "../scripts/movementVideos.js";
+import { MOVEMENT_VIDEOS, isOther, labelOf } from "../scripts/movementVideos.js";
 import { MOVES, NAMES, told } from "./helpers/legRaiseSets.js";
 import { turnedBy } from "./helpers/shakenAndTurned.js";
 
@@ -28,9 +28,9 @@ describe("every other movement's video, 10 and 20 degrees further round either w
   const others = MOVEMENT_VIDEOS.filter((e) => NAMES.some((n) => isOther(e, n)));
 
   it.each(Array.from({ length: PARTS }, (_, k) => [k + 1] as const))(`part %i of ${String(PARTS)}: counted 0 and told nothing, but the rows written`, (part) => {
-    const got = others
-      .filter((_, i) => i % PARTS === part - 1)
-      .flatMap((entry) =>
+    const mine = others.filter((_, i) => i % PARTS === part - 1);
+    const labels = mine.map((e) => labelOf(e, e.file.split("/").pop() ?? ""));
+    const got = mine.flatMap((entry) =>
         // Read one at a time, so that no more than one video's pictures are held.
         proofVideos([entry]).flatMap((v) =>
           [-20, -10, 10, 20].flatMap((degrees) => {
@@ -42,7 +42,8 @@ describe("every other movement's video, 10 and 20 degrees further round either w
           }),
         ),
       );
-    expect(got.filter((row) => !TOLD.includes(row))).toEqual([]);
+    // Each written row is still told, too: the whole list, not only what is left of it (round one, T4).
+    expect(got.sort()).toEqual(TOLD.filter((row) => labels.some((l) => row.includes(`: ${l}, `))).sort());
   });
 
   it("every one of them is tried", () => {

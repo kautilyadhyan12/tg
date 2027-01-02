@@ -1059,6 +1059,11 @@ export class MovementMatcher {
   /** Since when the drive, refused by the picture, has read past the line a rep starts at in 3D in one stretch
    *  (`Movement.drive.begins`); null while it does not, or where a rep begins on the picture only. */
   private outIn3D: { readonly since: number; readonly last: number } | null = null;
+  /** For a movement whose next rep may begin half way back (`Movement.nextRep`): where the drive stopped when a rep was over before it was all
+   *  the way back, the closest to standing since; null once it is back, or has gone out from there again. */
+  private stoppedAt: number | null = null;
+  /** The conditions of the start position that do not read the drive itself, or one side of it: how the rest of the body is, half way back. */
+  private readonly besidesDrive: readonly MovementReady[];
   /** For a movement driven by each side (`Movement.drive.sides` "each"): a matcher for each side, whose reps are joined; null
    *  for any other, which this matcher reads itself. */
   private readonly sides: BothSides | null;
@@ -1109,6 +1114,8 @@ export class MovementMatcher {
     this.drivesAlone = movement.startPosition === "held all through the rep";
     this.fromPosition = movement.startPosition === "left as the rep begins";
     this.heelDrive = HEEL_MEASURES.has(movement.drive.measure);
+    const driven = new Set<string>([movement.drive.measure, ...(BOTH_SIDES_MEASURES.has(movement.drive.measure) ? [sideOf(movement.drive.measure, "left"), sideOf(movement.drive.measure, "right")] : [])]);
+    this.besidesDrive = movement.ready.filter((c) => !namesOf(c.read).some((n) => driven.has(n)));
     this.sides = movement.drive.sides === "each" ? new BothSides(movement, limits, exercise, countedBefore) : null;
   }
 
@@ -1238,7 +1245,12 @@ export class MovementMatcher {
       this.standingSince = null;
       this.upright = [];
       this.lastMoving = null;
+      this.stoppedAt = null;
       if (this.rep !== null && this.rep.back === null) return this.end(t, this.judgeLost(this.rep, t));
+    }
+    if (this.stoppedAt !== null && drive !== null) {
+      const from = this.rep?.standing ?? this.standing;
+      this.stoppedAt = from !== null && from.drive - drive < L.startShare * this.depth ? null : Math.max(this.stoppedAt, drive);
     }
 
     if (this.rep === null || this.rep.back !== null) this.atTop(t, feet, this.alongDown(raw));
@@ -1275,12 +1287,13 @@ export class MovementMatcher {
         // A picture that does not give the drive neither ends the stay nor adds to it.
         if (dropOnPicture !== null) rep.backSince = dropOnPicture <= line ? (rep.backSince ?? t) : null;
         const stayed = dropOnPicture !== null && rep.backSince !== null && t - rep.backSince >= (this.movement.backFor?.ms ?? 0);
-        const early = this.turnedEarly(rep, t, drop);
+        const early = this.turnedEarly(rep, t, drop, measured);
         if (stayed || this.standsTall() || (rep.inStart !== null && t - rep.inStart >= this.longestBreak(rep)) || early !== null) {
           rep.back = stayed ? (rep.backSince ?? t) : (early ?? t);
+          if (this.movement.nextRep !== undefined && drive !== null && rep.standing.drive - drive > line) this.stoppedAt = rep.half === null ? drive : rep.standing.drive - rep.half.low;
           if (this.returning !== null) this.returning = { ...this.returning, shown: onPicture !== null };
         }
-      } else if (dropOnPicture !== null && dropOnPicture >= (this.hop !== null ? this.depth : L.startShare * this.depth) + this.stillBy && !this.standsTall() && this.beginsHere(t)) {
+      } else if (dropOnPicture !== null && dropOnPicture >= (this.hop !== null ? this.depth : L.startShare * this.depth) + this.stillBy && !this.standsTall() && this.beginsHere(t) && this.outAgain(drive)) {
         // The next rep began before this one's moment after: judge this one on what it had, and start the next. Only once
         // the hips are clearly past the line a rep starts at, by the shake of standing: a person back up to just that line
         // would otherwise begin a "next rep" one picture later, and a jump in the moment after would never be judged
@@ -1294,6 +1307,7 @@ export class MovementMatcher {
         }
         // Read on the move, the next rep stands where the person stood upright between the two (`movingStanding`).
         const origin = this.originOf(this.onTheMove ? (this.movingStanding() ?? rep.standing) : rep.standing);
+        this.stoppedAt = null;
         const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, backSince: null, half: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
         this.tops = [];
         this.spreads = [];
@@ -1354,7 +1368,7 @@ export class MovementMatcher {
     const standing = this.standing;
     // Never while the person stands tall (`standsTall`): a body standing tall with the drive below the line is a standing
     // that reads lower than the one first taken, never a rep begun (52b-i).
-    const out = standing !== null && drive !== null && standing.drive - drive >= L.startShare * this.depth;
+    const out = standing !== null && drive !== null && standing.drive - drive >= L.startShare * this.depth && this.outAgain(drive);
     const was = this.outIn3D;
     // A picture that gives no drive at all neither adds to this wait nor starts it again (54q-i: a leg raise towards the phone, his legs
     // unread in one picture at the top, was begun half a second late, on its way down, and read 74 degrees for 130).
@@ -1367,6 +1381,7 @@ export class MovementMatcher {
     if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(onPicture === null ? (this.outIn3D?.since ?? t) : t)) {
       this.outIn3D = null;
       const origin = this.originOf(standing);
+      this.stoppedAt = null;
       const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, awaited: null, inStart: null, backSince: null, half: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
       this.tops = [];
@@ -1587,19 +1602,31 @@ export class MovementMatcher {
     return w === null ? [] : [{ arm: null, start: w.start, to: w.seen && w.shown ? w.high : null }];
   }
 
+  /** Whether the drive has gone out again from where it stopped short of standing (`stoppedAt`) by as much as begins a rep. A raise stopped
+   *  for a second on its way down was over there, and the legs let down the rest of the way, still past the line a rep begins at, were a
+   *  second one, counted or told to lift higher (54q-i, round one, H1). True wherever nothing stopped short. */
+  private outAgain(drive: number | null): boolean {
+    return this.stoppedAt === null || (drive !== null && this.stoppedAt - drive >= this.limits.startShare * this.depth + this.stillBy);
+  }
+
   /** For a movement whose next rep may begin half way back (`Movement.nextRep`): when the person turned round, the drive's closest to
    *  standing, once they have gone out again from it by as much as begins a rep, or stayed there still; null until then. Only after the rep reached its depth,
-   *  and only from a stay longer than a break: one wrong picture, or a limb hidden for a moment, never makes two reps of one. */
-  private turnedEarly(rep: Rep, t: number, drop: number | null): number | null {
+   *  and only from a stay of a tenth of a second (half of `gap`), two pictures or more: one wrong picture never makes two reps of one. Kd's
+   *  quickest raisers, drawn lowering their legs to 40 degrees and straight up again, are past half way for 0.15 s (54q-i, round one, L1). */
+  private turnedEarly(rep: Rep, t: number, drop: number | null, measured: MeasuredBody): number | null {
     if (this.movement.nextRep === undefined || drop === null) return null;
     const far = this.deepest(rep);
     if (far < this.depth) return null;
-    const near = drop <= far / 2;
+    // And the rest of the body as it stood: a man who sends his legs straight up at the top of a reverse crunch opens his hips there, 37 to 80
+    // degrees and back to 38, his back off the bench, and after a stop that middle read as half way back (54q-i, round one, H1).
+    // A picture with the limb there and the body not so neither adds to the stay nor starts it again.
+    const there = drop <= far / 2;
+    const near = there && this.besidesDrive.every((c) => this.holds(c, measured));
     if (near) rep.half = { since: rep.half?.since ?? t, until: t, low: Math.min(rep.half?.low ?? drop, drop), at: rep.half !== null && rep.half.low <= drop ? rep.half.at : t };
     const half = rep.half;
     if (half === null) return null;
-    if (half.until - half.since <= this.longestBreak(rep)) {
-      if (!near) rep.half = null;
+    if (half.until - half.since < this.limits.gap / 2) {
+      if (!there) rep.half = null;
       return null;
     }
     if (drop - half.low >= this.limits.startShare * this.depth + this.stillBy) return half.at;
@@ -1639,6 +1666,7 @@ export class MovementMatcher {
   private reset(): void {
     this.count = 0;
     this.outIn3D = null;
+    this.stoppedAt = null;
     this.turns = 0;
     this.countedBefore = false;
     this.tops = [];

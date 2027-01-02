@@ -201,7 +201,8 @@ describe("on the phone's own pictures", () => {
 
 describe("Kd's wrong-form videos, as they are: they are not the score's test (Kd, 2026-12-25)", () => {
   it("whatever of them the camera counts it reads as proper reps, so it scores as such; in two it counts none, and there is no score", () => {
-    const rows = proofList().filter(isWrongForm).map((v) => [v.video.label, setScore(qualityOf(runMovement(movementOf(v), v.video).reps, movementOf(v)))]);
+    // But the reverse crunch whose hips stay on the bench (54q-i), which is no rep of any movement here.
+    const rows = proofList().filter((v) => isWrongForm(v) && v.entry.movement !== null).map((v) => [v.video.label, setScore(qualityOf(runMovement(movementOf(v), v.video).reps, movementOf(v)))]);
     expect(Object.fromEntries(rows)).toEqual({
       curl_seated_dumbbell_wrong: 100,
       curl_incline_dumbbell_wrong: null,

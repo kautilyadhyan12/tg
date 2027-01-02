@@ -199,9 +199,18 @@ describe("a leg raise drawn", () => {
     }
   });
 
-  it("one raise whose legs dip on the way down, or are read half way down for a picture or two at the top: one", () => {
+  it("one raise whose legs dip on the way down, or are read half way down for under a tenth of a second at the top: one", () => {
     const dip = (from: number, until: number, to: number): Shape => (t) => (t >= from && t <= until ? legsAt(HANG, { ...TOP, left: to, right: to }, 1) : raise({}, {}, 4600)(t));
-    for (const shape of [dip(2500, 2570, 30), dip(2450, 2600, 45), dip(3300, 3900, 62)]) expect(reps(RAISE, shape, 7000).filter((r) => r.verdict === "counted").length).toBe(1);
+    for (const shape of [dip(2500, 2570, 30), dip(2450, 2530, 45), dip(3300, 3900, 62)]) expect(reps(RAISE, shape, 7000).filter((r) => r.verdict === "counted").length).toBe(1);
+  });
+
+  // Round one, H1: a second's stop ended the raise there, and the legs let down the rest of the way were a second one, or told to lift higher.
+  it.each([1300, 2000])("one raise stopped for %d ms on the way down, three tenths to three quarters of the way still to go, and then let down: one, and nothing said", (ms) => {
+    for (const top of [90, 130, 150]) for (const share of [0.3, 0.4, 0.48, 0.55, 0.65, 0.75]) {
+      const way = (t: number): number => (t < 2800 ? wave(t) : t < 3400 ? 1 - ((1 - share) * (t - 2800)) / 600 : t < 3400 + ms ? share : t < 4000 + ms ? share * (1 - (t - 3400 - ms) / 600) : 0);
+      const got = reps(RAISE, (t) => legsAt(HANG, { ...TOP, left: top, right: top }, way(t)), 6000 + ms);
+      expect([top, share, got.filter((r) => r.verdict === "counted").length, told(got)]).toEqual([top, share, 1, []]);
+    }
   });
 
   it.each([
@@ -238,6 +247,11 @@ describe("a leg raise drawn", () => {
     }
     // Seen first on the way down, it is this rule that tells it.
     expect(reps(RAISE, hiddenUntil(2900))).toEqual(otherBy(`${down} leg comes too`));
+  });
+
+  // The camera reads one leg alone then, as it does a raise whose far leg is hidden, and nothing tells the two apart (spec §12.5, the limits).
+  it("a known limit: a foot put up on a step with the standing leg never seen at all counts one", () => {
+    expect(reps(RAISE, raise({ left: null }, { left: null }))).toEqual(COUNTED);
   });
 
   it("one leg thrown to hanging by the camera for a picture or two: still a raise", () => {
@@ -286,6 +300,14 @@ describe("a reverse crunch drawn", () => {
     const run: Shape = (t) => at(t < 1500 ? { ...DOWN, hips: 150 } : DOWN, UP, t < 1500 || t > 21_500 ? 0 : (1 - Math.cos((2 * Math.PI * (t - 1500)) / 2000)) / 2);
     const got = reps(CRUNCH, run, 24_000);
     expect([got.filter((r) => r.verdict === "counted").length, told(got)]).toEqual([10, []]);
+  });
+
+  it.each([1300, 2000])("one curl stopped for %d ms on the way down and then let down: one, and nothing said", (ms) => {
+    for (const hips of [110, 150]) for (const share of [0.3, 0.4, 0.48, 0.55, 0.65]) {
+      const way = (t: number): number => (t < 2800 ? wave(t) : t < 3400 ? 1 - ((1 - share) * (t - 2800)) / 600 : t < 3400 + ms ? share : t < 4000 + ms ? share * (1 - (t - 3400 - ms) / 600) : 0);
+      const got = reps(CRUNCH, (t) => at({ ...DOWN, hips }, UP, way(t)), 6000 + ms);
+      expect([hips, share, got.filter((r) => r.verdict === "counted").length, told(got)]).toEqual([hips, share, 1, []]);
+    }
   });
 
   it("the head end coming up, as in a sit-up: another movement, and told nothing", () => {

@@ -369,7 +369,7 @@ export const movementSchema = z
     /** Where the next rep may begin: left out, only once the person is back within a quarter of the way to where they stood, or still. "May
      *  begin half way back" (54q-i, a leg raise, never stopped between two): ten raises whose legs came down to 32 degrees from hanging,
      *  and not to 8 where the set began, were one long rep and none counted. A rep that reached its depth is then over too once the drive
-     *  has come at least half way back, for longer than a break, and goes out again by as much as begins a rep, or stays there, still, for a second (the set's last). */
+     *  has come at least half way back, for a tenth of a second, and goes out again by as much as begins a rep, or stays there, still, for a second (the set's last). */
     nextRep: z.literal("may begin half way back").optional(),
     /** The start position holds all through the rep (54h, a calf raise: the knees straight and the trunk upright from the
      *  heels' lowest to their highest), so standing tall tells nothing of where the rep is: it neither ends a rep nor

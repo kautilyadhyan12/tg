@@ -322,7 +322,7 @@ describe("turning the phone, said to nobody but whom it would help (53q-ii)", ()
 
   it("the wide exercises are the ones their videos say, and each stands still: its phone is what moves", () => {
     const wide = CAMERA_EXERCISES.filter((e) => setUpOf(e).wide === true);
-    expect(wide.map((e) => e.key).sort()).toEqual(["decline-dumbbell-chest-fly", "decline-sit-up", "dumbbell-hip-thrust", "flat-bench-press-close-grip", "flat-bench-press-medium-grip", "flat-bench-press-wide-grip", "hip-extension", "horizontal-leg-press", "kettlebell-floor-press", "lying-leg-curl", "seated-cable-row", "weighted-sit-up"]);
+    expect(wide.map((e) => e.key).sort()).toEqual(["decline-bench-reverse-crunch", "decline-dumbbell-chest-fly", "decline-sit-up", "dumbbell-hip-thrust", "flat-bench-press-close-grip", "flat-bench-press-medium-grip", "flat-bench-press-wide-grip", "hip-extension", "horizontal-leg-press", "kettlebell-floor-press", "lying-leg-curl", "seated-cable-row", "weighted-sit-up"]);
     expect(wide.filter((e) => e.spot !== "fixed")).toEqual([]);
   });
 });

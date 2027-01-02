@@ -5126,6 +5126,16 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 2,
     sets: true,
     sha256: "aeebbbe3ad81e1a6bebd7d14910337d66ca6e418b0b8027a09d4335c251cbb20",
+    under: {
+      "squat-jump": {
+        phoneOpen: {
+          why:
+            "54q-i: under the squat jump, on the phone's own reading alone, his first raise counts one: his knees bend, his feet lift 0.14 of a leg together and come down " +
+            "again, and how far his feet stand apart is not read. No job: nobody chooses a squat jump to hang on a captain's chair.",
+          differences: ["the laptop counts 0, the phone 1", "the phone also says 5.3 s counted"],
+        },
+      },
+    },
     seen:
       "2027-01-02 (54q-i; Kd's Captain's Chair Oblique Knee Raise), its second take, the camera nearer: legs hanging, swung a little to his left (4.0 to 4.9 " +
       "s), knees up to his right side (5.4 to 5.6), hanging (6.2 to 7.0), up (7.5 to 7.7), hanging as it ends (8.2): two.",
@@ -5186,6 +5196,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2027-01-02 (54q-i; Kd's Parallel-Bar Knee Raise1, the source of the clip members are shown), its first half: side on, facing right, held on " +
       "straight arms. It opens with her knees up: played from 1.1 s, her legs hanging a little in front of her. Up (2.1 to 2.2), down (3.1 to 3.4), up (4.0), " +
       "down (5.0 to 5.4): two. From 4.5 s the hand holding the camera lowers it slowly, so the second half is a set of its own.",
+    checked: { kinds: ["camera"], why: "The hand holding the camera drifts 18 cm over the two raises, slowly. Every line of the leg raise is stated, none fitted, so it sets none wrong, and both raises count." },
   },
   {
     file: "movement-points/knee_raise_bars",
@@ -5200,6 +5211,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2027-01-02 (54q-i; Kd's Parallel-Bar Knee Raise1), its second half: legs hanging a little in front of her (5.0 to 5.4 s), up (6.0), down (7.1 to 7.4), " +
       "up (8.0), down as it ends (9.1): two. The camera is lowered slowly all through, 0.1 of her leg over the four seconds.",
+    checked: { kinds: ["camera"], why: "The camera drifts 10 cm over the two raises, as in its first half: both count." },
   },
   {
     file: "movement-points/parallel_bar_knee_raise_2",
@@ -5266,7 +5278,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2027-01-02 (54q-i; Kd's Decline-Bench Reverse Crunch1, his right-form video): side on, lying head to the right, the knees bent all through. It opens " +
       "on his way down: played from 0.6 s, his hips on the bench. Hips curled up (1.4 to 1.6 s), down (2.5), up (3.3 to 3.5), down (4.4), up (5.1 to 5.4), " +
       "down (6.4), up (7.1 to 7.3), down (8.3 to 8.5), up (9.5 to 9.8), down (10.6), up (11.4 to 11.7) and the hips back on the bench as it ends, the knees still over them: six.",
-    checked: { kinds: ["take"], why: "At 9.0 s the video goes back 0.2 s in the middle of his way up, his hips still on the bench: the one raise takes that much longer." },
+    checked: { kinds: ["fade"], why: "No fade: looked at again picture by picture from 10.7 s, his sixth curl is one unbroken curl, his legs crossing the sign behind him, and a screen recorder's small picture comes up in a corner at 12.2 s. At 9.0 s the video goes back 0.2 s in the middle of his way up, his hips still on the bench: that curl takes that much longer." },
   },
   {
     file: "movement-points/reverse_crunch_decline_2",
