@@ -30,8 +30,8 @@ const PINS = [
   ["seated_cable_row", 1, "393f386a31822f8bf96dd67a67e2b1f52406b7aed8055edb9ee45f8adab48cbe"],
   ["plate_loaded_low_row", 1, "018dc34a6b5dec3c966d6592e7d94bfb4cc64ce61e1650b62f87e689e5fe307c"],
   ["leg_extension", 1, "65179f4f3df676567712a78070839cd4510f85fe97e82eb31ca0b80eafe819af"],
-  ["lying_leg_curl", 1, "53971981f06ab780c5fba0fb3d1787e9f8ffc7e8e51a3af57fb05912db901225"],
-  ["standing_leg_curl", 1, "7815bedc25dc42960fa8fe9c4f32ff3dc898c3021cacd37640d63d32c8341511"],
+  ["lying_leg_curl", 1, "801c4a322372e8f9d6a0ef0e279c39c898a4a4326f77d7855f12498f8e80d00b"],
+  ["standing_leg_curl", 1, "3fff8a8e57d9f7ae3513349b02e9bdf44296703285b3d2d90b75cbb8fce97cdc"],
   ["horizontal_leg_press", 1, "15846b5fbeb71bd3d5e0dcd5ac93a6b3fc62b61abcd42983ec509d6657487fc9"],
 ] as const;
 

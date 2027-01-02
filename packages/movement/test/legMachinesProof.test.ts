@@ -78,7 +78,7 @@ describe("one rep never counts as two, and none is lost unseen: shaken, and the 
     "leg_extension_3 2.6-8.7 s": ["laptop -32: 0", "phone -32: 0"],
     "leg_curl_lying_3 0-6.95 s": ["laptop -32: 1", "phone -32: 1"],
     // His video ends at the top of a second curl, the curled leg out of sight behind the standing one.
-    leg_curl_standing_1: ["laptop -20: 1, told", "laptop -24: 1, told", "laptop -28: 1, told", "phone -20: 1, told", "phone -24: 1, told", "phone -28: 1, told"],
+    leg_curl_standing_1: ["laptop -20: 1, told", "laptop -24: 1, told", "phone -20: 1, told", "phone -24: 1, told", "phone -28: 1, told"],
   };
   const ANGLES = [2, 4, 6, 8, 12, 16, 20, 24, 28, 32].flatMap((d) => [-d, d]);
 

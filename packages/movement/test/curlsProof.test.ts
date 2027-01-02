@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
-import { proofVideos, readExercise, readMovement, replayTable, runMovement, withLeadIn } from "../scripts/movementCheck.js";
+import { proofList, readExercise, readMovement, replayTable, runMovement, withLeadIn } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
@@ -25,7 +25,8 @@ import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos
 import { drawnTo, elbowsForward, perRep } from "../scripts/mistakes.js";
 
 const CURL = readMovement("curl");
-const VIDEOS = proofVideos();
+/** The list the replay tables read, not one more of this file's own: each takes 1.2 GB of the run's 4 (measured 2027-01-01, 54r). */
+const VIDEOS = proofList();
 const PLACES = [
   { label: "fresh_curl_barbell", id: "barbell_curl", reps: 2 },
   { label: "curl_ez_bar_2", id: "standing_ez_bar_curl", reps: 3 },

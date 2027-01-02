@@ -806,7 +806,7 @@ const APART_FOR = 500;
 const BENT_GAP = 10;
 /** How long it is then taken for the standing leg, ms: longer than the half second a rep whose drive goes unread is waited for (matcher.ts
  *  `lost`), so a curl whose top is out of sight that long ends undecided, never at its top, and its way down is never another. */
-const BENT_HOLD = 1500;
+const BENT_HOLD = 600;
 
 export interface MeasuredBody {
   readonly t: number;
@@ -1009,7 +1009,7 @@ export class BodyMeasures {
   /** The straighter elbow as given on the picture over the last `STRAIGHTER_HOLD` (`straighterNow`). */
   private straighterGiven: { readonly t: number; readonly at: number }[] = [];
   /** The more bent knee as last given on the picture, and when the two knees were last read `LEGS_APART` or more apart on it (`bentNow`). */
-  private bentLast: { readonly t: number; readonly at: number } | null = null;
+  private bentLast: { readonly t: number; readonly flat: number | null; readonly world: number } | null = null;
   private legsApartAt: number | null = null;
   private lengths = new Map<number, Memory>();
   private readonly flatFloor = new Floor();
@@ -1069,14 +1069,21 @@ export class BodyMeasures {
    *  the curl ended at its top and its way down was another (54r, round one, H2). */
   private bentNow(t: number, readings: ReadonlyMap<MeasureName, Reading>): { readonly knee: Reading; readonly thigh: Reading } | null {
     const found = moreBentLeg(readings);
-    const at = found?.knee.flat ?? null;
-    if (at === null) return found;
-    const pictured = LEGS.flatMap((l) => readings.get(l.knee)?.flat ?? []);
+    if (found === null || found.knee.world === null) return found;
+    const { flat, world } = found.knee;
+    const knees = LEGS.flatMap((l) => readings.get(l.knee) ?? []);
+    const pictured = knees.flatMap((r) => r.flat ?? []);
     if (Math.max(...pictured) - Math.min(...pictured) >= LEGS_APART) this.legsApartAt = t;
+    // One leg read alone: on the picture, or, where that gives neither, in 3D, which would keep the rep going while the leg hides.
+    const alone = (flat === null ? knees.filter((r) => r.world !== null) : pictured).length === 1;
     const last = this.bentLast;
     const apart = last !== null && this.legsApartAt !== null && last.t - this.legsApartAt <= APART_FOR;
-    if (apart && pictured.length === 1 && at > last.at + BENT_GAP && t - last.t <= BENT_HOLD) return null;
-    this.bentLast = { t, at };
+    if (apart && alone && t - last.t <= BENT_HOLD) {
+      // The picture's against the picture's, the 3D against the 3D: the two read one knee up to 20 degrees apart.
+      const straighter = flat !== null && last.flat !== null ? flat - last.flat : world - last.world;
+      if (straighter > BENT_GAP) return null;
+    }
+    this.bentLast = { t, flat, world };
     return found;
   }
 

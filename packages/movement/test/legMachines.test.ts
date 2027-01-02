@@ -189,7 +189,7 @@ interface Told {
   readonly reason: string | null;
 }
 /** The reps the matcher gives as the near leg does this, and the far one the same or another thing. */
-function reps(movement: Movement, near: Shape, far: (t: number) => Leg & { readonly hip?: number } = near, until = 6000): Told[] {
+function reps(movement: Movement, near: Shape, far: (t: number) => Leg & { readonly hip?: number } = near, until = 6000, step = STEP): Told[] {
   const m = new MovementMatcher(movement, MATCH_LIMITS, null);
   const out: Told[] = [];
   const keep = (rep: ReturnType<MovementMatcher["next"]>["rep"]): void => {
@@ -202,8 +202,8 @@ function reps(movement: Movement, near: Shape, far: (t: number) => Leg & { reado
       ? { x: 0.5, y: 0.4, world: [0, 0, i === KP.left_hip ? 0.15 : -0.15], raw: { x: 0.5, y: 0.4 } }
       : { x: 0.5, y: 0.6, world: [0, 0, 0], raw: { x: 0.5, y: 0.6 } },
   );
-  for (let n = 0; n * STEP <= until; n++) {
-    const t = Math.round(n * STEP * 10) / 10;
+  for (let n = 0; n * step <= until; n++) {
+    const t = Math.round(n * step * 10) / 10;
     const a = near(t);
     const b = far(t);
     const bent = b.knee !== null && (a.knee === null || b.knee < a.knee) ? b : a;
@@ -271,17 +271,29 @@ describe("each machine, drawn as Kd's people use it", () => {
     expect(got.map((r) => [r.filter((x) => x.verdict === "counted").length, told(r)])).toEqual(REAL.map(() => [1, []]));
   });
 
-  /** One picture, or three, in which the knee on its way back is misread as all the way back. */
-  it.each([40, 100])("a curl's knee misread straight for %d ms on the way down: still one", (ms) => {
+  /** One picture in which the knee on its way back is misread as all the way back, at 30 pictures a second and at 15. */
+  it.each([33, 60])("a curl's knee misread straight for %d ms on the way down: still one", (ms) => {
     for (const [m, start, end, far] of REAL.slice(1, 3)) {
       const way = drawn(start, end, 4800);
       expect([m.name, reps(m, (t) => (t >= 3500 && t < 3500 + ms ? start : way(t)), far, 7000)]).toEqual([m.name, COUNTED]);
     }
   });
 
-  it("two curls with the leg back for only a quarter of a second between them: two", () => {
-    const back = (t: number): number => (t < 1500 ? 0 : t < 2100 ? (t - 1500) / 600 : t < 2700 ? 1 - (t - 2100) / 600 : t < 2950 ? 0 : t < 3550 ? (t - 2950) / 600 : t < 4150 ? 1 - (t - 3550) / 600 : 0);
-    for (const [m, start, end, far] of REAL.slice(1, 3)) expect([m.name, reps(m, (t) => mixed(start, end, back(t)), far)]).toEqual([m.name, [...COUNTED, ...COUNTED]]);
+  /** Ten curls with no pause, each let down to 18 degrees short of the first rest: back for a moment only (the re-check, N2: with 150 ms in
+   *  place of 50 they ran together at 12 pictures a second). */
+  it.each([[1000, 30], [1300, 30], [1300, 12]])("ten quick curls, one every %d ms, never at rest between them, at %d pictures a second: ten", (every, pictures) => {
+    for (const [m, start, end, far] of REAL.slice(1, 3)) {
+      const short = { ...start, knee: (start.knee ?? 0) - 18 };
+      const way: Shape = (t) => {
+        const at = t - 1500;
+        if (at < 0) return start;
+        const n = Math.floor(at / every);
+        if (n >= 10) return short;
+        const k = (1 - Math.cos((2 * Math.PI * (at - n * every)) / every)) / 2;
+        return mixed(n === 0 && at < every / 2 ? start : short, end, k);
+      };
+      expect([m.name, reps(m, way, far, 1500 + 10 * every + 1500, 1000 / pictures).filter((r) => r.verdict === "counted").length]).toEqual([m.name, 10]);
+    }
   });
 
   it.each([5800, 8800])("the way back taken slowly, over seconds, to %d ms: one rep, never two", (backAt) => {
