@@ -48,9 +48,14 @@ export function forOthersWords(others) {
 }
 
 const NONE = '–';
-/** No-shows and late cancellations together: "+ 2 missed"; null with none. */
+/** Sessions the member missed: no-shows and late cancellations together. Always said of the member, never of the trainer who
+ *  waited for them; null with none. */
 export const missedOf = (work) => work.noShows + work.lateCancels;
-export const missedWords = (work) => (missedOf(work) > 0 ? `+ ${missedOf(work).toLocaleString('en')} missed` : null);
+export function missedWords(work) {
+  const n = missedOf(work);
+  if (n === 0) return null;
+  return n === 1 ? say('1 missed by the member') : say`${n.toLocaleString('en')} missed by members`;
+}
 
 /** The four figures of a person, or of everybody, each in words; a dash where there is nothing to count, never a nought
  *  that was not counted. */
@@ -88,7 +93,7 @@ export function rowTags(person, today, shape) {
   return [
     ...(open !== null ? [{ tone: open.missed ? 'warn' : 'good', text: open.text }] : []),
     ...(person.waiting.minutes > 0 ? [{ tone: 'warn', text: `${hoursWords(person.waiting.minutes)} not approved` }] : []),
-    ...(person.work.notMarked > 0 ? [{ tone: 'warn', text: `${counted(person.work.notMarked, 'session', 'sessions')} not marked` }] : []),
+    ...(person.work.notMarked > 0 ? [{ tone: 'warn', text: `${sessionsWords(person.work.notMarked)} not marked` }] : []),
   ];
 }
 
@@ -96,10 +101,10 @@ export function rowTags(person, today, shape) {
 export const anyWork = (people) => people.some((p) => (p.minutes ?? 0) > 0 || p.work.classes > 0 || p.work.sessions + missedOf(p.work) + p.work.notMarked > 0);
 
 /** What the columns count, under the table. */
-export const SUMMARY_KEY = [
+export const summaryKey = () => [
   ['Attendees', 'people marked Attended in each class.'],
-  ['Sessions', 'personal training sessions marked Attended.'],
-  ['Missed', 'no-shows and late cancellations.'],
+  ['Personal training', say('sessions the member attended.')],
+  ['Missed', say('the member did not come, or cancelled late.')],
 ];
 
 // ── One class ───────────────────────────────────────────────────────────────
@@ -245,13 +250,21 @@ export function taughtDone(c, by, name, clockFormat, others = 0) {
 /** "Mon 28 Dec, 6:30 PM · 60 min". */
 export const sessionWhen = (s, clockFormat) => `${dayWords(s.localDate)}, ${clockLabel(s.localStartMinute, clockFormat)} · ${hoursWords(s.minutes)}`;
 
-const SESSION_TAGS = {
-  attended: { tone: 'good', text: 'Attended' },
-  no_show: { tone: 'warn', text: 'No-show' },
-  late_cancelled: { tone: 'warn', text: 'Late cancellation' },
-  booked: { tone: 'plain', text: 'Not marked' },
-};
-export const sessionTag = (s) => SESSION_TAGS[s.status] ?? null;
+/** How it went, said of the member: a bare "No-show" on a trainer's page reads as the trainer's. */
+export function sessionTag(s) {
+  switch (s.status) {
+    case 'attended':
+      return { tone: 'good', text: say('Member attended') };
+    case 'no_show':
+      return { tone: 'warn', text: say('Member no-show') };
+    case 'late_cancelled':
+      return { tone: 'warn', text: say('Member cancelled late') };
+    case 'booked':
+      return { tone: 'plain', text: 'Not marked' };
+    default:
+      return null;
+  }
+}
 
 /** Who marked it, and whether it used one of the member's sessions. */
 export function sessionNote(s) {
@@ -267,18 +280,57 @@ export const sessionWho = (s, mayName) => s.name ?? (mayName ? 'Somebody no long
 
 // ── One person ──────────────────────────────────────────────────────────────
 
-/** The tabs of a person's page: only what they did on these dates, or Hours where theirs are recorded. `work` and `hours`:
- *  the server's two answers, either of them null where it was not asked. */
-export function personTabs(work, hours) {
+/** What one person did, as the three buttons over their page: each has its figure, and pressing it shows what is behind it.
+ *  `work`: the server's answer, null where it could not be read; `hours`: null where nobody records them, or where
+ *  `hoursLost` says they could not be read. `off`: nothing to open. `empty`: nothing in it. `lost`: not known, never none. */
+export function workPicks(work, hours, hoursLost = false) {
+  const { minutes, waiting } = hoursOf(hours);
+  const t = work?.totals ?? null;
+  const classes = work?.classes.length ?? 0;
+  const sessions = work?.sessions.length ?? 0;
+  const lost = { figure: NONE, detail: 'Could not be loaded', off: true, empty: true, lost: true };
+  const none = work === null ? lost : { figure: NONE, detail: 'None on these dates', off: true, empty: true };
+  const notCounted = t === null ? 0 : classes - t.classes;
   return [
-    ...(work !== null && work.classes.length > 0 ? [{ key: 'classes', label: 'Classes', count: work.totals.classes }] : []),
-    ...(work !== null && work.sessions.length > 0 ? [{ key: 'sessions', label: 'Sessions', count: work.totals.sessions + missedOf(work.totals) + work.totals.notMarked }] : []),
-    ...(hours !== null && (hours.recordsHours || hours.days.length > 0) ? [{ key: 'hours', label: 'Hours', count: null }] : []),
+    {
+      key: 'hours',
+      label: 'Hours',
+      ...(hoursLost
+        ? lost
+        : minutes === null
+        ? { figure: NONE, detail: 'Not recorded', off: true, empty: true }
+        : { figure: hoursWords(minutes), detail: minutes === 0 ? 'None on these dates' : waiting === 0 ? 'Approved' : waiting === minutes ? 'Not approved yet' : `${hoursWords(waiting)} not approved`, off: false, empty: hours.days.length === 0 }),
+    },
+    {
+      key: 'classes',
+      label: 'Classes',
+      ...(classes === 0
+        ? none
+        : { figure: t.classes.toLocaleString('en'), detail: t.attendees !== null ? counted(t.attendees, 'attendee', 'attendees') : t.classes > 0 ? 'Taught' : `${notCounted.toLocaleString('en')} not counted`, off: false, empty: false }),
+    },
+    {
+      key: 'sessions',
+      label: 'Personal training',
+      ...(sessions === 0
+        ? none
+        : {
+            figure: counted(t.sessions, 'session', 'sessions'),
+            detail: [missedWords(t), ...(t.notMarked > 0 ? [`${t.notMarked.toLocaleString('en')} not marked`] : [])].filter((words) => words !== null).join(' · ') || 'Attended',
+            off: false,
+            empty: false,
+          }),
+    },
   ];
 }
 
-/** The tab a person's page is on: the one asked for, or the first; null with none. */
-export const personTab = (asked, tabs) => (tabs.find((t) => t.key === asked) ?? tabs[0] ?? null)?.key ?? null;
+/** Whether they taught a class or had a session booked in these days. */
+export const anyOwnWork = (work) => work !== null && (work.classes.length > 0 || work.sessions.length > 0);
+
+/** The one a person's page is on: the one asked for, or the first with something in it; null where nothing opens. */
+export const pickOn = (asked, picks) => (picks.find((p) => p.key === asked && !p.off) ?? picks.find((p) => !p.empty) ?? picks.find((p) => !p.off) ?? null)?.key ?? null;
+
+/** What "missed" means, over a list that has one. */
+export const missedMeans = (totals) => (missedOf(totals) > 0 ? say('Missed means the member did not come, or cancelled late.') : null);
 
 /** A person's hours as the figure over their tabs: minutes worked, and the finished shifts nobody has approved; null where
  *  their hours are not recorded and there are none. */

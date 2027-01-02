@@ -53,7 +53,9 @@ function classNotes(c: WorkClass): string {
   return notes.join("; ");
 }
 
-const RESULTS = { booked: "Not marked", attended: "Attended", no_show: "No-show", late_cancelled: "Late cancellation" } as const;
+/** How a session went, said of the member: a bare "No-show" beside a trainer's name reads as the trainer's. */
+const resultOf = (status: work.SessionFileRow["status"], person: string): string =>
+  ({ booked: "Not marked", attended: `${person} attended`, no_show: `${person} no-show`, late_cancelled: `${person} cancelled late` })[status];
 const int = (value: number): Cell => ({ kind: "int", value });
 const startOf = (minute: number, clock: GymClockFormat): string => clockWords(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`, clock);
 
@@ -168,7 +170,7 @@ export async function hoursFile(deps: StaffHoursDeps, gymId: string, checker: Ho
           else if (p.status === "late_cancelled") sum.lateCancels += 1;
           else sum.notMarked += 1;
         }
-        return [{ kind: "date", day: p.day }, text(startOf(p.startMinute, checker.clock)), text(p.trainer?.name ?? ""), int(p.minutes), text(RESULTS[p.status]), text(p.markedBy ?? "")];
+        return [{ kind: "date", day: p.day }, text(startOf(p.startMinute, checker.clock)), text(p.trainer?.name ?? ""), int(p.minutes), text(resultOf(p.status, checker.words.personCap)), text(p.markedBy ?? "")];
       });
       if (page.length < work.WORK_FILE_PAGE) return;
       after = { at: last.at, id: last.id };
@@ -213,7 +215,7 @@ export async function hoursFile(deps: StaffHoursDeps, gymId: string, checker: Ho
       [text(`Days: ${from === to ? dayWords(from) : coversWords(from, to)}`)],
       [text("Hours are decimal: 7.50 is 7 h 30 min. A shift with no clock-out counts no hours.")],
       [text("Classes: classes that took place, for the coach who taught them. Attendees: people marked Attended in those classes.")],
-      [text("Sessions: personal training sessions marked Attended. No-shows and late cancellations are counted beside them, never in them.")],
+      [text(`Personal training: sessions the ${checker.words.person} attended. Missed: the ${checker.words.person} did not come, or cancelled late; those are never in the count.`)],
     ];
   }
 
@@ -222,8 +224,8 @@ export async function hoursFile(deps: StaffHoursDeps, gymId: string, checker: Ho
     chunks: xlsxFile([
       { name: "Hours", widths: [13, 26, 11, 24, 14, 15, 18, 24, 60], header: STAFF_HOURS_FILE_HEADINGS, filter: true, rows: lines() },
       { name: "Classes", widths: [13, 11, 26, 26, 10, 12, 11, 13, 10, 48], header: STAFF_CLASSES_FILE_HEADINGS, filter: true, rows: classLines() },
-      { name: "Sessions", widths: [13, 11, 26, 10, 18, 26], header: STAFF_SESSIONS_FILE_HEADINGS, filter: true, rows: sessionLines() },
-      { name: "Totals", widths: [26, 17, 19, 12, 15, 10, 12, 11, 11, 19, 20], header: STAFF_HOURS_TOTALS_HEADINGS, filter: false, rows: totals() },
+      { name: "Personal training", widths: [13, 11, 26, 10, 24, 26], header: STAFF_SESSIONS_FILE_HEADINGS, filter: true, rows: sessionLines() },
+      { name: "Totals", widths: [26, 17, 19, 12, 15, 10, 12, 19, 18, 24, 20], header: STAFF_HOURS_TOTALS_HEADINGS, filter: false, rows: totals() },
     ]),
   };
 }

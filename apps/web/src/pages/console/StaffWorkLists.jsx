@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
-import { hoursWords } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import ViewAll from '../../components/console/ViewAll';
 import { intoView } from '../../components/console/intoView';
 import { MARK_FAILED, markRow } from './personalTrainingView';
 import { TaughtBox } from './TaughtBox';
-import { WORK_FIRST, attendedWords, classTags, classWhen, figures, missedWords, sessionNote, sessionTag, sessionWhen, sessionWho } from './staffWorkView';
+import { WORK_FIRST, attendedWords, classTags, classWhen, missedMeans, sessionNote, sessionTag, sessionWhen, sessionWho } from './staffWorkView';
 
 // ONE PERSON'S CLASSES AND SESSIONS (ROADMAP 32b-i; spec Part 3 §19): every figure of the Summary, class by class and
 // session by session, so that it can be checked. Read by whoever looks after the hours, and by the person themselves.
@@ -29,34 +28,25 @@ export const Said = ({ text }) =>
     </p>
   );
 
-/** The four figures, each with what it is of. */
-export function WorkTiles({ minutes, waiting = 0, totals, own = false }) {
-  const f = figures(minutes, totals);
+/** The three things a person did, each with its figure: the one pressed shows what is behind it, under them. */
+export function WorkPicks({ picks, on, onPick }) {
   return (
-    <dl className="c-work-tiles" data-testid="work-tiles">
-      <div>
-        <dt>Hours</dt>
-        <dd>{f.hours}</dd>
-        <span>{minutes === null ? 'not recorded' : waiting > 0 ? `${hoursWords(waiting)} not approved` : 'worked'}</span>
-      </div>
-      <div>
-        <dt>Classes</dt>
-        <dd>{f.classes}</dd>
-        <span>taught</span>
-      </div>
-      <div>
-        <dt>Attendees</dt>
-        <dd>{f.attendees}</dd>
-        <span>in {own ? 'your' : 'their'} classes</span>
-      </div>
-      <div>
-        <dt>Sessions</dt>
-        <dd>{f.sessions}</dd>
-        <span>{missedWords(totals) ?? 'personal training'}</span>
-      </div>
-    </dl>
+    <div className="c-work-picks" role="tablist" aria-label="Hours, classes and personal training" data-testid="work-picks">
+      {picks.map((pick) => (
+        <button key={pick.key} type="button" role="tab" aria-selected={on === pick.key} disabled={pick.off} className={on === pick.key ? 'c-work-pick c-work-pick-on' : 'c-work-pick'} onClick={() => onPick(pick.key)}>
+          <span className="c-work-pick-of">{pick.label}</span>
+          <span className="c-work-pick-n c-num">{pick.figure}</span>
+          <span className="c-work-pick-how">{pick.detail}</span>
+        </button>
+      ))}
+    </div>
   );
 }
+
+const Intro = ({ parts }) => {
+  const said = parts.filter((words) => words !== null && words !== '');
+  return said.length === 0 ? null : <p className="c-s14 c-t2 m-0">{said.join(' ')}</p>;
+};
 
 /** A person's classes, newest first, each with who attended and why one is not counted; Change coach for whoever may. */
 export function ClassesList({ gymId, data, clockFormat, readOnly, own = false, onChanged }) {
@@ -70,7 +60,7 @@ export function ClassesList({ gymId, data, clockFormat, readOnly, own = false, o
   return (
     <div className="flex flex-col gap-3">
       <Said text={said} />
-      {data.classes.length === 0 ? <p className="c-s14 c-t2 m-0">No classes on these dates.</p> : null}
+      <Intro parts={own ? ['Classes you taught. If one is missing or wrong, tell the owner or a manager.'] : []} />
       <ul className="c-work-list" aria-label="Classes">
         {shown.map((c) => (
           <li key={c.id} className="c-work-line" data-testid="work-class">
@@ -91,7 +81,6 @@ export function ClassesList({ gymId, data, clockFormat, readOnly, own = false, o
       </ul>
       <ViewAll all={all} onChange={setAll} count={data.classes.length} first={WORK_FIRST} label={`View all ${data.classes.length.toLocaleString('en')} classes`} className="c-btn c-btn-s self-start" />
       {count > data.classes.length ? <p className="c-s14 c-t2 m-0">Showing the latest {data.classes.length.toLocaleString('en')}. Choose fewer days to see the rest.</p> : null}
-      {own && data.classes.length > 0 ? <p className="c-s14 c-t2 m-0">If a class is missing or wrong, ask the owner or a manager to correct it.</p> : null}
       {open !== null ? (
         <TaughtBox
           gymId={gymId}
@@ -160,7 +149,7 @@ export function SessionsList({ gymId, data, clockFormat, readOnly, own = false, 
   const count = totals.sessions + totals.noShows + totals.lateCancels + totals.notMarked;
   return (
     <div className="flex flex-col gap-3">
-      {data.sessions.length === 0 ? <p className="c-s14 c-t2 m-0">No personal training sessions on these dates.</p> : null}
+      <Intro parts={[own ? 'Personal training sessions booked with you. If one is missing or wrong, tell the owner or a manager.' : null, missedMeans(totals)]} />
       <ul className="c-work-list" aria-label="Personal training sessions">
         {shown.map((s) => {
           const tag = sessionTag(s);
@@ -183,7 +172,6 @@ export function SessionsList({ gymId, data, clockFormat, readOnly, own = false, 
       </ul>
       <ViewAll all={all} onChange={setAll} count={data.sessions.length} first={WORK_FIRST} label={`View all ${data.sessions.length.toLocaleString('en')} sessions`} className="c-btn c-btn-s self-start" />
       {count > data.sessions.length ? <p className="c-s14 c-t2 m-0">Showing the latest {data.sessions.length.toLocaleString('en')}. Choose fewer days to see the rest.</p> : null}
-      {own && data.sessions.length > 0 ? <p className="c-s14 c-t2 m-0">If a session is missing or wrong, ask the owner or a manager to correct it.</p> : null}
     </div>
   );
 }

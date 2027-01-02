@@ -86,7 +86,7 @@ export function consoleMenu(orgSlug, privileges, orgType, ownHours = null, ownWo
     canSeeLeaderboard(privileges) && { key: 'leaderboard', to: `${base}/leaderboard`, end: false, label: 'Leaderboard', phone: 'more', group: 'community' },
     // Manage: the gym's figures (21a-i), the hours staff worked (32a-i), and what is set once.
     canReadReports(privileges) && { key: 'reports', to: `${base}/reports`, end: false, label: 'Reports', phone: 'more', group: 'manage' },
-    seesHoursPage(privileges, ownHours, ownWork) && { key: 'hours', to: `${base}/hours`, end: false, label: hoursPageName(privileges), phone: 'more', group: 'manage' },
+    seesHoursPage(privileges, ownHours, ownWork) && { key: 'hours', to: `${base}/hours`, end: false, label: hoursPageName(privileges, ownWork), phone: 'more', group: 'manage' },
     settingsIsReachable(privileges) && { key: 'settings', to: `${base}/settings`, end: false, label: 'Settings', phone: 'more', group: 'manage' },
   ].filter(Boolean);
   const tabs = TAB_ORDER.map((key) => pages.find((p) => p.key === key)).filter((p) => p !== undefined);

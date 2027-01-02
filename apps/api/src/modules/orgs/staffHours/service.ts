@@ -13,6 +13,7 @@ import {
   daysInPeriod,
   openClockState,
   orgRoleSchema,
+  orgWords,
   overlapMessage,
   periodOf,
   type AddHoursRequest,
@@ -22,6 +23,7 @@ import {
   type ClockOutRequest,
   type GymClockFormat,
   type HoursChange,
+  type OrgWords,
   type RemoveHoursRequest,
   type StaffClock,
   type StaffHoursPersonResponse,
@@ -52,21 +54,22 @@ export async function requireOwnWrite(deps: StaffHoursDeps, userId: string, gymI
   await requireWritableGym(deps, org);
 }
 
-/** Whoever looks after the hours, and the clock this business reads its times on. */
+/** Whoever looks after the hours, the clock this business reads its times on, and its own word for its people. */
 export interface HoursChecker extends repo.Checker {
   clock: GymClockFormat;
+  words: OrgWords;
 }
 
 /** Whoever reads everybody's hours: the owner, co-owners and whoever the owner ticks. */
 export async function requireReader(deps: StaffHoursDeps, userId: string, gymId: string): Promise<HoursChecker> {
   const { org, role } = await requirePrivilege(deps, gymId, userId, "hours.manage");
-  return { userId, owner: role === "owner", clock: org.clockFormat };
+  return { userId, owner: role === "owner", clock: org.clockFormat, words: orgWords(org.orgType) };
 }
 
 /** Whoever approves and corrects them: the same people, where the gym can be changed. */
 export async function requireChecker(deps: StaffHoursDeps, userId: string, gymId: string): Promise<HoursChecker> {
   const { org, role } = await requireWritablePrivilege(deps, gymId, userId, "hours.manage");
-  return { userId, owner: role === "owner", clock: org.clockFormat };
+  return { userId, owner: role === "owner", clock: org.clockFormat, words: orgWords(org.orgType) };
 }
 
 /** Whoever says who taught a class that has started (32b-i): staff who manage the timetable, where the gym can be changed. */

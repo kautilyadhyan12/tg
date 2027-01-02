@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import os from "node:os";
 import postgres from "postgres";
+import { orgWords } from "@app/shared";
 import { hoursFile } from "../src/modules/orgs/staffHours/file.js";
 import * as hours from "../src/modules/orgs/staffHours/service.js";
 import { endedToReview, getPersonWork, getReview, getSummary, type WorkReader } from "../src/modules/orgs/staffHours/work.js";
@@ -105,7 +106,7 @@ try {
   const deps: hours.StaffHoursDeps = { sql, now: () => now };
   const longest = { from: dayBack(61), to: dayBack(0) };
   const week = { period: "this-week" } as const;
-  const owner = (gym: Gym): hours.HoursChecker => ({ userId: gym.staff[0] ?? "", owner: true, clock: "12h" });
+  const owner = (gym: Gym): hours.HoursChecker => ({ userId: gym.staff[0] ?? "", owner: true, clock: "12h", words: orgWords("gym") });
   // The answer's text too, as the route makes it.
   const all = async (gym: Gym, query: typeof longest | typeof week): Promise<number> => JSON.stringify(await hours.getHours(deps, gym.id, owner(gym), query)).length;
   const one = async (gym: Gym, person: string): Promise<number> => JSON.stringify(await hours.getPersonHours(deps, gym.id, person, owner(gym), longest)).length;

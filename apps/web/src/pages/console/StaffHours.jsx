@@ -20,13 +20,13 @@ import { useLiveNews } from './liveNews';
 import { useCameBack } from './useCameBack';
 import { useOwnPress } from './useStaffClock';
 import { AddHoursButton, ApproveEverybody, ApprovePerson, ExportHours, ShiftForm } from './StaffHoursForms';
-import { ClassesList, SessionsList, WorkTiles } from './StaffWorkLists';
+import { ClassesList, SessionsList, WorkPicks } from './StaffWorkLists';
 import { ReviewPanel } from './StaffWorkReview';
 import { Summary } from './StaffWork';
-import { VIEWS, hoursOf, personTab, personTabs, viewOf } from './staffWorkView';
+import { VIEWS, anyOwnWork, hoursOf, pickOn, viewOf, workPicks } from './staffWorkView';
 import { useAnswer, useSettled } from './useAnswer';
 import { useConsoleOrg } from './useConsoleOrg';
-import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, entryTags, entryWords, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
+import { CHANGES_FIRST, PERIOD_CHOICES, approvalOf, canSeeAllHours, changeWords, changesShown, correctedWords, dayWords, entryTags, entryWords, hoursPageName, openWords, periodAsked, removedWords, rowRole, seesHoursPage, spanWords, toCheckWords, totalOf, weeksWorked } from './staffHoursView';
 
 // STAFF HOURS (ROADMAP 32a-i, 32a-ii, 32b-i; spec Part 3 §19): the hours each member of staff worked, the classes they
 // taught and the sessions they gave. The owner, and whoever the owner gives "Manage staff hours", sees everybody: Summary
@@ -139,21 +139,6 @@ function WeeksList({ person, shape, edit = null }) {
   );
 }
 
-/** The tabs of what one person did. */
-function WorkTabs({ tabs, on, onPick }) {
-  if (tabs.length < 2) return null;
-  return (
-    <div className="c-utabs c-work-tabs" role="tablist" aria-label="Classes, sessions and hours">
-      {tabs.map((tab) => (
-        <button key={tab.key} type="button" role="tab" aria-selected={on === tab.key} className={on === tab.key ? 'c-utab c-utab-on' : 'c-utab'} onClick={() => onPick(tab.key)}>
-          {tab.label}
-          {tab.count !== null ? <span className="c-num">{tab.count.toLocaleString('en')}</span> : null}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** What one person did, opened from the right by whoever looks after the hours: their classes, sessions and days, read for
  *  themselves, and again with the list. `asked`: the tab in the address. */
 function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn, readOnly, asked, onTab, onChanged, onClose }) {
@@ -202,9 +187,10 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
   const shownDay = data !== null && said !== null && data.days.some((d) => d.day === said.day);
   const waiting = data === null ? null : openWords(data.open, data.today, shape);
   const ready = !loading && !work.loading;
-  const tabs = ready ? personTabs(work.data, data) : [];
-  const tab = personTab(asked, tabs);
-  const hours = hoursOf(data);
+  const picks = ready ? workPicks(work.data, data, error !== null) : [];
+  // Somebody who only records hours has the one thing to look at.
+  const three = ready && anyOwnWork(work.data);
+  const tab = pickOn(asked, picks);
   // What is typed in the open form is asked about before another tab takes its place.
   const pick = (key) => (panel.current === null ? onTab(key) : panel.current.leave(() => onTab(key)));
   return (
@@ -223,14 +209,13 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
       {error !== null ? <ConsoleFailed message={error} onRetry={again} newLook /> : null}
       {work.error !== null ? <ConsoleFailed message={work.error} onRetry={workAgain} newLook /> : null}
       {!ready ? <ConsoleLoading label="Loading what they did…" newLook /> : null}
-      {ready && tabs.length === 0 && error === null && work.error === null ? <p className="c-s15 c-t2 m-0">No hours, classes or sessions on these dates.</p> : null}
-      {ready && work.data !== null && (work.data.classes.length > 0 || work.data.sessions.length > 0) ? <WorkTiles minutes={hours.minutes} waiting={hours.waiting} totals={work.data.totals} /> : null}
-      <WorkTabs tabs={tabs} on={tab} onPick={pick} />
+      {ready && tab === null && error === null && work.error === null ? <p className="c-s15 c-t2 m-0">No hours, classes or sessions on these dates.</p> : null}
+      {three ? <WorkPicks picks={picks} on={tab} onPick={pick} /> : null}
       {tab === 'classes' ? <ClassesList key={queryKey} gymId={gymId} data={work.data} clockFormat={shape.clockFormat} readOnly={readOnly} onChanged={onChanged} /> : null}
       {tab === 'sessions' ? <SessionsList key={queryKey} gymId={gymId} data={work.data} clockFormat={shape.clockFormat} readOnly={readOnly} onChanged={onChanged} /> : null}
       {tab === 'hours' ? (
         <>
-          <PeriodHead data={data} minutes={totalOf(data.days.map((d) => d.minutes))} label="Total" />
+          {three ? null : <PeriodHead data={data} minutes={totalOf(data.days.map((d) => d.minutes))} label="Total" />}
           {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
           <ApprovePerson key={queryKey} gymId={gymId} person={data} readOnly={readOnly} onChanged={onChanged} />
           {open === 'add' ? (
@@ -396,35 +381,45 @@ function AllHours({ org, data, shape, readOnly, onOpen, onChanged }) {
   );
 }
 
-/** Somebody's own page: their classes, their sessions and their hours, and nobody else's. `data` is null for somebody whose
- *  hours are not recorded, `work` for one the app could not read them for. */
-function OwnWork({ gymId, data, work, shape, readOnly, asked, onTab, onChanged }) {
-  const waiting = data === null ? null : openWords(data.open, data.today, shape);
-  const tabs = personTabs(work, data);
-  const tab = personTab(asked, tabs);
-  const hours = hoursOf(data);
-  const page = data ?? work;
+/** Somebody's own page: their hours, their classes and their sessions, and nobody else's. `data` is null for somebody whose
+ *  hours are not recorded, `work` for one the app could not read them for. `teaches`: they coach or train here, so the
+ *  page has the same three buttons whatever the week holds. `hoursLost`: their hours could not be read, which the page says
+ *  above. `onLastWeek`: null where the days shown are not this week. */
+function OwnWork({ gymId, data, work, hoursLost, teaches, shape, readOnly, asked, onTab, onChanged, onLastWeek }) {
+  const picks = workPicks(work, data, hoursLost);
+  const three = teaches || anyOwnWork(work);
+  // With nothing in any of them, what is said under them is said once.
+  const nothing = picks.every((p) => p.empty && p.lost !== true);
+  const on = nothing ? null : pickOn(asked, picks);
   return (
-    <section className="c-card p-5 md:p-6 flex flex-col gap-5" aria-label="Your hours" data-testid="own-hours">
-      {tab === 'hours' ? (
-        <PeriodHead data={data} minutes={hours.minutes ?? 0} label="Total" />
-      ) : (
-        <div className="c-hours-head">
-          <h2 className="c-h2">{spanWords(page.from, page.to)}</h2>
-        </div>
-      )}
-      {work !== null && (work.classes.length > 0 || work.sessions.length > 0) ? <WorkTiles minutes={hours.minutes} waiting={hours.waiting} totals={work.totals} own /> : null}
-      <WorkTabs tabs={tabs} on={tab} onPick={onTab} />
-      {tab === null ? <p className="c-s15 c-t2 m-0">No classes or sessions on these dates. A class counts for you when you are its coach, and a personal training session when you are its trainer.</p> : null}
-      {tab === 'classes' ? <ClassesList gymId={gymId} data={work} clockFormat={shape.clockFormat} readOnly={readOnly} own onChanged={onChanged} /> : null}
-      {tab === 'sessions' ? <SessionsList gymId={gymId} data={work} clockFormat={shape.clockFormat} readOnly={readOnly} own onChanged={onChanged} /> : null}
-      {tab === 'hours' ? (
-        <>
-          {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
-          <p className="c-s14 c-t2 m-0">The owner, or a manager they choose, approves your hours. If a time is wrong, tell them.</p>
-          <WeeksList person={data} shape={shape} />
-        </>
-      ) : null}
+    <section className="flex flex-col gap-4" aria-label={three ? 'Your hours and classes' : 'Your hours'} data-testid="own-hours">
+      {three ? <WorkPicks picks={nothing ? picks.map((p) => ({ ...p, off: true })) : picks} on={on} onPick={onTab} /> : null}
+      <div className={nothing || on !== null ? 'c-card p-5 md:p-6 flex flex-col gap-4' : 'hidden'}>
+        {nothing ? (
+          <>
+            <p className="c-s15 c-t1 m-0">{onLastWeek !== null ? 'Nothing recorded for you this week yet.' : 'Nothing recorded for you on these dates.'}</p>
+            {three ? <p className="c-s14 c-t2 m-0">A class counts for you once it has ended and you are its coach. A personal training session counts when you are its trainer.</p> : null}
+            {onLastWeek !== null ? (
+              <button type="button" className="c-btn c-btn-p self-start" onClick={onLastWeek}>
+                Show last week
+              </button>
+            ) : null}
+          </>
+        ) : null}
+        {on === 'classes' ? <ClassesList gymId={gymId} data={work} clockFormat={shape.clockFormat} readOnly={readOnly} own onChanged={onChanged} /> : null}
+        {on === 'sessions' ? <SessionsList gymId={gymId} data={work} clockFormat={shape.clockFormat} readOnly={readOnly} own onChanged={onChanged} /> : null}
+        {on === 'hours' ? (
+          <>
+            {three ? null : (
+              <p className="c-s15 c-t2 m-0">
+                Total: <span className="c-w6 c-t1 c-num">{hoursWords(hoursOf(data).minutes ?? 0)}</span>
+              </p>
+            )}
+            <p className="c-s14 c-t2 m-0">The owner, or a manager they choose, approves your hours. If a time is wrong, tell them.</p>
+            <WeeksList person={data} shape={shape} />
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -464,7 +459,8 @@ export default function StaffHours() {
 const SUBS = {
   summary: 'Hours worked, classes taught and personal training sessions given by each staff member',
   hours: 'The hours your staff worked, by day and by week',
-  own: 'Your hours, and the classes and personal training sessions you gave',
+  own: 'The hours you worked',
+  teaches: 'The hours you worked, the classes you taught and your personal training sessions',
 };
 
 function HoursPage({ org }) {
@@ -525,13 +521,14 @@ function HoursPage({ org }) {
   const page = view === 'summary' ? summary.data : view === 'hours' ? answer.data : null;
   const openPerson = (id, show) => set({ person: id, show });
   const ownReady = view === 'own' && key !== null && !answer.loading && !ownWork.loading;
+  const ownPage = ownReady ? (answer.data ?? ownWork.data) : null;
 
   return (
     <div className="c-page c-hours">
       <header className="c-page-headrow">
         <div className="flex flex-col gap-1.5 min-w-0">
-          <h1 className="c-h1">{everybody ? 'Staff hours' : 'Your hours'}</h1>
-          <p className="c-sub">{SUBS[view]}</p>
+          <h1 className="c-h1">{hoursPageName(viewerPrivileges(org), org.ownWork)}</h1>
+          <p className="c-sub">{SUBS[view === 'own' && org.ownWork === true ? 'teaches' : view]}</p>
         </div>
         {page !== null && page.people.length > 0 ? <ExportHours key={`${page.from}|${page.to}`} gymId={org.id} from={page.from} to={page.to} /> : null}
       </header>
@@ -565,6 +562,7 @@ function HoursPage({ org }) {
                 </div>
               </>
             ) : null}
+            {view === 'own' && asked.when !== 'dates' && ownPage !== null ? <h2 className="c-s15 c-w6 c-t1 m-0 c-work-span">{spanWords(ownPage.from, ownPage.to)}</h2> : null}
             {canManageStaff(viewerPrivileges(org)) && view === 'hours' && answer.data !== null ? <WeekStart gymId={org.id} value={answer.data.weekStart} disabled={readOnly} onSaved={readAgain} /> : null}
           </div>
           {asked.problem !== null ? (
@@ -618,8 +616,20 @@ function HoursPage({ org }) {
               onClose={() => set({ person: null, show: null })}
             />
           ) : null}
-          {ownReady && (answer.data !== null || ownWork.data !== null) ? (
-            <OwnWork gymId={org.id} data={answer.data} work={ownWork.data} shape={shape} readOnly={readOnly} asked={params.get('show')} onTab={(show) => set({ show })} onChanged={readAgain} />
+          {ownPage !== null ? (
+            <OwnWork
+              gymId={org.id}
+              data={answer.data}
+              work={ownWork.data}
+              hoursLost={answer.error !== null}
+              teaches={org.ownWork === true}
+              shape={shape}
+              readOnly={readOnly}
+              asked={params.get('show')}
+              onTab={(show) => set({ show })}
+              onChanged={readAgain}
+              onLastWeek={asked.when === 'this-week' ? () => set({ when: 'last-week' }) : null}
+            />
           ) : null}
         </>
       )}

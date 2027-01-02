@@ -587,12 +587,12 @@ describe('a trainer on the usual permissions', () => {
 
   it('is shown no steps, whatever arrives', async () => {
     open();
-    await screen.findByRole('heading', { name: 'Your hours' });
+    await screen.findByRole('heading', { name: 'Hours members can book you' });
     expect(screen.queryByTestId('pt-setup')).toBeNull();
     cleanup();
     api.getPtTrainers.mockResolvedValue({ data: trainers({ canManage: false, canBook: false, setup: NOT_DONE, trainers: [{ ...sam, mine: true }] }) });
     open();
-    await screen.findByRole('heading', { name: 'Your hours' });
+    await screen.findByRole('heading', { name: 'Hours members can book you' });
     expect(screen.queryByTestId('pt-setup')).toBeNull();
   });
 
@@ -616,7 +616,7 @@ describe('a trainer on the usual permissions', () => {
 
   it('sees their own hours and week, the free times as plain times with why, and no Book; their own session can be cancelled', async () => {
     open();
-    expect(await screen.findByRole('heading', { name: 'Your hours' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Hours members can book you' })).toBeTruthy();
     expect(screen.getByText('One-to-one sessions. Set when you are available; the sessions booked with you appear below.')).toBeTruthy();
     expect(screen.getByText('These hours repeat every week. A class you coach is taken off your available times automatically.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Trainers' })).toBeNull();

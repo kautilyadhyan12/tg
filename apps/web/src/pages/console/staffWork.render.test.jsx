@@ -169,21 +169,44 @@ describe("a trainer's own page", () => {
     svc.mineWork.mockResolvedValue({ ...WORK, canCorrect: false, teachers: [] });
     open(`?when=last-week&person=${MEERA.userId}&review=1&view=hours`, { ...TRAINER, ownWork: true });
     const own = within(await screen.findByTestId('own-hours'));
-    expect(screen.getByRole('heading', { name: 'Your hours' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your hours and classes' })).toBeTruthy();
     expect(svc.mineWork.mock.calls).toEqual([['g1', { period: 'last-week' }]]);
     for (const other of ['summary', 'review', 'personWork', 'person', 'all', 'mine']) expect(svc[other], other).not.toHaveBeenCalled();
     expect(screen.queryByRole('tab', { name: 'Summary' })).toBeNull();
     expect(own.getAllByTestId('work-class')[0].textContent).toBe('StrengthTue 22 Dec, 6:00 PM · 13 attendeesCovered for Meera Shah');
     expect(own.queryByRole('button', { name: /Change coach/ })).toBeNull();
-    expect(own.getByText('If a class is missing or wrong, ask the owner or a manager to correct it.')).toBeTruthy();
-    fireEvent.click(own.getByRole('tab', { name: /Sessions/ }));
-    expect((await own.findAllByTestId('work-session'))[0].textContent).toContain('Rohan GuptaWed 23 Dec, 11:00 AM · 1 hAttendedMarked by Arjun Mehta');
+    expect(own.getByText('Classes you taught. If one is missing or wrong, tell the owner or a manager.')).toBeTruthy();
+    // One row of three, in the Summary's order, each with its figure; what was missed is said of the member.
+    expect(own.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Hours–Not recorded', 'Classes213 attendees', 'Personal training1 session1 missed by the member']);
+    fireEvent.click(own.getByRole('tab', { name: /^Personal training/ }));
+    expect((await own.findAllByTestId('work-session')).map((s) => s.textContent)[0]).toContain('Rohan GuptaWed 23 Dec, 11:00 AM · 1 hMember attendedMarked by Arjun Mehta');
+    expect(own.getByText(/Missed means the member did not come, or cancelled late\.$/)).toBeTruthy();
   });
 
   it('a trainer with no work on these dates is told what counts for them', async () => {
     svc.mineWork.mockResolvedValue({ ...WORK, totals: totals(), classes: [], sessions: [], canCorrect: false, teachers: [] });
-    open('', { ...TRAINER, ownWork: true });
-    expect(await screen.findByText(/^No classes or sessions on these dates\. A class counts for you when you are its coach/)).toBeTruthy();
+    open('?when=this-week', { ...TRAINER, ownWork: true });
+    const own = within(await screen.findByTestId('own-hours'));
+    expect(own.getByText('Nothing recorded for you this week yet.')).toBeTruthy();
+    expect(own.getByText(/^A class counts for you once it has ended and you are its coach\./)).toBeTruthy();
+    // The same three, with nothing to open; and the week before is one press away.
+    for (const pick of own.getAllByRole('tab')) expect(pick.disabled).toBe(true);
+    svc.mineWork.mockResolvedValue({ ...WORK, canCorrect: false, teachers: [] });
+    await press(own.getByRole('button', { name: 'Show last week' }));
+    expect(svc.mineWork.mock.lastCall).toEqual(['g1', { period: 'last-week' }]);
+    expect((await screen.findAllByTestId('work-class')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Show last week' })).toBeNull();
+  });
+
+  it('classes that could not be loaded are never said to be none', async () => {
+    svc.mine.mockResolvedValue({ ...HOURS, recordsHours: true, days: [] });
+    svc.mineWork.mockRejectedValue({ response: { status: 500, data: {} } });
+    open('?when=this-week', { ...TRAINER, ownWork: true, ownHours: 'clocks' });
+    const own = within(await screen.findByTestId('own-hours'));
+    expect(own.getAllByRole('tab').map((t) => t.textContent).slice(1)).toEqual(['Classes–Could not be loaded', 'Personal training–Could not be loaded']);
+    expect(own.queryByText(/^Nothing recorded/)).toBeNull();
+    expect(own.queryByText('None on these dates', { selector: '[disabled] *' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
   });
 });
 
@@ -191,10 +214,10 @@ describe('the Summary', () => {
   it('says each figure by name, what is not in it yet, and the total', async () => {
     open();
     const arjun = await screen.findByTestId(`work-row-${ARJUN.userId}`);
-    expect(arjun.textContent).toBe('Arjun MehtaTrainer19 h 45 min not approved1 session not markedHours19 h 45 minClasses12Attendees143Sessions18+ 2 missed');
+    expect(arjun.textContent).toBe('Arjun MehtaTrainer19 h 45 min not approved1 personal training session not markedHours19 h 45 minClasses12Attendees143Personal training182 missed by members');
     // Nobody was marked in her classes: a dash, never a nought.
-    expect(screen.getByTestId(`work-row-${MEERA.userId}`).textContent).toBe('Meera ShahTrainerHours–Classes3Attendees–Sessions–');
-    expect(screen.getByTestId('work-total').textContent).toBe('TotalHours19 h 45 minClasses15Attendees143Sessions18+ 2 missed');
+    expect(screen.getByTestId(`work-row-${MEERA.userId}`).textContent).toBe('Meera ShahTrainerHours–Classes3Attendees–Personal training–');
+    expect(screen.getByTestId('work-total').textContent).toBe('TotalHours19 h 45 minClasses15Attendees143Personal training182 missed by members');
     expect(screen.getByTestId('work-review').textContent).toContain("5 items to review3 classes · 1 personal training session · 1 person's hours");
     expect(svc.summary.mock.calls).toEqual([['g1', { period: 'last-week' }]]);
     expect(svc.all).not.toHaveBeenCalled();
@@ -267,7 +290,7 @@ describe('the items to review', () => {
     expect(cards('no_coach')).toEqual(['Strength | Tue 22 Dec, 6:00 PM · No coach | No bookings', 'Strength | Thu 24 Dec, 6:00 PM · No coach | No bookings']);
     expect(cards('closed_day')).toEqual(['Strength | Fri 25 Dec, 6:00 PM · Coach: Arjun Mehta | No bookings | Iron House was closed on this day (Christmas Day).']);
     expect(cards('attendance')).toEqual(['Yoga | Tue 22 Dec, 6:00 PM · Coach: Arjun Mehta | 2 people booked. No one is marked Attended or No-show.']);
-    expect(cards('sessions')).toEqual(['Rohan Gupta with Arjun Mehta | Wed 23 Dec, 11:00 AM · 1 h']);
+    expect(cards('sessions')).toEqual(['Rohan Gupta with Arjun Mehta | Wed 23 Dec, 11:00 AM · 1 h | Did Rohan Gupta attend?']);
     expect(cards('hours')).toEqual(['Arjun Mehta | 2 shifts · 19 h 45 min not approved · 1 to check first']);
     expect(cards('not_held')[0]).toContain('Spin');
   });
@@ -392,7 +415,8 @@ describe('the items to review', () => {
       fireEvent.click(came);
     });
     expect(orgApi.markPt.mock.calls).toEqual([['g1', uid(201), 'attended']]);
-    expect(panel.getByText('Marked Attended.')).toBeTruthy();
+    expect(panel.getByText('Rohan Gupta is marked Attended.')).toBeTruthy();
+    expect(panel.queryByText('Did Rohan Gupta attend?')).toBeNull();
     expect(panel.getByRole('button', { name: 'Change Rohan Gupta to no-show' })).toBeTruthy();
   });
 
@@ -408,7 +432,7 @@ describe('the items to review', () => {
     const panel = await openReview();
     await press(panel.getByRole('button', { name: 'Check and approve: Arjun Mehta' }));
     const person = await screen.findByRole('dialog', { name: 'Arjun Mehta' });
-    expect((await within(person).findByRole('tab', { name: 'Hours' })).getAttribute('aria-selected')).toBe('true');
+    expect((await within(person).findByRole('tab', { name: /^Hours/ })).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(within(person).getAllByRole('button', { name: 'Close' })[0]);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Arjun Mehta' })).toBeNull());
     expect(screen.getByTestId('review-panel')).toBeTruthy();
@@ -416,12 +440,15 @@ describe('the items to review', () => {
 });
 
 describe("one person's page", () => {
-  it('holds only what they did: no Hours tab for somebody whose hours are not recorded', async () => {
+  it('opens on the first thing they did, and what there is none of cannot be pressed', async () => {
     open(`?when=last-week&person=${ARJUN.userId}`);
     const panel = within(await screen.findByRole('dialog', { name: 'Arjun Mehta' }));
     await panel.findAllByTestId('work-class');
-    expect(panel.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Classes2', 'Sessions2']);
-    expect(panel.getByTestId('work-tiles').textContent).toBe('Hours–not recordedClasses2taughtAttendees13in their classesSessions1+ 1 missed');
+    expect(panel.getAllByRole('tab').map((t) => [t.textContent, t.disabled, t.getAttribute('aria-selected')])).toEqual([
+      ['Hours–Not recorded', true, 'false'],
+      ['Classes213 attendees', false, 'true'],
+      ['Personal training1 session1 missed by the member', false, 'false'],
+    ]);
     expect(panel.getAllByTestId('work-class').map((c) => c.textContent)).toEqual([
       'StrengthTue 22 Dec, 6:00 PM · 13 attendeesCovered for Meera ShahChange coach',
       'StrengthMon 21 Dec, 6:00 PM · No bookingsChange coach',

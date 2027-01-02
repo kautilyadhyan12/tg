@@ -707,7 +707,7 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     const out = (id: string, finished?: Wall) => inject("POST", `${base(gym)}/clock-out`, priya.cookies, { entryId: id, ...(finished === undefined ? {} : { finished }) });
     expect((await remove(gym, arjun, priya, first)).statusCode).toBe(200);
     const late = await out(first);
-    expect([late.statusCode, messageOf(late)]).toEqual([404, "That shift was removed. Open Your hours to see who removed it and why."]);
+    expect([late.statusCode, messageOf(late)]).toEqual([404, "That shift was removed. Open your hours to see who removed it and why."]);
     for (const finished of [undefined, { day: "2026-12-27", time: "11:00" }]) {
       const id = await worked(gym, priya, "2026-12-27", "09:00", null);
       const press = await sql.begin(async (tx) => {
@@ -871,7 +871,7 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     expect(decodeURIComponent(String(res.headers["content-disposition"]))).toContain("Staff hours 21 Dec 2026 – 27 Dec 2026.xlsx");
     const sheets = (await readXlsxFile(res.rawPayload)) as { sheet: string; data: unknown[][] }[];
     const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
-    expect(sheets.map((s) => s.sheet)).toEqual(["Hours", "Classes", "Sessions", "Totals"]);
+    expect(sheets.map((s) => s.sheet)).toEqual(["Hours", "Classes", "Personal training", "Totals"]);
     expect(sheets[0]?.data).toEqual([
       ["Day", "Staff", "Start", "Finish", "Hours", "Decimal hours", "Approval", "Approved by", "Notes"],
       [day("2026-12-21"), "Priya Sharma", "9:02 AM", "6:10 PM", "9 h 08 min", 9.1333, "Approved", "Approval Gym Owner", null],

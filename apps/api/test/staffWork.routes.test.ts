@@ -444,7 +444,7 @@ d("Staff hours: the classes and sessions each person gave (real Postgres)", () =
     expect((await personOf(gym, arjun)).sessions.map((s) => s.status).sort()).toEqual(["attended", "attended", "booked", "late_cancelled", "no_show"]);
     expect(page.review).toEqual({ classes: 0, sessions: 1, people: 0 });
     const file = await sheets(gym);
-    expect((file.get("Sessions") ?? []).slice(1).map((r) => r[4]).sort()).toEqual(["Attended", "Attended", "Attended", "Attended", "Late cancellation", "No-show", "Not marked"].sort());
+    expect((file.get("Personal training") ?? []).slice(1).map((r) => r[4]).sort()).toEqual(["Member attended", "Member attended", "Member attended", "Member attended", "Member cancelled late", "Member no-show", "Not marked"].sort());
     const totals = file.get("Totals") ?? [];
     expect(totals.find((r) => r[0] === "Arjun Mehta")?.slice(7)).toEqual([2, 1, 1, 1]);
   }, T);
@@ -458,7 +458,11 @@ d("Staff hours: the classes and sessions each person gave (real Postgres)", () =
     expect((await mine(gym, arjun)).sessions[0]).toMatchObject({ status: "attended", markedBy: "Arjun Mehta" });
     expect((await mark(maya, "no_show")).statusCode).toBe(200);
     expect((await personOf(gym, arjun)).sessions[0]).toMatchObject({ status: "no_show", markedBy: "Maya Roy" });
-    expect((await sheets(gym)).get("Sessions")?.[1]?.slice(2)).toEqual(["Arjun Mehta", 60, "No-show", "Maya Roy"]);
+    expect((await sheets(gym)).get("Personal training")?.[1]?.slice(2)).toEqual(["Arjun Mehta", 60, "Member no-show", "Maya Roy"]);
+    // A studio's people are clients, in its file too.
+    await sql`UPDATE gyms SET org_type = 'studio' WHERE id = ${gym.id}`;
+    expect((await sheets(gym)).get("Personal training")?.[1]?.slice(2)).toEqual(["Arjun Mehta", 60, "Client no-show", "Maya Roy"]);
+    await sql`UPDATE gyms SET org_type = 'gym' WHERE id = ${gym.id}`;
   }, T);
 
   it("a cover moves the class to whoever taught it, says whose it was, and goes back whole", async () => {

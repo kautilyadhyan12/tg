@@ -5419,17 +5419,28 @@ button.c-work-row:hover { background: var(--raise); }
   /* What waits is said over the table, so the table itself keeps the rest of the window. */
   .c-hours-card:has(.c-work-heads) > .c-hours-list { max-height: max(320px, calc(100vh - 420px)); }
 }
-/* One person's figures, classes and sessions. */
-.c-work-tiles { display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
-.c-work-tiles > div { display: flex; flex-direction: column; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--raise); overflow-wrap: anywhere; }
-.c-work-tiles dt, .c-work-tiles span { font-size: 14px; line-height: 20px; color: var(--t2); }
-.c-work-tiles dd { margin: 0; font-size: 20px; line-height: 28px; font-weight: 650; color: var(--t1); font-variant-numeric: tabular-nums; }
-@media (max-width: 639px) {
-  .c-work-tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+/* One person's hours, classes and sessions: three buttons with a figure each, the pressed one's list under them. */
+.c-work-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.c-work-pick { display: flex; flex-direction: column; min-width: 0; padding: 12px 14px; border: 2px solid var(--choice-line); border-radius: 16px; background: var(--inner); color: var(--t1); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.c-work-pick-on { border-color: var(--choice-on); background: var(--soft); }
+.c-work-pick:disabled { background: none; cursor: default; }
+.c-work-pick-of { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t1); }
+.c-work-pick-n { font-size: 20px; line-height: 28px; font-weight: 650; color: var(--t1); }
+.c-work-pick-how { font-size: 14px; line-height: 20px; color: var(--t2); }
+.c-work-pick:disabled .c-work-pick-n { color: var(--t3); font-weight: 400; }
+@media (hover: hover) {
+  .c-work-pick:not(.c-work-pick-on, :disabled):hover { border-color: var(--input-line); }
 }
-/* Three tabs on the narrowest phone: on a second line, never past the edge. */
-@media (max-width: 359px) {
-  .c-utabs.c-work-tabs { display: flex; flex-wrap: wrap; border-radius: 26px; }
+/* One under another on a phone: what it is on the left, its figure on the right. */
+@media (max-width: 559px) {
+  .c-work-picks { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .c-work-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+  .c-work-pick-n { grid-column: 2; grid-row: 1 / span 2; font-size: 17px; line-height: 24px; text-align: right; }
+}
+/* The days shown, beside the period they belong to. */
+.c-work-span { align-self: flex-end; min-height: 48px; display: flex; align-items: center; }
+@media (max-width: 767px) {
+  .c-work-span { min-height: 0; }
 }
 .c-work-list { margin: 0; padding: 0; list-style: none; }
 .c-work-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 12px 0; }
@@ -5448,7 +5459,7 @@ button.c-work-row:hover { background: var(--raise); }
 /* As tall as its buttons once they have given way to what was done, so nothing under it moves. */
 .c-work-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; }
 @media (pointer: coarse), (max-width: 767px) {
-  .c-work-acts, .c-work-all.c-btn { min-height: 44px; }
+  .c-work-acts, .c-work-all.c-btn, .c-work-marks .c-btn { min-height: 44px; }
 }
 @media (max-width: 479px) {
   .c-hours-day { grid-template-columns: minmax(0, 1fr) auto; }

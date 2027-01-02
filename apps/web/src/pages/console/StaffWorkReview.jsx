@@ -179,7 +179,7 @@ export function ReviewPanel({ gymId, businessName, query, queryKey, clockFormat,
             {sessions.map(({ s, text }) => {
               const who = sessionWho(s, may);
               return (
-                <Card key={s.id} title={`${who} with ${s.trainer?.name ?? 'a trainer who has left'}`} lines={[sessionWhen(s, clockFormat)]} testId="review-session">
+                <Card key={s.id} title={`${who} with ${s.trainer?.name ?? 'a trainer who has left'}`} lines={[sessionWhen(s, clockFormat), ...(text === null && s.canMark ? [`Did ${s.name ?? 'they'} attend?`] : [])]} testId="review-session">
                   {text !== null ? <Said text={text} /> : null}
                   <SessionMarks
                     gymId={gymId}
@@ -190,7 +190,7 @@ export function ReviewPanel({ gymId, businessName, query, queryKey, clockFormat,
                     onStale={changed}
                     onMarked={(status) => {
                       const now = { ...s, status };
-                      setDone((was) => new Map(was).set(`sessions:${s.id}`, { s: now, text: status === 'attended' ? 'Marked Attended.' : 'Marked No-show.' }));
+                      setDone((was) => new Map(was).set(`sessions:${s.id}`, { s: now, text: `${s.name === null ? 'Marked' : `${s.name} is marked`} ${status === 'attended' ? 'Attended' : 'No-show'}.` }));
                       changed();
                     }}
                   />

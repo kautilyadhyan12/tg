@@ -17,6 +17,7 @@ import {
   namesShown,
   openStateNow,
   openWords,
+  onOwnHours,
   ownHoursTo,
   periodAsked,
   removedWords,
@@ -38,7 +39,7 @@ describe('who has Staff hours in their menu', () => {
   const inMenu = (privileges, own) => page(privileges, own) !== undefined;
 
   it('a coach who never clocks in has a page of their own, and it is called theirs', () => {
-    expect(page(ROLE_PRIVILEGES.trainer, null, true)?.label).toBe('Your hours');
+    expect(page(ROLE_PRIVILEGES.trainer, null, true)?.label).toBe('Your hours and classes');
     expect(page(ROLE_PRIVILEGES.trainer, null, false)).toBeUndefined();
     expect(page(ROLE_PRIVILEGES.trainer, 'clocks')?.label).toBe('Your hours');
     expect(page(ROLE_PRIVILEGES.owner, null, true)?.label).toBe('Staff hours');
@@ -56,6 +57,14 @@ describe('who has Staff hours in their menu', () => {
   ])('%s', (_, privileges, own, sees) => {
     expect(seesHoursPage(privileges, own)).toBe(sees);
     expect(inMenu(privileges, own)).toBe(sees);
+  });
+
+  it('the clock has no button to the page its person is already on', () => {
+    const row = (role) => ({ slug: 'iron-house', staffRole: role });
+    expect(onOwnHours(row('trainer'), '/console/iron-house/hours')).toBe(true);
+    expect(onOwnHours(row('trainer'), '/console/iron-house')).toBe(false);
+    // The owner's is everybody's: the button opens their own over it.
+    expect(onOwnHours(row('owner'), '/console/iron-house/hours')).toBe(false);
   });
 
   it('Your hours opens the page on the owner themselves, and the page alone for anybody else', () => {

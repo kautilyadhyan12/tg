@@ -9631,7 +9631,7 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
   Staff activity (4d) with who, when, and the old and new times; the reason, which is free words about a person, is kept with the hours alone. A ticked
   manager corrects their own too, and an owner approves it. Two shifts of one person never overlap: the database refuses it, and the screen says which
   hours the new ones run into. A correction sent with times somebody else has changed since is refused.
-- **The page, Staff hours** (Your hours, for somebody who reads only their own; named Hours and pay until 32b-i), its own line in the menu (it is used every week): for a chosen period, each person
+- **The page, Staff hours** (Your hours, for somebody who reads only their own, and Your hours and classes where they also teach; named Hours and pay until 32b-i), its own line in the menu (it is used every week): for a chosen period, each person
   with their days, each day's hours and each week's total; a person's own page for themselves. The week starts on
   the day the business picks, in the business's time zone, and a shift that passes midnight belongs to the day it
   began. A period's list scrolls inside its box (CLAUDE.md §4, a busy day).
@@ -9644,9 +9644,14 @@ and Clock out, the missed clock-out, and the page, read by the owner and co-owne
 
 **32b-i. The classes and personal training sessions each person gave, beside their hours** (Kd, 2027-01-02, `rulings/2027-01-02-32b-i.md`). Hours
 alone do not say what somebody paid by the class or the session gave. For every business, with nothing to turn on and no money in it.
-- **The page's two tabs.** *Summary*: a line a person with Hours, Classes, Attendees and Sessions ("+ 1 missed"), and a total; above it, how many items
-  there are to review. A person's line opens their own panel: Classes, Sessions, Hours. *Hours*: 32a's days and weeks. Each member of staff reads the same
-  of themselves under Your hours, and nobody else's.
+- **The page's two tabs.** *Summary*: a line a person with Hours, Classes, Attendees and Personal training ("1 missed by the member"), and a total; above it, how many items
+  there are to review. A person's line opens their own panel. *Hours*: 32a's days and weeks. Each member of staff reads the same
+  of themselves under Your hours and classes, and nobody else's.
+- **One person, as three buttons** (Kd, 2027-01-02): Hours, Classes, Personal training, each with its figure and one line under it ("Not approved yet" · "6 attendees" ·
+  "1 missed by the member · 1 not marked"). The one pressed shows what is behind it, right under them; one with nothing in it cannot be pressed, and one that could not be
+  read says so, never "None". Somebody's own page names its days beside the period, and an empty week offers *Show last week*.
+- **Who did not come is always named as the member**: "Member attended", "Member no-show", "Member cancelled late", in the business's own word, on the page and in the file. A bare
+  "No-show" on a trainer's page reads as the trainer's.
 - **What counts**, decided once on the server (`staffHours/workRepo.ts`) and read from there by the page, the panel, the menu's count and the file:
 
   | | Counts | Does not |
@@ -9671,7 +9676,7 @@ alone do not say what somebody paid by the class or the session gave. For every 
   with the first alone reads what is wrong and who can correct it, never the name of the member a session was with. A session says who marked it, since a
   trainer may mark their own.
 - **The bell and the menu** count what waits in the weeks that have ended, the last eight at most, and open the page on exactly those days.
-- **The file** has two more sheets, Classes and Sessions, and the totals have the same figures as the Summary. It names no member.
+- **The file** has two more sheets, Classes and Personal training, and the totals have the same figures as the Summary. It names no member.
 - The marks are **Attended** and **No-show** on every page; the button read "Came" until now.
 - **Not built:** two coaches of one class, or an assistant coach. A class counts for one person.
 

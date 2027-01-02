@@ -19,20 +19,22 @@ import {
   hoursFacts,
   hoursOf,
   partWords,
-  personTab,
-  personTabs,
+  pickOn,
   reviewWords,
   rowTags,
   sameSlot,
   sameSlotWords,
   seenClass,
+  missedWords,
   sessionNote,
+  sessionTag,
   taughtChoices,
   taughtDone,
   taughtNeeds,
   taughtWill,
   teacherOptions,
   totalRow,
+  workPicks,
 } from './staffWorkView';
 import { attentionLines } from './attentionView';
 
@@ -48,8 +50,8 @@ describe('figures', () => {
     ['recorded hours and none worked', 0, work(), { hours: '0 min', classes: '–', attendees: '–', sessions: '–', missed: null }],
     ['classes nobody was marked in', null, work({ classes: 3 }), { hours: '–', classes: '3', attendees: '–', sessions: '–', missed: null }],
     ['classes where nobody came', null, work({ classes: 3, attendees: 0 }), { hours: '–', classes: '3', attendees: '0', sessions: '–', missed: null }],
-    ['only missed sessions', null, work({ noShows: 1, lateCancels: 2 }), { hours: '–', classes: '–', attendees: '–', sessions: '0', missed: '+ 3 missed' }],
-    ['a full month', 5160, work({ classes: 12, attendees: 1143, sessions: 18, noShows: 1, lateCancels: 1 }), { hours: '86 h', classes: '12', attendees: '1,143', sessions: '18', missed: '+ 2 missed' }],
+    ['only missed sessions', null, work({ noShows: 1, lateCancels: 2 }), { hours: '–', classes: '–', attendees: '–', sessions: '0', missed: '3 missed by members' }],
+    ['a full month', 5160, work({ classes: 12, attendees: 1143, sessions: 18, noShows: 1, lateCancels: 1 }), { hours: '86 h', classes: '12', attendees: '1,143', sessions: '18', missed: '2 missed by members' }],
   ])('%s', (_, minutes, w, said) => {
     expect(figures(minutes, w)).toEqual(said);
   });
@@ -65,7 +67,7 @@ describe('figures', () => {
 
   it("a person's line says what is not in their figures yet", () => {
     const person = { open: { clockedInAt: '2026-12-22T03:30:00.000Z', workDay: '2026-12-22', missed: true }, waiting: { entries: 1, minutes: 480, check: 0 }, work: work({ notMarked: 1 }) };
-    expect(rowTags(person, '2026-12-28', SHAPE).map((t) => t.text)).toEqual(['No clock-out on Tue 22 Dec', '8 h not approved', '1 session not marked']);
+    expect(rowTags(person, '2026-12-28', SHAPE).map((t) => t.text)).toEqual(['No clock-out on Tue 22 Dec', '8 h not approved', '1 personal training session not marked']);
     expect(rowTags({ open: null, waiting: { entries: 0, minutes: 0, check: 0 }, work: work() }, '2026-12-28', SHAPE)).toEqual([]);
   });
 });
@@ -240,16 +242,52 @@ describe("one person's classes and sessions", () => {
     speakAs('gym');
   });
 
-  it('the tabs are what the person did, and the one asked for when it is there', () => {
-    const did = { classes: [klass()], sessions: [], totals: work({ classes: 1 }) };
-    const none = { classes: [], sessions: [], totals: work() };
-    const off = { recordsHours: false, days: [] };
-    expect(personTabs(did, { recordsHours: true, days: [] }).map((t) => t.key)).toEqual(['classes', 'hours']);
-    expect(personTabs(did, off).map((t) => t.key)).toEqual(['classes']);
-    expect(personTabs(none, off)).toEqual([]);
-    expect(personTab('hours', personTabs(did, { recordsHours: true, days: [] }))).toBe('hours');
-    expect(personTab('sessions', personTabs(did, off))).toBe('classes');
-    expect(personTab(null, [])).toBeNull();
+  describe('the three buttons of one person', () => {
+    const klass = (state = 'counted') => ({ state });
+    const answer = (classes, sessions, totals) => ({ classes, sessions, totals: work(totals) });
+    const shift = (minutes, approved) => ({ minutes, approved, clockedOutAt: 'x' });
+    const hours = (...entries) => ({ recordsHours: true, days: entries.length === 0 ? [] : [{ minutes: entries.reduce((n, e) => n + e.minutes, 0), entries }] });
+    const said = (w, h) => workPicks(w, h).map((p) => `${p.figure} | ${p.detail}${p.off ? ' | off' : ''}`);
+    const none = answer([], [], {});
+    it.each([
+      ['nothing, and hours not recorded', none, null, ['– | Not recorded | off', '– | None on these dates | off', '– | None on these dates | off']],
+      ['hours recorded and none worked', none, hours(), ['0 min | None on these dates', '– | None on these dates | off', '– | None on these dates | off']],
+      ['hours nobody approved', none, hours(shift(540, false)), ['9 h | Not approved yet', '– | None on these dates | off', '– | None on these dates | off']],
+      ['hours partly approved', none, hours(shift(480, true), shift(60, false)), ['9 h | 1 h not approved', '– | None on these dates | off', '– | None on these dates | off']],
+      ['hours approved', none, hours(shift(480, true)), ['8 h | Approved', '– | None on these dates | off', '– | None on these dates | off']],
+      ['classes with nobody marked', answer([klass(), klass()], [], { classes: 2 }), null, ['– | Not recorded | off', '2 | Taught', '– | None on these dates | off']],
+      ['classes nobody came to', answer([klass()], [], { classes: 1, attendees: 0 }), null, ['– | Not recorded | off', '1 | 0 attendees', '– | None on these dates | off']],
+      ['one class, and it is not counted', answer([klass('closed_day')], [], {}), null, ['– | Not recorded | off', '0 | 1 not counted', '– | None on these dates | off']],
+      ['sessions, all attended', answer([], [1, 2], { sessions: 2 }), null, ['– | Not recorded | off', '– | None on these dates | off', '2 sessions | Attended']],
+      ['one missed and one not marked', answer([], [1, 2, 3], { sessions: 1, lateCancels: 1, notMarked: 1 }), null, ['– | Not recorded | off', '– | None on these dates | off', '1 session | 1 missed by the member · 1 not marked']],
+      ['only missed ones', answer([], [1, 2], { noShows: 1, lateCancels: 1 }), null, ['– | Not recorded | off', '– | None on these dates | off', '0 sessions | 2 missed by members']],
+    ])('%s', (_name, w, h, want) => expect(said(w, h)).toEqual(want));
+
+    it('what could not be read is never said to be none', () => {
+      const lost = (picks) => picks.map((p) => [p.detail, p.off, p.lost === true]);
+      expect(lost(workPicks(null, hours(shift(480, true))))).toEqual([['Approved', false, false], ['Could not be loaded', true, true], ['Could not be loaded', true, true]]);
+      expect(lost(workPicks(answer([klass()], [], { classes: 1 }), null, true))).toEqual([['Could not be loaded', true, true], ['Taught', false, false], ['None on these dates', true, false]]);
+    });
+
+    it('opens on the one asked for, else the first with something in it, and never on one with nothing to open', () => {
+      const both = workPicks(answer([klass()], [], { classes: 1 }), hours());
+      expect(pickOn(null, both)).toBe('classes');
+      expect(pickOn('hours', both)).toBe('hours');
+      expect(pickOn('sessions', both)).toBe('classes');
+      expect(pickOn(null, workPicks(answer([klass()], [], { classes: 1 }), hours(shift(60, true))))).toBe('hours');
+      expect(pickOn(null, workPicks(none, hours()))).toBe('hours');
+      expect(pickOn(null, workPicks(none, null))).toBeNull();
+      expect(pickOn(null, [])).toBeNull();
+    });
+  });
+
+  it('how a session went is said of the member, in the business’s own word', () => {
+    const tags = () => ['attended', 'no_show', 'late_cancelled', 'booked'].map((status) => sessionTag({ status }).text);
+    expect(tags()).toEqual(['Member attended', 'Member no-show', 'Member cancelled late', 'Not marked']);
+    speakAs('studio');
+    expect(tags()).toEqual(['Client attended', 'Client no-show', 'Client cancelled late', 'Not marked']);
+    expect(missedWords(work({ noShows: 1 }))).toBe('1 missed by the client');
+    speakAs('gym');
   });
 
   it('their hours are a dash where nobody records them, and what waits is the finished shifts not approved', () => {

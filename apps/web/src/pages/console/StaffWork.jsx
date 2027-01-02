@@ -7,7 +7,7 @@ import ViewAll from '../../components/console/ViewAll';
 import { placeFor } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
 import { rowRole, spanWords } from './staffHoursView';
-import { SUMMARY_KEY, anyWork, classesWords, endedElsewhere, figures, forOthersWords, reviewWords, rowTags, totalRow } from './staffWorkView';
+import { anyWork, classesWords, endedElsewhere, figures, forOthersWords, reviewWords, rowTags, summaryKey, totalRow } from './staffWorkView';
 
 // THE SUMMARY OF STAFF HOURS (ROADMAP 32b-i; spec Part 3 §19): one line a person with their hours, the classes they taught,
 // the people who attended and the sessions they gave, over everything that waits to be looked at first. Each line opens the
@@ -16,7 +16,7 @@ import { SUMMARY_KEY, anyWork, classesWords, endedElsewhere, figures, forOthersW
 /** On a phone the list shows this many people first; from 768 px it scrolls inside its box. */
 const PEOPLE_FIRST = 10;
 
-const COLUMNS = ['Hours', 'Classes', 'Attendees', 'Sessions'];
+const COLUMNS = ['Hours', 'Classes', 'Attendees', 'Personal training'];
 
 function Figures({ said, heading = true }) {
   return [said.hours, said.classes, said.attendees, said.sessions].map((value, i) => (
@@ -195,7 +195,7 @@ export function Summary({ org, data, shape, onOpen, onReview, onEnded }) {
         )}
       </section>
       <div className="c-work-key">
-        {SUMMARY_KEY.map(([word, means]) => (
+        {summaryKey().map(([word, means]) => (
           <p key={word} className="c-s14 c-t2 m-0">
             <span className="c-w6 c-t1">{word}:</span> {means}
           </p>

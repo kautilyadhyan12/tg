@@ -16,8 +16,12 @@ export function seesHoursPage(privileges, ownHours, ownWork = false) {
   return canSeeAllHours(privileges) || ownHours === 'clocks' || ownHours === 'kept' || ownWork === true;
 }
 
-/** What the page is called: everybody's for whoever looks after the hours, their own for anybody else. */
-export const hoursPageName = (privileges) => (canSeeAllHours(privileges) ? 'Staff hours' : 'Your hours');
+/** What the page is called: everybody's for whoever looks after the hours, their own for anybody else. `ownWork`: they teach
+ *  here, so the page holds their classes and sessions too. */
+export const hoursPageName = (privileges, ownWork = false) => (canSeeAllHours(privileges) ? 'Staff hours' : ownWork === true ? 'Your hours and classes' : 'Your hours');
+
+/** Whether the page on the screen is already this person's own. */
+export const onOwnHours = (org, pathname) => !canSeeAllHours(viewerPrivileges(org)) && pathname === `/console/${org.slug}/hours`;
 
 /** Where somebody's own hours are: the page itself, opened on them for whoever sees everybody there. */
 export function ownHoursTo(org, userId) {

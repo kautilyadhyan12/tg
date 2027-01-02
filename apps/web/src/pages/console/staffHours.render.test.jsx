@@ -157,7 +157,7 @@ describe('the hours on Staff hours', () => {
     expect(screen.queryByLabelText('Week starts on')).toBeNull();
     const day = screen.getAllByTestId('hours-day')[1];
     expect(day.textContent).toBe('Wed 23 Dec9:02 AM to 5:29 PMAdded laterNot approved yet8 h 27 min');
-    // One week is named once, above its days, with its total.
+    // The days are named once, beside the period; the total is over the hours.
     expect(screen.getAllByText('Mon 21 to Sun 27 Dec').length).toBe(1);
     expect(screen.getByTestId('own-hours').textContent).toContain('Total: 16 h 27 min');
   });
@@ -384,7 +384,7 @@ describe('the clock', () => {
     // Clocked out on their phone.
     svc.clock.mockResolvedValue(IDLE);
     tell({ what: 'staffHours', change: 'yours' });
-    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(await screen.findByText("You're clocked out. Check your finish time in your hours.")).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     svc.clockIn.mockResolvedValue({ ...running(new Date(now).toISOString(), now.slice(0, 10)), open: { entryId: 'e10', clockedInAt: new Date(now).toISOString(), workDay: now.slice(0, 10), state: 'running' } });
     fireEvent.click(screen.getByRole('button', { name: 'Clock in' }));
@@ -400,7 +400,7 @@ describe('the clock', () => {
     expect(await screen.findByRole('alert')).toBeTruthy(); // the entry is still open: it did fail
     svc.clock.mockResolvedValue(IDLE);
     fireEvent.click(screen.getByRole('button', { name: 'Clock out' }));
-    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(await screen.findByText("You're clocked out. Check your finish time in your hours.")).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     cleanup();
     // The same with a time typed.
@@ -412,7 +412,7 @@ describe('the clock', () => {
     pickTime('Time you finished', { hour: '5', minute: '30', meridiem: 'PM' }, box);
     svc.clock.mockResolvedValue(IDLE);
     fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
-    expect(await screen.findByText("You're clocked out. Check your finish time in Your hours.")).toBeTruthy();
+    expect(await screen.findByText("You're clocked out. Check your finish time in your hours.")).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -565,7 +565,7 @@ describe('the clock', () => {
     svc.mine.mockResolvedValue(missed);
     openPage(row);
     openClock(row);
-    expect(await screen.findByText('No clock-out on Wed 23 Dec')).toBeTruthy();
+    expect(await screen.findByText('Nothing recorded for you this week yet.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add finish time' }));
     const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
     pickTime('Time you finished', { hour: '7', minute: '00', meridiem: 'PM' }, box);
@@ -574,7 +574,7 @@ describe('the clock', () => {
     svc.mine.mockResolvedValue(ARJUN);
     fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
     expect(await screen.findByText('That time was not saved.')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('No clock-out on Wed 23 Dec')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Nothing recorded for you this week yet.')).toBeNull());
     const before = svc.mine.mock.calls.length;
     svc.clockIn.mockResolvedValue(running('2026-12-24T03:30:00.000Z', '2026-12-24'));
     fireEvent.click(screen.getByRole('button', { name: 'Clock in' }));
