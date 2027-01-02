@@ -150,7 +150,12 @@ describe("the lines file and the movement files agree", () => {
       "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
       "Armpits at the top of the pad. Curl the bar up, and lower it slowly without locking out.",
+      "Arms straight, shoulders down. Lift both knees to hip height or higher, then lower them slowly.",
+      "Arms straight, shoulders down. Lift both straight legs until they are level with the floor, then lower slowly.",
       "Arms straight, shoulders down. Lower until your upper arms are level with the floor, then press back up.",
+      "Back against the pad, legs hanging. Lift both knees to hip height or higher, then lower them slowly.",
+      "Back against the pad, legs hanging. Lift both knees toward one elbow, lower slowly, then switch sides.",
+      "Back against the pad, legs straight. Lift both legs until they are level with the floor, then lower slowly.",
       "Back against the seat, pad just above your ankles. Straighten your legs, then lower slowly.",
       "Back flat on the seat, feet shoulder-width apart. Push until your legs are almost straight, then return slowly.",
       "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
@@ -181,6 +186,7 @@ describe("the lines file and the movement files agree", () => {
       "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
       "Curl all the way up to count.",
       "Curl up until your torso is upright, then lower back down slowly.",
+      "Curl your hips off the bench to count.",
       "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
       "Dumbbell overhead in both hands, upper arms by your ears. Lower it behind your head, then straighten your arms.",
       "Dumbbells at your feet, back flat. Drive up, shrug, and catch them on your shoulders in a quarter squat.",
@@ -207,6 +213,7 @@ describe("the lines file and the movement files agree", () => {
       "Hold the bell at your chest. Step forward and lower your hips straight down, chest up.",
       "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
       "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
+      "Hold the bench behind your head. Draw your knees in, curl your hips off the bench, then lower slowly.",
       "Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
       "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
       "Jump over the bar with both feet to count.",
@@ -216,6 +223,7 @@ describe("the lines file and the movement files agree", () => {
       "Keep your hips down on the bench.",
       "Keep your knees in line with your toes.",
       "Keep your legs still.",
+      "Keep your legs straight.",
       "Keep your torso still as you pull.",
       "Keep your upper body in view.",
       "Keep your whole body in view.",
@@ -226,6 +234,7 @@ describe("the lines file and the movement files agree", () => {
       "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
       "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
       "Lie face down, pad just above your heels. Curl your heels toward your glutes, hips down, then lower slowly.",
+      "Lift your legs higher to count.",
       "Lower your chest to the floor to count.",
       "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
       "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
@@ -288,7 +297,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 33 }, () => 12), 5]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 34 }, () => 12), 11]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

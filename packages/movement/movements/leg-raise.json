@@ -1,0 +1,296 @@
+{
+  "format": 1,
+  "name": "leg-raise",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, where the exercise's picture shows it, to your side or in front of you, your whole body in the picture.",
+  "drive": {
+    "measure": "thighs lean",
+    "toward": "higher",
+    "read": "either",
+    "begins": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "thighs lean"
+        ]
+      },
+      "atMost": 35,
+      "from": "The legs hanging, or a little in front of the hips: the thighs within 35 degrees of hanging (not fitted). Kd's people's read 0 to 31 between two raises, the most the woman on the bars, who never lets hers hang limp."
+    },
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atMost": 45,
+      "seen": "when-seen",
+      "from": "Both legs, wherever both are read: neither thigh over 45 degrees from hanging (not fitted). Of a man seated at a preacher bench, his legs hidden by it, one thigh was guessed hanging and the other read 58 or more; Kd's people's further one reads 31 at the most as they hang."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 35,
+      "from": "Held up between the bars or against the pad, never lying or bent over: the trunk within 35 degrees of upright (not fitted). Kd's people's read 1 to 20 as their legs hang."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 60,
+      "seen": "when-seen",
+      "from": "Held up on the arms, the elbows under the shoulders, never hanging from a bar overhead: the upper arms within 60 degrees of hanging (not fitted). Kd's people's read 0 to 24."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 40,
+      "seen": "always",
+      "standard": {
+        "at": 40,
+        "room": "none",
+        "source": "Not fitted: a rep begins at half of it. Kd's people's thighs go up 76 to 158 degrees from where they hung; how high the legs must come is the next rule's."
+      },
+      "short": "Lift your legs higher to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 40 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 75.09."
+    },
+    {
+      "name": "thighs level",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "thighs lean"
+        ]
+      },
+      "atLeast": 75,
+      "seen": "always",
+      "standard": {
+        "at": 75,
+        "room": "none",
+        "source": "The five research files: the thighs, or the straight legs, at least parallel to the floor, 90 degrees from hanging, less the 15 or so the camera may read short. Kd's oblique raiser, his thighs level, reads 89 to 93 on the picture and 81 in 3D."
+      },
+      "short": "Lift your legs higher to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 75 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 87.48."
+    },
+    {
+      "name": "left leg comes too",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "held",
+        "position": [
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "right thigh lean"
+              ]
+            },
+            "atLeast": 60
+          },
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "left thigh lean"
+              ]
+            },
+            "atMost": 18
+          }
+        ]
+      },
+      "atMost": 0.15,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.15,
+        "room": "none",
+        "source": "Not fitted: both legs go up together. The right thigh up while the left hangs, for longer than a picture or two, is a foot put up on a step: Kd's woman at her box 0.5 s, his leg raisers 0."
+      },
+      "from": "Set by movement-check from its standard, 0.15 (its source beside it), used as it is. The people's furthest rep reads 0."
+    },
+    {
+      "name": "right leg comes too",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "held",
+        "position": [
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "left thigh lean"
+              ]
+            },
+            "atLeast": 60
+          },
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "right thigh lean"
+              ]
+            },
+            "atMost": 18
+          }
+        ]
+      },
+      "atMost": 0.15,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.15,
+        "room": "none",
+        "source": "Not fitted: both legs go up together. The left thigh up while the right hangs, for longer than a picture or two, is a foot put up on a step: Kd's woman at her box 0.5 s, his leg raisers 0."
+      },
+      "from": "Set by movement-check from its standard, 0.15 (its source beside it), used as it is. The people's furthest rep reads 0."
+    },
+    {
+      "name": "body does not sink",
+      "role": "match",
+      "at": "lower half",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "hips up the picture",
+          "shoulders up the picture"
+        ]
+      },
+      "atLeast": -0.09,
+      "seen": "when-seen",
+      "standard": {
+        "at": -0.09,
+        "room": "none",
+        "source": "Not fitted: the body stays where it hangs and the legs come up to it; in a squat, or sitting down, it is the body that goes down. Half way between the most a proper raise's hips and shoulders go down the picture, 0.04 of a leg, and the least sitting down on a chair, 0.14."
+      },
+      "from": "Set by movement-check from its standard, -0.09 (its source beside it), used as it is. The people's furthest rep reads -0.03."
+    },
+    {
+      "name": "shoulders do not rise",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "shoulders up the picture"
+        ]
+      },
+      "atMost": 0.3,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.3,
+        "room": "none",
+        "source": "Not fitted: a person stepping up or jumping carries the shoulders up by more than a third of a leg. Kd's leg raisers' move 0.01 to 0.16 on the picture, the most where a hand holds the camera."
+      },
+      "from": "Set by movement-check from its standard, 0.3 (its source beside it), used as it is. The people's furthest rep reads 0.14."
+    },
+    {
+      "name": "hands stay where they hold",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hands up the picture"
+        ]
+      },
+      "atMost": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the hands hold the bars or the handles all through. Kd's leg raisers' move 0.02 to 0.23 of a trunk on the picture, the most where a hand holds the camera; a squat's or a lift's go 0.5 and more with the body."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.24."
+    },
+    {
+      "name": "trunk stays up",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 50,
+      "seen": "when-seen",
+      "standard": {
+        "at": 50,
+        "room": "none",
+        "source": "Not fitted: the trunk stays against the pad or upright over the bars. About half way between the most Kd's people's read, 22 on the picture and 41 in 3D, and a body bent over or lying, 60 and more."
+      },
+      "from": "Set by movement-check from its standard, 50 (its source beside it), used as it is. The people's furthest rep reads 41.70."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.3,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.3,
+        "room": "none",
+        "source": "Not fitted: a quicker one is the camera's own flicker. From half way up to back down Kd's people's quickest takes 0.83 s."
+      },
+      "from": "Set by movement-check from its standard, 0.3 (its source beside it), used as it is. The people's furthest rep reads 0.47."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.06 of their set's own best (248 reps of 10 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Legs not lowered",
+      "next": "Lower your legs all the way down every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (100 reps of 5 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "shoulders do not rise",
+        "room": 0.45,
+        "said": "Body moved",
+        "next": "Keep your body still as your legs come up.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.09 of the rule's line or less (150 reps of 5 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      },
+      {
+        "rule": "hands stay where they hold",
+        "room": 0.45,
+        "said": "Hands moved",
+        "next": "Keep your hands in one place on the handles.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.12 of the rule's line or less (150 reps of 5 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

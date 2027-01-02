@@ -2280,7 +2280,9 @@ export class MovementMatcher {
    *  nothing. For a rule the camera must see, short of its line where the readings broke off there, nothing is decided: a chest the
    *  passer-by hid was not told to go lower. */
   private reachedOf(rule: MovementRule, rep: Rep): number | null {
-    const down = rep.samples.filter((s) => s.drop !== null && s.drop >= this.limits.startShare * this.depth);
+    // The rep's own pictures: one begun again at once is past that line within this one's moment after, and what lies between the two
+    // was taken for a break in the readings (54q-i: legs swung up and let down with no pause, never told to curl the hips).
+    const down = this.samplesFor(rule, rep).filter((s) => s.drop !== null && s.drop >= this.limits.startShare * this.depth);
     const read = down.flatMap((s) => {
       const v = s.reads[rule.name] ?? null;
       return v === null ? [] : [{ t: s.t, v }];
@@ -2436,7 +2438,7 @@ export class MovementMatcher {
   }
 
   /** How long the body held a rule's position in one stretch, seconds, over the moment before the rep (`before`) and the rep until
-   *  its deepest frame (`MovementRead` "held", 54t-iii): from the first picture of a stretch to its last, a break in it no longer
+   *  its deepest frame (`MovementRead` "held", 54t-iii), or, read over the rep (`at` "rep", 54q-i), until it came back: from the first picture of a stretch to its last, a break in it no longer
    *  than a break may be (`longestBreak`) bridged, whether the position went unread there or was left for a picture or two. 0 where
    *  it was read and never held; nothing where it was never read. For a rule the camera must see, where the readings broke off,
    *  only a stretch more pictures could not change decides: one already past an "at least" line, or past an "at most" line. */
@@ -2444,10 +2446,11 @@ export class MovementMatcher {
     const deepest = rep.samples.reduce<Sample | null>((a, s) => (s.drop !== null && (a === null || s.drop > (a.drop ?? Number.NEGATIVE_INFINITY)) ? s : a), null);
     if (deepest === null) return null;
     const k = this.holding.indexOf(rule);
+    const until = rule.at === "rep" ? (rep.back ?? rep.samples[rep.samples.length - 1]?.t ?? deepest.t) : deepest.t;
     const from = Math.max(rep.leadFrom, rep.start - (rule.before ?? 0));
     const seen = [
       ...rep.lead.flatMap((x) => (x.t < from ? [] : [{ t: x.t, v: x.inIt[k] ?? null }])),
-      ...rep.samples.flatMap((s) => (s.t > deepest.t ? [] : [{ t: s.t, v: s.reads[rule.name] ?? null }])),
+      ...rep.samples.flatMap((s) => (s.t > until ? [] : [{ t: s.t, v: s.reads[rule.name] ?? null }])),
     ].flatMap((x) => (x.v === null ? [] : [{ t: x.t, v: x.v }]));
     if (seen.length === 0) return null;
     const span = this.longestBreak(rep);
@@ -2463,7 +2466,7 @@ export class MovementMatcher {
     const held = longest / 1000;
     const settled = rule.atLeast !== undefined ? held >= rule.atLeast : held > (rule.atMost ?? Number.POSITIVE_INFINITY);
     if (settled || !mustSee(rule)) return held;
-    const marks = [from, ...seen.map((x) => x.t), deepest.t];
+    const marks = [from, ...seen.map((x) => x.t), until];
     return marks.some((t, i) => i > 0 && t - (marks[i - 1] ?? t) > span) ? null : held;
   }
 

@@ -68,8 +68,9 @@ export interface FormFitted {
   readonly fromStandard: number | null;
 }
 
-/** Whether a video shows this mistake on every rep (`MovementVideo.shows`): it is the mistake, never good form for it. */
-export const showsMistake = (v: ProofVideo, id: string): boolean => (v.entry.shows ?? []).includes(id);
+/** Whether a video shows this mistake on every rep (`MovementVideo.shows`, or another exercise's, `showsForAnother`): it is the mistake,
+ *  never good form for it. */
+export const showsMistake = (v: ProofVideo, id: string): boolean => [...(v.entry.shows ?? []), ...(v.entry.showsForAnother ?? [])].includes(id);
 
 /** Sets every checked mistake's line from the reps of the videos given (those that may set numbers), but a video that
  *  shows that mistake (54l-ii): its reps are the mistake itself. */

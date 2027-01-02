@@ -48,6 +48,13 @@ export const VIDEOS_OF: Readonly<Record<string, readonly string[]>> = {
   parallel_bar_dip: ["parallel_bar_dip"],
   band_assisted_parallel_bar_dip: ["band_assisted_dip"],
   weighted_parallel_bar_dip: ["weighted_dip"],
+  // 54q-i. Two of Kd's Parallel-Bar Knee Raise videos and one Leg Raise are done on a captain's chair.
+  captains_chair_knee_raise: ["captains_chair_knee_raise", "parallel_bar_knee_raise_3", "parallel_bar_knee_raise_4"],
+  captains_chair_oblique_knee_raise: ["captains_chair_oblique_knee_raise"],
+  captains_chair_straight_leg_raise: ["straight_leg_raise_chair", "captains_chair_straight_leg_raise", "parallel_bar_leg_raise_3"],
+  parallel_bar_knee_raise: ["knee_raise_bars", "parallel_bar_knee_raise_2"],
+  parallel_bar_leg_raise: ["leg_raise_bars", "parallel_bar_leg_raise_2"],
+  decline_bench_reverse_crunch: ["reverse_crunch_decline", "decline_reverse_crunch_variation"],
   calf_raise: ["calf_raise", "fresh_calf_raise_2"],
   smith_machine_standing_calf_raise: ["calf_raise_smith"],
   standing_dumbbell_calf_raise: ["calf_raise_dumbbell", "fresh_calf_raise_dumbbell"],

@@ -40,6 +40,8 @@ export const PROOF_FILES = [
   "test/rowsProof.test.ts",
   "test/legMachinesProof.test.ts",
   "test/dipsProof.test.ts",
+  "test/legRaisesProof.test.ts",
+  "test/legRaisesTurnedProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -57,7 +59,7 @@ export const PROOF_FILES = [
   "test/qualityDrawnProof.test.ts",
 ];
 
-/** GitHub runs the proof on thirteen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
+/** GitHub runs the proof on fourteen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
  *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
  *  on that reading (test/helpers/replayProofs.ts): eight files, each one group of videos, on three machines. Until then
  *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
@@ -81,6 +83,8 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts", "test/fliesProof.test.ts", "test/machineChestProof.test.ts"],
   // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3.
   "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
+  // Out of "rest" since 54q-i, as 54q-ii asked: the leg machines' file alone took 9 to 15 minutes of a part that reached 22.3.
+  "references-machines": ["test/legMachinesProof.test.ts", "test/legRaisesProof.test.ts", "test/legRaisesTurnedProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],

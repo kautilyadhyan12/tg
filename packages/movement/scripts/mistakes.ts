@@ -188,6 +188,46 @@ export function legsSwung(degrees: Size) {
     );
 }
 
+/** How far the legs are up, 0 to 1, from the less folded hip in 3D: 0 with the thigh in line with the trunk, 1 from square to it. */
+function foldOf(world: World): number {
+  const hips = ([0, 1] as const).map((s) => {
+    const [shoulder, hip, knee] = [world[SHOULDER[s]], world[HIP[s]], world[KNEE[s]]];
+    return shoulder === undefined || hip === undefined || knee === undefined ? 180 : angle(shoulder, hip, knee);
+  });
+  return Math.min(1, Math.max(0, (170 - Math.max(...hips)) / 80));
+}
+
+/** Each shin and foot let down by `degrees` about its knee as the legs go up (54q-i, a straight-leg raise done with the knees bent): the
+ *  way that brings the shin nearer hanging. */
+export function kneesBent(degrees: Size) {
+  const below = [
+    [27, 29, 31],
+    [28, 30, 32],
+  ] as const;
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, bend, down, t) => {
+        const l = world[HIP[0]];
+        const r = world[HIP[1]];
+        const axis = l === undefined || r === undefined ? null : unit(minus(r, l));
+        if (axis === null) return world;
+        const radians = (degrees(t) * bend * Math.PI) / 180;
+        const ways = ([0, 1] as const).map((s) => {
+          const [knee, ankle] = [world[KNEE[s]], world[ANKLE[s]]];
+          if (knee === undefined || ankle === undefined) return null;
+          const leanOf = (a: number): number => angle(plus(down, knee), knee, turnedAbout(ankle, knee, axis, a));
+          return { knee, way: leanOf(radians) <= leanOf(-radians) ? 1 : -1 };
+        });
+        return world.map((w, i): V3 => {
+          const side = ways[below.findIndex((b) => b.some((j) => j === i))];
+          return side === undefined || side === null ? [w[0], w[1], w[2]] : turnedAbout(w, side.knee, axis, side.way * radians);
+        });
+      },
+      foldOf,
+    );
+}
+
 /** Each knee carried towards the other by `metres` at the bottom. */
 export function kneesIn(metres: Size) {
   return (frames: Frames): MovementFrame[] =>

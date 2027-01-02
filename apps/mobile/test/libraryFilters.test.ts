@@ -239,6 +239,13 @@ describe("the rule, case by case", () => {
       "parallel-bar-dip": "coaches",
       "band-assisted-parallel-bar-dip": "coaches",
       "weighted-parallel-bar-dip": "coaches",
+      // 54q-i: the two straight-leg raises check the knees bending; the others check a rep that stops short, the count's own.
+      "captains-chair-knee-raise": "counts",
+      "captains-chair-oblique-knee-raise": "counts",
+      "captains-chair-straight-leg-raise": "coaches",
+      "parallel-bar-knee-raise": "counts",
+      "parallel-bar-leg-raise": "coaches",
+      "decline-bench-reverse-crunch": "counts",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",

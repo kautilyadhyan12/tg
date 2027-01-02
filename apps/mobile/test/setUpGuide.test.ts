@@ -784,6 +784,10 @@ describe("what is said, and shown", () => {
       ["parallel-bar-dip", "side on"],
       ["band-assisted-parallel-bar-dip", "side on"],
       ["weighted-parallel-bar-dip", "side on"],
+      ["captains-chair-straight-leg-raise", "side on"],
+      ["parallel-bar-knee-raise", "side on"],
+      ["parallel-bar-leg-raise", "side on"],
+      ["decline-bench-reverse-crunch", "side on"],
       ["l-sit", "side on"],
     ]);
   });

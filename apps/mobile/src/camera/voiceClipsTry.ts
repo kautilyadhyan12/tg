@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 34) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 35) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_how_squat_1 from "@app/movement/voice/clips/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "@app/movement/voice/clips/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "@app/movement/voice/clips/how_sumo_squat_1.m4a";
@@ -97,6 +97,12 @@ import clip_how_band_assisted_parallel_bar_dip_1 from "@app/movement/voice/clips
 import clip_how_weighted_parallel_bar_dip_1 from "@app/movement/voice/clips/how_weighted_parallel_bar_dip_1.m4a";
 import clip_how_l_sit_1 from "@app/movement/voice/clips/how_l_sit_1.m4a";
 import clip_how_parallel_bar_support_hold_1 from "@app/movement/voice/clips/how_parallel_bar_support_hold_1.m4a";
+import clip_how_captains_chair_knee_raise_1 from "@app/movement/voice/clips/how_captains_chair_knee_raise_1.m4a";
+import clip_how_captains_chair_oblique_knee_raise_1 from "@app/movement/voice/clips/how_captains_chair_oblique_knee_raise_1.m4a";
+import clip_how_captains_chair_straight_leg_raise_1 from "@app/movement/voice/clips/how_captains_chair_straight_leg_raise_1.m4a";
+import clip_how_parallel_bar_knee_raise_1 from "@app/movement/voice/clips/how_parallel_bar_knee_raise_1.m4a";
+import clip_how_parallel_bar_leg_raise_1 from "@app/movement/voice/clips/how_parallel_bar_leg_raise_1.m4a";
+import clip_how_decline_bench_reverse_crunch_1 from "@app/movement/voice/clips/how_decline_bench_reverse_crunch_1.m4a";
 
 /** Every exercise's how-to, by its line's id, for Try the camera in a folder's copy: taken only by tryHowTos.ts. */
 export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -197,4 +203,10 @@ export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_weighted_parallel_bar_dip: [clip_how_weighted_parallel_bar_dip_1],
   how_l_sit: [clip_how_l_sit_1],
   how_parallel_bar_support_hold: [clip_how_parallel_bar_support_hold_1],
+  how_captains_chair_knee_raise: [clip_how_captains_chair_knee_raise_1],
+  how_captains_chair_oblique_knee_raise: [clip_how_captains_chair_oblique_knee_raise_1],
+  how_captains_chair_straight_leg_raise: [clip_how_captains_chair_straight_leg_raise_1],
+  how_parallel_bar_knee_raise: [clip_how_parallel_bar_knee_raise_1],
+  how_parallel_bar_leg_raise: [clip_how_parallel_bar_leg_raise_1],
+  how_decline_bench_reverse_crunch: [clip_how_decline_bench_reverse_crunch_1],
 };

@@ -106,7 +106,9 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("stood"), measures }).strict(),
   /** How long the body held a position on the way to the rep's bottom, the longest it did so in one stretch, seconds: every
    *  condition of `position` read and met in the same pictures, each as standing ready reads it. Read over the moment before the
-   *  rep and the rep until its bottom (`at` "before the bottom"). 54t-iii: a clean and jerk rests the bar on the shoulders before
+   *  rep and the rep until its bottom (`at` "before the bottom"), or over the rep until it came back (`at` "rep"; 54q-i: one leg up
+   *  while the other hangs is somebody putting a foot up, and side on the standing leg, hidden behind the other until then, is often
+   *  first read on the way down). 54t-iii: a clean and jerk rests the bar on the shoulders before
    *  it is driven overhead; a snatch's passes them without stopping, and no other reading parts the two, since a snatch caught in
    *  a full squat holds the bar no higher above the floor than a clean racked by somebody standing. */
   z
@@ -203,7 +205,9 @@ export const movementRuleSchema = z
      *  begins in the squat), and a split jerk's own catch, the hips sinking into the split as the bar locks out, is no dip (54s-ii).
      *  Or "reached", a count rule only: the furthest the rep went the way the rule asks, anywhere it was down, held for a tenth of a
      *  second: a burpee's chest is on the floor when the shoulders are nearest the hands, which from a phone standing higher is not
-     *  when they are lowest on the picture (54u, Kd's man in the cap: lowest with his hands just down, and lying 0.3 of a leg above that). */
+     *  when they are lowest on the picture (54u, Kd's man in the cap: lowest with his hands just down, and lying 0.3 of a leg above that).
+     *  Or how far a measure moved from where the person stood ready (54q-i): a reverse crunch tips the trunk from the bench's own
+     *  slope, whatever it is, and furthest a moment after the hips are folded the most. */
     at: z.enum(["bottom", "lower half", "rep", "before the bottom", "after the bottom", "before the depth", "reached"]),
     read: movementReadSchema,
     atLeast: z.number().optional(),
@@ -263,8 +267,8 @@ export const movementRuleSchema = z
     message: "only a match rule read at the bottom or over the lower half, where seen, is asked of some reps only",
   })
   .refine((r) => r.read.kind !== "sink" || r.at === "rep", { message: "a sink below the rep's own highest is read over the rep" })
-  .refine((r) => r.read.kind !== "held" || r.at === "before the bottom", { message: "how long a position was held is read up to the rep's bottom" })
-  .refine((r) => r.at !== "reached" || (r.role === "count" && ["value", "most", "least", "gap"].includes(r.read.kind)), { message: "how far a rep reached is a count rule's, on a body measure as standing ready reads it" })
+  .refine((r) => r.read.kind !== "held" || r.at === "before the bottom" || r.at === "rep", { message: "how long a position was held is read up to the rep's bottom, or over the rep" })
+  .refine((r) => r.at !== "reached" || (r.role === "count" && ["value", "most", "least", "gap", "moved"].includes(r.read.kind)), { message: "how far a rep reached is a count rule's, on a body measure as standing ready reads it, or how far one moved from there" })
   .refine((r) => r.at !== "after the bottom" || ["value", "most", "least", "gap", "hop"].includes(r.read.kind), { message: "after the bottom reads a body measure as standing ready reads it, or a hop" })
   .refine((r) => r.read.kind !== "hop" || (r.at === "after the bottom" && r.atLeast !== undefined && r.seen === "always"), { message: "a hop is asked for after the bottom, at least so high, and the camera must see it" })
   .refine((r) => r.shortAlways === undefined || (r.role === "count" && r.read.kind !== "drop"), { message: "only a count rule, and never how far the drive went, tells every rep short of it" })

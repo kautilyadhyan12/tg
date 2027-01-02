@@ -78,6 +78,12 @@ import horizontalLegPressCamera from "@app/movement/exercises/horizontal_leg_pre
 import parallelBarDipCamera from "@app/movement/exercises/parallel_bar_dip.json";
 import bandAssistedParallelBarDipCamera from "@app/movement/exercises/band_assisted_parallel_bar_dip.json";
 import weightedParallelBarDipCamera from "@app/movement/exercises/weighted_parallel_bar_dip.json";
+import captainsChairKneeRaiseCamera from "@app/movement/exercises/captains_chair_knee_raise.json";
+import captainsChairObliqueKneeRaiseCamera from "@app/movement/exercises/captains_chair_oblique_knee_raise.json";
+import captainsChairStraightLegRaiseCamera from "@app/movement/exercises/captains_chair_straight_leg_raise.json";
+import parallelBarKneeRaiseCamera from "@app/movement/exercises/parallel_bar_knee_raise.json";
+import parallelBarLegRaiseCamera from "@app/movement/exercises/parallel_bar_leg_raise.json";
+import declineBenchReverseCrunchCamera from "@app/movement/exercises/decline_bench_reverse_crunch.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
 import squatCamera from "@app/movement/exercises/squat.json";
@@ -104,6 +110,8 @@ import legPress from "@app/movement/movements/leg-press.json";
 import lyingLegCurl from "@app/movement/movements/lying-leg-curl.json";
 import standingLegCurl from "@app/movement/movements/standing-leg-curl.json";
 import dip from "@app/movement/movements/dip.json";
+import legRaise from "@app/movement/movements/leg-raise.json";
+import reverseCrunch from "@app/movement/movements/reverse-crunch.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
@@ -343,6 +351,14 @@ const horizontalLegPressWithCamera = withCamera(legPress, horizontalLegPressCame
 const parallelBarDipWithCamera = withCamera(dip, parallelBarDipCamera);
 const bandAssistedParallelBarDipWithCamera = withCamera(dip, bandAssistedParallelBarDipCamera);
 const weightedParallelBarDipWithCamera = withCamera(dip, weightedParallelBarDipCamera);
+// The leg raises and the reverse crunch (54q-i), two movements: the legs come up to a body held still on the pads or the bars, and the hips curl
+// up off a bench. The two knee raises on the captain's chair count from in front or from the side, so no place line of their own is said.
+const captainsChairKneeRaiseWithCamera = withCamera(legRaise, captainsChairKneeRaiseCamera);
+const captainsChairObliqueKneeRaiseWithCamera = withCamera(legRaise, captainsChairObliqueKneeRaiseCamera);
+const captainsChairStraightLegRaiseWithCamera = withCamera(legRaise, captainsChairStraightLegRaiseCamera);
+const parallelBarKneeRaiseWithCamera = withCamera(legRaise, parallelBarKneeRaiseCamera);
+const parallelBarLegRaiseWithCamera = withCamera(legRaise, parallelBarLegRaiseCamera);
+const declineBenchReverseCrunchWithCamera = withCamera(reverseCrunch, declineBenchReverseCrunchCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
@@ -443,6 +459,12 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "parallel-bar-dip", name: "Parallel-Bar Dip", ...parallelBarDipWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 8, needs: "upper", spot: "fixed", side: "side on" },
   { key: "band-assisted-parallel-bar-dip", name: "Band-Assisted Parallel-Bar Dip", ...bandAssistedParallelBarDipWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 8, needs: "upper", spot: "fixed", side: "side on" },
   { key: "weighted-parallel-bar-dip", name: "Weighted Parallel-Bar Dip", ...weightedParallelBarDipWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 6, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "captains-chair-knee-raise", name: "Captain's Chair Knee Raise", ...captainsChairKneeRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
+  { key: "captains-chair-oblique-knee-raise", name: "Captain's Chair Oblique Knee Raise", ...captainsChairObliqueKneeRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
+  { key: "captains-chair-straight-leg-raise", name: "Captain's Chair Straight-Leg Raise", ...captainsChairStraightLegRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 8, needs: "whole", spot: "fixed", side: "side on" },
+  { key: "parallel-bar-knee-raise", name: "Parallel-Bar Knee Raise", ...parallelBarKneeRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
+  { key: "parallel-bar-leg-raise", name: "Parallel-Bar Leg Raise", ...parallelBarLegRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 8, needs: "whole", spot: "fixed", side: "side on" },
+  { key: "decline-bench-reverse-crunch", name: "Decline-Bench Reverse Crunch", ...declineBenchReverseCrunchWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
   { key: "l-sit", name: "L-Sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed", side: "side on" },
 ];
 
