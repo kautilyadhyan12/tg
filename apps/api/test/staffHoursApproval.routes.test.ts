@@ -738,6 +738,24 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     expect(entryIn(await mine(gym, priya), a)).toMatchObject({ minutes: 60, changes: [] });
   }, T);
 
+  it("many corrections of one person's hours at the same instant: one is saved, the rest are told why", async () => {
+    at("2026-12-22T06:30:00Z");
+    for (let round = 0; round < 6; round += 1) {
+      await sql`DELETE FROM gym_staff_hours WHERE gym_id = ${gym.id}`;
+      const from = ["09:00", "09:10", "09:20", "09:30", "09:40"];
+      const sent = await Promise.all([
+        ...from.map((time, i) => add(gym, i % 2 === 0 ? arjun : gym.owner, priya, { day: "2026-12-22", time }, { day: "2026-12-22", time: "11:00" })),
+        inject("POST", `${base(gym)}/clock-in`, priya.cookies, { key: randomUUID() }),
+      ]);
+      const codes = sent.slice(0, 5).map((r) => r.statusCode).sort();
+      expect(codes, sent.map((r) => r.body).join("\n")).toEqual([200, 409, 409, 409, 409]);
+      // Priya's own clock-in at noon runs into none of them.
+      expect(sent[5]?.statusCode).toBe(200);
+      const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_staff_hours WHERE gym_id = ${gym.id}`;
+      expect(row?.n).toBe(2);
+    }
+  }, T);
+
   it("hours moved to another day or over a clock change land where they belong", async () => {
     const id = await worked(gym, priya, "2026-12-22", "09:00", "17:00");
     const moved = await change(gym, gym.owner, priya, id, { day: "2026-12-29", time: "09:00" }, { day: "2026-12-29", time: "10:00" });

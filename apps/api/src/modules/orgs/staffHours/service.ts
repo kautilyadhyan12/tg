@@ -76,8 +76,8 @@ export async function requireManager(deps: StaffHoursDeps, userId: string, gymId
   await requireWritablePrivilege(deps, gymId, userId, "staff.manage");
 }
 
-/** Does it once more when Postgres stopped it to end a deadlock: one person's hours written twice at one moment can each wait
- *  for the other (0311's no-overlap rule). Every write here is safe to do again. */
+/** Does it once more when Postgres stopped it to end a deadlock: an approval and a correction can each wait for a shift the
+ *  other holds. Every write here is safe to do again. */
 async function againIfStopped<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
@@ -86,6 +86,17 @@ async function againIfStopped<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   }
 }
+
+/** One write to one person's hours, whole or not at all, and never beside another to theirs. */
+const writeTheirs = <T>(deps: StaffHoursDeps, gymId: string, userId: string, work: (tx: TransactionSql) => Promise<T>): Promise<T> =>
+  againIfStopped(async () => {
+    // Boxed: postgres.js types a transaction's own answer as what an array of queries would give.
+    const { done } = await deps.sql.begin(async (tx) => {
+      await repo.holdPerson(tx, gymId, userId);
+      return { done: await work(tx) };
+    });
+    return done;
+  });
 
 /** Whether only an owner approves this person's hours, and this checker is not one: their own, an owner's, or anybody's who
  *  looks after the hours too. */
@@ -126,7 +137,7 @@ export async function getClock(deps: StaffHoursDeps, userId: string, gymId: stri
 /** Clock in: a second press, or one while an entry is open, answers the clock as it stands and starts nothing. */
 export async function clockIn(deps: StaffHoursDeps, userId: string, gymId: string, key: string): Promise<{ clock: StaffClock; changed: boolean }> {
   const now = deps.now();
-  const changed = await againIfStopped(() => repo.clockIn(deps.sql, { gymId, userId, key, now }));
+  const changed = await writeTheirs(deps, gymId, userId, (tx) => repo.clockIn(tx, { gymId, userId, key, now }));
   const clock = await getClock(deps, userId, gymId);
   if (!changed && !clock.recordsHours && clock.open === null) throw refuse(409, "not_recording");
   return { clock, changed };
@@ -150,7 +161,7 @@ export async function clockOut(deps: StaffHoursDeps, userId: string, gymId: stri
       if (at.getTime() > now.getTime()) throw refuse(409, "finish_in_future");
       if (at.getTime() - entry.clockedInAt.getTime() > LONGEST_SHIFT_HOURS * 60 * 60_000) throw refuse(409, "finish_too_late");
     }
-    changed = await againIfStopped(() => repo.clockOut(deps.sql, { gymId, userId, entryId: req.entryId, at, addedLater: typed !== null }));
+    changed = await writeTheirs(deps, gymId, userId, (tx) => repo.clockOut(tx, { gymId, userId, entryId: req.entryId, at, addedLater: typed !== null }));
   }
   if (!changed) {
     // Closed before this press, or closed or removed by another at the same moment.
@@ -350,12 +361,10 @@ async function correct(
 ): Promise<Corrected> {
   const asked: { times: { clockedInAt: Date; clockedOutAt: Date } | null } = { times: null };
   try {
-    return await againIfStopped(() =>
-      deps.sql.begin((tx) =>
-        work(tx, (t) => {
-          asked.times = t;
-        }),
-      ),
+    return await writeTheirs(deps, gymId, personId, (tx) =>
+      work(tx, (t) => {
+        asked.times = t;
+      }),
     );
   } catch (err) {
     if (!repo.isOverlap(err) || asked.times === null) throw err;

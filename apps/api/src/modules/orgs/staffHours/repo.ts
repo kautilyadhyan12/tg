@@ -54,10 +54,16 @@ export async function clockOf(
   };
 }
 
+/** One write to a person's hours here at a time, until this transaction ends: two that run into each other then wait in turn,
+ *  instead of each for the other (0311's no-overlap rule). */
+export async function holdPerson(tx: TransactionSql, gymId: string, userId: string): Promise<void> {
+  await tx`SELECT pg_advisory_xact_lock(hashtext(${`staff-hours:${gymId}:${userId}`}))`;
+}
+
 /** Starts an entry, only for somebody whose Records hours is on. One already open, or the same press sent again,
  *  starts nothing: both are the table's own unique indexes. */
-export async function clockIn(sql: Sql, input: { gymId: string; userId: string; key: string; now: Date }): Promise<boolean> {
-  const rows = await sql`
+export async function clockIn(tx: TransactionSql, input: { gymId: string; userId: string; key: string; now: Date }): Promise<boolean> {
+  const rows = await tx`
     INSERT INTO gym_staff_hours (gym_id, user_id, work_day, clocked_in_at, clock_in_key)
     SELECT s.gym_id, s.user_id, (${input.now}::timestamptz AT TIME ZONE g.timezone)::date, ${input.now}, ${input.key}
     FROM gym_staff s JOIN gyms g ON g.id = s.gym_id
@@ -111,8 +117,8 @@ export async function momentOf(sql: SqlOrTx, gymId: string, typed: WallTime, aft
 }
 
 /** Closes their own entry once: one already closed keeps the finish it has. */
-export async function clockOut(sql: Sql, input: { gymId: string; userId: string; entryId: string; at: Date; addedLater: boolean }): Promise<boolean> {
-  const rows = await sql`
+export async function clockOut(tx: TransactionSql, input: { gymId: string; userId: string; entryId: string; at: Date; addedLater: boolean }): Promise<boolean> {
+  const rows = await tx`
     UPDATE gym_staff_hours SET clocked_out_at = ${input.at}, added_later = ${input.addedLater}
     WHERE id = ${input.entryId} AND gym_id = ${input.gymId} AND user_id = ${input.userId} AND clocked_out_at IS NULL
     RETURNING id`;

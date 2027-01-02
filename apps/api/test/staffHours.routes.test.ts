@@ -267,7 +267,8 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
       expect(errorOf(res)).toBe("entry_not_found");
     }
     // The write carries the business itself, whatever was read before it.
-    expect(await hoursRepo.clockOut(sql, { gymId: second.id, userId: both.userId, entryId: open, at: now, addedLater: false })).toBe(false);
+    const reached = await sql.begin((tx) => hoursRepo.clockOut(tx, { gymId: second.id, userId: both.userId, entryId: open, at: now, addedLater: false }));
+    expect(reached).toBe(false);
     expect(await rowsOf(first)).toEqual(before);
 
     // Switched on there too: an entry open at each, and each owner reads their own business's alone.
