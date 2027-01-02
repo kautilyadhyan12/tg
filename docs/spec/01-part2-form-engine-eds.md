@@ -4337,6 +4337,56 @@ people, 14 rows, and 9 seated sets of 6 people, 40 rows; a plate row filmed by s
 - **Limits, in plain sight:** the bent-over row from the side or up to 35 degrees off where Kd's were filmed. The seated row from the side, to about 45 degrees round in front and about 20 behind; the rope row,
   its elbows high, to about 20 in front. Handles more than about 14 degrees above or below his machines', or above the shoulders, are not tried, and a rower sat with the hips opened past 105 degrees at high handles counts nothing. With the bell in the far hand nothing counts and nothing is said, so the coach says before the first set to hold it in the hand nearer the phone.
   A row with the back nearer upright than 30 degrees never begins.
+**As built, the pulls from above (54o-ii, 2027-01-01; `rulings/2027-01-01-54o-ii.md`).** Kd's Multi-Gym Lat Pulldown, reverse grip Lat Pulldown, atraught arm
+Lat Pulldown and cable face pull folders, four exercises on three movements of their own (`movements/lat-pulldown.json`, `straight-arm-pulldown.json`,
+`face-pull.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 34, Kd's recordings): the Lat Pulldown
+(`exercises/lat_pulldown.json`, 14), the Reverse-Grip Lat Pulldown (`reverse_grip_lat_pulldown.json`, 15), the Straight-Arm Lat Pulldown
+(`straight_arm_lat_pulldown.json`, 13) and the Cable Face Pull (`cable_face_pull.json`, 12). A camera job: no page, picture or clip; the four wait for theirs,
+and their camera is KWAZO Pro's. **The videos:** 12, all new, each counted by eye from pictures at 3 to 5 a second: 14 lat pulldowns of 4 people, 9
+straight-arm pulldowns of 3, 4 face pulls of 2, and 2 more filmed from straight behind. Kd took four others out of his folders that day; nothing is kept of them.
+- **Three movements, measured first.** All start with the arms held up or out, and none moves like a row. In a lat pulldown the upper arm comes down from 113 to 171
+  degrees from hanging to 15 to 54, the hand staying above the elbow. In a straight-arm pulldown it comes down as far with the elbow kept open (150 or more on the
+  picture), the trunk leaning 19 to 54 degrees forward. In a face pull the upper arm stays level and the elbow closes, 156 or more to about 70. Either grip of the
+  lat pulldown is one movement: the camera does not see which way the palms face.
+- **Each arm by itself** (`drive.sides` "each", the curl's), one bar or rope in both hands (`drive.hiddenArm`, the seated row's).
+- **The lat pulldown** counts from 74 degrees of the upper arm coming down ("Pull the bar down to your upper chest to count."). **Sat down is what tells it from an
+  overhead press lowered from the top:** the thighs must be seen at least 45 degrees from hanging, so this one exercise of the arms needs the legs in the picture
+  (`needs` "whole"); asked only where seen, five of Kd's presses filmed with the legs out of the picture counted 1 to 3. The trunk at most 22 degrees from upright as it
+  begins, half way to an incline bench's 27 (its flies and presses lower the arms the same way); the knees open 57 or more, half way to a Sots presser's deep squat.
+  Another movement, silent: the elbow left open (122), the hand below the elbow (67), the trunk moving 40.
+- **The straight-arm pulldown** counts from 75 degrees ("Bring the bar down to your thighs to count."). It begins leaning forward 15 degrees or more, the research file's
+  least: a front raise lowered from the top brings the arms down the same way, and Kd's raisers stand within 5 of upright. Another movement, silent: the elbow bent at the
+  thighs (121), the forearm not down (67), the knees moving 25, the trunk 30.
+- **The face pull** counts from 65 degrees of the elbow closing ("Pull the rope to your face to count."). Another movement, silent: the upper arm under 58 from hanging at the
+  face, half way between the rope row's 52 and his 64 (a row); the forearm under 107 (the hands at the chest, as a machine press's); the trunk moving 25. One man is filmed
+  from the side, so its lines are written from stated reasons, never fitted.
+- **What every movement gets, in the engine:** a movement read arm by arm may begin a rep in 3D where its file says so (`drive.begins`, until now never handed to each arm): from the
+  side the picture stops giving an elbow as soon as it closes, and his first face pull was never begun. And a rep seen going out in 3D alone begins when it was first seen, not
+  a break later, when it is believed: with pictures dropped unevenly he was out of the start position too long by then, and one of his two was lost in 17 draws of 60, none since.
+- **Three corrections, each tried on every proper rep and drawn, no video showing the mistake.** *Bending the elbows* in the straight-arm pulldown: the forearm's lean past the upper
+  arm's by more than 60 degrees anywhere in the pull, side on: counted, and "Keep your arms almost straight." after the second. `form-check` sets 52, and 36 with the clip's own woman
+  left out, which marked one of her good reps under one replay: a line that near is not sure of somebody new. *Leaning back* in the lat pulldowns, past the movement's own 40
+  ("Keep your back still as you pull."), and *the elbows dropping* in the face pull, past its own 58 ("Keep your elbows high."): refused and told once the set has counted one, as
+  the curls' elbows are; one person is filmed side on for each, so no nearer line is set. The lat pulldown has words of its own because the rows' second wording, "Stay bent over",
+  is false of somebody sat down.
+- **Where the phone goes.** The lat pulldown counts from in front and to one side, from behind and from the side, so no place is named. The straight-arm pulldown and the face pull:
+  "side on to you". **The face pull's clip is drawn from behind**, and there the camera guesses the elbow (76 to 139 degrees while he holds the rope still at his face): both his pulls
+  count as filmed, at 15 pictures a second and shaken, but one or none with the phone 4 degrees further round one way or 8 the other, at 8 pictures a second, with pictures dropped unevenly or slowed, and a word may be told. So the
+  side is said with its picture on the screen too (`Place.overPicture`). From straight behind his back hides both arms: 0 of 2, told only to hold still (written open).
+- **Measured:** every judged set counts by eye under its own file, as filmed, with its person left out, under every replay that must hold but the three written on the face pull from behind, and from a
+  phone on the floor, nothing marked or said. Every other movement's video counts 0 under the three, as filmed and under every held replay (12,642 rows, and 495 on the leg machines'), and two words are
+  told (the face pull, at a clean and jerk's rack, one replay each, written on them); no other movement counts or says anything on the 12 (6,300 rows, and 720 under the leg machines).
+- **Shaken, turned, at other speeds and other machines:** on the laptop's reading and the phone's, twenty shakes of 1 cm, the phone 2 to 35 degrees further round either way, and both arms held
+  10 and 14 degrees higher and lower all through lose nothing and add nothing on any set but the face pull from behind, two angles aside: at 22 to 24 degrees one reverse-grip pulldown, counted, is
+  then told "Pull the bar down to your upper chest to count." as the arms settle at the top, and at 24 the other way one straight-arm pull is not seen whole; from seven tenths of its time to four times it, turned 12 degrees and not, and with an arm or
+  both hidden for 0.2 to 1 s about the bottom, no pull is ever two.
+- **The phone's own reading,** on Kd's Android, of all 12 (432 s, 2027-01-02): the laptop's count and words on every one, under each of the four files.
+- **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers.
+- **What the camera does not check** (each with why in its file): the bar behind the neck, the grip's width and the palms, the shoulder blades, which muscle pulls, the back's shape, the pad, the wrists,
+  the head, how fast the bar goes back, the breath and the weight.
+- **Limits, in plain sight:** the face pull rests on one man filmed from the side, two reps. A dumbbell or machine press done sitting down, lowered from overhead, moves as a pulldown does and would count as
+  one; no video shows one. A straight-arm pulldown done standing upright (under 15 degrees) never begins, and nothing is said but "No reps counted yet.". A pull that takes over 15 s
+  is another movement.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
@@ -5255,7 +5305,7 @@ measurement, never read from this table.
 | 54n-ii | The dumbbell chest fly, new | Incline Dumbbell Chest Fly (1, and 3 Kd found for 54n-ii) · Decline Dumbbell Chest Fly (3) | 2 | 4 |
 | 54n-iii | The chest fly and the press at a machine, new (measured apart from the dumbbell flies 2026-12-22) | Multi-Gym Chest Fly (5) · Multi-Gym Chest Press (4) | 2 | 9 |
 | 54o-i | The row, new: bent over and seated, two movements (measured 2026-12-28) | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable, with seated row variation look at vid (4) · seated plate loaded low row (4) | 4 | 15 |
-| 54o-ii | The pull from above, new | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (4) · atraught arm Lat Pulldown (4) · cable face pull (5) | 4 | 16 |
+| 54o-ii | The pull from above, new: three movements (measured 2027-01-01) | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (3) · atraught arm Lat Pulldown (3) · cable face pull (3) (Kd took four out on 2027-01-01) | 4 | 12 |
 | 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
 | 54q-i | The leg raise, new: the body held up or lying, the legs rise | Captain's Chair Knee Raise (2) · Captain's Chair Oblique Knee Raise (1) · Captain's Chair Straight-Leg Raise (3) · Parallel-Bar Knee Raise (4) · Parallel-Bar Leg Raise (3) · Decline-Bench Reverse Crunch (5) | 6 | 18 |
 | 54q-ii | The dip, new; the support hold (timed only, 52c-ii) and the tuck L-sit | Parallel-Bar Dip (2) · Band-Assisted Parallel-Bar Dip (2) · Weighted Parallel-Bar Dip (1) · Parallel-Bar Support Hold (1) · Parallel-Bar Tuck L-Sit (2) | 5 | 8 |

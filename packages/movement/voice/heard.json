@@ -3552,10 +3552,10 @@
     {
       "file": "how_reverse_grip_lat_pulldown_1.m4a",
       "words": "Palms facing you, hands shoulder-width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly.",
-      "heard": "Palms facing you, hands shoulder width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly.",
+      "heard": "Palm's facing you, hands shoulder-width apart. Pull the bar to your upper chest, elbows close, then let it rise slowly.",
       "by": "ggml-base.en",
-      "sha256": "f4861e67cad4c90867f50a022290cbb9c92fdff69c1917fcc248fd40e1e39e80",
-      "seconds": 8.21,
+      "sha256": "70c67e2330ed4d6ac73b0a56fc19f1a2bc1a536839162d45a0e5bf7f61b45989",
+      "seconds": 7.64,
       "lufs": -16.1
     },
     {
@@ -3665,6 +3665,24 @@
       "sha256": "87eb5738b8e0aee58782daeaae3f76fb8fc2d4152b5be2bafa27db12c1b932dc",
       "seconds": 2.15,
       "lufs": -16
+    },
+    {
+      "file": "back_still_1.m4a",
+      "words": "Keep your back still as you pull.",
+      "heard": "Keep your back still as you pull.",
+      "by": "ggml-base.en",
+      "sha256": "ad26bf0d645b3eff66463906f648391c4298e11bf123792a0d6b29a449c34fc9",
+      "seconds": 2.23,
+      "lufs": -16.1
+    },
+    {
+      "file": "back_still_2.m4a",
+      "words": "Don't lean back to pull the bar down.",
+      "heard": "Don't lean back to pull the bar down.",
+      "by": "ggml-base.en",
+      "sha256": "199e0a643b2cea2fc88be8593994fa5e872b4c2591cc533a389d277427fa4c4e",
+      "seconds": 2.39,
+      "lufs": -16.1
     }
   ]
 }

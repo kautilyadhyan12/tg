@@ -4976,7 +4976,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "face-pull": {
         replayOpen: {
-          replays: ["8 a second", "twice as slow"],
+          replays: ["8 a second", "uneven", "twice as slow"],
           why:
             "54o-ii: from behind, his upper arm points at the phone as he pulls and the elbow is guessed, 76 to 139 degrees while he holds the rope still at his face: " +
             "both count as filmed, and one or none under these replays or with the phone further round, never one too many. The face pull's phone stands at the " +

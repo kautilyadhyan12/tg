@@ -211,6 +211,7 @@ describe("the lines file and the movement files agree", () => {
       "Jump over the bar with both feet to count.",
       "Jump your feet out wide into a squat, then jump them back together.",
       "Keep your arms almost straight.",
+      "Keep your back still as you pull.",
       "Keep your chest up.",
       "Keep your elbows at your sides.",
       "Keep your elbows high.",

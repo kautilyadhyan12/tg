@@ -1,6 +1,5 @@
-// The pulls' proof (ROADMAP 54o-ii; spec Part 2 §12.5), a few minutes on the laptop, so it runs with the other proof files
-// (vitest.config.ts `PROOF_FILES`).
-//   - Every other movement's video, as filmed: counted 0 under the three, nothing said, with each person left out of the numbers too.
+// The pulls' proof (ROADMAP 54o-ii; spec Part 2 §12.5), minutes long, so it runs with the other proof files (vitest.config.ts
+// `PROOF_FILES`). Every other movement's video under the three is in pullsOthersProof.test.ts.
 //   - Every judged set under every replay that must hold: each pull counted by eye (a passer-by hides at most one), nothing said, none
 //     counted as another pull, a row, a press or a curl; and from a phone on the floor.
 //   - The laptop's and the phone's readings with every point shaken 1 cm, twenty draws of each, and with the phone further round: no pull
@@ -11,12 +10,12 @@
 //   - Every pull video, as the phone's own pose model read it (test/phone-points): counted and said as the laptop's reading is.
 import { describe, expect, it } from "vitest";
 import type { Movement } from "@app/shared/movement";
-import { LEAD_IN, proofTable, proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
+import { LEAD_IN, proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { REPLAYS, shaken, tempo } from "../scripts/replays.js";
 import { saidOf } from "../scripts/coachCheck.js";
 import { armsRaised, drawnTo, elbowsBentPulling, elbowsDropped, leanBackPulling, perRep } from "../scripts/mistakes.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
-import { MOVEMENT_VIDEOS, forMovement, isOther, labelOf } from "../scripts/movementVideos.js";
+import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
 import { phoneFrames, slowed, turnedBy } from "./helpers/shakenAndTurned.js";
 
 const LAT = readMovement("lat-pulldown");
@@ -37,22 +36,6 @@ const EVERY: (readonly [string, Movement, ProofVideo])[] = PULLS.flatMap((m) => 
  *  the phone to the side. It is held here only never to count one too many. */
 const BEHIND = "face_pull_4 0-7 s";
 const SETS = EVERY.filter(([label]) => label !== BEHIND);
-
-describe.each(PULLS.map((m) => [m.name, m] as const))("%s: every other movement's video", (_name, movement) => {
-  const table = proofTable(movement);
-
-  it("counts 0 and is told nothing, with each person left out of the numbers too", () => {
-    const others = table.rows.filter((r) => isOther(r.entry, movement.name));
-    expect(others.length).toBeGreaterThan(330);
-    expect(others.filter((r) => r.count !== 0 || (r.leftOut ?? 0) !== 0 || told(r.reps).length > 0).map((r) => [r.label, r.count])).toEqual([]);
-    expect(table.worstOther).toBe(0);
-  });
-
-  it("its own count by eye with their person left out", () => {
-    const mine = table.rows.filter((r) => r.entry.movement === movement.name && r.entry.reps !== null && r.entry.open === undefined);
-    expect(mine.filter((r) => r.count !== r.entry.reps || (r.leftOut !== null && r.leftOut !== r.entry.reps)).map((r) => [r.label, r.count, r.leftOut])).toEqual([]);
-  });
-});
 
 describe("under every replay that must hold", () => {
   it.each(EVERY)("%s: every pull counted as its own movement, none as another pull, a row, a press or a curl, nothing said", (_label, own, v) => {
@@ -86,12 +69,17 @@ describe("one pull never counts as two, and none is lost unseen: shaken, and the
     expect([...new Set(counts)]).toEqual([`laptop ${String(v.entry.reps)}`, `phone ${String(v.entry.reps)}`]);
   });
 
-  /** Every angle at which a set counts fewer than by eye, or says a word, and how many it counts there. */
-  const FEWER: Readonly<Record<string, readonly string[]>> = {};
+  /** Every angle at which a set counts fewer than by eye, or says a word, and how many it counts there: the two places a turn a degree at a
+   *  time, 17 to 36 either way, found on these ten sets (2027-01-02). The pulldown's is a word as his arms settle at the top, at 22 to 24
+   *  degrees, its pull counted; the straight-arm woman's first pull is not seen whole, at 24 alone. */
+  const FEWER: Readonly<Record<string, readonly string[]>> = {
+    "reverse_pulldown_2 0-4.45 s": ["laptop 23: 1, told", "phone 23: 1, told"],
+    straight_arm_pulldown_4: ["phone -24: 2, told"],
+  };
 
   it.each(SETS)("%s, the phone 2 to 35 degrees further round, either way: its own count, never more, but where written", (label, own, v) => {
     const got = readings(v).flatMap(([who, frames]) =>
-      [-35, -25, -16, -12, -8, -6, -4, -2, 2, 4, 6, 8, 12, 16, 25, 35].map((degrees) => {
+      [-35, -24, -16, -12, -8, -6, -4, -2, 2, 4, 6, 8, 12, 16, 23, 35].map((degrees) => {
         const run = runMovement(own, { ...v.video, frames: turnedBy(frames, degrees) });
         return { at: `${who} ${String(degrees)}: ${String(run.count)}${told(run.reps).length > 0 ? ", told" : ""}`, count: run.count, said: told(run.reps) };
       }),

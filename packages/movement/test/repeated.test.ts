@@ -129,6 +129,9 @@ describe("another movement three times in a row, whichever exercise is chosen", 
   /** Never seen, whichever other movement is chosen, so the coach stays silent: by name since 54o-i and 54u came together, as six in 112
    *  sets lost in a rate hid what the others did (all 3,474 pairs measured 2026-12-29: 344 missed, 186 of them these six's). */
   const NEVER = ["burpee_bar_facing_1 2.95-15.2 s", "burpee_bar_facing_2 1.9-10.15 s", "floor_press_kettlebell_1", "fly_machine_5", "row_plate_3", "row_plate_4 0-16.2 s"];
+  /** Seen under 30 of the 39 other movements (measured 2027-01-02, a caption over his shins), its three here among the nine it is not:
+   *  two jobs' videos together moved which three each set is tried under (54o-ii taking in 54r). */
+  const NOT_UNDER_ITS_THREE = "thruster_barbell_4 0.3-7.2 s";
 
   it("each kept set of three reps or more, under three other movements, every movement chosen in turn: seen in 90 of 100, but the six written, never seen", () => {
     let n = 0;
@@ -148,7 +151,7 @@ describe("another movement three times in a row, whichever exercise is chosen", 
       missed.push(...unseen);
     });
     expect(chosen.size).toBeGreaterThanOrEqual(NAMES.length - 1);
-    expect(never.sort()).toEqual(NEVER);
+    expect(never.sort()).toEqual([...NEVER, NOT_UNDER_ITS_THREE].sort());
     expect(missed.length / n, missed.join("\n")).toBeLessThanOrEqual(0.1);
   }, 180_000);
 });

@@ -40,6 +40,7 @@ export const PROOF_FILES = [
   "test/rowsProof.test.ts",
   "test/legMachinesProof.test.ts",
   "test/pullsProof.test.ts",
+  "test/pullsOthersProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -74,7 +75,7 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "replays-rest": ["test/replaysOnRest.test.ts", "test/movementKinds.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
   // The pulls from above are here for the time (54o-ii): this part took 9.8 minutes without them, the presses' 16.4 and the arms' 13.8.
-  "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts", "test/pullsProof.test.ts"],
+  "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts", "test/pullsProof.test.ts", "test/pullsOthersProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],
   // Off the legs' part since 54t-ii, which took 18.9 minutes with the cleans' (every judged set from the floor since its round one).
   "references-hinges": ["test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts", "test/cleansProof.test.ts"],
