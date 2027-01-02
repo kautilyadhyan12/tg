@@ -4390,7 +4390,7 @@ straight-arm pulldowns of 3, 4 face pulls of 2, and 2 more filmed from straight 
   the least the research file asks for, was lost in silence; drawn so, all three women now count 3 of 3.
 - **The re-check (1 High):** the face pull's first mend read how high the hands stand over the shoulders, in legs; the one man filmed from the side shows none, and drawn with his legs in view he lost 17 and 22 of 25
   good sets on the two readings. Taken out for the elbows' 62, which keeps all 100, legs in view and not. Left written: one press counted once as a face pull at 8 degrees further round on the laptop's reading, and one told
-  to pull the bar lower at 26 and 28, never counted.
+  to pull the bar lower from about 25 to 28, never counted.
 - **What the camera does not check** (each with why in its file): the bar behind the neck, the grip's width and the palms, the shoulder blades, which muscle pulls, the back's shape, the pad, the wrists,
   the head, how fast the bar goes back, the breath and the weight.
 - **Limits, in plain sight:** the face pull rests on one man filmed from the side, two reps. **A barbell or machine press done sitting down, with Lat Pulldown chosen, would count:** lowered
