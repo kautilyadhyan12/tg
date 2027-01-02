@@ -148,10 +148,43 @@ describe("everybody's hours", () => {
     openPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Approve hours' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
-    await screen.findByRole('alert');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Couldn't reach the server/);
+    // It was approved all the same, and the page read that meanwhile: the box still holds the press that was made.
+    svc.all.mockResolvedValue({ ...PAGE, toApprove: null, people: [person('u-priya', 'Priya Sharma', PRIYA_ROW.minutes)] });
+    await act(async () => void window.dispatchEvent(new Event('focus')));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
     await screen.findByText(/^Approved 2 people's hours/);
-    expect(new Set(svc.approve.mock.calls.map(([, ask]) => ask.key)).size).toBe(1);
+    expect(new Set(svc.approve.mock.calls.map(([, ask]) => `${ask.key} ${ask.mark}`)).size).toBe(1);
+  });
+
+  it('hours approved, changed and changed back are approved by a new press, never by the one already answered', async () => {
+    svc.all.mockResolvedValue(PAGE);
+    svc.approve.mockResolvedValue({ people: 2, entries: 3, minutes: 1665 });
+    openPage();
+    const press = async (times) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Approve hours' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+      await waitFor(() => expect(svc.approve.mock.calls.length).toBe(times));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await press(1);
+    await press(2);
+    const [first, second] = svc.approve.mock.calls.map(([, ask]) => ask);
+    expect([first.mark === second.mark, first.key === second.key]).toEqual([true, false]);
+  });
+
+  it("one person's approval whose answer was lost: the same press again, and never a refusal beside hours that are approved", async () => {
+    const panel = await openPerson(PRIYA);
+    svc.approve.mockRejectedValue(new Error('network'));
+    fireEvent.click(panel.getByRole('button', { name: 'Approve' }));
+    expect((await panel.findByRole('alert')).textContent).toMatch(/^Couldn't reach the server/);
+    fireEvent.click(panel.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(svc.approve.mock.calls.length).toBe(2));
+    expect(svc.approve.mock.calls[0][1].key).toBe(svc.approve.mock.calls[1][1].key);
+    svc.person.mockResolvedValue({ ...PRIYA, toApprove: null, days: PRIYA.days.map((d) => ({ ...d, entries: d.entries.map((e) => ({ ...e, approved: true })) })) });
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(panel.queryByRole('button', { name: 'Approve' })).toBeNull());
+    expect(panel.queryByRole('alert')).toBeNull();
   });
 
   it("a manager's own hours are left out by name, and their own page offers no Approve", async () => {
@@ -210,9 +243,9 @@ describe("one person's hours", () => {
     const panel = await openPerson(PRIYA);
     const shifts = panel.getAllByTestId('hours-entry').map((e) => e.textContent);
     expect(shifts).toEqual([
-      '9:02 AM to 6:10 PMApprovedChange',
-      '9:00 AM to 8:15 PMLong shiftNot approved yetChange',
-      '9:00 AM to 5:30 PMNot approved yetChangeChanged by Arjun Das: “Forgot to clock out” Was 9:00 AM with no clock-out.',
+      '9:02 AM to 6:10 PMChangeApproved',
+      '9:00 AM to 8:15 PMChangeLong shiftNot approved yet',
+      '9:00 AM to 5:30 PMChangeNot approved yetChanged by Arjun Das: “Forgot to clock out”Before: 9:00 AM with no clock-out',
     ]);
   });
 
@@ -232,10 +265,11 @@ describe("one person's hours", () => {
     svc.changeHours.mockResolvedValue({ workDay: '2026-12-22' });
     fireEvent.click(shiftOf(panel, 1).getByRole('button', { name: 'Change: Tue 22 Dec, 9:00 AM to 8:15 PM' }));
     const form = within(panel.getByRole('form', { name: 'Change this shift' }));
-    const save = form.getByRole('button', { name: 'Save' });
+    const save = panel.getByRole('button', { name: 'Save' });
     expect([form.getByLabelText('Started').textContent, form.getByLabelText('Finished').textContent]).toEqual(['9:00 AM', '8:15 PM']);
     expect(save.disabled).toBe(true);
-    // One form at a time.
+    // One form at a time, and its buttons are the panel's: no Close beside them but the X.
+    expect(panel.getAllByRole('button', { name: 'Close' }).length).toBe(1);
     for (const b of panel.getAllByRole('button', { name: /^Change:/ })) expect(b.disabled).toBe(true);
     expect(linesOf('Reason', form)).toEqual(['Forgot to clock in', 'Forgot to clock out', 'Wrong time', 'Other reason']);
     pickLine('Reason', 'Forgot to clock out', form);
@@ -257,6 +291,16 @@ describe("one person's hours", () => {
     expect(svc.all.mock.calls.length).toBe(2);
   });
 
+  it('changing an approved shift says it will need approving again; one that waits says nothing of it', async () => {
+    const panel = await openPerson(PRIYA);
+    for (const [n, says] of [[0, true], [1, false]]) {
+      fireEvent.click(shiftOf(panel, n).getByRole('button', { name: /^Change/ }));
+      const form = within(panel.getByRole('form'));
+      expect(form.queryByText(/needs approving again/) !== null, String(n)).toBe(says);
+      fireEvent.click(panel.getByRole('button', { name: 'Cancel' }));
+    }
+  });
+
   it('a shift with no clock-out is given its finish, the reason already picked', async () => {
     const panel = await openPerson(RAVI);
     svc.changeHours.mockResolvedValue({ workDay: '2026-12-25' });
@@ -265,7 +309,7 @@ describe("one person's hours", () => {
     expect(pickedLine('Reason', form)).toBe('Forgot to clock out');
     pickTime('Finished', { hour: '1', minute: '00', meridiem: 'AM' }, form);
     expect(form.getByText('This shift finishes the next day, Sat 26 Dec.')).toBeTruthy();
-    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(svc.changeHours.mock.calls[0]?.[3]).toMatchObject({ seen: { clockedOutAt: null }, start: { day: '2026-12-25', time: '09:00' }, finish: { day: '2026-12-26', time: '01:00' } }));
   });
 
@@ -278,10 +322,10 @@ describe("one person's hours", () => {
     fireEvent.change(form.getByLabelText('Tell them why'), { target: { value: '  Left early  ' } });
     pickTime('Finished', { hour: '6' }, form);
     const press = async (times) => {
-      fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      fireEvent.click(panel.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(svc.changeHours.mock.calls.length).toBe(times));
       expect(await form.findByText(/^These times overlap other hours of theirs/)).toBeTruthy();
-      await waitFor(() => expect(form.getByRole('button', { name: 'Save' }).disabled).toBe(false));
+      await waitFor(() => expect(panel.getByRole('button', { name: 'Save' }).disabled).toBe(false));
     };
     await press(1);
     await press(2);
@@ -299,28 +343,33 @@ describe("one person's hours", () => {
     svc.addHours.mockResolvedValue({ workDay: '2026-12-28' });
     fireEvent.click(panel.getByRole('button', { name: 'Add hours' }));
     const form = within(panel.getByRole('form', { name: 'Add hours' }));
-    expect(form.queryByRole('button', { name: 'Remove shift' })).toBeNull();
+    expect(panel.queryByRole('button', { name: 'Remove shift' })).toBeNull();
+    // The week on the screen has gone by: its day is asked for, never filled in with today.
+    expect(form.getByLabelText('Day').textContent).toBe('Choose a day');
+    fireEvent.click(form.getByLabelText('Day'));
+    // And its calendar opens on that week's month.
+    fireEvent.click(screen.getByRole('button', { name: /28 Dec/ }));
     pickTime('Started', { hour: '6', minute: '00', meridiem: 'AM' }, form);
     pickTime('Finished', { hour: '9', minute: '00', meridiem: 'AM' }, form);
-    expect(form.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+    expect(panel.getByRole('button', { name: 'Save' }).disabled).toBe(true);
     pickLine('Reason', 'Forgot to clock in', form);
-    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }));
     await waitFor(() => onceWith(svc.addHours, 'g1', 'u-priya', { key: expect.stringMatching(UUID), start: { day: '2026-12-28', time: '06:00' }, finish: { day: '2026-12-28', time: '09:00' }, reason: 'Forgot to clock in' }));
-    expect(await panel.findByText('Hours added. It is on Mon 28 Dec, which is not in the days shown.')).toBeTruthy();
+    expect(await panel.findByText('Hours added. They are on Mon 28 Dec, which is not in the days shown.')).toBeTruthy();
   });
 
   it('removing a shift asks first, with a reason, and the day keeps what was there', async () => {
     const panel = await openPerson(PRIYA);
     svc.removeHours.mockResolvedValue({ workDay: '2026-12-22' });
     fireEvent.click(shiftOf(panel, 1).getByRole('button', { name: /^Change/ }));
-    fireEvent.click(within(panel.getByRole('form')).getByRole('button', { name: 'Remove shift' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Remove shift' }));
     expect(svc.removeHours).not.toHaveBeenCalled();
     const ask = within(panel.getByRole('form', { name: 'Remove this shift' }));
-    expect(ask.getByRole('button', { name: 'Remove shift' }).disabled).toBe(true);
+    expect(panel.getByRole('button', { name: 'Remove shift' }).disabled).toBe(true);
     pickLine('Reason', 'Clocked in by mistake', ask);
     const gone = { id: 'c1', clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T14:45:00.000Z', by: 'Kd Owner', at: '2026-12-28T04:00:00.000Z', reason: 'Clocked in by mistake' };
     svc.person.mockResolvedValue({ ...PRIYA, days: [PRIYA.days[0], day('2026-12-22', [], [gone]), PRIYA.days[2]] });
-    fireEvent.click(ask.getByRole('button', { name: 'Remove shift' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Remove shift' }));
     await waitFor(() => onceWith(svc.removeHours, 'g1', 'u-priya', 'e2', { key: expect.stringMatching(UUID), seen: { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T14:45:00.000Z' }, reason: 'Clocked in by mistake' }));
     expect(await panel.findByText('Shift removed.')).toBeTruthy();
     expect((await panel.findByTestId('hours-removed')).textContent).toBe('9:00 AM to 8:15 PMRemovedRemoved by Kd Owner: “Clocked in by mistake”');
@@ -345,7 +394,7 @@ describe("one person's hours", () => {
     svc.mine.mockResolvedValue({ ...PRIYA, toApprove: null });
     openPage(org({ staffRole: 'trainer', privileges: [...ROLE_PRIVILEGES.trainer], ownHours: 'clocks' }));
     const own = within(await screen.findByTestId('own-hours'));
-    expect(own.getAllByTestId('hours-entry')[2].textContent).toBe('9:00 AM to 5:30 PMNot approved yetChanged by Arjun Das: “Forgot to clock out” Was 9:00 AM with no clock-out.');
+    expect(own.getAllByTestId('hours-entry')[2].textContent).toBe('9:00 AM to 5:30 PMNot approved yetChanged by Arjun Das: “Forgot to clock out”Before: 9:00 AM with no clock-out');
     expect(own.queryAllByRole('button')).toEqual([]);
     expect(screen.queryByRole('button', { name: /Approve|Export|Add hours|Change/ })).toBeNull();
     expect(own.getByText('The owner, or a manager they choose, approves your hours. If a time is wrong, tell them.')).toBeTruthy();

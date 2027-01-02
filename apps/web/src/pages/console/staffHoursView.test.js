@@ -12,6 +12,7 @@ import {
   entryWords,
   finishDays,
   finishOf,
+  leftWords,
   namesShown,
   openStateNow,
   openWords,
@@ -166,6 +167,14 @@ describe('who an approval takes (32a-ii)', () => {
     ]);
   });
 
+  it('who is left, in one line: a name for everybody but the reader, three at most and how many more', () => {
+    const left = (n) => Array.from({ length: n }, (_, i) => ({ userId: String(i), name: `P${i}`, why: 'No clock-out on Fri 25 Dec' }));
+    expect(leftWords([])).toBeNull();
+    expect(leftWords([{ userId: 'a', name: 'Arjun Das', own: true, why: 'An owner approves your own hours' }, ...left(1)])).toBe('An owner approves your own hours. P0: No clock-out on Fri 25 Dec.');
+    expect(leftWords(left(3))).not.toContain('more');
+    expect(leftWords(left(5))).toMatch(/P2: No clock-out on Fri 25 Dec\. And 2 more in the list\.$/);
+  });
+
   it('a long list of names is cut to a few, one left over is never counted, and all of them on asking', () => {
     const names = (n) => Array.from({ length: n }, (_, i) => i);
     expect([0, 4, 5, 6, 100].map((n) => [namesShown(names(n), false).shown.length, namesShown(names(n), false).more])).toEqual([[0, 0], [4, 0], [5, 0], [4, 2], [4, 96]]);
@@ -197,8 +206,8 @@ describe('what a shift says of itself (32a-ii)', () => {
     expect(changeWords(null, '2026-12-22', KOLKATA)).toBeNull();
     expect(changeWords({ ...by, was: null }, '2026-12-22', KOLKATA)).toEqual({ what: 'Added by Arjun Das: “Wrong time”', was: null });
     const was = { clockedInAt: '2026-12-22T03:30:00.000Z', clockedOutAt: '2026-12-22T12:00:00.000Z' };
-    expect(changeWords({ ...by, was }, '2026-12-22', KOLKATA).was).toBe('Was 9:00 AM to 5:30 PM.');
-    expect(changeWords({ ...by, was }, '2026-12-23', KOLKATA).was).toBe('Was Tue 22 Dec, 9:00 AM to 5:30 PM.');
+    expect(changeWords({ ...by, was }, '2026-12-22', KOLKATA).was).toBe('Before: 9:00 AM to 5:30 PM');
+    expect(changeWords({ ...by, was }, '2026-12-23', KOLKATA).was).toBe('Before: Tue 22 Dec, 9:00 AM to 5:30 PM');
     expect(removedWords({ ...by, ...was, clockedOutAt: null }, '2026-12-22', KOLKATA)).toEqual({ times: '9:00 AM with no clock-out', what: 'Removed by Arjun Das: “Wrong time”' });
   });
 
@@ -206,6 +215,7 @@ describe('what a shift says of itself (32a-ii)', () => {
     const page = { from: '2026-12-21', to: '2026-12-27' };
     expect(correctedWords('changed', '2026-12-23', '2026-12-22', page)).toEqual({ day: '2026-12-23', text: 'Saved.' });
     expect(correctedWords('changed', '2026-12-28', '2026-12-22', page)).toEqual({ day: '2026-12-22', text: 'Saved. It is on Mon 28 Dec, which is not in the days shown.' });
+    expect(correctedWords('added', '2026-12-28', null, page).text).toBe('Hours added. They are on Mon 28 Dec, which is not in the days shown.');
     expect(correctedWords('removed', '2026-12-22', '2026-12-22', page)).toEqual({ day: '2026-12-22', text: 'Shift removed.' });
   });
 });
@@ -224,10 +234,14 @@ describe('the form of one shift (32a-ii)', () => {
     expect(wallOf('2026-12-22T20:30:00.000Z', 'Asia/Kolkata')).toEqual({ day: '2026-12-23', time: '02:00' });
     expect(wallOf('2026-12-22T05:00:00.000Z', 'America/New_York')).toEqual({ day: '2026-12-22', time: '00:00' });
     const night = { clockedInAt: '2026-12-22T16:30:00.000Z', clockedOutAt: '2026-12-22T20:30:00.000Z' };
-    const first = timesDraft(night, 'Asia/Kolkata', 'change');
+    const week = { from: '2026-12-21', to: '2026-12-27' };
+    const first = timesDraft(night, 'Asia/Kolkata', 'change', week);
     expect(first).toEqual({ day: '2026-12-22', from: '22:00', to: '02:00', reason: '', other: '' });
     // Opened and read back, it is the shift it was.
     expect(finishOf(first)).toEqual(wallOf(night.clockedOutAt, 'Asia/Kolkata'));
+    // A new shift's day: today while it is on the screen, and asked for on a week gone by.
+    const fresh = (iso) => timesDraft(null, 'Asia/Kolkata', 'add', week, new Date(iso)).day;
+    expect([fresh('2026-12-24T04:00:00Z'), fresh('2026-12-27T18:29:00Z'), fresh('2026-12-27T18:31:00Z')]).toEqual(['2026-12-24', '2026-12-27', '']);
   });
 
   it('is ready with both times, a change and a reason; spaces are no reason', () => {

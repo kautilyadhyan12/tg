@@ -35,7 +35,7 @@ const Overview = (await import('./Overview')).default;
 const { readSharedTick } = await import('../../context/sharedComputer');
 const { holdLeaving } = await import('../../components/console/leaveGuard');
 
-const GATES = ['members.confirm', 'attendance.read', 'schedule.manage', 'staff.manage', 'org.manage', 'leaderboard.manage', 'memberships.manage', 'posts.manage', 'reports.read'];
+const GATES = ['members.confirm', 'attendance.read', 'schedule.manage', 'hours.manage', 'org.manage', 'leaderboard.manage', 'memberships.manage', 'posts.manage', 'reports.read'];
 const BASE = '/console/iron-house';
 
 /** What the menu offered this person before R1, and Settings for whoever sets the timetable. */
@@ -66,8 +66,8 @@ function openableToday(privileges) {
     ...(has('leaderboard.manage') ? [`${BASE}/leaderboard`, `${BASE}/challenges`] : []),
     // Reports (21a-i): its own page, for whoever may read the gym's figures.
     ...(has('reports.read') ? [`${BASE}/reports`] : []),
-    // Hours and pay (32a-i): everybody's hours, for whoever manages the staff.
-    ...(has('staff.manage') ? [`${BASE}/hours`] : []),
+    // Hours and pay (32a-i): everybody's hours, for whoever holds "Manage staff hours" (32a-ii; `staff.manage` until then).
+    ...(has('hours.manage') ? [`${BASE}/hours`] : []),
     // Settings also holds Booking rules since 17c-ii-a, on `schedule.manage`.
     ...(has('org.manage') || has('schedule.manage') ? [`${BASE}/settings`] : []),
   ].sort();
@@ -152,6 +152,13 @@ describe('nobody loses a page they can open today', () => {
       expect([...tabs, ...more].sort()).toEqual(openableToday(privileges));
     },
   );
+
+  it('staff.manage alone brings no page of its own', async () => {
+    await openMore('manager', ['members.read', 'staff.manage']);
+    const { rail, tabs, more } = menus();
+    expect([...rail].sort()).toEqual(openableToday(['members.read']));
+    expect([...tabs, ...more].sort()).toEqual(openableToday(['members.read']));
+  });
 
   it.each([['owner'], ['manager'], ['trainer']])('a %s reaches Your account, with Delete account, from their name in the menu and from More (19b-ii)', async (role) => {
     await openMore(role, [...ROLE_PRIVILEGES[role]]);

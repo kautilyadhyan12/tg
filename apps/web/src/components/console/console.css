@@ -5324,17 +5324,31 @@ button.c-hours-row:hover { background: var(--raise); }
 .c-hours-entry + .c-hours-entry { margin-top: 6px; }
 .c-hours-entry-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .c-hours-gone { text-decoration: line-through; }
-.c-hours-was { white-space: normal; }
+.c-hours-change { margin-left: auto; }
+/* The day and its hours stand level with the times, beside the button. */
+@media (min-width: 480px) {
+  .c-hours-day:has(.c-hours-entry-top) { grid-template-columns: 92px minmax(0, 1fr) minmax(84px, auto); }
+  .c-hours-day:has(.c-hours-entry:first-child .c-hours-change) > :not(.c-hours-entries) { padding-top: 10px; }
+}
+.c-hours-day:has(.c-hours-form) .c-hours-entries { grid-column: 1 / -1; grid-row: 2; }
+.c-hours-day:has(.c-hours-form) > :last-child { grid-column: -2 / -1; }
 /* Approving and correcting (32a-ii). */
 .c-hours-card > .c-hours-strip { border-radius: 0; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .c-hours-tags { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.c-hours-entry .c-hours-tags { gap: 6px; }
 .c-hours-notin { margin: 0; color: var(--warn); }
 .c-hours-form { display: flex; flex-direction: column; gap: 14px; margin: 6px 0; }
-.c-hours-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.c-hours-remove { margin-left: auto; }
-.c-hours-export { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; align-self: flex-end; margin-left: auto; max-width: 420px; }
+.c-hours-times { display: flex; flex-wrap: wrap; gap: 12px; }
+.c-hours-times > * { flex: 1 1 140px; }
+.c-hours-times > :first-child { flex: 1.4 1 190px; }
+/* The box's own two buttons stay in sight however many names are over them. */
+.c-hours-foot { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom, 0px)); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 12px 20px calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--sheet); border-top: 1px solid var(--line); }
+.c-hours-foot > [role='alert'] { flex: 1 0 100%; }
+/* The button sits in the page's head; what it did is said on a line of its own under both. */
+.c-hours-export { display: contents; }
+.c-hours-exported { flex: 1 0 100%; text-align: right; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
-  .c-hours-export { margin-left: 0; align-self: flex-start; }
+  .c-hours-exported { text-align: left; }
 }
 .c-hours-sum { text-align: right; }
 @media (max-width: 479px) {

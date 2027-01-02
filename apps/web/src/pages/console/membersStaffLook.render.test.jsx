@@ -216,7 +216,7 @@ describe('the look', () => {
     drawStaff();
     const rita = await openPerson('u2', 'Rita Sen');
     const ticks = within(rita.getByTestId('privileges-u2'));
-    expect(ticks.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Members', 'Front desk', 'Classes and plans', 'Money', 'Community', 'Reports']);
+    expect(ticks.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Members', 'Front desk', 'Classes and plans', 'Money', 'Community', 'Reports', 'Staff']);
     expect(within(ticks.getByRole('group', { name: 'Front desk' })).getByLabelText(/^Check people in/)).toBeTruthy();
   });
 

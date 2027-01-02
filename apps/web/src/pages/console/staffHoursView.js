@@ -140,12 +140,19 @@ export function approveLists(page) {
   const inIt = page.people.filter((p) => p.waiting.entries > 0 && !p.ownerApproves);
   const notIn = [];
   for (const p of page.people) {
-    if (p.ownerApproves && p.waiting.entries > 0) notIn.push({ userId: p.userId, name: p.name, why: 'An owner approves your own hours' });
+    if (p.ownerApproves && p.waiting.entries > 0) notIn.push({ userId: p.userId, name: p.name, own: true, why: 'An owner approves your own hours' });
     if (p.open !== null && p.open.workDay >= page.from && p.open.workDay <= page.to) {
       notIn.push({ userId: p.userId, name: p.name, why: p.open.missed ? `No clock-out on ${dayWords(p.open.workDay)}` : `Still clocked in on ${dayWords(p.open.workDay)}` });
     }
   }
   return { inIt, notIn };
+}
+
+/** Who is left once nothing waits that this person may approve, in one line; null with nobody. */
+export function leftWords(notIn) {
+  if (notIn.length === 0) return null;
+  const said = notIn.slice(0, 3).map((p) => (p.own ? `${p.why}.` : `${p.name}: ${p.why}.`));
+  return `${said.join(' ')}${notIn.length > 3 ? ` And ${String(notIn.length - 3)} more in the list.` : ''}`;
 }
 
 const NAMES_FIRST = 4;
@@ -176,7 +183,7 @@ function timesOn(times, day, shape) {
 export function changeWords(change, day, shape) {
   if (change === null) return null;
   if (change.was === null) return { what: `Added by ${change.by}: “${change.reason}”`, was: null };
-  return { what: `Changed by ${change.by}: “${change.reason}”`, was: `Was ${timesOn(change.was, day, shape)}.` };
+  return { what: `Changed by ${change.by}: “${change.reason}”`, was: `Before: ${timesOn(change.was, day, shape)}` };
 }
 
 /** A shift somebody removed: its times, by whom and why. */
@@ -190,7 +197,7 @@ const SAID = { added: 'Hours added', changed: 'Saved', removed: 'Shift removed' 
 export function correctedWords(what, workDay, from, page) {
   const onScreen = workDay >= page.from && workDay <= page.to;
   if (onScreen) return { day: workDay, text: `${SAID[what]}.` };
-  return { day: from ?? workDay, text: `${SAID[what]}. It is on ${dayWords(workDay)}, which is not in the days shown.` };
+  return { day: from ?? workDay, text: `${SAID[what]}. ${what === 'added' ? 'They are' : 'It is'} on ${dayWords(workDay)}, which is not in the days shown.` };
 }
 
 // ── The form of one shift ───────────────────────────────────────────────────
@@ -210,9 +217,13 @@ export function wallOf(iso, timezone) {
   return { day: gymToday(timezone, new Date(iso)), time: visitTimeLabel(iso, timezone, '24h') };
 }
 
-/** What the form opens with: the shift as it is, or today with no times picked. */
-export function timesDraft(entry, timezone, kind) {
-  if (entry === null) return { day: gymToday(timezone), from: '', to: '', reason: '', other: '' };
+/** What the form opens with: the shift as it is, or no times picked. A new one's day is today only where today is one of
+ *  the days on the screen: on a week gone by it is asked for, never filled in wrong. */
+export function timesDraft(entry, timezone, kind, page, now = new Date()) {
+  if (entry === null) {
+    const today = gymToday(timezone, now);
+    return { day: today >= page.from && today <= page.to ? today : '', from: '', to: '', reason: '', other: '' };
+  }
   const start = wallOf(entry.clockedInAt, timezone);
   return { day: start.day, from: start.time, to: entry.clockedOutAt === null ? '' : wallOf(entry.clockedOutAt, timezone).time, reason: kind === 'finish' ? 'Forgot to clock out' : '', other: '' };
 }

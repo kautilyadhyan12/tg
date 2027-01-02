@@ -69,24 +69,27 @@ function Shift({ entry, day, person, shape, edit }) {
     <span className="c-hours-entry" data-testid="hours-entry">
       <span className="c-hours-entry-top">
         <span className="c-s14 c-t2 c-num">{said.times}</span>
-        {!said.counts ? <span className={`c-tag ${person.open?.missed ? 'c-tag-warn' : 'c-tag-good'}`}>{said.hours}</span> : null}
-        {entryTags(entry).map((tag) => (
-          <span key={tag.text} className={`c-tag c-tag-${tag.tone}`}>
-            {tag.text}
-          </span>
-        ))}
         {edit !== null && !editing ? (
           <button type="button" className="c-btn c-btn-s c-btn-sm c-hours-change" disabled={edit.off || edit.form !== null} onClick={() => edit.open(entry.id)} aria-label={`${said.counts ? 'Change' : 'Add finish time'}: ${dayWords(day.day)}, ${said.times}`}>
             {said.counts ? 'Change' : 'Add finish time'}
           </button>
         ) : null}
       </span>
+      <span className="c-hours-tags">
+        {!said.counts ? <span className={`c-tag ${person.open?.missed ? 'c-tag-warn' : 'c-tag-good'}`}>{said.hours}</span> : null}
+        {entryTags(entry).map((tag) => (
+          <span key={tag.text} className={`c-tag c-tag-${tag.tone}`}>
+            {tag.text}
+          </span>
+        ))}
+      </span>
       {change !== null ? (
-        <span className="c-s14 c-t2">
-          {change.what} {change.was !== null ? <span className="c-hours-was">{change.was}</span> : null}
-        </span>
+        <>
+          <span className="c-s14 c-t2">{change.what}</span>
+          {change.was !== null ? <span className="c-s14 c-t2">{change.was}</span> : null}
+        </>
       ) : null}
-      {editing ? <ShiftForm gymId={edit.gymId} person={person} entry={entry} shape={shape} onDirty={edit.onDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, day.day)} /> : null}
+      {editing ? <ShiftForm gymId={edit.gymId} person={person} entry={entry} shape={shape} foot={edit.foot} onDirty={edit.onDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, day.day)} /> : null}
     </span>
   );
 }
@@ -157,12 +160,15 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
   const [form, setForm] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [said, setSaid] = useState(null);
+  // The panel's foot, where the open form puts its buttons.
+  const [foot, setFoot] = useState(null);
   const open = form === 'add' || (data !== null && data.days.some((d) => d.entries.some((e) => e.id === form))) ? form : null;
   const edit = {
     gymId,
     form: open,
     off: readOnly,
     said,
+    foot,
     onDirty: setDirty,
     open: (id) => {
       setSaid(null);
@@ -183,7 +189,8 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
       sub={row === null ? null : rowRole(row, orgType)}
       onClose={onClose}
       saveLabel={null}
-      cancelLabel="Close"
+      cancelLabel={open === null ? 'Close' : null}
+      foot={<span ref={setFoot} className="contents" />}
       unsaved={dirty && open !== null}
       testId="hours-person-panel"
     >
@@ -195,7 +202,7 @@ function PersonPanel({ gymId, userId, row, orgType, query, queryKey, shape, turn
           {waiting !== null ? <WaitingTag waiting={waiting} /> : null}
           <ApprovePerson key={queryKey} gymId={gymId} person={data} readOnly={readOnly} onChanged={onChanged} />
           {open === 'add' ? (
-            <ShiftForm gymId={gymId} person={data} entry={null} shape={shape} onDirty={setDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, null)} />
+            <ShiftForm gymId={gymId} person={data} entry={null} shape={shape} foot={foot} onDirty={setDirty} onCancel={edit.close} onDone={(what, workDay) => edit.done(what, workDay, null)} />
           ) : (
             <AddHoursButton disabled={readOnly || open !== null} onOpen={() => edit.open('add')} />
           )}
@@ -446,9 +453,12 @@ function HoursPage({ org }) {
 
   return (
     <div className="c-page c-hours">
-      <header className="flex flex-col gap-1.5 min-w-0">
-        <h1 className="c-h1">Hours and pay</h1>
-        <p className="c-sub">{everybody ? 'The hours your staff worked, by day and by week' : 'The hours you worked, by day and by week'}</p>
+      <header className="c-page-headrow">
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <h1 className="c-h1">Hours and pay</h1>
+          <p className="c-sub">{everybody ? 'The hours your staff worked, by day and by week' : 'The hours you worked, by day and by week'}</p>
+        </div>
+        {everybody && answer.data !== null && answer.data.people.length > 0 ? <ExportHours key={`${answer.data.from}|${answer.data.to}`} gymId={org.id} from={answer.data.from} to={answer.data.to} /> : null}
       </header>
 
       {!allowed ? (
@@ -472,7 +482,6 @@ function HoursPage({ org }) {
               </>
             ) : null}
             {canManageStaff(viewerPrivileges(org)) && answer.data !== null ? <WeekStart gymId={org.id} value={answer.data.weekStart} disabled={readOnly} onSaved={readAgain} /> : null}
-            {everybody && answer.data !== null && answer.data.people.length > 0 ? <ExportHours key={`${answer.data.from}|${answer.data.to}`} gymId={org.id} from={answer.data.from} to={answer.data.to} /> : null}
           </div>
           {asked.problem !== null ? (
             <p className="c-s14 m-0" role="alert" style={{ color: 'var(--bad)' }}>
