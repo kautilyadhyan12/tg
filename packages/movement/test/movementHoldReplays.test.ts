@@ -23,7 +23,12 @@ describe("the L-sit's clock, under every held replay", () => {
     expect(rows.filter((r) => r.entry.movement === hold.name && !holdHolds(r)).map((r) => [r.replay.name, r.label, r.heldMs, r.least, r.most])).toEqual([]);
   });
 
-  it("every other movement is timed 0", () => {
-    expect(rows.filter((r) => isOther(r.entry, hold.name) && r.heldMs !== 0).map((r) => [r.replay.name, r.label, r.heldMs])).toEqual([]);
+  it("every other movement is timed 0, but the rows written on a video (54q-i: a leg raise on the bars, slowed, its straight legs level for over a second), each still timed", () => {
+    const written = (r: HoldReplayRow): boolean => r.entry.under?.[hold.name]?.replayOpen?.replays.includes(r.replay.name) === true;
+    expect(rows.filter((r) => isOther(r.entry, hold.name) && r.heldMs !== 0 && !written(r)).map((r) => [r.replay.name, r.label, r.heldMs])).toEqual([]);
+    expect(rows.filter((r) => isOther(r.entry, hold.name) && written(r)).map((r) => [r.replay.name, r.label, r.heldMs > 0])).toEqual([
+      ["slower", "parallel_bar_leg_raise_2", true],
+      ["twice as slow", "parallel_bar_leg_raise_2", true],
+    ]);
   });
 });

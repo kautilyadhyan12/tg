@@ -404,7 +404,7 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
   });
 
   it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
-    const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture", "shoulders up the picture", "shoulders over hands", "left hand up the picture", "right hand up the picture"];
+    const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture", "shoulders up the picture", "hips over the middle", "shoulders over hands", "left hand up the picture", "right hand up the picture"];
     expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([
       ...own,
       "upper arms lean",
@@ -424,7 +424,7 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
       "more bent knee",
       "more bent knee thigh lean",
     ]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 25);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 26);
   });
 });
 
@@ -571,10 +571,10 @@ describe("both hips as one angle (54f): the hips the picture shows, flat and in 
 
 describe("the same body, seen differently, measures the same", () => {
   const base = once(seated());
-  // But the hips' place on the picture itself (54h), which is where the picture has them and nothing of the body: only how
+  // But a place on the picture itself (54h, the hips'), which is where the picture has them and nothing of the body: only how
   // far it moves while the phone stands still means anything.
   const same = (other: MeasuredBody, which: "flat" | "world" | "both"): void => {
-    for (const { name } of MEASURE_LIST.filter((m) => !m.name.endsWith(" up the picture"))) {
+    for (const { name } of MEASURE_LIST.filter((m) => !/ (up the picture|over the middle)$/.test(m.name))) {
       const a = read(base, name);
       const b = read(other, name);
       // Within a ten-thousandth of a degree (or of a length): an angle near 0 or 180 is where
@@ -912,6 +912,14 @@ describe("the heels' lift and the hips over the toes (54h): each read against th
     const lower = once(standingSide(), { at: [0.6, 0.95] });
     expect(flat(here, "shoulders up the picture") - flat(lower, "shoulders up the picture")).toBeCloseTo(0.05 / LEG, 6);
     expect(flat(here, "shoulders over hands")).toBeCloseTo(flat(lower, "shoulders over hands"), 6);
+  });
+
+  it("the hips over the middle (54q-i) moves as the hips up the picture does, and a leg read 4% shorter moves it by no more than 4% of its way from the middle", () => {
+    const [here, lower] = [once(standingSide()), once(standingSide(), { at: [0.6, 0.95] })];
+    const moved = (name: MeasureName): number => flat(here, name) - flat(lower, name);
+    expect(moved("hips over the middle")).toBeCloseTo(moved("hips up the picture"), 6);
+    const wobble = (name: MeasureName): number => Math.abs(flat(here, name) / 0.96 - flat(here, name));
+    expect(wobble("hips over the middle")).toBeLessThan(wobble("hips up the picture") / 2);
   });
 
   it("a hand up the picture (54q-ii) is its own place too, in trunks, and read whether or not the picture and the 3D points agree on the arm", () => {

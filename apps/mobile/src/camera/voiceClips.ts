@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 35) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 36) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -218,9 +218,15 @@ import clip_elbows_high_1 from "../../assets/voice/elbows_high_1.m4a";
 import clip_elbows_high_2 from "../../assets/voice/elbows_high_2.m4a";
 import clip_back_still_1 from "../../assets/voice/back_still_1.m4a";
 import clip_back_still_2 from "../../assets/voice/back_still_2.m4a";
+import clip_lift_legs_higher_1 from "../../assets/voice/lift_legs_higher_1.m4a";
+import clip_lift_legs_higher_2 from "../../assets/voice/lift_legs_higher_2.m4a";
+import clip_curl_hips_off_bench_1 from "../../assets/voice/curl_hips_off_bench_1.m4a";
+import clip_curl_hips_off_bench_2 from "../../assets/voice/curl_hips_off_bench_2.m4a";
+import clip_legs_straight_1 from "../../assets/voice/legs_straight_1.m4a";
+import clip_legs_straight_2 from "../../assets/voice/legs_straight_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 35;
+export const VOICE_CLIPS_VERSION = 36;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -297,4 +303,7 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   arms_almost_straight: [clip_arms_almost_straight_1, clip_arms_almost_straight_2],
   elbows_high: [clip_elbows_high_1, clip_elbows_high_2],
   back_still: [clip_back_still_1, clip_back_still_2],
+  lift_legs_higher: [clip_lift_legs_higher_1, clip_lift_legs_higher_2],
+  curl_hips_off_bench: [clip_curl_hips_off_bench_1, clip_curl_hips_off_bench_2],
+  legs_straight: [clip_legs_straight_1, clip_legs_straight_2],
 };

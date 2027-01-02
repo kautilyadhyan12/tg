@@ -1,0 +1,159 @@
+{
+  "format": 1,
+  "name": "reverse-crunch",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side on to the bench, your whole body in the picture, the legs up too.",
+  "nextRep": "may begin half way back",
+  "drive": {
+    "measure": "both hips",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both hips"
+        ]
+      },
+      "atLeast": 80,
+      "from": "Lying back with the hips down and no more than bent square: at least 80 degrees (not fitted). Kd's three people's read 95 to 150 between two reps, and the research file starts with the hips bent about 90."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 45,
+      "from": "Lying on the bench: the trunk at least 45 degrees from upright, a bench set at 45, the steepest the research file names (not fitted). Kd's three people's read 54 to 70 with the hips down."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 84,
+      "from": "The head at the high end and the hips down on the bench: the trunk at most 84 degrees from upright (not fitted). With the hips curled up and the legs straight over them Kd's two people's read 89 to 106, and that is no rest."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "thighs lean"
+        ]
+      },
+      "atLeast": 55,
+      "from": "The legs out along the bench or up, never hanging to the floor: the thighs at least 55 degrees from hanging (not fitted). Kd's three people's read 84 or more; the steepest bench's legs let out along it, 45 and more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 100,
+      "from": "The hands behind the head, holding the bench: the upper arms at least 100 degrees from hanging (not fitted). Kd's three people's read 140 to 168; somebody sitting up off a bed, or at a hip thrust, under 60."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 26,
+      "seen": "always",
+      "standard": {
+        "at": 26,
+        "room": "none",
+        "source": "Not fitted: a good rep seen from 30 degrees further round reads 26 to 30, and the hips of somebody doing small sit-ups on the bench are read to close 17 or 18 (Kd's second decline sit-up), under three quarters of this line, so he is told nothing. Side on, Kd's three people's hips close 48 to 114 degrees."
+      },
+      "short": "Curl your hips off the bench to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 26 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 48.39."
+    },
+    {
+      "name": "hips curl up",
+      "role": "count",
+      "at": "reached",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 13,
+      "seen": "always",
+      "standard": {
+        "at": 13,
+        "room": "none",
+        "source": "The research file: the hips curl up off the bench, and its named mistake is lifting the legs with no curl. Kd's three people's proper curls tip the trunk 22 to 48 degrees from where it lay, on every play; his wrong-form video 5 at the most, and a woman whose hips hardly leave the bench 8 to 12. Just past hers, so that a small proper curl counts."
+      },
+      "short": "Curl your hips off the bench to count.",
+      "shortAlways": true,
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 13 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 21.92."
+    },
+    {
+      "name": "shoulders stay down",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": -15,
+      "seen": "when-seen",
+      "standard": {
+        "at": -15,
+        "room": "none",
+        "source": "Not fitted: the head end stays on the bench. Kd's three people's trunks never come up more than 2 degrees; a sit-up's comes up 22 to 86."
+      },
+      "from": "Set by movement-check from its standard, -15 (its source beside it), used as it is. The people's furthest rep reads -2.08."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: a quicker one is the camera's own flicker. From half way up to back down Kd's people's quickest takes 1.23 s."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.20."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.01 of their set's own best (72 reps of 2 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Hips not lowered",
+      "next": "Lower your hips back to the bench every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.07 of where their set's first ones did, as a share of how far they go (45 reps of 1 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
+}

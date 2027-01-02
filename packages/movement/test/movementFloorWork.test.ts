@@ -33,7 +33,7 @@ describe.each([SIT_UP, HIP_THRUST])("the worst thing: no other movement is count
     expect(others.filter((r) => r.entry.movement === "squat").length).toBeGreaterThanOrEqual(25);
     // Lying or seated low: the crunches, the floor presses, a lying triceps extension, his own floor videos sitting and on all
     // fours, and under the hip thrust the sit-ups (lying, the trunk coming up), his own among them.
-    const low = ["bicycle_crunch_reference", "floor_press_kettlebell_0", "reverse_crunch_decline_1", "triceps_extension_lying_ez", "usual_v05", "usual_v06"];
+    const low = ["bicycle_crunch_reference", "floor_press_kettlebell_0", "reverse_crunch_decline_1 0.6-12.27 s", "triceps_extension_lying_ez", "usual_v05", "usual_v06"];
     const lowHere = movement.name === "hip-thrust" ? [...low, "sit_up_plate_1", "decline_sit_up_1 2.9-9 s", "usual_v07", "usual_v13"] : low;
     expect(lowHere.filter((l) => !others.some((r) => r.label === l))).toEqual([]);
   });
@@ -70,12 +70,15 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
   // the room on each side is then looked at again, never assumed.
   const CHAIR_STAND_BENCH = 34.5; // Kd's own sit-and-stand on a chair, the phone on the floor, side on (usual_v10)
   const REFERENCE_BENCH = 57.6; // Kd's Smith machine reference, from the front (hip_thrust_smith_1)
-  const KNEE_RAISE_SHOULDERS = 0.288; // a knee raise on bars (knee_raise_bars)
+  const CHAIR_STAND_SHOULDERS = 0.291; // the same chair stand (usual_v10); until 54q-i played its clip from where she hangs, a knee raise on bars, 0.288
   // 54m-i: a cable preacher curl seen close, its legs out of the picture, moves its shoulders less than the line and is held
   // apart by the bench line alone, by far: 21.1 as filmed (41.0 under every held replay, helpers/floorWorkReplays.ts).
   const CABLE_CURL = "preacher_curl_cable_1 1.1-7 s";
   const CABLE_CURL_SHOULDERS = 0.189;
   const CABLE_CURL_BENCH = 21.1;
+  // 54q-i: so is a man raising his knees on bars out of doors, his shoulders as still as a hip thruster's and his trunk hanging upright.
+  const STILL_KNEE_RAISE = "parallel_bar_knee_raise_2 4.9-10.7 s";
+  const STILL_KNEE_RAISE_BENCH = 11.2;
   const BARBELL_SHOULDERS = 0.164; // the barbell man, from in front and above (hip_thrust_barbell)
 
   it("such reps are found on other movements' videos, standing up from a chair among them, and every one is refused", () => {
@@ -91,14 +94,17 @@ describe("what reaches the hip thrust's depth and its hips' opening, but is no h
     expect([CHAIR_STAND_BENCH < line, line < REFERENCE_BENCH]).toEqual([true, true]);
   });
 
-  it("\"shoulders stay\" (0.21): such a rep moves its shoulders 0.288 at the least, a counted hip thrust 0.164 at the most, but the cable preacher curl, held by the bench line alone", () => {
+  it("\"shoulders stay\" (0.21): such a rep moves its shoulders 0.291 at the least, a counted hip thrust 0.164 at the most, but the cable preacher curl and one knee raise, held by the bench line alone", () => {
     const line = lineOf("shoulders stay")?.atMost ?? Number.NaN;
     const curl = others.filter((x) => x.label === CABLE_CURL);
     expect(curl.map((x) => [x.shoulders?.toFixed(3), x.bench?.toFixed(1), x.verdict])).toEqual([[CABLE_CURL_SHOULDERS.toFixed(3), CABLE_CURL_BENCH.toFixed(1), "other"]]);
     expect([CABLE_CURL_SHOULDERS < line, CABLE_CURL_BENCH < (lineOf("back on the bench")?.atLeast ?? Number.NaN)]).toEqual([true, true]);
-    expect(least(others.filter((x) => x.label !== CABLE_CURL).map((x) => x.shoulders))).toBeCloseTo(KNEE_RAISE_SHOULDERS, 3);
+    const raise = others.filter((x) => x.label === STILL_KNEE_RAISE);
+    expect(raise.map((x) => x.verdict)).toEqual(["other", "other"]);
+    expect(most(raise.map((x) => x.bench))).toBeCloseTo(STILL_KNEE_RAISE_BENCH, 1);
+    expect(least(others.filter((x) => x.label !== CABLE_CURL && x.label !== STILL_KNEE_RAISE).map((x) => x.shoulders))).toBeCloseTo(CHAIR_STAND_SHOULDERS, 3);
     expect(most(thrusts.map((x) => x.shoulders))).toBeCloseTo(BARBELL_SHOULDERS, 3);
-    expect([BARBELL_SHOULDERS < line, line < KNEE_RAISE_SHOULDERS]).toEqual([true, true]);
+    expect([BARBELL_SHOULDERS < line, line < CHAIR_STAND_SHOULDERS]).toEqual([true, true]);
   });
 });
 
