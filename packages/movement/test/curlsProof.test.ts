@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared/movement";
 import { MATCH_LIMITS, MovementMatcher } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
-import { proofVideos, readExercise, readMovement, replayTable, runMovement, withLeadIn } from "../scripts/movementCheck.js";
+import { proofList, readExercise, readMovement, replayTable, runMovement, withLeadIn } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
@@ -25,7 +25,8 @@ import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos
 import { drawnTo, elbowsForward, perRep } from "../scripts/mistakes.js";
 
 const CURL = readMovement("curl");
-const VIDEOS = proofVideos();
+/** The list the replay tables read, not one more of this file's own: each takes 1.2 GB of the run's 4 (measured 2027-01-01, 54r). */
+const VIDEOS = proofList();
 const PLACES = [
   { label: "fresh_curl_barbell", id: "barbell_curl", reps: 2 },
   { label: "curl_ez_bar_2", id: "standing_ez_bar_curl", reps: 3 },
@@ -139,30 +140,39 @@ describe("the elbows drifting forward, drawn on Kd's proper side-on curls (54m-i
     expect(said).toContain(ELBOWS);
   });
 
-  it.each(["barbell_curl", "standing_ez_bar_curl", "seated_dumbbell_curl", "incline_dumbbell_curl"])(
-    "the worst thing: under %s, no other movement's video, as filmed, is told the words, even with the set taken as having counted a curl already",
-    (id) => {
-      const own = readExercise(id, CURL);
-      const others = VIDEOS.filter((v) => v.entry.movement !== CURL.name);
-      expect(others.length).toBeGreaterThan(150);
-      // Taken as having counted (the matcher's `countedBefore`, as when the phone stands again in a counted set): the gate
-      // "a curl has counted" is open, so every rule the refusal reads is tried. As filmed with it shut, too.
-      const toldIn = (reps: readonly { reason: string | null; verdict: string; start: number }[], label: string): string[] =>
-        reps.flatMap((r) => (r.reason === ELBOWS || r.verdict === "refused" ? [`${label} ${String(r.start)}`] : []));
-      const opened = others.flatMap((v) => {
-        const { steady, measured } = runOf(withLeadIn(v.video));
-        const m = new MovementMatcher(CURL, MATCH_LIMITS, own, true);
+  const UNPADDED = ["barbell_curl", "standing_ez_bar_curl", "seated_dumbbell_curl", "incline_dumbbell_curl"] as const;
+  /** Under each file, the other movements' videos told the words: as filmed, and taken as having counted (the matcher's `countedBefore`, as
+   *  when the phone stands again in a counted set), the gate "a curl has counted" open, so every rule the refusal reads is tried. Each video
+   *  is read once, for all four, on pictures of its own, so its reading is let go as the next begins: kept to the file's end, every video's
+   *  ran GitHub's machine out of memory at 354 videos (54r). */
+  const toldOthers = (): ReadonlyMap<string, { readonly opened: string[]; readonly filmed: string[] }> => {
+    const files = UNPADDED.map((id) => ({ id, own: readExercise(id, CURL), opened: [] as string[], filmed: [] as string[] }));
+    const toldIn = (reps: readonly { reason: string | null; verdict: string; start: number }[], label: string): string[] =>
+      reps.flatMap((r) => (r.reason === ELBOWS || r.verdict === "refused" ? [`${label} ${String(r.start)}`] : []));
+    const others = VIDEOS.filter((v) => v.entry.movement !== CURL.name);
+    expect(others.length).toBeGreaterThan(150);
+    for (const { video: kept } of others) {
+      const video = { ...kept, frames: [...kept.frames] };
+      const { steady, measured } = runOf(withLeadIn(video));
+      for (const f of files) {
+        const m = new MovementMatcher(CURL, MATCH_LIMITS, f.own, true);
         const reps = steady.flatMap((body, i) => {
           const at = measured[i];
           const rep = at === undefined ? null : m.next(body, at).rep;
           return rep === null ? [] : [rep];
         });
-        return toldIn(reps, v.video.label);
-      });
-      expect(opened).toEqual([]);
-      expect(others.flatMap((v) => toldIn(runMovement(CURL, v.video, own).reps, v.video.label))).toEqual([]);
-    },
-  );
+        f.opened.push(...toldIn(reps, video.label));
+        f.filmed.push(...toldIn(runMovement(CURL, video, f.own).reps, video.label));
+      }
+    }
+    return new Map(files.map((f) => [f.id, { opened: f.opened, filmed: f.filmed }]));
+  };
+  let heard: ReturnType<typeof toldOthers> | null = null;
+
+  it.each(UNPADDED)("the worst thing: under %s, no other movement's video, as filmed, is told the words, even with the set taken as having counted a curl already", (id) => {
+    heard ??= toldOthers();
+    expect(heard.get(id)).toEqual({ opened: [], filmed: [] });
+  });
 
   it.each(SIDE_ON)("%s: each later curl swung to read 49 (short of 51) counts, nothing marked, nothing said", (label) => {
     const { reps, said } = drawnSet(label, 49, "counted");

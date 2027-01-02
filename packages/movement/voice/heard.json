@@ -1,5 +1,5 @@
 {
-  "version": 32,
+  "version": 33,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -3349,6 +3349,159 @@
       "by": "ggml-base.en",
       "sha256": "6da5bba469a2a5e49a9a5b18dd2e303081479ed158dd1fbb78cb780d0b9fe8c3",
       "seconds": 2.12,
+      "lufs": -16.1
+    },
+    {
+      "file": "torso_still_2.m4a",
+      "words": "Stay bent over. Don't stand up as you pull.",
+      "heard": "Stay bent over. Don't stand up as you pull.",
+      "by": "ggml-base.en",
+      "sha256": "b6d19b95950c9892ca2bcbf22190aa9577026e7468c16880f21e4a8eb6b0b9dd",
+      "seconds": 2.96,
+      "lufs": -16
+    },
+    {
+      "file": "name_leg_extension_1.m4a",
+      "words": "Leg extension.",
+      "heard": "Leg extension.",
+      "by": "ggml-base.en",
+      "sha256": "438136cec6e04858720e30bd2d9bf4e00d323efee18b0724e94a860b23735970",
+      "seconds": 1.24,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_lying_leg_curl_1.m4a",
+      "words": "Lying leg curl.",
+      "heard": "Lying leg curl.",
+      "by": "ggml-base.en",
+      "sha256": "b5e7daf67b41f4916f40aa6bbf88a612282ddded3866ff4e9121cd365641b157",
+      "seconds": 1.4,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_standing_leg_curl_1.m4a",
+      "words": "Standing leg curl.",
+      "heard": "Standing leg curl.",
+      "by": "ggml-base.en",
+      "sha256": "1c004d7e460b77056c2840d487b697b2f0d545f9d64cb035d5a5830342642df5",
+      "seconds": 1.46,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_horizontal_leg_press_1.m4a",
+      "words": "Horizontal leg press.",
+      "heard": "Horizontal leg press.",
+      "by": "ggml-base.en",
+      "sha256": "a372eb8918a4753981f41333dd3e094cdf56536cf65ad8172dd3574c8a0ccd26",
+      "seconds": 1.78,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_leg_extension_1.m4a",
+      "words": "Back against the seat, pad just above your ankles. Straighten your legs, then lower slowly.",
+      "heard": "Back against the seat, pad just above your ankles. Straighten your legs, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "4800719040e3f645cfe91044b4261abe38c2b4d55781e90c64d179e40ab9083d",
+      "seconds": 5.89,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_lying_leg_curl_1.m4a",
+      "words": "Lie face down, pad just above your heels. Curl your heels toward your glutes, hips down, then lower slowly.",
+      "heard": "Lie face down, pad just above your heels. Curl your heels toward your glutes, hips down, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "118cc40451ecd6166fe22eb88abb1b19333c52b4d1319727b3dcf98b20a59686",
+      "seconds": 7.55,
+      "lufs": -16
+    },
+    {
+      "file": "how_standing_leg_curl_1.m4a",
+      "words": "Lean on the pad, roller just above your heel. Curl your heel toward your glutes, then lower it slowly.",
+      "heard": "Lean on the pad, roller just above your heel. Curl your heel toward your glutes, then lower it slowly.",
+      "by": "ggml-base.en",
+      "sha256": "97b29d72f6c0451f70ddb040c5b0d6ab2a397728d5b9462b4518d1e17f306d1b",
+      "seconds": 6.52,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_horizontal_leg_press_1.m4a",
+      "words": "Back flat on the seat, feet shoulder-width apart. Push until your legs are almost straight, then return slowly.",
+      "heard": "Back flat on the seat, feet shoulder width apart. Push until your legs are almost straight, then return slowly.",
+      "by": "ggml-base.en",
+      "sha256": "c0852837e54dc3fbd161509aaca71fb4f8e833d5a2f7ad3c766f11ead83f4be7",
+      "seconds": 6.97,
+      "lufs": -16
+    },
+    {
+      "file": "straighten_legs_1.m4a",
+      "words": "Straighten your legs further to count.",
+      "heard": "Straighten your legs further to count.",
+      "by": "ggml-base.en",
+      "sha256": "43f497571669a07b40bbff33a29f26f5224f77b6b4212d1f8220c8c1b565d005",
+      "seconds": 2.21,
+      "lufs": -16.2
+    },
+    {
+      "file": "straighten_legs_2.m4a",
+      "words": "Straighten your legs a little more to count.",
+      "heard": "Straighten your legs a little more to count.",
+      "by": "ggml-base.en",
+      "sha256": "1509865245b8bf7aae49ad61847f97010998de5fa6118e1f48bc6d37b1170c88",
+      "seconds": 2.45,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_legs_1.m4a",
+      "words": "Push until your legs are almost straight to count.",
+      "heard": "Push until your legs are almost straight to count.",
+      "by": "ggml-base.en",
+      "sha256": "e44dd44b65e3f5e837c290975f90efa1d9bff5c5faf4e36861b33201fdaf54c9",
+      "seconds": 2.89,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_legs_2.m4a",
+      "words": "Push the plate further away to count.",
+      "heard": "Push the plate further away to count.",
+      "by": "ggml-base.en",
+      "sha256": "ee45eccf43da583521d565822e8eb505b24f93fa798a83ad9e94cd063c7fa800",
+      "seconds": 2.33,
+      "lufs": -16.1
+    },
+    {
+      "file": "hips_on_bench_1.m4a",
+      "words": "Keep your hips down on the bench.",
+      "heard": "Keep your hips down on the bench.",
+      "by": "ggml-base.en",
+      "sha256": "ed11f65c2809e210d34933e8e5dd104dff9e3e986391955f83eed746a8e758f3",
+      "seconds": 1.93,
+      "lufs": -16.1
+    },
+    {
+      "file": "hips_on_bench_2.m4a",
+      "words": "Press your hips into the bench as you curl.",
+      "heard": "Press your hips into the bench as you curl.",
+      "by": "ggml-base.en",
+      "sha256": "93f6714ba21b4e26900769481c939413d87d9bc790800afef04aa9debea0a65e",
+      "seconds": 2.52,
+      "lufs": -16
+    },
+    {
+      "file": "place_phone_near_leg_1.m4a",
+      "words": "Stand side on to your phone, the working leg nearer it.",
+      "heard": "Stand side onto your phone, the working leg nearer it.",
+      "by": "ggml-base.en",
+      "sha256": "fdefd08035e3f311a94e44a97d23c31617026cb6e8e0accb5557918adb4c994d",
+      "seconds": 3.51,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_near_leg_2.m4a",
+      "words": "Work the leg nearer your phone, side on to it.",
+      "heard": "Work the leg nearer your phone. Side on to it.",
+      "by": "ggml-base.en",
+      "sha256": "09e6265bb5a56690d8eddf41decdeae859620c329ff3d0b342914e96e327e49c",
+      "seconds": 2.88,
       "lufs": -16.1
     }
   ]

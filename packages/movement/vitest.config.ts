@@ -38,6 +38,7 @@ export const PROOF_FILES = [
   "test/fliesProof.test.ts",
   "test/machineChestProof.test.ts",
   "test/rowsProof.test.ts",
+  "test/legMachinesProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",

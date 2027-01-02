@@ -29,6 +29,10 @@ const PINS = [
   ["one_arm_kettlebell_row", 1, "5cd2e7fc08b5c36928af689559fefa9053812960a3b267f26e4d13e775e45eba"],
   ["seated_cable_row", 1, "393f386a31822f8bf96dd67a67e2b1f52406b7aed8055edb9ee45f8adab48cbe"],
   ["plate_loaded_low_row", 1, "018dc34a6b5dec3c966d6592e7d94bfb4cc64ce61e1650b62f87e689e5fe307c"],
+  ["leg_extension", 1, "65179f4f3df676567712a78070839cd4510f85fe97e82eb31ca0b80eafe819af"],
+  ["lying_leg_curl", 1, "801c4a322372e8f9d6a0ef0e279c39c898a4a4326f77d7855f12498f8e80d00b"],
+  ["standing_leg_curl", 1, "3fff8a8e57d9f7ae3513349b02e9bdf44296703285b3d2d90b75cbb8fce97cdc"],
+  ["horizontal_leg_press", 1, "15846b5fbeb71bd3d5e0dcd5ac93a6b3fc62b61abcd42983ec509d6657487fc9"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

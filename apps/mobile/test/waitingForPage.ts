@@ -3,4 +3,11 @@
 // file, by the `key` of its line in `CAMERA_EXERCISES`. The page job that makes its page, pictures and clip takes it off.
 // `finishedExercise.test.ts` holds the list to what is on the disk: an exercise with no page is red unless it is named here, and
 // one named here that has a page is red.
-export const WAITING_FOR_PAGE: readonly string[] = [];
+export const WAITING_FOR_PAGE: readonly string[] = [
+  // 54r, the leg machines (2027-01-01). The leg extension's clip is `generated_raw_gen1.mp4` in its folder, the drawn man: `final.mp4`
+  // beside it shows the real man of the video (Kd, `rulings/2027-01-01-54r.md`).
+  "leg_extension",
+  "lying_leg_curl",
+  "standing_leg_curl",
+  "horizontal_leg_press",
+];

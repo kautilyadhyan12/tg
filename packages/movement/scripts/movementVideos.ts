@@ -189,6 +189,10 @@ const SLOW_CLEAN_AND_JERK = (what: string): string =>
 const SNATCH_LOSES = (what: string): string =>
   `54t-i: ${what}, and the kettlebell snatch, whose drive is the trunk's lean and whose standing reads the knees and hips only where ` +
   'seen, has begun a rep: the body lost before it is back up, it is told "Keep your whole body in view.", as any rep the camera loses is, and counted 0.';
+/** Under two movements of the arms (54r), what a man does with his hands before his first leg press. Written on his video, never cut away. */
+const HANDS_AS_HE_SETS_UP = (movement: string): string =>
+  `54r: before his first leg press (0 to 5 s) he lifts a hand off the handle to his belt and puts it back, and that one bend of the arm, the other joints still, counts once under ${movement}. ` +
+  "The camera cannot see that the hand is empty; his five leg presses count nothing there.";
 const floorOther = (label: string, phone: "floor" | "raised", view: View, seen: string): MovementVideo => ({ ...other(`movement-points/${label}`, FLOOR_PERSON, view, seen), ...(phone === "floor" ? { floor: true } : {}) });
 
 export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
@@ -4631,6 +4635,176 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "the start (9.2 to 10.4), out (11.0 to 11.6), pulled (12.1), out (13.2 to 14.2), pulled (14.8) and out (15.7 to 16.2): five.",
     checked: { kinds: ["camera"], why: "A phone held by hand: it slides and drifts beside him. A row is read from the arm's own angles, which a camera sliding along beside a person does not change." },
   },
+  // ── The leg machines (54r): Kd's leg extension, lying Leg Curl, Multi-Gym Leg Curl and horizontal leg press ─────────────
+  {
+    file: "movement-points/leg_extension_1",
+    cut: [1.9, 7.3],
+    movement: "leg-extension",
+    under: {
+      "leg-extension": {
+        open:
+          "54r: filmed from half in front, where the roller lies over both his feet with the legs out and the model guesses them: his knee reads 108 degrees bent, " +
+          "138 on the way up, and from there nothing true until he is on his way down. So the camera counts nothing and says nothing there, and the coach tells the " +
+          "member to stand the phone to the side (`side` and `overPicture` in CAMERA_EXERCISES). Read without the rule on how the foot swings up it counted 2 as filmed, 0 to 3 " +
+          "with the phone 4 degrees further round, and told him his straight legs were not.",
+      },
+    },
+    person: "man, black vest, curly hair, white machine",
+    view: "between",
+    reps: 2,
+    sets: false,
+    sha256: "54ae06a51733335e27d0608380743d137f8fbaa7b9b74a745bfe7837b79cfb6a",
+    seen:
+      "2027-01-01 (54r; Kd's leg extension1, the source of the clip members are shown): from his front left, about half turned, the roller lying " +
+      "across both his shins. Legs bent (1.9 to 2.4 s), out (3.3 to 3.5), bent (4.6 to 5.2), out (6.2 to 6.5) and bent again as the video ends " +
+      "(7.25): two. From 3.2 s to 4.1 and from 6.1 to 6.9, the legs out, the roller hides both feet and the model puts the near foot up to half a " +
+      "shin from where it is.",
+  },
+  {
+    file: "movement-points/leg_extension_2",
+    cut: [1.6, 7.5],
+    movement: "leg-extension",
+    person: "man, black T-shirt, shaved head, multi-gym",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "a7227eacedef14c5be33712fa12bdc2ddc2514d2b0019b73b1e6864d631ef189",
+    seen:
+      "2027-01-01 (54r; Kd's leg extension2): side on and a little from his front, facing left, on a multi-gym. Legs out (0 to 0.4 s), then " +
+      "played from 1.6 s, where they first hang bent: bent (1.6 to 1.7), out (2.3 to 3.0), bent (4.3 to 4.7), out (5.3 to 6.0) and bent (7.3): " +
+      "two.",
+  },
+  {
+    file: "movement-points/leg_extension_3",
+    cut: [2.6, 8.7],
+    movement: "leg-extension",
+    person: "man, black sleeveless top, grey shorts, white room",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "89a5a36783ec7e95873f1cee9ed8e9af197c485f6a3c806f1431d2766b983325",
+    seen:
+      "2027-01-01 (54r; Kd's leg extension3): side on, facing left, a play button over his thigh to 0.4 s. Played from 2.6 s, where his legs " +
+      "first hang bent and still, to 8.7, before the picture begins to fade into a maker's name: bent (2.6 to 3.5), out (4.4 to 5.0), bent (6.0 " +
+      "to 7.2) and out again as it ends: one.",
+  },
+  {
+    file: "movement-points/leg_curl_lying_1",
+    cut: [0.2, 10.3],
+    movement: "lying-leg-curl",
+    person: "man, white vest, orange leg curl machines",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "6f25689f11109ec825cbf5e78ac93fd6940f0e88dff5e4803f7838f876b09947",
+    seen:
+      "2027-01-01 (54r; Kd's lying Leg Curl1, the source of the clip members are shown): side on, his head to the right, lying face down on a " +
+      "bench raised at the hips, a small second picture over the machine from 3.9 s. Played from 0.2 s, past the one picture the model finds nobody in. Curled (to 0.9 s), legs nearly straight (3.0 to 3.9), " +
+      "curled (5.2 to 5.7), straight (7.8 to 8.3) and curled again as it ends: one. The maker of the Multi-Gym Leg Curl1 clip, by the vest and " +
+      "the machines: taken for the same man.",
+  },
+  {
+    file: "movement-points/leg_curl_lying_2",
+    cut: [0.3, 7.8],
+    movement: "lying-leg-curl",
+    person: "man, black T-shirt and shorts, lying leg curl",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "3e640901c79c2694711c59f8f90ec86a69878ab90da4638bf1411d768347c444",
+    seen:
+      "2027-01-01 (54r; Kd's lying Leg Curl2): side on and a little from behind, his head to the left, a play button over his hips to 0.3 s. " +
+      "Curled (0 to 0.7 s), straight (2.0 to 2.3), curled (3.0 to 3.4), straight (4.7 to 5.0), curled (5.9 to 6.3) and straight as it ends (7.3 " +
+      "to 7.6): two.",
+  },
+  {
+    file: "movement-points/leg_curl_lying_3",
+    cut: [0, 6.95],
+    movement: "lying-leg-curl",
+    person: "woman, white top, blue leggings, lying leg curl",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "756f964459697d9f679a3787a5232c9e810e7ca71d085dd3f992a7c0de55db99",
+    seen:
+      "2027-01-01 (54r; Kd's lying Leg Curl3): side on, her head to the right, a play button over her hips to 0.3 s. Legs nearly straight (0 s), " +
+      "curled (0.4 to 0.9), straight (2.8 to 3.2), curled (4.0 to 4.4) and straight (6.4 to 6.9): two. Played to 6.95 s: then the hand holding " +
+      "the camera moves.",
+    checked: { kinds: ["camera"], why: "A phone held by hand: it drifts beside the person. These movements are read from the legs' own angles, which a camera sliding along beside a person does not change." },
+  },
+  {
+    file: "movement-points/leg_curl_standing_1",
+    movement: "standing-leg-curl",
+    person: "man, white vest, orange leg curl machines",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "286453568b1f2bf44b685edc1038d07373ba6a1a6dfeb2a31931d5ff3fee80c7",
+    seen:
+      "2027-01-01 (54r; Kd's Multi-Gym Leg Curl1, the source of the standing leg curl clip members are shown): side on, facing left, bent over " +
+      "the pad, the leg nearer the phone working, the other standing on the step; a small second picture in the corner from 5.7 s. Curled (0.3 " +
+      "s), straight (1.9 to 2.4), curled (3.7 to 4.0), straight (5.2 to 6.0) and curled again as it ends: one.",
+  },
+  {
+    file: "movement-points/leg_curl_standing_2",
+    cut: [0, 9.4],
+    movement: "standing-leg-curl",
+    person: "man, white shorts, home gym, standing leg curl",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "6e51ad5e98a618f36e471a919cc1662b9cd7d077bcf2cc86a05f986b7d9baa5e",
+    seen:
+      "2027-01-01 (54r; Kd's Multi-Gym Leg Curl2): side on, facing left, leaning on the machine's arms, the leg nearer the phone working, " +
+      "captions over his knees. Nearly straight (0 s), curled (0.9 to 1.5), straight (3.0 to 3.7), curled (4.5 to 5.7), straight (7.0 to 7.8) and " +
+      "curled (8.6 to 9.2): two. Played to 9.4 s: then he puts that foot down and changes legs.",
+  },
+  {
+    file: "movement-points/leg_press_1",
+    movement: "leg-press",
+    person: "man, green T-shirt, tattooed arm, black machine",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "0bf967e020a08a08591d541679a2092d3550397cbcb4f2039d098c6e297a0fa3",
+    seen:
+      "2027-01-01 (54r; Kd's horizontal leg press1): side on, facing left, the plate moving away from a still seat. Legs out (0 to 0.5 s), bent " +
+      "(2.0 to 2.6), out (3.5 to 4.0), bent (5.3 to 6.3), out (7.0 to 7.6), bent (9.3 to 10.0) and out as it ends: two from bent to bent.",
+    checked: { kinds: ["camera"], why: "A phone held by hand: it drifts beside the person. These movements are read from the legs' own angles, which a camera sliding along beside a person does not change." },
+  },
+  {
+    file: "movement-points/leg_press_2",
+    cut: [5.5, 15.4],
+    movement: "leg-press",
+    person: "man, black T-shirt and trousers, staff only door",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "7b2c06327c1932e548d58f044e23cd8bcb2a065a0fc2e80b03ac4e53dc3930cd",
+    seen:
+      "2027-01-01 (54r; Kd's horizontal leg press2): side on, facing left, his seat sliding back on its rails. Played from 5.5 s, where his legs " +
+      "first rest bent after he has talked with them out, his hands on his thighs, to 15.4, before the picture fades: bent (5.8 to 6.3 s), out " +
+      "(7.5 to 8.2), bent (9.2 to 9.6), out (10.6), bent (11.8 to 12.1), out (13.1), bent (14.2 to 14.4) and out as it ends: three.",
+    checked: { kinds: ["camera"], why: "A phone held by hand: it drifts beside the person. These movements are read from the legs' own angles, which a camera sliding along beside a person does not change." },
+  },
+  {
+    file: "movement-points/leg_press_3",
+    movement: "leg-press",
+    under: {
+      curl: { open: HANDS_AS_HE_SETS_UP("the curl, whose known limit it is (54m-i: a curl's arm movement with no weight)") },
+      "seated-row": { open: HANDS_AS_HE_SETS_UP("the seated row") },
+    },
+    person: "man, olive polo shirt, green shorts, red floor",
+    view: "side",
+    reps: 5,
+    sets: true,
+    sha256: "63abbde9d495b978968d7e8086a1f8cfe3c02d5b256224c5c88ea8ad7889759f",
+    seen:
+      "2027-01-01 (54r; Kd's horizontal leg press3, the source of the clip members are shown): side on, facing left, his seat sliding back on its " +
+      "rails, a play button over him to 1 s. Bent (0 to 5.4 s, moving his hands as he sets up), out (6.3 to 8.4), bent (11.0 to 13.8), out (14.5 " +
+      "to 16.1), bent (17.7 to 19.1), out (19.7 to 20.4), bent (21.7 to 22.8), out (23.3 to 23.9), bent (25.3 to 26.5), out (27.0 to 27.6) and " +
+      "bent as it ends (28.9): five.",
+  },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   {
     file: "movement-points/split_squat_smith",
@@ -4906,7 +5080,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
   { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { "kettlebell-snatch": { told: SNATCH_LOSES("as the video ends he comes to the phone, out of the picture from 24.8 s") }, curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
-  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your upper body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your upper body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
+  { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your upper body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your upper body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." }, "standing-leg-curl": { told: "54r: done 1.5 times as slowly, as he stands on one leg and puts the other knee on the chair, a standing leg curl's own movement, and that leg goes out of sight, it is told \"Keep your whole body in view.\" once, never counted. As filmed and under every other replay it says nothing." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
     movement: "sit-up",

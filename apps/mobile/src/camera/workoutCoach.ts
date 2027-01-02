@@ -32,7 +32,7 @@ export const SHORT_REST_MS = 30_000;
 /** A rest from which a short one has room for a how-to before another exercise, and one with room for "Get ready." after it. */
 export const HOW_TO_REST_MS = 15_000;
 export const READY_REST_MS = 22_000;
-/** How long before the rest's end each line starts. The longest how-to (7.44 s) ends before "Get ready.", which ends before
+/** How long before the rest's end each line starts. The longest how-to (7.55 s) ends before "Get ready.", which ends before
  *  the beeps of the last 3 s (a test holds the recorded clips to it). */
 export const NEXT_AT_MS = 19_000;
 /** What "Next exercise.", the longest name and the longest how-to take together, said one after the other. */

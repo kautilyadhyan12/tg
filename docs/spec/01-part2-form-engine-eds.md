@@ -4815,6 +4815,65 @@ half in front.
   and the most a member is told is to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 4 on the laptop's
   reading, not on the phone's (written on his video). A person lying side on needs about 4 m of width, so the phone stands 3 to 4 m away.
 
+**As built, the leg machines (54r, 2027-01-01; `rulings/2027-01-01-54r.md`).** Kd's leg extension, lying Leg Curl, Multi-Gym Leg Curl (done standing) and horizontal leg press
+folders, four exercises on four movements of their own (`movements/leg-extension.json`, `lying-leg-curl.json`, `standing-leg-curl.json`, `leg-press.json`), each a camera file of
+its research file's every mistake with its how-to (voice lines version 33, Kd's recording): the Leg Extension (`exercises/leg_extension.json`, 11), the Lying Leg Curl
+(`lying_leg_curl.json`, 13), the Standing Leg Curl (`standing_leg_curl.json`, 13) and the Horizontal Leg Press (`horizontal_leg_press.json`, 13), the one on weight and short reps
+split in two in the last three. A camera job: no page, picture or clip; the four wait for theirs, and their camera is KWAZO Pro's. **The videos:** 11, all new, each counted by
+eye from pictures at 2 to 4 a second. Judged: 10 sets of 9 people, 21 reps (the man on the orange lying machine and on the orange standing one taken for one). A fourth lying
+video, of the legs alone and then another machine, went out of Kd's folder that day and is not used.
+- **Four movements, measured first.** All four are told by the knee with the trunk all but still; what parts them is where the body is and what goes with the knee. Leg extension:
+  sat up, the thighs still on the seat, the shin swinging up with the knee. Leg press: the knees drawn up above the hips and the feet out on a plate, the hips opening with the
+  knees. Lying curl: face down, the trunk 86 to 96 degrees from upright. Standing curl: the thigh hanging, moving 9 degrees at the most, where the lying one's is read to move up
+  to 32 (the far leg, seen for a picture or two behind the near one); one line for both let lunges in or lost proper lying curls.
+- **The leg extension and the leg press, each leg by itself** (`drive.sides` "each", on a new measure of both sides, `both knees`, with `thighs lean` and `shins lean`): one leg
+  or two, the far one read or hidden. A rep begins with the knees bent, as the machine does, and ready ends under where a rep is told it stopped short (112 and 108 degrees): with
+  120, a leg raised over five seconds still stood ready at 118, and a proper rep was cut in two and told to straighten further. **The leg extension** counts when the knee opens
+  30 degrees and comes to 125 or more ("Straighten your legs further to count."): a man filmed from a little in front reads 144 with his legs straight, one side on 167. Another
+  movement, silent: the thighs under 45 degrees from hanging (standing up), moving 30, or the shin swinging up less than 0.6 for each degree of the knee (`fold`). **The leg
+  press**: 45 degrees and to 125 ("Push until your legs are almost straight to count."); silent: the hips not opening (15), the thighs under 60 or the shins under 45 from hanging
+  (standing up), the trunk moving 20.
+- **The curls, by the more bent knee** (`more bent knee`, and that leg's own thigh, `more bent knee thigh lean`; new measures, every movement's to use): as a standing curl
+  reaches its top the curled shin passes behind the knee and the model changes the two legs' names for a moment (82 and 170 degrees, then 158 and 86, then 81 and 176), so the
+  curling leg read by its name was three curls. Whichever leg it is called, the curling one is the more bent. **One leg read alone is not taken for it** (`bentNow`) where the two
+  legs had just been read 45 degrees or more apart and it is over 10 degrees straighter than the more bent knee last given: that is the standing leg, whatever the model calls it,
+  as the curled one hides. Nothing is read then for up to 0.6 s, in 3D either, longer than a rep whose drive goes unread is waited for, so a curl whose top is out of sight for
+  half a second and more may count nothing and be told "Keep your whole body in view." (now and then "Curl all the way up to count."), and seldom two (4 of the re-check's 192
+  plays with the whole curled leg hidden for most of a second about the top, 37 before); at 1.5 s, a man standing still after his curl was 1.7 s in being found ready (the
+  re-check, N1). At 30 degrees apart a lying curl's far leg, misread behind the near for a picture or two, was waited for, and a proper curl lost. **A curl is over only once the
+  leg has stayed back for 0.05 s** (`Movement.backFor`, a new field any movement may have): on the phone's reading of Kd's first lying curl the knee on its way down went from 109
+  degrees to 150 in one picture and back to 142, and done 1.7 times as slowly that one picture ended the rep and the rest was another (both round one); at 0.15 s ten quick curls
+  with no pause ran together. Both count from 60 degrees of closing ("Curl all the way up to count.").
+- **Where the phone goes: the side.** From half in front (leg extension1, its clip's source) the roller lies over both feet with the legs out and the model guesses them: with the
+  other rules it counted 2 as filmed, 0 to 3 with the phone 4 degrees further round, and told a man his straight legs were not. The shin's swing keeps the camera silent there,
+  and the member is told "Stand your phone a few steps away, side on to you.", with the leg extension's picture on the screen too (`Place.overPicture`), since its clip is drawn
+  from that very place. The standing curl has a line of its own, "Stand side on to your phone, the working leg nearer it." (`place_phone_near_leg`): with the far leg working, the
+  standing one hides it between two curls, and by drawing some are lost.
+- **One correction, on the lying curl:** the trunk tilted head down 13 degrees or more from where it lay, at the top of the curl, side on: "Keep your hips down on the bench."
+  after the second. Lying, unlike upright, the trunk's lean has a direction. Kd's three people's proper curls tilt it 7.0 at the most; the line is a reason's (hips lifted about
+  10 cm), no video showing the mistake. Tried first and not kept: the trunk against the thigh, which read a good first curl 29 degrees off. **Not built, as the plan allowed:**
+  rocking back on the leg extension, since near upright forward and back read alike.
+- **Measured:** every judged set counts by eye under its own file, as filmed, with its person left out, under every replay that must hold, from a phone on the floor, and done
+  three and four times as slowly, on the laptop's reading and on the phone's, nothing marked or said but "Keep your whole body in view." of a rep somebody walked in front of.
+  Every other movement's video counts 0 under the four, as filmed and under every held replay, and one word is told (the standing curl, a man standing on one leg who puts the
+  other knee on a chair, played slower, written on his video). (21,075 rows, played again under each file changed after them.)
+- **Shaken and turned:** every point shaken 1 cm, twenty draws of each reading, no set moves (with the lying curl's stillness at 5 degrees, two draws lost a man's both curls, who
+  turns without resting; with 7, a man on the floor drawing his knees up slowly was told to curl further: 6). From seven tenths of its time to four times it, on both readings,
+  turned 12 degrees and not, never one more. With the phone carried to 32 degrees further round, either way, no rep is ever two; what counts less there is written in
+  `legMachinesProof.test.ts`: the leg extension filmed from a little in front loses its reps from 8 to 12 degrees further in front, silent, and the other from 32; a lying curl
+  one of two at 32; a standing curl held at its top out of sight is told "Keep your whole body in view." from 20.
+- **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers. What stayed still and how far each rep came back are compared for the leg
+  press alone: no set of the other three has reps enough.
+- **What the camera does not check** (each with why in its file): the pad, the pivot, the plate, the weight and the stops, the back's shape, which muscle works, locked knees, the
+  pace, the toes, one leg against the other (from the side the near hides the far) and pain.
+- **Limits, in plain sight:** the leg extension rests on two men's three reps, both filmed a little in front of side on. The standing curl rests on two men. No video shows the
+  mistake the camera corrects. Hands moving before a leg press can count as an arm curl or a seated row to those two (leg press3, written on his video). **The camera cannot
+  tell:** feet swung idly in the leg extension's seat, the knees between 88 and 118 degrees, from half reps, and tells them "Straighten your legs further to count."; a standing
+  thigh stretch, the heel pulled to the seat and let go, from a standing leg curl, and counts it. Curls lowered less far than the first rest (to 135 degrees from a rest at 170)
+  count nothing, in silence, as in every movement: back is measured from where the set began. A working leg out of sight each time it bends past about 110 degrees can be told
+  "Curl all the way up to count." or counted wrongly: the member is asked to stand with it nearer the phone. A proper standing curl can be refused where the standing leg alone
+  goes out of sight on its way down (14 of 128 plays, no video as filmed), and is told "Keep your whole body in view."
+
 ### 12.6 The coach's voice (added to §11.8)
 
 **Amended 2026-12-16 and 2026-12-17 (Kd, `rulings/2026-12-16-53j-plan.md`, `rulings/2026-12-17-53j.md`):** encouragement and an
@@ -5200,7 +5259,7 @@ measurement, never read from this table.
 | 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
 | 54q-i | The leg raise, new: the body held up or lying, the legs rise | Captain's Chair Knee Raise (2) · Captain's Chair Oblique Knee Raise (1) · Captain's Chair Straight-Leg Raise (3) · Parallel-Bar Knee Raise (4) · Parallel-Bar Leg Raise (3) · Decline-Bench Reverse Crunch (5) | 6 | 18 |
 | 54q-ii | The dip, new; the support hold (timed only, 52c-ii) and the tuck L-sit | Parallel-Bar Dip (2) · Band-Assisted Parallel-Bar Dip (2) · Weighted Parallel-Bar Dip (1) · Parallel-Bar Support Hold (1) · Parallel-Bar Tuck L-Sit (2) | 5 | 8 |
-| 54r | The knee alone at a machine, and the leg press, new | leg extension (3) · lying Leg Curl (4) · Multi-Gym Leg Curl (2) · horizontal leg press (3) | 4 | 12 |
+| 54r | The knee alone at a machine, and the leg press, new: four movements (measured 2027-01-01) | leg extension (3) · lying Leg Curl (4; one went out of his folder that day) · Multi-Gym Leg Curl (2) · horizontal leg press (3) | 4 | 12 |
 | 54s-i | The push press and the jerk, new: the legs drive, the arms press | Barbell Push Press (5) · Kettlebell Push Press (3) · Barbell Push Jerk (3) · Barbell Split Jerk (7) | 4 | 18 |
 | 54s-ii | The squat into a press, new | Barbell Thruster (6) · Kettlebell Thruster (3) · Barbell Sots Press Behind The Neck (2) | 3 | 11 |
 | 54t-i | The kettlebell swing and snatch, new | Two-Handed Kettlebell Swing (3) · One-Handed Kettlebell Swing (3) · Kettlebell Snatch (3) | 3 | 9 |

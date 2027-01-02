@@ -414,11 +414,16 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
       "forearms lean",
       "both elbows",
       "wrists height",
+      "both knees",
+      "thighs lean",
+      "shins lean",
       "higher upper arm lean",
       "higher arm elbow",
       "straighter elbow",
+      "more bent knee",
+      "more bent knee thigh lean",
     ]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 17);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 22);
   });
 });
 
