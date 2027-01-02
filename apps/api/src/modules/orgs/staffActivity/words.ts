@@ -553,6 +553,12 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.class_session_changed": (s) => `Changed one${quoted(s.about)} class${onDay(s, "date")}`,
   "org.class_session_cancelled": (s) => `Cancelled${quoted(s.about)}${onDay(s, "date")}`,
   "org.class_session_restored": (s) => `Put${quoted(s.about)} back on${onDay(s, "date")}`,
+  // Who taught a class that is over, and whether it took place (32b-i).
+  "org.class_coach_recorded": (s) => `Recorded ${worker(s)} as the coach of${quoted(text(s, "className"))}${onDay(s, "date")}`,
+  "org.class_no_coach_recorded": (s) => `Recorded that${quoted(s.about)}${onDay(s, "date")} took place without a coach`,
+  "org.class_took_place": (s) => `Recorded that${quoted(s.about)}${onDay(s, "date")} took place`,
+  "org.class_not_held": (s) => `Recorded that${quoted(s.about)}${onDay(s, "date")} did not take place`,
+  "org.class_left_unmarked": (s) => `Left attendance unmarked for${quoted(s.about)}${onDay(s, "date")}`,
   "org.class_session_online_changed": (s) => `Changed whether one${quoted(s.about)} class is online`,
   "org.class_booking_marked": (s) => {
     const status = STATUS_WORDS[text(s, "status") ?? ""];

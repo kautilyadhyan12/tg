@@ -710,6 +710,7 @@ export async function listMyOrgs(
       paymentOverdue: r.staffRole === null ? null : r.paymentOverdue,
       membersNeedReview: privileges.includes("members.confirm") ? (needReview.get(r.id) ?? 0) : 0,
       ownHours: r.ownHours,
+      ownWork: r.ownWork,
       paymentOverdueThrough: r.staffRole === null ? null : r.paymentOverdueThrough,
       // A fact about the gym for its staff (the Settings box and the Invite screen).
       postalAddress: r.staffRole === null ? null : r.postalAddress,

@@ -320,6 +320,24 @@ export async function appointmentsOf(sql: SqlOrTx, gymId: string, trainerId: str
   return rows.map(toAppointment);
 }
 
+/** Sessions `a` the caller picks (Staff hours, 32b-i), with the names of their trainer and of whoever marked them. */
+export async function namedAppointments(
+  sql: SqlOrTx,
+  gymId: string,
+  which: PendingQuery<Row[]>,
+  order: PendingQuery<Row[]>,
+  limit: number,
+): Promise<(AppointmentRow & { trainerName: string | null; markedBy: string | null })[]> {
+  const rows = await sql`
+    SELECT ${APPOINTMENT(sql)}, t.display_name AS trainer_name, k.display_name AS marked_by ${FROM(sql)}
+    LEFT JOIN users t ON t.id = a.trainer_user_id LEFT JOIN users k ON k.id = a.marked_by
+    WHERE a.gym_id = ${gymId} AND ${which} ORDER BY ${order} LIMIT ${limit}`;
+  return rows.map((row) => {
+    const named = z.object({ trainer_name: z.string().nullable(), marked_by: z.string().nullable() }).parse(row);
+    return { ...toAppointment(row), trainerName: named.trainer_name, markedBy: named.marked_by };
+  });
+}
+
 /** One session of this gym, or null. `lock`: held until the transaction ends. */
 export async function appointmentById(sql: SqlOrTx, gymId: string, id: string, lock: boolean): Promise<AppointmentRow | null> {
   const rows = await sql`
@@ -404,10 +422,10 @@ export async function markCancelled(
 
 /** A session marked came or no-show. The caller holds the gym's lock and has decided it
  *  by the rule; a cancelled session is never one of these rows. */
-export async function markAttendance(tx: TransactionSql, input: { gymId: string; id: string; status: "attended" | "no_show" }): Promise<void> {
+export async function markAttendance(tx: TransactionSql, input: { gymId: string; id: string; status: "attended" | "no_show"; by: string }): Promise<void> {
   const rows = await tx<{ id: string }[]>`
     UPDATE gym_pt_appointments
-    SET status = ${input.status}
+    SET status = ${input.status}, marked_by = ${input.by}
     WHERE gym_id = ${input.gymId} AND id = ${input.id} AND status = ANY(${[...PT_HOLDS_TIME]}::text[])
     RETURNING id`;
   if (rows.length !== 1) throw new Error("a session was not there to mark");

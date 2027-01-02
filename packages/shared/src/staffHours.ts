@@ -340,7 +340,19 @@ export const hoursWeekStartResponseSchema = z.object({ weekStart: weekStartSchem
 export const decimalHours = (minutes: number): number => Math.round((minutes / 60) * 10_000) / 10_000;
 
 export const STAFF_HOURS_FILE_HEADINGS = ["Day", "Staff", "Start", "Finish", "Hours", "Decimal hours", "Approval", "Approved by", "Notes"] as const;
-export const STAFF_HOURS_TOTALS_HEADINGS = ["Staff", "Approved hours", "Not approved yet", "All hours", "No clock-out"] as const;
+export const STAFF_HOURS_TOTALS_HEADINGS = [
+  "Staff",
+  "Approved hours",
+  "Not approved yet",
+  "All hours",
+  "No clock-out",
+  "Classes",
+  "Attendees",
+  "Sessions",
+  "No-shows",
+  "Late cancellations",
+  "Sessions not marked",
+] as const;
 
 /** "Staff hours 21 Dec 2026 – 27 Dec 2026.xlsx". */
 export function staffHoursFileName(from: string, to: string): string {

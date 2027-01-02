@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2027-01-02";
+export const LEGAL_UPDATED_ON = "2027-01-03";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -264,7 +264,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "staff_hours",
-    what: "The hours a user recorded as a member of a business's staff: each clock-in and clock-out, whether a time was added later, and each approval and correction, with its reason and the person who made it",
+    what: "The hours a user recorded as a member of a business's staff: each clock-in and clock-out, whether a time was added later, and each approval and correction, with its reason and the person who made it; and the classes they taught and the personal training sessions they gave, with the person who recorded or corrected them",
     howLong: "Retained for as long as the participating business continues to maintain its record of the hours its staff worked. Following account deletion, the individual is displayed as a deleted user.",
   },
   {
@@ -632,7 +632,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("7.8. Information Visible to Other Members"),
           p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, your own photo, if you add one, and the posts and comments you publish on its page. On your profile they can also see how many workouts you have saved, the reps the camera counted, the distance you have run, your training streak in weeks, and the badges you earned for training. They are never shown your food, your weight, your calories, your run maps, or the badges you earned for food or calories."),
           p("You can hide yourself from the business's leaderboards, and hide your training numbers and badges on your profile from its other members, at any time through:"),
-          strong("Me → Settings → Hide me"),
+          strong("Me â†’ Settings â†’ Hide me"),
         ],
       },
       {
@@ -654,6 +654,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("A business may not enter the categories of information that the KWAZO Business Terms prohibit, such as payment card numbers, government identification numbers, or medical records, and member-list imports discard columns that appear to contain them."),
           p("KWAZO processes and stores this information only to provide the Services to the business."),
           p("A business can choose to record the hours its staff work. For each member of staff it does this for, KWAZO records the time of each clock-in and clock-out, whether a time was added later, any hours the business adds, changes, or removes, with the reason given and the person who did so, and who approved the hours. While they work for the business, the member of staff can see their own hours, with those changes and reasons. The business's owners, and the staff an owner gives that permission, can see, approve, correct, and export everybody's. Other staff and members cannot see them. KWAZO does not record where the person is when they clock in or out."),
+          p("KWAZO also adds up, for each member of staff, the classes they taught, how many people attended those classes, and the personal training sessions they gave. It records the person who marked each session, and any correction a business makes afterwards to who taught a class or whether it took place. These totals are shown to the same people as staff hours: the member of staff for their own, and the business's owners and the staff an owner gives that permission for everybody's."),
           h3("8.3. Business Activity Logs"),
           p("Changes made by authorized staff in KWAZO are recorded in the Application's change logs, to support the operation, accountability, and security of the Services."),
           h3("8.4. Inactive Business Data"),
@@ -753,13 +754,13 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("Depending on where you live, you have rights over your personal information, including the rights to access, correct, delete, and receive a copy of it, to object to or restrict its processing, and to withdraw your consent. KWAZO offers these rights to every user, wherever they live."),
           h3("11.1. Access and Data Portability"),
           p("You may access and download your personal information, in a structured, machine-readable format (JSON), through:"),
-          strong("Me → Settings → Download my data"),
+          strong("Me â†’ Settings â†’ Download my data"),
           h3("11.2. Correction"),
           p("You may review and correct your account information through:"),
-          strong("Me → Settings"),
+          strong("Me â†’ Settings"),
           h3("11.3. Deletion"),
           p("You may delete your KWAZO account through:"),
-          strong("Me → Settings → Delete account"),
+          strong("Me â†’ Settings â†’ Delete account"),
           p("An individual who owns a business that uses KWAZO first makes someone else the owner of each business they own, and can then delete their account."),
           h3("11.4. Objection, Restriction, and Withdrawal of Consent"),
           p("You may contact KWAZO to:"),
@@ -995,7 +996,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "ending",
         heading: "10. Account Deletion, Suspension, and Termination",
         blocks: [
-          p("10.1. You may delete your account at any time, in the Application through Me → Settings → Delete account, or on the KWAZO website. If you own a business that uses KWAZO, you first make someone else the owner of each business you own. Your information is then handled as Section 10 of the Privacy Policy describes."),
+          p("10.1. You may delete your account at any time, in the Application through Me â†’ Settings â†’ Delete account, or on the KWAZO website. If you own a business that uses KWAZO, you first make someone else the owner of each business you own. Your information is then handled as Section 10 of the Privacy Policy describes."),
           p("10.2. KWAZO may suspend (block) or terminate an account that materially violates these Terms, or where applicable law requires it. While an account is blocked, its user cannot sign in, and its posts, comments, photo, and leaderboard entries are not shown to other members. What its user posted for a business as its staff belongs to that business and stays, without the user's name. Nothing in the account is deleted because it is blocked, and its user may still delete it on the KWAZO website."),
           p("10.3. Where an account is suspended or terminated for a violation, KWAZO will provide the affected user with an explanation of the reason for that action, except where applicable law prohibits it."),
           p("10.4. Sections 3, 8.1, 9.3, 12, 13, and 14 survive the deletion or termination of an account."),
@@ -1151,7 +1152,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           list("Workout information.", "Exercise form scores.", "Training streaks and participation in challenges."),
           p("The following is shared with the business only with your permission:"),
           list("Meals and nutritional information.", "Body weight.", "Body measurements."),
-          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, and on your profile your counts of workouts, reps the camera counted, distance run, your training streak in weeks, and the badges you earned for training, unless you hide yourself through Me → Settings → Hide me."),
+          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, and on your profile your counts of workouts, reps the camera counted, distance run, your training streak in weeks, and the badges you earned for training, unless you hide yourself through Me â†’ Settings â†’ Hide me."),
           h3("4.4. Cards You Share"),
           p("When you share a run, workout, or meal as a card, any consumer health data on it, such as calories or heart rate, goes from your device only to the application or person you choose; KWAZO does not send it. If you choose Add to Instagram story, Instagram also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO. On an iPhone, Instagram takes the card from your device's clipboard, where it stays on that device only, until you return to KWAZO and for no longer than five minutes. Your last two cards stay in the Application's temporary storage on your device until you make newer ones, sign out, or delete your account."),
         ],
@@ -1165,10 +1166,10 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           p("You may confirm whether KWAZO collects, shares, or holds consumer health data about you, and request a list of the third parties with which it has been shared, together with a way to contact them."),
           h3("5.2. Right to Access"),
           p("You may request access to the consumer health data that KWAZO holds about you. You may also access and download your personal information in the Application through:"),
-          strong("Me → Settings → Download my data"),
+          strong("Me â†’ Settings â†’ Download my data"),
           h3("5.3. Right to Deletion"),
           p("You may request the deletion of your consumer health data, or delete your account in the Application through:"),
-          strong("Me → Settings → Delete account"),
+          strong("Me â†’ Settings â†’ Delete account"),
           p(`Deleted data is removed as Section 10 of the KWAZO Privacy Policy describes, and is removed from backup copies within ${String(BACKUP_MOST_DAYS)} days of its removal from KWAZO's database.`),
           h3("5.4. Right to Withdraw Consent"),
           p("You may withdraw consent you have given to the collection, use, or sharing of your consumer health data."),

@@ -220,6 +220,14 @@ export const gymClassSessions = pgTable(
     online: boolean("online").notNull().default(false),
     onlineLink: text("online_link"),
     onlineAlone: boolean("online_alone").notNull().default(false),
+    /** Once the class has started, staff said how it stands (0312; 32b-i): that it took place, and who taught it, or, with
+     *  `status` cancelled, that it did not. Null until they do, which is nearly always. */
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    confirmedBy: uuid("confirmed_by").references(() => users.id, { onDelete: "set null" }),
+    /** Whose class it was before somebody else took it for the day; null while nobody did. */
+    coveredForUserId: uuid("covered_for_user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Staff left who attended unmarked, and are not asked again. */
+    attendanceLeft: boolean("attendance_left").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -242,5 +250,7 @@ export const gymClassSessions = pgTable(
     uniqueIndex("gym_class_sessions_schedule_date_uq").on(t.scheduleId, t.localDate),
     index("gym_class_sessions_gym_starts_idx").on(t.gymId, t.startsAt),
     index("gym_class_sessions_type_starts_idx").on(t.classTypeId, t.startsAt),
+    // The classes one person taught, and whether this business names coaches at all (32b-i).
+    index("gym_class_sessions_coach_idx").on(t.gymId, t.coachUserId, t.startsAt).where(sql`${t.coachUserId} IS NOT NULL`),
   ],
 );

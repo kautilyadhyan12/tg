@@ -514,6 +514,8 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // the default it started from), and it is on the same footing as its two
   // neighbours: `ON DELETE set null`, so a coach genuinely deleted takes the
   // name off the repeat and leaves the repeat standing.
+  // gym_class_sessions.covered_for_user_id and confirmed_by — whose class it was before somebody else took it, and who said
+  // afterwards who taught it or that it did not take place (`0312`), on the same footing; `ON DELETE set null`.
   "gym_class_types",
   "gym_class_schedules",
   "gym_class_sessions",
@@ -603,8 +605,8 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // personal training and who wrote it down (`0081`), on the same footing; it goes with
   // the trainer's row, and `created_by` is `ON DELETE set null`.
   "gym_trainer_time_off",
-  // gym_pt_appointments.trainer_user_id and booked_by — which member of staff takes a
-  // personal-training session and who booked it (`0079`), on the same footing;
+  // gym_pt_appointments.trainer_user_id, booked_by and marked_by — which member of staff takes a
+  // personal-training session, who booked it (`0079`) and who marked it (`0312`), on the same footing;
   // `ON DELETE set null`, the session kept since a pack may have been charged for it. The
   // person booked is a record on the gym's list, not an account.
   "gym_pt_appointments",

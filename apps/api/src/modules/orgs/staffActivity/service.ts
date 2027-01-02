@@ -156,7 +156,9 @@ export async function getStaffActivity(deps: StaffActivityDeps, org: OrgRow, que
     const payer = payerOf(note);
     if (payer !== null) ask({ kind: "entry", id: payer });
   }
-  const formerStaff = workers.filter((w) => !w.current).map((w) => w.userId);
+  // Whoever a note records as a class's coach worked here when it was written, whether or not they ever made a note of their own.
+  const coaches = page.flatMap((n) => (n.action === "org.class_coach_recorded" && n.targetId !== null && UUID.test(n.targetId) ? [n.targetId] : []));
+  const formerStaff = [...workers.filter((w) => !w.current).map((w) => w.userId), ...coaches];
   const names = ids.size === 0 ? new Map<string, string>() : await repo.readNames(deps.sql, org.id, ids, formerStaff);
 
   const words = orgWords(org.orgType);

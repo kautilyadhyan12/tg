@@ -15,9 +15,9 @@
 //   atRisk          At risk               `members.read`
 //   reported        Updates               `posts.manage`
 //   askedPhotos     Updates               `posts.manage`
-//   staffHours      Hours and pay         `hours.manage`
+//   staffHours      Staff hours           `hours.manage`, and its classes and sessions `schedule.manage`
 import type { Sql } from "postgres";
-import { attentionResponseSchema, type Attention, type AttentionResponse, type OrgPrivilege } from "@app/shared";
+import { attentionResponseSchema, reviewCount, type Attention, type AttentionResponse, type OrgPrivilege } from "@app/shared";
 import { dayInTz } from "../../gamification/streak.js";
 import { countAtRisk } from "../atRisk/service.js";
 import { countNewLeads, countWantsWaiting } from "../leads/repo.js";
@@ -32,7 +32,7 @@ import { countAskedPosts, countReported } from "../posts/repo.js";
 import { reportedComments } from "../posts/commentsRepo.js";
 import { countAskedPictures, countReportedPictures } from "../pictures/repo.js";
 import { requireStaff } from "../service.js";
-import { hoursToApprove } from "../staffHours/service.js";
+import { endedToReview } from "../staffHours/work.js";
 import { READ_SCOPE } from "../payments/chargebacks.js";
 import { readConnection, readGym } from "../payments/repo.js";
 import type { SquareEnvironment } from "../payments/square.js";
@@ -102,7 +102,11 @@ export async function getAttention(deps: AttentionDeps, gymId: string, userId: s
         }))
       : null,
     may("posts.manage") ? Promise.all([countAskedPosts(deps.sql, gymId), countAskedPictures(deps.sql, gymId, now)]).then(([posts, own]) => ({ count: posts + own })) : null,
-    may("hours.manage") ? hoursToApprove(deps, gymId, { userId, owner: reader.owner }) : null,
+    may("hours.manage")
+      ? endedToReview(deps, gymId, { userId, owner: reader.owner, corrects: may("schedule.manage") }).then((r) =>
+          r === null ? null : { count: reviewCount(r), classes: r.classes, sessions: r.sessions, toApprove: r.toApprove, noFinish: r.noFinish, from: r.from, to: r.to },
+        )
+      : null,
   ]);
 
   const attention: Attention = { chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, membershipsToGive, atRisk, reported, askedPhotos, staffHours };

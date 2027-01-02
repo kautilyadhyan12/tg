@@ -1380,6 +1380,9 @@ export const myOrgSchema = orgSummarySchema.extend({
   /** The caller's own clock here (32a-i): `clocks` while the owner has Records hours on for them, or an
    *  entry of theirs waits for its clock-out; `kept` where only past hours are; null for neither. */
   ownHours: z.enum(["clocks", "kept"]).nullable().optional(),
+  /** The caller is on the staff here and coaches a class or takes personal training sessions, so they have a page of their
+   *  own work to read (32b-i); from an api too old to send it, nothing. */
+  ownWork: z.boolean().optional(),
   /** How many messages in the caller's own inbox from this gym are new, for the dot beside
    *  My Gyms in the menu (ROADMAP 20a-ii). The same count as the inbox's `unread`; 0 for
    *  somebody who is not a member, and from an api too old to send it. */

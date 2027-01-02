@@ -831,9 +831,9 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     await worked(gym, priya, "2026-12-27", "09:00", "17:00");
     await worked(gym, priya, "2026-12-26", "09:00", "17:00");
     await worked(gym, arjun, "2026-12-26", "09:00", "17:00");
-    expect(await bell()).toEqual({ count: 2, toApprove: 2, noFinish: 0, from: "2026-12-21", to: "2026-12-27" });
+    expect(await bell()).toEqual({ count: 2, classes: 0, sessions: 0, toApprove: 2, noFinish: 0, from: "2026-12-21", to: "2026-12-27" });
     // His own are an owner's to approve, so they are not his reminder; nobody without the permission has one.
-    expect(await bell(arjun)).toEqual({ count: 1, toApprove: 1, noFinish: 0, from: "2026-12-21", to: "2026-12-27" });
+    expect(await bell(arjun)).toEqual({ count: 1, classes: 0, sessions: 0, toApprove: 1, noFinish: 0, from: "2026-12-21", to: "2026-12-27" });
     expect([await bell(maya), await bell(priya)]).toEqual([null, null]);
     // A clock-out missed last week waits too. Somebody who clocked in last night and is still here does not.
     await worked(gym, maya, "2026-12-27", "22:00", null);
@@ -842,12 +842,12 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     expect(await bell()).toMatchObject({ count: 3, toApprove: 2, noFinish: 1 });
     // The page it opens reads at most 62 days: the first eight weeks, and the rest once those are done.
     await worked(gym, ravi, "2026-10-14", "09:00", "17:00");
-    expect(await bell()).toEqual({ count: 1, toApprove: 1, noFinish: 0, from: "2026-10-12", to: "2026-12-06" });
+    expect(await bell()).toEqual({ count: 1, classes: 0, sessions: 0, toApprove: 1, noFinish: 0, from: "2026-10-12", to: "2026-12-06" });
     await approveAll(gym, gym.owner, { from: "2026-10-12", to: "2026-12-06" });
     expect(await bell()).toMatchObject({ count: 3, from: "2026-12-21" });
     await approveAll(gym);
     // Nothing left to press Approve on: only a clock-out to add.
-    expect(await bell()).toEqual({ count: 1, toApprove: 0, noFinish: 1, from: "2026-12-21", to: "2026-12-27" });
+    expect(await bell()).toEqual({ count: 1, classes: 0, sessions: 0, toApprove: 0, noFinish: 1, from: "2026-12-21", to: "2026-12-27" });
     // The week is the business's own: where it starts on a Sunday, the 27th is this week.
     await sql`UPDATE gyms SET hours_week_start = 7 WHERE id = ${gym.id}`;
     try {
@@ -871,7 +871,7 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     expect(decodeURIComponent(String(res.headers["content-disposition"]))).toContain("Staff hours 21 Dec 2026 – 27 Dec 2026.xlsx");
     const sheets = (await readXlsxFile(res.rawPayload)) as { sheet: string; data: unknown[][] }[];
     const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
-    expect(sheets.map((s) => s.sheet)).toEqual(["Hours", "Totals"]);
+    expect(sheets.map((s) => s.sheet)).toEqual(["Hours", "Classes", "Sessions", "Totals"]);
     expect(sheets[0]?.data).toEqual([
       ["Day", "Staff", "Start", "Finish", "Hours", "Decimal hours", "Approval", "Approved by", "Notes"],
       [day("2026-12-21"), "Priya Sharma", "9:02 AM", "6:10 PM", "9 h 08 min", 9.1333, "Approved", "Approval Gym Owner", null],
@@ -880,7 +880,7 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
       [day("2026-12-24"), "Arjun Das", "9:00 AM", "5:30 PM", "8 h 30 min", 8.5, "Not approved yet", null, "Added by Arjun Das: =1+1, <b>"],
       [day("2026-12-26"), "Ravi Nath", "9:00 AM", "No clock-out", null, null, "Not approved yet", null, null],
     ]);
-    expect(sheets[1]?.data.slice(0, 5)).toEqual([
+    expect(sheets[3]?.data.slice(0, 5).map((row) => row.slice(0, 5))).toEqual([
       ["Staff", "Approved hours", "Not approved yet", "All hours", "No clock-out"],
       ["Arjun Das", 0, 8.5, 8.5, 0],
       ["Priya Sharma", 9.1333, 4.5, 13.6333, 0],
@@ -907,7 +907,7 @@ d("Staff hours: who approves and corrects whose, and what an approval holds (rea
     expect(new Set(lines.map((l) => [l[0], l[1], l[2]].map(String).join(" "))).size).toBe(1200);
     const hours = (values: unknown[]): number => values.reduce<number>((sum, v) => sum + (typeof v === "number" ? v : 0), 0);
     expect(hours(lines.map((l) => l[5]))).toBeCloseTo(table?.hours ?? 0, 0);
-    const everyone = (sheets[1]?.data ?? []).find((l) => l[0] === "Everybody");
+    const everyone = (sheets[3]?.data ?? []).find((l) => l[0] === "Everybody");
     expect(Number(everyone?.[3])).toBeCloseTo(table?.hours ?? 0, 2);
   }, T);
 
