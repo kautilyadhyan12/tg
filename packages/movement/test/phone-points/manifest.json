@@ -556,9 +556,25 @@
    "kept": "e4533196c8f3379c57c9a21ab9b230a543e1e336bcdea9f3a2006b653ed2c320",
    "pictures": "f3a4220ed969d53169b23aa410c6f0e208b7b2a195bb65fa7fba9237d1566d21"
   },
+  "halo_kettlebell_0.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "706762eeee66fcf4f07dc79a95548e5ad50df41e755c1e260458bf104dc1b4c9",
+   "pictures": "877d1956d17bcc311921c9342392adf433d2cef370ae152d4a510720ccece733"
+  },
+  "halo_kettlebell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "336f6aa775c946bed394630812939f61f22334d14973e322ec37fd2766c74cd1",
+   "pictures": "470a6b49394fe8428261b315b991986ba4a37bac45131a9f8c9bcfdbc19a7404"
+  },
   "halo_kettlebell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "f5fe818b6aad541d2e8ab52b770f657fe0ec73f06032d9740a19f84f09289006",
    "pictures": "7f2e14cea0e7a36cb08661f144180034faeaa6c789254b6747cb5803ea0350f5"
+  },
+  "halo_plate_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "712f96d8b971e06fb58d06638b1edde2660a01f60837e1538c9b5db46035a596",
+   "pictures": "fbf59e86c635e943018eaf6214ba12a52f7975b76c2ebd39c5640d42879bdec9"
+  },
+  "halo_plate_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "6dd381a46c9cf317d717770884fceb480b804f3cb2eea2e980fa51ce0c10bd0b",
+   "pictures": "ba10eddf87ed89701c448eaef74c0da0c3b44498da625102d3b1fcf98e62d2d3"
   },
   "halo_plate.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "7a5e3dcff4ce39f1e2cbd45342be6af1e59a1d118afeebe29c781cc2e2c7adc7",
@@ -776,6 +792,22 @@
    "kept": "2801c7d6e5536a229cf1d01de80a282e04d46379203581b2dc7e359297ba7b0c",
    "pictures": "f3d229e535adbc0344a9636cdc4d7d1b52a9f9d7f5b320d83071f170023fa5a6"
   },
+  "pass_through_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "c44d2e1aa98acbf5ee68eb39ae5a5bd8e1247a5df1bd5454fce2330e5e201769",
+   "pictures": "241d7e546989b60d4d767e30ec0500be84fa001d19d4d22eb3598deb5cffcd45"
+  },
+  "pass_through_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "0686ea7e724bc6e13c7d511867ead0e82e60b799b5df4126caeb114b512c8a7e",
+   "pictures": "8c20992ad664f3e9f4f637c828c42f32db1ba84ced221067fb82a51f605bc81f"
+  },
+  "pass_through_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "42fed3fceb7d773cc3cf8ce2537e8238049737c9d3f680c8a16959f7de029e40",
+   "pictures": "5129f133f863e36ff23f60f2dbdc5d23fd656d660bcb795435e116f5a2e15d6a"
+  },
+  "pass_through_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "af941d4538abdac8697bded5505ed140aa34e7e058f35c1e020c9923b2d8a42f",
+   "pictures": "c440b74001e1b1c462bb8c99e13e75a3be2359666a65eb24980cf968b72db443"
+  },
   "power_clean_dumbbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "098dba24b869ed5f36b075eb2451e41257630e7e5b799e7369a88ccd4477a133",
    "pictures": "8929f6c007797608c197c549e66260bfa5d8e5a1908caaf3ed5f1db8f8ea8b34"
@@ -895,6 +927,18 @@
   "reverse_crunch_decline_2.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "9231f62bf3d9b933f653227960c6b1b6816679f0d06631ad47b234efea86374a",
    "pictures": "6ceb43fdb39b00a18317f102d917ffdf59d3cb9b3c5170cc38e60c5eaba46b3d"
+  },
+  "reverse_fly_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "be643d24676ff1864b0ff710d6d36c9da51aa3f7824448cb95d6f41437ba767b",
+   "pictures": "cca945a1f66753f42a08bf59f9b690c739db88d8bc490c3abed561a1b5489210"
+  },
+  "reverse_fly_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "fee1f5cb600a9590fe4485357a9ec62df88297a9c8bd7ca12ee69fbd0edc57c2",
+   "pictures": "d254cc585fb6c790ba203f5b88ef2add7ba5a98120c41263b3a3775d8e4f1b3b"
+  },
+  "reverse_fly_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "01b14a73f72221efbecdd915f2a66f76d52d087eb70cabeafffc69c07bb72448",
+   "pictures": "f1c69e400cb47b400e38b925963b35bbe1fd47cb99e9b053fde541030184f4a3"
   },
   "reverse_pulldown_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "26f7ddde47cb8200f9f4cc14f75ccf5dfb4b093be96e35b29adb22ce249b0d83",

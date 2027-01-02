@@ -23,7 +23,7 @@
       "at": "rep",
       "view": "side",
       "against": "standing",
-      "atMost": 15,
+      "atMost": 20,
       "refused": {
         "rule": "trunk still",
         "words": "Keep your torso still."
@@ -31,7 +31,7 @@
       "coach": {
         "words": "Keep your torso still."
       },
-      "from": "Not fitted: 15 degrees from where the torso stood, three times the most it moves in a proper halo seen side on (5, Kd's one woman filmed so). Read side on alone: from in front a lean back points at the phone. Past 25 the halo is not counted, and is told the same."
+      "from": "Not fitted: 20 degrees from where the torso stood; the most it moves in a proper halo seen side on is 5, and 18 with the phone 35 degrees further round (Kd's people). Read side on alone: from in front a lean back points at the phone. Past 25 the halo is not counted, and is told the same."
     },
     {
       "id": "head_moves",

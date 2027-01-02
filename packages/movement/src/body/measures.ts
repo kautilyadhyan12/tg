@@ -850,6 +850,13 @@ const HIGHER_HOLD = 500;
  *  higher one unread for a moment), and holding them blanked the drive for no cause; a one-arm kettlebell presser's free arm reads
  *  tens of degrees below her bell's arm (54 to 67 from hanging, her bell's arm 166 to 178, Kettlebell Push Press2). */
 const HIGHER_GAP = 10;
+/** An arm found again this many degrees above the other (`BodyMeasures.higherNow`), */
+const FOUND_ABOVE = 60;
+/** where the other has come down as far within this time, ms: the two were up together, and it is the same raise, not another. Left out of the
+ *  reading for as long, */
+const FOUND_MEMORY = 1500;
+/** or until it is within this many degrees of the other. */
+const FOUND_DOWN = 40;
 
 /** How long a straighter arm gone unread holds its place (`BodyMeasures.straighterNow`), ms: less than the half second a rep whose
  *  drive goes unread is waited for (matcher.ts `lost`), so what holds a rep never ends it. */
@@ -1064,6 +1071,11 @@ export class BodyMeasures {
   private lastT: number | null = null;
   /** How high each arm was last read, and when (`higherNow`). */
   private armsLast: ({ readonly t: number; readonly at: number } | null)[] = ARMS.map(() => null);
+  /** The arms' readings of the last `FOUND_MEMORY` ms, and the last picture's (`foundAgain`). */
+  private armsRead: { readonly t: number; readonly read: readonly (number | null)[] }[] = [];
+  private armsSeen: readonly (number | null)[] | null = null;
+  /** The arm found again above the other, and since when (`foundAgain`). */
+  private found: { readonly t: number; readonly side: number } | null = null;
   /** Each arm's elbow as the picture last gave it, and when (`straighterNow`). */
   private elbowsLast: ({ readonly t: number; readonly at: number } | null)[] = ARMS.map(() => null);
   /** The straighter elbow as given on the picture over the last `STRAIGHTER_HOLD` (`straighterNow`). */
@@ -1099,10 +1111,34 @@ export class BodyMeasures {
     });
     // Held: an arm unread now was read a moment ago well above the one read instead.
     const held = found !== null && this.armsLast.some((last, side) => last !== null && read[side] === null && t - last.t <= HIGHER_HOLD && found.at < last.at - HIGHER_GAP);
+    const again = this.foundAgain(t, read, found?.side ?? null);
     read.forEach((at, side) => {
       if (at !== null) this.armsLast[side] = { t, at };
     });
-    return held ? null : found;
+    if (held || found === null || again === null) return held ? null : found;
+    const lean = readings.get(again.lean);
+    const elbow = readings.get(again.elbow);
+    return lean === undefined || elbow === undefined ? null : { lean, elbow };
+  }
+
+  /** The arm to read in place of the higher one, `side`, where that one went unread and was found again far above the other, which had itself
+   *  just come down; null where the higher is the one to read. Behind the head in a halo both arms are up: with one of them unread for 0.6 s the
+   *  other, coming down, ended the circle, and the one found again overhead a tenth of a second later was a second circle (54p). */
+  private foundAgain(t: number, read: readonly (number | null)[], side: number | null): (typeof ARMS)[number] | null {
+    const seen = this.armsSeen;
+    this.armsSeen = read;
+    this.armsRead = this.armsRead.filter((a) => t - a.t <= FOUND_MEMORY);
+    if (side === null) return null;
+    const other = ARMS.length - 1 - side;
+    const at = read[side] ?? null;
+    const low = read[other] ?? null;
+    // Seen a moment ago, then unread: a far arm filmed side on, in view for the first time as the near one comes down, is the circle going on.
+    const unread = seen !== null && seen[side] === null && this.armsRead.some((a) => a.read[side] !== null);
+    const cameDown = low !== null && this.armsRead.some((a) => (a.read[other] ?? Number.NEGATIVE_INFINITY) >= low + FOUND_ABOVE);
+    if (this.found !== null && (this.found.side !== side || t - this.found.t > FOUND_MEMORY || at === null || low === null || at <= low + FOUND_DOWN)) this.found = null;
+    if (unread && at !== null && low !== null && at >= low + FOUND_ABOVE && cameDown) this.found = { t, side };
+    this.armsRead.push({ t, read });
+    return this.found === null ? null : (ARMS[other] ?? null);
   }
 
   /** The straighter elbow (`straighterElbow`), no reading while the arm that is likely the straighter goes unread for a moment. As a man

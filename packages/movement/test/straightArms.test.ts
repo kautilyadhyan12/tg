@@ -373,6 +373,6 @@ describe("each exercise's camera file", () => {
       return m === undefined ? undefined : { ...m, source: null };
     };
     expect(lean("weight_plate_halo")).toEqual(lean("kettlebell_halo"));
-    expect(lean("weight_plate_halo")).toMatchObject({ atMost: 15, refused: { rule: "trunk still", words: "Keep your torso still." } });
+    expect(lean("weight_plate_halo")).toMatchObject({ atMost: 20, refused: { rule: "trunk still", words: "Keep your torso still." } });
   });
 });

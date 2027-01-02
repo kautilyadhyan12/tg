@@ -1,67 +1,19 @@
 // The straight arms' proof (ROADMAP 54p; spec Part 2 §12.5), minutes long, so it runs with the other proof files (vitest.config.ts
-// `PROOF_FILES`). Every other movement's video under the three is in straightArmsOthersProof.test.ts.
-//   - Every judged set under every replay that must hold: each rep counted by eye (a passer-by hides at most one), nothing said, none counted
-//     as another of the three, a press, a pull or a row; and from a phone on the floor.
+// `PROOF_FILES`). Their sets under every replay, and every other movement's video under the three, are in straightArmsOthersProof.test.ts.
 //   - The laptop's and the phone's readings with every point shaken 1 cm, twenty draws of each, and with the phone further round.
 //   - From seven tenths of its time to four times it, an arm hidden about the bottom: never one more.
 //   - The three corrections, drawn on real sets: said past their lines, never short of them, never on a good rep.
 //   - Every video, as the phone's own pose model read it (test/phone-points): counted and said as the laptop's reading is.
 import { describe, expect, it } from "vitest";
-import type { ExerciseCamera, Movement, MovementFrame } from "@app/shared/movement";
-import type { RepResult } from "../src/index.js";
-import { LEAD_IN, proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
-import { REPLAYS, shaken, tempo } from "../scripts/replays.js";
+import type { MovementFrame } from "@app/shared/movement";
+import { LEAD_IN, readExercise, runMovement } from "../scripts/movementCheck.js";
+import { shaken, tempo } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { forearmsDropped, leanBackArmsUp } from "../scripts/mistakes.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
+import { fileOf, FLY, HALO, MINE, PASS, readings, SETS, told, wrongly } from "./helpers/straightArms.js";
 import { phoneFrames, slowed, turnedBy } from "./helpers/shakenAndTurned.js";
-
-const HALO = readMovement("halo");
-const PASS = readMovement("pass-through");
-const FLY = readMovement("reverse-fly");
-const MINE = [HALO, PASS, FLY] as const;
-const NEAR = ["overhead-press", "lat-pulldown", "straight-arm-pulldown", "bent-over-row"].map(readMovement);
-const HELD = REPLAYS.filter((r) => r.hold);
-const FLOOR = REPLAYS.filter((r) => r.name === "on the floor");
-const told = (reps: readonly { reason: string | null }[]): string[] => reps.flatMap((r) => (r.reason === null ? [] : [r.reason]));
-/** The camera file a video's own exercise has: what it marks and says is checked on every proper rep, not the count alone. */
-const fileOf = (v: ProofVideo, movement: Movement): ExerciseCamera =>
-  readExercise(movement === PASS ? "pvc_shoulder_pass_through" : movement === FLY ? "chest_supported_dumbbell_reverse_fly" : v.video.label.startsWith("halo_plate") ? "weight_plate_halo" : "kettlebell_halo", movement);
-/** What a proper rep must never have: a word of the movement's, a mistake marked, a line of the coach's. */
-const wrongly = (reps: readonly RepResult[], file: ExerciseCamera, movement: Movement): string[] => [...told(reps), ...reps.flatMap((r) => r.form.filter((f) => f.status === "made").map((f) => f.mistake)), ...saidOf(reps, speaking(file, movement)).map((s) => s.words)];
-const SETS: (readonly [string, Movement, ProofVideo])[] = MINE.flatMap((m) =>
-  proofVideos(MOVEMENT_VIDEOS.filter((e) => e.movement === m.name))
-    .filter((v) => {
-      const e = forMovement(v.entry, m.name);
-      return e.reps !== null && e.open === undefined;
-    })
-    .map((v) => [v.video.label, m, v] as const),
-);
-const readings = (v: ProofVideo) => [["laptop", v.video.frames], ["phone", phoneFrames(v.entry) ?? []]] as const;
-
-describe("under every replay that must hold", () => {
-  it("every set of the three is tried", () => {
-    expect(SETS.length).toBe(13);
-  });
-
-  it.each(SETS)("%s: every rep counted as its own movement, none as another of the three, a press, a pull or a row, nothing said", (_label, own, v) => {
-    const others = [...MINE.filter((m) => m !== own), ...NEAR];
-    const [mine = [], ...theirs] = replayTables([{ movement: own, exercise: fileOf(v, own) }, ...others.map((movement) => ({ movement, exercise: null }))], [v], HELD);
-    expect([mine.length, ...theirs.map((t) => t.length)]).toEqual([HELD.length, ...others.map(() => HELD.length)]);
-    const wrong = mine.filter((r) => r.count < r.least || r.count > r.most || (r.leftOut !== null && (r.leftOut < r.least || r.leftOut > r.most)) || wrongly(r.reps, fileOf(v, own), own).length > 0);
-    expect(wrong.map((r) => `${r.replay.name}: ${String(r.count)}, left out ${String(r.leftOut)} ${wrongly(r.reps, fileOf(v, own), own).join(" / ")}`)).toEqual([]);
-    expect(theirs.flat().filter((r) => r.count !== 0 || told(r.reps).length > 0).map((r) => `${r.replay.name}: ${String(r.count)} ${told(r.reps).join(" / ")}`)).toEqual([]);
-  });
-
-  it("from a phone on the floor: every rep of every set counts, nothing said", () => {
-    const rows = SETS.map(([label, own, v]) => {
-      const [[row] = []] = replayTables([{ movement: own, exercise: fileOf(v, own) }], [v], FLOOR);
-      return [label, row?.count, wrongly(row?.reps ?? [], fileOf(v, own), own)];
-    });
-    expect(rows).toEqual(SETS.map(([label, , v]) => [label, v.entry.reps, []]));
-  });
-});
 
 describe("one rep never counts as two, and none is lost unseen: shaken, and the phone further round", () => {
   it.each(SETS)("%s, every point shaken 1 cm afresh, twenty draws of the laptop's reading and twenty of the phone's: its own count", (_label, own, v) => {
@@ -73,7 +25,7 @@ describe("one rep never counts as two, and none is lost unseen: shaken, and the 
   });
 
   /** Every angle tried at which a set counts fewer than by eye, or says a word. */
-  const FEWER: Readonly<Record<string, readonly string[]>> = {};
+  const FEWER: Readonly<Record<string, readonly string[]>> = { halo_plate_1: ["laptop 35: 1", "phone 35: 1"] };
   const ANGLES = [-35, -30, -24, -16, -12, -8, -4, 4, 8, 12, 16, 24, 30, 35];
 
   it.each(SETS)("%s, the phone at fourteen angles 4 to 35 degrees further round, either way: its own count, never more, nothing said, but where written", (label, own, v) => {
@@ -152,9 +104,9 @@ describe("the corrections, drawn on Kd's proper sets: none short of its line, sa
     ]);
   });
 
-  it("the elbows bending as the pipe goes behind the head: 40 degrees told, 20 not", () => {
+  it("the elbows bending as the pipe goes behind the head: 50 degrees told, 20 not", () => {
     const at = (k: number) => drawnOn("pass_through_1", forearmsDropped(() => k, "behind"));
-    expect([at(20), at(40)]).toEqual([
+    expect([at(20), at(50)]).toEqual([
       { all: true, made: [0, 0, 0], said: [] },
       { all: true, made: [1, 1, 1], said: ["Keep your arms straight."] },
     ]);

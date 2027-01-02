@@ -4406,7 +4406,7 @@ the four wait for theirs, and their camera is KWAZO Pro's. **The videos:** 13, t
 circles of 6 people, 9 pass-throughs of 4 and 7 reverse flies of 3.
 - **The halo is counted from the higher arm** (`drive` "higher upper arm lean"), from the weight at the chest. One circle, either way round, is one. **What makes it a circle is that the weight passes
   one ear and then the other:** the arm across the face is the higher first, and the other arm after it, 28 degrees or more each way (Kd's people 52 or more); taken behind the head and back the same
-  way, or straight over and down behind, it passes one ear or neither. Count: 80 degrees up, both arms 115 or more at once ("Circle all the way around your head to count."). Another movement, silent: no arm past
+  way, or straight over and down behind, it passes one ear or neither. Count: 80 degrees up, both arms 115 or more at once ("Circle all the way around your head to count."), and where the second arm is never read so, another movement: a one-arm kettlebell push press passed the rest under four replays. Another movement, silent: no arm past
   149, the hands more than 0.82 of a trunk over the shoulders (`hands over shoulders`, a new measure every movement may use: in trunks, so that it is read with the legs out of the picture), the
   hands 1.55 apart, the trunk moving 25, and, where no elbow is folded past 105, the forearms pointing up past 155. That last is for a halo filmed from the side, whose far arm shows for half of the circle: a
   press's forearms point straight up all the way. Tried and not kept: the hands' place round the head seen from above (facing the phone the plate's sides read 0.06 to 0.3 of a trunk from it, and the way round
@@ -4416,22 +4416,24 @@ circles of 6 people, 9 pass-throughs of 4 and 7 reverse flies of 3.
   the phone's place. Over, down behind to 290 or more ("Take the pipe all the way behind you to count.", told from 240) and back over is one; it may take 30 seconds. Drawn on three of them: arms swung in circles
   either way, 1 to 4 seconds a circle, and arms raised overhead and let down, count nothing and say nothing.
 - **The reverse fly is counted from each upper arm rising out to the side,** 67 degrees or more ("Raise your arms to shoulder height to count."; the same with each person left out), the body leaning forward 20 or more all
-  through, the hands 0.8 of a trunk further apart than they hung, the elbows 100 or more. Somebody standing who raises the arms to the sides is never ready. Done bent over with no bench it counts the same.
+  through, the hands 1.1 trunks further apart than they hung (Kd's people 1.45 or more), the elbows 105 or more (126): a kettlebell row with the elbow thrown out reads 0.85 and 100. Somebody standing who raises the arms to the sides is never ready. Done bent over with no bench it counts the same.
 - **Where the phone goes.** The halos count from in front, half turned and from the side, so no place is named; the pass-through says "side on to you"; the reverse fly has a place of its own, `Place.side` "head end": "Place
   your phone in front of the bench, where it can see your face."
-- **Three corrections, each drawn and tried on every proper rep; no video shows the mistakes.** The torso moving 15 degrees or more in a halo, seen side on alone ("Keep your torso still.", and past the movement's own 25 the same
-  words); the elbows bending as the pipe goes behind, the forearm 40 degrees nearer hanging than the upper arm, side on ("Keep your arms straight."); and the same by 50 at the top of a reverse fly, from in front ("Keep your
+- **Three corrections, each drawn and tried on every proper rep; no video shows the mistakes.** The torso moving 20 degrees or more in a halo, seen side on alone ("Keep your torso still.", and past the movement's own 25 the same
+  words); the elbows bending as the pipe goes behind, the forearm 55 degrees nearer hanging than the upper arm, side on ("Keep your arms straight."); and the same by 50 at the top of a reverse fly, from in front ("Keep your
   arms almost straight."). **For the last, the form judge may now read the forearm against its own upper arm from in front** (`checkExercise`; until then widths alone): arms held out to the sides lie across the picture there.
-- **Three changes every movement gets.** A rule on how far a rep reached (`at` "reached"), read only where seen, is asked nothing where its readings broke off before its line. The higher arm (`higherNow`) is waited for, half
+- **Changes every movement gets.** A count rule on how far a rep reached may now be one whose unseen reading makes the rep another movement (`seen` "or another movement"), until then a match rule's alone. A rule on how far a rep reached (`at` "reached"), read only where seen, is asked nothing where its readings broke off before its line. The higher arm (`higherNow`) is waited for, half
   a second, while either arm just read well above the other is out of sight, not only the one last read as the higher: with the rising arm hidden for 0.4 s one circle was two. It changes the reading in 1 to 46
-  pictures of 43 other kept videos, each time to none in place of the lower arm's. And the number tool has steps for the two new drives.
+  pictures of 43 other kept videos, each time to none in place of the lower arm's. **An arm unread and found again overhead just as the other has come down is the same raise** (`foundAgain`), and the arm that came down is read until it is down too: with one arm hidden for 0.6 s behind the head,
+  one circle was two. It changes 5 other kept videos, 1 to 8 pictures each. And the number tool has steps for the two new drives.
 - **The straight-arm pulldown mended:** it counted 4 of the 7 reverse flies, straight arms let down in front of a leaning body being its own movement. It now asks that the hands begin no more than 1.75 trunks apart (flies 2.10 to
   2.83; its own people 0.65). Its words say "your hands", since one of them pulls a rope. Its camera file is version 2.
 - **Measured:** every judged set counts by eye under its own files, as filmed, with its person left out, under every replay that must hold and from a phone on the floor, nothing marked or said. Every other movement's video counts 0
   under the three and is told nothing, as filmed, under every held replay and with the phone 10 and 20 degrees further round either way. No older movement counts a rep of the 13 as filmed; three say or count
   something under some replays, each written on its video (the face pull; the calf raise, where the phone slid beside a woman).
 - **Shaken, turned, at other speeds:** twenty shakes of 1 cm, the phone to 30 degrees further round either way, from seven tenths of its time to four times it, and an arm or both hidden for 0.2 to 1 s about the bottom: no rep is ever two.
-  PHONE_LINE
+  **On the phone** (moto g35, 2027-01-02, its own pose model reading the 11 new videos): every set as by eye, as filmed, nothing said; the same limits as the laptop's, and the halo from the side
+  loses one of its two done a fifth quicker. An arm hidden for 0.8 s or more loses the rep and never adds one, but in 3 of 1,080 drawn on the phone's reading, all one circle with an arm gone for a second or more.
 - **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers.
 - **What the camera does not check** (each with why in its file): the head, the shoulder blades, the wrists, the lower back's shape, the grip's width, how wide the circle or the elbows are, the pace, the weight, the breath and pain.
 - **Limits, in plain sight:** the halo filmed from the side rests on one woman; from 35 degrees further behind than side on one of her two is lost. No video shows any of the three mistakes. A set of pass-throughs begun and ended

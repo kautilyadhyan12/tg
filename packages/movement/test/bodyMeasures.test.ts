@@ -499,6 +499,37 @@ describe("the arm raised higher, read whole (54s-i): its lean and that same arm'
     expect(lean[1]).toBeCloseTo(178, 1);
   });
 
+  /** Both arms up, then the right one let down to hanging while the left stays overhead. */
+  const upBoth = (): P[] => {
+    const body = oneArmUp();
+    body[KP.right_elbow] = [0, -0.78, 0.1];
+    body[KP.right_wrist] = [0, -1.03, 0.1];
+    return body;
+  };
+  const rightDown = (): P[] => {
+    const body = oneArmUp();
+    body[KP.right_elbow] = [0, -0.22, 0.1];
+    body[KP.right_wrist] = [0, 0.03, 0.1];
+    return body;
+  };
+  const leftGone = { hidden: [KP.left_elbow, KP.left_wrist] };
+
+  it("an arm unread and found again overhead as the other has just come down: the arm that came down, no second raise (54p, a halo)", () => {
+    const frames = [frame(0, upBoth()), frame(100, upBoth(), leftGone), frame(300, rightDown(), leftGone), frame(700, rightDown(), leftGone), frame(800, rightDown()), frame(900, rightDown()), frame(2400, rightDown())];
+    const lean = measure(frames).map((m) => read(m, "higher upper arm lean").flat);
+    expect(lean[3]).toBeCloseTo(0, 6);
+    expect([lean[4], lean[5]].map((x) => Math.round(x ?? -1))).toEqual([0, 0]);
+    // Still up a second and a half after it was found: a raise of its own.
+    expect(lean[6]).toBeCloseTo(180, 6);
+  });
+
+  it("but the higher arm where the other had not come down, or where it was never in view before (a far arm seen side on)", () => {
+    const stillDown = [frame(0, rightDown()), frame(100, rightDown(), leftGone), frame(800, rightDown(), leftGone), frame(900, rightDown())];
+    expect(measure(stillDown).map((m) => Math.round(read(m, "higher upper arm lean").flat ?? -1))).toEqual([180, -1, 0, 180]);
+    const firstSeen = [frame(0, upBoth(), leftGone), frame(300, rightDown(), leftGone), frame(400, rightDown())];
+    expect(measure(firstSeen).map((m) => Math.round(read(m, "higher upper arm lean").flat ?? -1))).toEqual([180, 0, 180]);
+  });
+
   it("both arms read, the raised one lowered below the free arm: the free arm, at once", () => {
     const lowered = oneArmUp();
     lowered[KP.left_elbow] = [0, -0.22, -0.1];
