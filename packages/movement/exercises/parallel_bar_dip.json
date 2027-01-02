@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "id": "parallel_bar_dip",
+  "version": 1,
+  "movement": "dip",
+  "research": "Kd's research file, \"Parallel-Bar Dip\" (his folder, Parallel-Bar Dip/Parallel-Bar Dip), its eight common mistakes (54q-ii).",
+  "cue": {
+    "words": "Arms straight, shoulders down. Lower until your upper arms are level with the floor, then press back up.",
+    "source": "Research file, \"Parallel-Bar Dip\": start with the arms straight, the shoulders down and the body still; lower with control until the upper arms are about parallel to the floor and the elbows near 90 degrees; press through the palms until the arms are straight again."
+  },
+  "mistakes": [
+    {
+      "id": "dips_too_deep",
+      "name": "Going too deep",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Going too deep, which strains the front of the shoulder\"",
+      "camera": "not checked",
+      "why": "The camera sees how low a dip goes, and cannot say what is too low: Kd's four people's proper dips all take the upper arms 0 to 20 degrees past level, and the file's own line is the shoulder's: stop sooner if it pinches."
+    },
+    {
+      "id": "shoulders_roll_or_shrug",
+      "name": "Rolling or shrugging the shoulders",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Shoulders rolling forward or shrugging up toward the ears\"",
+      "camera": "cannot see",
+      "why": "The camera reads one point at each shoulder: a shoulder shrugged or rolled forward a few centimetres looks the same to it as one pressed down."
+    },
+    {
+      "id": "drops_into_bottom",
+      "name": "Dropping into the bottom",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Dropping fast into the bottom position\"",
+      "camera": "not checked",
+      "why": "No video shows a dip dropped to set a line from, and the file's 2 to 3 seconds is a tempo: Kd's four people come down in 0.8 to 1.3."
+    },
+    {
+      "id": "legs_swing",
+      "name": "Swinging the legs or body",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Swinging or kipping the body to get the reps\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atMost": 32,
+      "standard": {
+        "at": 30,
+        "source": "The legs swung a third of the way from hanging to level, a kick anybody beside them would see. Not fitted: no video shows it, and read side on Kd's four people's legs move 14 degrees at the most in a proper dip, as filmed, replayed and from further round."
+      },
+      "coach": {
+        "words": "Keep your legs still."
+      },
+      "from": "Set by form-check: the further out of the form standard, 30 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (10.49; 7 reps as filmed, 3 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (63 reps): 1.04; rounded outward."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Elbows flaring too wide, which increases shoulder stress\"",
+      "camera": "cannot see",
+      "why": "From the side, where the phone stands, an elbow going out to the side points at the camera or away from it, and hardly moves on the picture."
+    },
+    {
+      "id": "partial_range",
+      "name": "Cutting the range short",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Cutting the range short, with only partial reps\"",
+      "camera": "counting",
+      "rule": "upper arms level"
+    },
+    {
+      "id": "chest_and_head",
+      "name": "Letting the chest collapse and the head poke forward",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Letting the chest collapse and the head poke forward\"",
+      "camera": "cannot see",
+      "why": "No point lies on the chest or the spine, and the camera reads no measure of the head. Leaning forward is not the mistake: the file leans 20 to 30 degrees for the chest."
+    },
+    {
+      "id": "weight_too_early",
+      "name": "Adding weight too early",
+      "source": "Research file, \"Parallel-Bar Dip\": \"Adding weight too early, before you have the strength and shoulder control\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the dip (a short one) is judged as its own."
+    }
+  ]
+}

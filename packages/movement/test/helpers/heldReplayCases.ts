@@ -228,6 +228,8 @@ export const HELD_CASES: readonly HeldCase[] = [
   { name: "lying-leg-curl", videos: 3, untried: ["nearer: leg_curl_lying_1 0.2-10.3 s", "nearer: leg_curl_lying_2 0.3-7.8 s", "nearer: leg_curl_lying_3 0-6.95 s"] },
   { name: "standing-leg-curl", videos: 2, untried: ["nearer: leg_curl_standing_1", "nearer: leg_curl_standing_2 0-9.4 s"], told: ["slower: usual_v12"] },
   { name: "leg-press", videos: 3, untried: ["nearer: leg_press_2 5.5-15.4 s"] },
+  // The dip (ROADMAP 54q-ii): Kd's parallel-bar, band-assisted and weighted dip folders.
+  { name: "dip", videos: 4, untried: [] },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {

@@ -1688,8 +1688,8 @@ phone and the walk cost a job nearly the same for two exercises as for fourteen,
 
 `finishedExercise.test.ts` (`apps/mobile/test`) starts from the camera files on the disk, so no hand-kept list can leave one out: a
 camera file with no page is red unless `WAITING_FOR_PAGE` names it, and there it owes every "camera" part a test can see. So is a
-line of `CAMERA_EXERCISES` with no camera file and no page, but the four that were in Try the camera alone before 2026-12-28 (the
-plain lunge, sit-up and hip thrust, and the L-sit). One named
+line of `CAMERA_EXERCISES` with no camera file and no page, but the three that were in Try the camera alone before 2026-12-28 (the
+plain lunge, sit-up and hip thrust; the L-Sit, a fourth until 54q-ii, waits for its page). One named
 there that has a page is red, so the list is always what is true and a half-made page is never let through as waiting. An
 exercise is let off the camera there only by Kd's own ruling that it is counted by hand.
 
@@ -4874,6 +4874,41 @@ video, of the legs alone and then another machine, went out of Kd's folder that 
   "Curl all the way up to count." or counted wrongly: the member is asked to stand with it nearer the phone. A proper standing curl can be refused where the standing leg alone
   goes out of sight on its way down (14 of 128 plays, no video as filmed), and is told "Keep your whole body in view."
 
+**As built, the dips and the L-Sit (54q-ii, 2027-01-02; `rulings/2027-01-02-54q-ii.md`).** Kd's Parallel-Bar Dip, Band-Assisted Parallel-Bar Dip and Weighted Parallel-Bar Dip
+folders, three exercises on one movement of their own (`movements/dip.json`), each a camera file of its research file's every mistake with its how-to (voice lines version 34, Kd's
+recording): the Parallel-Bar Dip (`exercises/parallel_bar_dip.json`, 8), the Band-Assisted (`band_assisted_parallel_bar_dip.json`, 8) and the Weighted
+(`weighted_parallel_bar_dip.json`, 9). His Tuck L-Sit folder is the L-Sit's (both its videos and its clip show straight legs; the tuck waits for a clip), and his Support Hold stays
+a plain timer. A camera job: the four wait for their pages, and the Support Hold needs one too. **The videos:** 5 dips, all new, counted by eye from pictures at 4 and 5 a second. Judged: 4
+sets of 4 people, 12 dips. Reported: Parallel-Bar Dip2, whose camera zooms with him (its one dip counts).
+- **The drive is the upper arms' lean from hanging, each arm by itself** (`drive.sides` "each", `hiddenArm` "may be misread", both hands on fixed bars): 7 to 38 degrees at the top, 90 to
+  109 at the bottom, read on the picture in every video, the far arm seen or not. **Nothing is asked of the legs or the floor:** with the knees bent in a band the body's own leg is never
+  seen straight, and behind the bars the model guesses the feet.
+- **Standing ready:** the upper arm within 50 degrees of hanging, the elbow read and 115 or more (behind a barbell on the shoulders the hands are never seen, and a lunge counted one dip
+  with pictures dropped unevenly until it was asked), the forearm within 45 of hanging, the trunk within 40 of upright.
+- **Count:** the upper arms to 75 degrees from hanging, 15 short of the research files' level, since the 3D points read an arm up to 16 short of the picture from half in front ("Go lower to
+  count." from three quarters of it). **Another movement, silent:** the elbow not bent (120), the forearm past 60 from hanging, the trunk past 65 from upright, under half a second, and
+  **hands stay on the bars**, below. No line is fitted: each is stated, its reason beside it, and leaving one person out moves none.
+- **The hands' place on the picture, a new measure for every movement** (`hands up the picture`, and each hand's; in trunks, counted from the picture's middle): in a dip the body sinks
+  between still hands, and in every pull, row or raise it is the hands that move. Kd's dippers' move 0.01 to 0.10 of a trunk in a dip; the same dips drawn with the body still and the hands
+  coming up, as somebody standing draws weights up beside them, 0.60 to 0.90, and that rule alone (0.3) keeps them out. It is the picture's own place, so it is compared with nothing in 3D.
+- **One correction, on all three:** the thighs swung 32 degrees or more from where they hung, side on: "Keep your legs still." after the second. No video shows it; the line is a reason's (a
+  third of the way to level). Proper dips read 10.5 at the most, 14 from 30 degrees further round. From half in front it says nothing.
+- **The L-Sit's five lines are stated too** (`fitted: false`, a new mark hold-check leaves alone): the thighs at least 65 degrees from hanging, the trunk at most 20, the knees 140 and the
+  elbows 145 or more, the arms within 35 of the trunk. Fitted beyond two men, each man alone set lines that timed the other 0, and the phone's reading of one lost half a second. Now both are
+  timed as held, each with himself left out and on the phone's own reading, and every other video 0.
+- **A hold's and a timer's how-to** is in its movement's file (`howTo`, with the exercise's id word), since neither has a camera file: the coach, the recording's script and the server's
+  publishing read it there.
+- **Measured:** every judged set counts by eye under its three files, as filmed, with its person left out, under every replay, from a phone on the floor, every point shaken 1 cm (twenty
+  draws), the phone to 50 degrees further round either way, and from six tenths of its time to four times it; nothing marked or said. Every other video counts 0 and is told nothing, as
+  filmed and under every held replay (359 sets, 14 replays); no other movement counts a dip or says a word to one (2,072 rows). On the phone's own reading of the five (Kd's phone, 188 s, `phone-test --kind dips`, kept by
+  `keep-phone-points`) every set counts the same, as filmed and in every one of these. The form score: every set 100.
+- **The worst thing:** climbing down from the bars, and back up onto them after up to 10 s, counts nothing and says nothing (his own support hold's end, and drawn back).
+- **What the camera does not check** (each with why in its file): how deep is too deep (the shoulder's own), shoulders shrugged or rolled forward, dropping fast, flared elbows (from the side they
+  point at the camera), the chest and the head, a bounce, the band, the weight and its chain.
+- **Limits, in plain sight:** on bars low enough to stand between with the shoulders well over the hands, stepping down and jumping up again within 15 s may count one. An arm out of sight for
+  more than half a second at the bottom leaves that dip uncounted, told "Keep your upper body in view." A bench dip counts as a dip. A long sit on the floor, the hands by the hips, is timed as an
+  L-Sit: the bars are no body point.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 **Amended 2026-12-16 and 2026-12-17 (Kd, `rulings/2026-12-16-53j-plan.md`, `rulings/2026-12-17-53j.md`):** encouragement and an
@@ -5258,7 +5293,7 @@ measurement, never read from this table.
 | 54o-ii | The pull from above, new | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (4) · atraught arm Lat Pulldown (4) · cable face pull (5) | 4 | 16 |
 | 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
 | 54q-i | The leg raise, new: the body held up or lying, the legs rise | Captain's Chair Knee Raise (2) · Captain's Chair Oblique Knee Raise (1) · Captain's Chair Straight-Leg Raise (3) · Parallel-Bar Knee Raise (4) · Parallel-Bar Leg Raise (3) · Decline-Bench Reverse Crunch (5) | 6 | 18 |
-| 54q-ii | The dip, new; the support hold (timed only, 52c-ii) and the tuck L-sit | Parallel-Bar Dip (2) · Band-Assisted Parallel-Bar Dip (2) · Weighted Parallel-Bar Dip (1) · Parallel-Bar Support Hold (1) · Parallel-Bar Tuck L-Sit (2) | 5 | 8 |
+| 54q-ii | The dip, new; the support hold (timed only, 52c-ii) and the L-sit (both videos of the tuck's folder show the legs straight) | Parallel-Bar Dip (2) · Band-Assisted Parallel-Bar Dip (2) · Weighted Parallel-Bar Dip (1) · Parallel-Bar Support Hold (1) · Parallel-Bar Tuck L-Sit (2) | 5 | 8 |
 | 54r | The knee alone at a machine, and the leg press, new: four movements (measured 2027-01-01) | leg extension (3) · lying Leg Curl (4; one went out of his folder that day) · Multi-Gym Leg Curl (2) · horizontal leg press (3) | 4 | 12 |
 | 54s-i | The push press and the jerk, new: the legs drive, the arms press | Barbell Push Press (5) · Kettlebell Push Press (3) · Barbell Push Jerk (3) · Barbell Split Jerk (7) | 4 | 18 |
 | 54s-ii | The squat into a press, new | Barbell Thruster (6) · Kettlebell Thruster (3) · Barbell Sots Press Behind The Neck (2) | 3 | 11 |

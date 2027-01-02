@@ -1,0 +1,215 @@
+{
+  "format": 1,
+  "name": "dip",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, to your side or a little in front of it, your head, arms and hips in the picture.",
+  "drive": {
+    "measure": "upper arms lean",
+    "toward": "higher",
+    "read": "either",
+    "sides": "each",
+    "hiddenArm": "may be misread"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 50,
+      "from": "The arms straight down to the bars: the upper arm within 50 degrees of hanging (not fitted). Kd's people's read 9 to 38 at the top, the most a woman whose elbows stay a little bent; under where a dip is told it stopped short, so one let down slowly is never cut in two."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 115,
+      "from": "The arm seen, all but straight: the elbow within 65 degrees of straight (not fitted). Kd's people's read 133 to 179 at the top, and 63 to 84 at the bottom. It must be read: a barbell lunger's hands, never seen behind the bar, were taken for a dipper's under one replay."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 45,
+      "seen": "when-seen",
+      "from": "The hand under the elbow, on the bar: the forearm within 45 degrees of hanging (not fitted); Kd's people's read 0 to 10 at the top on the picture, 25 in 3D."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 40,
+      "from": "Held up between the bars, never bent over or lying: the trunk within 40 degrees of upright (not fitted). Kd's people's read 0 to 21 at the top, and the research file leans 20 to 30 forward for the chest."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 40,
+      "seen": "always",
+      "standard": {
+        "at": 40,
+        "room": "none",
+        "source": "Not fitted: a rep begins at half of it. Kd's people's upper arms go 72 to 91 degrees back from where they hung; how deep a dip must go is the next rule's."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 40 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 68.23."
+    },
+    {
+      "name": "upper arms level",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 75,
+      "seen": "always",
+      "standard": {
+        "at": 75,
+        "room": "none",
+        "source": "The research files: the upper arms about parallel to the floor at the bottom, 90 degrees from hanging, less the 15 or so the camera may read short: Kd's woman filmed half from in front goes 98 to 103 on the picture, and 82 to 84 in the 3D points, which are all it has from further in front."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 75 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 89.39."
+    },
+    {
+      "name": "elbow bends",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 120,
+      "seen": "when-seen",
+      "standard": {
+        "at": 120,
+        "room": "none",
+        "source": "Not fitted: about half way between the most a dip's elbow reads at the bottom, 100 (in 3D, from half in front; 84 on the picture), and an arm swung back behind all but straight, 150."
+      },
+      "from": "Set by movement-check from its standard, 120 (its source beside it), used as it is. The people's furthest rep reads 84.61."
+    },
+    {
+      "name": "forearm stays upright",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 60,
+      "seen": "when-seen",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "Not fitted: the hand stays under the elbow on the bar. Half way between the most a dip's forearm leans at the bottom, 35 degrees (in 3D; 15 on the picture), and a forearm held level, 90."
+      },
+      "from": "Set by movement-check from its standard, 60 (its source beside it), used as it is. The people's furthest rep reads 15.46."
+    },
+    {
+      "name": "trunk stays up",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 65,
+      "seen": "when-seen",
+      "standard": {
+        "at": 65,
+        "room": "none",
+        "source": "Not fitted: half way between the most Kd's people lean at the bottom, 39 degrees, and a push-up's or a row's level trunk, 90."
+      },
+      "from": "Set by movement-check from its standard, 65 (its source beside it), used as it is. The people's furthest rep reads 39.47."
+    },
+    {
+      "name": "hands stay on the bars",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hands up the picture"
+        ]
+      },
+      "atMost": 0.3,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.3,
+        "room": "none",
+        "source": "Not fitted: the hands hold the bars and the body moves between them. Kd's dippers' hands move 0.01 to 0.08 of a trunk on the picture; to draw the elbows back as far standing still, a hand comes up 0.6 or more. Half way."
+      },
+      "from": "Set by movement-check from its standard, 0.3 (its source beside it), used as it is. The people's furthest rep reads 0.10."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second, from half way down to back up; Kd's people's quickest takes 1.33 s."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.50."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.03 of their set's own best (120 reps of 4 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.11,
+      "said": "Arms not straightened",
+      "next": "Press up until your arms are straight every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.1 of where their set's first ones did, as a share of how far they go (70 reps of 3 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "hands stay on the bars",
+        "room": 0.45,
+        "said": "Hands moved on the bars",
+        "next": "Keep your hands in one place on the bars.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.16 of the rule's line or less (100 reps of 3 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

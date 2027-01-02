@@ -12,8 +12,9 @@
           "right thigh lean"
         ]
       },
-      "atLeast": 74,
-      "from": "Set by hold-check from 2 people's videos (scripts/movementVideos.ts), every picture held by eye, as filmed and as each replay that sets numbers (scripts/replays.ts), 2458 pictures: beyond the furthest picture by half its distance from the middle one (78.59)."
+      "atLeast": 65,
+      "fitted": false,
+      "from": "Not fitted. The research file, \"Parallel-Bar Tuck L-Sit\": the full L-sit holds the legs parallel to the floor, 90 degrees from hanging, and legs that sag below it end the hold. 25 under level is given: one of Kd's two men holds his at 79, a little low all through."
     },
     {
       "read": {
@@ -22,8 +23,9 @@
           "trunk lean"
         ]
       },
-      "atMost": 10,
-      "from": "Set by hold-check from 2 people's videos (scripts/movementVideos.ts), every picture held by eye, as filmed and as each replay that sets numbers (scripts/replays.ts), 2458 pictures: beyond the furthest picture by half its distance from the middle one (8.56)."
+      "atMost": 20,
+      "fitted": false,
+      "from": "Not fitted. The research file, \"Parallel-Bar Tuck L-Sit\": upright, 0 to 10 degrees, or leaning slightly forward over the hands. Kd's two men read 0 to 8, and 14 from a phone 30 degrees further round."
     },
     {
       "read": {
@@ -33,8 +35,9 @@
           "right knee"
         ]
       },
-      "atLeast": 156,
-      "from": "Set by hold-check from 2 people's videos (scripts/movementVideos.ts), every picture held by eye, as filmed and as each replay that sets numbers (scripts/replays.ts), 2458 pictures: beyond the furthest picture by half its distance from the middle one (158.40)."
+      "atLeast": 140,
+      "fitted": false,
+      "from": "Not fitted. The research file, \"Parallel-Bar Tuck L-Sit\": both legs straight; a knee bent to about 90 is the tuck. Kd's two men read 155 to 171, the least on the phone's own reading."
     },
     {
       "read": {
@@ -44,8 +47,9 @@
           "right elbow"
         ]
       },
-      "atLeast": 166,
-      "from": "Set by hold-check from 2 people's videos (scripts/movementVideos.ts), every picture held by eye, as filmed and as each replay that sets numbers (scripts/replays.ts), 2458 pictures: beyond the furthest picture by half its distance from the middle one (169.38)."
+      "atLeast": 145,
+      "fitted": false,
+      "from": "Not fitted. The research file, \"Parallel-Bar Tuck L-Sit\": the elbows straight, never forcefully locked; if they bend, the set is over. Kd's two men read 170 to 180."
     },
     {
       "read": {
@@ -55,9 +59,15 @@
           "right shoulder"
         ]
       },
-      "atMost": 20,
-      "from": "Set by hold-check from 2 people's videos (scripts/movementVideos.ts), every picture held by eye, as filmed and as each replay that sets numbers (scripts/replays.ts), 2458 pictures: beyond the furthest picture by half its distance from the middle one (17.40)."
+      "atMost": 35,
+      "fitted": false,
+      "from": "Not fitted: the arms straight down beside the trunk, pressing on the bars, never held out in front or overhead. Kd's two men read 6 to 17, and 26 from a phone 30 degrees further round."
     }
   ],
-  "unseen": "Keep your whole body in view."
+  "unseen": "Keep your whole body in view.",
+  "howTo": {
+    "exercise": "l_sit",
+    "words": "Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level.",
+    "source": "Research file, \"Parallel-Bar Tuck L-Sit\", its progression \"Full L-sit: both legs are straight and parallel to the floor\": straight arms, the shoulders pressed down, the legs lifted and held still at or above level."
+  }
 }

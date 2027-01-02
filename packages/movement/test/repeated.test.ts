@@ -142,7 +142,8 @@ describe("another movement three times in a row, whichever exercise is chosen", 
         chosen.add(name);
         return seen(movementOf(name), v.video).at === null ? [`${v.video.label} under ${name}`] : [];
       });
-      if (unseen.length === 3) never.push(v.video.label);
+      // Never is under no other movement at all: which three it is tried under moves with every movement and video added (54q-ii).
+      if (unseen.length === 3 && names.every((name) => seen(movementOf(name), v.video).at === null)) never.push(v.video.label);
       if (NEVER.includes(v.video.label)) return;
       n += 3;
       missed.push(...unseen);

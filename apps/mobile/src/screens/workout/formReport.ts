@@ -118,6 +118,7 @@ export const RANGE_WORDS: Readonly<Record<string, RangeWords>> = {
   "chest-fly": { said: (by) => `Opened ${by} less`, next: "Open your arms as wide as you did in your best reps." },
   "machine-fly": { said: (by) => `Closed ${by} less`, next: "Bring your hands together on every rep." },
   "machine-press": { said: (by) => `Pressed ${by} less`, next: "Push as far as you did in your best reps." },
+  dip: { said: LOWERED.said, next: "Lower yourself as far as you did in your best reps." },
   "bent-over-row": ROWED,
   "seated-row": ROWED,
   "leg-extension": { said: (by) => `Straightened ${by} less`, next: "Straighten your legs as far as you did in your best reps." },
