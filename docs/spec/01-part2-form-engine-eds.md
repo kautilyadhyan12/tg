@@ -4908,7 +4908,7 @@ sets of 4 people, 12 dips. Reported: Parallel-Bar Dip2, whose camera zooms with 
 - **Limits, in plain sight:** on bars low enough to stand between with the shoulders well over the hands, stepping down and jumping up again within 15 s may count one. An arm out of sight for
   more than half a second at the bottom leaves that dip uncounted, told "Keep your upper body in view." A bench dip counts as a dip. Somebody standing who draws the arms back as in a dip, the hands
   going out of sight a quarter of the way, can count one: asked to see the elbow at the bottom, real dips with the hand hidden there were lost (round one, L2). Somebody sat on the floor or on a seat with both legs held
-  straight out, the hands by the hips, can be timed as an L-Sit (the leg extension machine from 30 degrees further round, 2 s), and so can a leg raise on the bars done three times as slowly as filmed: the bars are no body point.
+  straight out, the hands by the hips, can be timed as an L-Sit (the leg extension machine from 30 degrees further round, 2 s), and so can a leg raise on the bars done three times as slowly as filmed, or one and a half times as slowly with the phone 30 degrees or more further round (1.0 to 1.3 s on the phone's reading): the bars are no body point.
 
 ### 12.6 The coach's voice (added to §11.8)
 
