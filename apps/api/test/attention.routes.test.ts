@@ -187,9 +187,11 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     await record(gym, "Wes Word", "PAYMENT DUE");
     await lead(gym, "Lena Lead");
     await lead(gym, "Leo Lead");
+    // A trainer's: an owner's own wait for an owner alone.
+    const tara = await withTicks(gym, null, "trainer");
     await sql`
       INSERT INTO gym_staff_hours (gym_id, user_id, work_day, clocked_in_at, clocked_out_at, clock_in_key)
-      VALUES (${gym.id}, ${gym.owner.userId}, ${day(-8)}::date, ${`${day(-8)}T04:00:00Z`}::timestamptz, ${`${day(-8)}T12:00:00Z`}::timestamptz, gen_random_uuid())`;
+      VALUES (${gym.id}, ${tara.userId}, ${day(-8)}::date, ${`${day(-8)}T04:00:00Z`}::timestamptz, ${`${day(-8)}T12:00:00Z`}::timestamptz, gen_random_uuid())`;
     return gym;
   };
 
