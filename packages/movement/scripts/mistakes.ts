@@ -173,6 +173,33 @@ export function moreUpright(degrees: Size) {
   return trunkTurned(degrees, "upright", () => 1, "carried");
 }
 
+/** Everything below the hips: the knees, ankles, heels and toes. */
+const BELOW_HIPS: readonly number[] = [25, 26, 27, 28, 29, 30, 31, 32];
+
+/** Both legs swung forward by `degrees` about the hips as the arms bend (54q-ii, a dip kicked up): the thighs further from where they hang. */
+export function legsSwung(degrees: Size) {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, bend, down, t) => {
+        const l = world[HIP[0]];
+        const r = world[HIP[1]];
+        const lk = world[KNEE[0]];
+        const rk = world[KNEE[1]];
+        if (l === undefined || r === undefined || lk === undefined || rk === undefined) return world;
+        const axis = unit(minus(r, l));
+        if (axis === null) return world;
+        const hips = middle(l, r);
+        const knees = middle(lk, rk);
+        const radians = (degrees(t) * bend * Math.PI) / 180;
+        const leanOf = (a: number): number => angle(plus(down, hips), hips, turnedAbout(knees, hips, axis, a));
+        const way = leanOf(radians) >= leanOf(-radians) ? 1 : -1;
+        return world.map((w, i): V3 => (BELOW_HIPS.includes(i) ? turnedAbout(w, hips, axis, way * radians) : [w[0], w[1], w[2]]));
+      },
+      (world) => Math.max(...curlOf(world)),
+    );
+}
+
 /** Each knee carried towards the other by `metres` at the bottom. */
 export function kneesIn(metres: Size) {
   return (frames: Frames): MovementFrame[] =>

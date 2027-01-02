@@ -43,7 +43,7 @@ if (values.write) {
     ...out,
     position: out.position.map((c, k) => {
       const f = fitted[k];
-      return f === undefined
+      return f === undefined || c.fitted === false
         ? c
         : {
             ...c,

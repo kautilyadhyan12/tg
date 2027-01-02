@@ -46,10 +46,23 @@ describe("the worst thing: an exercise's voice is its own", () => {
     }
   });
 
+  // 54q-ii: a hold and a timer have no camera file, and their movement's file says how to do them.
+  const HOLDS = { l_sit: "l-sit", parallel_bar_support_hold: "support-hold" } as const;
+  it("a hold and a timer: the name sent is its own name line, the how-to its movement's file's words", async () => {
+    for (const [id, movement] of Object.entries(HOLDS)) {
+      const words = /"howTo":\s*\{\s*"exercise":\s*"([^"]+)",\s*"words":\s*"([^"]+)"/.exec(readFileSync(new URL(`movements/${movement}.json`, MOVEMENT_FOLDER), "utf8"));
+      expect(words?.[1]).toBe(id);
+      const voice = voiceOf(id);
+      expect(await said(voice?.name), id).toBe(LINES.find((l) => l.id === `name_${id}`)?.wordings[0]);
+      expect(await said(voice?.howTo), id).toBe(words?.[2]);
+    }
+  });
+
   it("no two exercises have one name, nor one how-to", () => {
-    const voices = CAMERA.map(voiceOf);
-    expect(new Set(voices.map((v) => v?.name)).size).toBe(CAMERA.length);
-    expect(new Set(voices.map((v) => v?.howTo)).size).toBe(CAMERA.length);
+    const ids = [...CAMERA, ...Object.keys(HOLDS)];
+    const voices = ids.map(voiceOf);
+    expect(new Set(voices.map((v) => v?.name)).size).toBe(ids.length);
+    expect(new Set(voices.map((v) => v?.howTo)).size).toBe(ids.length);
   });
 
   it("every Library exercise has a voice of its own, and one with no camera file has its name alone", () => {

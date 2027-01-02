@@ -96,12 +96,13 @@ export function readFiles(): { movements: { name: string; file: MovementFile }[]
 }
 
 /** Every sentence the engine can give the screen or the coach says from the movement and exercise files: a rep's reason,
- *  a hold's, each mistake's correction, and each exercise's how-to (54a). */
+ *  a hold's, each mistake's correction, and each exercise's how-to (54a), a hold's and a timer's in their movement's file (54q-ii). */
 export function ruleWords(files: ReturnType<typeof readFiles>): string[] {
   const out = new Set<string>();
   for (const { file } of files.movements) {
     if ("rules" in file) for (const r of file.rules) for (const w of [r.short, r.unseen]) if (w !== undefined) out.add(w);
     if ("unseen" in file) out.add(file.unseen);
+    if ("howTo" in file && file.howTo !== undefined) out.add(file.howTo.words);
   }
   for (const e of files.exercises) {
     if (e.cue !== undefined) out.add(e.cue.words);

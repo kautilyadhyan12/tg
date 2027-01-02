@@ -15,4 +15,11 @@ export const WAITING_FOR_PAGE: readonly string[] = [
   "reverse_grip_lat_pulldown",
   "straight_arm_lat_pulldown",
   "cable_face_pull",
+  // 54q-ii, the dips and the L-Sit (2027-01-02). The L-Sit's clip is in the folder named `parallel-bar tuck l-sit1`: it shows the legs
+  // straight, as both of Kd's videos in his Tuck L-Sit folder do (`rulings/2027-01-02-54q-ii.md`). The Support Hold, a plain timer with
+  // no line in the app, needs a page too.
+  "parallel_bar_dip",
+  "band_assisted_parallel_bar_dip",
+  "weighted_parallel_bar_dip",
+  "l-sit",
 ];

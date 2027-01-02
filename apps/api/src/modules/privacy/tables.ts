@@ -462,6 +462,9 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // gym_attendance's footing: the same dated record of a person at a gym, and the member
   // of staff who removed it.
   "gym_attendance_removed",
+  // gym_staff_hours (32a-i) — the hours a member of staff worked, on gym_attendance's footing: the business's own
+  // record, which an employer has to keep (spec Part 3 §19).
+  "gym_staff_hours",
   "gym_cheers",
   "gym_nudges",
   "gym_closures",

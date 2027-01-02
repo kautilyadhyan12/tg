@@ -29,9 +29,9 @@ export function recordingHub(): RecordingHub {
   return {
     ...hub,
     told,
-    deliver(gymId, news) {
+    deliver(gymId, news, userId) {
       told.push({ gymId, news });
-      return hub.deliver(gymId, news);
+      return hub.deliver(gymId, news, userId);
     },
     toldAbout(gymId, entryId, atLeast = 0) {
       return settle(() => count(gymId, entryId), atLeast);

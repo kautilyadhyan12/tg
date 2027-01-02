@@ -803,6 +803,34 @@ d("live updates: the console's open line (real Postgres)", () => {
     );
 
     it(
+      "news for one person (their own clock, 32a-i) reaches their lines on the other server, and nobody else's at that business",
+      async () => {
+        const a = await makeBusiness("Live Redis One Person Gym");
+        const arjun = await makeUser("arjun");
+        await makeStaff(a.org, a.owner, arjun);
+        const [ownerLine, arjunLine] = [await openLine(linesBase, a.gymId, a.owner.cookies), await openLine(linesBase, a.gymId, arjun.cookies)];
+        const yours = { what: "staffHours", change: "yours" } as const;
+        const sender = createRedisNews(redisUrl ?? "", liveChannel(url ?? ""), api().log);
+        // As above: a word sent before its connection is made is lost.
+        const again = setInterval(() => {
+          sender.tell(a.gymId, yours, arjun.userId);
+        }, 100);
+        try {
+          await until(() => arjunLine.messages.length > 1, 10_000);
+        } finally {
+          clearInterval(again);
+        }
+        await pause(200);
+        expect(arjunLine.messages[1]).toEqual(yours);
+        expect(ownerLine.messages).toEqual([READY]);
+        ownerLine.close();
+        arjunLine.close();
+        await sender.close();
+      },
+      T,
+    );
+
+    it(
       "Redis lost and back: every open line is told ready, so each page reads what it missed, and news is heard again",
       async () => {
         if (publisher === undefined) throw new Error("beforeAll did not build the servers");

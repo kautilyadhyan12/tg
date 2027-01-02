@@ -10,9 +10,11 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
   return { ...actual, orgService: { getMine: vi.fn(), getClosure: vi.fn(), getMyStaffInvitations: none({ address: 'a@example.com', addressProved: true, invitations: [] }) } };
 });
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', displayName: 'Maya Rao' }, logout: vi.fn() }) }));
+vi.mock('../../api/staffHoursApi', () => ({ staffHoursService: { clock: vi.fn(() => Promise.resolve({ recordsHours: true, open: null })) } }));
 vi.mock('./BusinessTerms', () => ({ BusinessTermsLine: () => null }));
 
 const { orgService } = await import('../../api/orgsApi');
+const { staffHoursService } = await import('../../api/staffHoursApi');
 const { BUSINESS_CLOSED_EVENT } = await import('../../api/authApi');
 const ConsoleLayout = (await import('./ConsoleLayout')).default;
 const ConsoleHome = (await import('../../pages/console/ConsoleHome')).default;
@@ -57,6 +59,20 @@ describe('a closed business', () => {
       expect(screen.queryByText('The page itself')).toBeNull();
       cleanup();
     }
+  });
+
+  it("has no Clock in for staff who record their hours, and has it again once it is open (32a-i)", async () => {
+    const trainer = { staffRole: 'trainer', privileges: [], ownHours: 'clocks' };
+    vi.mocked(orgService.getMine).mockResolvedValue({ data: { orgs: [org(trainer)] } });
+    at('/console/iron-temple');
+    expect(await screen.findByRole('heading', { name: 'Iron Temple is closed' }, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clock in' })).toBeNull();
+    expect(staffHoursService.clock).not.toHaveBeenCalled();
+    cleanup();
+    resetConsoleOrgs();
+    vi.mocked(orgService.getMine).mockResolvedValue({ data: { orgs: [org({ ...trainer, status: 'active', consoleReadOnly: false, subscription: { status: 'active', seatCap: 200 } })] } });
+    at('/console/iron-temple');
+    expect(await screen.findByRole('button', { name: 'Clock in' }, SLOW)).toBeTruthy();
   });
 
   it('is marked in the list of their businesses', async () => {

@@ -42,6 +42,7 @@ export const PROOF_FILES = [
   "test/pullsProof.test.ts",
   "test/pullsOthersProof.test.ts",
   "test/pullsTurnedProof.test.ts",
+  "test/dipsProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -59,7 +60,7 @@ export const PROOF_FILES = [
   "test/qualityDrawnProof.test.ts",
 ];
 
-/** GitHub runs the proof on thirteen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
+/** GitHub runs the proof on fourteen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
  *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
  *  on that reading (test/helpers/replayProofs.ts): eight files, each one group of videos, on three machines. Until then
  *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
@@ -75,14 +76,15 @@ export const PROOF_PARTS: Record<string, string[]> = {
   // one of the smallest: with the hinges and the arms here too it began 11.5 minutes in and was cut off at 25 (2026-12-29).
   "replays-rest": ["test/replaysOnRest.test.ts", "test/movementKinds.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
-  // The pulls from above are here for the time (54o-ii): this part took 9.8 minutes without them, the presses' 16.4 and the arms' 13.8.
-  "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts", "test/pullsProof.test.ts", "test/pullsOthersProof.test.ts"],
+  "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts"],
+  // The pulls from above (54o-ii) and the dips (54q-ii), a machine of their own: beside either, the squats' references took 16 to 18 of the 25 minutes.
+  "references-pulls": ["test/pullsProof.test.ts", "test/pullsOthersProof.test.ts", "test/pullsTurnedProof.test.ts", "test/dipsProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],
   // Off the legs' part since 54t-ii, which took 18.9 minutes with the cleans' (every judged set from the floor since its round one).
   "references-hinges": ["test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts", "test/cleansProof.test.ts"],
   "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts", "test/fliesProof.test.ts", "test/machineChestProof.test.ts"],
-  // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3. And the pulls seen from further round (54o-ii).
-  "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts", "test/pullsTurnedProof.test.ts"],
+  // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3.
+  "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],

@@ -232,7 +232,7 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
   });
 
   it("a hold's button names its time", async () => {
-    await openTry("L-sit");
+    await openTry("L-Sit");
     await turnOn();
     expect(screen.getByRole("button", { name: TIME_BOX_WORDS })).toBeTruthy();
     expect(screen.queryByRole("button", { name: REPS_BOX_WORDS })).toBeNull();
@@ -869,7 +869,7 @@ describe("who is offered it", () => {
       ["Smith Machine Standing Calf Raise", "10 reps"],
       ["Calf Raise", "10 reps"],
       ["Standing Dumbbell Calf Raise", "10 reps"],
-      ["L-sit", "20 s"],
+      ["L-Sit", "20 s"],
     ]) {
       expect(await screen.findByRole("button", { name: `${name ?? ""}, ${target ?? ""}` })).toBeTruthy();
     }
@@ -885,7 +885,7 @@ describe("who is offered it", () => {
     expect(list.type).toBe("RCTScrollView");
     // It shrinks to the box rather than growing to all its rows, which would put the last under the phone's edge again.
     expect(StyleSheet.flatten(list.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
-    for (const name of ["Squat, 10 reps", "Weighted Sit-Up, 10 reps", "Plate Overhead Press, 10 reps", "Hip Thrust, 10 reps", "L-sit, 20 s"]) expect(within(list).getByRole("button", { name })).toBeTruthy();
+    for (const name of ["Squat, 10 reps", "Weighted Sit-Up, 10 reps", "Plate Overhead Press, 10 reps", "Hip Thrust, 10 reps", "L-Sit, 20 s"]) expect(within(list).getByRole("button", { name })).toBeTruthy();
   });
 
   it("never the store's app, nor a copy built before the camera", async () => {

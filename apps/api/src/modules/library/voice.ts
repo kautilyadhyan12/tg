@@ -2,7 +2,8 @@
 // that it stays the same size however many exercises there are. They are in git beside the lines they say
 // (packages/movement/voice), so they go up with the server's own image and no hand copies them; each is asked for by its own
 // sha256, as a picture is. Which clip is whose is read from the record of what each clip was heard saying (heard.json) and the
-// how-to words of the exercise's own camera file. Both folders are found from this file's own place, as the Library's is.
+// how-to words of the exercise's own camera file, or, for a hold or a timer, which has none, of its movement's file. Both
+// folders are found from this file's own place, as the Library's is.
 import { readdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { exerciseIdSchema, exerciseVoiceOf, ofOneExercise, voiceHeardSchema, type ExerciseVoice, type VoiceHeard } from "@app/shared";
@@ -13,6 +14,8 @@ export const MOVEMENT_FOLDER = new URL("../../../../../packages/movement/", impo
 /** What publishing reads of a camera file: the words that say how to do the exercise. The whole file is the movement
  *  package's own to check, and its tests do. */
 const cueSchema = z.object({ id: exerciseIdSchema, cue: z.object({ words: z.string().min(1) }).optional() });
+/** The same of a movement's file: only a hold's and a timer's say how to do an exercise (54q-ii). */
+const howToSchema = z.object({ howTo: z.object({ exercise: exerciseIdSchema, words: z.string().min(1) }).optional() });
 
 export function readHeard(folder: URL = MOVEMENT_FOLDER): VoiceHeard {
   return voiceHeardSchema.parse(JSON.parse(readFileSync(new URL("voice/heard.json", folder), "utf8")));
@@ -21,13 +24,13 @@ export function readHeard(folder: URL = MOVEMENT_FOLDER): VoiceHeard {
 /** Each exercise's own voice, by its id word; null for one with none recorded. */
 export function readVoices(folder: URL = MOVEMENT_FOLDER): (exercise: string) => ExerciseVoice | null {
   const heard = readHeard(folder);
-  const exercises = new URL("exercises/", folder);
+  const filesOf = (part: string): unknown[] =>
+    readdirSync(new URL(part, folder))
+      .filter((name) => name.endsWith(".json"))
+      .map((name): unknown => JSON.parse(readFileSync(new URL(part + name, folder), "utf8")));
   const cues = new Map<string, string>();
-  for (const name of readdirSync(exercises)) {
-    if (!name.endsWith(".json")) continue;
-    const file = cueSchema.parse(JSON.parse(readFileSync(new URL(name, exercises), "utf8")));
-    if (file.cue !== undefined) cues.set(file.id, file.cue.words);
-  }
+  for (const file of filesOf("movements/").map((f) => howToSchema.parse(f))) if (file.howTo !== undefined) cues.set(file.howTo.exercise, file.howTo.words);
+  for (const file of filesOf("exercises/").map((f) => cueSchema.parse(f))) if (file.cue !== undefined) cues.set(file.id, file.cue.words);
   return (exercise) => exerciseVoiceOf(heard, exercise, cues.get(exercise) ?? null);
 }
 

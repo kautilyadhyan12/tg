@@ -240,6 +240,10 @@ describe("the rule, case by case", () => {
       "reverse-grip-lat-pulldown": "coaches",
       "straight-arm-lat-pulldown": "coaches",
       "cable-face-pull": "coaches",
+      // 54q-ii: the dips check the legs swinging.
+      "parallel-bar-dip": "coaches",
+      "band-assisted-parallel-bar-dip": "coaches",
+      "weighted-parallel-bar-dip": "coaches",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",

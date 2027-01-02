@@ -22,8 +22,8 @@ import { WAITING_FOR_PAGE } from "./waitingForPage";
 const COUNTED_BY_HAND = new Set(["lying_ez_bar_triceps_extension"]); // rulings/2026-12-12-54m-ii.md
 
 /** In Try the camera alone since before 2026-12-28, with no camera file and no page: the plain lunge, sit-up and hip thrust,
- *  whose Library exercises have camera files of their own, and the L-sit. None of the four waits for a page. */
-const TRY_THE_CAMERA_ALONE = new Set(["lunge", "sit-up", "hip-thrust", "l-sit"]);
+ *  whose Library exercises have camera files of their own. None of the three waits for a page; the L-Sit, the fourth until 54q-ii, does. */
+const TRY_THE_CAMERA_ALONE = new Set(["lunge", "sit-up", "hip-thrust"]);
 
 type CameraFile = ReturnType<typeof readFiles>["exercises"][number];
 
@@ -209,7 +209,7 @@ describe("the waiting list, held to the files", () => {
   const lSit = CAMERA_EXERCISES.find((e) => e.key === "l-sit");
   if (lSit === undefined) throw new Error("the L-sit's line is gone");
   /** A hold a camera job brings: a line with no camera file and no page. */
-  const withHold = (libraryId: string | null): World => ({ ...REAL, lines: [...REAL.lines, { ...lSit, key: "tuck-l-sit", name: "Tuck L-sit", libraryId }] });
+  const withHold = (libraryId: string | null): World => ({ ...REAL, lines: [...REAL.lines, { ...lSit, key: "tuck-l-sit", name: "Tuck L-Sit", libraryId }] });
 
   it("a hold, which has no camera file, waits by its line's key: red until it is named, and red once its line is joined to a page", () => {
     expect(faultsOf(withHold(null))).toEqual(["tuck-l-sit: a line with no camera file and no page, and it is not named as waiting for one (test/waitingForPage.ts)"]);

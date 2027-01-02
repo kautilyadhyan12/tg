@@ -1021,6 +1021,11 @@ describe("the coach's how-to and encouragement (54a)", () => {
     expect(heard("lunge", "lunge_forward_kettlebell", 1, null).some((x) => x.kind === "how to")).toBe(false);
   });
 
+  it("the L-Sit, a hold, says the how-to its movement's file gives as its first set sets up, once, and no other set does (54q-ii)", () => {
+    const said = [1, 2].map((set) => heard("l-sit", "l_sit_bars_1", set, null).filter((x) => x.kind === "how to").map((x) => x.words));
+    expect(said).toEqual([["Hands on the bars, arms straight, shoulders down. Lift both legs straight out in front of you and hold them level."], []]);
+  });
+
   it("the kettlebell goblet squat says its how-to, in Kd's recorded words, as its first set sets up (54k-i)", () => {
     expect(heard("goblet", "goblet_squat_kettlebell_0", 1, null).filter((x) => x.kind === "how to").map((x) => x.words)).toEqual([
       "Hold the bell close to your chest. Squat down with your elbows inside your knees.",

@@ -109,6 +109,8 @@ export const gyms = pgTable(
     /** The last receipt number the gym has given (0114; 18g-i): a payment, a refund or a
      *  product sale takes the next one as its row is written. */
     receiptsIssued: integer("receipts_issued").notNull().default(0),
+    /** The day its week starts on the Hours and pay page (0310; 32a-i): 1 Monday to 7 Sunday. */
+    hoursWeekStart: smallint("hours_week_start").notNull().default(1),
     /** The registered name and tax numbers its receipts show from now on (0300; 30a-i): its own row of
      *  `gym_tax_details`, by `gyms_tax_details_fk`, which is in the migration alone since that table points here. */
     taxDetailsId: uuid("tax_details_id"),
@@ -873,6 +875,8 @@ export const gymStaff = pgTable(
     /** The gym's own role this person holds ("Front desk", 4a-i, `0059`), shown in place
      *  of `role`; the ticks are what the console obeys. */
     roleName: text("role_name"),
+    /** Records hours (0310; 32a-i): the owner's switch, which gives them Clock in and Clock out. */
+    recordsHours: boolean("records_hours").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [

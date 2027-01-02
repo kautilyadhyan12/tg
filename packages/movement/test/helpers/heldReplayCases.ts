@@ -243,6 +243,8 @@ export const HELD_CASES: readonly HeldCase[] = [
     untried: ["nearer: face_pull_1 0.5-10.6 s"],
     told: ["8 a second: clean_and_jerk_barbell_5 0-13.85 s", "twice as slow: clean_and_jerk_barbell_1 0-10.15 s"],
   },
+  // The dip (ROADMAP 54q-ii): Kd's parallel-bar, band-assisted and weighted dip folders.
+  { name: "dip", videos: 4, untried: [] },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {
