@@ -2,7 +2,7 @@
   "format": 1,
   "name": "l-sit",
   "counting": "hold",
-  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on or turned half way, the whole body and the bars in the picture.",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, to your side, or turned half way towards your front, the whole body and the bars in the picture.",
   "position": [
     {
       "read": {
@@ -35,9 +35,9 @@
           "right knee"
         ]
       },
-      "atLeast": 140,
+      "atLeast": 150,
       "fitted": false,
-      "from": "Not fitted. The research file, \"Parallel-Bar Tuck L-Sit\": both legs straight; a knee bent to about 90 is the tuck. Kd's two men read 155 to 171, the least on the phone's own reading."
+      "from": "Not fitted. The research file, \"Parallel-Bar Tuck L-Sit\": both legs straight; a knee bent to about 90 is the tuck. Kd's two men read 155 to 171, the least on the phone's own reading. No lower: at 140 a leg raise on the bars, done half as fast as filmed, the knees giving, was timed 2.5 s."
     },
     {
       "read": {

@@ -94,9 +94,11 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   // 54q-ii: an exercise that is a hold or a timer has no camera file to say how to do it, and its movement's file does.
   it("a hold's and a timer's how-to and name are found by their exercise, each heard saying its own words", () => {
     expect(OWN_HOW_TOS.map((h) => h.exercise).sort()).toEqual(["l_sit", "parallel_bar_support_hold"]);
+    const heard = readHeard();
+    if (heard === null) throw new Error("nothing recorded");
+    const clip = (file: string | null | undefined) => heard.clips.find((c) => `${c.sha256}.m4a` === file);
     for (const h of OWN_HOW_TOS) {
-      const voice = exerciseVoiceOf(readHeard(), h.exercise, h.words);
-      const clip = (file: string | null | undefined) => readHeard().clips.find((c) => `${c.sha256}.m4a` === file);
+      const voice = exerciseVoiceOf(heard, h.exercise, h.words);
       expect([clip(voice?.howTo)?.words, clip(voice?.name)?.file]).toEqual([h.words, `${NAME}${h.exercise}_1.m4a`]);
     }
   });

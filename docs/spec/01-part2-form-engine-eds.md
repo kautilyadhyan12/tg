@@ -4890,11 +4890,11 @@ sets of 4 people, 12 dips. Reported: Parallel-Bar Dip2, whose camera zooms with 
   **hands stay on the bars**, below. No line is fitted: each is stated, its reason beside it, and leaving one person out moves none.
 - **The hands' place on the picture, a new measure for every movement** (`hands up the picture`, and each hand's; in trunks, counted from the picture's middle): in a dip the body sinks
   between still hands, and in every pull, row or raise it is the hands that move. Kd's dippers' move 0.01 to 0.10 of a trunk in a dip; the same dips drawn with the body still and the hands
-  coming up, as somebody standing draws weights up beside them, 0.60 to 0.90, and that rule alone (0.3) keeps them out. It is the picture's own place, so it is compared with nothing in 3D.
+  coming up, as somebody standing draws weights up beside them, 0.60 to 0.90, and that rule alone (0.3) keeps them out, while the hands are seen. It is the picture's own place, so it is compared with nothing in 3D.
 - **One correction, on all three:** the thighs swung 32 degrees or more from where they hung, side on: "Keep your legs still." after the second. No video shows it; the line is a reason's (a
   third of the way to level). Proper dips read 10.5 at the most, 14 from 30 degrees further round. From half in front it says nothing.
-- **The L-Sit's five lines are stated too** (`fitted: false`, a new mark hold-check leaves alone): the thighs at least 65 degrees from hanging, the trunk at most 20, the knees 140 and the
-  elbows 145 or more, the arms within 35 of the trunk. Fitted beyond two men, each man alone set lines that timed the other 0, and the phone's reading of one lost half a second. Now both are
+- **The L-Sit's five lines are stated too** (`fitted: false`, a new mark hold-check leaves alone): the thighs at least 65 degrees from hanging, the trunk at most 20, the knees 150 and the
+  elbows 145 or more, the arms within 35 of the trunk. The knees were 140 until round one (H1): a leg raise on the bars done half as fast was timed 2.5 s, its knees giving. Fitted beyond two men, each man alone set lines that timed the other 0, and the phone's reading of one lost half a second. Now both are
   timed as held, each with himself left out and on the phone's own reading, and every other video 0.
 - **A hold's and a timer's how-to** is in its movement's file (`howTo`, with the exercise's id word), since neither has a camera file: the coach, the recording's script and the server's
   publishing read it there.
@@ -4906,8 +4906,9 @@ sets of 4 people, 12 dips. Reported: Parallel-Bar Dip2, whose camera zooms with 
 - **What the camera does not check** (each with why in its file): how deep is too deep (the shoulder's own), shoulders shrugged or rolled forward, dropping fast, flared elbows (from the side they
   point at the camera), the chest and the head, a bounce, the band, the weight and its chain.
 - **Limits, in plain sight:** on bars low enough to stand between with the shoulders well over the hands, stepping down and jumping up again within 15 s may count one. An arm out of sight for
-  more than half a second at the bottom leaves that dip uncounted, told "Keep your upper body in view." A bench dip counts as a dip. A long sit on the floor, the hands by the hips, is timed as an
-  L-Sit: the bars are no body point.
+  more than half a second at the bottom leaves that dip uncounted, told "Keep your upper body in view." A bench dip counts as a dip. Somebody standing who draws the arms back as in a dip, the hands
+  going out of sight a quarter of the way, can count one: asked to see the elbow at the bottom, real dips with the hand hidden there were lost (round one, L2). Somebody sat on the floor or on a seat with both legs held
+  straight out, the hands by the hips, can be timed as an L-Sit (the leg extension machine from 30 degrees further round, 2 s), and so can a leg raise on the bars done three times as slowly as filmed: the bars are no body point.
 
 ### 12.6 The coach's voice (added to §11.8)
 

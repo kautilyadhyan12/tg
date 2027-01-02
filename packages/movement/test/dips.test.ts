@@ -239,8 +239,15 @@ describe("where a dip may begin", () => {
     expect(reps(drawn(hidden(UP), hidden(DOWN)))).toEqual([]);
   });
 
-  it("bent over, lying, or the arms held bent: nothing begins", () => {
-    expect([reps(drawn({ ...UP, trunk: 46 }, { ...DOWN, trunk: 55 })), reps(drawn({ ...UP, trunk: 90 }, { ...DOWN, trunk: 90 })), reps(drawn({ ...UP, upper: 20, elbow: 95, fore: 65 }, DOWN))]).toEqual([[], [], []]);
+  it.each<readonly [string, Partial<Pose>, Partial<Pose>]>([
+    ["the upper arm drawn back", { upper: 47 }, { upper: 53 }],
+    ["the elbow bent", { elbow: 118 }, { elbow: 112 }],
+    ["the forearm not hanging", { fore: 42 }, { fore: 48 }],
+    ["bent over", { trunk: 37 }, { trunk: 43 }],
+  ])("%s, every other reading good: a dip begins just inside the line, and never just outside", (_, inside, outside) => {
+    // Down to 118, so that from either start the arm goes as far as a dip must.
+    const end = { ...DOWN, upper: 118 };
+    expect([reps(drawn({ ...UP, ...inside }, end)), reps(drawn({ ...UP, ...outside }, end))]).toEqual([COUNTED, []]);
   });
 });
 

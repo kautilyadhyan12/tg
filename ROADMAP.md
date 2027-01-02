@@ -1164,7 +1164,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54p. [ ] **Straight arms** (4; exercise folder 2): the weight-plate halo (54e until 2026-12-03) and the kettlebell halo, the PVC pass-through, the chest-supported reverse fly.
     - 54q. **On the bars and the captain's chair** (exercise folder 2)**:**
         - 54q-i. [ ] **Leg raises** (6): three on the captain's chair, two on the bars, the decline-bench reverse crunch.
-        - 54q-ii. [ ] **Dips and holds** (5): the dip, band-assisted and weighted; the support hold and the tuck L-sit.
+        - 54q-ii. [x] **Dips and holds** (5) — merged 2027-01-02 (PR #969).
     - 54r. [x] **Leg machines** (4) — merged 2027-01-02 (PR #967).
     - 54s. **The legs drive, the arms press:**
         - 54s-i. [x] **Push presses and jerks** — merged 2026-12-12 (PR #801).

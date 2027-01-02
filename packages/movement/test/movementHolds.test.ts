@@ -5,7 +5,7 @@
 // clock stopping as the legs come down.
 import { describe, expect, it } from "vitest";
 import { engineSetSummarySchema, holdMovementSchema, movementFileSchema, timedMovementSchema, type ExerciseCamera, type HoldMovement } from "@app/shared/movement";
-import { HOLD_LIMITS, HoldMatcher, HoldRecord, checkHold, heldOf, parseMovementFile, readPosition, within } from "../src/index.js";
+import { HOLD_LIMITS, HoldMatcher, HoldRecord, MEASURE_LIST, checkHold, heldOf, parseMovementFile, readPosition, within, type MeasureName, type Reading } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { HOLD_ROOM, heldByEye, holdHolds, holdReplayTable, holdTable, phoneHoldTable, readHold, readMovementFile, runHold } from "../scripts/holdCheck.js";
 import { proofVideos } from "../scripts/movementCheck.js";
@@ -242,5 +242,30 @@ describe("a known limit (told Kd, 54q-ii): a long sit on the floor reads as an L
 describe("the numbers in movements/l-sit.json are the ones hold-check gives", () => {
   it("each condition's bound", () => {
     expect(TABLE.fitted.map((f) => f.bound)).toEqual(L_SIT.position.map((c) => c.atLeast ?? c.atMost));
+  });
+
+  /** An L-sit held for 3 s, drawn: the thighs a little under level, every other part well inside its line. */
+  const HELD_SO = { thigh: 85, trunk: 5, knee: 168, elbow: 176, shoulder: 10 } as const;
+  const timed = (over: Partial<Record<keyof typeof HELD_SO, number>>): number => {
+    const at = { ...HELD_SO, ...over };
+    const given = new Map<string, number>([
+      ["trunk lean", at.trunk],
+      ...(["left", "right"] as const).flatMap((s): [string, number][] => [[`${s} thigh lean`, at.thigh], [`${s} knee`, at.knee], [`${s} elbow`, at.elbow], [`${s} shoulder`, at.shoulder]]),
+    ]);
+    const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, { flat: given.get(name) ?? null, world: given.get(name) ?? null, shown: 1, off: 0 }]));
+    const matcher = new HoldMatcher(L_SIT);
+    let heldMs = 0;
+    for (let t = 0; t <= 3000; t += 100) heldMs = matcher.next({ t, leg: 0.9, trunk: 0.5, onFloor: false, readings, fresh: false }).heldMs;
+    return heldMs;
+  };
+
+  it.each([
+    ["the legs sagging", { thigh: 67 }, { thigh: 63 }],
+    ["the trunk leaning", { trunk: 18 }, { trunk: 22 }],
+    ["the knees bent", { knee: 152 }, { knee: 148 }],
+    ["the elbows bent", { elbow: 147 }, { elbow: 143 }],
+    ["the arms held away from the body", { shoulder: 33 }, { shoulder: 37 }],
+  ] as const)("%s: timed just inside its line, not at all just outside", (_, inside, outside) => {
+    expect([timed(inside), timed(outside)]).toEqual([3000, 0]);
   });
 });

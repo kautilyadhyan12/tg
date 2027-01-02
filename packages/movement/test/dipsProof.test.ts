@@ -130,8 +130,8 @@ describe("the legs swung, drawn on Kd's proper dips", () => {
     expect([count, made, said]).toEqual([v.entry.reps, [], []]);
   });
 
-  it.each(SETS)("%s, as it is, on both readings, shaken, and turned to 30 degrees: never marked", (_label, v) => {
-    const plays = readings(v).flatMap(([, frames]) => [frames, ...[1, 2, 3, 4, 5].map((k) => shaken(0.01)(frames, k)), ...[-30, -20, -10, 10, 20, 30].map((d) => turnedBy(frames, d))]);
+  it.each(SETS)("%s, as it is, on both readings, shaken, and turned to 50 degrees: never marked", (_label, v) => {
+    const plays = readings(v).flatMap(([, frames]) => [frames, ...[1, 2, 3, 4, 5].map((k) => shaken(0.01)(frames, k)), ...[-50, -40, -30, -20, -10, 10, 20, 30, 40, 50].map((d) => turnedBy(frames, d))]);
     const marked = plays.flatMap((frames) => runMovement(DIP, { ...v.video, frames }, file).reps.flatMap((r) => r.form.filter((f) => f.status === "made")));
     expect(marked).toEqual([]);
   });
