@@ -2,6 +2,7 @@
 //
 // The worst thing these words could do: say a class is somebody's that is not, or show a nought for something nobody counted.
 import { describe, expect, it } from 'vitest';
+import { speakAs } from '../../utils/ownWords';
 import { ROLE_PRIVILEGES } from '@app/shared';
 import {
   attendanceAfter,
@@ -234,6 +235,9 @@ describe("one person's classes and sessions", () => {
     expect(sessionNote(s({ markedBy: null }))).toBe('');
     expect(sessionNote(s({ status: 'late_cancelled', markedBy: null, packCharged: true }))).toBe("One of the member's sessions was used");
     expect(sessionNote(s({ status: 'late_cancelled', markedBy: null }))).toBe('');
+    speakAs('studio');
+    expect(sessionNote(s({ status: 'late_cancelled', markedBy: null, packCharged: true }))).toBe("One of the client's sessions was used");
+    speakAs('gym');
   });
 
   it('the tabs are what the person did, and the one asked for when it is there', () => {

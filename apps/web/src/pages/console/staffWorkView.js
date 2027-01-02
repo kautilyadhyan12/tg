@@ -1,3 +1,4 @@
+import { say } from '../../utils/ownWords';
 import { reviewCount, hoursWords } from '@app/shared';
 import { clockLabel } from './hoursView';
 import { dayWords, openWords, peopleHours, shiftsWords, toCheckWords } from './staffHoursView';
@@ -257,7 +258,7 @@ export function sessionNote(s) {
   const used = s.packCharged || s.usesLimit;
   return [
     ...(s.markedBy !== null && (s.status === 'attended' || s.status === 'no_show') ? [`Marked by ${s.markedBy}`] : []),
-    ...(s.status === 'late_cancelled' && used ? ["One of the member's sessions was used"] : []),
+    ...(s.status === 'late_cancelled' && used ? [say("One of the member's sessions was used")] : []),
   ].join(' · ');
 }
 
