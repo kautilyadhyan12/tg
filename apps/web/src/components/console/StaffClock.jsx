@@ -81,6 +81,9 @@ export default function StaffClock({ org, readOnly = false }) {
   const today = gymToday(org.timezone);
   const missed = open !== null && openStateNow(open, org.timezone) === 'missed';
   const entryId = open?.entryId ?? null;
+  // What was said with no shift open, and a refused Clock in, are over once one is: neither is true again after it.
+  if (open !== null && said !== null) setSaid(null);
+  if (open !== null && press !== null && press.entryId === null) setPress(null);
   // A box and a refusal go with the entry they were about: neither is ever drawn over the next one.
   const here = press !== null && press.entryId === entryId ? press : null;
   const box = here?.box ?? null;

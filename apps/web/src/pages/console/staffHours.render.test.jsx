@@ -410,6 +410,39 @@ describe('the clock', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('what was said about an earlier press never comes back once another shift has come and gone', async () => {
+    const phone = (clock) => {
+      svc.clock.mockResolvedValue(clock);
+      tell({ what: 'staffHours', change: 'yours' });
+    };
+    // A Clock in that was saved, its answer lost; then clocked out on their phone.
+    svc.clock.mockResolvedValueOnce(IDLE);
+    svc.clock.mockResolvedValue(running());
+    svc.clockIn.mockRejectedValueOnce(new Error('Network Error'));
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clock in' }));
+    expect(await screen.findByText('Clocked in since 9:02 AM')).toBeTruthy();
+    phone(IDLE);
+    expect(await screen.findByText("You're not clocked in")).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    cleanup();
+    // A finish saved here; then a whole shift on their phone.
+    vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
+    svc.clock.mockResolvedValue(running());
+    svc.clockOut.mockResolvedValueOnce(IDLE);
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add finish time' }));
+    const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
+    pickTime('Time you finished', { hour: '5', minute: '30', meridiem: 'PM' }, box);
+    fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
+    expect(await screen.findByText('Finish time saved')).toBeTruthy();
+    phone({ ...running(), open: { entryId: 'e10', clockedInAt: '2026-12-24T03:00:00.000Z', workDay: '2026-12-24', state: 'running' } });
+    expect(await screen.findByText('Clocked in since 8:30 AM')).toBeTruthy();
+    phone(IDLE);
+    expect(await screen.findByText("You're not clocked in")).toBeTruthy();
+    expect(screen.queryByText('Finish time saved')).toBeNull();
+  });
+
   it("the answer to their own press counts, even where a read begun after it fails or saw the clock as it was", async () => {
     const held = () => {
       let settle;
