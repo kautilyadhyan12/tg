@@ -1,6 +1,27 @@
 // The rules of staff hours (32a-i): when an open entry is a missed clock-out, and how a period is cut into weeks.
 import { describe, expect, it } from "vitest";
-import { STAFF_HOURS_DAYS_MAX, clockOutRequestSchema, daysInPeriod, hoursWords, openClockState, periodOf, staffHoursQuerySchema, weekStartOf, weeksOfPeriod } from "../src/index.js";
+import {
+  HOURS_REASON_MAX,
+  ROLE_PRIVILEGES,
+  STAFF_HOURS_DAYS_MAX,
+  addHoursRequestSchema,
+  approveHoursRequestSchema,
+  changeHoursRequestSchema,
+  clockOutRequestSchema,
+  clockWords,
+  daysInPeriod,
+  decimalHours,
+  hoursWords,
+  isLongShift,
+  openClockState,
+  overlapMessage,
+  periodOf,
+  removeHoursRequestSchema,
+  staffHoursFileName,
+  staffHoursQuerySchema,
+  weekStartOf,
+  weeksOfPeriod,
+} from "../src/index.js";
 
 describe("an open entry", () => {
   const inAt = "2026-12-23T03:30:00Z"; // 9:00 am in Kolkata
@@ -88,4 +109,52 @@ it("a named period is the business's own week and month", () => {
 it("says hours as a person does", () => {
   expect([0, 45, 60, 65, 480, 507, 2715].map(hoursWords)).toEqual(["0 min", "45 min", "1 h", "1 h 05 min", "8 h", "8 h 27 min", "45 h 15 min"]);
   expect([999 * 60, 1000 * 60, 370062, 1234567 * 60].map(hoursWords)).toEqual(["999 h", "1,000 h", "6,167 h 42 min", "1,234,567 h"]);
+});
+
+describe("approving and correcting (32a-ii)", () => {
+  const key = "0b6f0a52-8f0e-4b3e-9a52-3f1d2c4b5a69";
+  const start = { day: "2026-12-22", time: "09:00" };
+  const finish = { day: "2026-12-22", time: "17:30" };
+  const seen = { clockedInAt: "2026-12-22T03:30:00.000Z", clockedOutAt: null };
+
+  it("the owner has the tick by default and no other role does", () => {
+    expect(Object.entries(ROLE_PRIVILEGES).filter(([, held]) => (held as readonly string[]).includes("hours.manage")).map(([role]) => role)).toEqual(["owner"]);
+  });
+
+  it("an approval names its days and what was on the screen; nothing else is taken", () => {
+    const ask = { key, mark: "a".repeat(32), from: "2026-12-21", to: "2026-12-27" };
+    const ok = (over: object) => approveHoursRequestSchema.safeParse({ ...ask, ...over }).success;
+    expect([ok({}), ok({ userId: key }), ok({ mark: "" }), ok({ mark: undefined }), ok({ key: "1" }), ok({ to: "2026-12-20" }), ok({ to: "2027-03-31" }), ok({ userId: "everybody" }), ok({ minutes: 9 })]).toEqual([true, true, false, false, false, false, false, false, false]);
+  });
+
+  it("no correction without a reason a person can read", () => {
+    const reasons: [string, boolean][] = [["Forgot to clock out", true], ["", false], ["   ", false], ["\n\t", false], ["x".repeat(HOURS_REASON_MAX), true], ["x".repeat(HOURS_REASON_MAX + 1), false]];
+    for (const [reason, ok] of reasons) {
+      expect(addHoursRequestSchema.safeParse({ key, start, finish, reason }).success, JSON.stringify(reason)).toBe(ok);
+      expect(changeHoursRequestSchema.safeParse({ key, seen, start, finish, reason }).success, JSON.stringify(reason)).toBe(ok);
+      expect(removeHoursRequestSchema.safeParse({ key, seen, reason }).success, JSON.stringify(reason)).toBe(ok);
+    }
+    expect(addHoursRequestSchema.parse({ key, start, finish, reason: "  Left early " }).reason).toBe("Left early");
+    expect(changeHoursRequestSchema.safeParse({ key, start, finish, reason: "Wrong time" }).success).toBe(false);
+  });
+
+  it("ten hours is a long shift, and not a minute less", () => {
+    expect([0, 599, 600, 1440].map(isLongShift)).toEqual([false, false, true, true]);
+  });
+
+  it("times on the business's own clock, and the hours a new one runs into", () => {
+    expect(["00:00", "00:05", "09:00", "12:00", "23:59"].map((t) => clockWords(t, "12h"))).toEqual(["12:00 AM", "12:05 AM", "9:00 AM", "12:00 PM", "11:59 PM"]);
+    expect(clockWords("09:00", "24h")).toBe("09:00");
+    expect(overlapMessage({ from: start, to: finish }, "12h")).toContain("9:00 AM to 5:30 PM");
+    expect(overlapMessage({ from: start, to: null }, "24h")).toContain("09:00");
+  });
+
+  it("hours for a wage sheet are right to the minute once multiplied back", () => {
+    for (let m = 0; m <= 1440; m += 1) expect(Math.round(decimalHours(m) * 60)).toBe(m);
+    expect([45, 507, 1].map(decimalHours)).toEqual([0.75, 8.45, 0.0167]);
+  });
+
+  it("the file is named by its days", () => {
+    expect(staffHoursFileName("2026-12-21", "2026-12-27")).toMatch(/21.*Dec.*27.*Dec.*\.xlsx$/);
+  });
 });

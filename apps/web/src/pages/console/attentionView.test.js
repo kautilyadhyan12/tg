@@ -20,6 +20,7 @@ const ZERO = {
   membershipsToGive: { count: 0 },
   atRisk: { count: 0 },
   reported: { posts: 0, comments: 0, pictures: 0 },
+  staffHours: { count: 0, noFinish: 0, from: '2026-12-21', to: '2026-12-27' },
 };
 const OWNER = ROLE_PRIVILEGES.owner;
 const lines = (part, privileges = OWNER, orgType = 'gym') => attentionLines({ ...NONE, ...part }, 'iron-house', privileges, orgType);
@@ -67,6 +68,9 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       [{ wantToJoin: { count: 1 } }, { title: '1 person wants to join', count: 1 }],
       [{ wantToJoin: { count: 1200 } }, { title: '1,200 people want to join' }],
       [{ membershipsToGive: { count: 2 } }, { key: 'memberships-to-give', tone: 'warn', count: 2, title: '2 memberships to give', note: 'On your member list, not on their pages yet', button: 'View', to: '/console/iron-house/members' }],
+      [{ staffHours: { count: 1, noFinish: 0, from: '2026-12-21', to: '2026-12-27' } }, { key: 'staff-hours', tone: 'warn', count: 1, title: "1 person's hours to approve", note: 'Mon 21 to Sun 27 Dec', button: 'View', to: '/console/iron-house/hours?when=dates&from=2026-12-21&to=2026-12-27' }],
+      [{ staffHours: { count: 3, noFinish: 2, from: '2026-12-14', to: '2026-12-27' } }, { title: "3 people's hours to approve", count: 3, note: 'Mon 14 to Sun 27 Dec. 2 people have a shift with no clock-out' }],
+      [{ staffHours: { count: 1, noFinish: 1, from: '2026-12-21', to: '2026-12-27' } }, { note: 'Mon 21 to Sun 27 Dec. 1 person has a shift with no clock-out' }],
       [{ membershipsToGive: { count: 1 } }, { title: '1 membership to give', note: 'On your member list, not on their page yet' }],
     ];
     for (const [part, want] of table) expect(only(part), JSON.stringify(part)).toMatchObject(want);
@@ -133,6 +137,10 @@ describe('the counts in the menu', () => {
     });
     expect(menuCounts(lines({ newLeads: { count: 1 } })).overview).toEqual({ count: 1, tone: 'plain' });
     expect(menuCounts(lines({ refunds: { count: 1 } })).overview).toEqual({ count: 1, tone: 'warn' });
+  });
+
+  it('hours to approve are counted on Hours and pay (32a-ii)', () => {
+    expect(menuCounts(lines({ staffHours: { count: 3, noFinish: 0, from: '2026-12-21', to: '2026-12-27' } }))).toEqual({ overview: { count: 1, tone: 'warn' }, hours: { count: 3, tone: 'warn' } });
   });
 
   it("the phone's More: everything waiting on the pages under it", () => {

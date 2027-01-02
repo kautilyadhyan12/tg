@@ -5320,7 +5320,22 @@ button.c-hours-row:hover { background: var(--raise); }
 .c-hours-day { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; }
 .c-hours-day + .c-hours-day { border-top: 1px solid var(--line); }
 .c-hours-entries { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.c-hours-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.c-hours-entry { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.c-hours-entry + .c-hours-entry { margin-top: 6px; }
+.c-hours-entry-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.c-hours-gone { text-decoration: line-through; }
+.c-hours-was { white-space: normal; }
+/* Approving and correcting (32a-ii). */
+.c-hours-card > .c-hours-strip { border-radius: 0; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.c-hours-tags { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.c-hours-notin { margin: 0; color: var(--warn); }
+.c-hours-form { display: flex; flex-direction: column; gap: 14px; margin: 6px 0; }
+.c-hours-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.c-hours-remove { margin-left: auto; }
+.c-hours-export { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; align-self: flex-end; margin-left: auto; max-width: 420px; }
+@media (max-width: 767px) {
+  .c-hours-export { margin-left: 0; align-self: flex-start; }
+}
 .c-hours-sum { text-align: right; }
 @media (max-width: 479px) {
   .c-hours-day { grid-template-columns: minmax(0, 1fr) auto; }

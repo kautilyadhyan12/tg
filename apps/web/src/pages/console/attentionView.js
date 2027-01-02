@@ -4,6 +4,7 @@ import { chargebacksHeadline } from './chargebackView';
 import { placeFor } from './consolePlaces';
 import { totalWords } from './failedPaymentsView';
 import { reviewHeadline } from './refundsToReviewView';
+import { peopleHours, spanWords } from './staffHoursView';
 import { PAST_PAYMENT_DUE_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 
 // WHAT WAITS (ROADMAP V1-d; spec Part 3 §17.11): the words of the bell's "Needs attention" and
@@ -140,6 +141,20 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       to: `${base}/at-risk`,
     });
   }
+  // Weeks that have ended with hours nobody has approved (32a-ii): opens Hours and pay on those weeks.
+  if ((a.staffHours?.count ?? 0) > 0) {
+    const { count, noFinish, from, to } = a.staffHours;
+    lines.push({
+      key: 'staff-hours',
+      count,
+      tone: 'warn',
+      title: `${peopleHours(count)} to approve`,
+      note: `${spanWords(from, to)}${noFinish > 0 ? `. ${plural(noFinish, 'person has', 'people have')} a shift with no clock-out` : ''}`,
+      money: null,
+      button: 'View',
+      to: `${base}/hours?when=dates&from=${from}&to=${to}`,
+    });
+  }
   if ((a.askedPhotos?.count ?? 0) > 0) {
     lines.push({
       key: 'asked-photos',
@@ -219,12 +234,12 @@ function toneOf(lines) {
 }
 
 /** The counts beside the menu's pages, by the page's key: Overview's is the number of kinds
- *  waiting (the bell's lines); Leads, At risk, Failed payments and Updates their own. A page
+ *  waiting (the bell's lines); Leads, At risk, Failed payments, Updates and Hours and pay their own. A page
  *  with nothing waiting has no count. */
 export function menuCounts(lines) {
   const counts = {};
   if (lines.length > 0) counts.overview = { count: lines.length, tone: toneOf(lines) };
-  const own = { 'new-leads': 'leads', 'at-risk': 'at-risk', 'failed-payments': 'failed-payments', 'asked-photos': 'updates', reported: 'updates' };
+  const own = { 'new-leads': 'leads', 'at-risk': 'at-risk', 'failed-payments': 'failed-payments', 'asked-photos': 'updates', reported: 'updates', 'staff-hours': 'hours' };
   for (const line of lines) {
     const page = own[line.key];
     if (page !== undefined) counts[page] = { count: line.count + (counts[page]?.count ?? 0), tone: line.tone };

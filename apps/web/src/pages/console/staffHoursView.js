@@ -1,14 +1,15 @@
-import { HOURS_PERIODS, STAFF_HOURS_DAYS_MAX, STAFF_HOURS_FIRST_DAY, daysInPeriod, hoursWords, openClockState, orgWords, weeksOfPeriod } from '@app/shared';
+import { HOURS_PERIODS, STAFF_HOURS_DAYS_MAX, STAFF_HOURS_FIRST_DAY, daysInPeriod, hoursWords, isLongShift, openClockState, orgWords, weeksOfPeriod } from '@app/shared';
 import { visitTimeLabel } from '../../components/gym/attendanceView';
 import { MONTH_SHORT, WEEKDAYS, addDays, gymToday, isoWeekdayOfDay } from './hoursView';
 import { staffRoleText, viewerPrivileges } from './consoleView';
-import { canManageStaff } from './staffView';
 
-// STAFF HOURS (ROADMAP 32a-i): the words and rules of the clock under the top bar and of the
+// STAFF HOURS (ROADMAP 32a-i, 32a-ii): the words and rules of the clock under the top bar and of the
 // Hours and pay page, away from the screens. Hiding is never the enforcement: every route refuses.
 
-/** Everybody's hours: the owner's and co-owners'. */
-export const canSeeAllHours = canManageStaff;
+/** Everybody's hours, to see, approve, correct and export: the owner's, co-owners' and whoever the owner gives "Manage staff hours". */
+export function canSeeAllHours(privileges) {
+  return Array.isArray(privileges) && privileges.includes('hours.manage');
+}
 
 /** Whether Hours and pay is in this person's menu: the owner's, and whoever has hours of their own. */
 export function seesHoursPage(privileges, ownHours) {
@@ -112,4 +113,119 @@ export function openStateNow(open, timezone, now = new Date()) {
 export function finishDays(workDay, today) {
   const next = addDays(workDay, 1);
   return [workDay, next].filter((d) => d <= today).map((d) => ({ value: d, label: dayWords(d) }));
+}
+
+// ── Approving and correcting (32a-ii) ───────────────────────────────────────
+
+const counted = (n, one, many) => (n === 1 ? `1 ${one}` : `${n.toLocaleString('en')} ${many}`);
+
+/** "1 shift", "12 shifts". */
+export const shiftsWords = (n) => counted(n, 'shift', 'shifts');
+/** "1 person's hours", "3 people's hours". */
+export const peopleHours = (n) => counted(n, "person's hours", "people's hours");
+/** "2 to check first": a long shift, a finish added later or a correction among those waiting; null with none. */
+export const toCheckWords = (n) => (n > 0 ? `${n.toLocaleString('en')} to check first` : null);
+/** What an approval of everybody did. */
+export const approvedWords = (done) => `Approved ${peopleHours(done.people)}: ${shiftsWords(done.entries)}, ${hoursWords(done.minutes)}.`;
+
+/** What a person's line says of their finished shifts in the period; null where they have none. */
+export function approvalOf(person) {
+  if (person.waiting.entries > 0) return { tone: 'plain', text: 'Not approved yet' };
+  return totalOf(person.minutes) > 0 ? { tone: 'good', text: 'Approved' } : null;
+}
+
+/** Who an approval of everybody takes, and who it leaves out and why: a shift of theirs on these days with no clock-out,
+ *  or a manager's own hours. Somebody can be in both: their finished shifts, and one that is not. */
+export function approveLists(page) {
+  const inIt = page.people.filter((p) => p.waiting.entries > 0 && !p.ownerApproves);
+  const notIn = [];
+  for (const p of page.people) {
+    if (p.ownerApproves && p.waiting.entries > 0) notIn.push({ userId: p.userId, name: p.name, why: 'An owner approves your own hours' });
+    if (p.open !== null && p.open.workDay >= page.from && p.open.workDay <= page.to) {
+      notIn.push({ userId: p.userId, name: p.name, why: p.open.missed ? `No clock-out on ${dayWords(p.open.workDay)}` : `Still clocked in on ${dayWords(p.open.workDay)}` });
+    }
+  }
+  return { inIt, notIn };
+}
+
+const NAMES_FIRST = 4;
+/** A few names and how many more; all of them once asked. One left over is shown, never counted. */
+export function namesShown(rows, all) {
+  const shown = all || rows.length <= NAMES_FIRST + 1 ? rows : rows.slice(0, NAMES_FIRST);
+  return { shown, more: rows.length - shown.length };
+}
+
+/** A shift's tags: whether it is approved (one with no clock-out cannot be), and what is worth a look first. */
+export function entryTags(entry) {
+  const finished = entry.clockedOutAt !== null;
+  return [
+    ...(finished && isLongShift(entry.minutes) ? [{ tone: 'warn', text: 'Long shift' }] : []),
+    ...(entry.addedLater ? [{ tone: 'warn', text: 'Added later' }] : []),
+    ...(finished ? [entry.approved ? { tone: 'good', text: 'Approved' } : { tone: 'plain', text: 'Not approved yet' }] : []),
+  ];
+}
+
+/** "9:00 AM to 5:30 PM", with its day where that is not `day`. */
+function timesOn(times, day, shape) {
+  const from = gymToday(shape.timezone, new Date(times.clockedInAt));
+  const said = entryWords({ ...times, minutes: 0 }, from, null, shape).times;
+  return `${from === day ? '' : `${dayWords(from)}, `}${said}${times.clockedOutAt === null ? ' with no clock-out' : ''}`;
+}
+
+/** Who corrected a shift and why, and what it was before; null for one nobody did. */
+export function changeWords(change, day, shape) {
+  if (change === null) return null;
+  if (change.was === null) return { what: `Added by ${change.by}: “${change.reason}”`, was: null };
+  return { what: `Changed by ${change.by}: “${change.reason}”`, was: `Was ${timesOn(change.was, day, shape)}.` };
+}
+
+/** A shift somebody removed: its times, by whom and why. */
+export function removedWords(gone, day, shape) {
+  return { times: timesOn(gone, day, shape), what: `Removed by ${gone.by}: “${gone.reason}”` };
+}
+
+const SAID = { added: 'Hours added', changed: 'Saved', removed: 'Shift removed' };
+/** What is said once a shift is put right, and the day it is said on: where the shift now is, or where it was when it has
+ *  gone to a day that is not on the screen. */
+export function correctedWords(what, workDay, from, page) {
+  const onScreen = workDay >= page.from && workDay <= page.to;
+  if (onScreen) return { day: workDay, text: `${SAID[what]}.` };
+  return { day: from ?? workDay, text: `${SAID[what]}. It is on ${dayWords(workDay)}, which is not in the days shown.` };
+}
+
+// ── The form of one shift ───────────────────────────────────────────────────
+
+/** The reason that is typed instead of picked. */
+export const OTHER_REASON = 'Other reason';
+const REASONS = {
+  add: ['Forgot to clock in', "Couldn't clock in", OTHER_REASON],
+  change: ['Forgot to clock in', 'Forgot to clock out', 'Wrong time', OTHER_REASON],
+  finish: ['Forgot to clock out', OTHER_REASON],
+  remove: ['Clocked in by mistake', "Didn't work this shift", OTHER_REASON],
+};
+export const reasonsFor = (kind) => REASONS[kind];
+
+/** A moment as the business's own clock shows it: `{ day, time: "17:00" }`. */
+export function wallOf(iso, timezone) {
+  return { day: gymToday(timezone, new Date(iso)), time: visitTimeLabel(iso, timezone, '24h') };
+}
+
+/** What the form opens with: the shift as it is, or today with no times picked. */
+export function timesDraft(entry, timezone, kind) {
+  if (entry === null) return { day: gymToday(timezone), from: '', to: '', reason: '', other: '' };
+  const start = wallOf(entry.clockedInAt, timezone);
+  return { day: start.day, from: start.time, to: entry.clockedOutAt === null ? '' : wallOf(entry.clockedOutAt, timezone).time, reason: kind === 'finish' ? 'Forgot to clock out' : '', other: '' };
+}
+
+/** The finish as a day and a time: a time before the start is the next day's. Null until both are picked and differ. */
+export function finishOf(draft) {
+  if (draft.day === '' || draft.from === '' || draft.to === '' || draft.to === draft.from) return null;
+  return { day: draft.to < draft.from ? addDays(draft.day, 1) : draft.day, time: draft.to };
+}
+
+/** Whether Save has everything it needs: both times, something changed, and a reason. */
+export function timesReady(draft, first) {
+  if (finishOf(draft) === null) return false;
+  if (draft.day === first.day && draft.from === first.from && draft.to === first.to) return false;
+  return draft.reason === OTHER_REASON ? draft.other.trim() !== '' : draft.reason !== '';
 }

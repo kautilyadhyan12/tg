@@ -264,7 +264,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "staff_hours",
-    what: "The hours a user recorded as a member of a business's staff: each clock-in and clock-out, and whether a time was added later",
+    what: "The hours a user recorded as a member of a business's staff: each clock-in and clock-out, whether a time was added later, and each approval and correction, with its reason and the person who made it",
     howLong: "Retained for as long as the participating business continues to maintain its record of the hours its staff worked. Following account deletion, the individual is displayed as a deleted user.",
   },
   {
@@ -653,7 +653,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("The business is responsible for obtaining the permissions required from the individuals whose information it collects, imports, or keeps, and KWAZO requires the business to confirm that such permission has been obtained when it imports records or invites individuals to the Application."),
           p("A business may not enter the categories of information that the KWAZO Business Terms prohibit, such as payment card numbers, government identification numbers, or medical records, and member-list imports discard columns that appear to contain them."),
           p("KWAZO processes and stores this information only to provide the Services to the business."),
-          p("A business can choose to record the hours its staff work. For each member of staff it does this for, KWAZO records the time of each clock-in and clock-out, and whether a time was added later. While they work for the business, the member of staff can see their own hours; the business's owners can see everybody's. Other staff and members cannot see them. KWAZO does not record where the person is when they clock in or out."),
+          p("A business can choose to record the hours its staff work. For each member of staff it does this for, KWAZO records the time of each clock-in and clock-out, whether a time was added later, any hours the business adds, changes, or removes, with the reason given and the person who did so, and who approved the hours. While they work for the business, the member of staff can see their own hours, with those changes and reasons. The business's owners, and the staff an owner gives that permission, can see, approve, correct, and export everybody's. Other staff and members cannot see them. KWAZO does not record where the person is when they clock in or out."),
           h3("8.3. Business Activity Logs"),
           p("Changes made by authorized staff in KWAZO are recorded in the Application's change logs, to support the operation, accountability, and security of the Services."),
           h3("8.4. Inactive Business Data"),

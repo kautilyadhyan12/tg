@@ -83,6 +83,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     await sql`DELETE FROM gym_membership_types WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_member_list_entries WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_staff_hours WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_staff WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM audit_log WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gyms WHERE id IN (${mine})`;
@@ -176,7 +177,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     expect(res.statusCode, res.body).toBe(201);
   };
 
-  /** A business with something of most kinds waiting: 2 new leads, 1 at risk, 2 payments due. */
+  /** A business with something of most kinds waiting: 2 new leads, 1 at risk, 2 payments due, 1 person's hours. */
   const busyGym = async (name: string): Promise<Gym> => {
     const gym = await makeGym(name);
     await deskOpen(gym);
@@ -186,6 +187,9 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     await record(gym, "Wes Word", "PAYMENT DUE");
     await lead(gym, "Lena Lead");
     await lead(gym, "Leo Lead");
+    await sql`
+      INSERT INTO gym_staff_hours (gym_id, user_id, work_day, clocked_in_at, clocked_out_at, clock_in_key)
+      VALUES (${gym.id}, ${gym.owner.userId}, ${day(-8)}::date, ${`${day(-8)}T04:00:00Z`}::timestamptz, ${`${day(-8)}T12:00:00Z`}::timestamptz, gen_random_uuid())`;
     return gym;
   };
 
@@ -210,6 +214,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     atRisk: ["/at-risk"],
     reported: ["/posts/reported", "/post-comments/reported"],
     askedPhotos: ["/photo-checks"],
+    staffHours: ["/staff-hours?period=last-week"],
   };
   const mayOpen = async (gym: Gym, who: Person, kind: Kind): Promise<boolean> => {
     if (kind === "paymentDue") {

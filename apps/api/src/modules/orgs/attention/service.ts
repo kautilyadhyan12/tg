@@ -15,6 +15,7 @@
 //   atRisk          At risk               `members.read`
 //   reported        Updates               `posts.manage`
 //   askedPhotos     Updates               `posts.manage`
+//   staffHours      Hours and pay         `hours.manage`
 import type { Sql } from "postgres";
 import { attentionResponseSchema, type Attention, type AttentionResponse, type OrgPrivilege } from "@app/shared";
 import { dayInTz } from "../../gamification/streak.js";
@@ -31,6 +32,7 @@ import { countAskedPosts, countReported } from "../posts/repo.js";
 import { reportedComments } from "../posts/commentsRepo.js";
 import { countAskedPictures, countReportedPictures } from "../pictures/repo.js";
 import { requireStaff } from "../service.js";
+import { hoursToApprove } from "../staffHours/service.js";
 import { READ_SCOPE } from "../payments/chargebacks.js";
 import { readConnection, readGym } from "../payments/repo.js";
 import type { SquareEnvironment } from "../payments/square.js";
@@ -46,12 +48,14 @@ export interface AttentionDeps {
 export interface AttentionReader {
   timezone: string;
   privileges: readonly OrgPrivilege[];
+  /** An owner or co-owner: the one reader whose own staff hours are theirs to approve. */
+  owner: boolean;
 }
 
 /** Anybody on this business's staff, with the ticks they hold; anybody else is refused (404). */
 export async function requireAttentionReader(deps: AttentionDeps, userId: string, gymId: string): Promise<AttentionReader> {
-  const { org, privileges } = await requireStaff(deps, gymId, userId);
-  return { timezone: org.timezone, privileges };
+  const { org, role, privileges } = await requireStaff(deps, gymId, userId);
+  return { timezone: org.timezone, privileges, owner: role === "owner" };
 }
 
 /** Overview's Chargebacks box, as `readChargebacks` reads it: its counts, and whether Square must be
@@ -72,7 +76,7 @@ export async function getAttention(deps: AttentionDeps, gymId: string, userId: s
   const may = (...ticks: OrgPrivilege[]): boolean => ticks.every((t) => reader.privileges.includes(t));
   const members = may("members.confirm");
 
-  const [chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, membershipsToGive, atRisk, reported, askedPhotos] = await Promise.all([
+  const [chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, membershipsToGive, atRisk, reported, askedPhotos, staffHours] = await Promise.all([
     may("billing.members") ? readChargebacksPart(deps, gymId, userId, members, now) : null,
     may("members.confirm", "billing.members") ? failedTotals(deps.sql, gymId) : null,
     members
@@ -98,8 +102,9 @@ export async function getAttention(deps: AttentionDeps, gymId: string, userId: s
         }))
       : null,
     may("posts.manage") ? Promise.all([countAskedPosts(deps.sql, gymId), countAskedPictures(deps.sql, gymId, now)]).then(([posts, own]) => ({ count: posts + own })) : null,
+    may("hours.manage") ? hoursToApprove(deps, gymId, { userId, owner: reader.owner }) : null,
   ]);
 
-  const attention: Attention = { chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, membershipsToGive, atRisk, reported, askedPhotos };
+  const attention: Attention = { chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, membershipsToGive, atRisk, reported, askedPhotos, staffHours };
   return attentionResponseSchema.parse({ attention });
 }

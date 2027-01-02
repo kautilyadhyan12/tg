@@ -1921,6 +1921,7 @@ export const ORG_PRIVILEGES = [
   "reports.read",
   "billing.members",
   "plans.manage",
+  "hours.manage",
 ] as const;
 export const orgPrivilegeSchema = z.enum(ORG_PRIVILEGES);
 export type OrgPrivilege = z.infer<typeof orgPrivilegeSchema>;
@@ -2098,7 +2099,12 @@ export type OrgPrivilege = z.infer<typeof orgPrivilegeSchema>;
  *
  *  `plans.manage` is the console's Plans page (spec Part 6 §16.6, ROADMAP 24a-i): the meal
  *  plans the gym gives its members, written, changed and deleted. The owner by default; the
- *  owner can give it to anyone on staff. A write tick that also gates its read. */
+ *  owner can give it to anyone on staff. A write tick that also gates its read.
+ *
+ *  `hours.manage` is everybody's staff hours (spec Part 3 §19, ROADMAP 32a-ii): see, approve,
+ *  correct and export them. The owner by default; the owner can give it to anyone on staff, and
+ *  nobody but an owner approves their own. Who records hours, and the day the week starts, stay
+ *  with `staff.manage`. */
 export const ROLE_PRIVILEGES: Readonly<Record<OrgRole, readonly OrgPrivilege[]>> = {
   owner: [
     "members.read",
@@ -2118,6 +2124,7 @@ export const ROLE_PRIVILEGES: Readonly<Record<OrgRole, readonly OrgPrivilege[]>>
     "reports.read",
     "billing.members",
     "plans.manage",
+    "hours.manage",
   ],
   manager: [
     "members.read",

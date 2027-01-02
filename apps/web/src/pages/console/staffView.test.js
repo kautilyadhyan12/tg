@@ -610,7 +610,7 @@ describe('groupedChoices (V3b-ii)', () => {
   });
 
   it("a trainer's boxes have no Your gym heading, and the headings come in their order", () => {
-    expect(groupedChoices(privilegeChoices('trainer', 'gym'), 'gym').map((g) => g.title)).toEqual(['Members', 'Front desk', 'Classes and plans', 'Money', 'Community', 'Reports']);
+    expect(groupedChoices(privilegeChoices('trainer', 'gym'), 'gym').map((g) => g.title)).toEqual(['Members', 'Front desk', 'Classes and plans', 'Money', 'Community', 'Reports', 'Staff']);
     expect(groupedChoices(privilegeChoices('owner', 'studio'), 'studio').map((g) => g.title).at(-1)).toBe('Your studio');
   });
 });

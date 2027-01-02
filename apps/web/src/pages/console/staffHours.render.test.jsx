@@ -18,6 +18,11 @@ const svc = {
   person: vi.fn(),
   setRecords: vi.fn(),
   setWeekStart: vi.fn(),
+  approve: vi.fn(),
+  addHours: vi.fn(),
+  changeHours: vi.fn(),
+  removeHours: vi.fn(),
+  exportFile: vi.fn(),
 };
 const orgApi = { getMine: vi.fn() };
 const live = vi.hoisted(() => ({ listeners: new Set() }));
@@ -69,10 +74,11 @@ const org = (over = {}) => ({
   ...over,
 });
 const TRAINER = { staffRole: 'trainer', privileges: [...ROLE_PRIVILEGES.trainer] };
-const person = (userId, name, minutes, over = {}) => ({ userId, name, role: 'trainer', roleName: null, coOwner: false, onStaff: true, recordsHours: true, open: null, minutes, ...over });
+const person = (userId, name, minutes, over = {}) => ({ userId, name, role: 'trainer', roleName: null, coOwner: false, onStaff: true, recordsHours: true, open: null, minutes, waiting: { entries: 0, minutes: 0, check: 0 }, ownerApproves: false, ...over });
 const WEEK = { from: '2026-12-21', to: '2026-12-27', today: '2026-12-23', weekStart: 1 };
 const ALL = {
   ...WEEK,
+  toApprove: null,
   people: [
     person('u-arjun', 'Arjun Das', [480, 0, 507, 0, 0, 0, 0]),
     person('u-maya', 'Maya Roy', [0, 0, 0, 0, 0, 0, 0], { role: 'manager', open: { clockedInAt: '2026-12-22T03:32:00.000Z', workDay: '2026-12-22', missed: true } }),
@@ -84,9 +90,11 @@ const ARJUN = {
   name: 'Arjun Das',
   recordsHours: true,
   open: null,
+  toApprove: null,
+  ownerApproves: false,
   days: [
-    { day: '2026-12-21', minutes: 480, entries: [{ id: 'e1', clockedInAt: '2026-12-21T03:30:00.000Z', clockedOutAt: '2026-12-21T11:30:00.000Z', addedLater: false, minutes: 480 }] },
-    { day: '2026-12-23', minutes: 507, entries: [{ id: 'e2', clockedInAt: '2026-12-23T03:32:00.000Z', clockedOutAt: '2026-12-23T11:59:00.000Z', addedLater: true, minutes: 507 }] },
+    { day: '2026-12-21', minutes: 480, removed: [], entries: [{ id: 'e1', clockedInAt: '2026-12-21T03:30:00.000Z', clockedOutAt: '2026-12-21T11:30:00.000Z', addedLater: false, minutes: 480, approved: true, change: null }] },
+    { day: '2026-12-23', minutes: 507, removed: [], entries: [{ id: 'e2', clockedInAt: '2026-12-23T03:32:00.000Z', clockedOutAt: '2026-12-23T11:59:00.000Z', addedLater: true, minutes: 507, approved: false, change: null }] },
   ],
 };
 const refusal = (status, error, message) => Object.assign(new Error('refused'), { response: { status, data: { error, message } } });
@@ -140,19 +148,19 @@ describe('Hours and pay', () => {
     expect(svc.person).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Week starts on')).toBeNull();
     const day = screen.getAllByTestId('hours-day')[1];
-    expect(day.textContent).toBe('Wed 23 Dec9:02 AM to 5:29 PMAdded later8 h 27 min');
+    expect(day.textContent).toBe('Wed 23 Dec9:02 AM to 5:29 PMAdded laterNot approved yet8 h 27 min');
     // One week is named once, above its days, with its total.
     expect(screen.getAllByText('Mon 21 to Sun 27 Dec').length).toBe(1);
     expect(screen.getByTestId('own-hours').textContent).toContain('Total: 16 h 27 min');
   });
 
   it('two weeks each say their own total, and a day with no finish says no hours', async () => {
-    const missed = { id: 'e8', clockedInAt: '2026-12-15T03:32:00.000Z', clockedOutAt: null, minutes: 0, addedLater: false };
+    const missed = { id: 'e8', clockedInAt: '2026-12-15T03:32:00.000Z', clockedOutAt: null, minutes: 0, addedLater: false, approved: false, change: null };
     svc.mine.mockResolvedValue({
       ...ARJUN,
       from: '2026-12-14',
       open: { entryId: 'e8', clockedInAt: missed.clockedInAt, workDay: '2026-12-15', missed: true },
-      days: [{ day: '2026-12-15', minutes: 0, entries: [missed] }, ...ARJUN.days],
+      days: [{ day: '2026-12-15', minutes: 0, removed: [], entries: [missed] }, ...ARJUN.days],
     });
     openPage(org({ ...TRAINER, ownHours: 'clocks' }), '/console/iron-house/hours?when=dates&from=2026-12-14&to=2026-12-27');
     const weeks = await screen.findAllByTestId('hours-week');
@@ -172,7 +180,7 @@ describe('Hours and pay', () => {
     svc.person.mockResolvedValue(ARJUN);
     openPage();
     const row = await screen.findByTestId('hours-row-u-arjun');
-    expect(row.textContent).toBe('Arjun DasTrainerMon 21 Dec: 8 hTue 22 Dec: –Wed 23 Dec: 8 h 27 minThu 24 Dec: –Fri 25 Dec: –Sat 26 Dec: –Sun 27 Dec: –Total: 16 h 27 min');
+    expect(row.textContent).toBe('Arjun DasTrainerApprovedMon 21 Dec: 8 hTue 22 Dec: –Wed 23 Dec: 8 h 27 minThu 24 Dec: –Fri 25 Dec: –Sat 26 Dec: –Sun 27 Dec: –Total: 16 h 27 min');
     expect(screen.getByTestId('hours-row-u-maya').textContent).toContain('No clock-out on Tue 22 Dec');
     expect(screen.getByText('All staff:').textContent).toBe('All staff: 16 h 27 min');
     fireEvent.click(within(row).getByRole('button'));
